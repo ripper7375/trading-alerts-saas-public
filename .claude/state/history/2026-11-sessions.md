@@ -12,6 +12,17 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 
 Back to [history index](./index.md).
 
+<!-- session 2026-11-28 chart-news-lines -->
+
+> **Ad-hoc session (2026-11-28), `main` `8df7591e` (`PR #542`): shipped upcoming chart news/event vertical lines and
+> timeline layout fixes; details in [handoff](../../../docs/handoffs/2026-11-28-chart-news-lines.md).**
+> **Changed & verified:** Added `EventVerticalLine` primitive + `eventPlacement` helper (right-margin event clamping,
+> past-bar rendering), right margin (12 candles; 36 slots with M5 overlay), `linkTimeScales` TF lock, and Relative
+> Strength tooltip alignment. Merged to `main` (`PR #542`) and deployed cleanly to `davintrade.app`.
+> **Open / known limits:** `/terminal` live-feed time base & CSP follow-up remains open; `/pro/currency-index` empty
+> chart on production queued for read-only investigation. Known chart limits: gold 1h halt alignment, drawing clicks in
+> the right margin, and history TF lock when fewer than 1 M15 bar fits.
+
 <!-- session 2026-11-26 mcd0-1-1-0-shadow -->
 
 > **Ad-hoc session (2026-11-26), `main`, `origin/main` = `12f69ed3`: MCD0 1.1.0 (variant A4, ADR-101) and the quieter

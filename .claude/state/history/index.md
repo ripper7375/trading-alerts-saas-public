@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-11-28
+updated_at: 2026-11-29
 tags: [history, index]
 ---
 
@@ -28,6 +28,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                                |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-11-28 chart-news-lines: PR #542 news/event vertical lines, right margin, TF lock                                                                                                                                |
 | —           | Ad-hoc session (2026-11-26) — MCD0 1.1.0 (`12f69ed3`) deployed to gateway and Vercel; M5 active indicator switched to `most_recent` at 14:40Z (ADR-100, `fd4e18d5`)                                                  |
 | —           | Ad-hoc session (2026-11-23) — dLocal declined production account (`claude/vigilant-yonath-184cdc`), queued for retirement; 415 check kept as launch-day watch                                                        |
 | —           | Ad-hoc session (2026-11-23) — Bundle Size Monitor at 546 of 550 MB: PRs #537 and #536 merged, the monitored `.next` went from 546 to 179 MB                                                                          |

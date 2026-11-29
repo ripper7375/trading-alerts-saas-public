@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-11-28
+updated_at: 2026-11-29
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -46,10 +46,10 @@ search it with `Grep` instead of bulk-reading.
   (b) optional `pgbouncer` `verify-1-3b` grant check & 1.26.x decision;
   (c) unread exact `node -v` patch on Railway, Vercel, and chat VPS;
   (d) `Check Production Migration Status` on `main` (`24/25` green after `prisma-migration` retired 2026-11-28)
-      fails **expectedly** and solely on unapplied `20261114000000_add_trendline_context_tables` (`41/42`
-      applied in `<PROD_DB>`; read-only drift heads-up, non-blocking, `TRENDLINE_CONTEXT_ENABLED` off on
-      `railway-gateway`) — keep unapplied until Trendline Context defects `F1`–`F5` are fixed and Davin
-      approves rollout (which will turn checks `25/25`);
+  fails **expectedly** and solely on unapplied `20261114000000_add_trendline_context_tables` (`41/42`
+  applied in `<PROD_DB>`; read-only drift heads-up, non-blocking, `TRENDLINE_CONTEXT_ENABLED` off on
+  `railway-gateway`) — keep unapplied until Trendline Context defects `F1`–`F5` are fixed and Davin
+  approves rollout (which will turn checks `25/25`);
   (e) 6 service major-upgrade advisories (OpenTelemetry `0.x`, `zod`) deferred;
   (f) local checkout sync (mind 3 chat VPS docs from [PR #515](https://github.com/ripper7375/trading-alerts-saas-public/pull/515));
   (g) security-pipeline blueprint update deferred.
@@ -136,11 +136,16 @@ search it with `Grep` instead of bulk-reading.
   Lane 4 with no alarm. Future isolation upgrade: Terminal S (`C:\MT5-S`) once RAM >= 6–8 GB.
   _Optional pre-launch polish (Option B, not scheduled):_ honest empty/stale UI (no false `Spread: 0.00%`, mark an
   old session as stale); new text needs all 19 dictionaries.
-- **Terminal chart live feed time base & CSP (2026-11-28) — OPEN:**
-  `davintrade.app/terminal` renders M5 overlay + 36-slot margin (`8df7591e`), but no candlesticks yet
-  ([2026-11-28 chart handoff](../../docs/handoffs/2026-11-28-chart-news-lines.md)). (a) `mt5-service/app/services/indicator_reader.py`
-  forwards MT5 `rates[time]` unconverted (possible broker-time vs UTC offset); (b) `next.config.js` CSP `connect-src`
-  lists no MT5 socket host and local `.env*` lacks `NEXT_PUBLIC_MT5_WS_URL`. Verify on live market open + Thai MT5 VPS.
+- **Terminal chart line alerts & live ticks (2026-11-28, narrowed 2026-11-29) — OPEN:**
+  _Candlesticks **RESOLVED 2026-11-29**:_ the Option C database feed
+  ([PR #548](https://github.com/ripper7375/trading-alerts-saas-public/pull/548), `1b156784`) and the `z-[15]`
+  loading/error overlays are in production; signed-in smoke test passed (Davin). The chart opens no price socket.
+  Still open, gated on the Thai Windows VPS and an open market
+  ([plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md)):
+  (Phase 3, line-touch alerts) no publisher of `prices:*` was found (inferred; Redis traffic not read) while the UI
+  says real-time line alerts are live; Davin also chooses 3A, 3B or 3C.
+  (Phase 4, live ticks) `mt5-service/app/services/indicator_reader.py` forwards MT5 `rates[time]` unconverted
+  (possible broker-time vs UTC offset; verify before any live feed); needs an ADR and a security sign-off.
 - **Database ledger & Wave 2 scaling (2026-09-01..10-24) — OPEN:**
   `20260214000000_rag_dual_memory` marked applied in `_prisma_migrations` with 0 tables created (execute
   SQL manually when needed); Redis T5 latency decision (Unit R); Unit P-operation & F4 push/review;

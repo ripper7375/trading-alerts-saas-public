@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-11-28
+updated_at: 2026-11-29
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -47,12 +47,34 @@ Full historical details of earlier builds live in
   to 42/42 migrations; [PR #544](https://github.com/ripper7375/trading-alerts-saas-public/pull/544) (`08fe44b8`) added
   the `'server'` error banner for `/login?error=Callback`. `davintrade.app` verified PRO/OAuth sessions, dashboard,
   terminal shell, and login banner.
+- **Terminal candlesticks (2026-11-29):** [PR #548](https://github.com/ripper7375/trading-alerts-saas-public/pull/548)
+  (`1b156784`) serves them from `market_data_v6` (prod smoke test passed); live ticks and the line-touch alert feed are still open
+  ([plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md), Phases 3 and 4).
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
   archive files — so links never break in a clean checkout (verify with `node scripts/agents/check-operating-docs.mjs`).
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-11-29 terminal-chart-ohlcv -->
+
+> **Ad-hoc session (2026-11-29), `main` `1b156784` (`PR #548`, commit `d51c819c`): terminal candlesticks now come
+> from `market_data_v6`; details in the
+> [Phase 2C handoff](../../docs/handoffs/2026-11-29-terminal-chart-phase2c-review-and-verify.md) and the
+> [plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md).**
+> **Needs from Davin:** the Phase 3 choice for line-touch alerts (3A / 3B / 3C); realign computer 2 to the current
+> `main`, which also took the supply-chain [PR #549](https://github.com/ripper7375/trading-alerts-saas-public/pull/549)
+> the same day.
+> **Changed & verified:** new `GET /api/market-data/ohlcv`, `useOhlcvFeed` / `useOhlcvDbFeed`, scrolled-view hold,
+> chart overlay stacking. Before merge: `test:ci` 653 suites / 22,057 tests passed (2 suites / 31 tests skipped),
+> `tsc` exit 0, lint 0 errors, build 170 MB (CI 179 MB). After merge: Vercel and Railway statuses success; signed-out
+> request to the new route answers `401`. Davin's signed-in smoke test on `/free` and `/terminal` **passed** (M15 and
+> M5 over the same span, M5 overlay aligned, `ohlcv` 200, no `localhost:5001` or CSP errors). Phase 2C = PASS.
+> **Unconfirmed / found:** not reported in that test: padlock, hidden tab, news lines, view hold with new data (needs
+> an open market). Unrelated chat socket errors seen in the console, not investigated. One check had failed on the
+> merge commit, the production-migrations one (expected; log not opened). Follow-ups: English error detail on a failed
+> load, a possible extra request on an early timer, no OpenAPI entry for the route.
 
 <!-- session 2026-11-28 preview-auth-and-session-id -->
 
@@ -71,14 +93,3 @@ Full historical details of earlier builds live in
 > **Needs from Davin / open:** Confirm Vercel Preview `DATABASE_URL` scope vs `davintrade-dev-db`, audit OAuth callback
 > sign-in behavior on DB error, keep monitoring `/pro/currency-index` empty-data on production, and review the 7
 > role-only admin routes separately. Local main checkout fast-forwarded to `4c22b6cc` and merged worktree removed.
-
-<!-- session 2026-11-28 chart-news-lines -->
-
-> **Ad-hoc session (2026-11-28), `main` `8df7591e` (`PR #542`): shipped upcoming chart news/event vertical lines and
-> timeline layout fixes; details in [handoff](../../docs/handoffs/2026-11-28-chart-news-lines.md).**
-> **Changed & verified:** Added `EventVerticalLine` primitive + `eventPlacement` helper (right-margin event clamping,
-> past-bar rendering), right margin (12 candles; 36 slots with M5 overlay), `linkTimeScales` TF lock, and Relative
-> Strength tooltip alignment. Merged to `main` (`PR #542`) and deployed cleanly to `davintrade.app`.
-> **Open / known limits:** `/terminal` live-feed time base & CSP follow-up remains open; `/pro/currency-index` empty
-> chart on production queued for read-only investigation. Known chart limits: gold 1h halt alignment, drawing clicks in
-> the right margin, and history TF lock when fewer than 1 M15 bar fits.
