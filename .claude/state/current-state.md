@@ -34,9 +34,9 @@ Full historical details of earlier builds live in
 - **Security & CI (2026-10-23..11-21):** remediation WS-1..WS-17 built (pending deploy/migrations);
   PRs #511–#519 merged & deployed; Dependabot non-prod triage ([PR #520](https://github.com/ripper7375/trading-alerts-saas-public/pull/520))
   cut open alerts 5,498 -> 90; GitHub Ruleset Stage 1 (`27789976`) active on `main`; Node floor
-  **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open). `operation-service`,
-  its worker and `railway-gateway` run it from Dockerfiles since 2026-11-29 ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
-  [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552)); `money-service` open.
+  **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open). All four Railway
+  services run it from Dockerfiles since 2026-11-29 ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
+  [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553)).
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -59,6 +59,22 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-11-30 money-service-dockerfile-closeout -->
+
+> **Ad-hoc session (2026-11-30), `main` `3db3cea8` ([PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553), merged
+> 2026-11-29 17:35Z): `money-service` runs from `money-service/Dockerfile` in production, so all four Railway
+> services are on Node 24.22.3 from pinned Dockerfiles; details in the
+> [handoff](../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md).**
+> **Needs from Davin:** merge the docs-only pull request that carries these files; realign computer 1; watch the
+> gateway's first closed-bar cycle and the first real `money-service` webhooks; decide draining seconds for the
+> other three services; the 2027-01-01 config cutoff.
+> **Changed & verified:** `main` fast-forwarded `7fbac9d0` -> `3db3cea8`, unrelated files kept (one uncommitted
+> edit in `deploy-stack-d-step3.md` re-applied by a three-way merge); old worktree and branch removed. Railway
+> read: `6e30b8d7` SUCCESS, pinned image, healthcheck succeeded, draining variable present; public `/health` 200
+> healthy; PR checks 38 of 38 passed. Docs: deploy runbook, infrastructure, waiting-on, handoff.
+> **Unconfirmed / found:** no real webhook yet; draining on a redeploy not observed; that uncommitted edit still
+> says Railway watch paths are unset, which no longer holds.
+
 <!-- session 2026-11-30 money-service-dockerfile-draft -->
 
 > **Ad-hoc session (2026-11-30), branch `chore/money-service-dockerfile-node-24` (local, **not pushed**):
@@ -74,19 +90,3 @@ Full historical details of earlier builds live in
 > smoke-tested (`/health` healthy, clean stop); `.env` excluded from the build context.
 > **Unconfirmed / found:** no Docker here, so the image is proven only by CI after a push; `/health` reports the
 > database only; nothing was deployed.
-
-<!-- session 2026-11-29 operation-service-dockerfile-closeout -->
-
-> **Ad-hoc session (2026-11-29), `main` `c86e8091` ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550), merged 15:22Z): `operation-service` and its worker run
-> from `operation-service/Dockerfile` (Node 24.22.3) in production; pilot closed out; details in the
-> [handoff](../../docs/handoffs/2026-11-29-operation-service-dockerfile-pr.md).**
-> **Needs from Davin:** merge the docs-only pull request that carries these files (a merge rebuilds the Vercel
-> monolith); realign computer 1; next the `railway-gateway` Dockerfile, then `money-service`, both before the
-> 2027-01-01 config cutoff.
-> **Changed & verified:** `main` fast-forwarded `f0bf6c70` -> `c86e8091` with no working file rewritten; pilot
-> worktree and local branch removed. Railway read: `757879a3` SUCCESS, pinned base image, healthcheck succeeded,
-> `/health` 200 database up; worker `6fa87ed6` SUCCESS, pinned image, `[alert-worker] running`, account deletion
-> worker enabled; `railway-gateway` skipped, no `money-service` deploy; PR checks 36 passed. Davin reports that the
-> live sign-in on production passed. Docs: deploy runbook, infrastructure, waiting-on.
-> **Unconfirmed / found:** the dashboard builder still says Railpack (the file overrides it until the cutoff); the
-> worker entry in the security inventory waits for the gateway PR.

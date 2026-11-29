@@ -1,16 +1,18 @@
-# `money-service` Dockerfile: draft and local verification (Stage 8, not pushed)
+# `money-service` Dockerfile: draft, pull request and production (Stage 8)
 
-| Field   | Value                                                                                                                 |
-| ------- | --------------------------------------------------------------------------------------------------------------------- |
-| Task ID | 2026-11-29-money-service-dockerfile-draft                                                                             |
-| Date    | 2026-11-30 (local time)                                                                                               |
-| From    | Claude Code (Executor)                                                                                                |
-| To      | Davin (owner), Antigravity (Advisor)                                                                                  |
-| Branch  | `chore/money-service-dockerfile-node-24`, base `7fbac9d0`, worktree `.claude/worktrees/ms-df`                         |
-| Commits | `33027269` gateway closeout docs; `40cf018e` `money-service` change; then the commit of this file and the state files |
-| State   | **Stopped before the push. Needs Davin's sign-off** (payments service, rule 5, runbook A.6)                           |
+| Field   | Value                                                                                                                                                                                                                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task ID | 2026-11-29-money-service-dockerfile-draft                                                                                                                                                                                             |
+| Date    | 2026-11-30 (local time)                                                                                                                                                                                                               |
+| From    | Claude Code (Executor)                                                                                                                                                                                                                |
+| To      | Davin (owner), Antigravity (Advisor)                                                                                                                                                                                                  |
+| Branch  | `chore/money-service-dockerfile-node-24`, base `7fbac9d0`, worktree `.claude/worktrees/ms-df`                                                                                                                                         |
+| Commits | `33027269` gateway closeout docs; `40cf018e` `money-service` change; then the commit of this file and the state files                                                                                                                 |
+| State   | **Closed.** [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553) merged 2026-11-29 17:35:47Z as `3db3cea8`; deployed by Davin and verified (section 8). The first real webhook check (runbook B.4) stays open |
 
-Nothing was pushed, no pull request exists, nothing was deployed and no migration was run.
+Sections 1 to 6 describe the work as it stood before the push, section 7 the pull request, section 8
+production. The Executor's authorisation covered the branch push and the pull request only; Davin merged
+and deployed. No migration was run.
 
 ## 1. PR #552 cleanup
 
@@ -120,3 +122,54 @@ Not verified here: the Docker build and image (CI only). Git hooks did not run (
 
 If the gateway closeout should reach `main` without waiting for the sign-off, `33027269` is a docs-only
 commit that can go in its own pull request.
+
+## 7. Pull request #553
+
+- Sign-off: Davin, 2026-11-30 (local): push the branch and open the pull request; the three commits stay
+  together; no merge, no push to `main`, no deploy.
+- Head `1900a3a04eb145515fa815175cb98e1670fcb07a`, base `7fbac9d0` (`origin/main` at the push), 17 files.
+- Before the push: no excluded path in the diff; a search of the added lines for infrastructure addresses,
+  credentialed URLs, payment keys and personal e-mail addresses found none.
+- `security-override`: added one second after the pull request opened. `Check for override changes` passed
+  on its first run (log: label found), so no empty commit was needed.
+- Auto-fix is on for the pull request (enabled by the app).
+
+Final result: all 38 checks passed (the last at 17:35:36Z), among them `money-service-image`,
+`money-service` (82 suites, 1312 tests), `Check for override changes`, `Validate security policy files`,
+`Trivy config and image scan` and `Secrets Detection`. Merged at 17:35:47Z as `3db3cea8`.
+
+`money-service-image`
+(<https://github.com/ripper7375/trading-alerts-saas-public/actions/runs/46289633847/job/141430049792>):
+
+| Step                                    | Result                                                                             |
+| --------------------------------------- | ---------------------------------------------------------------------------------- |
+| Planted `.env` and `.env.local`         | not in the build stage; `.env.example` present                                     |
+| `node --version`                        | `v24.22.3`, user not root, `jest` and `ts-jest` pruned, Prisma client present      |
+| Schema into the throwaway PostgreSQL    | passed                                                                             |
+| `GET /health`                           | `healthy`, database `up`                                                           |
+| Queue key in Redis, `docker stop -t 30` | the step passed, which requires the key, exit code 0 and the clean disconnect line |
+
+Not covered by CI: the Railway settings of section 4, and any call to a payment provider.
+
+## 8. Production (2026-11-29, UTC)
+
+Reported by Davin: `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30` and healthcheck path `/health` set on the
+service; deployment `6e30b8d7` `SUCCESS` on `node:24.22.3-bookworm-slim`; `/health` 200 `healthy`; no Redis
+or startup error. Read by the Executor about 17:50Z, read-only:
+
+| What                   | Seen                                                                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deployment             | `6e30b8d7-a3d8-4b64-933c-9659b66781e3` `SUCCESS`, commit `3db3cea8`, 17:38:59Z to 17:40:50Z                                                    |
+| Automatic deploy       | none from the merge at 17:35:47Z: the first deployment of this commit started at 17:38:49Z                                                     |
+| Earlier deployment     | `d66dba9b-aa90-46ec-9cc4-316eaf3c9ee8`, same commit, started 10 s before and was replaced                                                      |
+| Build log              | the pinned `FROM` line, digest as in the Dockerfile; `Healthcheck succeeded`                                                                   |
+| Runtime log            | `Nest application successfully started` at 17:40:45Z; no warning or error entry; no `RedisService` or `ECONNREFUSED` line in a filtered search |
+| Service settings       | healthcheck path `/health`; no start or pre-deploy command listed; builder shows `RAILPACK`                                                    |
+| Variables (names only) | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` present; its value was not read                                                                          |
+| Public `/health`       | 17:49:43Z: 200, `healthy`, database `up`, uptime 539 s                                                                                         |
+| Commit statuses        | `operation-service`, its worker, `railway-gateway`, `pgbouncer`: watched paths not modified                                                    |
+| Rollback target        | `4f9325d0-3ecd-4adb-afc9-fa85d8c2e037`, the previous (Nixpacks) deployment                                                                     |
+
+**Open:** runbook B.4, one or two real webhook deliveries (2xx, no 5xx, no retries piling up). The app has
+not launched, so there may be none before launch; the first one is also the launch-day check for a 415 from
+the Brotli guard. Not observed: that a redeploy drains within the 30 seconds.

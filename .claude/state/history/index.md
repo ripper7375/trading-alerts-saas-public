@@ -28,6 +28,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                                |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-11-29 operation-service-dockerfile-closeout: PR #550 merged, `operation-service` and worker verified live                                                                                                       |
 | ad-hoc      | 2026-11-29 operation-service-dockerfile-pr: PR #550 opened, `operation-service` Dockerfile on Node 24.22.3                                                                                                           |
 | ad-hoc      | 2026-11-29 terminal-chart-ohlcv: PR #548, terminal candlesticks from `market_data_v6`                                                                                                                                |
 | ad-hoc      | 2026-11-28 preview-auth-and-session-id: PR #543, fail-closed JWT callback and `session.user.id` guards, dev DB migrated to 42/42                                                                                     |

@@ -12,6 +12,22 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 
 Back to [history index](./index.md).
 
+<!-- session 2026-11-29 operation-service-dockerfile-closeout -->
+
+> **Ad-hoc session (2026-11-29), `main` `c86e8091` ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550), merged 15:22Z): `operation-service` and its worker run
+> from `operation-service/Dockerfile` (Node 24.22.3) in production; pilot closed out; details in the
+> [handoff](../../../docs/handoffs/2026-11-29-operation-service-dockerfile-pr.md).**
+> **Needs from Davin:** merge the docs-only pull request that carries these files (a merge rebuilds the Vercel
+> monolith); realign computer 1; next the `railway-gateway` Dockerfile, then `money-service`, both before the
+> 2027-01-01 config cutoff.
+> **Changed & verified:** `main` fast-forwarded `f0bf6c70` -> `c86e8091` with no working file rewritten; pilot
+> worktree and local branch removed. Railway read: `757879a3` SUCCESS, pinned base image, healthcheck succeeded,
+> `/health` 200 database up; worker `6fa87ed6` SUCCESS, pinned image, `[alert-worker] running`, account deletion
+> worker enabled; `railway-gateway` skipped, no `money-service` deploy; PR checks 36 passed. Davin reports that the
+> live sign-in on production passed. Docs: deploy runbook, infrastructure, waiting-on.
+> **Unconfirmed / found:** the dashboard builder still says Railpack (the file overrides it until the cutoff); the
+> worker entry in the security inventory waits for the gateway PR.
+
 <!-- session 2026-11-29 operation-service-dockerfile-pr -->
 
 > **Ad-hoc session (2026-11-29), branch `chore/operation-service-dockerfile-node-24` (`405da37a`),
