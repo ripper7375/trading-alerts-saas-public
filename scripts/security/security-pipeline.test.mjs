@@ -1134,14 +1134,11 @@ test('the build files of the Railway services that install development dependenc
     );
   const nixpacks = withFile('nixpacksPath');
   const dockerfiles = withFile('buildDockerfilePath');
-  assert.deepEqual(
-    nixpacks.map((w) => w.id),
-    ['railway-gateway']
-  );
-  assert.deepEqual(
-    dockerfiles.map((w) => w.id),
-    ['operation-service']
-  );
+  assert.deepEqual(nixpacks, []);
+  assert.deepEqual(dockerfiles.map((w) => w.id).sort(), [
+    'operation-service',
+    'railway-gateway',
+  ]);
   for (const [files, parse] of [
     [nixpacks, parseNixpacksBuildEnv],
     [dockerfiles, parseDockerfileBuildEnv],
@@ -1673,11 +1670,12 @@ test('evaluateRuntimeFloors compares floors, security releases and the runtimes 
   assert.equal(status['operation-service'], 'ok');
   assert.equal(status['railway-gateway'], 'below_floor');
   assert.equal(status['monolith-web'], 'unverified');
+  assert.equal(status['operation-service-worker'], 'unverified');
   assert.deepEqual(result.counts, {
     ok: 1,
     below_floor: 2,
     behind_latest_security: 0,
-    unverified: 1,
+    unverified: 2,
     unknown_line: 0,
   });
   assert.equal(result.floors.find((f) => f.major === 24).floorBehind, false);
@@ -1715,7 +1713,7 @@ test('evaluateRuntimeFloors without a feed or runtime state reports unverified, 
   const inventory = loadInventory(INVENTORY_TEXT);
   const result = evaluateRuntimeFloors({ inventory, nodeLines: null });
   assert.equal(result.findings.length, 0);
-  assert.equal(result.counts.unverified, 4);
+  assert.equal(result.counts.unverified, 5);
   assert.equal(
     result.floors.every((f) => f.feedKnown === false),
     true

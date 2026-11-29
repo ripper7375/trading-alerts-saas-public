@@ -158,10 +158,10 @@ test('every asset states a known lifecycle and the fields the engine needs', () 
       assert.ok(field(block, 'restore_gate', 4), 'chat-server: restore_gate');
     }
   }
-  assert.ok(
-    BLOCKS.some((b) => field(b, 'lifecycle', 4) === 'needs_owner_confirmation'),
-    'the unconfirmed assets are no longer listed'
-  );
+  // the worker was the last unconfirmed asset (confirmed 2026-11-29): it must stay listed
+  const worker = BLOCKS.find((b) => b.id === 'operation-service-worker');
+  assert.ok(worker, 'operation-service-worker is no longer listed');
+  assert.equal(field(worker, 'lifecycle', 4), 'production');
 });
 
 test('every path the inventory references exists in the repository', () => {
@@ -254,8 +254,11 @@ test('platform claims match the build configuration in the repository', () => {
   assert.ok(services.length >= 3, 'the three Railway services are missing');
   for (const block of services) {
     const builder = builders[field(block, 'platform', 6)];
-    const manifest = /manifest_path:\s*["']([^"']+)["']/.exec(block.text)[1];
-    const dir = dirname(manifest);
+    // a service that shares another's code lists only its Dockerfile
+    const source = /(?:manifest|dockerfile)_path:\s*["']([^"']+)["']/.exec(
+      block.text
+    )[1];
+    const dir = dirname(source);
     const configs = ['railway.toml', 'railway.json']
       .map((name) => join(ROOT, dir, name))
       .filter((path) => existsSync(path));

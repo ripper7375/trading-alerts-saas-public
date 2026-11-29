@@ -1,0 +1,18 @@
+# Everything the image builds itself, or must never carry (a local .env above all).
+# scripts/ and sensors/ stay: see the Dockerfile.
+**/node_modules
+**/dist
+**/coverage
+**/*.log
+**/*.tsbuildinfo
+**/__pycache__
+**/*.pyc
+**/.tiktoken_cache
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.cache
+tmp
+test
+src/**/*.spec.ts
