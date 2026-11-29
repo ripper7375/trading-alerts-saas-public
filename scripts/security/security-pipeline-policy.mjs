@@ -126,6 +126,7 @@ function normalizeAsset(raw) {
           dockerfilePath: asText(eco.dockerfile_path),
           composePath: asText(eco.compose_path),
           nixpacksPath: asText(eco.nixpacks_path),
+          buildDockerfilePath: asText(eco.build_dockerfile_path),
           scope: asText(eco.scope),
           // a manifest the service installs through another lockfile (a `file:` dependency):
           // its ranges resolve there, so it is mapped to the asset but not audited on its own

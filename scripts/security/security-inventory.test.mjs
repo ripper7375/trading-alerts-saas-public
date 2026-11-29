@@ -166,7 +166,7 @@ test('every asset states a known lifecycle and the fields the engine needs', () 
 
 test('every path the inventory references exists in the repository', () => {
   const pathFields =
-    /^\s+(manifest_path|lockfile_path|dockerfile_path|compose_path|nixpacks_path|deployment_evidence|restore_gate|drift_check|covered_by_lockfile):\s*("[^"]+"|'[^']+')/gm;
+    /^\s+(manifest_path|lockfile_path|dockerfile_path|compose_path|nixpacks_path|build_dockerfile_path|deployment_evidence|restore_gate|drift_check|covered_by_lockfile):\s*("[^"]+"|'[^']+')/gm;
   let checked = 0;
   for (const block of BLOCKS) {
     for (const match of block.text.matchAll(pathFields)) {
@@ -244,11 +244,16 @@ test('a paused asset names the DNS name that must not resolve, and its restore g
 });
 
 test('platform claims match the build configuration in the repository', () => {
-  const nixpacks = BLOCKS.filter(
-    (block) => field(block, 'platform', 6) === 'railway-nixpacks'
+  const builders = {
+    'railway-nixpacks': 'nixpacks',
+    'railway-dockerfile': 'dockerfile',
+  };
+  const services = BLOCKS.filter((block) =>
+    Object.hasOwn(builders, field(block, 'platform', 6) ?? '')
   );
-  assert.ok(nixpacks.length >= 3, 'the three Railway services are missing');
-  for (const block of nixpacks) {
+  assert.ok(services.length >= 3, 'the three Railway services are missing');
+  for (const block of services) {
+    const builder = builders[field(block, 'platform', 6)];
     const manifest = /manifest_path:\s*["']([^"']+)["']/.exec(block.text)[1];
     const dir = dirname(manifest);
     const configs = ['railway.toml', 'railway.json']
@@ -258,10 +263,23 @@ test('platform claims match the build configuration in the repository', () => {
       configs.length > 0,
       `${block.id}: no railway.toml or railway.json`
     );
-    assert.ok(
-      configs.some((path) => /nixpacks/i.test(readFileSync(path, 'utf8'))),
-      `${block.id}: the build config does not select nixpacks`
+    const selects = new RegExp(
+      `^\\s*"?builder"?\\s*[:=]\\s*"${builder}"`,
+      'im'
     );
+    for (const path of configs) {
+      assert.match(
+        readFileSync(path, 'utf8'),
+        selects,
+        `${block.id}: ${path} does not select ${builder}`
+      );
+    }
+    if (builder === 'dockerfile') {
+      assert.ok(
+        existsSync(join(ROOT, dir, 'Dockerfile')),
+        `${block.id}: no Dockerfile`
+      );
+    }
   }
 });
 

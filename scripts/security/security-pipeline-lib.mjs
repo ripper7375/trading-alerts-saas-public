@@ -845,16 +845,16 @@ export function renderPostureMarkdown(posture, { extraSections = [] } = {}) {
       ''
     );
     out.push(
-      'A service whose nixpacks.toml sets NPM_CONFIG_PRODUCTION=false installs its development dependencies when Railway builds it, so a high or critical advisory in one of them is reachable at build time. Those found only by a full audit are listed above as build_only findings (P3), flagged build-hygiene.',
+      'A service whose build installs development dependencies (a nixpacks.toml with NPM_CONFIG_PRODUCTION=false, or a Dockerfile whose npm install keeps them) has them when Railway builds it, so a high or critical advisory in one of them is reachable at build time. Those found only by a full audit are listed above as build_only findings (P3), flagged build-hygiene.',
       ''
     );
     out.push(
-      '| Asset | nixpacks.toml | Installs development dependencies | Full audit run | High and critical dev-only advisories |',
+      '| Asset | Build file | Installs development dependencies | Full audit run | High and critical dev-only advisories |',
       '| :- | :- | :- | :- | -: |'
     );
     for (const r of hygiene) {
       out.push(
-        `| ${esc(r.asset_id)} | ${esc(r.nixpacks_path)} | ${r.installs_dev_dependencies ? 'yes' : 'no'} | ${r.audited ? 'yes' : 'no'} | ${r.dev_high_critical} |`
+        `| ${esc(r.asset_id)} | ${esc(r.nixpacks_path ?? r.dockerfile_path)} | ${r.installs_dev_dependencies ? 'yes' : 'no'} | ${r.audited ? 'yes' : 'no'} | ${r.dev_high_critical} |`
       );
     }
     out.push('');

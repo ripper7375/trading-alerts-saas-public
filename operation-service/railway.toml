@@ -17,8 +17,9 @@
 # requested "operation-service-redis" — Railway's redis template doesn't
 # take the custom name for `--database` mode).
 
+# The image, and with it the exact Node version, comes from ./Dockerfile.
 [build]
-builder = "nixpacks"
+builder = "DOCKERFILE"
 
 [[services]]
 name = "operation-service"

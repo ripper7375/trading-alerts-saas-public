@@ -1,0 +1,14 @@
+# Everything the image builds itself, or must never carry (a local .env above all).
+**/node_modules
+**/dist
+**/coverage
+**/*.log
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.cache
+tmp
+test
+src/**/*.spec.ts

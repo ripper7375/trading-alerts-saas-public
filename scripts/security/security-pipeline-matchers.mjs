@@ -629,6 +629,35 @@ export function parseNixpacksBuildEnv(text) {
   };
 }
 
+/**
+ * What a Dockerfile says about installing development dependencies: any `npm ci` or
+ * `npm install` in a `RUN` instruction installs them unless that same command omits them. A later
+ * `npm prune` or runtime stage does not change it, because the build ran with them. When in doubt
+ * (an `ENV NODE_ENV=production` above the install) it answers yes, which only adds an audit.
+ *
+ * @param {string | null | undefined} text
+ * @returns {{ installsDevDependencies: boolean }}
+ */
+export function parseDockerfileBuildEnv(text) {
+  const installsDevDependencies = String(text ?? '')
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith('#'))
+    .join('\n')
+    .replace(/\\\n/g, ' ')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^RUN\s/i.test(line))
+    .flatMap((line) => line.slice(3).split(/&&|\|\||;|\|/))
+    .some(
+      (command) =>
+        /\bnpm\s+(?:ci|install|i)(?:\s|$)/.test(command) &&
+        !/--omit[= ]dev\b|--only[= ]prod|--production(?:=true)?(?:\s|$)/.test(
+          command
+        )
+    );
+  return { installsDevDependencies };
+}
+
 const HYGIENE_SEVERITIES = new Set(['high', 'critical']);
 
 /**

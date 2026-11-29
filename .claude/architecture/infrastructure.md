@@ -74,10 +74,11 @@ related_docs:
   (stop and ask, never assume) and gives the rollback. **Railway redeploys all three services on every push to `main` (verified 2026-10-31), so a push is a deploy and its gates apply before the push.**
 - **Node runtime pins (2026-10-22, after the Node 22.23.4 / 24.22.1 security release; moved to Node 24 on 2026-10-31, `cf830f3a`):**
   `engines.node` is `24.x` in the three NestJS services and `>=24.0.0` in the monolith and `frontend/`; `packages/types` stays `>=22.0.0`.
-  Every CI workflow runs Node 24 and `.nvmrc` says `24`. Vercel maps the monolith to the latest 24.x and rolls patch releases itself. Railway builds
-  with Nixpacks, which maps the range to a **major only** (the patch comes from a nixpkgs snapshot compiled into Nixpacks), so the repo cannot force
-  the patched Node there: read `node -v` in the build log after the next deploy. Switching the builder to Railpack or a Dockerfile is a
-  deploy-tooling decision for Davin. Which major Railway used before this change was never confirmed. The chat stack's two Dockerfiles
+  Every CI workflow runs Node 24 and `.nvmrc` says `24`. Vercel maps the monolith to the latest 24.x and rolls patch releases itself. Under
+  Nixpacks Railway maps the range to a **major only**, so the repo cannot set the patch there. `operation-service` builds from its own
+  `Dockerfile` once that change is on `main`: the image tag and digest set the patch, raised by hand at each Node security release.
+  `money-service` and `railway-gateway` are still on Nixpacks. Railway stops reading `railway.toml` / `railway.json` on **2027-01-01**,
+  and the dashboard already says Railpack for all three. Which major Railway used before this change was never confirmed. The chat stack's two Dockerfiles
   (`infra/contabo-chat-stack/apps/server`, `apps/bot-worker`) say `node:22-alpine` since 2026-10-22; the VPS picks them up only through the rebuild in
   `docs/runbooks/contabo-chat-stack.md`.
 - **Node patch floor (2026-11-12): 22.23.5 / 24.22.3**, set by the Node.js security release of 2026-11-11 (the one of
