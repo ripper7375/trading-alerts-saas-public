@@ -15,8 +15,9 @@
  *  1. A source guard: every `<x>.marketDataV6.<call>(...)` under `app/` and `lib/` names its columns.
  *  2. The channel columns each source names are real `MarketDataV6` columns (a `select` with a
  *     misspelt column is a Prisma error, where a whole-row read only gave `null`).
- *  3. Behaviour: the channel route, for every channel source, against a database that REJECTS a
- *     read that does not name its columns, or that names a column the database does not have yet.
+ *  3. Behaviour: the channel route (for every channel source) and the OHLCV route, against a
+ *     database that REJECTS a read that does not name its columns, or that names a column the
+ *     database does not have yet.
  */
 
 import fs from 'fs';
@@ -150,6 +151,7 @@ describe('source guard: the monolith names the market_data_v6 columns it reads',
     expect([...files]).toEqual(
       expect.arrayContaining([
         'app/api/market-data/channel/route.ts',
+        'app/api/market-data/ohlcv/route.ts',
         'lib/engine4/read/bars.ts',
         'lib/reply/read/day-bars.ts',
         'lib/world-gold/store.ts',
@@ -194,9 +196,18 @@ jest.mock('@/lib/db/market-prisma', () => ({
           );
         if (!select) throw missing();
         if (MISSING_COLUMN in select) throw missing();
+        // candle columns need a bar the OHLCV route's sanity filter accepts
+        const fixed: Record<string, number> = {
+          timestamp: 100,
+          open: 10,
+          high: 12,
+          low: 9,
+          close: 11,
+          volume: 5,
+        };
         const row: Record<string, number> = {};
         Object.keys(select).forEach((column, i) => {
-          row[column] = column === 'timestamp' ? 100 : 1000 + i;
+          row[column] = fixed[column] ?? 1000 + i;
         });
         return [row];
       }),
@@ -277,6 +288,14 @@ describe('behaviour: the channel route against a database that lacks a column th
     ).rejects.toThrow(`market_data_v6.${MISSING_COLUMN} does not exist`);
   });
 
+  it('the strict database rejects a select that names a column it does not have', async () => {
+    await expect(
+      marketPrisma.marketDataV6.findMany({
+        select: { timestamp: true, [MISSING_COLUMN]: true },
+      } as never)
+    ).rejects.toThrow(`market_data_v6.${MISSING_COLUMN} does not exist`);
+  });
+
   it.each(CHANNEL_SOURCES.map((source) => [source]))(
     'answers 200 with the channel of %s (the active setting)',
     async (source) => {
@@ -302,5 +321,38 @@ describe('behaviour: the channel route against a database that lacks a column th
     const { status, data } = await call('?timeframe=M15&variant=cherry_b');
     expect(status).toBe(200);
     expect(data.points).toHaveLength(1);
+  });
+});
+
+describe('behaviour: the OHLCV route against a database that lacks a column the code knows about', () => {
+  beforeEach(() => {
+    strictCalls.length = 0;
+    mockGetServerSession.mockResolvedValue({
+      user: { id: 'user-1', tier: 'FREE' },
+    });
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('answers 200 and names only the timestamp and candle columns', async () => {
+    const { GET } = await import('@/app/api/market-data/ohlcv/route');
+    const response = await GET({
+      url: 'http://localhost/api/market-data/ohlcv?timeframe=M15',
+    } as never);
+    const data = (await response.json()) as { ohlcv?: unknown[] };
+
+    expect(response.status).toBe(200);
+    expect(data.ohlcv).toEqual([
+      { time: 100, open: 10, high: 12, low: 9, close: 11, volume: 5 },
+    ]);
+    expect(strictCalls).toHaveLength(1);
+    expect(Object.keys(strictCalls[0]!['select'] as object)).toEqual([
+      'timestamp',
+      'open',
+      'high',
+      'low',
+      'close',
+      'volume',
+    ]);
   });
 });

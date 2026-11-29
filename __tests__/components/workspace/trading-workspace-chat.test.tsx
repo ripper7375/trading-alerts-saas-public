@@ -71,12 +71,14 @@ jest.mock('next/dynamic', () => () => {
   return MtfStackedCharts;
 });
 
-jest.mock('@/hooks/use-ohlcv-socket', () => ({
-  useOhlcvSocket: () => ({
+jest.mock('@/hooks/use-ohlcv-feed', () => ({
+  useOhlcvFeed: () => ({
     data: null,
     isConnected: true,
     isLoading: false,
     error: null,
+    source: 'db',
+    lastUpdatedAt: null,
   }),
 }));
 

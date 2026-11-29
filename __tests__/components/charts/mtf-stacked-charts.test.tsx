@@ -42,13 +42,13 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
-jest.mock('@/hooks/use-ohlcv-socket', () => ({
-  useOhlcvSocket: jest.fn(),
+jest.mock('@/hooks/use-ohlcv-feed', () => ({
+  useOhlcvFeed: jest.fn(),
 }));
 
-import { useOhlcvSocket } from '@/hooks/use-ohlcv-socket';
-const mockUseOhlcvSocket = useOhlcvSocket as jest.MockedFunction<
-  typeof useOhlcvSocket
+import { useOhlcvFeed } from '@/hooks/use-ohlcv-feed';
+const mockUseOhlcvFeed = useOhlcvFeed as jest.MockedFunction<
+  typeof useOhlcvFeed
 >;
 
 // `appliedHeights` records every height pushed to a live chart, which is how
@@ -134,22 +134,24 @@ describe('MtfStackedCharts', () => {
       LOCALE_STORAGE_KEY,
       JSON.stringify(defaultPreferences)
     );
-    mockUseOhlcvSocket.mockReturnValue({
+    mockUseOhlcvFeed.mockReturnValue({
       data: null,
       isConnected: true,
       isLoading: false,
       error: null,
-    } as ReturnType<typeof useOhlcvSocket>);
+      source: 'db',
+      lastUpdatedAt: null,
+    } as ReturnType<typeof useOhlcvFeed>);
     mockUseSession.mockReturnValue({ data: { user: { tier: 'PRO' } } });
   });
 
   it('subscribes to both M5 and M15', () => {
     render(<MtfStackedCharts symbol="XAUUSD" />);
 
-    const timeframes = mockUseOhlcvSocket.mock.calls.map((c) => c[1]);
+    const timeframes = mockUseOhlcvFeed.mock.calls.map((c) => c[1]);
     expect(timeframes).toContain('M5');
     expect(timeframes).toContain('M15');
-    expect(mockUseOhlcvSocket.mock.calls.every((c) => c[0] === 'XAUUSD')).toBe(
+    expect(mockUseOhlcvFeed.mock.calls.every((c) => c[0] === 'XAUUSD')).toBe(
       true
     );
   });
@@ -188,7 +190,7 @@ describe('MtfStackedCharts', () => {
     mockUseSession.mockReturnValue({ data: { user: { tier: 'FREE' } } });
     render(<MtfStackedCharts symbol="XAUUSD" />);
 
-    const timeframes = mockUseOhlcvSocket.mock.calls.map((c) => c[1]);
+    const timeframes = mockUseOhlcvFeed.mock.calls.map((c) => c[1]);
     expect(timeframes).toContain('M5');
     expect(timeframes).toContain('M15');
 
@@ -225,7 +227,7 @@ describe('MtfStackedCharts', () => {
       />
     );
 
-    const timeframes = mockUseOhlcvSocket.mock.calls.map((c) => c[1]);
+    const timeframes = mockUseOhlcvFeed.mock.calls.map((c) => c[1]);
     expect(timeframes).toContain('M1');
     expect(timeframes).toContain('M5');
   });

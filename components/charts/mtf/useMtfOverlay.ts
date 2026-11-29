@@ -22,6 +22,11 @@
  * series in place; if it changed it replaces them. A refresh that fails keeps what
  * is on screen and reports the error; the next one tries again.
  *
+ * It asks for as many points as the candle feed asks bars of the source timeframe
+ * (900 on M5), so the lines run under the whole of the host chart's history. They
+ * share its time scale: their points are slots there, so every change goes through
+ * `updateHoldingView`, which keeps a view scrolled back in history where it is.
+ *
  * The hook is inert while `enabled` is false, so FREE users never fetch.
  *
  * @module components/charts/mtf/useMtfOverlay
@@ -36,7 +41,17 @@ import {
 } from 'lightweight-charts';
 import { useEffect, useRef, useState } from 'react';
 
+import { ohlcvFeedLimit } from '@/hooks/use-ohlcv-db-feed';
 import type { ChannelSource } from '@/lib/active-indicator/sources';
+import {
+  REFRESH_AFTER_SLOT_MS,
+  SLOT_MS,
+  msUntilNextCycleCheck,
+} from '@/lib/charts/cycle-refresh';
+import { updateHoldingView } from '@/lib/charts/hold-chart-view';
+
+// The candle feed keeps the same schedule, so the timing lives in lib/charts.
+export { REFRESH_AFTER_SLOT_MS, SLOT_MS, msUntilNextCycleCheck };
 
 interface ChannelPoint {
   time: number;
@@ -65,22 +80,6 @@ const COLORS = {
   mid: '#9aa0ae', // grey dashed — base fit line
   lower: '#f2c94c', // gold — lower EDT
 };
-
-const SLOT_MS = 5 * 60 * 1000;
-
-/**
- * How long after a slot boundary the new cycle is normally ready (about a minute
- * in the first measurements, ADR-012's deadline is two): the overlay looks again
- * then, not at the boundary itself, when the answer would still be the old cycle's.
- */
-export const REFRESH_AFTER_SLOT_MS = 90 * 1000;
-
-/** Milliseconds until the next instant that is REFRESH_AFTER_SLOT_MS past a slot boundary, strictly in the future. */
-export function msUntilNextCycleCheck(nowMs: number): number {
-  const thisSlot =
-    Math.floor(nowMs / SLOT_MS) * SLOT_MS + REFRESH_AFTER_SLOT_MS;
-  return thisSlot > nowMs ? thisSlot - nowMs : thisSlot + SLOT_MS - nowMs;
-}
 
 export function useMtfOverlay(
   chart: IChartApi | null,
@@ -141,6 +140,7 @@ export function useMtfOverlay(
     const url =
       `/api/market-data/channel?symbol=${encodeURIComponent(symbol)}` +
       `&timeframe=${encodeURIComponent(sourceTimeframe)}` +
+      `&limit=${ohlcvFeedLimit(sourceTimeframe)}` +
       (variant ? `&variant=${encodeURIComponent(variant)}` : '');
 
     const scheduleNext = (): void => {
@@ -167,28 +167,32 @@ export function useMtfOverlay(
           shownSource === source
         ) {
           // Same indicator: new bars, update the lines where they are.
-          keys.forEach((key, i) =>
-            seriesRef.current[i]?.setData(dataFor(data.points!, key))
+          updateHoldingView(chart, () =>
+            keys.forEach((key, i) =>
+              seriesRef.current[i]?.setData(dataFor(data.points!, key))
+            )
           );
           setIsShown(hasLines(data.points));
           return;
         }
 
         // First draw, or the active indicator changed: replace the three lines.
-        removeSeries();
-        for (const key of keys) {
-          const series = chart.addSeries(LineSeries, {
-            color: COLORS[key],
-            lineWidth: 1,
-            lineStyle: key === 'mid' ? LineStyle.Dashed : LineStyle.Solid,
-            priceLineVisible: false,
-            lastValueVisible: false,
-            crosshairMarkerVisible: false,
-            title: `M5 ${key === 'mid' ? 'base' : key} (${source})`,
-          });
-          series.setData(dataFor(data.points, key));
-          seriesRef.current.push(series);
-        }
+        updateHoldingView(chart, () => {
+          removeSeries();
+          for (const key of keys) {
+            const series = chart.addSeries(LineSeries, {
+              color: COLORS[key],
+              lineWidth: 1,
+              lineStyle: key === 'mid' ? LineStyle.Dashed : LineStyle.Solid,
+              priceLineVisible: false,
+              lastValueVisible: false,
+              crosshairMarkerVisible: false,
+              title: `M5 ${key === 'mid' ? 'base' : key} (${source})`,
+            });
+            series.setData(dataFor(data.points!, key));
+            seriesRef.current.push(series);
+          }
+        });
         shownSource = source;
         setIsShown(hasLines(data.points));
       } catch {

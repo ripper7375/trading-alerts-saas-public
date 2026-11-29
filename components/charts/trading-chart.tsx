@@ -11,7 +11,8 @@ import {
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
 
-import { useOhlcvSocket } from '@/hooks/use-ohlcv-socket';
+import { useOhlcvFeed } from '@/hooks/use-ohlcv-feed';
+import { updateHoldingView } from '@/lib/charts/hold-chart-view';
 import { useLocale } from '@/lib/context/locale-context';
 import { useChartAppearance } from '@/components/providers/appearance-provider';
 
@@ -103,10 +104,8 @@ function chartChromeColors(
  * TradingChart Component
  *
  * Displays a TradingView-style candlestick chart using lightweight-charts.
- * Receives OHLCV data via Socket.IO from the Flask MT5 service — no HTTP
- * polling. The backend pushes updates when the bar timestamp advances (new
- * candle) or the current bar's close price changes (live tick), checked
- * every 0.25s. Both FREE and PRO tiers receive real-time updates.
+ * The bars come from `useOhlcvFeed`: closed bars read from the database and
+ * read again after each 5-minute cycle. Both FREE and PRO tiers get them.
  */
 export function TradingChart({
   symbol,
@@ -142,7 +141,7 @@ export function TradingChart({
     null
   );
 
-  const { data, isConnected, isLoading, error } = useOhlcvSocket(
+  const { data, isConnected, isLoading, error } = useOhlcvFeed(
     symbol,
     timeframe
   );
@@ -371,16 +370,24 @@ export function TradingChart({
   }, [height]);
 
   /**
-   * Update chart data whenever Socket.IO delivers new OHLCV data
+   * Another symbol or timeframe starts the view over: its first bars are
+   * fitted again. Declared before the data effect, which reads the flag.
    */
   useEffect(() => {
-    if (!data || !candleSeriesRef.current) return;
+    isFirstLoadRef.current = true;
+  }, [symbol, timeframe]);
 
-    const ohlcvData = data.ohlcv;
-    if (!ohlcvData || ohlcvData.length === 0) return;
+  /**
+   * Update chart data whenever the feed delivers new OHLCV data. A refresh
+   * only replaces the candles, so the user's zoom and scroll stay. No data
+   * (another key still loading, or an answer without bars) empties the series
+   * rather than leaving the previous bars under the new name.
+   */
+  useEffect(() => {
+    if (!candleSeriesRef.current) return;
 
     // Cast timestamps to UTCTimestamp as required by lightweight-charts
-    const chartData = ohlcvData.map((bar) => ({
+    const chartData = (data?.ohlcv ?? []).map((bar) => ({
       time: bar.time as UTCTimestamp,
       open: bar.open,
       high: bar.high,
@@ -388,8 +395,19 @@ export function TradingChart({
       close: bar.close,
     }));
 
-    candleSeriesRef.current.setData(chartData);
+    // A refresh holds a view scrolled back in history on the same candles. The
+    // feed returns a fixed number of bars, so each new one drops the oldest:
+    // left alone, such a view slides forward by a bar at every refresh. The
+    // first bars of a symbol and timeframe have no earlier view to hold.
+    const candles = candleSeriesRef.current;
+    const replace = (): void => candles.setData(chartData);
+    if (chartRef.current && !isFirstLoadRef.current) {
+      updateHoldingView(chartRef.current, replace);
+    } else {
+      replace();
+    }
 
+    if (chartData.length === 0) return;
     if (isFirstLoadRef.current && chartRef.current) {
       chartRef.current.timeScale().fitContent();
       isFirstLoadRef.current = false;
@@ -505,8 +523,16 @@ export function TradingChart({
             {overlayBadge}
           </div>
         )}
+        {/*
+          The z-index of both overlays is required. Nothing between them and
+          the canvases below makes a stacking context, so lightweight-charts'
+          canvases (z-index 1 and 2) paint over an overlay without one. 15 is
+          also above the watermark and the drawing toolbar and alerts panel
+          (10), and below the top-left badge and the Free tier banner (20),
+          which stay clickable.
+        */}
         {isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+          <div className="absolute inset-0 z-[15] flex items-center justify-center bg-background/50">
             <div className="text-center">
               <div className="mb-2 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
               <p className="text-sm text-muted-foreground">
@@ -517,7 +543,7 @@ export function TradingChart({
         )}
 
         {error && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+          <div className="absolute inset-0 z-[15] flex items-center justify-center bg-background/50">
             <div className="text-center text-destructive">
               <p className="font-semibold">
                 {t('charts.error_loading', 'Error loading chart')}
