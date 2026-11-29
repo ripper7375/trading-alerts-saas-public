@@ -27,7 +27,7 @@ to `live`. Also how to switch each part off again.
 | `scripts/measure-sensors.js`                                | Built (part 7). Read only. `--redis` was tested against a fake Redis only                                                                  |
 | `state_statistics` engine, writer, reader                   | Built (part 6)                                                                                                                             |
 | `scripts/sync-sensor-kit.js`                                | **Built (2026-10-03):** `npm run sync:sensor-kit` / `check:sensor-kit`. 45 files, 377,716 bytes (§2.2; 34 files until build step 4 part 3) |
-| **Python 3.11, PyYAML and jsonschema in the Railway image** | **Not done.** `railway-gateway/nixpacks.toml` is a Node-only image today. §2.1                                                             |
+| **Python 3.11, PyYAML and jsonschema in the Railway image** | Done. Since 2026-11-29 `railway-gateway/Dockerfile` builds it. §2.1                                                                        |
 | **A command that runs the statistics engine**               | **Not built** (part 6, section 5). B4 needs one                                                                                            |
 | **Point-in-time replay of MCDs into `state_statistics`**    | **Not built.** What exists replays a STORED cycle; B4 needs a loader over `market_data_point_in_time`. §6                                  |
 | The forming-bar trace (Q12)                                 | **Done in part 7**, read only: the answer is in the forming-bar trace section of the part 7 hand-off. It needs no live data                |
@@ -103,7 +103,7 @@ If it fails part-way, the tables are independent and unread: drop whichever exis
 
 ### 2.1 What the image needs
 
-The gateway is one Nixpacks service, Node only (`railway-gateway/nixpacks.toml`). The worker starts
+The gateway is one service, built from `railway-gateway/Dockerfile` since 2026-11-29 ([PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552)). The worker starts
 `python -B -m mcd_worker.cli` once per cycle from the engine folder, so the image needs:
 
 | Need                                    | Value tested in Phase A                                                                                                                       | Note                                                                                                                                             |
@@ -111,19 +111,14 @@ The gateway is one Nixpacks service, Node only (`railway-gateway/nixpacks.toml`)
 | Python                                  | 3.11.9, the command `python` (`SENSOR_PYTHON` names another)                                                                                  | The kit was built and tested on 3.11                                                                                                             |
 | Python packages                         | PyYAML 6.0.2, jsonschema 4.25.0 (and what jsonschema pulls in: attrs 25.3.0, referencing 0.36.2, jsonschema-specifications 2025.4.1, rpds-py) | **Not** openpyxl or tiktoken: `mcd_common/requirements.txt` lists them for the tests and fixtures, the runner does not import them. Proven below |
 | The engine folder (`SENSOR_ENGINE_DIR`) | The 45 runtime files of §2.2, 377,716 bytes (34 files, 252,181 bytes before build step 4 part 3)                                              | Not the 12 MB of fixtures, workbooks, tests and concept notes                                                                                    |
-| Node dev dependencies (`ts-node`)       | Already installed: `NPM_CONFIG_PRODUCTION=false` in `nixpacks.toml`                                                                           | Only needed to run `scripts/*.js` inside the image                                                                                               |
+| Node dev dependencies (`ts-node`)       | Installed: the Dockerfile keeps the development dependencies                                                                                  | Only needed to run `scripts/*.js` inside the image                                                                                               |
 
-**How to put Python in a Nixpacks image is not settled and is not in the repo.** Two candidates, both
-**unverified here**; B0 proves one on the throwaway service (§2.3) before production sees it:
+**Settled:** the Dockerfile takes Python from `python:3.11.18-slim-bookworm` (the version in the table is
+the one tested in Phase A) and installs `python-requirements.txt` into `/opt/venv`, first on `PATH`, so
+`python` is that interpreter. The Nixpacks file this section discussed is removed.
 
-1. Nixpacks' multi-language support: add the Python provider and a pinned install of the two packages in
-   `nixpacks.toml` (check Nixpacks' documentation for the current key names, and pin the versions above with
-   `pip`, not the package versions nixpkgs happens to carry).
-2. A Dockerfile for the service (Railway prefers it over Nixpacks when present): a Node image plus Python 3.11.
-   A larger change; the Node build, `npm run build` and `node dist/main` must stay the same.
-
-Do not edit `nixpacks.toml` on `main` until the throwaway service shows which one works: the gateway auto-deploys
-from `main` and carries the whole market-data ingest (step 2 plan, §5).
+A change to the Dockerfile on `main` deploys the gateway, which carries the whole market-data ingest (step 2
+plan, §5): the CI job `railway-gateway-image` must pass on the pull request first.
 
 ### 2.2 `sync-sensor-kit.js` (built)
 
@@ -580,6 +575,5 @@ on stored cycles: those made under `draft-1` keep replaying as `draft-1` while i
 
 ## What this runbook does not cover
 
-The prompt side and the board (steps 5 to 7); synthesis is §9. The two missing tools of §6; the Python-in-Nixpacks choice of
-§2.1; how many Railway replicas run the worker (it assumes one, concurrency 1); the push worker's real throughput; any use of the SYN rows by a
+The prompt side and the board (steps 5 to 7); synthesis is §9. The two missing tools of §6; how many Railway replicas run the worker (it assumes one, concurrency 1); the push worker's real throughput; any use of the SYN rows by a
 consumer (none exists until Section 5 and Section 6 are built).

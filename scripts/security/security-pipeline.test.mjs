@@ -1136,6 +1136,7 @@ test('the build files of the Railway services that install development dependenc
   const dockerfiles = withFile('buildDockerfilePath');
   assert.deepEqual(nixpacks, []);
   assert.deepEqual(dockerfiles.map((w) => w.id).sort(), [
+    'money-service',
     'operation-service',
     'railway-gateway',
   ]);

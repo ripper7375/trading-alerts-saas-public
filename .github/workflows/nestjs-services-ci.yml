@@ -332,3 +332,96 @@ jobs:
           test "$healthy" = yes
           docker stop -t 30 gateway
           test "$(docker inspect -f '{{.State.ExitCode}}' gateway)" = 0
+
+  # The same check for money-service, the payments service. Its configuration here is placeholders: no
+  # payment provider is configured, and the scheduled jobs and the outbox publisher stay off.
+  money-service-image:
+    name: money-service-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          # The throwaway database of this job: no password, reachable from the runner only.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - '6379:6379'
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+      REDIS_URL: redis://127.0.0.1:6379
+      # The service refuses to start without these two names. The values are not credentials.
+      WISE_PROFILE_ID: ci-placeholder
+      WISE_API_TOKEN: ci-placeholder
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: money-service/package-lock.json
+
+      # The runtime stage copies only built files, so the check looks at the stage that receives the
+      # whole folder.
+      - name: A local .env file never reaches the build
+        run: |
+          echo 'CI_MARKER=1' > money-service/.env
+          echo 'CI_MARKER=1' > money-service/.env.local
+          docker build --target build -t money-service:build money-service
+          docker run --rm money-service:build sh -c 'ls -A; test ! -e .env && test ! -e .env.local && test -f .env.example'
+          rm money-service/.env money-service/.env.local
+
+      - name: Build the image
+        run: docker build -t money-service:ci money-service
+
+      - name: The image runs the Node version the Dockerfile names, not as root
+        run: |
+          expected="v$(sed -n 's/^FROM node:\([0-9.]*\)-.*/\1/p' money-service/Dockerfile)"
+          actual="$(docker run --rm money-service:ci node --version)"
+          echo "expected=$expected actual=$actual"
+          test "$actual" = "$expected"
+          test "$(docker run --rm money-service:ci id -u)" != 0
+          # development dependencies are gone, and the generated Prisma client survived the pruning
+          docker run --rm money-service:ci sh -c 'test ! -d node_modules/jest && test ! -d node_modules/ts-jest && test -f node_modules/.prisma/client/index.js'
+
+      # The service queries its tables when asked. This writes the service's own schema as SQL and
+      # applies it to the job's empty database; no migration runs, here or anywhere else.
+      - name: Create the tables in the throwaway database
+        working-directory: money-service
+        run: |
+          npm ci
+          echo 'module.exports = { datasource: { url: process.env.DATABASE_URL } };' > "$RUNNER_TEMP/prisma.config.js"
+          npx --no-install prisma migrate diff --config "$RUNNER_TEMP/prisma.config.js" \
+            --from-empty --to-schema "$PWD/prisma/schema.prisma" --script > "$RUNNER_TEMP/schema.sql"
+          test -s "$RUNNER_TEMP/schema.sql"
+          psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/schema.sql"
+
+      # /health checks the database only. The key of the queue shows that Redis was reached too.
+      - name: The service starts, reaches the database and Redis, and stops cleanly
+        run: |
+          docker run -d --name money --network host -e DATABASE_URL -e REDIS_URL \
+            -e WISE_PROFILE_ID -e WISE_API_TOKEN -e PORT=3002 money-service:ci
+          healthy=no
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3002/health | grep -q '"status":"healthy"'; then healthy=yes; break; fi
+            sleep 2
+          done
+          curl -sS http://127.0.0.1:3002/health || true
+          echo
+          docker logs money
+          test "$healthy" = yes
+          test "$(docker exec "${{ job.services.redis.id }}" redis-cli exists money:money-wise-webhook:meta)" = 1
+          docker stop -t 30 money
+          test "$(docker inspect -f '{{.State.ExitCode}}' money)" = 0
+          docker logs money 2>&1 | grep -qF 'PrismaService disconnected cleanly on module shutdown'

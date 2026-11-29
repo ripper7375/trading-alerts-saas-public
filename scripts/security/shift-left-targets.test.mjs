@@ -367,6 +367,7 @@ test('the real inventory covers the files the Phase 5 order names', () => {
     'infra/contabo-chat-stack/apps/server/Dockerfile',
     'infra/pgbouncer/Dockerfile',
     'knowledge-service/Dockerfile',
+    'money-service/Dockerfile',
     'operation-service/Dockerfile',
     'railway-gateway/Dockerfile',
   ]);
@@ -425,11 +426,11 @@ test('the command writes the lists and the staged Dockerfiles, and prints counts
     assert.equal(result.status, 0, result.stdout);
     assert.match(
       result.stdout,
-      /^targets: dockerfiles=6 images=\d+ not_scannable=1 pip_manifests=\d+ pip_development=1 unpinned_requirement_lines=\d+ issues=0\n$/
+      /^targets: dockerfiles=7 images=\d+ not_scannable=1 pip_manifests=\d+ pip_development=1 unpinned_requirement_lines=\d+ issues=0\n$/
     );
     const lines = (name) =>
       readFileSync(join(out, name), 'utf8').split('\n').filter(Boolean);
-    assert.equal(lines('dockerfiles.txt').length, 6);
+    assert.equal(lines('dockerfiles.txt').length, 7);
     assert.ok(lines('images.txt').every(isImageRef));
     assert.deepEqual(lines('pip-dev-manifests.txt'), [
       'mt5-service/requirements-dev.txt',
@@ -438,7 +439,7 @@ test('the command writes the lists and the staged Dockerfiles, and prints counts
       lines('pip-manifests.txt').includes('mt5-service/requirements.txt')
     );
     const targets = JSON.parse(readFileSync(join(out, 'targets.json'), 'utf8'));
-    assert.equal(targets.dockerfiles.length, 6);
+    assert.equal(targets.dockerfiles.length, 7);
     // one copy of each Dockerfile, so a single `trivy config` run reads exactly these
     targets.dockerfiles.forEach((d, index) => {
       assert.equal(

@@ -9,8 +9,9 @@
 # order's CONFIRM: no dedicated staging stack exists yet, CC-A gap;
 # additive-only greenfield service, same discipline as operation-service).
 
+# The image, with the exact Node version, comes from ./Dockerfile.
 [build]
-builder = "nixpacks"
+builder = "DOCKERFILE"
 
 [[services]]
 name = "money-service"

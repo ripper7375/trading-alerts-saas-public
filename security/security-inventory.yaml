@@ -68,6 +68,10 @@ assets:
       - type: npm
         manifest_path: 'money-service/package.json'
         lockfile_path: 'money-service/package-lock.json'
+        build_dockerfile_path: 'money-service/Dockerfile' # installs development dependencies, then prunes them
+      - type: docker
+        dockerfile_path: 'money-service/Dockerfile'
+        base_image: 'node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530'
     build_only_packages:
       - 'prisma'
       - '@prisma/config'
@@ -77,7 +81,7 @@ assets:
     runtime:
       type: nodejs
       declared_range: '24.x'
-      platform: railway-nixpacks # money-service/railway.toml: builder = "nixpacks"
+      platform: railway-dockerfile # builder = "DOCKERFILE"; deployed by hand, so production follows the next manual deploy
       verification_method: railway-build-log
 
   - id: operation-service
