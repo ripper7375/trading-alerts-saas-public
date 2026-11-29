@@ -15,7 +15,7 @@ pipeline have their own runbooks; see [infrastructure.md](../../.claude/architec
 | `operation-service`        | `operation-service/Dockerfile` | it touches `/operation-service/**`; otherwise the deployment is `Skipped` |
 | `operation-service-worker` | `operation-service/Dockerfile` | it touches `/operation-service/**`                                        |
 | `railway-gateway`          | `railway-gateway/Dockerfile`   | it touches `/railway-gateway/**`; otherwise `Skipped`                     |
-| `money-service`            | Nixpacks                       | never by itself: Davin starts it (`Deploy Latest Commit`), last           |
+| `money-service`            | Dockerfile, once redeployed    | never by itself: Davin starts it (`Deploy Latest Commit`), last           |
 
 So **a push to `main` is a production deploy** of every service whose watch path it touches and, through
 Vercel, of the monolith. The gates below apply **before the push**. Railway does not wait for CI
@@ -88,6 +88,24 @@ paste what the dashboard shows.
    If the push changes event types or payloads, ask whether `OUTBOX_PUBLISHER_ENABLED` is `true` on
    `money-service` and, if so, whether to switch it off until all three services are Active. Whether it is
    enabled in production was not checked (waiting-on, 2026-10-20).
+
+### First deploy of the `money-service` Dockerfile (remove this section once verified)
+
+The repository selects `money-service/Dockerfile`; the running image is still the Nixpacks one until Davin
+deploys. Before he does, in the service's dashboard:
+
+1. **DAVIN (gate):** Custom Start Command and Pre-deploy Command are empty (a value replaces or precedes the
+   image's `node dist/main`).
+2. **DAVIN (gate):** Healthcheck Path. None was set on 2026-11-30. `/health` is recommended, so a build that
+   never answers does not replace the running one. It answers 200 also when it reports `degraded`, and it
+   checks the database only, not Redis.
+3. **DAVIN (decide):** Draining Seconds. Railway's default is `0`, so `SIGKILL` follows `SIGTERM` at once and the
+   shutdown hooks (queue worker, database) get no time on a redeploy
+   ([variables reference](https://docs.railway.com/variables/reference), read 2026-11-30). `30` is suggested.
+4. **DAVIN:** note the current deployment before starting: Redeploy on it restores the Nixpacks image.
+
+After it, **AGENT:** the build log shows the pinned `FROM` image; `/health` reports `healthy`; the log
+shows the service listening and no `[RedisService] client error`; then gate B.4.
 
 ## B. After the push
 
