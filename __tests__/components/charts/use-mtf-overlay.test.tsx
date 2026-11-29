@@ -11,13 +11,19 @@
  */
 
 import { act, renderHook } from '@testing-library/react';
-import type { IChartApi } from 'lightweight-charts';
+import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 
 import {
   REFRESH_AFTER_SLOT_MS,
   msUntilNextCycleCheck,
   useMtfOverlay,
 } from '@/components/charts/mtf/useMtfOverlay';
+import { updateHoldingView } from '@/lib/charts/hold-chart-view';
+
+import {
+  loadRealLibrary,
+  type Library,
+} from '../../helpers/real-lightweight-charts';
 
 jest.mock('lightweight-charts', () => ({
   __esModule: true,
@@ -45,6 +51,9 @@ function makeChart() {
     removeSeries: jest.fn((series: FakeSeries) => {
       removed.push(series);
     }),
+    // A view at the newest point: nothing to hold. The real library is used
+    // for that, at the end of this file.
+    timeScale: () => ({ scrollPosition: () => 0 }),
   };
   return { chart: chart as unknown as IChartApi, created, removed, raw: chart };
 }
@@ -132,8 +141,9 @@ describe('the first draw', () => {
     await advance(0);
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
+    // 900 M5 points: the 75 hours the M15 chart's 300 candles cover.
     expect(mockFetch).toHaveBeenCalledWith(
-      '/api/market-data/channel?symbol=XAUUSD&timeframe=M5'
+      '/api/market-data/channel?symbol=XAUUSD&timeframe=M5&limit=900'
     );
     expect(created.map((s) => s.options.title)).toEqual([
       'M5 upper (best_fit_a)',
@@ -178,7 +188,19 @@ describe('the first draw', () => {
     );
     await advance(0);
     expect(mockFetch).toHaveBeenCalledWith(
-      '/api/market-data/channel?symbol=XAUUSD&timeframe=M5&variant=non_b'
+      '/api/market-data/channel?symbol=XAUUSD&timeframe=M5&limit=900&variant=non_b'
+    );
+  });
+
+  it("asks for as many points as the candle feed asks bars of the source's timeframe", async () => {
+    const { chart } = makeChart();
+    answers('best_fit_a');
+    renderHook(() =>
+      useMtfOverlay(chart, true, { symbol: 'XAUUSD', sourceTimeframe: 'M15' })
+    );
+    await advance(0);
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/market-data/channel?symbol=XAUUSD&timeframe=M15&limit=300'
     );
   });
 
@@ -440,5 +462,213 @@ describe('staying current: the overlay looks again 90 seconds after each slot', 
       });
     });
     expect(created).toHaveLength(0);
+  });
+});
+
+// F3: a refresh must not move a view scrolled back in history. Run on the REAL
+// library: it renumbers its slots at every setData but applies a written range
+// only on the next frame, which a hand-made chart would have to take on trust.
+describe('a refresh and a view scrolled back in history (real chart)', () => {
+  const M5 = 5 * 60;
+  const M15 = 15 * 60;
+  const CANDLES = 100;
+  /** Open of the oldest candle and of the oldest channel point. */
+  const START = 1789516800;
+  /** Long enough for a few frames, far short of the next refresh. */
+  const PAINT_MS = 100;
+
+  let library: Library;
+  let chart: IChartApi;
+  /** The chart as the app hands it to both feeds: one object for the two. */
+  let host: IChartApi;
+  let candles: ISeriesApi<'Candlestick'>;
+
+  beforeAll(() => {
+    library = loadRealLibrary();
+  });
+
+  /** `slid` M15 candles on: the windows have moved that far. */
+  const candleData = (slid: number) =>
+    Array.from({ length: CANDLES }, (_, i) => ({
+      time: (START + (slid + i) * M15) as UTCTimestamp,
+      open: 100,
+      high: 101,
+      low: 99,
+      close: 100,
+    }));
+  /** How many of the newest candles the M5 channel runs under. */
+  let covered = CANDLES;
+  /** The M5 channel under them, three points a candle. */
+  const channel = (slid: number) =>
+    Array.from({ length: covered * 3 }, (_, i) => ({
+      time: START + (slid + CANDLES - covered) * M15 + i * M5,
+      upper: 101,
+      mid: 100,
+      lower: 99,
+    }));
+
+  const answerWith = (points: ReturnType<typeof channel>, variant: string) => ({
+    ok: true,
+    json: async () => ({ success: true, variant, points }),
+  });
+
+  async function renderOverlaidChart() {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    chart = library.createChart(container, { width: 800, height: 300 });
+    candles = chart.addSeries(library.CandlestickSeries);
+    candles.setData(candleData(0));
+    // The hook names the series type of the mocked module; give the real one.
+    host = {
+      addSeries: (_type: unknown, options: object) =>
+        chart.addSeries(library.LineSeries, options),
+      removeSeries: (series: ISeriesApi<'Line'>) => chart.removeSeries(series),
+      timeScale: () => chart.timeScale(),
+    } as unknown as IChartApi;
+    answers('best_fit_a', channel(0));
+    renderHook(() =>
+      useMtfOverlay(host, true, { symbol: 'XAUUSD', sourceTimeframe: 'M5' })
+    );
+    await advance(0);
+    await advance(PAINT_MS);
+  }
+
+  /** Shows candles `from` to `to`, a fraction of a slot off, as a drag leaves it. */
+  async function scrollTo(from: number, to: number) {
+    const timeScale = chart.timeScale();
+    const slot = (i: number) =>
+      timeScale.timeToIndex((START + i * M15) as UTCTimestamp, true)!;
+    timeScale.setVisibleLogicalRange({
+      from: slot(from) + 0.3,
+      to: slot(to) + 0.3,
+    });
+    await advance(PAINT_MS);
+  }
+
+  const xOf = (candle: number) =>
+    chart
+      .timeScale()
+      .timeToCoordinate((START + candle * M15) as UTCTimestamp) as number;
+
+  /** The next overlay refresh, with its answer held back until `release`. */
+  async function refreshDue() {
+    let resolve: (value: unknown) => void = () => undefined;
+    mockFetch.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    await advance(80_000 - 2 * PAINT_MS);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    return async (slid: number, variant = 'best_fit_a') => {
+      // No timer runs, so no frame is painted: only the answer is handled.
+      await act(async () => {
+        resolve(answerWith(channel(slid), variant));
+      });
+    };
+  }
+
+  const updateCandles = (slid: number) =>
+    updateHoldingView(host, () => candles.setData(candleData(slid)));
+
+  // from, to, the candle whose place is watched, and the channel's length.
+  // A channel that starts inside the history drops its oldest points to the
+  // RIGHT of an older view, which renumbers the slots under that view. In the
+  // straddling view the watched candle is right of that start: left of it the
+  // bars have to shift, since the candle the channel leaves loses two slots.
+  const VIEWS = [
+    ['in the middle of the history', 40, 60, 55, CANDLES],
+    ['near the oldest end', 3, 23, 18, CANDLES],
+    ['that includes the oldest candle', 0, 20, 15, CANDLES],
+    ['older than where the channel starts', 40, 60, 55, 30],
+    ['that straddles where the channel starts', 55, 85, 80, 30],
+  ] as const;
+
+  beforeEach(() => {
+    covered = CANDLES;
+  });
+
+  describe.each(VIEWS)('a view %s', (_where, from, to, watched, length) => {
+    beforeEach(() => {
+      covered = length;
+    });
+
+    it('stays when the channel drops its oldest points', async () => {
+      await renderOverlaidChart();
+      await scrollTo(from, to);
+      const release = await refreshDue();
+      const before = xOf(watched);
+
+      await release(1);
+      await advance(PAINT_MS);
+
+      expect(xOf(watched)).toBeCloseTo(before, 1);
+    });
+
+    it('stays when the channel follows the candles before the next frame', async () => {
+      await renderOverlaidChart();
+      await scrollTo(from, to);
+      const release = await refreshDue();
+      const before = xOf(watched);
+
+      updateCandles(1);
+      await release(1);
+      await advance(PAINT_MS);
+
+      expect(xOf(watched)).toBeCloseTo(before, 1);
+    });
+
+    it('stays when the candles follow the channel before the next frame', async () => {
+      await renderOverlaidChart();
+      await scrollTo(from, to);
+      const release = await refreshDue();
+      const before = xOf(watched);
+
+      await release(1);
+      updateCandles(1);
+      await advance(PAINT_MS);
+
+      expect(xOf(watched)).toBeCloseTo(before, 1);
+    });
+  });
+
+  // A hidden tab keeps refreshing the overlay and paints nothing.
+  it('stays over several updates with no frame between them', async () => {
+    await renderOverlaidChart();
+    await scrollTo(40, 60);
+    const release = await refreshDue();
+    const before = xOf(55);
+
+    updateCandles(1);
+    updateCandles(2);
+    await release(2);
+    updateCandles(3);
+    await advance(PAINT_MS);
+
+    expect(xOf(55)).toBeCloseTo(before, 1);
+  });
+
+  it('stays when the active indicator changed and the lines are replaced', async () => {
+    await renderOverlaidChart();
+    await scrollTo(40, 60);
+    const release = await refreshDue();
+    const before = xOf(55);
+
+    await release(1, 'cherry_a');
+    await advance(PAINT_MS);
+
+    expect(xOf(55)).toBeCloseTo(before, 1);
+  });
+
+  it('leaves a view that shows the newest point to follow the new ones', async () => {
+    await renderOverlaidChart();
+    chart.timeScale().scrollToPosition(4, false);
+    await advance(PAINT_MS);
+    const release = await refreshDue();
+    const before = xOf(CANDLES - 1);
+
+    updateCandles(1);
+    await release(1);
+    await advance(PAINT_MS);
+
+    expect(chart.timeScale().scrollPosition()).toBeCloseTo(4, 5);
+    // the new newest candle is where the old newest one was
+    expect(xOf(CANDLES)).toBeCloseTo(before, 1);
   });
 });

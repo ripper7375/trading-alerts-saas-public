@@ -51,13 +51,13 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
-jest.mock('@/hooks/use-ohlcv-socket', () => ({
-  useOhlcvSocket: jest.fn(),
+jest.mock('@/hooks/use-ohlcv-feed', () => ({
+  useOhlcvFeed: jest.fn(),
 }));
 
-import { useOhlcvSocket } from '@/hooks/use-ohlcv-socket';
-const mockUseOhlcvSocket = useOhlcvSocket as jest.MockedFunction<
-  typeof useOhlcvSocket
+import { useOhlcvFeed } from '@/hooks/use-ohlcv-feed';
+const mockUseOhlcvFeed = useOhlcvFeed as jest.MockedFunction<
+  typeof useOhlcvFeed
 >;
 
 // See mtf-stacked-charts.test.tsx: `appliedHeights` records every height pushed to a live chart.
@@ -235,12 +235,14 @@ beforeEach(() => {
   mockFetch.mockReset();
   mockFetch.mockImplementation(async () => new Response('{}', { status: 200 }));
   global.fetch = mockFetch as unknown as typeof fetch;
-  mockUseOhlcvSocket.mockReturnValue({
+  mockUseOhlcvFeed.mockReturnValue({
     data: null,
     isConnected: true,
     isLoading: false,
     error: null,
-  } as ReturnType<typeof useOhlcvSocket>);
+    source: 'db',
+    lastUpdatedAt: null,
+  } as ReturnType<typeof useOhlcvFeed>);
   mockUseSession.mockReturnValue({ data: { user: { tier: 'PRO' } } });
 });
 
