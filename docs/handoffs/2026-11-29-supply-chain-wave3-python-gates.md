@@ -186,3 +186,42 @@ No separate or independent review was run. One defect was found and fixed during
 Davin and the Advisor review the pull request and its checks. The Executor stops after opening it, merges only
 when told, and keeps ownership of these paths until acknowledged. Rollback after a merge is a revert of that
 merge.
+
+## After opening the pull request (2026-11-29)
+
+[Pull request 549](https://github.com/ripper7375/trading-alerts-saas-public/pull/549), base `main`, label
+`security-override`. Not merged. Auto-fix was enabled in the app after it opened; auto-merge is off.
+
+First Linux CI reading, head `4999afb3`, about 11:45 UTC (12 checks passed, 1 failed, 1 skipped, 23 pending):
+
+| Check                            | Result                                                                                   |
+| -------------------------------- | ---------------------------------------------------------------------------------------- |
+| `Custom Semgrep rules`           | pass, blocking mode: 1589 files, error 0, warning 0, scan errors 0; fixtures 13 of 13    |
+| `Python Security Audit` (push)   | pass: 49 packages, 0 skipped, 9 with advisories, 38 advisories (informative); Bandit 0   |
+| `Python Security Audit` (PR run) | pending                                                                                  |
+| `Check for override changes`     | pass                                                                                     |
+| `OSV-Scanner`                    | pending                                                                                  |
+| `Validate security policy files` | **fail**: 615 tests, 614 pass; `behaviour-signals-probes.test.mjs:584`; VEX step not run |
+
+**Cause of the failure.** The workflow runs `node --test 'scripts/security/*.test.mjs'`. This is a date bug on
+`main`, not part of this change:
+
+- `createBehaviourProbes` does not pass a clock to `createQueueProbe`, so the queue sample is stamped with the
+  real time.
+- The test evaluates at a fixed `2026-11-22T12:00:00Z`, so since that moment the sample counts as being from
+  the future and is dropped. The last green run of the workflow on `main` was 2026-11-22T11:19Z.
+
+**Fixed on the branch** under Auto-fix, after the app reported the failure. This adds two files to the pull
+request beyond the seven first authorized:
+
+- `scripts/security/behaviour-signals-probes.mjs`: `createBehaviourProbes` takes an optional `now` and passes it
+  to `createQueueProbe`. Its two runtime callers pass none, so they still use the real time.
+- `scripts/security/behaviour-signals-probes.test.mjs`: the failing test passes `now: () => NOW`.
+
+Local checks after the fix: `node --test 'scripts/security/*.test.mjs'` 615 passed, 0 failed (exit 0);
+`validate-vex.mjs` PASS (exit 0); Prettier check clean. The local results above that name one failing security
+test describe the state before this fix.
+
+Linux results read before the push, head `4999afb3`: both `Python Security Audit` runs, `Custom Semgrep rules`
+and the OSV scan job passed; the only failure was `Validate security policy files`. CI for the fix commit is
+read on the pull request.

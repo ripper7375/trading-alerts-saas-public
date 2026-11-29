@@ -614,6 +614,7 @@ test('createBehaviourProbes: the main push probe always, the queue probe only wi
     repo: 'owner/name',
     fetchImpl,
     gatewayHealthUrl: HEALTH_URL,
+    now: () => NOW, // the sample must not be newer than the time the run is judged at
   });
   assert.equal(typeof withBoth.mainPush, 'function');
   assert.equal(typeof withBoth.queue, 'function');

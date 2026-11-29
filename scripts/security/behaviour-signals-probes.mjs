@@ -271,12 +271,13 @@ export function createBehaviourProbes({
   repo,
   fetchImpl = globalThis.fetch,
   gatewayHealthUrl = null,
+  now, // the clock that stamps a queue sample; the real time when left out
 } = {}) {
   const github = createGithubProbe({ fetchImpl, token, repo });
   return {
     mainPush: createMainPushProbe({ github }),
     ...(gatewayHealthUrl
-      ? { queue: createQueueProbe({ fetchImpl, url: gatewayHealthUrl }) }
+      ? { queue: createQueueProbe({ fetchImpl, url: gatewayHealthUrl, now }) }
       : {}),
   };
 }
