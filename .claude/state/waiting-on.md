@@ -61,22 +61,22 @@ search it with `Grep` instead of bulk-reading.
   `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-ups WS-8b and WS-12b, and
   go/no-go on WS-18 (nonce CSP) & WS-19 (Postgres TLS).
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
-  Developer machine upgraded to `24.22.3`; guard deployed 2026-11-17. **Done 2026-11-29:**
-  `operation-service` (`757879a3`) and `operation-service-worker` (`6fa87ed6`) verified live on `24.22.3`
-  from `operation-service/Dockerfile` ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550), `c86e8091`);
-  `railway-gateway` (`bbad6192`) live on `24.22.3` with Python `3.11.18` from `railway-gateway/Dockerfile`
-  ([PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), `7fbac9d0`). **Open:** `money-service`, the remaining Railway service (still Nixpacks); the
-  gateway's first closed-bar cycle on the new image (market closed at the deploy); verify patch >=
-  `22.23.5` / `24.22.3` on Vercel and chat VPS; launch-day 415 check on `money-service` webhooks; optional
-  `zstd` refusal decision. The `money-service` Dockerfile is drafted on the local branch
-  `chore/money-service-dockerfile-node-24` and needs Davin's sign-off before any push; its draining seconds
-  (Railway default `0`) are his decision
-  ([handoff](../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md)). Steps:
+  Developer machine upgraded to `24.22.3`; guard deployed 2026-11-17. **Done 2026-11-29:** all four Railway
+  services live on `24.22.3` from pinned Dockerfiles: `operation-service` (`757879a3`) and its worker
+  (`6fa87ed6`), [PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550) `c86e8091`;
+  `railway-gateway` (`bbad6192`, Python `3.11.18`), [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552)
+  `7fbac9d0`; `money-service` (`6e30b8d7`, healthcheck `/health`, draining seconds 30),
+  [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553) `3db3cea8`
+  ([handoff](../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md)).
+  **Open:** the gateway's first closed-bar cycle on the new image (market closed at the deploy); the first real
+  `money-service` webhook deliveries (runbook B.4), also the launch-day 415 check; verify patch >= `22.23.5` /
+  `24.22.3` on Vercel and chat VPS; optional `zstd` refusal decision; draining seconds on the other three
+  services (no variable, Railway default `0`, read 2026-11-30). Steps:
   [railway-services-deploy](../../docs/runbooks/railway-services-deploy.md).
 - **Railway Config as Code cutoff 2027-01-01 (found 2026-11-29) — OPEN (Davin):** `railway.toml` /
-  `railway.json` stop being read. The dashboard builder still says Railpack, also on `operation-service`, its
-  worker and `railway-gateway` (the file overrides it today). Before then: a Dockerfile for `money-service`,
-  then move each service's builder and other file settings to the dashboard or to Infrastructure as Code.
+  `railway.json` stop being read. The dashboard builder still says Railpack on all four services (the files
+  override it today). All four have a Dockerfile since 2026-11-29. Before the cutoff, move each service's builder
+  and other file settings to the dashboard or to Infrastructure as Code.
 - **Credential clean-up leftovers (2026-10-31) — OPEN (Davin):**
   Confirm 7 legacy password strings in `docs/migration/claude-chat-example-conversation.md` were never real;
   enable `secret_scanning_non_provider_patterns`; revoke old Vercel/Railway tokens; resolve Steps 7, 9, 10;
