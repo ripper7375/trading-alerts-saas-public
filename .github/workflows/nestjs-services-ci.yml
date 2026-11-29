@@ -162,3 +162,88 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # Railway builds operation-service from its Dockerfile, and a merge to main deploys it. So a
+  # pull request builds the same image and starts both of its processes first.
+  operation-service-image:
+    name: operation-service image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          # The throwaway database of this job: no password, reachable from the runner only.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - '6379:6379'
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # sslmode=disable: the throwaway server has no TLS, and the service asks for it otherwise.
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres?sslmode=disable
+      REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: operation-service/package-lock.json
+
+      - name: Build the image
+        run: docker build -t operation-service:ci operation-service
+
+      # The worker reads its tables as it starts. This writes the service's own schema as SQL and
+      # applies it to the job's empty database; no migration runs, here or anywhere else.
+      - name: Create the tables in the throwaway database
+        working-directory: operation-service
+        run: |
+          npm ci
+          echo 'module.exports = { datasource: { url: process.env.DATABASE_URL } };' > "$RUNNER_TEMP/prisma.config.js"
+          npx --no-install prisma migrate diff --config "$RUNNER_TEMP/prisma.config.js" \
+            --from-empty --to-schema "$PWD/prisma/schema.prisma" --script > "$RUNNER_TEMP/schema.sql"
+          test -s "$RUNNER_TEMP/schema.sql"
+          psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/schema.sql"
+
+      - name: The image runs the Node version the Dockerfile names, not as root
+        run: |
+          expected="v$(sed -n 's/^FROM node:\([0-9.]*\)-.*/\1/p' operation-service/Dockerfile)"
+          actual="$(docker run --rm operation-service:ci node --version)"
+          echo "expected=$expected actual=$actual"
+          test "$actual" = "$expected"
+          test "$(docker run --rm operation-service:ci id -u)" != 0
+
+      - name: The HTTP service starts, reaches the database and stops cleanly
+        run: |
+          docker run -d --name api --network host -e DATABASE_URL -e REDIS_URL -e PORT=3001 operation-service:ci
+          healthy=no
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3001/health | grep -q '"status":"healthy"'; then healthy=yes; break; fi
+            sleep 2
+          done
+          docker logs api
+          test "$healthy" = yes
+          docker stop -t 30 api
+          test "$(docker inspect -f '{{.State.ExitCode}}' api)" = 0
+
+      - name: The worker starts with its Railway start command
+        run: |
+          docker run -d --name worker --network host -e DATABASE_URL -e REDIS_URL operation-service:ci npm run start:worker
+          running=no
+          for attempt in $(seq 1 30); do
+            if docker logs worker 2>&1 | grep -qF '[alert-worker] running'; then running=yes; break; fi
+            sleep 2
+          done
+          docker logs worker
+          test "$running" = yes
+          test "$(docker inspect -f '{{.State.Running}}' worker)" = true

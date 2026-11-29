@@ -34,6 +34,7 @@ import {
   loadInventory,
   mergeVexRegistries,
   npmFindings,
+  parseDockerfileBuildEnv,
   parseNixpacksBuildEnv,
   parseNpmAuditJson,
   parseRequirements,
@@ -517,13 +518,19 @@ async function sweep({ options, env, deps, out }) {
     for (const node of graph.nodes.values())
       addPackage('npm', node.name, node.version, asset.id);
 
-    // build hygiene: does the build install development dependencies? (nixpacks.toml)
-    const hygiene = eco.nixpacksPath
+    // build hygiene: does the build install development dependencies? (nixpacks.toml or Dockerfile)
+    const buildFile = eco.nixpacksPath || eco.buildDockerfilePath;
+    const readBuildEnv = eco.nixpacksPath
+      ? parseNixpacksBuildEnv
+      : parseDockerfileBuildEnv;
+    const hygiene = buildFile
       ? {
           asset_id: asset.id,
-          nixpacks_path: eco.nixpacksPath,
-          installs_dev_dependencies: parseNixpacksBuildEnv(
-            fs.readText(join(root, eco.nixpacksPath))
+          ...(eco.nixpacksPath
+            ? { nixpacks_path: buildFile }
+            : { dockerfile_path: buildFile }),
+          installs_dev_dependencies: readBuildEnv(
+            fs.readText(join(root, buildFile))
           ).installsDevDependencies,
           audited: false,
           dev_high_critical: 0,

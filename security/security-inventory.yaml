@@ -90,10 +90,13 @@ assets:
       - type: npm
         manifest_path: 'operation-service/package.json'
         lockfile_path: 'operation-service/package-lock.json'
-        nixpacks_path: 'operation-service/nixpacks.toml' # sets NPM_CONFIG_PRODUCTION=false
+        build_dockerfile_path: 'operation-service/Dockerfile' # installs development dependencies to build
       - type: npm
         manifest_path: 'operation-service/packages/types/package.json' # a file: dependency of the service
         covered_by_lockfile: 'operation-service/package-lock.json' # its ranges resolve there, audited above
+      - type: docker
+        dockerfile_path: 'operation-service/Dockerfile'
+        base_image: 'node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530'
     build_only_packages:
       - 'prisma'
       - '@prisma/config'
@@ -103,7 +106,7 @@ assets:
     runtime:
       type: nodejs
       declared_range: '24.x'
-      platform: railway-nixpacks # builder = "nixpacks" in railway.toml and railway.json
+      platform: railway-dockerfile # builder = "DOCKERFILE"; the image tag sets the Node patch
       verification_method: railway-build-log
 
   - id: operation-service-worker

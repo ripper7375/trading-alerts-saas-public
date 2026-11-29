@@ -36,6 +36,7 @@ import {
   mergeVexRegistries,
   normalizeInventory,
   npmFindings,
+  parseDockerfileBuildEnv,
   parseNixpacksBuildEnv,
   parseNpmAuditJson,
   parseRequirements,
@@ -1110,24 +1111,48 @@ test('parseNixpacksBuildEnv reads NPM_CONFIG_PRODUCTION from the [variables] tab
   );
 });
 
-test('the nixpacks files of the two services that install development dependencies say so', () => {
+test('parseDockerfileBuildEnv sees an install that keeps development dependencies', () => {
+  const installs = (text) =>
+    parseDockerfileBuildEnv(text).installsDevDependencies;
+  assert.equal(installs('RUN npm ci --include=dev\n'), true);
+  assert.equal(installs('RUN npm ci\n'), true);
+  assert.equal(installs('RUN apt-get update \\\n    && npm install\n'), true);
+  assert.equal(installs('RUN npm ci --omit=dev\n'), false);
+  assert.equal(installs('RUN npm install --production\n'), false);
+  assert.equal(installs('RUN npm run build && npm prune --omit=dev\n'), false);
+  assert.equal(installs('# RUN npm ci\nCMD ["npm", "ci"]\n'), false);
+  assert.equal(installs(null), false);
+});
+
+test('the build files of the Railway services that install development dependencies say so', () => {
   const inventory = loadInventory(INVENTORY_TEXT);
-  const withFile = inventory.assets.flatMap((a) =>
-    a.ecosystems
-      .filter((e) => e.nixpacksPath)
-      .map((e) => ({ id: a.id, path: e.nixpacksPath }))
-  );
-  assert.deepEqual(withFile.map((w) => w.id).sort(), [
-    'operation-service',
-    'railway-gateway',
-  ]);
-  for (const { path } of withFile) {
-    assert.equal(
-      parseNixpacksBuildEnv(readFileSync(join(ROOT, path), 'utf8'))
-        .installsDevDependencies,
-      true,
-      path
+  const withFile = (key) =>
+    inventory.assets.flatMap((a) =>
+      a.ecosystems
+        .filter((e) => e[key])
+        .map((e) => ({ id: a.id, path: e[key] }))
     );
+  const nixpacks = withFile('nixpacksPath');
+  const dockerfiles = withFile('buildDockerfilePath');
+  assert.deepEqual(
+    nixpacks.map((w) => w.id),
+    ['railway-gateway']
+  );
+  assert.deepEqual(
+    dockerfiles.map((w) => w.id),
+    ['operation-service']
+  );
+  for (const [files, parse] of [
+    [nixpacks, parseNixpacksBuildEnv],
+    [dockerfiles, parseDockerfileBuildEnv],
+  ]) {
+    for (const { path } of files) {
+      assert.equal(
+        parse(readFileSync(join(ROOT, path), 'utf8')).installsDevDependencies,
+        true,
+        path
+      );
+    }
   }
 });
 

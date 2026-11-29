@@ -63,7 +63,12 @@ search it with `Grep` instead of bulk-reading.
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
   Developer machine upgraded to `24.22.3`; guard deployed 2026-11-17. Open: verify patch >= `22.23.5` /
   `24.22.3` on Railway, Vercel, and chat VPS; launch-day 415 check on `money-service` webhooks;
-  optional `zstd` refusal decision.
+  optional `zstd` refusal decision. `operation-service` moves to its own Dockerfile (Node 24.22.3,
+  pull request opened 2026-11-29, not merged): gates and steps in
+  [railway-services-deploy](../../docs/runbooks/railway-services-deploy.md).
+- **Railway Config as Code cutoff 2027-01-01 (found 2026-11-29) — OPEN (Davin):** `railway.toml` /
+  `railway.json` stop being read; the dashboard says Railpack for the three services. Before then: Dockerfiles
+  for `railway-gateway` (Python venv) and `money-service`, then move settings off the files.
 - **Credential clean-up leftovers (2026-10-31) — OPEN (Davin):**
   Confirm 7 legacy password strings in `docs/migration/claude-chat-example-conversation.md` were never real;
   enable `secret_scanning_non_provider_patterns`; revoke old Vercel/Railway tokens; resolve Steps 7, 9, 10;

@@ -1,7 +1,7 @@
 # Runbook — Deploying the Railway services (money, operation, gateway)
 
 **Applies to:** `money-service`, `operation-service`, `railway-gateway` (Railway project `trading-alerts`,
-Nixpacks builder, GitHub source on `main`). **Owner:** Davin (dashboard, approvals) / the agent that is
+GitHub source on `main`; `operation-service` builds from its `Dockerfile`, the other two with Nixpacks). **Owner:** Davin (dashboard, approvals) / the agent that is
 making the change (everything it can verify from the repository, GitHub and build logs).
 
 Read this before any push to `main`, and before drafting a deploy prompt or walkthrough for any of the three
@@ -51,6 +51,8 @@ paste what the dashboard shows.
 2. **AGENT: the pins say the Node major you expect.** `engines.node` in each service's `package.json`
    is `24.x` (since 2026-10-31, commit `cf830f3a`). Nixpacks maps the range to a **major only**, so the
    patch comes from the nixpkgs snapshot compiled into Nixpacks and the repository cannot force it.
+   **`operation-service` is different:** the `FROM` line of `operation-service/Dockerfile` sets the exact
+   patch. Raise its tag and digest together with `base_image` in `security/security-inventory.yaml`.
 3. **DAVIN (gate): no Railway variable overrides the Node version.** In each service's Variables, look for
    `NIXPACKS_NODE_VERSION` or `RAILPACK_NODE_VERSION`. A value there beats `engines` and keeps the
    service on the old major. Delete it or set it to `24`.
@@ -99,6 +101,20 @@ For each service:
    venv step fails, the build fails and the previous deployment keeps running.
 4. **`money-service` only, DAVIN:** push at low traffic. Afterwards watch the logs for one or two real
    webhook deliveries (2xx, no 5xx, no retries piling up) before calling it done. dLocal will never deliver (no production account, declined 2026-10-27), and while the app has not launched there may be no real delivery at all: say so in the report instead of waiting. The first real delivery after launch is also the launch-day check for a 415 from the Brotli guard (the Node.js item in waiting-on): report it, and Davin closes that half.
+
+## First deploy of `operation-service` from its Dockerfile (once; remove this section afterwards)
+
+1. **AGENT, before the merge:** the CI job _operation-service image_ passed on the pull request.
+2. **DAVIN (gate), before the merge:** in the `operation-service` settings, confirm that no custom Start
+   Command or Build Command is set. Optionally set the Healthcheck Path to `/health` there. Set it on this
+   service only, never in `railway.toml`: the worker shares that file and serves no HTTP.
+3. **AGENT (build log):** it says a Dockerfile was detected, and the base image is the one in `FROM`.
+4. **AGENT (URL):** `/health` answers 200 with the database `up`. **DAVIN:** sign in once on the live site.
+5. **DAVIN, then the worker:** `operation-service-worker` has no GitHub source and does not deploy on a push.
+   Either connect it to this repository (root directory `/operation-service`) or run `railway up` for it from
+   a clean checkout of the merged `main`. Its start command must stay `npm run start:worker`.
+6. **AGENT (worker log):** `[alert-worker] running`, without the words "in operation-service-worker
+   service" (that line means `dist/main` started, which skips the account-deletion scheduler).
 
 ## C. If something goes wrong
 
