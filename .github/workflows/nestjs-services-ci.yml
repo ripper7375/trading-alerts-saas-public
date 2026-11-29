@@ -52,13 +52,16 @@ jobs:
           cache: npm
           cache-dependency-path: operation-service/package-lock.json
 
-      # `postinstall` runs `prisma generate`.
+      # `.npmrc` sets `ignore-scripts=true`: no install script runs, so generate by name.
       - name: Install dependencies
         run: npm ci
 
+      - name: Generate Prisma client
+        run: npm run prisma:generate
+
       # `@trading-alerts/types` is `file:./packages/types` and resolves to its `dist/`, which is
-      # not committed. `npm run build` does this in its `prebuild`; the type-check and the
-      # tests below need it first.
+      # not committed. `npm run build` also does this; the type-check and the tests below need it
+      # first.
       - name: Build shared types package
         run: npm run build --prefix packages/types
 
@@ -89,9 +92,12 @@ jobs:
           cache: npm
           cache-dependency-path: money-service/package-lock.json
 
-      # `postinstall` runs `prisma generate`.
+      # `.npmrc` sets `ignore-scripts=true`: no install script runs, so generate by name.
       - name: Install dependencies
         run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run prisma:generate
 
       - name: Type-check
         run: npx tsc --noEmit
@@ -132,9 +138,12 @@ jobs:
       - name: Install Python test dependencies
         run: python -m pip install pyyaml==6.0.2 jsonschema==4.25.0
 
-      # `postinstall` runs `prisma generate`.
+      # `.npmrc` sets `ignore-scripts=true`: no install script runs, so generate by name.
       - name: Install dependencies
         run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run prisma:generate
 
       # `npm run lint` is not a step here: the package has no ESLint configuration of its own and
       # the root `eslint.config.mjs` ignores `railway-gateway/**`, so the script exits 2 with

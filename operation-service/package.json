@@ -8,8 +8,7 @@
     "npm": ">=9.0.0"
   },
   "scripts": {
-    "prebuild": "npm run build --prefix packages/types",
-    "build": "nest build",
+    "build": "npm run build --prefix packages/types && npm run prisma:generate && nest build",
     "start": "node dist/main",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",

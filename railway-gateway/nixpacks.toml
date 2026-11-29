@@ -23,7 +23,7 @@ nixPkgs = ["...", "python311"]
 
 [phases.install]
 cmds = [
-  "npm install --include=dev",
+  "npm ci --include=dev",
   # --copies: the venv does not point into the nix store. --only-binary: a missing wheel
   # fails the build loudly instead of compiling from source (no compiler on purpose).
   "python3.11 -m venv --copies /opt/venv",
