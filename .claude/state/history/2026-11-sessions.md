@@ -12,6 +12,22 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 
 Back to [history index](./index.md).
 
+<!-- session 2026-11-29 operation-service-dockerfile-pr -->
+
+> **Ad-hoc session (2026-11-29), branch `chore/operation-service-dockerfile-node-24` (`405da37a`),
+> [PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550) open, **not merged**:
+> `operation-service` moves from Nixpacks to a Dockerfile pinned to Node 24.22.3; details in the
+> [handoff](../../../docs/handoffs/2026-11-29-operation-service-dockerfile-pr.md).**
+> **Needs from Davin:** the gates before the merge (a merge deploys production): all checks green, above all
+> `operation-service image` (`main` requires no status check, so GitHub does not enforce it); the dashboard
+> gates and healthcheck decision in the
+> [runbook](../../../docs/runbooks/railway-services-deploy.md); confirm which services deploy on the merge; then the
+> worker. Realign both computers after the merge.
+> **Changed & verified:** 18 files, committed from a worktree; `main` and the main checkout did not move. Local:
+> security script tests 616 passed, operating-docs check passed, Prettier clean. CI at 15:05 UTC: 4 PENDING, 27 PASS, 1 SKIPPED; `operation-service image` PASS.
+> **Unconfirmed / found:** the Linux image is verified only by CI; Git hooks did not run in the worktree (monolith
+> pre-push checks left to CI). `money-service` automatic deploy behaviour unconfirmed.
+
 <!-- session 2026-11-29 terminal-chart-ohlcv -->
 
 > **Ad-hoc session (2026-11-29), `main` `1b156784` (`PR #548`, commit `d51c819c`): terminal candlesticks now come

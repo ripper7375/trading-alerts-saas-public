@@ -68,7 +68,10 @@ search it with `Grep` instead of bulk-reading.
   ([PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), `7fbac9d0`). **Open:** `money-service`, the remaining Railway service (still Nixpacks); the
   gateway's first closed-bar cycle on the new image (market closed at the deploy); verify patch >=
   `22.23.5` / `24.22.3` on Vercel and chat VPS; launch-day 415 check on `money-service` webhooks; optional
-  `zstd` refusal decision. Steps:
+  `zstd` refusal decision. The `money-service` Dockerfile is drafted on the local branch
+  `chore/money-service-dockerfile-node-24` and needs Davin's sign-off before any push; its draining seconds
+  (Railway default `0`) are his decision
+  ([handoff](../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md)). Steps:
   [railway-services-deploy](../../docs/runbooks/railway-services-deploy.md).
 - **Railway Config as Code cutoff 2027-01-01 (found 2026-11-29) — OPEN (Davin):** `railway.toml` /
   `railway.json` stop being read. The dashboard builder still says Railpack, also on `operation-service`, its

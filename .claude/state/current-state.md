@@ -59,6 +59,22 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-11-30 money-service-dockerfile-draft -->
+
+> **Ad-hoc session (2026-11-30), branch `chore/money-service-dockerfile-node-24` (local, **not pushed**):
+> `railway-gateway` closed out after [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552)
+> (`7fbac9d0`), and the `money-service` Dockerfile drafted and checked locally; details in the
+> [handoff](../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md).**
+> **Needs from Davin:** sign-off before any push of the `money-service` change (payments); the pull request needs
+> `security-override`; confirm automatic deploys are off before a merge; before a deploy, the runbook gates,
+> including the draining seconds (Railway default `0`); watch the gateway's first closed-bar cycle.
+> **Changed & verified:** `main` fast-forwarded to `7fbac9d0`, unrelated files unchanged; old worktree and branch
+> removed. Railway read: gateway `bbad6192` SUCCESS, pinned images, healthcheck succeeded. Local: security tests
+> 616 passed; `money-service` type check and build passed, 82 suites / 1312 tests; image steps replayed and
+> smoke-tested (`/health` healthy, clean stop); `.env` excluded from the build context.
+> **Unconfirmed / found:** no Docker here, so the image is proven only by CI after a push; `/health` reports the
+> database only; nothing was deployed.
+
 <!-- session 2026-11-29 operation-service-dockerfile-closeout -->
 
 > **Ad-hoc session (2026-11-29), `main` `c86e8091` ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550), merged 15:22Z): `operation-service` and its worker run
@@ -74,19 +90,3 @@ Full historical details of earlier builds live in
 > live sign-in on production passed. Docs: deploy runbook, infrastructure, waiting-on.
 > **Unconfirmed / found:** the dashboard builder still says Railpack (the file overrides it until the cutoff); the
 > worker entry in the security inventory waits for the gateway PR.
-
-<!-- session 2026-11-29 operation-service-dockerfile-pr -->
-
-> **Ad-hoc session (2026-11-29), branch `chore/operation-service-dockerfile-node-24` (`405da37a`),
-> [PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550) open, **not merged**:
-> `operation-service` moves from Nixpacks to a Dockerfile pinned to Node 24.22.3; details in the
-> [handoff](../../docs/handoffs/2026-11-29-operation-service-dockerfile-pr.md).**
-> **Needs from Davin:** the gates before the merge (a merge deploys production): all checks green, above all
-> `operation-service image` (`main` requires no status check, so GitHub does not enforce it); the dashboard
-> gates and healthcheck decision in the
-> [runbook](../../docs/runbooks/railway-services-deploy.md); confirm which services deploy on the merge; then the
-> worker. Realign both computers after the merge.
-> **Changed & verified:** 18 files, committed from a worktree; `main` and the main checkout did not move. Local:
-> security script tests 616 passed, operating-docs check passed, Prettier clean. CI at 15:05 UTC: 4 PENDING, 27 PASS, 1 SKIPPED; `operation-service image` PASS.
-> **Unconfirmed / found:** the Linux image is verified only by CI; Git hooks did not run in the worktree (monolith
-> pre-push checks left to CI). `money-service` automatic deploy behaviour unconfirmed.
