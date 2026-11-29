@@ -34,7 +34,8 @@ Full historical details of earlier builds live in
 - **Security & CI (2026-10-23..11-21):** remediation WS-1..WS-17 built (pending deploy/migrations);
   PRs #511–#519 merged & deployed; Dependabot non-prod triage ([PR #520](https://github.com/ripper7375/trading-alerts-saas-public/pull/520))
   cut open alerts 5,498 -> 90; GitHub Ruleset Stage 1 (`27789976`) active on `main`; Node floor
-  **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open).
+  **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open). `operation-service` and
+  its worker run it from a Dockerfile since 2026-11-29 ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550)); gateway and money-service open.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -57,39 +58,34 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
-<!-- session 2026-11-29 terminal-chart-ohlcv -->
+<!-- session 2026-11-29 operation-service-dockerfile-closeout -->
 
-> **Ad-hoc session (2026-11-29), `main` `1b156784` (`PR #548`, commit `d51c819c`): terminal candlesticks now come
-> from `market_data_v6`; details in the
-> [Phase 2C handoff](../../docs/handoffs/2026-11-29-terminal-chart-phase2c-review-and-verify.md) and the
-> [plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md).**
-> **Needs from Davin:** the Phase 3 choice for line-touch alerts (3A / 3B / 3C); realign computer 2 to the current
-> `main`, which also took the supply-chain [PR #549](https://github.com/ripper7375/trading-alerts-saas-public/pull/549)
-> the same day.
-> **Changed & verified:** new `GET /api/market-data/ohlcv`, `useOhlcvFeed` / `useOhlcvDbFeed`, scrolled-view hold,
-> chart overlay stacking. Before merge: `test:ci` 653 suites / 22,057 tests passed (2 suites / 31 tests skipped),
-> `tsc` exit 0, lint 0 errors, build 170 MB (CI 179 MB). After merge: Vercel and Railway statuses success; signed-out
-> request to the new route answers `401`. Davin's signed-in smoke test on `/free` and `/terminal` **passed** (M15 and
-> M5 over the same span, M5 overlay aligned, `ohlcv` 200, no `localhost:5001` or CSP errors). Phase 2C = PASS.
-> **Unconfirmed / found:** not reported in that test: padlock, hidden tab, news lines, view hold with new data (needs
-> an open market). Unrelated chat socket errors seen in the console, not investigated. One check had failed on the
-> merge commit, the production-migrations one (expected; log not opened). Follow-ups: English error detail on a failed
-> load, a possible extra request on an early timer, no OpenAPI entry for the route.
+> **Ad-hoc session (2026-11-29), `main` `c86e8091` ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550), merged 15:22Z): `operation-service` and its worker run
+> from `operation-service/Dockerfile` (Node 24.22.3) in production; pilot closed out; details in the
+> [handoff](../../docs/handoffs/2026-11-29-operation-service-dockerfile-pr.md).**
+> **Needs from Davin:** merge the docs-only pull request that carries these files (a merge rebuilds the Vercel
+> monolith); realign computer 1; next the `railway-gateway` Dockerfile, then `money-service`, both before the
+> 2027-01-01 config cutoff.
+> **Changed & verified:** `main` fast-forwarded `f0bf6c70` -> `c86e8091` with no working file rewritten; pilot
+> worktree and local branch removed. Railway read: `757879a3` SUCCESS, pinned base image, healthcheck succeeded,
+> `/health` 200 database up; worker `6fa87ed6` SUCCESS, pinned image, `[alert-worker] running`, account deletion
+> worker enabled; `railway-gateway` skipped, no `money-service` deploy; PR checks 36 passed. Davin reports that the
+> live sign-in on production passed. Docs: deploy runbook, infrastructure, waiting-on.
+> **Unconfirmed / found:** the dashboard builder still says Railpack (the file overrides it until the cutoff); the
+> worker entry in the security inventory waits for the gateway PR.
 
-<!-- session 2026-11-28 preview-auth-and-session-id -->
+<!-- session 2026-11-29 operation-service-dockerfile-pr -->
 
-> **Ad-hoc session (2026-11-28), `main` `4c22b6cc` (`PR #543`, commit `2ae91fe0` on top of `8df7591e`): resolved
-> Preview PRO-as-FREE sign-in regression and enforced fail-closed `session.user.id` server guarantees; details in
-> [handoff](../../docs/handoffs/2026-11-28-preview-auth-and-session-id.md).**
-> **Root cause & DB fix:** Preview logs showed `davintrade-dev-db` missing `User.sessionVersion` (at 29 of 42
-> migrations); `callbacks.jwt` failed on lookup and returned a partial token (`tier` downgraded to FREE). Applied 13
-> migrations so `davintrade-dev-db` matches `prisma/migrations` at 42/42.
-> **Changed & verified:** `lib/auth/auth-options.ts` `callbacks.jwt` now fails closed on lookup error or missing `id`
-> (`SIGN_IN_FAILED` / `SESSION_REVOKED`, clears cookie); added `session.user.id` checks across 38 server files (44 call
-> sites including 5 `permissions.ts` helpers) and 186 regression tests. Full Jest suite passed (647 suites, 21,629
-> tests; 6 suites / 319 tests skipped), `tsc` exit 0, ESLint 0 errors (5 warnings). Production unauthenticated smoke
-> test on `davintrade.app` passed; authenticated `davintrade.app` check confirmed `/api/auth/session` includes `id` and
-> `tier: "PRO"`, `/dashboard` shows `2/100` PRO, and `/terminal` loads PRO.
-> **Needs from Davin / open:** Confirm Vercel Preview `DATABASE_URL` scope vs `davintrade-dev-db`, audit OAuth callback
-> sign-in behavior on DB error, keep monitoring `/pro/currency-index` empty-data on production, and review the 7
-> role-only admin routes separately. Local main checkout fast-forwarded to `4c22b6cc` and merged worktree removed.
+> **Ad-hoc session (2026-11-29), branch `chore/operation-service-dockerfile-node-24` (`405da37a`),
+> [PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550) open, **not merged**:
+> `operation-service` moves from Nixpacks to a Dockerfile pinned to Node 24.22.3; details in the
+> [handoff](../../docs/handoffs/2026-11-29-operation-service-dockerfile-pr.md).**
+> **Needs from Davin:** the gates before the merge (a merge deploys production): all checks green, above all
+> `operation-service image` (`main` requires no status check, so GitHub does not enforce it); the dashboard
+> gates and healthcheck decision in the
+> [runbook](../../docs/runbooks/railway-services-deploy.md); confirm which services deploy on the merge; then the
+> worker. Realign both computers after the merge.
+> **Changed & verified:** 18 files, committed from a worktree; `main` and the main checkout did not move. Local:
+> security script tests 616 passed, operating-docs check passed, Prettier clean. CI at 15:05 UTC: 4 PENDING, 27 PASS, 1 SKIPPED; `operation-service image` PASS.
+> **Unconfirmed / found:** the Linux image is verified only by CI; Git hooks did not run in the worktree (monolith
+> pre-push checks left to CI). `money-service` automatic deploy behaviour unconfirmed.
