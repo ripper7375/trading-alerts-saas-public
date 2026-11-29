@@ -10,9 +10,8 @@ name: Custom SAST (Semgrep)
 #   1. the rules over their own test cases (scripts/security/semgrep-fixtures.mjs, written to a folder
 #      outside the repository). A case a rule no longer reports, or a clean case it reports, FAILS the
 #      job whatever the mode: a rule that does not do what it says is no protection.
-#   2. the rules over the repository. INFORMATIVE at first (exit 0): the ruleset is run on the
-#      repository's own code before it is allowed to fail anything, and SEMGREP_BLOCKING is turned on
-#      once the first runs show no finding. An engine or rule error always fails.
+#   2. the rules over the repository. BLOCKING since 2026-11-29 (SEMGREP_BLOCKING), once the runs on
+#      main showed no finding: an ERROR finding fails the job. An engine or rule error always fails.
 #
 # The same regexes run in Node in the unit tests below (scripts/security/semgrep-rules-lib.mjs), so a
 # difference between the two engines shows up in this job.
@@ -65,8 +64,8 @@ concurrency:
 env:
   SEMGREP_VERSION: '1.184.0'
   SEMGREP_IMAGE: 'semgrep/semgrep@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed'
-  # Informative until the first runs show no finding. Set to 'true' to fail on an ERROR finding.
-  SEMGREP_BLOCKING: 'false'
+  # Blocking since 2026-11-29 (the runs on main showed no finding): an ERROR finding fails the job.
+  SEMGREP_BLOCKING: 'true'
   SEMGREP_SEND_METRICS: 'off'
 
 jobs:

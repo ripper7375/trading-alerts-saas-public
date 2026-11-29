@@ -10,7 +10,7 @@
 # Dependabot triage prefixes. A change needs the `security-override` label
 # (check-overrides.yml).
 schema_version: '3.0'
-updated_at: '2026-11-22'
+updated_at: '2026-11-29'
 
 toolchain_pins:
   pnpm_version: '10.34.9' # exact; mirrors the "packageManager" field of package.json
@@ -160,7 +160,8 @@ assets:
 
   - id: flask-api
     name: 'Railway service flask-api'
-    lifecycle: needs_owner_confirmation # present in Railway, in no earlier inventory or runbook
+    lifecycle: archived # retired (owner, 2026-11-28); the owner has deleted the service in Railway (confirmed 2026-11-29)
+    exposure_tier: 4
 
   - id: chat-server
     name: 'Socket.IO chat server (<CHAT_VPS_IP>)'
@@ -239,9 +240,11 @@ assets:
         manifest_path: 'davintrade-stack-d-and-e/engine-1-5-new/mcd_common/requirements.txt'
 
   - id: mt5-service-legacy
-    name: 'Flask MT5 service'
-    lifecycle: needs_owner_confirmation # touched recently; the owner confirms whether it is active or archived
-    exposure_tier: 4
+    name: 'Flask MT5 service (Thai Windows MT5 VPS)'
+    lifecycle: production # active (owner, 2026-11-28): runs on the Thai Windows MT5 VPS; the id keeps its old suffix
+    deployment_evidence: 'mt5-service/deploy/windows-install-service.ps1'
+    exposure_tier: 3
+    trust_boundaries: [market-data-origin]
     ecosystems:
       - type: pip
         manifest_path: 'mt5-service/requirements.txt'

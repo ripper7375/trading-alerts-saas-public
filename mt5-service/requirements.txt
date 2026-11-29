@@ -17,8 +17,11 @@ eventlet==0.33.3
 # For CI/CD testing on Linux, we skip this dependency
 
 # Data processing
-pandas>=2.0.0
-numpy>=1.24.0
+# pandas, numpy and pydantic were pinned on 2026-11-29 from a clean Python 3.11 install, not
+# from a `pip freeze` of the live MT5 VPS: compare with the VPS before reinstalling there.
+# numpy 2.4.6 needs Python 3.11 or newer.
+pandas==2.3.3
+numpy==2.4.6
 
 # Database
 psycopg2-binary==2.9.9
@@ -32,7 +35,7 @@ requests==2.31.0
 python-dotenv==1.0.0
 
 # Validation and API type definitions
-pydantic>=2.12.0  # Runtime validation for API responses
+pydantic==2.12.5  # Runtime validation for API responses
 
 # Logging
 colorlog==6.8.0

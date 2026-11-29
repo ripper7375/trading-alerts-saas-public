@@ -278,8 +278,8 @@ test('Semgrep: an image pinned by digest, the same version the comment names, me
   assert.equal(envValue(ALL.semgrep, 'SEMGREP_SEND_METRICS'), 'off');
   assert.equal(
     envValue(ALL.semgrep, 'SEMGREP_BLOCKING'),
-    'false',
-    'informative at first'
+    'true',
+    'blocking since the baseline on main showed no finding'
   );
   const scans = runBlocks(ALL.semgrep).filter((b) => b.includes('docker run'));
   assert.equal(scans.length, 2, 'the fixtures, then the repository');
