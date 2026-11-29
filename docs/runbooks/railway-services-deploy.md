@@ -14,7 +14,7 @@ pipeline have their own runbooks; see [infrastructure.md](../../.claude/architec
 | -------------------------- | ------------------------------ | ------------------------------------------------------------------------- |
 | `operation-service`        | `operation-service/Dockerfile` | it touches `/operation-service/**`; otherwise the deployment is `Skipped` |
 | `operation-service-worker` | `operation-service/Dockerfile` | it touches `/operation-service/**`                                        |
-| `railway-gateway`          | Nixpacks                       | it touches `/railway-gateway/**`; otherwise `Skipped`                     |
+| `railway-gateway`          | `railway-gateway/Dockerfile`   | it touches `/railway-gateway/**`; otherwise `Skipped`                     |
 | `money-service`            | Nixpacks                       | never by itself: Davin starts it (`Deploy Latest Commit`), last           |
 
 So **a push to `main` is a production deploy** of every service whose watch path it touches and, through
@@ -25,7 +25,8 @@ no status check, so checks are confirmed on the pull request, before the merge.
 - **Observed on 2026-11-29** ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
   `c86e8091`): `operation-service` deployed, `railway-gateway` was `Skipped`, `money-service` got no
   deployment. The worker, connected to GitHub that day with the same watch path, was deployed from the same
-  commit.
+  commit. [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552) (`7fbac9d0`), the same day: `railway-gateway` deployed, `operation-service`, the worker
+  and `pgbouncer` were `Skipped`, `money-service` got no deployment.
 - **Re-check it, do not assume it.** The Railway dashboard is the authority. An agent can read what Railway
   did for a commit from GitHub:
 
@@ -54,14 +55,16 @@ paste what the dashboard shows.
 1. **AGENT: the commits are the intended ones.** Railway builds from GitHub `main`. Check `git status` and
    `git log origin/main..main`. Push only when Davin asks; pushing is deploying.
 2. **AGENT: the pins say the Node version you expect.** `engines.node` in each service's `package.json`
-   is `24.x` (since 2026-10-31, commit `cf830f3a`). Nixpacks maps the range to a **major only**, so the
-   patch comes from the nixpkgs snapshot compiled into Nixpacks and the repository cannot force it.
-   **`operation-service` and its worker are different:** the `FROM` line of `operation-service/Dockerfile`
-   sets the exact patch. Raise its tag and digest together with `base_image` in
+   is `24.x` (since 2026-10-31, commit `cf830f3a`). Under Nixpacks (`money-service`) the range maps to a
+   **major only**, so the patch comes from the nixpkgs snapshot compiled into Nixpacks and the repository
+   cannot force it. **The services that build from a Dockerfile are different** (`operation-service` with its
+   worker, and `railway-gateway`): the `FROM` lines of that Dockerfile set the exact patch, for the gateway
+   also the Python patch. Raise a tag and its digest together with the matching `base_image` in
    `security/security-inventory.yaml`.
-3. **DAVIN (gate): no Railway variable overrides the Node version.** In each service's Variables, look for
-   `NIXPACKS_NODE_VERSION` or `RAILPACK_NODE_VERSION`. A value there beats `engines` and keeps the
-   service on the old major. Delete it or set it to `24`.
+3. **DAVIN (gate): no Railway variable overrides the Node version.** In the Variables of a service that
+   builds with Nixpacks (`money-service`), look for `NIXPACKS_NODE_VERSION` or `RAILPACK_NODE_VERSION`. A
+   value there beats `engines` and keeps the service on the old major. Delete it or set it to `24`. A
+   Dockerfile build does not read them.
 4. **DAVIN (gate): which services may deploy with this push.** Ask whether any service must be held back,
    `money-service` above all. Item 6 holds only while that service stays on manual deploys: confirm that in
    the dashboard. Do not push a change to `money-service` until he has answered.
@@ -101,10 +104,13 @@ For each service that deploys:
 2. **AGENT (from a pasted log, a URL or the commit statuses above):** the deployment reaches Active and the
    health check passes. `operation-service` has the healthcheck path `/health` in its dashboard settings, and
    `/health` answers 200 with the database `up`. Never put a healthcheck in
-   `operation-service/railway.toml`: the worker shares that file and serves no HTTP.
-3. **`railway-gateway` only, AGENT (from a pasted log):** the install phase creates `/opt/venv` with
-   Python 3.11 and pip installs `python-requirements.txt` without compiling (`--only-binary`). If the
-   venv step fails, the build fails and the previous deployment keeps running.
+   `operation-service/railway.toml`: the worker shares that file and serves no HTTP. `railway-gateway` has
+   `/api/v1/health` in its dashboard settings (read 2026-11-29); that route answers 200 also when it reports
+   `degraded`, so read the body.
+3. **`railway-gateway` only, AGENT (from the build and runtime logs):** the `python` stage creates
+   `/opt/venv` and pip installs `python-requirements.txt` without compiling (`--only-binary`); if that
+   step fails, the build fails and the previous deployment keeps running. With the market open, a closed-bar
+   cycle then completes without a Python, permission or module error.
 4. **`money-service` only, DAVIN:** push at low traffic. Afterwards watch the logs for one or two real
    webhook deliveries (2xx, no 5xx, no retries piling up) before calling it done. dLocal will never deliver (no production account, declined 2026-10-27), and while the app has not launched there may be no real delivery at all: say so in the report instead of waiting. The first real delivery after launch is also the launch-day check for a 415 from the Brotli guard (the Node.js item in waiting-on): report it, and Davin closes that half.
 
@@ -112,8 +118,9 @@ For each service that deploys:
    the dashboard), and the log shows `[alert-worker] running` and `account deletion worker enabled`. The line
    "running in operation-service-worker service" instead means `dist/main` started, which skips the
    account-deletion scheduler.
-6. **AGENT, before merging a change to `operation-service`:** the CI job _operation-service image_ passed on
-   the pull request. It builds the Linux image and starts both processes.
+6. **AGENT, before merging a change to `operation-service` or `railway-gateway`:** its image job
+   (_operation-service image_, _railway-gateway-image_) passed on the pull request. It builds the Linux image
+   and starts the service.
 
 ## C. If something goes wrong
 

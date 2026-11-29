@@ -59,6 +59,7 @@ related_docs:
 - **The three NestJS services have CI** (`.github/workflows/nestjs-services-ci.yml`, Remediation Tier 0, 2026-10-16): one job each,
   Node 24 (Node 22 until 2026-10-31), `npm ci`, `tsc --noEmit`, tests and `nest build`; the gateway also runs its e2e specs, `check:sensor-kit`
   and installs Python 3.11 with `pyyaml==6.0.2 jsonschema==4.25.0` (its sensor specs skip silently without them). It runs on GitHub on every push (green for all three at `1f680cfb`).
+  Two image jobs (`operation-service image`, `railway-gateway-image`) also build those Dockerfiles and start the containers.
   No `npm run lint` for the gateway: the script matches no files. Report: `docs/handoffs/2026-10-16-nestjs-tier0-tier2-execution.md`.
 - **The bundle checks measure the shipped `.next`, not Turbopack's build cache** (2026-11-23):
   `.github/workflows/bundle-monitor.yml` and the `build-check` job of `.github/workflows/tests.yml` take
@@ -77,8 +78,9 @@ related_docs:
   `engines.node` is `24.x` in the three NestJS services and `>=24.0.0` in the monolith and `frontend/`; `packages/types` stays `>=22.0.0`.
   Every CI workflow runs Node 24 and `.nvmrc` says `24`. Vercel maps the monolith to the latest 24.x and rolls patch releases itself. Under
   Nixpacks Railway maps the range to a **major only**, so the repo cannot set the patch there. `operation-service` and
-  `operation-service-worker` build from `operation-service/Dockerfile` (live on 24.22.3 since 2026-11-29, `c86e8091`): the image tag and
-  digest set the patch, raised by hand at each Node security release. `money-service` and `railway-gateway` are still on Nixpacks.
+  `operation-service-worker` build from `operation-service/Dockerfile` (live on 24.22.3 since 2026-11-29, `c86e8091`), and
+  `railway-gateway` from `railway-gateway/Dockerfile` (Node 24.22.3 and Python 3.11.18, live since 2026-11-29, `7fbac9d0`): the image
+  tags and digests set the patches, raised by hand at each security release. `money-service` is still on Nixpacks.
   Railway stops reading `railway.toml` / `railway.json` on **2027-01-01**, and the dashboard builder still says Railpack.
   Which major Railway used before the Node 24 change was never confirmed. The chat stack's two Dockerfiles
   (`infra/contabo-chat-stack/apps/server`, `apps/bot-worker`) say `node:22-alpine` since 2026-10-22; the VPS picks them up only through the rebuild in
