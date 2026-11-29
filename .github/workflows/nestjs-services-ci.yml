@@ -247,3 +247,88 @@ jobs:
           docker logs worker
           test "$running" = yes
           test "$(docker inspect -f '{{.State.Running}}' worker)" = true
+
+  # The same check for railway-gateway, whose image carries Node and the Python sensor kit.
+  railway-gateway-image:
+    name: railway-gateway-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          # The throwaway database of this job: no password, reachable from the runner only.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - '6379:6379'
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+      REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: railway-gateway/package-lock.json
+
+      - name: Build the image
+        run: docker build -t railway-gateway:ci railway-gateway
+
+      - name: The image runs the versions the Dockerfile names, not as root
+        run: |
+          expected="v$(sed -n 's/^FROM node:\([0-9.]*\)-.*/\1/p' railway-gateway/Dockerfile)"
+          actual="$(docker run --rm railway-gateway:ci node --version)"
+          echo "node expected=$expected actual=$actual"
+          test "$actual" = "$expected"
+          expected="Python $(sed -n 's/^FROM python:\([0-9.]*\)-.*/\1/p' railway-gateway/Dockerfile)"
+          for command in python /opt/venv/bin/python; do
+            actual="$(docker run --rm railway-gateway:ci "$command" --version)"
+            echo "$command expected=$expected actual=$actual"
+            test "$actual" = "$expected"
+          done
+          test "$(docker run --rm railway-gateway:ci sh -c 'command -v python')" = /opt/venv/bin/python
+          test "$(docker run --rm railway-gateway:ci id -u)" != 0
+
+      - name: The Python environment, the sensor kit and the operator scripts load
+        run: |
+          docker run --rm railway-gateway:ci python -c "import yaml, jsonschema, rpds, bz2, ctypes, decimal, hashlib, lzma, sqlite3, ssl, uuid, zlib; print('python imports ok')"
+          docker run --rm -w /app/sensors railway-gateway:ci python -m mcd_worker.cli --help
+          docker run --rm railway-gateway:ci node -e "require('ts-node/register/transpile-only'); require('./src/sensors/replay'); console.log('operator scripts load ok')"
+
+      - name: Create the tables in the throwaway database
+        working-directory: railway-gateway
+        run: |
+          npm ci
+          echo 'module.exports = { datasource: { url: process.env.DATABASE_URL } };' > "$RUNNER_TEMP/prisma.config.js"
+          npx --no-install prisma migrate diff --config "$RUNNER_TEMP/prisma.config.js" \
+            --from-empty --to-schema "$PWD/prisma/schema.prisma" --script > "$RUNNER_TEMP/schema.sql"
+          test -s "$RUNNER_TEMP/schema.sql"
+          psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/schema.sql"
+
+      - name: The service starts with the sensor worker on, is healthy and stops cleanly
+        run: |
+          docker run -d --name gateway --network host -e DATABASE_URL -e REDIS_URL -e PORT=3000 \
+            -e SENSOR_WORKER_ENABLED=true -e SENSOR_ENGINE_DIR=/app/sensors railway-gateway:ci
+          healthy=no
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/v1/health | grep -q '"status":"healthy"'; then healthy=yes; break; fi
+            sleep 2
+          done
+          curl -sS http://127.0.0.1:3000/api/v1/health || true
+          echo
+          docker logs gateway
+          test "$healthy" = yes
+          docker stop -t 30 gateway
+          test "$(docker inspect -f '{{.State.ExitCode}}' gateway)" = 0

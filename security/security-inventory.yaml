@@ -111,7 +111,20 @@ assets:
 
   - id: operation-service-worker
     name: 'Railway worker service (operation-service worker mode)'
-    lifecycle: needs_owner_confirmation # present in Railway, in no earlier inventory or runbook
+    lifecycle: production # builds from GitHub main since 2026-11-29 (owner)
+    deployment_evidence: '.claude/architecture/infrastructure.md'
+    exposure_tier: 2
+    trust_boundaries: [user-data, operations, internal-queue]
+    public_endpoints: [] # no domain, no TCP proxy
+    ecosystems: # its npm dependencies are the lockfile of operation-service, audited there
+      - type: docker
+        dockerfile_path: 'operation-service/Dockerfile'
+        base_image: 'node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530'
+    runtime:
+      type: nodejs
+      declared_range: '24.x'
+      platform: railway-dockerfile # shares operation-service's Dockerfile and railway.toml
+      verification_method: railway-build-log
 
   - id: railway-gateway
     name: 'NestJS Railway gateway (MT5 ingest, BullMQ and sensor kit)'
@@ -123,9 +136,15 @@ assets:
       - type: npm
         manifest_path: 'railway-gateway/package.json'
         lockfile_path: 'railway-gateway/package-lock.json'
-        nixpacks_path: 'railway-gateway/nixpacks.toml'
+        build_dockerfile_path: 'railway-gateway/Dockerfile' # installs development dependencies and keeps them
       - type: pip
-        manifest_path: 'railway-gateway/python-requirements.txt' # installed in the nixpacks install phase
+        manifest_path: 'railway-gateway/python-requirements.txt' # installed into /opt/venv by the Dockerfile
+      - type: docker
+        dockerfile_path: 'railway-gateway/Dockerfile'
+        base_image: 'node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530'
+      - type: docker
+        dockerfile_path: 'railway-gateway/Dockerfile'
+        base_image: 'python:3.11.18-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1'
     build_only_packages:
       - 'prisma'
       - '@prisma/config'
@@ -135,7 +154,7 @@ assets:
     runtime:
       type: nodejs
       declared_range: '24.x'
-      platform: railway-nixpacks # builder = "nixpacks" in railway.toml
+      platform: railway-dockerfile # builder = "DOCKERFILE"; the image tags set the patch versions
       verification_method: railway-build-log
 
   - id: railway-pgbouncer

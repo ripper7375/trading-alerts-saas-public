@@ -7,8 +7,9 @@
 # operate, and nothing about the contract (idempotency, response codes,
 # queue draining) depends on the split. Revisit only if real load justifies it.
 
+# The image, with the exact Node and Python versions, comes from ./Dockerfile.
 [build]
-builder = "nixpacks"
+builder = "DOCKERFILE"
 
 [[services]]
 name = "gateway"
