@@ -61,14 +61,20 @@ search it with `Grep` instead of bulk-reading.
   `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-ups WS-8b and WS-12b, and
   go/no-go on WS-18 (nonce CSP) & WS-19 (Postgres TLS).
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
-  Developer machine upgraded to `24.22.3`; guard deployed 2026-11-17. Open: verify patch >= `22.23.5` /
-  `24.22.3` on Railway, Vercel, and chat VPS; launch-day 415 check on `money-service` webhooks;
-  optional `zstd` refusal decision. `operation-service` moves to its own Dockerfile (Node 24.22.3,
-  pull request opened 2026-11-29, not merged): gates and steps in
+  Developer machine upgraded to `24.22.3`; guard deployed 2026-11-17. **Done 2026-11-29:**
+  `operation-service` (`757879a3`) and `operation-service-worker` (`6fa87ed6`) verified live on `24.22.3`
+  in Railway production, each from `operation-service/Dockerfile`
+  ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550), `c86e8091`). **Open:**
+  `railway-gateway` and `money-service` (still Nixpacks); verify patch >= `22.23.5` / `24.22.3` on Vercel
+  and chat VPS; launch-day 415 check on `money-service` webhooks; optional `zstd` refusal decision. In the
+  `railway-gateway` PR also update the `operation-service-worker` entry of `security/security-inventory.yaml`
+  (still `needs_owner_confirmation`; it now builds from GitHub `main`). Steps:
   [railway-services-deploy](../../docs/runbooks/railway-services-deploy.md).
 - **Railway Config as Code cutoff 2027-01-01 (found 2026-11-29) — OPEN (Davin):** `railway.toml` /
-  `railway.json` stop being read; the dashboard says Railpack for the three services. Before then: Dockerfiles
-  for `railway-gateway` (Python venv) and `money-service`, then move settings off the files.
+  `railway.json` stop being read. The dashboard builder still says Railpack, also on `operation-service` and
+  its worker (the file overrides it today). Before then: Dockerfiles for `railway-gateway` (Python venv) and
+  `money-service`, then move each service's builder and other file settings to the dashboard or to
+  Infrastructure as Code.
 - **Credential clean-up leftovers (2026-10-31) — OPEN (Davin):**
   Confirm 7 legacy password strings in `docs/migration/claude-chat-example-conversation.md` were never real;
   enable `secret_scanning_non_provider_patterns`; revoke old Vercel/Railway tokens; resolve Steps 7, 9, 10;

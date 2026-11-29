@@ -12,6 +12,43 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 
 Back to [history index](./index.md).
 
+<!-- session 2026-11-29 terminal-chart-ohlcv -->
+
+> **Ad-hoc session (2026-11-29), `main` `1b156784` (`PR #548`, commit `d51c819c`): terminal candlesticks now come
+> from `market_data_v6`; details in the
+> [Phase 2C handoff](../../../docs/handoffs/2026-11-29-terminal-chart-phase2c-review-and-verify.md) and the
+> [plan](../../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md).**
+> **Needs from Davin:** the Phase 3 choice for line-touch alerts (3A / 3B / 3C); realign computer 2 to the current
+> `main`, which also took the supply-chain [PR #549](https://github.com/ripper7375/trading-alerts-saas-public/pull/549)
+> the same day.
+> **Changed & verified:** new `GET /api/market-data/ohlcv`, `useOhlcvFeed` / `useOhlcvDbFeed`, scrolled-view hold,
+> chart overlay stacking. Before merge: `test:ci` 653 suites / 22,057 tests passed (2 suites / 31 tests skipped),
+> `tsc` exit 0, lint 0 errors, build 170 MB (CI 179 MB). After merge: Vercel and Railway statuses success; signed-out
+> request to the new route answers `401`. Davin's signed-in smoke test on `/free` and `/terminal` **passed** (M15 and
+> M5 over the same span, M5 overlay aligned, `ohlcv` 200, no `localhost:5001` or CSP errors). Phase 2C = PASS.
+> **Unconfirmed / found:** not reported in that test: padlock, hidden tab, news lines, view hold with new data (needs
+> an open market). Unrelated chat socket errors seen in the console, not investigated. One check had failed on the
+> merge commit, the production-migrations one (expected; log not opened). Follow-ups: English error detail on a failed
+> load, a possible extra request on an early timer, no OpenAPI entry for the route.
+
+<!-- session 2026-11-28 preview-auth-and-session-id -->
+
+> **Ad-hoc session (2026-11-28), `main` `4c22b6cc` (`PR #543`, commit `2ae91fe0` on top of `8df7591e`): resolved
+> Preview PRO-as-FREE sign-in regression and enforced fail-closed `session.user.id` server guarantees; details in
+> [handoff](../../../docs/handoffs/2026-11-28-preview-auth-and-session-id.md).**
+> **Root cause & DB fix:** Preview logs showed `davintrade-dev-db` missing `User.sessionVersion` (at 29 of 42
+> migrations); `callbacks.jwt` failed on lookup and returned a partial token (`tier` downgraded to FREE). Applied 13
+> migrations so `davintrade-dev-db` matches `prisma/migrations` at 42/42.
+> **Changed & verified:** `lib/auth/auth-options.ts` `callbacks.jwt` now fails closed on lookup error or missing `id`
+> (`SIGN_IN_FAILED` / `SESSION_REVOKED`, clears cookie); added `session.user.id` checks across 38 server files (44 call
+> sites including 5 `permissions.ts` helpers) and 186 regression tests. Full Jest suite passed (647 suites, 21,629
+> tests; 6 suites / 319 tests skipped), `tsc` exit 0, ESLint 0 errors (5 warnings). Production unauthenticated smoke
+> test on `davintrade.app` passed; authenticated `davintrade.app` check confirmed `/api/auth/session` includes `id` and
+> `tier: "PRO"`, `/dashboard` shows `2/100` PRO, and `/terminal` loads PRO.
+> **Needs from Davin / open:** Confirm Vercel Preview `DATABASE_URL` scope vs `davintrade-dev-db`, audit OAuth callback
+> sign-in behavior on DB error, keep monitoring `/pro/currency-index` empty-data on production, and review the 7
+> role-only admin routes separately. Local main checkout fast-forwarded to `4c22b6cc` and merged worktree removed.
+
 <!-- session 2026-11-28 chart-news-lines -->
 
 > **Ad-hoc session (2026-11-28), `main` `8df7591e` (`PR #542`): shipped upcoming chart news/event vertical lines and
