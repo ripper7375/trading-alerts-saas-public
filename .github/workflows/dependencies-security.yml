@@ -35,6 +35,11 @@ name: Dependencies Security Scan
 #   succeeds, because advisories that need a major version are open. Make it blocking, like the
 #   root gate, once they are cleared.
 #
+# THE PYTHON AUDIT ("Python Security Audit"): pip-audit and Bandit on mt5-service. The scanners
+#   are pinned, every package comes from a wheel (`--only-binary=:all:`, so no build script
+#   runs), and the service's own dependencies go into a folder that is never imported.
+#   COUNTS ONLY and INFORMATIVE.
+#
 # DO NOT add pnpm audit to other workflows (e.g. security-checks.yml).
 # DO NOT remove continue-on-error from the all-dependencies audit step below.
 
@@ -198,27 +203,47 @@ jobs:
             echo "⏭️  Python requirements not found, skipping safety scan"
           fi
 
-      - name: Install dependencies
+      # Scanner versions are pinned and installed from wheels only (no setup.py runs).
+      - name: Install the scanners
         if: steps.check_python.outputs.exists == 'true'
         run: |
-          python -m pip install --upgrade pip
-          pip install -r mt5-service/requirements.txt
-          pip install pip-audit bandit
+          python -m pip install --only-binary=:all: pip-audit==2.10.1 bandit==1.9.4
 
-      - name: Run pip-audit security scan
+      # The service's dependencies go into a folder that is NOT on sys.path, from wheels
+      # only: no build script runs, and nothing from that folder (not even a .pth file) is
+      # imported. pip-audit reads the installed metadata there, transitive packages included.
+      - name: Resolve the mt5-service dependencies for the scan (wheels only)
+        if: steps.check_python.outputs.exists == 'true'
+        run: >-
+          python -m pip install --quiet --only-binary=:all:
+          --target "$RUNNER_TEMP/mt5-deps" -r mt5-service/requirements.txt
+
+      # COUNTS ONLY: the repository is public, so the report stays in RUNNER_TEMP (nothing
+      # uploads it) and no advisory id or package name reaches the log. INFORMATIVE.
+      - name: Run pip-audit security scan (counts only)
         if: steps.check_python.outputs.exists == 'true'
         continue-on-error: true
         run: |
-          echo "🔍 Running Python pip-audit security scan..."
-          cd mt5-service
-          pip-audit --desc || {
-            echo "⚠️  Security vulnerabilities detected (see above)"
-            echo ""
-            echo "Note: This is informative during development phase"
-            echo "Action: Review vulnerabilities and update dependencies when appropriate"
-            exit 0
-          }
-          echo "✅ No security vulnerabilities detected"
+          # a step runs under `bash -e`: pip-audit exits 1 on findings, before the counts
+          set +e
+          pip-audit --path "$RUNNER_TEMP/mt5-deps" --format json --progress-spinner off \
+            --output "$RUNNER_TEMP/pip-audit.json" > "$RUNNER_TEMP/pip-audit.log" 2>&1
+          python - "$RUNNER_TEMP/pip-audit.json" <<'PY'
+          import json, sys
+          try:
+              with open(sys.argv[1], encoding="utf-8") as report:
+                  deps = json.load(report)["dependencies"]
+              hit = [d for d in deps if d.get("vulns")]
+              total = sum(len(d["vulns"]) for d in hit)
+          except (OSError, ValueError, KeyError, TypeError):
+              print("::warning::pip-audit did not produce a readable report: the scan did not run")
+              sys.exit(0)
+          skipped = sum(1 for d in deps if "skip_reason" in d)
+          print(f"pip-audit: {len(deps)} packages checked, {skipped} skipped, "
+                f"{len(hit)} with advisories, {total} advisories")
+          if total:
+              print("::warning::mt5-service has Python advisories (informative; run pip-audit locally)")
+          PY
 
       - name: Run Bandit security analysis
         if: steps.check_python.outputs.exists == 'true'
