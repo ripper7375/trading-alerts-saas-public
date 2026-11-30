@@ -74,6 +74,10 @@ Full historical details of earlier builds live in
 > related suites on their own 30 / 560. Browser: PRO, FREE, `en-US`, `th`, `ar`, reload.
 > **Unconfirmed / found:** build not run; signed-in pages not opened; the server serves no `H1`/`H4` yet;
 > Padlock TF cannot cover the zoomed-out span until each profile passes its own bar counts.
+> **Follow-up:** Davin missed real candles, the M5 Overlay and the high-impact news row in the preview. The
+> branch changes no data read; `/dev/workspace` now has sample channel, news and containment data and a
+> stand-in session, so all draw there. Full Jest in the worktree: 654 suites passed, 6 skipped, 0 failed.
+> Unconfirmed: two production screenshots hours apart show the same last candle (the feed may be stale).
 
 <!-- session 2026-11-30 terminal-usp-and-session-banner-i18n -->
 

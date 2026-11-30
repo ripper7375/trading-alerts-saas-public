@@ -49,6 +49,7 @@ The indicator buttons only keep their pressed state, as before; they are not wir
 | `components/charts/mtf/ChartPaneLabel.tsx`   | `XAUUSD H1 (View-Only)` pane label                      |
 | `components/charts/trading-chart.tsx`        | `viewOnly` prop; right offset per timeframe             |
 | `app/dev/workspace/ohlcv-stand-in.ts`        | Made-up candles for the development preview only        |
+| `app/dev/workspace/market-stand-in.ts`       | Made-up M5 channel, news and containment, preview only  |
 
 Also: 19 dictionaries (`nav.zoom`, five `charts.zoom.*`; the two `charts.tf_sync.*` tooltips now use
 `{upper}` and `{lower}`; the new translations have had no native read), and
@@ -93,9 +94,14 @@ Set `CHART_ZOOM_ENABLED=true` where the menu should show, or remove the switch.
 
 ## Preview
 
-From a checkout with `node_modules`: `npm run dev`, then `/dev/workspace` (made-up candles, no login).
+From a checkout with `node_modules`: `npm run dev`, then `/dev/workspace` (no login, no database).
 A nested worktree without its own `node_modules` needs `--webpack`: Turbopack does not resolve the
 parent's.
+
+Everything in Panel C there is made up: candles, the M5 channel, the news and the containment card
+(added 2026-11-30, after Davin missed them in the first preview). The charts read the tier from a
+stand-in session, which is what lets the M5 Overlay and the news lines draw. `/terminal` reads the
+database for all of these; this branch changes none of those reads.
 
 On a Vercel preview `/dev/workspace` answers 404 (production build). Sign in and open `/terminal` or
 `/free` with `CHART_ZOOM_ENABLED=true` set for the Preview environment (a new deployment picks it
@@ -112,4 +118,8 @@ labels.
 - Browser, `/dev/workspace`: the three profiles; PRO and FREE; `en-US`, `th`, `ar`; collapsed rail.
   After switching to a view-only profile, no `/api/drawings` or channel request. A reload opens on
   the profile chosen last. FREE shows its watermark on both panes of all three profiles.
+- After the preview's sample data and stand-in session: Jest in the worktree 654 suites passed, 6
+  skipped, 0 failed (21,831 tests); `tsc`, ESLint and Prettier clean on the changed files. Browser,
+  `/dev/workspace`: the M5 Overlay draws on `M15 - M5` and comes back after `H4 - H1`; the news row
+  and containment card show for PRO; FREE keeps the locked overlay and the watermark.
 - Not run: `npm run build`; `/terminal` and `/free` signed in.
