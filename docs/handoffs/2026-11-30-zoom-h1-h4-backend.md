@@ -1,6 +1,6 @@
 ---
 type: Concept/Handoff
-status: phase-a-in-progress
+status: phase-a-done-waiting-at-gate-g-a
 created_at: 2026-11-30
 updated_at: 2026-11-30
 branch: feat/zoom-h1-h4-candles (from origin/main 43a2caa1; local, not pushed)
@@ -40,7 +40,7 @@ Order: A, then B, C, D. A phase starts only when the gate before it passed. Insi
 
 | Phase | Result                                    | Gate | Status      |
 | ----- | ----------------------------------------- | ---- | ----------- |
-| A     | `H1`/`H4` served and requested; PR open   | G-A  | G0 passed   |
+| A     | `H1`/`H4` served and requested; PR open   | G-A  | A done      |
 | B     | the Vercel Preview behaves as section 7   | G-B  | not started |
 | C     | merged to `main`; users see no change yet | G-C  | not started |
 | D     | the Zoom menu is on in Production         | G-D  | not started |
@@ -738,17 +738,28 @@ SQL 1 results, run and verified by Davin on 2026-11-30:
 therefore stays strictly read-only: no test data, no write, no migration through the Preview.
 `D2` launches with these 435 `H1` and 117 `H4` bars.
 
-| Date       | Task or gate | Evidence (command, result, link)                                                           | Outcome               |
-| ---------- | ------------ | ------------------------------------------------------------------------------------------ | --------------------- |
-| 2026-11-30 | A0 workspace | worktree `.claude/worktrees/zoom-h1h4`, base `43a2caa1` = `origin/main`; commit `dbd7d8c3` | done (see E1, E2)     |
-| 2026-11-30 | A0 setup     | `pnpm install --frozen-lockfile` 0; `prisma:generate` 0; types build 0; `husky` 0          | done (see E1)         |
-| 2026-11-30 | A0 baseline  | the A0 `npx jest ... --coverage=false`: exit 0, 19/19 suites, 440/440 tests                | PASS                  |
-| 2026-11-30 | A0 section 3 | read against `43a2caa1`; `git diff 4f27276f 43a2caa1` is empty                             | all facts confirmed   |
-| 2026-11-30 | A0 lookups   | GitHub and Vercel, read-only (E4)                                                          | match section 1       |
-| 2026-11-30 | G0           | SQL 1 and `D1, D2, D3, D5, D7` sent to Davin                                               | **waiting for Davin** |
-| 2026-11-30 | G0 entry     | `git fetch` exit 0; `origin/main` still `43a2caa1`; remote has no feature branch           | PASS                  |
-| 2026-11-30 | G0           | Davin's reply: `D1, D2, D3, D5, F3` recorded above; `D7` and both SQL 1 outputs missing    | **blocked on SQL 1**  |
-| 2026-11-30 | G0           | SQL 1 (`off_grid` 0) and `D7` received; `git fetch` 0, `origin/main` still `43a2caa1`      | **G0 PASSED**         |
+| Date       | Task or gate | Evidence (command, result, link)                                                                | Outcome               |
+| ---------- | ------------ | ----------------------------------------------------------------------------------------------- | --------------------- |
+| 2026-11-30 | A0 workspace | worktree `.claude/worktrees/zoom-h1h4`, base `43a2caa1` = `origin/main`; commit `dbd7d8c3`      | done (see E1, E2)     |
+| 2026-11-30 | A0 setup     | `pnpm install --frozen-lockfile` 0; `prisma:generate` 0; types build 0; `husky` 0               | done (see E1)         |
+| 2026-11-30 | A0 baseline  | the A0 `npx jest ... --coverage=false`: exit 0, 19/19 suites, 440/440 tests                     | PASS                  |
+| 2026-11-30 | A0 section 3 | read against `43a2caa1`; `git diff 4f27276f 43a2caa1` is empty                                  | all facts confirmed   |
+| 2026-11-30 | A0 lookups   | GitHub and Vercel, read-only (E4)                                                               | match section 1       |
+| 2026-11-30 | G0           | SQL 1 and `D1, D2, D3, D5, D7` sent to Davin                                                    | **waiting for Davin** |
+| 2026-11-30 | G0 entry     | `git fetch` exit 0; `origin/main` still `43a2caa1`; remote has no feature branch                | PASS                  |
+| 2026-11-30 | G0           | Davin's reply: `D1, D2, D3, D5, F3` recorded above; `D7` and both SQL 1 outputs missing         | **blocked on SQL 1**  |
+| 2026-11-30 | G0           | SQL 1 (`off_grid` 0) and `D7` received; `git fetch` 0, `origin/main` still `43a2caa1`           | **G0 PASSED**         |
+| 2026-11-30 | A1           | new test failed (module not found), then 15/15; `4db1a8e5`                                      | done                  |
+| 2026-11-30 | A2           | new and changed route tests failed, then 97/97 in 4 suites; `765377ac`                          | done                  |
+| 2026-11-30 | A3           | new assertions failed, then 125 suites / 2,691 tests (A3 folders plus the route); `13f90fe4`    | done                  |
+| 2026-11-30 | A4 docs      | comments and `.env.example`; `c7dca812`; test parameter types `5ddd42a7`                        | done                  |
+| 2026-11-30 | A4 types     | `npx tsc --noEmit` exit 0; temporary config over the 7 changed tests: no new error (E12)        | PASS                  |
+| 2026-11-30 | A4 lint      | `npm run lint` exit 0: 0 errors, 5 warnings in files this branch does not touch                 | PASS                  |
+| 2026-11-30 | A4 format    | `npx prettier --check --end-of-line auto`, 23 changed files, exit 0 (`.env.example`: no parser) | PASS                  |
+| 2026-11-30 | A4 tests     | `npm run test:ci` exit 0: 655 suites passed, 6 skipped; 21,866 tests passed, 319 skipped        | PASS                  |
+| 2026-11-30 | A4 build     | `pnpm run prebuild` 0, `pnpm run build` 0; `.next` without `.next/cache` 170 MB (limit 200)     | PASS                  |
+| 2026-11-30 | A4 browser   | `/dev/workspace`, PRO, made-up candles (table below)                                            | PASS                  |
+| 2026-11-30 | A4 review    | one fresh-context subagent: ready to merge; 0 Critical, 0 Important, 4 Minor (E15)              | PASS                  |
 
 ### Execution notes and deviations
 
@@ -782,6 +793,49 @@ therefore stays strictly read-only: no test data, no write, no migration through
   authorized.
 - **E9 (SQL against model).** SQL 1 matches finding F2 exactly: 1,738 rows, 435 `H1`, 117 `H4`.
 - **Not verified at G0:** signed-out and signed-in pages; Vercel variables (not read).
+- **E10 (ruling).** The Executor's ledger is the git-ignored `.claude/state/active-tasks.md`; the
+  skill's `.superpowers/` workspace was not used (outside the allowed paths).
+- **E11 (tests beyond the plan).** `limit <= 0` and unchanged input in the aggregation; `M5`/`M15`
+  caps and the full derived query in the route; a given count equal to the timeframe's own does not
+  reload (this test fails when the hook keys on the raw `limit`); the facade hands the count on; a
+  changed count refits the chart; no profile asks above the route's cap.
+- **E12 (test types).** The root `tsc` excludes tests. A temporary config over the changed test files
+  (removed afterwards) reports 38 errors, all present in the `43a2caa1` versions too (41 there),
+  mostly from the unresolved `@jest/globals` types. One new error from a table test was fixed
+  (`5ddd42a7`), which also removed 3 old ones.
+- **E13.** `next build` and `next dev` rewrote `next-env.d.ts`; restored. `prebuild` ran twice (once
+  explicitly because of `ignore-scripts=true`, once by pnpm): harmless.
+- **E14.** Browser check: `npx next dev --webpack -p 3100` started in the worktree (not
+  `preview_start`), then stopped with its processes. No `launch.json` was edited.
+- **E15 (review, deferred Minor items; none fixed).** (1) `app/terminal/terminal-workspace.tsx`
+  still says `CHART_ZOOM_ENABLED` is "set nowhere" (it is set for Preview; the file is outside Phase
+  A). (2) The `/dev/workspace` stand-in serves closed bars only, so it cannot cover B7. (3)
+  `OhlcvQuery.timeframe` is typed `string` rather than the route's timeframe union. (4) `H1`/`H4`
+  change every 15 minutes but are asked every 5; watch the `H4` response time (B9, Phase D). The
+  reviewer's set-aside items follow D1 to D3, F3, the accepted limits F2/F4, the existing schema, or
+  paths that never receive `H1`/`H4`; they stand.
+- **E16 (for Phase B).** `lib/db/prisma.ts` and `lib/db/market-prisma.ts` both connect with
+  `DATABASE_URL`, so Preview sign-in uses Production accounts and **writes there**: `startSession`
+  (`lib/auth/user-active.ts`) creates one `UserSession` row per sign-in. "Read-only" in Phase B
+  can only mean no test data, no new accounts without Davin's approval, no drawings and no alerts.
+- **Not verified:** signed-in pages; real database rows (the browser check used made-up candles); the
+  Vercel Preview; the forming `H1`/`H4` candle and its refresh; the FREE tier and a 375 px width in
+  this session's browser check.
+
+### A4 browser check (`/dev/workspace`, 1440 x 900, 2026-11-30)
+
+| Profile    | Candle requests (bars received) | Oldest candle, upper / lower  | Padlock TF inside the loaded history              |
+| ---------- | ------------------------------- | ----------------------------- | ------------------------------------------------- |
+| `M15 - M5` | `M15&limit=300`, `M5&limit=900` | `11-27 09:30` / `11-27 09:30` | same visible range (driven from the upper pane)   |
+| `H1 - M15` | `H1&limit=180`, `M15&limit=720` | `11-23 00:00` / `11-23 00:30` | upper pane drives: same; lower: within 1 `H1` bar |
+| `H4 - H1`  | `H4&limit=120`, `H1&limit=480`  | `11-10 12:00` / `11-10 12:00` | upper pane drives: same; lower: within 1 `H4` bar |
+
+- `M15 - M5`: drawing toolbar and M5 Overlay present, drawings requested for `M15` and `M5`.
+- Zoomed-out profiles: `TF Profile` and `(View-Only)` labels, no M5 Overlay; after the switch no
+  `/api/drawings` or channel request.
+- Left of the oldest bar the panes go out of step, as the known limit `F4` says.
+- Each candle URL appeared twice on the development server. The console showed 401 answers of the
+  signed-out preview; no other message was seen.
 
 ### Findings at Gate G0 (live code and evidence over the plan)
 

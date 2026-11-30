@@ -53,7 +53,7 @@ Full historical details of earlier builds live in
   (`1b156784`) serves them from `market_data_v6` (prod smoke test passed); live ticks and the line-touch alert feed are still open
   ([plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md), Phases 3 and 4).
 - **Chart Zoom (2026-11-30):** the UI is merged ([PR #556](https://github.com/ripper7375/trading-alerts-saas-public/pull/556),
-  `43a2caa1`; switched off in Production); the `H1`/`H4` backend waits at Gate G0.
+  `43a2caa1`; switched off in Production); the `H1`/`H4` backend is built and waits at Gate G-A.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
@@ -61,18 +61,20 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
-<!-- session 2026-11-30 zoom-h1h4-gate-g0 -->
+<!-- session 2026-11-30 zoom-h1h4-phase-a -->
 
 > **Ad-hoc session (2026-11-30), branch `feat/zoom-h1-h4-candles` (worktree `.claude/worktrees/zoom-h1h4`, base
-> `43a2caa1`): ZOOM-H1H4 Gate G0 passed and Phase A (Tasks A1 to A4) is in progress; details in section 12 of the
+> `43a2caa1`): ZOOM-H1H4 Phase A is built and verified; Gate G-A waits for Davin; details in section 12 of the
 > [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
-> **Needs from Davin:** nothing until Gate G-A.
-> **Changed & verified:** Davin ran SQL 1 (`off_grid` 0; 1,738 `M15`, 435 `H1`, 117 `H4` bars; Preview uses the
-> Production database), decided `D1, D2, D3, D5, D7, F3` and authorized A1 to A4, push and PR. `origin/main` still
-> `43a2caa1`. A0 baseline Jest 19 suites / 440 tests passed.
-> **Unconfirmed / found:** build and full `test:ci` not run yet. This machine's `ignore-scripts=true` skips
-> `postinstall` (run by hand); the worktree is sparse without `seed-code/`. With anchor 0, `H4` differs from MT5
-> `H4` all year.
+> **Needs from Davin:** accept Gate G-A (the PR is not to be merged yet); for Phase B, sign in on the Preview with
+> existing PRO and FREE accounts, knowing the Preview uses the Production database and each sign-in writes a session
+> row there.
+> **Changed & verified:** the OHLCV route builds `H1`/`H4` from stored `M15` rows; each zoom profile asks its own bar
+> counts. `tsc` and lint pass, `test:ci` 655 suites / 21,866 tests passed, build 170 MB, `/dev/workspace` checked on
+> the three profiles, one fresh-context review (no Critical or Important finding).
+> **Unconfirmed / found:** no signed-in page, real database rows, Preview or forming candle seen; four Minor review
+> items deferred. This machine's `ignore-scripts=true` skips `postinstall`; the worktree is sparse without
+> `seed-code/`.
 
 <!-- session 2026-11-30 zoom-bird-eye-view-ui -->
 
