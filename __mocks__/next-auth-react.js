@@ -19,6 +19,8 @@ const useSession = jest.fn(() => ({
 const signIn = jest.fn();
 const signOut = jest.fn();
 const SessionProvider = ({ children }) => children;
+// for a component that provides a session itself (the dev workspace preview)
+const SessionContext = require('react').createContext(undefined);
 const getSession = jest.fn(() => Promise.resolve(null));
 const getCsrfToken = jest.fn(() => Promise.resolve('mock-csrf-token'));
 const getProviders = jest.fn(() => Promise.resolve({}));
@@ -29,6 +31,7 @@ module.exports = {
   signIn,
   signOut,
   SessionProvider,
+  SessionContext,
   getSession,
   getCsrfToken,
   getProviders,

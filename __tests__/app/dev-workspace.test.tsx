@@ -45,6 +45,7 @@ jest.mock('next/navigation', () => ({
 
 let lastProps: Record<string, unknown> = {};
 let lastPolicy: unknown = null;
+let lastSession: unknown = null;
 jest.mock('@/components/workspace/trading-workspace', () => ({
   TradingWorkspace: (props: Record<string, unknown>) => {
     // the policy the two Free panels would read (components/chat/demo-source.ts)
@@ -54,6 +55,10 @@ jest.mock('@/components/workspace/trading-workspace', () => ({
     );
 
     lastPolicy = require('react').useContext(DemoPolicyContext);
+    // the session the charts would read (`useSession` in the real workspace)
+    lastSession = require('react').useContext(
+      require('next-auth/react').SessionContext
+    );
     lastProps = props;
     return <div data-testid="workspace-stub" />;
   },
@@ -455,6 +460,16 @@ describe('the preview', () => {
       'data-open',
       'true'
     );
+  });
+
+  it('signs the charts in as a stand-in trader of the chosen tier (the M5 Overlay reads the session)', async () => {
+    renderPreview();
+    expect(lastSession).toMatchObject({
+      status: 'authenticated',
+      data: { user: { tier: 'PRO' } },
+    });
+    await userEvent.click(screen.getByTestId('preview-tier-FREE'));
+    expect(lastSession).toMatchObject({ data: { user: { tier: 'FREE' } } });
   });
 
   it('lets the Free panels look at the recorded example of config/reply/demo (a stand-in, unapproved), and turns that off on request', async () => {
