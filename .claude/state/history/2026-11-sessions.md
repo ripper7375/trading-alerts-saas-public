@@ -12,6 +12,22 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 
 Back to [history index](./index.md).
 
+<!-- session 2026-11-30 money-service-dockerfile-closeout -->
+
+> **Ad-hoc session (2026-11-30), `main` `3db3cea8` ([PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553), merged
+> 2026-11-29 17:35Z): `money-service` runs from `money-service/Dockerfile` in production, so all four Railway
+> services are on Node 24.22.3 from pinned Dockerfiles; details in the
+> [handoff](../../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md).**
+> **Needs from Davin:** merge the docs-only pull request that carries these files; realign computer 1; watch the
+> gateway's first closed-bar cycle and the first real `money-service` webhooks; decide draining seconds for the
+> other three services; the 2027-01-01 config cutoff.
+> **Changed & verified:** `main` fast-forwarded `7fbac9d0` -> `3db3cea8`, unrelated files kept (one uncommitted
+> edit in `deploy-stack-d-step3.md` re-applied by a three-way merge); old worktree and branch removed. Railway
+> read: `6e30b8d7` SUCCESS, pinned image, healthcheck succeeded, draining variable present; public `/health` 200
+> healthy; PR checks 38 of 38 passed. Docs: deploy runbook, infrastructure, waiting-on, handoff.
+> **Unconfirmed / found:** no real webhook yet; draining on a redeploy not observed; that uncommitted edit still
+> says Railway watch paths are unset, which no longer holds.
+
 <!-- session 2026-11-30 money-service-dockerfile-draft -->
 
 > **Ad-hoc session (2026-11-30), branch `chore/money-service-dockerfile-node-24` (local, **not pushed**):
