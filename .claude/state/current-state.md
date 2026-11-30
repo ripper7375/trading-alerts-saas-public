@@ -52,12 +52,27 @@ Full historical details of earlier builds live in
 - **Terminal candlesticks (2026-11-29):** [PR #548](https://github.com/ripper7375/trading-alerts-saas-public/pull/548)
   (`1b156784`) serves them from `market_data_v6` (prod smoke test passed); live ticks and the line-touch alert feed are still open
   ([plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md), Phases 3 and 4).
+- **Chart Zoom (2026-11-30):** the UI is merged ([PR #556](https://github.com/ripper7375/trading-alerts-saas-public/pull/556),
+  `43a2caa1`; switched off in Production); the `H1`/`H4` backend waits at Gate G0.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
   archive files — so links never break in a clean checkout (verify with `node scripts/agents/check-operating-docs.mjs`).
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-11-30 zoom-h1h4-gate-g0 -->
+
+> **Ad-hoc session (2026-11-30), branch `feat/zoom-h1-h4-candles` (worktree `.claude/worktrees/zoom-h1h4`, base
+> `43a2caa1`): ZOOM-H1H4 Gate G0 passed and Phase A (Tasks A1 to A4) is in progress; details in section 12 of the
+> [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
+> **Needs from Davin:** nothing until Gate G-A.
+> **Changed & verified:** Davin ran SQL 1 (`off_grid` 0; 1,738 `M15`, 435 `H1`, 117 `H4` bars; Preview uses the
+> Production database), decided `D1, D2, D3, D5, D7, F3` and authorized A1 to A4, push and PR. `origin/main` still
+> `43a2caa1`. A0 baseline Jest 19 suites / 440 tests passed.
+> **Unconfirmed / found:** build and full `test:ci` not run yet. This machine's `ignore-scripts=true` skips
+> `postinstall` (run by hand); the worktree is sparse without `seed-code/`. With anchor 0, `H4` differs from MT5
+> `H4` all year.
 
 <!-- session 2026-11-30 zoom-bird-eye-view-ui -->
 
@@ -78,20 +93,3 @@ Full historical details of earlier builds live in
 > branch changes no data read; `/dev/workspace` now has sample channel, news and containment data and a
 > stand-in session, so all draw there. Full Jest in the worktree: 654 suites passed, 6 skipped, 0 failed.
 > Unconfirmed: two production screenshots hours apart show the same last candle (the feed may be stale).
-
-<!-- session 2026-11-30 terminal-usp-and-session-banner-i18n -->
-
-> **Ad-hoc session (2026-11-30), branch `fix/terminal-usp-label-and-session-banner-i18n`: the chart toolbar button
-> `SSA` is now `USP` ("Ultra Smooth Price") on `/terminal` and `/free`, and the market session banner is
-> translated in the 11 languages that showed English.**
-> **Needs from Davin:** review and merge the pull request (a merge deploys the monolith on Vercel); a native read
-> of the new translations; whether economic event names (MT5 calendar data) should be translated.
-> **Changed & verified:** `MtfTopBar.tsx`, `session-status-banner.tsx` (the news label wraps, so the currency is
-> never cut off), 19 dictionaries (44 banner strings translated, `charts.indicator.ssa` replaced by
-> `charts.indicator.usp`), three test files, one new. Jest 39 suites / 1172 tests (every suite that reads the
-> dictionaries or renders these components); `tsc`, ESLint and Prettier clean; the pre-push hook (type check,
-> full `jest --bail`) gates the push. Browser: `/dev/workspace` PRO and FREE; the banner measured in 19 locales
-> at 1280px with simulated news; tooltips read in `en-US`, `th` and `vi`.
-> **Unconfirmed / found:** build not run here; the two pages were not opened signed in; production unchanged until
-> the merge. `compulsory-translation-coverage.test.ts` skips all-capital English text, and 15 other multi-word
-> labels are still English in some languages.

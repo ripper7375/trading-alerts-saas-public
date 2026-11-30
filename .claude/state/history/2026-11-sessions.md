@@ -12,6 +12,23 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 
 Back to [history index](./index.md).
 
+<!-- session 2026-11-30 terminal-usp-and-session-banner-i18n -->
+
+> **Ad-hoc session (2026-11-30), branch `fix/terminal-usp-label-and-session-banner-i18n`: the chart toolbar button
+> `SSA` is now `USP` ("Ultra Smooth Price") on `/terminal` and `/free`, and the market session banner is
+> translated in the 11 languages that showed English.**
+> **Needs from Davin:** review and merge the pull request (a merge deploys the monolith on Vercel); a native read
+> of the new translations; whether economic event names (MT5 calendar data) should be translated.
+> **Changed & verified:** `MtfTopBar.tsx`, `session-status-banner.tsx` (the news label wraps, so the currency is
+> never cut off), 19 dictionaries (44 banner strings translated, `charts.indicator.ssa` replaced by
+> `charts.indicator.usp`), three test files, one new. Jest 39 suites / 1172 tests (every suite that reads the
+> dictionaries or renders these components); `tsc`, ESLint and Prettier clean; the pre-push hook (type check,
+> full `jest --bail`) gates the push. Browser: `/dev/workspace` PRO and FREE; the banner measured in 19 locales
+> at 1280px with simulated news; tooltips read in `en-US`, `th` and `vi`.
+> **Unconfirmed / found:** build not run here; the two pages were not opened signed in; production unchanged until
+> the merge. `compulsory-translation-coverage.test.ts` skips all-capital English text, and 15 other multi-word
+> labels are still English in some languages.
+
 <!-- session 2026-11-30 money-service-dockerfile-closeout -->
 
 > **Ad-hoc session (2026-11-30), `main` `3db3cea8` ([PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553), merged

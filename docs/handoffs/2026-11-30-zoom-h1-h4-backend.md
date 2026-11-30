@@ -1,9 +1,9 @@
 ---
 type: Concept/Handoff
-status: ready-for-executor
+status: phase-a-in-progress
 created_at: 2026-11-30
 updated_at: 2026-11-30
-branch: main (UI merged by PR 556); the backend branch is not created yet
+branch: feat/zoom-h1-h4-candles (from origin/main 43a2caa1; local, not pushed)
 ---
 
 # ZOOM bird's-eye view: handoff for the H1/H4 backend and rollout
@@ -40,7 +40,7 @@ Order: A, then B, C, D. A phase starts only when the gate before it passed. Insi
 
 | Phase | Result                                    | Gate | Status      |
 | ----- | ----------------------------------------- | ---- | ----------- |
-| A     | `H1`/`H4` served and requested; PR open   | G-A  | not started |
+| A     | `H1`/`H4` served and requested; PR open   | G-A  | G0 passed   |
 | B     | the Vercel Preview behaves as section 7   | G-B  | not started |
 | C     | merged to `main`; users see no change yet | G-C  | not started |
 | D     | the Zoom menu is on in Production         | G-D  | not started |
@@ -171,13 +171,13 @@ and restore it); `next dev` rewrites `next-env.d.ts` (restore it).
 
 | ID  | Question                                                                                                   | Recommendation and cost                                                                                                                                                                                                                        | Status      |
 | --- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| D1  | Where does an `H4` candle start? (plan `Q1`)                                                               | UTC 00:00, 04:00 and so on (anchor 0): stable all year and matches the axis and news lines. Cost: differs from MT5 `H4` candles if the broker clock is not a multiple of 4 h from UTC; `H1` matches for whole-hour offsets. Undo: one constant | open        |
-| D2  | How much history at launch? (plan `Q5`)                                                                    | Launch with what exists. On 2026-11-29 the table held 1,738 `M15` rows (about 434 h): about 109 of 120 `H4` bars and 434 of 480 `H1` bars. Two more trading days of data fill both, if the feed is running. A backfill is a separate task      | open        |
-| D3  | `H1` request cap. The plan contradicts itself: 400 in its 3.1, but `H4 - H1` asks 480 `H1` bars in its 3.2 | Cap `H1` at 500 (reads at most 2,004 `M15` rows, below `H4`'s 3,216); cap `H4` at 200                                                                                                                                                          | open        |
+| D1  | Where does an `H4` candle start? (plan `Q1`)                                                               | UTC 00:00, 04:00 and so on (anchor 0): stable all year and matches the axis and news lines. Cost: differs from MT5 `H4` candles if the broker clock is not a multiple of 4 h from UTC; `H1` matches for whole-hour offsets. Undo: one constant | decided     |
+| D2  | How much history at launch? (plan `Q5`)                                                                    | Launch with what exists. On 2026-11-29 the table held 1,738 `M15` rows (about 434 h): about 109 of 120 `H4` bars and 434 of 480 `H1` bars. Two more trading days of data fill both, if the feed is running. A backfill is a separate task      | decided     |
+| D3  | `H1` request cap. The plan contradicts itself: 400 in its 3.1, but `H4 - H1` asks 480 `H1` bars in its 3.2 | Cap `H1` at 500 (reads at most 2,004 `M15` rows, below `H4`'s 3,216); cap `H4` at 200                                                                                                                                                          | decided     |
 | D4  | First bucket when the history starts part way into it                                                      | Keep it (it is real data). Technical; the Executor may proceed                                                                                                                                                                                 | recommended |
-| D5  | How Davin signs in on the Preview (Phase B)                                                                | Email and password accounts that exist in the Preview database, one PRO and one FREE. Google answers `redirect_uri_mismatch` (each branch has its own preview address) and sign-up fails there                                                 | open        |
+| D5  | How Davin signs in on the Preview (Phase B)                                                                | Email and password accounts that exist in the Preview database, one PRO and one FREE. Google answers `redirect_uri_mismatch` (each branch has its own preview address) and sign-up fails there                                                 | decided     |
 | D6  | Keep or remove the switch after launch                                                                     | Keep it for the first weeks; remove it in a later small task                                                                                                                                                                                   | later       |
-| D7  | Phase D rollout timing while Stack C awaits the Thailand Windows VPS (candles paused at `2026-11-26`)      | Clarify before Phase D: either switch `CHART_ZOOM_ENABLED=true` on with existing `market_data_v6` bars (same as Phase 2C launch), or hold Phase D until SQL 3 shows live candles `< 30 min` old after the Thailand Windows VPS resumes         | open        |
+| D7  | Phase D rollout timing while Stack C awaits the Thailand Windows VPS (candles paused at `2026-11-26`)      | Clarify before Phase D: either switch `CHART_ZOOM_ENABLED=true` on with existing `market_data_v6` bars (same as Phase 2C launch), or hold Phase D until SQL 3 shows live candles `< 30 min` old after the Thailand Windows VPS resumes         | decided     |
 
 ## 6. Phase A: serve and request `H1` and `H4`
 
@@ -716,12 +716,102 @@ takes the code back too.
 
 ## 12. Execution log and deviations (the Executor fills this in)
 
-Decisions received: D1 (none), D2 (none), D3 (none), D5 (none), D7 (none).
+Decisions received from Davin on 2026-11-30:
 
-| Date | Task or gate | Evidence (command, result, link) | Outcome |
-| ---- | ------------ | -------------------------------- | ------- |
+- `D1`: anchor 0 (`00:00, 04:00, 08:00, 12:00, 16:00, 20:00 UTC`).
+- `D2`: launch with the existing history; no backfill in this task.
+- `D3`: `H1` cap 500, `H4` cap 200 (`M5` and `M15` stay 1000).
+- `D5`: Preview email and password accounts, one PRO and one FREE; Davin signs in.
+- `F3`: keep `H4 - H1` at 120 / 480.
+- `D7`: wait for live candles (the newest `M15` bar opened less than 30 minutes before, SQL 3) from
+  the Thai Windows VPS before Phase D. Phases A, B and C proceed with `CHART_ZOOM_ENABLED` unset or
+  `false` in Production.
 
-Deviations: none yet.
+SQL 1 results, run and verified by Davin on 2026-11-30:
+
+| Database   | rows  | oldest_open_utc     | newest_open_utc     | off_grid | h1_bars | h4_bars |
+| ---------- | ----- | ------------------- | ------------------- | -------- | ------- | ------- |
+| Production | 1,738 | 2026-11-01 23:00:00 | 2026-11-26 19:15:00 | 0        | 435     | 117     |
+| Preview    | 1,738 | (same database)     | (same database)     | 0        | 435     | 117     |
+
+**The Vercel Preview `DATABASE_URL` points to the same database as Production** (Davin). Phase B
+therefore stays strictly read-only: no test data, no write, no migration through the Preview.
+`D2` launches with these 435 `H1` and 117 `H4` bars.
+
+| Date       | Task or gate | Evidence (command, result, link)                                                           | Outcome               |
+| ---------- | ------------ | ------------------------------------------------------------------------------------------ | --------------------- |
+| 2026-11-30 | A0 workspace | worktree `.claude/worktrees/zoom-h1h4`, base `43a2caa1` = `origin/main`; commit `dbd7d8c3` | done (see E1, E2)     |
+| 2026-11-30 | A0 setup     | `pnpm install --frozen-lockfile` 0; `prisma:generate` 0; types build 0; `husky` 0          | done (see E1)         |
+| 2026-11-30 | A0 baseline  | the A0 `npx jest ... --coverage=false`: exit 0, 19/19 suites, 440/440 tests                | PASS                  |
+| 2026-11-30 | A0 section 3 | read against `43a2caa1`; `git diff 4f27276f 43a2caa1` is empty                             | all facts confirmed   |
+| 2026-11-30 | A0 lookups   | GitHub and Vercel, read-only (E4)                                                          | match section 1       |
+| 2026-11-30 | G0           | SQL 1 and `D1, D2, D3, D5, D7` sent to Davin                                               | **waiting for Davin** |
+| 2026-11-30 | G0 entry     | `git fetch` exit 0; `origin/main` still `43a2caa1`; remote has no feature branch           | PASS                  |
+| 2026-11-30 | G0           | Davin's reply: `D1, D2, D3, D5, F3` recorded above; `D7` and both SQL 1 outputs missing    | **blocked on SQL 1**  |
+| 2026-11-30 | G0           | SQL 1 (`off_grid` 0) and `D7` received; `git fetch` 0, `origin/main` still `43a2caa1`      | **G0 PASSED**         |
+
+### Execution notes and deviations
+
+- **E1 (deviation).** The user npm config on Computer 2 has `ignore-scripts=true`, so `pnpm install`
+  skipped `postinstall` and `prepare` without a message: no Prisma client, no `packages/types`
+  build. Run by hand: `pnpm run prisma:generate`, `pnpm --filter @trading-alerts/types run build`,
+  `pnpm exec husky`. The setting was not changed.
+- **E2 (deviation, foreseen in A0).** `git worktree add` failed with `Filename too long` (two files
+  under `seed-code/`). The worktree is sparse without `seed-code/` (13,386 tracked files skipped,
+  none elsewhere; the two long paths are marked `skip-worktree`). The five test files that name
+  `seed-code` do so only in comments.
+- **E3 (deviation).** The pre-commit Prettier realigned two tables in the committed handoff
+  (padding only). `git stash list` is empty after the hook.
+- **E4 (lookups).** PR 556 `MERGED` at `2026-11-30T09:30:29Z`. Checks on `43a2caa1`: 21 success,
+  1 failure (`Verify production database matches migration history`, expected, section 11); the
+  Vercel and four Railway commit statuses are `success`. Production `dpl_2CGKMFs7Fhva4ATToDBCfsHtvMtc`
+  is `READY` with the `davintrade.app` and `www` aliases. No runtime errors for
+  `/api/market-data/ohlcv` in the last 24 h. No open pull request. The Computer 2 main checkout is
+  `8b6a1f2a`, 0 ahead and 8 behind, 52 status entries, left untouched.
+- **E5.** SQL 1 now also counts the `H1` and `H4` bars (`h1_bars`, `h4_bars`, anchor 0).
+- **E6.** Only the first copy of this handoff is committed. This log and the `.claude/state` edits are
+  uncommitted until Davin confirms Gate G0.
+- **E7 (authorization, Davin, 2026-11-30).** On condition that Production `off_grid` is 0: Tasks A1
+  to A4, feature-branch commits, push of `feat/zoom-h1-h4-candles` and a PR into `main`, one
+  fresh-context review subagent. A non-zero value means ask again. Not authorized: merge, push to
+  `main`, Vercel variable change or redeploy, database write or migration, dashboard change, Phase B
+  to D. In A4 run `next dev --webpack` inside the worktree; do not edit the main checkout's
+  `.claude/launch.json` without his yes. Reports for this stage are in English (overrides the Thai
+  chat line in section 4).
+- **E8.** Task A1 waited until SQL 1 arrived (same day); the E7 condition is met and A1 to A4 are
+  authorized.
+- **E9 (SQL against model).** SQL 1 matches finding F2 exactly: 1,738 rows, 435 `H1`, 117 `H4`.
+- **Not verified at G0:** signed-out and signed-in pages; Vercel variables (not read).
+
+### Findings at Gate G0 (live code and evidence over the plan)
+
+- **F1 (`D1`).** The broker clock is UTC+2 in winter and UTC+3 in US summer time
+  (`export_collector_validator_v2.py` "MARKET HOURS"; `currency_gold_index_engine.py`
+  `eightcap_utc_offset_hours`), and stored times are UTC. With anchor 0, `H4` candles differ from MT5
+  `H4` all year (MT5 opens at 22:00, 02:00 and so on in winter; 21:00, 01:00 and so on in summer).
+  No single constant matches MT5 in both seasons, so "Undo: one constant" holds for half the year
+  only. `H1` matches MT5 all year.
+- **F2 (`D2`).** A winter market-hours model that reproduces the recorded 1,738 `M15` rows
+  (`2026-11-01 23:00Z` to `2026-11-26 19:15Z`) exactly gives 435 `H1` bars and **117** `H4` bars, not
+  "about 109": partial buckets count as bars. SQL 1 will confirm.
+- **F3 (`A3`, `B6`).** Once the history is longer than the request, the 480 `H1` bars start about
+  1.5 days before the 120 `H4` bars (model: `10-29 00:00Z` against `10-30 12:00Z`; the `H4` window
+  holds 445 `H1` bars), because the daily halt leaves partial `H4` buckets. `H1 - M15` matches within
+  30 minutes. Not visible while history is shorter than the request. Recommendation: keep `120/480`
+  (the lower pane never runs out first) and expect the difference in `B6`; the alternative is
+  `H4` 130 bars (reads 2,096 rows).
+- **F4 (section 11.1).** `waiting-on.md` tracked the Thai Windows VPS gate and "Candlesticks
+  RESOLVED 2026-11-29", but had no entry saying the candle feed has stood still since `2026-11-26`.
+  The OHLCV architecture document records the data range and the VPS destroyed on `2026-11-27`.
+  The pause is now in the Zoom entry of `waiting-on.md`.
+- **F5.** The Gate G0 line lists `D1, D2, D3, D7`; Task A0 and Davin's prompt also include `D5`.
+  `D5` is treated as part of G0.
+- **F6 (older plan).** Its `H1` cap of 400 contradicts its own 480-bar request (`D3`). Its `Q4-A`
+  (interactive `M15` in `H1 - M15`) is superseded: live code makes both panes view-only. It also
+  lists `lib/active-indicator/sources.ts` among the `M5`/`M15` files (unchanged, out of scope).
+- **F7 (`D5`).** `app/api/auth/register` does not exist (confirms 11.4). A password sign-in refuses an
+  inactive account or one without `emailVerified`. If `TURNSTILE_SECRET_KEY` is set for Preview,
+  Turnstile must also accept the preview host name (the variable was not read).
 
 ## Appendix: read-only SQL
 
@@ -733,7 +823,9 @@ SQL 1, depth and time grid:
 SELECT COUNT(*) AS rows,
        to_timestamp(MIN("timestamp")) AT TIME ZONE 'UTC' AS oldest_open_utc,
        to_timestamp(MAX("timestamp")) AT TIME ZONE 'UTC' AS newest_open_utc,
-       COUNT(*) FILTER (WHERE "timestamp" % 900 <> 0) AS off_grid
+       COUNT(*) FILTER (WHERE "timestamp" % 900 <> 0) AS off_grid,
+       COUNT(DISTINCT "timestamp" / 3600) AS h1_bars,
+       COUNT(DISTINCT "timestamp" / 14400) AS h4_bars
 FROM market_data_v6
 WHERE symbol = 'XAUUSD' AND timeframe = 'M15';
 ```
