@@ -64,7 +64,8 @@ Full historical details of earlier builds live in
 <!-- session 2026-11-30 zoom-h1h4-phase-a -->
 
 > **Ad-hoc session (2026-11-30), branch `feat/zoom-h1-h4-candles` (worktree `.claude/worktrees/zoom-h1h4`, base
-> `43a2caa1`): ZOOM-H1H4 Phase A is built and verified; Gate G-A waits for Davin; details in section 12 of the
+> `43a2caa1`): ZOOM-H1H4 Phase A is built and verified; [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557)
+> is open and Gate G-A waits for Davin; details in section 12 of the
 > [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
 > **Needs from Davin:** accept Gate G-A (the PR is not to be merged yet); for Phase B, sign in on the Preview with
 > existing PRO and FREE accounts, knowing the Preview uses the Production database and each sign-in writes a session

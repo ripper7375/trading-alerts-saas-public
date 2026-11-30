@@ -3,7 +3,7 @@ type: Concept/Handoff
 status: phase-a-done-waiting-at-gate-g-a
 created_at: 2026-11-30
 updated_at: 2026-11-30
-branch: feat/zoom-h1-h4-candles (from origin/main 43a2caa1; local, not pushed)
+branch: feat/zoom-h1-h4-candles (from origin/main 43a2caa1; pushed; PR 557 open)
 ---
 
 # ZOOM bird's-eye view: handoff for the H1/H4 backend and rollout
@@ -40,7 +40,7 @@ Order: A, then B, C, D. A phase starts only when the gate before it passed. Insi
 
 | Phase | Result                                    | Gate | Status      |
 | ----- | ----------------------------------------- | ---- | ----------- |
-| A     | `H1`/`H4` served and requested; PR open   | G-A  | A done      |
+| A     | `H1`/`H4` served and requested; PR open   | G-A  | PR 557 open |
 | B     | the Vercel Preview behaves as section 7   | G-B  | not started |
 | C     | merged to `main`; users see no change yet | G-C  | not started |
 | D     | the Zoom menu is on in Production         | G-D  | not started |
@@ -760,6 +760,11 @@ therefore stays strictly read-only: no test data, no write, no migration through
 | 2026-11-30 | A4 build     | `pnpm run prebuild` 0, `pnpm run build` 0; `.next` without `.next/cache` 170 MB (limit 200)     | PASS                  |
 | 2026-11-30 | A4 browser   | `/dev/workspace`, PRO, made-up candles (table below)                                            | PASS                  |
 | 2026-11-30 | A4 review    | one fresh-context subagent: ready to merge; 0 Critical, 0 Important, 4 Minor (E15)              | PASS                  |
+| 2026-11-30 | G-A          | push exit 0, pre-push type check and 655 suites / 21,866 tests; PR 557 opened, not merged       | **waiting for Davin** |
+
+Phase A pull request: https://github.com/ripper7375/trading-alerts-saas-public/pull/557 (base `main`, Auto-fix on, auto-merge off).
+Its GitHub checks were still running when this was written; read them on the PR before accepting
+Gate G-A.
 
 ### Execution notes and deviations
 
