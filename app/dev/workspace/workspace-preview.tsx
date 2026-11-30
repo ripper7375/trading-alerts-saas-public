@@ -1,7 +1,13 @@
 'use client';
 
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 
 import { DemoPolicyContext } from '@/components/chat/demo-source';
 import { ProUpgradeModal } from '@/components/ui/pro-upgrade-modal';
@@ -12,6 +18,7 @@ import { SUPPORTED_LANGUAGES } from '@/lib/i18n/languages';
 
 import { RECORDED, previewInfo } from '../chat/scenarios';
 import { standInFetch } from '../chat/stand-in';
+import { installOhlcvStandIn } from './ohlcv-stand-in';
 import {
   THREAD_WORLDS,
   threadsStandIn,
@@ -76,6 +83,10 @@ export function WorkspacePreview(): ReactElement {
   const [tier, setTier] = useState<'PRO' | 'FREE'>('PRO');
   const [replyEnabled, setReplyEnabled] = useState(true);
   const [instantPrompts, setInstantPrompts] = useState(true);
+  const [zoom, setZoom] = useState(true);
+  // sample candles for the two chart panes. A LAYOUT effect: it runs before the
+  // charts' own effects ask for bars, also when React runs the effects twice
+  useLayoutEffect(() => installOhlcvStandIn(), []);
   // the Free tier's recorded example: the files of config/reply/demo/, which the product itself shows
   // only once they are approved and come from a live run (components/chat/demo-source.ts)
   const [recorded, setRecorded] = useState(true);
@@ -127,6 +138,7 @@ export function WorkspacePreview(): ReactElement {
           tier={tier}
           replyEnabled={replyEnabled}
           instantPromptsEnabled={instantPrompts}
+          zoomEnabled={zoom}
           chatFetchImpl={standIn}
           {...(tier === 'FREE'
             ? { onOpenUpgradeModal: () => setUpgrade(true) }
@@ -164,9 +176,9 @@ export function WorkspacePreview(): ReactElement {
             <p className="text-[10px] leading-snug text-muted-foreground">
               The real workspace, sidebar, chat panel and chart badges, over a
               stand-in for the chat routes that plays RECORDED answers of the
-              real message route. Nothing is sent anywhere. The balance and the
-              two models are TEST values. This page does not exist in a
-              production build.
+              real message route. The candles are made-up SAMPLE prices. Nothing
+              is sent anywhere. The balance and the two models are TEST values.
+              This page does not exist in a production build.
             </p>
             <div className="space-y-1">
               <p className={LABEL}>Tier</p>
@@ -200,6 +212,12 @@ export function WorkspacePreview(): ReactElement {
               value={instantPrompts}
               onChange={setInstantPrompts}
               testId="preview-instant"
+            />
+            <Toggle
+              label="CHART_ZOOM_ENABLED (sidebar Zoom menu)"
+              value={zoom}
+              onChange={setZoom}
+              testId="preview-zoom"
             />
             <Toggle
               label="Free: show the recorded example (stand-in, unapproved)"

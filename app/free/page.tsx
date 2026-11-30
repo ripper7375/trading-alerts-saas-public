@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { getSession } from '@/lib/auth/session';
+import { isChartZoomEnabled } from '@/lib/charts/zoom-flag';
 import { localizedMetadata } from '@/lib/i18n/server-metadata';
 import { isInstantPromptsEnabled } from '@/lib/intake/server/flags';
 import { isReplyEnabled } from '@/lib/reply/server/flags';
@@ -37,6 +38,7 @@ export default async function FreePage(): Promise<React.ReactElement> {
     <FreeWorkspace
       instantPromptsEnabled={isInstantPromptsEnabled()}
       replyEnabled={isReplyEnabled(process.env)}
+      zoomEnabled={isChartZoomEnabled()}
     />
   );
 }

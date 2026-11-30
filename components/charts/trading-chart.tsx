@@ -28,6 +28,11 @@ import type { DrawingType } from '@/components/charts/drawing/types';
 
 /** Empty candles right of the last one: 3 hours on M15, 1 hour on M5. */
 const NEWS_RIGHT_OFFSET_BARS = 12;
+/** The higher timeframes need fewer: 3 hours on H1, one candle (4 hours) on H4. */
+const NEWS_RIGHT_OFFSET_BARS_BY_TIMEFRAME: Readonly<Record<string, number>> = {
+  H1: 3,
+  H4: 1,
+};
 const M5_SLOTS_PER_M15_BAR = 3;
 
 /**
@@ -71,6 +76,11 @@ interface TradingChartProps {
   watermark?: string;
   /** Background secondary watermark text (e.g. "XAUUSD M15") */
   watermarkSubtext?: string;
+  /**
+   * Candles and news lines only: no drawings (nothing is read from or written
+   * to `/api/drawings`), no fired-alert markers and no M5 overlay.
+   */
+  viewOnly?: boolean;
 }
 
 /** lightweight-charts renders to a <canvas> -- it can't read CSS custom
@@ -124,6 +134,7 @@ export function TradingChart({
   onChartReady,
   watermark,
   watermarkSubtext,
+  viewOnly = false,
 }: TradingChartProps): React.JSX.Element {
   const { t } = useLocale();
   const chartContainerRef = useRef<HTMLDivElement>(null);
@@ -150,7 +161,7 @@ export function TradingChart({
     useChartAppearance();
 
   // Render "alert fired here" markers when a line-touch alert fires.
-  useFiredAlertMarkers(seriesApi, symbol, timeframe);
+  useFiredAlertMarkers(viewOnly ? null : seriesApi, symbol, timeframe);
 
   // V8 PRO feature: multi-timeframe visualization — overlay the M5
   // equal-distance channel on the M15 chart (v2.29 design). Only offered
@@ -163,7 +174,7 @@ export function TradingChart({
   // separate entitlement decision, the route already owns that check.
   useEventMarkers(chartApi, seriesApi, isPro);
 
-  const mtfAvailable = timeframe.toUpperCase() === 'M15';
+  const mtfAvailable = !viewOnly && timeframe.toUpperCase() === 'M15';
   // Persisted, not component state: /api/chart/download reads the same
   // preference to decide which rendered variant to serve, so the downloaded
   // PNG matches what is on screen. Inert unless the toggle is actually shown.
@@ -188,7 +199,8 @@ export function TradingChart({
   // counts time-scale slots, of which the M5 overlay, once its lines are on
   // screen, puts three under a candle.
   const rightOffset =
-    NEWS_RIGHT_OFFSET_BARS * (mtfShown ? M5_SLOTS_PER_M15_BAR : 1);
+    (NEWS_RIGHT_OFFSET_BARS_BY_TIMEFRAME[timeframe.toUpperCase()] ??
+      NEWS_RIGHT_OFFSET_BARS) * (mtfShown ? M5_SLOTS_PER_M15_BAR : 1);
   useEffect(() => {
     if (!chartApi || !isPro) return;
     chartApi.applyOptions({ timeScale: { rightOffset } });
@@ -555,7 +567,7 @@ export function TradingChart({
 
         <div className="relative w-full">
           <div ref={chartContainerRef} className="w-full" />
-          {chartApi && seriesApi && (
+          {!viewOnly && chartApi && seriesApi && (
             <DrawingLayer
               chart={chartApi}
               series={seriesApi}

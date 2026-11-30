@@ -14,6 +14,11 @@ import { ChatSidebar } from '@/components/chat-sidebar';
 import ChatPanel from '@/components/chat-panel';
 import { ChatWorkspace } from '@/components/chat/chat-workspace';
 import MarketCommentsPanel from '@/components/market-comments-panel';
+import { useZoomProfilePreference } from '@/hooks/use-zoom-profile-preference';
+import {
+  DEFAULT_ZOOM_PROFILE_ID,
+  getZoomProfile,
+} from '@/lib/charts/zoom-profiles';
 import { Translated, useLocale } from '@/lib/context/locale-context';
 import type { Tier } from '@/lib/tier-config';
 
@@ -30,6 +35,20 @@ import {
   type CollapsiblePanelIndex,
 } from './panel-layout';
 
+/** Panel C before the charts can be drawn. */
+function ChartsLoading(): React.JSX.Element {
+  return (
+    <div className="flex h-full items-center justify-center rounded-lg bg-card">
+      <div className="text-center">
+        <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
+        <p className="text-sm text-muted-foreground">
+          <Translated k="charts.loading_chart" fallback="Loading chart..." />
+        </p>
+      </div>
+    </div>
+  );
+}
+
 const MtfStackedCharts = dynamic(
   () =>
     import('@/components/charts/mtf-stacked-charts').then(
@@ -37,16 +56,7 @@ const MtfStackedCharts = dynamic(
     ),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-full items-center justify-center rounded-lg bg-card">
-        <div className="text-center">
-          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
-          <p className="text-sm text-muted-foreground">
-            <Translated k="charts.loading_chart" fallback="Loading chart..." />
-          </p>
-        </div>
-      </div>
-    ),
+    loading: () => <ChartsLoading />,
   }
 );
 
@@ -69,6 +79,12 @@ interface TradingWorkspaceProps {
    * Panel B say it is not switched on, and the Panel C badges behave as they always did.
    */
   replyEnabled?: boolean;
+  /**
+   * Whether the sidebar offers the chart's Zoom menu (the `M15 - M5`, `H1 - M15` and `H4 - H1`
+   * timeframe profiles). The server decides (`isChartZoomEnabled()`: `CHART_ZOOM_ENABLED` is exactly
+   * `true`) and the page passes it down; off when omitted. Off, the charts are `M15 - M5`.
+   */
+  zoomEnabled?: boolean;
   /**
    * Replaces the network for the chat only (the development preview `/dev/workspace` and the tests):
    * the chat's reads and posts, the thread list and the trade setup launcher all go through it. Never
@@ -123,8 +139,19 @@ function WorkspaceBody({
   onOpenUpgradeModal,
   instantPromptsEnabled = false,
   replyEnabled = false,
+  zoomEnabled = false,
 }: TradingWorkspaceProps): React.JSX.Element {
   const { t } = useLocale();
+
+  // Which timeframes the two chart panes show. Chosen in the sidebar, drawn by
+  // Panel C, and remembered by the browser for the next visit. `null` until the
+  // remembered choice has been read. With the menu off the charts are M15 - M5
+  // whatever is remembered, and the choice is kept.
+  const { profileId: chosenProfileId, selectProfile } =
+    useZoomProfilePreference();
+  const zoomProfileId = zoomEnabled ? chosenProfileId : DEFAULT_ZOOM_PROFILE_ID;
+  const zoomProfile =
+    zoomProfileId === null ? null : getZoomProfile(zoomProfileId);
 
   const groupRef = useRef<ImperativePanelGroupHandle>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -314,6 +341,12 @@ function WorkspaceBody({
               isCollapsed={collapsed[SIDEBAR]}
               onToggleCollapse={() => togglePanel(SIDEBAR)}
               tier={tier}
+              {...(zoomEnabled
+                ? {
+                    zoomProfileId: zoomProfileId ?? DEFAULT_ZOOM_PROFILE_ID,
+                    onSelectZoomProfile: selectProfile,
+                  }
+                : {})}
             />
           </ResizablePanel>
 
@@ -374,15 +407,21 @@ function WorkspaceBody({
             <div className="flex h-full flex-col overflow-hidden bg-background">
               {/* Both timeframes are always shown in clean dual-pane layout. */}
               <div className="min-h-0 flex-1">
-                <MtfStackedCharts
-                  symbol="XAUUSD"
-                  onAskAi={handleAskAi}
-                  isPro={tier === 'PRO'}
-                  instantPromptsEnabled={instantPromptsEnabled}
-                  replyEnabled={replyEnabled}
-                  onChatResult={onChatResult}
-                  onOpenUpgradeModal={onOpenUpgradeModal}
-                />
+                {zoomProfile === null ? (
+                  <ChartsLoading />
+                ) : (
+                  <MtfStackedCharts
+                    symbol="XAUUSD"
+                    upperTimeframe={zoomProfile.upper}
+                    lowerTimeframe={zoomProfile.lower}
+                    onAskAi={handleAskAi}
+                    isPro={tier === 'PRO'}
+                    instantPromptsEnabled={instantPromptsEnabled}
+                    replyEnabled={replyEnabled}
+                    onChatResult={onChatResult}
+                    onOpenUpgradeModal={onOpenUpgradeModal}
+                  />
+                )}
               </div>
             </div>
           </ResizablePanel>

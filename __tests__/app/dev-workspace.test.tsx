@@ -431,6 +431,7 @@ describe('the preview', () => {
       tier: 'PRO',
       replyEnabled: true,
       instantPromptsEnabled: true,
+      zoomEnabled: true,
     });
     expect(typeof lastProps['chatFetchImpl']).toBe('function');
     expect(lastProps['onOpenUpgradeModal']).toBeUndefined();

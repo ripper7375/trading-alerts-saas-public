@@ -1,6 +1,7 @@
 {
   "ja": ["worldGold.nav"],
   "de": [
+    "nav.zoom",
     "Affiliate (FREE)",
     "Affiliate (PRO)",
     "Back Step",
@@ -60,6 +61,7 @@
     "worldGold.country.jp"
   ],
   "es": [
+    "nav.zoom",
     "Blog",
     "EconNews",
     "Error",
@@ -94,6 +96,7 @@
     "worldGold.country.au"
   ],
   "pt": [
+    "nav.zoom",
     "Blog",
     "EconNews",
     "Email",
@@ -119,6 +122,7 @@
     "worldGold.country.hk"
   ],
   "pt-BR": [
+    "nav.zoom",
     "Blog",
     "EconNews",
     "Email",
@@ -144,6 +148,7 @@
     "worldGold.country.hk"
   ],
   "it": [
+    "nav.zoom",
     "Back Step",
     "Blog",
     "Dashboard",
@@ -183,6 +188,7 @@
     "worldGold.country.au"
   ],
   "id": [
+    "nav.zoom",
     "Back Step",
     "Blog",
     "EconNews",
@@ -283,6 +289,7 @@
   "ur": ["Heiken Ashi", "worldGold.nav"],
   "ar": ["Heiken Ashi", "worldGold.nav"],
   "fr": [
+    "nav.zoom",
     "Architecture",
     "Back Step",
     "Blog",

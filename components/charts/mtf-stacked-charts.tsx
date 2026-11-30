@@ -15,6 +15,10 @@
  *   chart" (PRO) or opens the upgrade modal (FREE). The badge is the node `TradingChart` already
  *   places at the top left, so nothing is added to the pane and the split arithmetic is untouched.
  *
+ * With an `H1` or `H4` pane (the sidebar's Zoom menu, `lib/charts/zoom-profiles`) both panes are
+ * view-only: no drawing toolbar, line alerts, M5 overlay or Market Context badge, for PRO and FREE
+ * alike. Each pane keeps a plain `XAUUSD H1` label and the toolbar names the profile.
+ *
  * @module components/charts/mtf-stacked-charts
  */
 
@@ -30,6 +34,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable';
+import { isViewOnlyPair } from '@/lib/charts/zoom-profiles';
 import { useLocale } from '@/lib/context/locale-context';
 import { cn } from '@/lib/utils';
 
@@ -38,6 +43,7 @@ import { pendingInstant } from '@/components/chat/chat-state';
 
 import { MarketContextBadge } from './ask-ai-button';
 import type { DrawingType } from './drawing/types';
+import { ChartPaneLabel } from './mtf/ChartPaneLabel';
 import { linkTimeScales } from './mtf/linkTimeScales';
 import { MtfTopBar, type IndicatorId } from './mtf/MtfTopBar';
 import { useMtfPreference } from './mtf/useMtfPreference';
@@ -138,6 +144,7 @@ export function MtfStackedCharts({
   });
   const showInstantPrompts =
     instantPromptsEnabled && (isPro || onOpenUpgradeModal !== undefined);
+  const viewOnly = isViewOnlyPair(upperTimeframe, lowerTimeframe);
   // a Free trader sees a badge on a pane only while the instant prompts are on
   const freeBadgeAtTopLeft =
     !isPro && showInstantPrompts && instantKindFor(lowerTimeframe) !== null;
@@ -159,6 +166,10 @@ export function MtfStackedCharts({
 
   // Drawing tools state (Component 7) applied to active panel
   const [activeTool, setActiveTool] = useState<DrawingType | null>(null);
+  // an armed tool does not survive a change of timeframe profile
+  useEffect(() => {
+    setActiveTool(null);
+  }, [upperTimeframe, lowerTimeframe]);
 
   // Chart price display mode state (Component 8): per-panel candle/bar/hide switch
   const [upperPriceMode, setUpperPriceMode] = useState<
@@ -227,7 +238,7 @@ export function MtfStackedCharts({
     );
   }, []);
 
-  // Timeframe timeline sync state (M15 & M5 sync visible range)
+  // Timeframe timeline sync state (the two panes sync their visible range)
   const [isTfLocked, setIsTfLocked] = useState(false);
   const handleToggleTfLock = useCallback(() => {
     setIsTfLocked((prev) => !prev);
@@ -269,11 +280,15 @@ export function MtfStackedCharts({
    * The top-left Market Context badge of a pane (Components 5 and 6). With the Panel C flag on, a
    * pane that has an instant prompt (M5, M15) gets the badge that asks it, for PRO and FREE alike;
    * otherwise it is the older badge, for PRO only, that hands a canned prompt to the chat.
+   * A view-only pane has a plain label instead, `M15` included.
    */
   const marketContextBadge = (
     panel: 'upper' | 'lower',
     timeframe: string
   ): React.ReactNode => {
+    if (viewOnly) {
+      return <ChartPaneLabel symbol={symbol} timeframe={timeframe} />;
+    }
     const active = activePanel === panel;
     const kind = instantKindFor(timeframe);
     if (showInstantPrompts && kind !== null) {
@@ -357,6 +372,8 @@ export function MtfStackedCharts({
         onToggleIndicator={handleToggleIndicator}
         isTfLocked={isTfLocked}
         onToggleTfLock={handleToggleTfLock}
+        upperTimeframe={upperTimeframe}
+        lowerTimeframe={lowerTimeframe}
       />
 
       {/* Panels container */}
@@ -387,9 +404,13 @@ export function MtfStackedCharts({
               )}
               onPointerDownCapture={() => handlePanelPress('upper')}
             >
+              {/* keyed: another timeframe is another chart, with none of
+                  the previous one's drawings, overlay or scroll position */}
               <TradingChart
+                key={upperTimeframe}
                 symbol={symbol}
                 timeframe={upperTimeframe}
+                viewOnly={viewOnly}
                 height={upperHeight}
                 showHeader={false}
                 showFooter={false}
@@ -444,8 +465,10 @@ export function MtfStackedCharts({
               onPointerDownCapture={() => handlePanelPress('lower')}
             >
               <TradingChart
+                key={lowerTimeframe}
                 symbol={symbol}
                 timeframe={lowerTimeframe}
+                viewOnly={viewOnly}
                 height={lowerHeight}
                 showHeader={false}
                 showFooter={false}
@@ -465,7 +488,8 @@ export function MtfStackedCharts({
                 label={`${symbol} · ${lowerTimeframe}`}
               />
 
-              {!isPro && (
+              {/* view-only profiles offer no drawing tools to either tier */}
+              {!isPro && !viewOnly && (
                 <div
                   data-testid="free-tier-tools-banner"
                   className={cn(

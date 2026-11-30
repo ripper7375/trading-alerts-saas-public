@@ -28,15 +28,20 @@ import { ProUpgradeModal } from '@/components/ui/pro-upgrade-modal';
  * never reads a route (ADR-072): Panel A shows the recorded example as its one thread, Panel B plays
  * it, and a badge press opens the upgrade modal whatever the flag says.
  *
+ * `zoomEnabled` is the server's `isChartZoomEnabled()` (read in app/free/page.tsx): it adds the
+ * sidebar's Zoom menu, the same for both tiers.
+ *
  * The panel layout and its collapse behaviour live in
  * components/workspace/trading-workspace.tsx, shared with `/terminal`.
  */
 export function FreeWorkspace({
   instantPromptsEnabled = false,
   replyEnabled = false,
+  zoomEnabled = false,
 }: {
   instantPromptsEnabled?: boolean;
   replyEnabled?: boolean;
+  zoomEnabled?: boolean;
 }): React.JSX.Element {
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
 
@@ -47,6 +52,7 @@ export function FreeWorkspace({
         onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
         instantPromptsEnabled={instantPromptsEnabled}
         replyEnabled={replyEnabled}
+        zoomEnabled={zoomEnabled}
       />
       <ProUpgradeModal
         isOpen={isUpgradeModalOpen}
