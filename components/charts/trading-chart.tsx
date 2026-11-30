@@ -116,8 +116,8 @@ function chartChromeColors(
  * TradingChart Component
  *
  * Displays a TradingView-style candlestick chart using lightweight-charts.
- * The bars come from `useOhlcvFeed`: closed bars read from the database and
- * read again after each 5-minute cycle. Both FREE and PRO tiers get them.
+ * The bars come from `useOhlcvFeed`: read from the database and read again
+ * after each 5-minute cycle. Both FREE and PRO tiers get them.
  */
 export function TradingChart({
   symbol,

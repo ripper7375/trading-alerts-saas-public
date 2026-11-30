@@ -1,13 +1,12 @@
 /**
  * SAMPLE candles for the development preview only (`/dev/workspace`), so both
- * chart panes draw on every zoom profile, `H1` and `H4` included, which
- * `/api/market-data/ohlcv` does not serve yet.
+ * chart panes draw on every zoom profile without a database.
  *
  * The prices are made up. The answer has the route's own shape
  * (`{ success, symbol, timeframe, ohlcv, metadata }`). One price curve is read
  * at four bar lengths, so the panes agree with each other. This is NOT how the
- * server should build `H1` and `H4`: those are aggregated from the stored `M15`
- * rows (davintrade-zoom-bird-eye-view-only/, architecture 3.1).
+ * server builds `H1` and `H4`: it aggregates them from the stored `M15` rows
+ * (lib/charts/ohlcv-aggregation).
  */
 
 const SECONDS_BY_TIMEFRAME: Readonly<Record<string, number>> = {
@@ -19,6 +18,10 @@ const SECONDS_BY_TIMEFRAME: Readonly<Record<string, number>> = {
 const OHLCV_PATH = '/api/market-data/ohlcv';
 const SAMPLE_STEP = 300;
 const DEFAULT_LIMIT = 300;
+/**
+ * One cap for every timeframe. The route's own caps are lower for `H1` and `H4`
+ * (lib/charts/ohlcv-validation); every zoom profile asks for less than those.
+ */
 const MAX_LIMIT = 1000;
 
 /** A repeatable value in [0, 1) for a whole number. */
