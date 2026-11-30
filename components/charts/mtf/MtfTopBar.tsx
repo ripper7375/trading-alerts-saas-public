@@ -42,10 +42,10 @@ export const INDICATOR_ITEMS = [
     fullName: 'Equal Distance Trendline',
   },
   {
-    id: 'SSA',
-    label: 'SSA',
-    key: 'charts.indicator.ssa',
-    fullName: 'Singular Spectrum Analysis',
+    id: 'USP',
+    label: 'USP',
+    key: 'charts.indicator.usp',
+    fullName: 'Ultra Smooth Price',
   },
   { id: 'FT', label: 'FT', key: 'charts.indicator.ft', fullName: 'Fractal' },
   {
@@ -147,9 +147,9 @@ export function MtfTopBar({
   const { t } = useLocale();
 
   return (
-    <div className="border-border/80 bg-card/60 backdrop-blur-xs scrollbar-none z-10 flex h-10 shrink-0 items-center justify-between gap-1.5 overflow-x-auto overflow-y-hidden border-b px-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="backdrop-blur-xs scrollbar-none z-10 flex h-10 shrink-0 items-center justify-between gap-1.5 overflow-x-auto overflow-y-hidden border-b border-border/80 bg-card/60 px-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {/* Component 7: Unified Horizontal Drawing Toolbar */}
-      <div className="border-border/70 bg-background/90 shadow-xs flex shrink-0 items-center gap-0.5 rounded-lg border p-0.5">
+      <div className="shadow-xs flex shrink-0 items-center gap-0.5 rounded-lg border border-border/70 bg-background/90 p-0.5">
         {TOOLS.map((tool) => {
           const Icon = tool.icon;
           const isActive = activeTool === tool.id;
@@ -160,7 +160,7 @@ export function MtfTopBar({
               variant="ghost"
               size="icon"
               className={cn(
-                'hover:bg-muted/60 h-7 w-7 rounded-md text-muted-foreground transition-all hover:text-foreground',
+                'h-7 w-7 rounded-md text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground',
                 isActive &&
                   'shadow-xs border border-[#2962FF] bg-[#2962FF]/20 font-bold text-[#2962FF] dark:text-blue-400'
               )}
@@ -174,11 +174,11 @@ export function MtfTopBar({
         })}
         {onDeleteSelected && (
           <>
-            <div className="bg-border/60 mx-0.5 h-4 w-px" />
+            <div className="mx-0.5 h-4 w-px bg-border/60" />
             <Button
               variant="ghost"
               size="icon"
-              className="hover:bg-destructive/15 h-7 w-7 rounded-md text-muted-foreground transition-all hover:text-destructive"
+              className="h-7 w-7 rounded-md text-muted-foreground transition-all hover:bg-destructive/15 hover:text-destructive"
               onClick={onDeleteSelected}
               title={t('charts.drawing.delete_selected', 'Delete selected')}
               aria-label={t(
@@ -192,10 +192,10 @@ export function MtfTopBar({
         )}
       </div>
 
-      {/* Indicators (EDT, SSA, FT, SR, ZZ) + Padlock TF Timeline Sync */}
+      {/* Indicators (EDT, USP, FT, SR, ZZ) + Padlock TF Timeline Sync */}
       <div className="flex shrink-0 items-center gap-1">
         {/* Indicators Multi-select Toggle Group */}
-        <div className="border-border/70 bg-background/90 shadow-xs flex items-center gap-0.5 rounded-lg border p-0.5">
+        <div className="shadow-xs flex items-center gap-0.5 rounded-lg border border-border/70 bg-background/90 p-0.5">
           {INDICATOR_ITEMS.map((ind) => {
             const isActive = activeIndicators.includes(ind.id);
             const title = `${ind.id} : ${t(ind.key, ind.fullName)}`;
@@ -208,7 +208,7 @@ export function MtfTopBar({
                   'h-7 rounded-md px-1.5 font-mono text-[10.5px] font-semibold transition-all',
                   isActive
                     ? 'shadow-xs border border-[#2962FF] bg-[#2962FF]/20 font-bold text-[#2962FF] dark:text-blue-400'
-                    : 'hover:bg-muted/60 text-muted-foreground hover:text-foreground'
+                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
                 )}
                 onClick={() => onToggleIndicator?.(ind.id)}
                 title={title}
@@ -222,7 +222,7 @@ export function MtfTopBar({
         </div>
 
         {/* Padlock TF Button: Sync timeline of M15 and M5 */}
-        <div className="border-border/70 bg-background/90 shadow-xs flex items-center rounded-lg border p-0.5">
+        <div className="shadow-xs flex items-center rounded-lg border border-border/70 bg-background/90 p-0.5">
           <Button
             variant="ghost"
             size="sm"
@@ -230,7 +230,7 @@ export function MtfTopBar({
               'h-7 gap-1 rounded-md px-1.5 font-mono text-[11px] transition-all',
               isTfLocked
                 ? 'shadow-xs border border-[#2962FF] bg-[#2962FF]/20 font-bold text-[#2962FF] dark:text-blue-400'
-                : 'hover:bg-muted/60 text-muted-foreground hover:text-foreground'
+                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
             )}
             onClick={onToggleTfLock}
             title={
@@ -263,12 +263,12 @@ export function MtfTopBar({
       {/* Right controls: Component 8 (View Mode) + Component 9 (M5 Overlay) */}
       <div className="flex shrink-0 items-center gap-1.5">
         {/* Component 8: Price Display Mode (Bar vs Candle) */}
-        <div className="border-border/70 bg-background/90 shadow-xs flex items-center rounded-lg border p-0.5">
+        <div className="shadow-xs flex items-center rounded-lg border border-border/70 bg-background/90 p-0.5">
           <Button
             variant="ghost"
             size="icon"
             className={cn(
-              'hover:bg-muted/60 h-7 w-7 rounded-md text-muted-foreground transition-all hover:text-foreground',
+              'h-7 w-7 rounded-md text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground',
               priceMode === 'BAR' &&
                 'shadow-xs border border-[#2962FF] bg-[#2962FF]/20 font-bold text-[#2962FF] dark:text-blue-400'
             )}
@@ -282,7 +282,7 @@ export function MtfTopBar({
             variant="ghost"
             size="icon"
             className={cn(
-              'hover:bg-muted/60 h-7 w-7 rounded-md text-muted-foreground transition-all hover:text-foreground',
+              'h-7 w-7 rounded-md text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground',
               priceMode === 'CANDLE' &&
                 'shadow-xs border border-[#2962FF] bg-[#2962FF]/20 font-bold text-[#2962FF] dark:text-blue-400'
             )}
@@ -296,7 +296,7 @@ export function MtfTopBar({
             variant="ghost"
             size="icon"
             className={cn(
-              'hover:bg-muted/60 h-7 w-7 rounded-md text-muted-foreground transition-all hover:text-foreground',
+              'h-7 w-7 rounded-md text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground',
               priceMode === 'HIDE' &&
                 'shadow-xs border border-[#2962FF] bg-[#2962FF]/20 font-bold text-[#2962FF] dark:text-blue-400'
             )}

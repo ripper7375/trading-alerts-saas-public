@@ -351,21 +351,25 @@ describe('MtfStackedCharts indicators and Padlock TF sync', () => {
     const edt = screen.getByRole('button', {
       name: /Equal Distance Trendline/i,
     });
-    const ssa = screen.getByRole('button', {
-      name: /Singular Spectrum Analysis/i,
+    const usp = screen.getByRole('button', {
+      name: 'USP : Ultra Smooth Price',
     });
     const ft = screen.getByRole('button', { name: /Fractal/i });
     const sr = screen.getByRole('button', { name: /Support and Resistance/i });
     const zz = screen.getByRole('button', { name: /Zigzag/i });
 
     expect(edt).toBeInTheDocument();
-    expect(ssa).toBeInTheDocument();
+    expect(usp).toHaveTextContent('USP');
     expect(ft).toBeInTheDocument();
     expect(sr).toBeInTheDocument();
     expect(zz).toBeInTheDocument();
+    // The former name of the second button must not come back anywhere.
+    expect(
+      screen.queryByRole('button', { name: /SSA|Singular Spectrum/ })
+    ).not.toBeInTheDocument();
 
     expect(edt).toHaveAttribute('aria-pressed', 'false');
-    expect(ssa).toHaveAttribute('aria-pressed', 'false');
+    expect(usp).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('allows multi-selecting and unselecting indicators simultaneously', () => {
@@ -374,24 +378,24 @@ describe('MtfStackedCharts indicators and Padlock TF sync', () => {
     const edt = screen.getByRole('button', {
       name: /Equal Distance Trendline/i,
     });
-    const ssa = screen.getByRole('button', {
-      name: /Singular Spectrum Analysis/i,
+    const usp = screen.getByRole('button', {
+      name: 'USP : Ultra Smooth Price',
     });
 
     // Select EDT
     fireEvent.click(edt);
     expect(edt).toHaveAttribute('aria-pressed', 'true');
-    expect(ssa).toHaveAttribute('aria-pressed', 'false');
+    expect(usp).toHaveAttribute('aria-pressed', 'false');
 
-    // Select SSA as well (multi-select)
-    fireEvent.click(ssa);
+    // Select USP as well (multi-select)
+    fireEvent.click(usp);
     expect(edt).toHaveAttribute('aria-pressed', 'true');
-    expect(ssa).toHaveAttribute('aria-pressed', 'true');
+    expect(usp).toHaveAttribute('aria-pressed', 'true');
 
     // Unselect EDT
     fireEvent.click(edt);
     expect(edt).toHaveAttribute('aria-pressed', 'false');
-    expect(ssa).toHaveAttribute('aria-pressed', 'true');
+    expect(usp).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('renders Padlock TF button and toggles sync state', () => {

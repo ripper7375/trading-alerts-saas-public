@@ -293,6 +293,14 @@ describe('SessionStatusBanner — news row', () => {
     expect(screen.getByText('ECB Rate Decision')).toBeInTheDocument();
   });
 
+  it('never clips the label that carries the currency', async () => {
+    // The currency ends the label, so an ellipsis would hide it first. A
+    // translated label is often longer than the English one and has to wrap.
+    mockEvent({ currency: 'EUR' });
+    await renderWithEvents('2026-01-14T12:00:00Z');
+    expect(screen.getByText(/EUR/).closest('.truncate')).toBeNull();
+  });
+
   it('aborts its in-flight request on unmount', async () => {
     const abort = jest.fn();
     const OriginalAbortController = global.AbortController;

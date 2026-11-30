@@ -12,6 +12,22 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 
 Back to [history index](./index.md).
 
+<!-- session 2026-11-30 money-service-dockerfile-draft -->
+
+> **Ad-hoc session (2026-11-30), branch `chore/money-service-dockerfile-node-24` (local, **not pushed**):
+> `railway-gateway` closed out after [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552)
+> (`7fbac9d0`), and the `money-service` Dockerfile drafted and checked locally; details in the
+> [handoff](../../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md).**
+> **Needs from Davin:** sign-off before any push of the `money-service` change (payments); the pull request needs
+> `security-override`; confirm automatic deploys are off before a merge; before a deploy, the runbook gates,
+> including the draining seconds (Railway default `0`); watch the gateway's first closed-bar cycle.
+> **Changed & verified:** `main` fast-forwarded to `7fbac9d0`, unrelated files unchanged; old worktree and branch
+> removed. Railway read: gateway `bbad6192` SUCCESS, pinned images, healthcheck succeeded. Local: security tests
+> 616 passed; `money-service` type check and build passed, 82 suites / 1312 tests; image steps replayed and
+> smoke-tested (`/health` healthy, clean stop); `.env` excluded from the build context.
+> **Unconfirmed / found:** no Docker here, so the image is proven only by CI after a push; `/health` reports the
+> database only; nothing was deployed.
+
 <!-- session 2026-11-29 operation-service-dockerfile-closeout -->
 
 > **Ad-hoc session (2026-11-29), `main` `c86e8091` ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550), merged 15:22Z): `operation-service` and its worker run
