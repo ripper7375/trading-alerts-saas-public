@@ -633,7 +633,12 @@ describe('TradingChart Component', () => {
       ['bar count', 'XAUUSD', 'M15', 720],
     ])(
       'removes the old candles and fits again after a %s change',
-      (_what, symbol, timeframe, barLimit) => {
+      (
+        _what: string,
+        symbol: string,
+        timeframe: string,
+        barLimit: number | undefined
+      ) => {
         const { rerender } = render(
           <TradingChart symbol="XAUUSD" timeframe="M15" />
         );
