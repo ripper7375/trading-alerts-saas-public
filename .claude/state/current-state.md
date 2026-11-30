@@ -59,6 +59,26 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-11-30 zoom-bird-eye-view-ui -->
+
+> **Ad-hoc session (2026-11-30), branch `feat/zoom-bird-eye-view-ui` (worktree `.claude/worktrees/zoom-ui`, base
+> `7520db6c`; committed and pushed on Davin's OK, no pull request yet): UI of the chart ZOOM profiles `M15 - M5`, `H1 - M15` and `H4 - H1`; details in
+> the [handoff](../../docs/handoffs/2026-11-30-zoom-bird-eye-view-ui.md).**
+> **Needs from Davin:** look at the Vercel preview (the Zoom menu needs `CHART_ZOOM_ENABLED=true` there), then
+> open and merge the pull request; the plan's `Q1` (`H4` boundary) and `Q5` (depth) before the backend; a native
+> read of the new translations.
+> **Changed & verified:** sidebar Zoom submenu, view-only toolbar, `(View-Only)` pane labels, the profile
+> remembered per browser, `CHART_ZOOM_ENABLED` (set nowhere), sample candles on `/dev/workspace`, 19
+> dictionaries; the FREE watermark checked on all three profiles. `tsc`, ESLint and Prettier clean; `test:ci` 651
+> suites passed, 6 skipped, 2 failed only for the worktree's missing `node_modules` (73/73 in the main checkout);
+> related suites on their own 30 / 560. Browser: PRO, FREE, `en-US`, `th`, `ar`, reload.
+> **Unconfirmed / found:** build not run; signed-in pages not opened; the server serves no `H1`/`H4` yet;
+> Padlock TF cannot cover the zoomed-out span until each profile passes its own bar counts.
+> **Follow-up:** Davin missed real candles, the M5 Overlay and the high-impact news row in the preview. The
+> branch changes no data read; `/dev/workspace` now has sample channel, news and containment data and a
+> stand-in session, so all draw there. Full Jest in the worktree: 654 suites passed, 6 skipped, 0 failed.
+> Unconfirmed: two production screenshots hours apart show the same last candle (the feed may be stale).
+
 <!-- session 2026-11-30 terminal-usp-and-session-banner-i18n -->
 
 > **Ad-hoc session (2026-11-30), branch `fix/terminal-usp-label-and-session-banner-i18n`: the chart toolbar button
@@ -75,19 +95,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** build not run here; the two pages were not opened signed in; production unchanged until
 > the merge. `compulsory-translation-coverage.test.ts` skips all-capital English text, and 15 other multi-word
 > labels are still English in some languages.
-
-<!-- session 2026-11-30 money-service-dockerfile-closeout -->
-
-> **Ad-hoc session (2026-11-30), `main` `3db3cea8` ([PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553), merged
-> 2026-11-29 17:35Z): `money-service` runs from `money-service/Dockerfile` in production, so all four Railway
-> services are on Node 24.22.3 from pinned Dockerfiles; details in the
-> [handoff](../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md).**
-> **Needs from Davin:** merge the docs-only pull request that carries these files; realign computer 1; watch the
-> gateway's first closed-bar cycle and the first real `money-service` webhooks; decide draining seconds for the
-> other three services; the 2027-01-01 config cutoff.
-> **Changed & verified:** `main` fast-forwarded `7fbac9d0` -> `3db3cea8`, unrelated files kept (one uncommitted
-> edit in `deploy-stack-d-step3.md` re-applied by a three-way merge); old worktree and branch removed. Railway
-> read: `6e30b8d7` SUCCESS, pinned image, healthcheck succeeded, draining variable present; public `/health` 200
-> healthy; PR checks 38 of 38 passed. Docs: deploy runbook, infrastructure, waiting-on, handoff.
-> **Unconfirmed / found:** no real webhook yet; draining on a redeploy not observed; that uncommitted edit still
-> says Railway watch paths are unset, which no longer holds.

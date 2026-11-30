@@ -53,6 +53,10 @@ Read only the section matching your task. Full incident details and long command
 
 - **Dev server & `next-env.d.ts`:** do not kill another session's `next dev`; clear `.next/dev` if all routes 404.
   `next dev` rewrites `next-env.d.ts` — restore with `git checkout -- next-env.d.ts` if unrelated.
+- **Nested worktree (`.claude/worktrees/*`, 2026-11-30):** `preview_start` runs the main checkout's `launch.json` in the main checkout;
+  `next dev` in the worktree needs `--webpack` (Turbopack misses the parent's `node_modules`). If `git worktree add` fails with
+  `Filename too long`, check out sparsely without `seed-code/`. Tests reading `./node_modules` fail there, and git
+  hooks are **skipped silently** (no `.husky/_`): run `pnpm install --frozen-lockfile` and `pnpm exec husky` first.
 - **Browser & CSS:** `ResizeObserver`/`rAF` pause when hidden; `localhost` upgrades to https (`127.0.0.1` needs `allowedDevOrigins`).
   Tailwind tokens must keep `/ <alpha-value>` (`oklch(var(--x) / <alpha-value>)`). Client `use()` must not precede hooks during SSR hydration.
 

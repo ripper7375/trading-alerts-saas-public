@@ -94,7 +94,9 @@ const appliedChartHeights = (
 ).__appliedHeights;
 
 jest.mock('@/components/charts/drawing/DrawingLayer', () => ({
-  DrawingLayer: () => null,
+  DrawingLayer: ({ timeframe }: { timeframe: string }) => (
+    <div data-testid={`drawing-layer-${timeframe}`} />
+  ),
 }));
 
 jest.mock('@/components/charts/drawing/useFiredAlertMarkers', () => ({
@@ -114,6 +116,7 @@ jest.mock('next-auth/react', () => ({
   useSession: () => mockUseSession(),
 }));
 
+import { useFiredAlertMarkers } from '@/components/charts/drawing/useFiredAlertMarkers';
 import { MtfStackedCharts } from '@/components/charts/mtf-stacked-charts';
 import {
   DEFAULT_SPLIT,
@@ -447,5 +450,161 @@ describe('MtfStackedCharts indicators and Padlock TF sync', () => {
     expect(
       screen.queryByTitle('Instant prompt to AI chat')
     ).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * The sidebar's Zoom menu: `H1 - M15` and `H4 - H1` take away the drawing
+ * toolbar, the M5 Overlay button and the Market Context badges, for both
+ * tiers, and name the profile and the panes instead.
+ */
+describe('MtfStackedCharts view-only timeframe profiles', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    localStorage.setItem(
+      LOCALE_STORAGE_KEY,
+      JSON.stringify(defaultPreferences)
+    );
+    mockUseOhlcvFeed.mockReturnValue({
+      data: null,
+      isConnected: true,
+      isLoading: false,
+      error: null,
+      source: 'db',
+      lastUpdatedAt: null,
+    } as ReturnType<typeof useOhlcvFeed>);
+    mockUseSession.mockReturnValue({ data: { user: { tier: 'PRO' } } });
+  });
+
+  const zoomedOut = [
+    ['H1', 'M15'],
+    ['H4', 'H1'],
+  ] as const;
+
+  const renderPair = (upper: string, lower: string, isPro = true) =>
+    render(
+      <MtfStackedCharts
+        symbol="XAUUSD"
+        upperTimeframe={upper}
+        lowerTimeframe={lower}
+        isPro={isPro}
+        instantPromptsEnabled
+        onOpenUpgradeModal={jest.fn()}
+      />
+    );
+
+  it.each(zoomedOut)('names the %s - %s profile', (upper, lower) => {
+    renderPair(upper, lower);
+
+    expect(screen.getByTestId('tf-profile-label')).toHaveTextContent(
+      `TF Profile : ${upper} - ${lower}`
+    );
+  });
+
+  it.each(zoomedOut)(
+    'labels the %s and %s panes without a Market Context badge',
+    (upper, lower) => {
+      renderPair(upper, lower);
+
+      for (const timeframe of [upper, lower]) {
+        expect(
+          screen.getByTestId(`chart-pane-label-${timeframe.toLowerCase()}`)
+        ).toHaveTextContent(`XAUUSD ${timeframe} (View-Only)`);
+      }
+      expect(screen.queryByText('Market Context')).not.toBeInTheDocument();
+    }
+  );
+
+  const everyProfile = [['M15', 'M5'], ...zoomedOut] as const;
+  const watermarkOf = (pane: 'upper' | 'lower'): Element | null =>
+    screen
+      .getByTestId(`mtf-${pane}-container`)
+      .querySelector('[data-slot="chart-watermark"]');
+
+  it.each(everyProfile)(
+    'keeps the watermark on both FREE panes of %s - %s',
+    (upper, lower) => {
+      mockUseSession.mockReturnValue({ data: { user: { tier: 'FREE' } } });
+      renderPair(upper, lower, false);
+
+      expect(watermarkOf('upper')).toHaveTextContent(
+        `DavinTradeXAUUSD ${upper}`
+      );
+      expect(watermarkOf('lower')).toHaveTextContent(
+        `DavinTradeXAUUSD ${lower}`
+      );
+    }
+  );
+
+  it.each(everyProfile)(
+    'puts no watermark on the PRO panes of %s - %s',
+    (upper, lower) => {
+      renderPair(upper, lower);
+
+      expect(watermarkOf('upper')).toBeNull();
+      expect(watermarkOf('lower')).toBeNull();
+    }
+  );
+
+  it.each(zoomedOut)(
+    'offers no drawing, line-alert or overlay tool on %s - %s',
+    (upper, lower) => {
+      renderPair(upper, lower);
+
+      for (const name of ['Select / cursor', 'Trendline', 'Delete selected']) {
+        expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+      }
+      expect(screen.queryByTestId('mtf-toggle')).not.toBeInTheDocument();
+      // no drawing layer, so nothing is asked of /api/drawings
+      expect(screen.queryByTestId(/^drawing-layer-/)).not.toBeInTheDocument();
+      const markers = useFiredAlertMarkers as jest.Mock;
+      expect(markers).toHaveBeenCalled();
+      expect(markers.mock.calls.every((call) => call[0] === null)).toBe(true);
+    }
+  );
+
+  it.each(zoomedOut)(
+    'keeps the indicators, the price modes and the Padlock TF on %s - %s',
+    (upper, lower) => {
+      renderPair(upper, lower);
+
+      expect(
+        screen.getByRole('button', { name: 'USP : Ultra Smooth Price' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Price Candle Mode' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Toggle Timeframe Timeline Sync' })
+      ).toHaveAttribute(
+        'title',
+        `Sync Timeline (${upper} & ${lower}) - Click to lock`
+      );
+    }
+  );
+
+  it('shows no FREE tools banner where neither tier has the tools', () => {
+    mockUseSession.mockReturnValue({ data: { user: { tier: 'FREE' } } });
+    renderPair('H1', 'M15', false);
+
+    expect(
+      screen.queryByTestId('free-tier-tools-banner')
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('chart-pane-label-m15')).toBeInTheDocument();
+  });
+
+  it('brings every tool back on M15 - M5', () => {
+    const { rerender } = renderPair('H1', 'M15');
+
+    rerender(<MtfStackedCharts symbol="XAUUSD" isPro />);
+
+    expect(screen.queryByTestId('tf-profile-label')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Trendline' })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('mtf-toggle')).toBeInTheDocument();
+    expect(screen.getByTestId('drawing-layer-M15')).toBeInTheDocument();
+    expect(screen.getByTestId('drawing-layer-M5')).toBeInTheDocument();
+    expect(screen.getAllByTitle('Instant prompt to AI chat')).toHaveLength(2);
   });
 });

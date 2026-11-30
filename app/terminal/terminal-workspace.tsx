@@ -23,21 +23,28 @@ import { TradingWorkspace } from '@/components/workspace/trading-workspace';
  * app/terminal/page.tsx: it switches on the live AI chat for the whole workspace, which is Panel A's
  * thread list, Panel B's conversation and the Panel C badges sharing one chat (build step 7 part 9).
  *
+ * `zoomEnabled` is the server's `isChartZoomEnabled()` (CHART_ZOOM_ENABLED exactly `true`, set
+ * nowhere), read in app/terminal/page.tsx: it adds the sidebar's Zoom menu (`H1 - M15` and `H4 - H1`
+ * view-only chart profiles).
+ *
  * The panel layout and its collapse behaviour live in
  * components/workspace/trading-workspace.tsx, shared with `/free`.
  */
 export function TerminalWorkspace({
   instantPromptsEnabled = false,
   replyEnabled = false,
+  zoomEnabled = false,
 }: {
   instantPromptsEnabled?: boolean;
   replyEnabled?: boolean;
+  zoomEnabled?: boolean;
 }): React.JSX.Element {
   return (
     <TradingWorkspace
       tier="PRO"
       instantPromptsEnabled={instantPromptsEnabled}
       replyEnabled={replyEnabled}
+      zoomEnabled={zoomEnabled}
     />
   );
 }

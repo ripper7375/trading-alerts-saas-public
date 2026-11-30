@@ -18,6 +18,7 @@ import {
   buildPanelConstraints,
 } from '@/components/workspace/panel-layout';
 import { TradingWorkspace } from '@/components/workspace/trading-workspace';
+import { ZOOM_PROFILE_STORAGE_KEY } from '@/hooks/use-zoom-profile-preference';
 
 /**
  * The wiring between the collapse buttons and the panel group. The regression
@@ -41,9 +42,12 @@ jest.mock('next/dynamic', () => () => {
     replyEnabled?: boolean;
     onChatResult?: () => void;
     onOpenUpgradeModal?: () => void;
+    upperTimeframe?: string;
+    lowerTimeframe?: string;
   }): React.JSX.Element => (
     <div
       data-testid="chart"
+      data-timeframes={`${props.upperTimeframe},${props.lowerTimeframe}`}
       data-is-pro={String(props.isPro)}
       data-instant={String(props.instantPromptsEnabled)}
       data-reply={String(props.replyEnabled)}
@@ -59,18 +63,34 @@ jest.mock('@/components/chat-sidebar', () => ({
   ChatSidebar: ({
     isCollapsed,
     onToggleCollapse,
+    zoomProfileId,
+    onSelectZoomProfile,
   }: {
     isCollapsed?: boolean;
     onToggleCollapse?: () => void;
+    zoomProfileId?: string;
+    onSelectZoomProfile?: (id: string) => void;
   }) => (
-    <button
-      type="button"
-      data-testid="sidebar-toggle"
-      data-collapsed={String(isCollapsed)}
-      onClick={onToggleCollapse}
-    >
-      sidebar
-    </button>
+    <>
+      <button
+        type="button"
+        data-testid="sidebar-toggle"
+        data-collapsed={String(isCollapsed)}
+        onClick={onToggleCollapse}
+      >
+        sidebar
+      </button>
+      {onSelectZoomProfile && (
+        <button
+          type="button"
+          data-testid="sidebar-zoom"
+          data-profile={zoomProfileId}
+          onClick={() => onSelectZoomProfile('H4_H1')}
+        >
+          zoom
+        </button>
+      )}
+    </>
   ),
 }));
 
@@ -330,5 +350,73 @@ describe('TradingWorkspace -- Panel C instant prompts', () => {
     expect(chart).toHaveAttribute('data-upgrade', 'true');
     fireEvent.click(chart);
     expect(open).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('TradingWorkspace -- the chart Zoom menu', () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      LOCALE_STORAGE_KEY,
+      JSON.stringify(defaultPreferences)
+    );
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('offers none, and shows M15 - M5, unless the page turns it on', () => {
+    render(<TradingWorkspace tier="PRO" />);
+    expect(screen.queryByTestId('sidebar-zoom')).not.toBeInTheDocument();
+    expect(screen.getByTestId('chart')).toHaveAttribute(
+      'data-timeframes',
+      'M15,M5'
+    );
+  });
+
+  it.each(['PRO', 'FREE'] as const)(
+    'hands the profile chosen in the sidebar to the charts, for %s',
+    (tier) => {
+      render(<TradingWorkspace tier={tier} zoomEnabled />);
+      const zoom = screen.getByTestId('sidebar-zoom');
+      expect(zoom).toHaveAttribute('data-profile', 'M15_M5');
+
+      fireEvent.click(zoom);
+
+      expect(zoom).toHaveAttribute('data-profile', 'H4_H1');
+      expect(screen.getByTestId('chart')).toHaveAttribute(
+        'data-timeframes',
+        'H4,H1'
+      );
+    }
+  );
+
+  it('opens on the profile chosen last, on /free and /terminal alike', () => {
+    const first = render(<TradingWorkspace tier="PRO" zoomEnabled />);
+    fireEvent.click(screen.getByTestId('sidebar-zoom'));
+    first.unmount();
+
+    render(<TradingWorkspace tier="FREE" zoomEnabled />);
+
+    expect(screen.getByTestId('sidebar-zoom')).toHaveAttribute(
+      'data-profile',
+      'H4_H1'
+    );
+    expect(screen.getByTestId('chart')).toHaveAttribute(
+      'data-timeframes',
+      'H4,H1'
+    );
+  });
+
+  it('shows M15 - M5 while the menu is off, and keeps what is remembered', () => {
+    localStorage.setItem(ZOOM_PROFILE_STORAGE_KEY, 'H1_M15');
+
+    render(<TradingWorkspace tier="PRO" />);
+
+    expect(screen.getByTestId('chart')).toHaveAttribute(
+      'data-timeframes',
+      'M15,M5'
+    );
+    expect(localStorage.getItem(ZOOM_PROFILE_STORAGE_KEY)).toBe('H1_M15');
   });
 });

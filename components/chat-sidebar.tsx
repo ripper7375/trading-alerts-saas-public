@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -37,11 +38,16 @@ import {
 import { cn } from '@/lib/utils';
 import type { Tier } from '@/lib/tier-config';
 import { isAuthBridgeEnabled } from '@/lib/auth/auth-bridge-flag';
+import {
+  DEFAULT_ZOOM_PROFILE_ID,
+  type ZoomProfileId,
+} from '@/lib/charts/zoom-profiles';
 import { useLocale } from '@/lib/context/locale-context';
 
 import { useDemo } from './chat/demo-source';
 import { ThreadList } from './chat/thread-list';
 import { ProFeatureLinks } from './sidebar/pro-feature-links';
+import { ZoomMenu } from './sidebar/zoom-menu';
 
 interface ChatSidebarProps {
   isCollapsed?: boolean;
@@ -52,6 +58,10 @@ interface ChatSidebarProps {
   onOpenUpgradeModal?: (featureName: string) => void;
   activePage?: string;
   unreadAlertsCount?: number;
+  /** The timeframe profile on screen; read with `onSelectZoomProfile`. */
+  zoomProfileId?: ZoomProfileId;
+  /** The Zoom menu is shown only when this is given. */
+  onSelectZoomProfile?: (id: ZoomProfileId) => void;
 }
 
 /**
@@ -66,6 +76,8 @@ export function ChatSidebar({
   onToggleCollapse,
   tier = 'PRO',
   unreadAlertsCount = 3,
+  zoomProfileId = DEFAULT_ZOOM_PROFILE_ID,
+  onSelectZoomProfile,
 }: ChatSidebarProps) {
   const pathname = usePathname();
   const { t, language } = useLocale();
@@ -209,56 +221,66 @@ export function ChatSidebar({
       <ScrollArea className="flex-1 py-3">
         {/* Main Navigation Menu */}
         <nav className="grid gap-1 px-2.5">
-          {navItems.map((item, index) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href;
             return (
-              <Button
-                key={index}
-                asChild
-                variant={isActive ? 'default' : 'ghost'}
-                className={cn(
-                  'h-9 justify-start rounded-xl text-xs font-semibold transition-all',
-                  isCollapsed && 'justify-center px-0',
-                  isActive
-                    ? 'border-[var(--primary)]/40 bg-[var(--primary)]/15 shadow-[var(--primary)]/10 border font-bold text-[var(--primary)] shadow-md'
-                    : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground'
-                )}
-              >
-                <Link
-                  href={item.href}
-                  title={isCollapsed ? item.label : undefined}
-                  aria-label={isCollapsed ? item.label : undefined}
-                >
-                  <Icon
-                    className={cn(
-                      'h-4 w-4 shrink-0',
-                      !isCollapsed && 'mr-2.5',
-                      isActive && 'text-[var(--primary)]'
-                    )}
-                  />
-                  {!isCollapsed && (
-                    <div className="flex min-w-0 flex-1 items-center justify-between">
-                      <span className="truncate">{item.label}</span>
-                      {item.badge && (
-                        <Badge
-                          className={cn(
-                            'h-4 shrink-0 px-1.5 font-mono text-[9px]',
-                            item.isProGated
-                              ? 'border-[var(--primary)]/50 bg-[var(--primary)]/10 gap-0.5 text-[var(--primary)]'
-                              : 'border-rose-500/40 bg-rose-500/20 text-rose-700 dark:text-rose-300'
-                          )}
-                        >
-                          {item.isProGated && (
-                            <Lock className="mr-0.5 inline h-2.5 w-2.5" />
-                          )}
-                          {item.badge}
-                        </Badge>
-                      )}
-                    </div>
+              <Fragment key={item.href}>
+                <Button
+                  asChild
+                  variant={isActive ? 'default' : 'ghost'}
+                  className={cn(
+                    'h-9 justify-start rounded-xl text-xs font-semibold transition-all',
+                    isCollapsed && 'justify-center px-0',
+                    isActive
+                      ? 'border-[var(--primary)]/40 bg-[var(--primary)]/15 shadow-[var(--primary)]/10 border font-bold text-[var(--primary)] shadow-md'
+                      : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground'
                   )}
-                </Link>
-              </Button>
+                >
+                  <Link
+                    href={item.href}
+                    title={isCollapsed ? item.label : undefined}
+                    aria-label={isCollapsed ? item.label : undefined}
+                  >
+                    <Icon
+                      className={cn(
+                        'h-4 w-4 shrink-0',
+                        !isCollapsed && 'mr-2.5',
+                        isActive && 'text-[var(--primary)]'
+                      )}
+                    />
+                    {!isCollapsed && (
+                      <div className="flex min-w-0 flex-1 items-center justify-between">
+                        <span className="truncate">{item.label}</span>
+                        {item.badge && (
+                          <Badge
+                            className={cn(
+                              'h-4 shrink-0 px-1.5 font-mono text-[9px]',
+                              item.isProGated
+                                ? 'border-[var(--primary)]/50 bg-[var(--primary)]/10 gap-0.5 text-[var(--primary)]'
+                                : 'border-rose-500/40 bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                            )}
+                          >
+                            {item.isProGated && (
+                              <Lock className="mr-0.5 inline h-2.5 w-2.5" />
+                            )}
+                            {item.badge}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </Link>
+                </Button>
+                {/* Zoom sits under Notifications: it changes the charts beside
+                    it instead of opening a page. */}
+                {item.href === '/notifications' && onSelectZoomProfile && (
+                  <ZoomMenu
+                    activeProfileId={zoomProfileId}
+                    onSelectProfile={onSelectZoomProfile}
+                    isCollapsed={isCollapsed}
+                  />
+                )}
+              </Fragment>
             );
           })}
         </nav>
@@ -443,7 +465,7 @@ export function ChatSidebar({
           <DropdownMenuTrigger asChild>
             <div
               className={cn(
-                'bg-sidebar-accent/30 flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-sidebar-border p-2 shadow-inner transition-colors hover:bg-sidebar-accent',
+                'flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-accent/30 p-2 shadow-inner transition-colors hover:bg-sidebar-accent',
                 isCollapsed && 'justify-center border-0 bg-transparent p-1'
               )}
             >

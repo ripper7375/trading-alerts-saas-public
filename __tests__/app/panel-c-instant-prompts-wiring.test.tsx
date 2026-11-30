@@ -241,3 +241,30 @@ describe('the workspace shells hand the flag to the shared workspace', () => {
     );
   });
 });
+
+describe('the pages read the chart Zoom flag on the server', () => {
+  const ORIGINAL_ZOOM = process.env['CHART_ZOOM_ENABLED'];
+  afterEach(() => {
+    if (ORIGINAL_ZOOM === undefined) delete process.env['CHART_ZOOM_ENABLED'];
+    else process.env['CHART_ZOOM_ENABLED'] = ORIGINAL_ZOOM;
+  });
+
+  const zoomOf = (element: React.ReactElement | React.ReactNode) =>
+    (element as React.ReactElement<{ zoomEnabled?: boolean }>).props
+      .zoomEnabled;
+
+  it.each([
+    ['true', true],
+    [undefined, false],
+    ['TRUE', false],
+  ])(
+    'CHART_ZOOM_ENABLED=%j gives %s on both pages',
+    async (value, expected) => {
+      if (value === undefined) delete process.env['CHART_ZOOM_ENABLED'];
+      else process.env['CHART_ZOOM_ENABLED'] = value;
+      mockSession.mockResolvedValue({ user: { id: 'u', tier: 'PRO' } });
+      expect(zoomOf(await TerminalPage())).toBe(expected);
+      expect(zoomOf(await FreePage())).toBe(expected);
+    }
+  );
+});
