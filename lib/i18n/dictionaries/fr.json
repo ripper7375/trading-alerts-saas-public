@@ -5091,7 +5091,7 @@
   "Monthly Token Quota": "Quota mensuel de jetons",
   "Ask": "Demander à",
   "charts.indicator.edt": "Ligne de tendance équidistante (EDT)",
-  "charts.indicator.ssa": "Analyse du spectre singulier (SSA)",
+  "charts.indicator.usp": "Prix ultra lissé (USP)",
   "charts.indicator.ft": "Fractale (FT)",
   "charts.indicator.sr": "Support et résistance (SR)",
   "charts.indicator.zz": "Zigzag (ZZ)",

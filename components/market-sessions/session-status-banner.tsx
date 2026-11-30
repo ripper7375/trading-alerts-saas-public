@@ -54,7 +54,7 @@ export function SessionStatusBanner() {
     return (
       <div className="shrink-0 px-3">
         <div
-          className="bg-muted/40 h-[74px] animate-pulse rounded-xl border border-border"
+          className="h-[74px] animate-pulse rounded-xl border border-border bg-muted/40"
           aria-hidden="true"
         />
       </div>
@@ -100,7 +100,7 @@ export function SessionStatusBanner() {
         className={
           isOpen
             ? 'relative overflow-hidden rounded-xl border border-amber-500/60 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 p-3.5 text-slate-950 shadow-xl shadow-amber-500/15'
-            : 'bg-muted/60 relative overflow-hidden rounded-xl border border-border p-3.5 text-foreground'
+            : 'relative overflow-hidden rounded-xl border border-border bg-muted/60 p-3.5 text-foreground'
         }
       >
         <div className="mb-1.5 flex items-center justify-between">
@@ -148,7 +148,7 @@ export function SessionStatusBanner() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span
             className={
               isOpen
@@ -161,8 +161,8 @@ export function SessionStatusBanner() {
           <span
             className={
               isOpen
-                ? 'shadow-xs rounded-md bg-amber-400/90 px-2.5 py-0.5 font-mono text-base font-black tracking-widest text-slate-950'
-                : 'rounded-md border border-border bg-background px-2.5 py-0.5 font-mono text-base font-black tracking-widest text-foreground'
+                ? 'shadow-xs shrink-0 rounded-md bg-amber-400/90 px-2.5 py-0.5 font-mono text-base font-black tracking-widest text-slate-950'
+                : 'shrink-0 rounded-md border border-border bg-background px-2.5 py-0.5 font-mono text-base font-black tracking-widest text-foreground'
             }
           >
             {countdownSeconds === null
@@ -210,12 +210,13 @@ export function SessionStatusBanner() {
               <span
                 className={
                   isOpen
-                    ? 'flex min-w-0 items-center gap-0.5 truncate text-[10px] font-bold uppercase tracking-tight opacity-90'
-                    : 'flex min-w-0 items-center gap-0.5 truncate text-[10px] font-bold uppercase tracking-tight text-muted-foreground'
+                    ? 'flex min-w-0 items-center gap-0.5 text-[10px] font-bold uppercase leading-tight tracking-tight opacity-90'
+                    : 'flex min-w-0 items-center gap-0.5 text-[10px] font-bold uppercase leading-tight tracking-tight text-muted-foreground'
                 }
                 title={upcomingEvent.eventName}
               >
-                <span className="truncate">
+                {/* Wraps, never truncates: the currency ends the label. */}
+                <span className="min-w-0">
                   {t('UPCOMING HIGH IMPACT')} · {upcomingEvent.currency}
                 </span>
                 {restEvents.length > 0 && (

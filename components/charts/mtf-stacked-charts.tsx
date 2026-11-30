@@ -219,7 +219,7 @@ export function MtfStackedCharts({
     isSaving: mtfSaving,
   } = useMtfPreference(isPro);
 
-  // Active indicators state (multi-select: EDT, SSA, FT, SR, ZZ)
+  // Active indicators state (multi-select: EDT, USP, FT, SR, ZZ)
   const [activeIndicators, setActiveIndicators] = useState<IndicatorId[]>([]);
   const handleToggleIndicator = useCallback((id: IndicatorId) => {
     setActiveIndicators((prev) =>

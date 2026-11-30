@@ -5091,7 +5091,7 @@
   "Monthly Token Quota": "每月代币额度",
   "Ask": "提问",
   "charts.indicator.edt": "等距通道趋势线 (EDT)",
-  "charts.indicator.ssa": "奇异谱分析 (SSA)",
+  "charts.indicator.usp": "超平滑价格 (USP)",
   "charts.indicator.ft": "分形指标 (FT)",
   "charts.indicator.sr": "支撑阻力位 (SR)",
   "charts.indicator.zz": "之字转向 (ZZ)",
