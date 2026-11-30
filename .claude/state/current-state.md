@@ -59,6 +59,23 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-11-30 terminal-usp-and-session-banner-i18n -->
+
+> **Ad-hoc session (2026-11-30), branch `fix/terminal-usp-label-and-session-banner-i18n`: the chart toolbar button
+> `SSA` is now `USP` ("Ultra Smooth Price") on `/terminal` and `/free`, and the market session banner is
+> translated in the 11 languages that showed English.**
+> **Needs from Davin:** review and merge the pull request (a merge deploys the monolith on Vercel); a native read
+> of the new translations; whether economic event names (MT5 calendar data) should be translated.
+> **Changed & verified:** `MtfTopBar.tsx`, `session-status-banner.tsx` (the news label wraps, so the currency is
+> never cut off), 19 dictionaries (44 banner strings translated, `charts.indicator.ssa` replaced by
+> `charts.indicator.usp`), three test files, one new. Jest 39 suites / 1172 tests (every suite that reads the
+> dictionaries or renders these components); `tsc`, ESLint and Prettier clean; the pre-push hook (type check,
+> full `jest --bail`) gates the push. Browser: `/dev/workspace` PRO and FREE; the banner measured in 19 locales
+> at 1280px with simulated news; tooltips read in `en-US`, `th` and `vi`.
+> **Unconfirmed / found:** build not run here; the two pages were not opened signed in; production unchanged until
+> the merge. `compulsory-translation-coverage.test.ts` skips all-capital English text, and 15 other multi-word
+> labels are still English in some languages.
+
 <!-- session 2026-11-30 money-service-dockerfile-closeout -->
 
 > **Ad-hoc session (2026-11-30), `main` `3db3cea8` ([PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553), merged
@@ -74,19 +91,3 @@ Full historical details of earlier builds live in
 > healthy; PR checks 38 of 38 passed. Docs: deploy runbook, infrastructure, waiting-on, handoff.
 > **Unconfirmed / found:** no real webhook yet; draining on a redeploy not observed; that uncommitted edit still
 > says Railway watch paths are unset, which no longer holds.
-
-<!-- session 2026-11-30 money-service-dockerfile-draft -->
-
-> **Ad-hoc session (2026-11-30), branch `chore/money-service-dockerfile-node-24` (local, **not pushed**):
-> `railway-gateway` closed out after [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552)
-> (`7fbac9d0`), and the `money-service` Dockerfile drafted and checked locally; details in the
-> [handoff](../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md).**
-> **Needs from Davin:** sign-off before any push of the `money-service` change (payments); the pull request needs
-> `security-override`; confirm automatic deploys are off before a merge; before a deploy, the runbook gates,
-> including the draining seconds (Railway default `0`); watch the gateway's first closed-bar cycle.
-> **Changed & verified:** `main` fast-forwarded to `7fbac9d0`, unrelated files unchanged; old worktree and branch
-> removed. Railway read: gateway `bbad6192` SUCCESS, pinned images, healthcheck succeeded. Local: security tests
-> 616 passed; `money-service` type check and build passed, 82 suites / 1312 tests; image steps replayed and
-> smoke-tested (`/health` healthy, clean stop); `.env` excluded from the build context.
-> **Unconfirmed / found:** no Docker here, so the image is proven only by CI after a push; `/health` reports the
-> database only; nothing was deployed.

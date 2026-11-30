@@ -28,6 +28,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                                |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-11-30 money-service-dockerfile-draft: gateway closed out, `money-service` Dockerfile drafted                                                                                                                    |
 | ad-hoc      | 2026-11-29 operation-service-dockerfile-closeout: PR #550 merged, `operation-service` and worker verified live                                                                                                       |
 | ad-hoc      | 2026-11-29 operation-service-dockerfile-pr: PR #550 opened, `operation-service` Dockerfile on Node 24.22.3                                                                                                           |
 | ad-hoc      | 2026-11-29 terminal-chart-ohlcv: PR #548, terminal candlesticks from `market_data_v6`                                                                                                                                |
