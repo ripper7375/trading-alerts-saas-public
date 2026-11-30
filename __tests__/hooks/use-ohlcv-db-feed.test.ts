@@ -91,10 +91,14 @@ const setVisibility = async (next: DocumentVisibilityState): Promise<void> => {
   });
 };
 
-const mountFeed = async (symbol = 'XAUUSD', timeframe = 'M5') => {
+const mountFeed = async (
+  symbol = 'XAUUSD',
+  timeframe = 'M5',
+  limit?: number
+) => {
   const hook = renderHook(
     (props: { symbol: string; timeframe: string }) =>
-      useOhlcvDbFeed(props.symbol, props.timeframe),
+      useOhlcvDbFeed(props.symbol, props.timeframe, limit),
     { initialProps: { symbol, timeframe } }
   );
   await advance(0);
@@ -219,6 +223,48 @@ describe('useOhlcvDbFeed: the first request', () => {
     expect(result.current.isLoading).toBe(false);
     expect(result.current.isConnected).toBe(true);
     expect(result.current.error).toBeNull();
+  });
+});
+
+describe('useOhlcvDbFeed: a number of bars of its own', () => {
+  it('asks for the number of bars it is given', async () => {
+    await mountFeed('XAUUSD', 'M15', 720);
+
+    expect(mockFetch.mock.calls[0]![0]).toBe(
+      '/api/market-data/ohlcv?symbol=XAUUSD&timeframe=M15&limit=720'
+    );
+  });
+
+  it('drops the old bars and asks again when only the number changes', async () => {
+    const { result, rerender } = renderHook(
+      (limit: number) => useOhlcvDbFeed('XAUUSD', 'H1', limit),
+      { initialProps: 180 }
+    );
+    await advance(0);
+    expect(result.current.data).not.toBeNull();
+    mockFetch.mockImplementation(hang);
+
+    rerender(480);
+
+    expect(result.current.data).toBeNull();
+    expect(result.current.isLoading).toBe(true);
+    await advance(0);
+    expect(mockFetch.mock.calls[1]![0]).toContain('timeframe=H1&limit=480');
+  });
+
+  // What counts is the number asked for, whether it was given or not.
+  it("keeps its bars when the number given is the timeframe's own", async () => {
+    const { result, rerender } = renderHook(
+      (limit: number | undefined) => useOhlcvDbFeed('XAUUSD', 'M5', limit),
+      { initialProps: undefined as number | undefined }
+    );
+    await advance(0);
+
+    rerender(900);
+    await advance(0);
+
+    expect(result.current.data).not.toBeNull();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -545,5 +591,14 @@ describe('useOhlcvFeed: the facade', () => {
     );
     expect(result.current.source).toBe('db');
     expect(result.current.data?.ohlcv).toHaveLength(2);
+  });
+
+  it('hands the number of bars on', async () => {
+    renderHook(() => useOhlcvFeed('XAUUSD', 'H1', 180));
+    await advance(0);
+
+    expect(mockFetch.mock.calls[0]![0]).toBe(
+      '/api/market-data/ohlcv?symbol=XAUUSD&timeframe=H1&limit=180'
+    );
   });
 });

@@ -18,9 +18,11 @@ export type {
   UseOhlcvFeedResult,
 } from './use-ohlcv-db-feed';
 
+/** `limit` is the number of bars; omitted, the timeframe's own number. */
 export function useOhlcvFeed(
   symbol: string,
-  timeframe: string
+  timeframe: string,
+  limit?: number
 ): UseOhlcvFeedResult {
-  return useOhlcvDbFeed(symbol, timeframe);
+  return useOhlcvDbFeed(symbol, timeframe, limit);
 }

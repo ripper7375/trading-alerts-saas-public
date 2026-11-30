@@ -287,7 +287,7 @@ describe('TradingChart Component', () => {
     it('should call useOhlcvFeed with correct symbol and timeframe', () => {
       render(<TradingChart symbol="XAUUSD" timeframe="H1" />);
 
-      expect(mockUseOhlcvFeed).toHaveBeenCalledWith('XAUUSD', 'H1');
+      expect(mockUseOhlcvFeed).toHaveBeenCalledWith('XAUUSD', 'H1', undefined);
     });
 
     it('should call useOhlcvFeed with new symbol when symbol prop changes', () => {
@@ -295,11 +295,11 @@ describe('TradingChart Component', () => {
         <TradingChart symbol="XAUUSD" timeframe="H1" />
       );
 
-      expect(mockUseOhlcvFeed).toHaveBeenCalledWith('XAUUSD', 'H1');
+      expect(mockUseOhlcvFeed).toHaveBeenCalledWith('XAUUSD', 'H1', undefined);
 
       rerender(<TradingChart symbol="EURUSD" timeframe="H1" />);
 
-      expect(mockUseOhlcvFeed).toHaveBeenCalledWith('EURUSD', 'H1');
+      expect(mockUseOhlcvFeed).toHaveBeenCalledWith('EURUSD', 'H1', undefined);
     });
 
     it('should call useOhlcvFeed with new timeframe when timeframe prop changes', () => {
@@ -309,7 +309,13 @@ describe('TradingChart Component', () => {
 
       rerender(<TradingChart symbol="XAUUSD" timeframe="M15" />);
 
-      expect(mockUseOhlcvFeed).toHaveBeenCalledWith('XAUUSD', 'M15');
+      expect(mockUseOhlcvFeed).toHaveBeenCalledWith('XAUUSD', 'M15', undefined);
+    });
+
+    it('asks for the number of bars it is given', () => {
+      render(<TradingChart symbol="XAUUSD" timeframe="H1" barLimit={480} />);
+
+      expect(mockUseOhlcvFeed).toHaveBeenCalledWith('XAUUSD', 'H1', 480);
     });
   });
 
@@ -622,22 +628,30 @@ describe('TradingChart Component', () => {
     });
 
     it.each([
-      ['timeframe', 'XAUUSD', 'M5'],
-      ['symbol', 'EURUSD', 'M15'],
+      ['timeframe', 'XAUUSD', 'M5', undefined],
+      ['symbol', 'EURUSD', 'M15', undefined],
+      ['bar count', 'XAUUSD', 'M15', 720],
     ])(
       'removes the old candles and fits again after a %s change',
-      (_what, symbol, timeframe) => {
+      (_what, symbol, timeframe, barLimit) => {
         const { rerender } = render(
           <TradingChart symbol="XAUUSD" timeframe="M15" />
         );
+        const changed = () => (
+          <TradingChart
+            symbol={symbol}
+            timeframe={timeframe}
+            barLimit={barLimit}
+          />
+        );
 
         mockUseOhlcvFeed.mockReturnValue(loadingState);
-        rerender(<TradingChart symbol={symbol} timeframe={timeframe} />);
+        rerender(changed());
         expect(lastBars()).toEqual([]);
         expect(mockFitContent).toHaveBeenCalledTimes(1);
 
         mockUseOhlcvFeed.mockReturnValue(refreshedState);
-        rerender(<TradingChart symbol={symbol} timeframe={timeframe} />);
+        rerender(changed());
         expect(lastBars()).toHaveLength(4);
         expect(mockFitContent).toHaveBeenCalledTimes(2);
       }

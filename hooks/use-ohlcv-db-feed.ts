@@ -116,17 +116,19 @@ async function requestBars(
 
 export function useOhlcvDbFeed(
   symbol: string,
-  timeframe: string
+  timeframe: string,
+  limit?: number
 ): UseOhlcvFeedResult {
-  const key = `${symbol}|${timeframe}`;
+  const barLimit = limit ?? ohlcvFeedLimit(timeframe);
+  const key = `${symbol}|${timeframe}|${barLimit}`;
   const [state, setState] = useState<FeedState>(() => initialState(key));
 
   useEffect(() => {
-    const requestKey = `${symbol}|${timeframe}`;
+    const requestKey = `${symbol}|${timeframe}|${barLimit}`;
     const url =
       `/api/market-data/ohlcv?symbol=${encodeURIComponent(symbol)}` +
       `&timeframe=${encodeURIComponent(timeframe)}` +
-      `&limit=${ohlcvFeedLimit(timeframe)}`;
+      `&limit=${barLimit}`;
 
     let stopped = false;
     let request: AbortController | null = null;
@@ -223,7 +225,7 @@ export function useOhlcvDbFeed(
       document.removeEventListener('visibilitychange', onVisibilityChange);
       request?.abort();
     };
-  }, [symbol, timeframe]);
+  }, [symbol, timeframe, barLimit]);
 
   // The render that brings a new key comes before the effect that resets the
   // state: it must not hand the old key's bars out under the new name.

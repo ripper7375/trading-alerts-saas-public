@@ -81,6 +81,8 @@ interface TradingChartProps {
    * to `/api/drawings`), no fired-alert markers and no M5 overlay.
    */
   viewOnly?: boolean;
+  /** Bars to ask the feed for. Omitted, the timeframe's own number. */
+  barLimit?: number;
 }
 
 /** lightweight-charts renders to a <canvas> -- it can't read CSS custom
@@ -135,6 +137,7 @@ export function TradingChart({
   watermark,
   watermarkSubtext,
   viewOnly = false,
+  barLimit,
 }: TradingChartProps): React.JSX.Element {
   const { t } = useLocale();
   const chartContainerRef = useRef<HTMLDivElement>(null);
@@ -154,7 +157,8 @@ export function TradingChart({
 
   const { data, isConnected, isLoading, error } = useOhlcvFeed(
     symbol,
-    timeframe
+    timeframe,
+    barLimit
   );
 
   const { chartUpColor, chartDownColor, gridOpacityDecimal, resolvedTheme } =
@@ -382,12 +386,13 @@ export function TradingChart({
   }, [height]);
 
   /**
-   * Another symbol or timeframe starts the view over: its first bars are
-   * fitted again. Declared before the data effect, which reads the flag.
+   * Another symbol, timeframe or number of bars starts the view over: its first
+   * bars are fitted again. Declared before the data effect, which reads the
+   * flag.
    */
   useEffect(() => {
     isFirstLoadRef.current = true;
-  }, [symbol, timeframe]);
+  }, [symbol, timeframe, barLimit]);
 
   /**
    * Update chart data whenever the feed delivers new OHLCV data. A refresh
