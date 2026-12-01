@@ -908,8 +908,10 @@ Gate G-A.
 - **E27 (deviation).** `gh pr merge 557 --merge --match-head-commit 7a2ff668` exit 1: GitHub rejects a
   short SHA there (`Could not coerce value "7a2ff668" to GitObjectID`) and nothing was merged. The same
   command with the same commit's full SHA `7a2ff668beda57a2068ff1965b3616869e9eacff` exit 0. The tree of
-  merge commit `cbee4ab6889f9c91423e413ed040b4e91b1643ae` equals the tested head's tree. The branch was
-  not deleted.
+  merge commit `cbee4ab6889f9c91423e413ed040b4e91b1643ae` equals the tested head's tree. The command
+  asked for no branch deletion, but GitHub deleted the remote branch at `00:24:20Z`: the repository has
+  `delete_branch_on_merge` on (read 2026-12-01; an earlier version of this note said the branch was not
+  deleted). The local branch remains at `7a2ff668`.
 - **E28 (expected failure).** The one failed check is `Verify production database matches migration
 history` (run `46544925307`): of 42 migrations, only `20261114000000_add_trendline_context_tables`
   is not applied to Production (section 11.3). It was not applied. That workflow reads the Production
