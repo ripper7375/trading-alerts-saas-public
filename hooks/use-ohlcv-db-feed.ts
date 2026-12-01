@@ -3,9 +3,13 @@
 /**
  * useOhlcvDbFeed — candlesticks read from the database.
  *
- * Asks GET /api/market-data/ohlcv for the closed bars of one symbol and
- * timeframe, at once and then shortly after each 5-minute slot boundary
+ * Asks GET /api/market-data/ohlcv for the bars of one symbol and timeframe, at
+ * once and then shortly after each 5-minute slot boundary
  * (`lib/charts/cycle-refresh`), the same moment `useMtfOverlay` looks.
+ *
+ * The caller may say how many bars; without a number the timeframe's own is
+ * asked for (`ohlcvFeedLimit`). M5 and M15 bars are closed ones. The route
+ * builds H1 and H4 from M15, so their newest bar may still be forming.
  *
  * - A hidden tab sends nothing. Back in view, a check that fell due meanwhile
  *   runs at once.
@@ -69,7 +73,7 @@ export interface UseOhlcvFeedResult {
   data: OhlcvFeedData | null;
   /** The last request succeeded. */
   isConnected: boolean;
-  /** No answer yet for this symbol and timeframe. */
+  /** No answer yet for this symbol, timeframe and number of bars. */
   isLoading: boolean;
   /** Set only while there is nothing to show. */
   error: string | null;
@@ -116,17 +120,19 @@ async function requestBars(
 
 export function useOhlcvDbFeed(
   symbol: string,
-  timeframe: string
+  timeframe: string,
+  limit?: number
 ): UseOhlcvFeedResult {
-  const key = `${symbol}|${timeframe}`;
+  const barLimit = limit ?? ohlcvFeedLimit(timeframe);
+  const key = `${symbol}|${timeframe}|${barLimit}`;
   const [state, setState] = useState<FeedState>(() => initialState(key));
 
   useEffect(() => {
-    const requestKey = `${symbol}|${timeframe}`;
+    const requestKey = `${symbol}|${timeframe}|${barLimit}`;
     const url =
       `/api/market-data/ohlcv?symbol=${encodeURIComponent(symbol)}` +
       `&timeframe=${encodeURIComponent(timeframe)}` +
-      `&limit=${ohlcvFeedLimit(timeframe)}`;
+      `&limit=${barLimit}`;
 
     let stopped = false;
     let request: AbortController | null = null;
@@ -223,7 +229,7 @@ export function useOhlcvDbFeed(
       document.removeEventListener('visibilitychange', onVisibilityChange);
       request?.abort();
     };
-  }, [symbol, timeframe]);
+  }, [symbol, timeframe, barLimit]);
 
   // The render that brings a new key comes before the effect that resets the
   // state: it must not hand the old key's bars out under the new name.

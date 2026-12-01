@@ -44,10 +44,13 @@ jest.mock('next/dynamic', () => () => {
     onOpenUpgradeModal?: () => void;
     upperTimeframe?: string;
     lowerTimeframe?: string;
+    upperBarLimit?: number;
+    lowerBarLimit?: number;
   }): React.JSX.Element => (
     <div
       data-testid="chart"
       data-timeframes={`${props.upperTimeframe},${props.lowerTimeframe}`}
+      data-limits={`${props.upperBarLimit},${props.lowerBarLimit}`}
       data-is-pro={String(props.isPro)}
       data-instant={String(props.instantPromptsEnabled)}
       data-reply={String(props.replyEnabled)}
@@ -372,6 +375,10 @@ describe('TradingWorkspace -- the chart Zoom menu', () => {
       'data-timeframes',
       'M15,M5'
     );
+    expect(screen.getByTestId('chart')).toHaveAttribute(
+      'data-limits',
+      '300,900'
+    );
   });
 
   it.each(['PRO', 'FREE'] as const)(
@@ -380,6 +387,10 @@ describe('TradingWorkspace -- the chart Zoom menu', () => {
       render(<TradingWorkspace tier={tier} zoomEnabled />);
       const zoom = screen.getByTestId('sidebar-zoom');
       expect(zoom).toHaveAttribute('data-profile', 'M15_M5');
+      expect(screen.getByTestId('chart')).toHaveAttribute(
+        'data-limits',
+        '300,900'
+      );
 
       fireEvent.click(zoom);
 
@@ -387,6 +398,10 @@ describe('TradingWorkspace -- the chart Zoom menu', () => {
       expect(screen.getByTestId('chart')).toHaveAttribute(
         'data-timeframes',
         'H4,H1'
+      );
+      expect(screen.getByTestId('chart')).toHaveAttribute(
+        'data-limits',
+        '120,480'
       );
     }
   );

@@ -67,6 +67,10 @@ interface MtfStackedChartsProps {
   upperTimeframe?: string;
   /** Lower panel. Defaults to M5 in the proposed design. */
   lowerTimeframe?: string;
+  /** Bars the upper chart asks for. Omitted, its timeframe's own number. */
+  upperBarLimit?: number;
+  /** Bars the lower chart asks for. Omitted, its timeframe's own number. */
+  lowerBarLimit?: number;
   /**
    * Total height for both charts combined. Omit to measure the container,
    * which is what a resizable panel needs.
@@ -104,6 +108,8 @@ export function MtfStackedCharts({
   symbol,
   upperTimeframe = 'M15',
   lowerTimeframe = 'M5',
+  upperBarLimit,
+  lowerBarLimit,
   totalHeight,
   onAskAi,
   isPro: isProProp,
@@ -410,6 +416,7 @@ export function MtfStackedCharts({
                 key={upperTimeframe}
                 symbol={symbol}
                 timeframe={upperTimeframe}
+                barLimit={upperBarLimit}
                 viewOnly={viewOnly}
                 height={upperHeight}
                 showHeader={false}
@@ -468,6 +475,7 @@ export function MtfStackedCharts({
                 key={lowerTimeframe}
                 symbol={symbol}
                 timeframe={lowerTimeframe}
+                barLimit={lowerBarLimit}
                 viewOnly={viewOnly}
                 height={lowerHeight}
                 showHeader={false}

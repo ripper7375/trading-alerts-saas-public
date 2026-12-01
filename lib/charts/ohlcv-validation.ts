@@ -6,10 +6,29 @@
  * @module lib/charts/ohlcv-validation
  */
 
-import { SYMBOLS, TIMEFRAMES } from '@/lib/tier-config';
+import { SYMBOLS } from '@/lib/tier-config';
 
 export const DEFAULT_OHLCV_LIMIT = 300;
 export const MAX_OHLCV_LIMIT = 1000;
+
+/**
+ * The timeframes the route serves. M5 and M15 are stored; H1 and H4 are built
+ * from M15 (lib/charts/ohlcv-aggregation). This is the route's own list: the
+ * app's `TIMEFRAMES` stays M5 and M15.
+ */
+export const OHLCV_TIMEFRAMES = ['M5', 'M15', 'H1', 'H4'] as const;
+
+type OhlcvTimeframe = (typeof OHLCV_TIMEFRAMES)[number];
+
+/** The most bars one request gets. One H1 bar reads 4 rows, one H4 bar 16. */
+export const MAX_OHLCV_LIMIT_BY_TIMEFRAME: Readonly<
+  Record<OhlcvTimeframe, number>
+> = {
+  M5: MAX_OHLCV_LIMIT,
+  M15: MAX_OHLCV_LIMIT,
+  H1: 500,
+  H4: 200,
+};
 
 /** The `market_data_v6` columns a candle is built from. */
 export interface OhlcvRow {
@@ -39,11 +58,16 @@ export type OhlcvQuery =
  * The `limit` rule: a positive whole number written in digits is capped at
  * MAX_OHLCV_LIMIT; anything else (absent, empty, zero, negative, decimal,
  * exponent, text) is DEFAULT_OHLCV_LIMIT. It never rejects a request.
+ * `parseOhlcvQuery` then applies the cap of the timeframe.
  */
 export function parseOhlcvLimit(raw: string | null): number {
   if (raw === null || !/^\d+$/.test(raw)) return DEFAULT_OHLCV_LIMIT;
   const limit = Number(raw);
   return limit >= 1 ? Math.min(limit, MAX_OHLCV_LIMIT) : DEFAULT_OHLCV_LIMIT;
+}
+
+function isOhlcvTimeframe(value: string): value is OhlcvTimeframe {
+  return (OHLCV_TIMEFRAMES as readonly string[]).includes(value);
 }
 
 export function parseOhlcvQuery(params: URLSearchParams): OhlcvQuery {
@@ -53,14 +77,20 @@ export function parseOhlcvQuery(params: URLSearchParams): OhlcvQuery {
   if (!(SYMBOLS as readonly string[]).includes(symbol)) {
     return { ok: false, error: 'Unsupported symbol (XAUUSD only)' };
   }
-  if (!(TIMEFRAMES as readonly string[]).includes(timeframe)) {
-    return { ok: false, error: 'Unsupported timeframe (M5, M15 only)' };
+  if (!isOhlcvTimeframe(timeframe)) {
+    return {
+      ok: false,
+      error: 'Unsupported timeframe (M5, M15, H1, H4 only)',
+    };
   }
   return {
     ok: true,
     symbol,
     timeframe,
-    limit: parseOhlcvLimit(params.get('limit')),
+    limit: Math.min(
+      parseOhlcvLimit(params.get('limit')),
+      MAX_OHLCV_LIMIT_BY_TIMEFRAME[timeframe]
+    ),
   };
 }
 

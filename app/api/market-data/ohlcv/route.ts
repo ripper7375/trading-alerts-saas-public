@@ -3,12 +3,16 @@
  *
  * GET /api/market-data/ohlcv?symbol=XAUUSD&timeframe=M5&limit=300
  *
- * Closed bars from market_data_v6 (Unix UTC seconds, bar open time), oldest
- * first. Any signed-in user, FREE or PRO: there is no tier gate. The monolith
- * reads the table itself; it does not forward to operation-service.
+ * Bars from market_data_v6 (Unix UTC seconds, bar open time), oldest first.
+ * Any signed-in user, FREE or PRO: there is no tier gate. The monolith reads
+ * the table itself; it does not forward to operation-service.
+ *
+ * M5 and M15 are the stored, closed bars. H1 and H4 are not stored: they are
+ * built here from the stored M15 bars (lib/charts/ohlcv-aggregation), so the
+ * newest one may still be forming.
  *
  * `symbol` and `timeframe` are case-insensitive and allow-listed (400
- * otherwise). `limit` never rejects: see `parseOhlcvLimit`.
+ * otherwise). `limit` never rejects: see `parseOhlcvQuery`.
  *
  * @module app/api/market-data/ohlcv/route
  */
@@ -17,6 +21,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 
 import { authOptions } from '@/lib/auth/auth-options';
+import {
+  SOURCE_TIMEFRAME,
+  deriveOhlcvBars,
+  isDerivedTimeframe,
+  sourceRowsNeeded,
+} from '@/lib/charts/ohlcv-aggregation';
 import {
   parseOhlcvQuery,
   toOhlcvBars,
@@ -36,7 +46,10 @@ interface OhlcvResponse {
     bars: number;
     /** The limit applied to the query. */
     bars_requested: number;
-    /** Rows the database answered, before unusable ones were dropped. */
+    /**
+     * Rows the database answered, before unusable ones were dropped. For H1 and
+     * H4 these are M15 rows.
+     */
     bars_received: number;
     source: 'database';
   };
@@ -68,15 +81,17 @@ export async function GET(
       return respond({ success: false, error: query.error }, 400);
     }
     const { symbol, timeframe, limit } = query;
+    // H1 and H4 are not stored: read the M15 rows their bars are built from.
+    const derived = isDerivedTimeframe(timeframe) ? timeframe : null;
 
     // Name the columns. A read with no `select` asks for every column of the
     // generated client, so one column added to the schema before its migration
     // is applied would fail this route
     // (.claude/architecture/database-traps.md, the `User.deletedAt` outage).
     const rows = await marketPrisma.marketDataV6.findMany({
-      where: { symbol, timeframe },
+      where: { symbol, timeframe: derived ? SOURCE_TIMEFRAME : timeframe },
       orderBy: { timestamp: 'desc' },
-      take: limit,
+      take: derived ? sourceRowsNeeded(derived, limit) : limit,
       select: {
         timestamp: true,
         open: true,
@@ -86,7 +101,8 @@ export async function GET(
         volume: true,
       },
     });
-    const ohlcv = toOhlcvBars(rows);
+    const stored = toOhlcvBars(rows);
+    const ohlcv = derived ? deriveOhlcvBars(stored, derived, limit) : stored;
 
     return respond(
       {

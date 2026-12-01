@@ -32,6 +32,7 @@ jest.mock('@/lib/db/market-prisma', () => ({
 }));
 
 import { GET } from '@/app/api/market-data/ohlcv/route';
+import { TIMEFRAMES } from '@/lib/tier-config';
 
 interface Row {
   timestamp: number;
@@ -176,8 +177,8 @@ describe('GET /api/market-data/ohlcv: query validation', () => {
   it.each([
     ['?symbol=EURUSD', 'Unsupported symbol (XAUUSD only)'],
     ['?symbol=', 'Unsupported symbol (XAUUSD only)'],
-    ['?timeframe=H1', 'Unsupported timeframe (M5, M15 only)'],
-    ['?timeframe=', 'Unsupported timeframe (M5, M15 only)'],
+    ['?timeframe=H2', 'Unsupported timeframe (M5, M15, H1, H4 only)'],
+    ['?timeframe=', 'Unsupported timeframe (M5, M15, H1, H4 only)'],
   ])('answers 400 for %s', async (query, error) => {
     const { status, body, cacheControl } = await call(query);
 
@@ -352,6 +353,99 @@ describe('GET /api/market-data/ohlcv: response', () => {
       'close',
       'volume',
     ]);
+  });
+});
+
+describe('GET /api/market-data/ohlcv: H1 and H4 built from M15', () => {
+  const H = 1_795_996_800; // 2026-11-30 00:00 UTC
+
+  it('answers one H1 bar for four stored M15 bars', async () => {
+    signedIn('FREE');
+    mockFindMany.mockResolvedValue([
+      row(H + 2700, {
+        open: 2002,
+        high: 2006,
+        low: 2000,
+        close: 2005,
+        volume: 40,
+      }),
+      row(H + 1800, {
+        open: 2008,
+        high: 2009,
+        low: 2001,
+        close: 2002,
+        volume: 30,
+      }),
+      row(H + 900, {
+        open: 2004,
+        high: 2010,
+        low: 2003,
+        close: 2008,
+        volume: 20,
+      }),
+      row(H, { open: 2000, high: 2005, low: 1999, close: 2004, volume: 10 }),
+    ]);
+
+    const { status, body } = await call('?timeframe=h1&limit=180');
+
+    expect(status).toBe(200);
+    expect(queryArgs()).toEqual({
+      where: { symbol: 'XAUUSD', timeframe: 'M15' },
+      orderBy: { timestamp: 'desc' },
+      take: 724,
+      select: {
+        timestamp: true,
+        open: true,
+        high: true,
+        low: true,
+        close: true,
+        volume: true,
+      },
+    });
+    expect(body.timeframe).toBe('H1');
+    expect(body.ohlcv).toEqual([
+      { time: H, open: 2000, high: 2010, low: 1999, close: 2005, volume: 100 },
+    ]);
+    expect(body.metadata).toEqual({
+      timestamp: H,
+      bars: 1,
+      bars_requested: 180,
+      bars_received: 4,
+      source: 'database',
+    });
+  });
+
+  it('leaves an unusable M15 row out of the bar', async () => {
+    mockFindMany.mockResolvedValue([row(H + 900, { high: 1 }), row(H)]);
+
+    const { body } = await call('?timeframe=H1');
+
+    expect(body.ohlcv).toEqual([
+      { time: H, open: 2000, high: 2005, low: 1995, close: 2001, volume: 120 },
+    ]);
+  });
+
+  it.each([
+    ['M5', '1000', 1000, 1000],
+    ['M15', '1001', 1000, 1000],
+    ['H1', '', 300, 1204],
+    ['H1', '480', 480, 1924],
+    ['H1', '1000', 500, 2004],
+    ['H4', '', 200, 3216],
+    ['H4', '120', 120, 1936],
+    ['H4', '1000', 200, 3216],
+  ])(
+    '%s with limit "%s" asks %i bars and reads %i rows',
+    async (timeframe, limit, bars, take) => {
+      const { body } = await call(`?timeframe=${timeframe}&limit=${limit}`);
+
+      expect(body.metadata?.['bars_requested']).toBe(bars);
+      expect(queryArgs()['take']).toBe(take);
+    }
+  );
+
+  it('does not widen the timeframes the rest of the app accepts', () => {
+    expect([...TIMEFRAMES]).toEqual(['M5', 'M15']);
   });
 });
 

@@ -52,12 +52,30 @@ Full historical details of earlier builds live in
 - **Terminal candlesticks (2026-11-29):** [PR #548](https://github.com/ripper7375/trading-alerts-saas-public/pull/548)
   (`1b156784`) serves them from `market_data_v6` (prod smoke test passed); live ticks and the line-touch alert feed are still open
   ([plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md), Phases 3 and 4).
+- **Chart Zoom (2026-11-30):** the UI is merged ([PR #556](https://github.com/ripper7375/trading-alerts-saas-public/pull/556),
+  `43a2caa1`; switched off in Production); the `H1`/`H4` backend is built and waits at Gate G-A.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
   archive files — so links never break in a clean checkout (verify with `node scripts/agents/check-operating-docs.mjs`).
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-11-30 zoom-h1h4-phase-a -->
+
+> **Ad-hoc session (2026-11-30), branch `feat/zoom-h1-h4-candles` (worktree `.claude/worktrees/zoom-h1h4`, base
+> `43a2caa1`): ZOOM-H1H4 Phase A is built and verified; [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557)
+> is open and Gate G-A waits for Davin; details in section 12 of the
+> [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
+> **Needs from Davin:** accept Gate G-A (the PR is not to be merged yet); for Phase B, sign in on the Preview with
+> existing PRO and FREE accounts, knowing the Preview uses the Production database and each sign-in writes a session
+> row there.
+> **Changed & verified:** the OHLCV route builds `H1`/`H4` from stored `M15` rows; each zoom profile asks its own bar
+> counts. `tsc` and lint pass, `test:ci` 655 suites / 21,866 tests passed, build 170 MB, `/dev/workspace` checked on
+> the three profiles, one fresh-context review (no Critical or Important finding).
+> **Unconfirmed / found:** no signed-in page, real database rows, Preview or forming candle seen; four Minor review
+> items deferred. This machine's `ignore-scripts=true` skips `postinstall`; the worktree is sparse without
+> `seed-code/`.
 
 <!-- session 2026-11-30 zoom-bird-eye-view-ui -->
 
@@ -78,20 +96,3 @@ Full historical details of earlier builds live in
 > branch changes no data read; `/dev/workspace` now has sample channel, news and containment data and a
 > stand-in session, so all draw there. Full Jest in the worktree: 654 suites passed, 6 skipped, 0 failed.
 > Unconfirmed: two production screenshots hours apart show the same last candle (the feed may be stale).
-
-<!-- session 2026-11-30 terminal-usp-and-session-banner-i18n -->
-
-> **Ad-hoc session (2026-11-30), branch `fix/terminal-usp-label-and-session-banner-i18n`: the chart toolbar button
-> `SSA` is now `USP` ("Ultra Smooth Price") on `/terminal` and `/free`, and the market session banner is
-> translated in the 11 languages that showed English.**
-> **Needs from Davin:** review and merge the pull request (a merge deploys the monolith on Vercel); a native read
-> of the new translations; whether economic event names (MT5 calendar data) should be translated.
-> **Changed & verified:** `MtfTopBar.tsx`, `session-status-banner.tsx` (the news label wraps, so the currency is
-> never cut off), 19 dictionaries (44 banner strings translated, `charts.indicator.ssa` replaced by
-> `charts.indicator.usp`), three test files, one new. Jest 39 suites / 1172 tests (every suite that reads the
-> dictionaries or renders these components); `tsc`, ESLint and Prettier clean; the pre-push hook (type check,
-> full `jest --bail`) gates the push. Browser: `/dev/workspace` PRO and FREE; the banner measured in 19 locales
-> at 1280px with simulated news; tooltips read in `en-US`, `th` and `vi`.
-> **Unconfirmed / found:** build not run here; the two pages were not opened signed in; production unchanged until
-> the merge. `compulsory-translation-coverage.test.ts` skips all-capital English text, and 15 other multi-word
-> labels are still English in some languages.

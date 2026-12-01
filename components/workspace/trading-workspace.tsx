@@ -414,6 +414,8 @@ function WorkspaceBody({
                     symbol="XAUUSD"
                     upperTimeframe={zoomProfile.upper}
                     lowerTimeframe={zoomProfile.lower}
+                    upperBarLimit={zoomProfile.upperBars}
+                    lowerBarLimit={zoomProfile.lowerBars}
                     onAskAi={handleAskAi}
                     isPro={tier === 'PRO'}
                     instantPromptsEnabled={instantPromptsEnabled}

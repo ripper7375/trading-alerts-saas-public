@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-11-29
+updated_at: 2026-11-30
 tags: [history, index]
 ---
 
@@ -28,6 +28,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                                |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-11-30 terminal-usp-and-session-banner-i18n: toolbar `SSA` renamed `USP`, session banner translated                                                                                                              |
 | ad-hoc      | 2026-11-30 money-service-dockerfile-closeout: PR #553 merged, `money-service` live on its Dockerfile                                                                                                                 |
 | ad-hoc      | 2026-11-30 money-service-dockerfile-draft: gateway closed out, `money-service` Dockerfile drafted                                                                                                                    |
 | ad-hoc      | 2026-11-29 operation-service-dockerfile-closeout: PR #550 merged, `operation-service` and worker verified live                                                                                                       |

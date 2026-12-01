@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-11-29
+updated_at: 2026-11-30
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -134,6 +134,13 @@ search it with `Grep` instead of bulk-reading.
 
 ## Infrastructure, Database, Billing & UI
 
+- **Chart Zoom `H1`/`H4` backend, Gate G-A and Phase B (2026-11-30) — OPEN (Davin):** Phase A is built; do not merge
+  [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557) yet. Phase B needs your sign-in on the Preview with existing PRO and FREE accounts and SQL 2 for the candle
+  cross-check. The Preview uses the Production database: each sign-in writes a session row there; create no account,
+  drawing or test data ([handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md), sections 7 and 12).
+- **Chart Zoom, Phase D (2026-11-30) — OPEN (gated on the Thai Windows VPS):** per `D7`, switch the Zoom menu on in
+  Production only once SQL 3 shows an `M15` bar opened less than 30 minutes before. Production candles have stood
+  still since 2026-11-26.
 - **Chat VPS pgAdmin check (2026-11-08) — OPEN (Davin):**
   On next snapshot restore/rebuild, run [contabo-chat-stack.md](../../docs/runbooks/contabo-chat-stack.md) §4
   commands first + rebuild 3-in-1 per `davintrade-webchat-stack/POST-SNAPSHOT-CHAT-VPS-REBUILD-RUNBOOK.md`.

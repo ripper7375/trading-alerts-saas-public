@@ -1,6 +1,7 @@
 /**
  * The ZOOM (bird's-eye view) timeframe profiles of the stacked charts on
- * `/terminal` and `/free`: which timeframe each pane shows.
+ * `/terminal` and `/free`: which timeframe each pane shows, and how many bars
+ * it asks for.
  *
  * One list read by the sidebar's Zoom menu, the chart toolbar and both panes,
  * so a profile is described in this file and nowhere else.
@@ -21,12 +22,19 @@ export interface ZoomProfile {
   upper: string;
   /** Timeframe of the lower pane. */
   lower: string;
+  /** Bars the upper pane asks for. */
+  upperBars: number;
+  /**
+   * Bars the lower pane asks for: as many as cover the span of `upperBars`, so
+   * the two panes can be locked to one UTC time anywhere in the upper history.
+   */
+  lowerBars: number;
 }
 
 export const ZOOM_PROFILES: readonly ZoomProfile[] = [
-  { id: 'M15_M5', upper: 'M15', lower: 'M5' },
-  { id: 'H1_M15', upper: 'H1', lower: 'M15' },
-  { id: 'H4_H1', upper: 'H4', lower: 'H1' },
+  { id: 'M15_M5', upper: 'M15', lower: 'M5', upperBars: 300, lowerBars: 900 },
+  { id: 'H1_M15', upper: 'H1', lower: 'M15', upperBars: 180, lowerBars: 720 },
+  { id: 'H4_H1', upper: 'H4', lower: 'H1', upperBars: 120, lowerBars: 480 },
 ];
 
 export const DEFAULT_ZOOM_PROFILE_ID: ZoomProfileId = 'M15_M5';

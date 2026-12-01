@@ -593,6 +593,21 @@ describe('MtfStackedCharts view-only timeframe profiles', () => {
     expect(screen.getByTestId('chart-pane-label-m15')).toBeInTheDocument();
   });
 
+  it('asks each pane for its own number of bars', () => {
+    render(
+      <MtfStackedCharts
+        symbol="XAUUSD"
+        upperTimeframe="H1"
+        lowerTimeframe="M15"
+        upperBarLimit={180}
+        lowerBarLimit={720}
+      />
+    );
+
+    expect(mockUseOhlcvFeed).toHaveBeenCalledWith('XAUUSD', 'H1', 180);
+    expect(mockUseOhlcvFeed).toHaveBeenCalledWith('XAUUSD', 'M15', 720);
+  });
+
   it('brings every tool back on M15 - M5', () => {
     const { rerender } = renderPair('H1', 'M15');
 
