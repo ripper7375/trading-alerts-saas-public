@@ -213,6 +213,8 @@ davintrade-cloudflare-security-audit/
 docs/handoffs/2026-11-01-sec-audit-cloudflare-hardening-*.md
 # Security monitoring pipeline blueprint, reviews and scan reports: they can hold unfixed findings
 davintrade-security-monitoring-pipeline/
+# Stripe US (Wyoming LLC) migration drafts: Stripe inquiry and compliance notes, may hold LLC/EIN details
+davintrade-stripe-US-wyoming-llc/
 # davintrade.com marketing workspace (raw ~560 MB media, Harness legal/review notes, and isolated web/ private repo):
 # kept strictly out of the public trading-alerts-saas-public repository
 /davintrade-dot-com/
