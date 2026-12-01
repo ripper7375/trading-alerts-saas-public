@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-12-01
+updated_at: 2026-12-02
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -29,7 +29,35 @@ search it with `Grep` instead of bulk-reading.
   account, so integration is sandbox-only and DavinTrade has not launched. Void: real dLocal webhooks,
   sandbox runs, dLocal half of B.4 / 415 watch. Needs retirement order: post-dLocal payment method for
   10 countries, 3-day trial / Renew-now fate, `DLOCAL_*` env vars, sandbox webhook, wording/OpenAPI.
-  Re-derive footprint with `git grep -il dlocal`.
+  Re-derive footprint with `git grep -il dlocal`. The "post-dLocal payment method" decision is proposed in
+  the Stripe US migration order below.
+- **Stripe US migration order (2026-12-02) — PRE-DRAFT, not CONFIRMED, nothing executed (Davin + Advisor):**
+  Why: the Thai Stripe account settles in THB only (no multi-currency settlement in TH), so our USD prices are
+  not eligible for Adaptive Pricing, and Stripe Tax is off for it. A Wyoming LLC would open a Stripe US account
+  (USD settlement). The live Thai account has 0 customers and 0 subscriptions, so no data migration.
+  Supporting notes (gitignored, not links): `davintrade-stripe-US-wyoming-llc/` — Stripe inquiry drafts (EN/TH)
+  and website-copy recommendations (EN/TH).
+  **Gates before DRAFT:** (G1) LLC formed, EIN, US bank account, Stripe US account activated; (G2) Stripe's
+  written answer that this business is supported (it sells analysis software, no brokerage, no orders; the list
+  does not name the category, so Stripe decides in review); (G3) the decisions below.
+  **Decisions (Davin):** D1 enable Adaptive Pricing for all countries (Dashboard toggle or `adaptive_pricing`
+  param); D2 ⚠ NEEDS EXPLICIT SIGN-OFF (money): fixed INR/BRL prices via `currency_options` so UPI AutoPay and
+  Pix Automático can bill monthly — needs a pre-built Price instead of the inline USD `price_data` in
+  `buildProLineItem` and a SystemConfig sync; D3 Japan: keep or pause `ja` marketing pending Stripe's answer;
+  D4 fate of the 3-day trial / Renew-now (one-time `payment` mode is the only route to non-card local methods);
+  D5 Stripe Tax on (`STRIPE_TAX_ENABLED`, tax registrations, `tax_behavior` per currency); D6 Nigeria is not in
+  Adaptive Pricing's list: USD card only.
+  **Work packages after APPROVED:** W1 swap the 5 Stripe env vars (secret key, webhook secret, publishable key,
+  Pro price id, portal config id) on Vercel and the Railway services; W2 recreate product/price (USD), webhook
+  endpoint, portal configuration and payment-method settings in the US account; W3 add `adaptive_pricing` in
+  `lib/stripe/stripe.ts` and `money-service/src/stripe/stripe.service.ts` if not using the Dashboard toggle;
+  W4 (only if D2) line-item builder and SystemConfig sync; W5 website-copy order (claims that contradict "places
+  no orders", renewal and refund disclosures, "is / is not" notice; all 19 dictionaries); W6 dLocal retirement
+  (separate order); W7 sandbox verification with `test+location_XX@example.com` for IN, BR, ID, TH, ZA, with the
+  7-day trial and an affiliate coupon, then check `presentment_details` in the webhooks.
+  **Unverified (test in sandbox or ask Stripe):** Adaptive Pricing with a trial; whether renewals keep the
+  exchange rate; UPI for a US business in subscription mode; whether the Japan rule applies to a US account;
+  Stripe's decision on the business category. Money and auth steps escalate to Davin (non-negotiable 5).
 
 ## Security, CI & Governance
 
