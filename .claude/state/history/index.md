@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-11-30
+updated_at: 2026-12-01
 tags: [history, index]
 ---
 
@@ -28,6 +28,9 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                                |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-11-30 zoom-h1h4-phase-b: Zoom profiles checked on the Vercel Preview of PR #557                                                                                                                                 |
+| ad-hoc      | 2026-11-30 zoom-h1h4-phase-a: `H1`/`H4` candles for the Zoom profiles built, PR #557 opened                                                                                                                          |
+| ad-hoc      | 2026-11-30 zoom-bird-eye-view-ui: UI of the three chart zoom profiles, behind `CHART_ZOOM_ENABLED`                                                                                                                   |
 | ad-hoc      | 2026-11-30 terminal-usp-and-session-banner-i18n: toolbar `SSA` renamed `USP`, session banner translated                                                                                                              |
 | ad-hoc      | 2026-11-30 money-service-dockerfile-closeout: PR #553 merged, `money-service` live on its Dockerfile                                                                                                                 |
 | ad-hoc      | 2026-11-30 money-service-dockerfile-draft: gateway closed out, `money-service` Dockerfile drafted                                                                                                                    |

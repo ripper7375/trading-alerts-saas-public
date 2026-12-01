@@ -12,6 +12,55 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 
 Back to [history index](./index.md).
 
+<!-- session 2026-11-30 zoom-h1h4-phase-b -->
+
+> **Ad-hoc session (2026-11-30 to 2026-12-01), branch `feat/zoom-h1-h4-candles` (worktree `.claude/worktrees/zoom-h1h4`):
+> ZOOM-H1H4 Phase B on the Vercel Preview of [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557)
+> is run and Gate G-B waits for Davin: `B1` to `B6` and `B8` to `B10` pass; `B7` and the PRO news lines are not
+> testable. Details in section 12 of the [handoff](../../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
+> **Needs from Davin:** accept Gate G-B (the PR is not to be merged before it; the merge needs its own yes).
+> **Changed & verified:** documents only (uncommitted); no product code. Davin copied `XAUUSD` `M5`/`M15` candles into
+> `davintrade-dev-db` (checksums equal); 12 `H1`/`H4` candles from the route equal SQL 2; Padlock TF holds; `H4` reads
+> about 0.6 s; no runtime error line for the candle route. At 375 px, 720 bars do not fit (known limit).
+> **Unconfirmed / found:** forming candle, news lines, drawn candles on PRO, a real phone; a resized window does not
+> refit the panes. The Executor queried no database.
+
+<!-- session 2026-11-30 zoom-h1h4-phase-a -->
+
+> **Ad-hoc session (2026-11-30), branch `feat/zoom-h1-h4-candles` (worktree `.claude/worktrees/zoom-h1h4`, base
+> `43a2caa1`): ZOOM-H1H4 Phase A is built and verified; [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557)
+> is open and Gate G-A waits for Davin; details in section 12 of the
+> [handoff](../../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
+> **Needs from Davin:** accept Gate G-A (the PR is not to be merged yet); for Phase B, sign in on the Preview with
+> existing PRO and FREE accounts, knowing the Preview uses the Production database and each sign-in writes a session
+> row there.
+> **Changed & verified:** the OHLCV route builds `H1`/`H4` from stored `M15` rows; each zoom profile asks its own bar
+> counts. `tsc` and lint pass, `test:ci` 655 suites / 21,866 tests passed, build 170 MB, `/dev/workspace` checked on
+> the three profiles, one fresh-context review (no Critical or Important finding).
+> **Unconfirmed / found:** no signed-in page, real database rows, Preview or forming candle seen; four Minor review
+> items deferred. This machine's `ignore-scripts=true` skips `postinstall`; the worktree is sparse without
+> `seed-code/`.
+
+<!-- session 2026-11-30 zoom-bird-eye-view-ui -->
+
+> **Ad-hoc session (2026-11-30), branch `feat/zoom-bird-eye-view-ui` (worktree `.claude/worktrees/zoom-ui`, base
+> `7520db6c`; committed and pushed on Davin's OK, no pull request yet): UI of the chart ZOOM profiles `M15 - M5`, `H1 - M15` and `H4 - H1`; details in
+> the [handoff](../../../docs/handoffs/2026-11-30-zoom-bird-eye-view-ui.md).**
+> **Needs from Davin:** look at the Vercel preview (the Zoom menu needs `CHART_ZOOM_ENABLED=true` there), then
+> open and merge the pull request; the plan's `Q1` (`H4` boundary) and `Q5` (depth) before the backend; a native
+> read of the new translations.
+> **Changed & verified:** sidebar Zoom submenu, view-only toolbar, `(View-Only)` pane labels, the profile
+> remembered per browser, `CHART_ZOOM_ENABLED` (set nowhere), sample candles on `/dev/workspace`, 19
+> dictionaries; the FREE watermark checked on all three profiles. `tsc`, ESLint and Prettier clean; `test:ci` 651
+> suites passed, 6 skipped, 2 failed only for the worktree's missing `node_modules` (73/73 in the main checkout);
+> related suites on their own 30 / 560. Browser: PRO, FREE, `en-US`, `th`, `ar`, reload.
+> **Unconfirmed / found:** build not run; signed-in pages not opened; the server serves no `H1`/`H4` yet;
+> Padlock TF cannot cover the zoomed-out span until each profile passes its own bar counts.
+> **Follow-up:** Davin missed real candles, the M5 Overlay and the high-impact news row in the preview. The
+> branch changes no data read; `/dev/workspace` now has sample channel, news and containment data and a
+> stand-in session, so all draw there. Full Jest in the worktree: 654 suites passed, 6 skipped, 0 failed.
+> Unconfirmed: two production screenshots hours apart show the same last candle (the feed may be stale).
+
 <!-- session 2026-11-30 terminal-usp-and-session-banner-i18n -->
 
 > **Ad-hoc session (2026-11-30), branch `fix/terminal-usp-label-and-session-banner-i18n`: the chart toolbar button
