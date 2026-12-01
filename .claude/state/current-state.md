@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-11-30
+updated_at: 2026-12-01
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -52,8 +52,9 @@ Full historical details of earlier builds live in
 - **Terminal candlesticks (2026-11-29):** [PR #548](https://github.com/ripper7375/trading-alerts-saas-public/pull/548)
   (`1b156784`) serves them from `market_data_v6` (prod smoke test passed); live ticks and the line-touch alert feed are still open
   ([plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md), Phases 3 and 4).
-- **Chart Zoom (2026-11-30):** the UI is merged ([PR #556](https://github.com/ripper7375/trading-alerts-saas-public/pull/556),
-  `43a2caa1`; switched off in Production); the `H1`/`H4` backend is built and waits at Gate G-A.
+- **Chart Zoom (2026-12-01):** the UI ([PR #556](https://github.com/ripper7375/trading-alerts-saas-public/pull/556),
+  `43a2caa1`) and the `H1`/`H4` backend ([PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557), `cbee4ab6`) are on `main`; the menu is off in
+  Production; Gate G-C passed; Phase D is blocked by `D7`.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
@@ -61,38 +62,30 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
-<!-- session 2026-11-30 zoom-h1h4-phase-a -->
+<!-- session 2026-12-01 zoom-h1h4-gate-g-c -->
 
-> **Ad-hoc session (2026-11-30), branch `feat/zoom-h1-h4-candles` (worktree `.claude/worktrees/zoom-h1h4`, base
-> `43a2caa1`): ZOOM-H1H4 Phase A is built and verified; [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557)
-> is open and Gate G-A waits for Davin; details in section 12 of the
+> **Ad-hoc session (2026-12-01), branch `docs/zoom-h1-h4-phase-b-c` (from `cbee4ab6`): ZOOM-H1H4 Gate G-C is PASSED
+> and the Phase B and C records go to `main` by a documentation-only pull request. Phase D is BLOCKED by `D7`. Details
+> in section 12 of the [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
+> **Needs from Davin:** approve the merge of that pull request. Phase D needs all of: the Thai Windows VPS collector
+> resumed, SQL 3 showing a live `M15` bar opened less than 30 minutes before, and your explicit yes.
+> **Changed & verified:** documents only (handoff and `.claude/state/`); no product code, Vercel, database or dashboard
+> change. Davin, signed in on `www.davintrade.app`: no Zoom menu, `M15 - M5` as before. `origin/main` was still
+> `cbee4ab6` after a fetch.
+> **Unconfirmed / found:** the Executor saw no signed-in Production page or candle answer; Production candle freshness
+> was not measured (SQL 3 not run).
+
+<!-- session 2026-12-01 zoom-h1h4-phase-c -->
+
+> **Ad-hoc session (2026-12-01), ZOOM-H1H4 Phase C: [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557) is merged to `main`
+> (`cbee4ab6`) and Production is verified signed out; Gate G-C waits for Davin. Details in section 12 of the
 > [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
-> **Needs from Davin:** accept Gate G-A (the PR is not to be merged yet); for Phase B, sign in on the Preview with
-> existing PRO and FREE accounts, knowing the Preview uses the Production database and each sign-in writes a session
-> row there.
-> **Changed & verified:** the OHLCV route builds `H1`/`H4` from stored `M15` rows; each zoom profile asks its own bar
-> counts. `tsc` and lint pass, `test:ci` 655 suites / 21,866 tests passed, build 170 MB, `/dev/workspace` checked on
-> the three profiles, one fresh-context review (no Critical or Important finding).
-> **Unconfirmed / found:** no signed-in page, real database rows, Preview or forming candle seen; four Minor review
-> items deferred. This machine's `ignore-scripts=true` skips `postinstall`; the worktree is sparse without
-> `seed-code/`.
-
-<!-- session 2026-11-30 zoom-bird-eye-view-ui -->
-
-> **Ad-hoc session (2026-11-30), branch `feat/zoom-bird-eye-view-ui` (worktree `.claude/worktrees/zoom-ui`, base
-> `7520db6c`; committed and pushed on Davin's OK, no pull request yet): UI of the chart ZOOM profiles `M15 - M5`, `H1 - M15` and `H4 - H1`; details in
-> the [handoff](../../docs/handoffs/2026-11-30-zoom-bird-eye-view-ui.md).**
-> **Needs from Davin:** look at the Vercel preview (the Zoom menu needs `CHART_ZOOM_ENABLED=true` there), then
-> open and merge the pull request; the plan's `Q1` (`H4` boundary) and `Q5` (depth) before the backend; a native
-> read of the new translations.
-> **Changed & verified:** sidebar Zoom submenu, view-only toolbar, `(View-Only)` pane labels, the profile
-> remembered per browser, `CHART_ZOOM_ENABLED` (set nowhere), sample candles on `/dev/workspace`, 19
-> dictionaries; the FREE watermark checked on all three profiles. `tsc`, ESLint and Prettier clean; `test:ci` 651
-> suites passed, 6 skipped, 2 failed only for the worktree's missing `node_modules` (73/73 in the main checkout);
-> related suites on their own 30 / 560. Browser: PRO, FREE, `en-US`, `th`, `ar`, reload.
-> **Unconfirmed / found:** build not run; signed-in pages not opened; the server serves no `H1`/`H4` yet;
-> Padlock TF cannot cover the zoomed-out span until each profile passes its own bar counts.
-> **Follow-up:** Davin missed real candles, the M5 Overlay and the high-impact news row in the preview. The
-> branch changes no data read; `/dev/workspace` now has sample channel, news and containment data and a
-> stand-in session, so all draw there. Full Jest in the worktree: 654 suites passed, 6 skipped, 0 failed.
-> Unconfirmed: two production screenshots hours apart show the same last candle (the feed may be stale).
+> **Needs from Davin:** check Production signed in (no Zoom menu, `M15 - M5` as before) and accept Gate G-C; say how
+> the Phase B and C documents get committed (still uncommitted in the worktree). Phase D needs live candles (`D7`)
+> and its own yes.
+> **Changed & verified:** the merge, then documents. `main` checks: 26 success, 1 expected failure (migration
+> `20261114000000` is not on Production; left so). Vercel `dpl_3MWPiM9TmM8WfNaHE1FyPza93tfd` Ready; signed out `/`
+> 200, `/free` and `/terminal` 307, `H1` candles 401, `/dev/workspace` 404; `CHART_ZOOM_ENABLED` set for Preview
+> only; no error log line on the new deployment.
+> **Unconfirmed / found:** no signed-in Production page or candle answer; GitHub rejected the short SHA in the
+> merge command, so the full SHA of the same commit was used; no Railway service redeployed.

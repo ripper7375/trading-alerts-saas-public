@@ -11,6 +11,25 @@ Blocks are verbatim copies from the pre-OKF `CLAUDE.md` (backup: `CLAUDE-480KB-P
 
 Open items live in [../waiting-on.md](../waiting-on.md).
 
+<!-- chart-zoom-gate-g-c, resolved 2026-12-01 -->
+
+- **RESOLVED 2026-12-01 (Davin checked Production signed in: no Zoom menu, `M15 - M5` as before; Gate G-C passed; he
+  authorized a documentation-only pull request for the Phase B and C records).**
+  What was open:
+  **Chart Zoom `H1`/`H4` backend, Gate G-C (2026-12-01) — OPEN (Davin):** [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557)
+  is merged (`cbee4ab6`) and the signed-out Production checks pass. He still has to check Production signed in (no
+  Zoom menu, `M15 - M5` as before), accept the gate, and say how the Phase B and C documents get committed
+  (uncommitted in worktree `zoom-h1h4`) ([handoff](../../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md), section 12).
+
+<!-- chart-zoom-gate-g-b, resolved 2026-12-01 -->
+
+- **RESOLVED 2026-12-01 (Davin accepted Gate G-B and authorized the merge; PR #557 merged as `cbee4ab6`).**
+  What was open:
+  **Chart Zoom `H1`/`H4` backend, Gate G-B (2026-12-01) — OPEN (Davin):** Phase B is run on the Preview: `B1` to
+  `B6` and `B8` to `B10` pass; `B7` and the PRO news lines are not testable. Do not merge
+  [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557) before he accepts the table; Phase C
+  needs his own yes ([handoff](../../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md), sections 8 and 12).
+
 <!-- prisma-migration-retired, resolved 2026-11-28 -->
 
 - **RESOLVED 2026-11-28 — Failing Railway `prisma-migration` project investigated and retired.**

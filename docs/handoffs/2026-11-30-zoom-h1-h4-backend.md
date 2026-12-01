@@ -1,9 +1,9 @@
 ---
 type: Concept/Handoff
-status: phase-a-done-waiting-at-gate-g-a
+status: g-c-passed-phase-d-blocked
 created_at: 2026-11-30
-updated_at: 2026-11-30
-branch: feat/zoom-h1-h4-candles (from origin/main 43a2caa1; pushed; PR 557 open)
+updated_at: 2026-12-01
+branch: feat/zoom-h1-h4-candles (from origin/main 43a2caa1; PR 557 merged to main as cbee4ab6)
 ---
 
 # ZOOM bird's-eye view: handoff for the H1/H4 backend and rollout
@@ -38,12 +38,12 @@ code wins and the Executor reports the difference.
 Order: A, then B, C, D. A phase starts only when the gate before it passed. Inside A:
 `A0` (gate G0), `A1`, `A2`, `A3`, `A4` (gate G-A).
 
-| Phase | Result                                    | Gate | Status      |
-| ----- | ----------------------------------------- | ---- | ----------- |
-| A     | `H1`/`H4` served and requested; PR open   | G-A  | PR 557 open |
-| B     | the Vercel Preview behaves as section 7   | G-B  | not started |
-| C     | merged to `main`; users see no change yet | G-C  | not started |
-| D     | the Zoom menu is on in Production         | G-D  | not started |
+| Phase | Result                                    | Gate | Status                |
+| ----- | ----------------------------------------- | ---- | --------------------- |
+| A     | `H1`/`H4` served and requested; PR open   | G-A  | passed 2026-11-30     |
+| B     | the Vercel Preview behaves as section 7   | G-B  | passed 2026-12-01     |
+| C     | merged to `main`; users see no change yet | G-C  | passed 2026-12-01     |
+| D     | the Zoom menu is on in Production         | G-D  | blocked by `D7` (E31) |
 
 **This document grants no authorization.** What is allowed comes from Davin's prompt or message.
 Each of these needs his explicit yes at the time: merge; any Vercel variable change or redeploy;
@@ -738,31 +738,52 @@ SQL 1 results, run and verified by Davin on 2026-11-30:
 therefore stays strictly read-only: no test data, no write, no migration through the Preview.
 `D2` launches with these 435 `H1` and 117 `H4` bars.
 
-| Date       | Task or gate | Evidence (command, result, link)                                                                | Outcome               |
-| ---------- | ------------ | ----------------------------------------------------------------------------------------------- | --------------------- |
-| 2026-11-30 | A0 workspace | worktree `.claude/worktrees/zoom-h1h4`, base `43a2caa1` = `origin/main`; commit `dbd7d8c3`      | done (see E1, E2)     |
-| 2026-11-30 | A0 setup     | `pnpm install --frozen-lockfile` 0; `prisma:generate` 0; types build 0; `husky` 0               | done (see E1)         |
-| 2026-11-30 | A0 baseline  | the A0 `npx jest ... --coverage=false`: exit 0, 19/19 suites, 440/440 tests                     | PASS                  |
-| 2026-11-30 | A0 section 3 | read against `43a2caa1`; `git diff 4f27276f 43a2caa1` is empty                                  | all facts confirmed   |
-| 2026-11-30 | A0 lookups   | GitHub and Vercel, read-only (E4)                                                               | match section 1       |
-| 2026-11-30 | G0           | SQL 1 and `D1, D2, D3, D5, D7` sent to Davin                                                    | **waiting for Davin** |
-| 2026-11-30 | G0 entry     | `git fetch` exit 0; `origin/main` still `43a2caa1`; remote has no feature branch                | PASS                  |
-| 2026-11-30 | G0           | Davin's reply: `D1, D2, D3, D5, F3` recorded above; `D7` and both SQL 1 outputs missing         | **blocked on SQL 1**  |
-| 2026-11-30 | G0           | SQL 1 (`off_grid` 0) and `D7` received; `git fetch` 0, `origin/main` still `43a2caa1`           | **G0 PASSED**         |
-| 2026-11-30 | A1           | new test failed (module not found), then 15/15; `4db1a8e5`                                      | done                  |
-| 2026-11-30 | A2           | new and changed route tests failed, then 97/97 in 4 suites; `765377ac`                          | done                  |
-| 2026-11-30 | A3           | new assertions failed, then 125 suites / 2,691 tests (A3 folders plus the route); `13f90fe4`    | done                  |
-| 2026-11-30 | A4 docs      | comments and `.env.example`; `c7dca812`; test parameter types `5ddd42a7`                        | done                  |
-| 2026-11-30 | A4 types     | `npx tsc --noEmit` exit 0; temporary config over the 7 changed tests: no new error (E12)        | PASS                  |
-| 2026-11-30 | A4 lint      | `npm run lint` exit 0: 0 errors, 5 warnings in files this branch does not touch                 | PASS                  |
-| 2026-11-30 | A4 format    | `npx prettier --check --end-of-line auto`, 23 changed files, exit 0 (`.env.example`: no parser) | PASS                  |
-| 2026-11-30 | A4 tests     | `npm run test:ci` exit 0: 655 suites passed, 6 skipped; 21,866 tests passed, 319 skipped        | PASS                  |
-| 2026-11-30 | A4 build     | `pnpm run prebuild` 0, `pnpm run build` 0; `.next` without `.next/cache` 170 MB (limit 200)     | PASS                  |
-| 2026-11-30 | A4 browser   | `/dev/workspace`, PRO, made-up candles (table below)                                            | PASS                  |
-| 2026-11-30 | A4 review    | one fresh-context subagent: ready to merge; 0 Critical, 0 Important, 4 Minor (E15)              | PASS                  |
-| 2026-11-30 | G-A          | push exit 0, pre-push type check and 655 suites / 21,866 tests; PR 557 opened, not merged       | **waiting for Davin** |
+**Corrected in Phase B (E17): the Preview does not use the Production database.** The "Preview" row
+above was not a separate run, and the sentence above about the same database is wrong.
 
-Phase A pull request: https://github.com/ripper7375/trading-alerts-saas-public/pull/557 (base `main`, Auto-fix on, auto-merge off).
+| Date       | Task or gate | Evidence (command, result, link)                                                                   | Outcome               |
+| ---------- | ------------ | -------------------------------------------------------------------------------------------------- | --------------------- |
+| 2026-11-30 | A0 workspace | worktree `.claude/worktrees/zoom-h1h4`, base `43a2caa1` = `origin/main`; commit `dbd7d8c3`         | done (see E1, E2)     |
+| 2026-11-30 | A0 setup     | `pnpm install --frozen-lockfile` 0; `prisma:generate` 0; types build 0; `husky` 0                  | done (see E1)         |
+| 2026-11-30 | A0 baseline  | the A0 `npx jest ... --coverage=false`: exit 0, 19/19 suites, 440/440 tests                        | PASS                  |
+| 2026-11-30 | A0 section 3 | read against `43a2caa1`; `git diff 4f27276f 43a2caa1` is empty                                     | all facts confirmed   |
+| 2026-11-30 | A0 lookups   | GitHub and Vercel, read-only (E4)                                                                  | match section 1       |
+| 2026-11-30 | G0           | SQL 1 and `D1, D2, D3, D5, D7` sent to Davin                                                       | **waiting for Davin** |
+| 2026-11-30 | G0 entry     | `git fetch` exit 0; `origin/main` still `43a2caa1`; remote has no feature branch                   | PASS                  |
+| 2026-11-30 | G0           | Davin's reply: `D1, D2, D3, D5, F3` recorded above; `D7` and both SQL 1 outputs missing            | **blocked on SQL 1**  |
+| 2026-11-30 | G0           | SQL 1 (`off_grid` 0) and `D7` received; `git fetch` 0, `origin/main` still `43a2caa1`              | **G0 PASSED**         |
+| 2026-11-30 | A1           | new test failed (module not found), then 15/15; `4db1a8e5`                                         | done                  |
+| 2026-11-30 | A2           | new and changed route tests failed, then 97/97 in 4 suites; `765377ac`                             | done                  |
+| 2026-11-30 | A3           | new assertions failed, then 125 suites / 2,691 tests (A3 folders plus the route); `13f90fe4`       | done                  |
+| 2026-11-30 | A4 docs      | comments and `.env.example`; `c7dca812`; test parameter types `5ddd42a7`                           | done                  |
+| 2026-11-30 | A4 types     | `npx tsc --noEmit` exit 0; temporary config over the 7 changed tests: no new error (E12)           | PASS                  |
+| 2026-11-30 | A4 lint      | `npm run lint` exit 0: 0 errors, 5 warnings in files this branch does not touch                    | PASS                  |
+| 2026-11-30 | A4 format    | `npx prettier --check --end-of-line auto`, 23 changed files, exit 0 (`.env.example`: no parser)    | PASS                  |
+| 2026-11-30 | A4 tests     | `npm run test:ci` exit 0: 655 suites passed, 6 skipped; 21,866 tests passed, 319 skipped           | PASS                  |
+| 2026-11-30 | A4 build     | `pnpm run prebuild` 0, `pnpm run build` 0; `.next` without `.next/cache` 170 MB (limit 200)        | PASS                  |
+| 2026-11-30 | A4 browser   | `/dev/workspace`, PRO, made-up candles (table below)                                               | PASS                  |
+| 2026-11-30 | A4 review    | one fresh-context subagent: ready to merge; 0 Critical, 0 Important, 4 Minor (E15)                 | PASS                  |
+| 2026-11-30 | G-A          | push exit 0, pre-push type check and 655 suites / 21,866 tests; PR 557 opened, not merged          | **waiting for Davin** |
+| 2026-11-30 | G-A          | Davin accepted Gate G-A and authorized Phase B (build and review, live Preview)                    | **G-A PASSED**        |
+| 2026-11-30 | B entry      | PR 557 `7a2ff668` 28/28 checks green, `CLEAN`; Preview `dpl_8eujoWydq11BLohBNCNWb4avSaNg` Ready    | PASS                  |
+| 2026-11-30 | B (PRO)      | table "Phase B results" below; the Preview database holds no candles (E17)                         | **partly run**        |
+| 2026-11-30 | B data       | Davin approved a candle copy into `davintrade-dev-db`; scripts prepared and tested (E21)           | **waiting for Davin** |
+| 2026-12-01 | B data       | Davin ran the candle copy: `RESULT: PASS`, `M15` 1,738 and `M5` 4,874 rows added (E22)             | PASS                  |
+| 2026-12-01 | B (FREE)     | Davin signed in on `/free`; checks run with real candles, table "Phase B results" below            | done                  |
+| 2026-12-01 | G-B          | `B1` to `B6` and `B8` to `B10` PASS; `B7` and the PRO news lines NOT TESTABLE                      | **waiting for Davin** |
+| 2026-12-01 | G-B          | Davin accepted Gate G-B and authorized Phase C: merge PR 557 and verify Production, up to G-C      | **G-B PASSED**        |
+| 2026-12-01 | C entry      | `origin/main` `43a2caa1`; head `7a2ff668`, 28/28 `SUCCESS`, `CLEAN`; flag off in Production (E26)  | PASS                  |
+| 2026-12-01 | C merge      | PR 557 merged `00:24:17Z`: merge commit `cbee4ab6`, parents `43a2caa1` and `7a2ff668` (E27)        | done                  |
+| 2026-12-01 | C main CI    | `cbee4ab6`: 26 success, 1 expected failure; all finished by `00:37:50Z` (E28)                      | PASS                  |
+| 2026-12-01 | C deploy     | Production `dpl_3MWPiM9TmM8WfNaHE1FyPza93tfd` `READY` at `00:27:05Z`                               | PASS                  |
+| 2026-12-01 | C signed out | `00:38Z`: `/` 200; `/free`, `/terminal` 307; `H1` candles 401; `/dev/workspace` 404                | PASS                  |
+| 2026-12-01 | C flag       | read again `00:38:28Z`, after the deploy: Preview target only, no Production entry                 | PASS                  |
+| 2026-12-01 | G-C          | results recorded; the signed-in Production check by Davin is outstanding (table "Phase C results") | **waiting for Davin** |
+| 2026-12-01 | C signed in  | Davin, signed in on `https://www.davintrade.app`: no Zoom menu, `M15 - M5` as before (E30)         | PASS                  |
+| 2026-12-01 | G-C          | every section 8 result recorded; Davin confirmed Gate G-C                                          | **G-C PASSED**        |
+| 2026-12-01 | records      | Davin authorized one documentation-only PR into `main` for the Phase B and C records (E30)         | merge needs his yes   |
+
+Phase A pull request: https://github.com/ripper7375/trading-alerts-saas-public/pull/557 (base `main`, Auto-fix on, auto-merge off; merged in Phase C, 2026-12-01).
 Its GitHub checks were still running when this was written; read them on the PR before accepting
 Gate G-A.
 
@@ -823,7 +844,158 @@ Gate G-A.
   `DATABASE_URL`, so Preview sign-in uses Production accounts and **writes there**: `startSession`
   (`lib/auth/user-active.ts`) creates one `UserSession` row per sign-in. "Read-only" in Phase B
   can only mean no test data, no new accounts without Davin's approval, no drawings and no alerts.
-- **Not verified:** signed-in pages; real database rows (the browser check used made-up candles); the
+- **E17 (Phase B; live evidence over the plan).** The Preview's `DATABASE_URL` is not the Production
+  database. Signed in, the Preview answered 200 with `bars_received` 0 for `M15`, `M5`, `H1` and
+  `H4`, while Davin's SQL 2 (below) returns rows; `/api/market/economic-events` returned no event.
+  Vercel holds separate `DATABASE_URL` entries for Production, Preview and Development (names and
+  dates read, no values). `.claude/architecture/database-traps.md` (verified 2026-11-28) records that
+  the Preview points to `davintrade-dev-db`. The Executor queried no database; SQL 1 on
+  `davintrade-dev-db` would confirm it directly. The section 7 precondition applies ("if none, stop:
+  loading data is a database operation that needs his approval").
+- **E18 (writes on sign-in; E16 under-counted).** `/terminal` and `/free` also call
+  `POST /api/auth/track-login` after a sign-in and on a later full load more than 30 s after the
+  last: a `LoginHistory` row, the account's last login IP and device fingerprint, a saved language if
+  the account has none, and for a new device a `SecurityAlert` row and a new-device email. Davin
+  accepted these before signing in (worded as Production; per E17 they went to the Preview's
+  database). PRO session: one sign-in and one reload. The only non-GET requests in the browser pane
+  were the sign-in and the two `track-login` calls.
+- **E19 (Vercel runtime logs, read 13:42Z, 30-minute window; the plan keeps 1 hour).** Error lines on
+  this deployment: `/api/chart/download` "R2 not configured" and one refused new-device email
+  (Resend testing mode, 403), so that email was not delivered. No error or warning line for
+  `/api/market-data/ohlcv`.
+- **E20 (outside this task, not fixed).** (1) `sendNewDeviceAlert` stores `emailSent: true` before it
+  sends, and a refused send leaves it so. (2) At 1440 x 900 with both side panels open the
+  `M15 - M5` top bar overflows: the M5 Overlay button lies right of the visible bar and needs a
+  horizontal scroll (the scrollbar is hidden). (3) On the Preview the realtime client tries a
+  `localhost` socket address, which the content security policy blocks.
+- **E21 (candle copy; approved by Davin 2026-11-30, run by Davin only).** Scope: `XAUUSD` `M15` and
+  `M5` rows of `market_data_v6`, `<PROD_DB>` (read-only sessions) into `davintrade-dev-db`
+  (`<STAGING_DB>`), all 106 columns named, `ON CONFLICT DO NOTHING`, one transaction, a temporary
+  staging table, no schema change. Files (shared folder, never committed):
+  `davintrade-zoom-bird-eye-view-only/candle-copy/` — `copy-candles.ps1` (SHA-256 `997e20f69cd790f5`),
+  `0-check.sql` (`34365d6b7c4ede75`), `1-export.sql` (`35c72cbe0a40dd94`), `2-import.sql`
+  (`6709bafe0adecacb`), `3-summary.sql` (`218d9a0917fc4e12`). The URLs are typed at hidden prompts and
+  masked in the output. Tested on a throwaway PostgreSQL 18 cluster built from all repository
+  migrations with made-up rows (removed afterwards): check only; swapped URLs, same database, wrong
+  confirmation word, wrong password, missing column and a failing insert write nothing; import adds
+  200 `M15` and 300 `M5` rows with equal checksums; a rerun adds 0; altered target rows are kept and
+  reported; the source session refuses writes. Not run against any real database when this was written; see E22.
+- **E22 (candle copy run; Davin, 2026-12-01; his pasted output).** Preflight: 106 columns on both,
+  same types, target unique key present; source `XAUUSD` `M15` 1,738 and `M5` 4,874, target 0 and 0.
+  Added `M15` 1,738 and `M5` 4,874. Source and target are equal: `M15` timestamps 1793574000 to
+  1795720500, volume 3,599,147, checksum `c33fc915bdbfa0fccadd64fdef69c99f`; `M5` 1793679300 to
+  1795720800, volume 3,380,104, checksum `8695117ac2d9ef365b1021acd717c4ed`; 435 `H1` and 117 `H4`
+  bars. `RESULT: PASS`. The Executor queried no database.
+- **E23 (writes in the FREE session).** The pane's only non-GET requests were the sign-in and two
+  `track-login` calls (after the sign-in and after the Executor's one reload for `B8`), accepted by
+  Davin. The new-device e-mail was refused (Resend testing mode, 403, `00:00:49Z`). No drawing,
+  alert, preference or intake write was requested. The Executor also sent 42 `GET` reads of the
+  candle route for `B5` and `B9`. Padlock TF is page state; the stored zoom profile was left at
+  `M15 - M5`; the pane size was reset.
+- **E24 (method).** Candle counts and visible ranges were read from the two charts' time scales by a
+  read-only script; the charts were moved with the mouse wheel (the pane's synthetic drag did not
+  move them; no real mouse drag was tried). Ranges were read at 1440 x 900 after a profile switch or
+  reload. `B10`: the pane was resized to 375 x 812 without a reload (so no phone user agent and no
+  extra login write), then the profile was switched.
+- **E25 (observed, outside the checks, not fixed).** A pane keeps its bar spacing when the window is
+  resized: after widening from 375 px to 1440 px the `H1` pane drew its 180 bars in about the right
+  sixth until the profile was switched. Whether this predates the branch was not checked. At 375 px
+  the three columns stay.
+- **E26 (Phase C, flag, read-only, before the merge).** The Vercel project's variable list (values not
+  decrypted) holds `CHART_ZOOM_ENABLED` once, for the `preview` target only; no `production` entry;
+  hidden Production variables: 0; shared variables linked to the project: 0; `vercel.json` sets none;
+  the only tracked env files are examples. The flag is therefore unset in Production.
+- **E27 (deviation).** `gh pr merge 557 --merge --match-head-commit 7a2ff668` exit 1: GitHub rejects a
+  short SHA there (`Could not coerce value "7a2ff668" to GitObjectID`) and nothing was merged. The same
+  command with the same commit's full SHA `7a2ff668beda57a2068ff1965b3616869e9eacff` exit 0. The tree of
+  merge commit `cbee4ab6889f9c91423e413ed040b4e91b1643ae` equals the tested head's tree. The command
+  asked for no branch deletion, but GitHub deleted the remote branch at `00:24:20Z`: the repository has
+  `delete_branch_on_merge` on (read 2026-12-01; an earlier version of this note said the branch was not
+  deleted). The local branch remains at `7a2ff668`.
+- **E28 (expected failure).** The one failed check is `Verify production database matches migration
+history` (run `46544925307`): of 42 migrations, only `20261114000000_add_trendline_context_tables`
+  is not applied to Production (section 11.3). It was not applied. That workflow reads the Production
+  database on every push to `main`; the Executor queried no database and wrote none.
+- **E29 (Phase C side effects and limits).** The merge created one Vercel Production deployment (from
+  Git; no manual redeploy). The four Railway commit statuses on `cbee4ab6` read "No deployment needed -
+  watched paths not modified". No Vercel variable was changed. The Executor did not sign in on
+  Production; its requests there were six signed-out `GET`s.
+- **E30 (Gate G-C and the records PR; Davin, 2026-12-01).** Davin reported his signed-in check of
+  `https://www.davintrade.app`: no Zoom menu is shown and `M15 - M5` behaves as before. Gate G-C
+  passed. He authorized: this record, the `.claude/state` updates, the shared copy, branch
+  `docs/zoom-h1-h4-phase-b-c` from `origin/main`, commit, push and one documentation-only PR into
+  `main`. Not authorized: merging that PR, a push to `main`, product or test code, a Vercel variable
+  change or manual redeploy, a database write or migration, Phase D. `git fetch` exit 0 and
+  `origin/main` still `cbee4ab6`, whose tree equals that of `7a2ff668`, so the uncommitted documents
+  moved to the new branch unchanged. The status line and the section 0 status column were brought up
+  to date with the same record.
+- **E31 (Phase D is blocked by `D7`).** All of these are needed first: the Thai Windows VPS collector
+  resumes; SQL 3 on Production, run while the market is open, shows the newest `M15` bar opened less
+  than 30 minutes before; Davin gives an explicit yes for Phase D at that time.
+
+### Phase B results (Vercel Preview of `7a2ff668`, 1440 x 900, UI language `th`)
+
+`PRO`: 2026-11-30, before the Preview database held candles. `FREE`: 2026-12-01, with the copied
+candles (E22).
+
+| #   | Result       | Evidence                                                                                                                                                                                                                                                                                                                                                                         |
+| --- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | PASS         | `PRO` and `FREE`: Zoom lists `M15 - M5`, `H1 - M15`, `H4 - H1`; the one on screen has the check mark                                                                                                                                                                                                                                                                             |
+| B2  | PASS         | `PRO`: `M15&limit=300`, `M5&limit=900`, 200, `private, no-store`; drawings requested; drawing toolbar and M5 Overlay button present (E20), not clicked. `FREE`: 300 `M15` and 900 `M5` candles drawn. News row: not testable (no event)                                                                                                                                          |
+| B3  | PASS         | `H1&limit=180`, `M15&limit=720`, 200, `private, no-store`; no `/api/drawings` or channel request; `(View-Only)` labels; no drawing tools or M5 Overlay (both tiers). 180 and 720 candles drawn                                                                                                                                                                                   |
+| B4  | PASS         | `H4&limit=120`, `H1&limit=480`, same conditions. 117 `H4` and 435 `H1` candles drawn (the whole history)                                                                                                                                                                                                                                                                         |
+| B5  | PASS         | the 6 `H1` and 6 `H4` rows of SQL 2 below equal the route's answers on open, high, low, close and volume (12 of 12). SQL 2 was not run on `davintrade-dev-db`; its range matches Production, and the Preview's `M15` rows are a checksum-equal copy of Production's (E22)                                                                                                        |
+| B6  | PASS         | oldest candle upper / lower: `M15 - M5` `11-23 13:30` / `13:25`; `H1 - M15` `11-17 01:00` / `00:30`; `H4 - H1` `11-01 20:00` / `23:00` (both hold the whole history, so `F3` does not show). Locked, led from either pane: visible ranges equal or apart by less than one upper-pane candle (at most 5 min, 45 min, 3 h). Left of the oldest bar the panes go out of step (`F4`) |
+| B7  | NOT TESTABLE | no new candle since `2026-11-26`. `PRO` run: a scheduled re-request left at `13:41:30.005Z`                                                                                                                                                                                                                                                                                      |
+| B8  | PASS         | `FREE`: watermark with symbol and timeframe on both panes of all three profiles; no drawing banner on `H1 - M15` and `H4 - H1` (shown on `M15 - M5`, as expected); after a reload `H4 - H1` returned with its two candle requests and no drawing or channel request. `PRO`: the profile survived a reload. `PRO` news lines: NOT TESTABLE (no event)                             |
+| B9  | PASS         | `H4&limit=120`: 586 ms on page load, 556 to 589 ms in 5 repeats; `H4&limit=200`: 568 to 626 ms (each reads all 1,738 `M15` rows); all timed candle reads 200, 539 to 835 ms, measured in the browser. Runtime logs `23:42Z` to `00:12Z`: no error or warning line for `/api/market-data/ohlcv`; the only error line is the refused e-mail (E23)                                  |
+| B10 | PASS         | recorded: 720 bars do **not** fit. At 375 x 812 each plot is 98 px; the `M15` pane of `H1 - M15` is at the library's minimum spacing (0.5) and shows 196 of 720 (`11-24 16:30` to `11-26 19:15`); the `H1` pane shows all 180. No horizontal page scroll. Known limit, not fixed                                                                                                 |
+
+- **Not verified in Phase B:** the forming candle and its refresh, news lines, drawn candles on a
+  `PRO` account, a real phone or a page load at 375 px, a touch or mouse drag.
+
+### Phase C results (Production, merge commit `cbee4ab6889f9c91423e413ed040b4e91b1643ae`, 2026-12-01)
+
+| Check                                     | Result | Evidence                                                                                                                                                                                                                        |
+| ----------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CI on the merge commit                    | PASS   | 8 workflow runs: 7 success, 1 failure. 22 check runs and 5 commit statuses: 26 success, 1 failure (E28), the same counts as on `43a2caa1` (E4)                                                                                  |
+| Vercel Production                         | PASS   | `dpl_3MWPiM9TmM8WfNaHE1FyPza93tfd`, `READY` at `00:27:05Z`, commit `cbee4ab6`, aliases `www.davintrade.app` and `davintrade.app`, no alias error. Previous: `dpl_2CGKMFs7Fhva4ATToDBCfsHtvMtc` (`43a2caa1`, rollback candidate) |
+| `GET /`                                   | PASS   | 200                                                                                                                                                                                                                             |
+| `GET /free`, `GET /terminal`              | PASS   | 307 and 307, to `/login?callbackUrl=%2Ffree` and `%2Fterminal`                                                                                                                                                                  |
+| `GET /api/market-data/ohlcv?timeframe=H1` | PASS   | 401, `private, no-store` (`H4`, extra: the same)                                                                                                                                                                                |
+| `GET /dev/workspace`                      | PASS   | 404                                                                                                                                                                                                                             |
+| `CHART_ZOOM_ENABLED`                      | PASS   | one entry, `preview` only, last updated `2026-11-30T05:16:11Z`; no Production entry before the merge (E26) or after the deploy (58 entries, 0 hidden)                                                                           |
+| Runtime logs                              | PASS   | no `error` or `fatal` line for the new deployment up to `00:38:28Z`                                                                                                                                                             |
+| Operating documents                       | PASS   | after the Phase C updates: `check-operating-docs.mjs` 53 documents PASS (exit 0); `--tracked-only` 52 PASS (exit 0)                                                                                                             |
+| Davin signed in (section 8)               | PASS   | Davin's report, 2026-12-01, on `https://www.davintrade.app`: no Zoom menu is shown and `M15 - M5` behaves as before                                                                                                             |
+
+- **Not verified in Phase C:** the Executor saw no signed-in Production page or candle answer (the
+  signed-in result is Davin's report, which names neither the page nor the account tier), and candle
+  freshness was not measured (SQL 3 not run). The flag hides the menu only: the route does not read
+  it, so signed-in requests for `H1` and `H4` are served by this deployment.
+
+### SQL 2 results from Davin (2026-11-30)
+
+His message did not name the database; the range matches Production's SQL 1. The `H4` `16:00` row
+equals the aggregate of the `H1` rows `16:00` to `19:00` (OHLC, volume 13,188, 14 `M15` rows). That
+checks the SQL against itself, not the route.
+
+| Timeframe | open_utc         | open    | high    | low     | close   | volume | m15_rows |
+| --------- | ---------------- | ------- | ------- | ------- | ------- | ------ | -------- |
+| H1        | 2026-11-26 19:00 | 3568.26 | 3568.39 | 3565.9  | 3565.93 | 495    | 2        |
+| H1        | 2026-11-26 18:00 | 3567.49 | 3569.97 | 3565.37 | 3568.27 | 1621   | 4        |
+| H1        | 2026-11-26 17:00 | 3571.93 | 3572.57 | 3565.14 | 3567.47 | 4253   | 4        |
+| H1        | 2026-11-26 16:00 | 3573.45 | 3578.09 | 3569.57 | 3572.04 | 6819   | 4        |
+| H1        | 2026-11-26 15:00 | 3581.68 | 3581.72 | 3569.17 | 3573.45 | 8021   | 4        |
+| H1        | 2026-11-26 14:00 | 3571.7  | 3586.3  | 3568.55 | 3581.7  | 9335   | 4        |
+| H4        | 2026-11-26 16:00 | 3573.45 | 3578.09 | 3565.14 | 3565.93 | 13188  | 14       |
+| H4        | 2026-11-26 12:00 | 3567.05 | 3586.3  | 3562.84 | 3573.45 | 34182  | 16       |
+| H4        | 2026-11-26 08:00 | 3564.88 | 3577.08 | 3552.14 | 3567.05 | 29956  | 16       |
+| H4        | 2026-11-26 04:00 | 3575.27 | 3605.08 | 3561.46 | 3564.92 | 33305  | 16       |
+| H4        | 2026-11-26 00:00 | 3576.35 | 3607.12 | 3551.14 | 3575.26 | 39589  | 16       |
+| H4        | 2026-11-25 20:00 | 3546.36 | 3589.98 | 3544.4  | 3576.42 | 25191  | 12       |
+
+- **Not verified at the end of Phase A:** signed-in pages; real database rows (the browser check used made-up candles); the
   Vercel Preview; the forming `H1`/`H4` candle and its refresh; the FREE tier and a 375 px width in
   this session's browser check.
 
