@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-01
+updated_at: 2026-12-02
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -26,6 +26,9 @@ Full historical details of earlier builds live in
   all subsequent work is ad-hoc. Next numbered: **12-0** (Stack D, gated on handover re-draft).
 - **dLocal declined & to be retired (2026-11-23):** dLocal refused a prod account; app not launched,
   so integration was sandbox-only and is queued for retirement ([waiting-on.md](./waiting-on.md)).
+  Replacement under study (2026-12-02, nothing executed): Stripe US via a Wyoming LLC, subscriptions kept. The
+  "Stripe US migration order" (PRE-DRAFT) and the open-work table are in waiting-on.md; Davin's study notes and
+  flow model are in the gitignored folder `davintrade-stripe-US-wyoming-llc/` (`05`/`06`).
 - **Stack D (MCD0–3 & Build Steps 2–7):** all code, migrations, tests, and runbooks complete locally
   and on `origin/main`. MCD0–3 and SYN run in `shadow` on the gateway (stored, not shown to users).
   Stage B3 closed 2026-11-26; MCD0 1.1.0 deployed (`12f69ed3`) and M5 switched to `most_recent` (14:40Z) the same day. Terminal B hot standby

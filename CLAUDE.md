@@ -37,6 +37,7 @@
 - **Schema, migrations, DB:** [architecture/database-traps.md](.claude/architecture/database-traps.md)
 - **Deploys, VPS, Stack C, R2:** [architecture/infrastructure.md](.claude/architecture/infrastructure.md)
 - **Numbered migration / scope:** [architecture/microservices-cutover.md](.claude/architecture/microservices-cutover.md)
+- **Payments, Stripe US, dLocal:** [waiting-on.md](.claude/state/waiting-on.md) §Payments
 - **Stack D (AI, MCDs, Reports 1–2):** [docs/STACK-D-ARCHITECTURE.md](docs/STACK-D-ARCHITECTURE.md), `docs/adr/`,
   [MCD standard](docs/MCD-DEVELOPMENT-STANDARD.md), [walkthrough](docs/MCD-RETROFIT-AND-CREATION-WALKTHROUGH.md).
   `davintrade-stack-d-and-e/archive/` is superseded.
