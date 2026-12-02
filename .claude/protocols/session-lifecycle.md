@@ -32,6 +32,10 @@ session state is written** now that `CLAUDE.md` is a router.
    `history/` or `architecture/details/`). Enforce via `node scripts/agents/check-operating-docs.mjs`
    (also gated by `.husky/pre-commit` and `PostToolUse` budget hooks). Run `node scripts/agents/prune-state.mjs --apply`
    or `/state-tidy` whenever `SessionStart` / `PostToolUse` reports ≥ 85% or over budget.
+   **`CLAUDE.md` is the exception (2026-12-02):** it is a hand-kept router and had about 9 bytes of room, so never
+   trim it silently. Propose the shortened text to Davin first. Do not delete the `next dev` block at its end
+   (`next dev` re-adds it and it counts toward the size), and do not move a binding rule out of §5 without checking
+   `.claude/rules/non-negotiables.md`.
 
 ## Checkpoint — before 5-hour / weekly limits or milestone switches
 
