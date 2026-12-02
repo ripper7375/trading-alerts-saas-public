@@ -46,7 +46,11 @@ search it with `Grep` instead of bulk-reading.
   `buildProLineItem` and a SystemConfig sync; D3 Japan: keep or pause `ja` marketing pending Stripe's answer;
   D4 fate of the 3-day trial / Renew-now (one-time `payment` mode is the only route to non-card local methods);
   D5 Stripe Tax on (`STRIPE_TAX_ENABLED`, tax registrations, `tax_behavior` per currency); D6 Nigeria is not in
-  Adaptive Pricing's list: USD card only.
+  Adaptive Pricing's list: USD card only; D7 stablecoin payments (Stripe "Stablecoins and Crypto"): USD
+  presentment and settlement, US businesses (not New York), no chargebacks, 10,000 USD cap per payment, stablecoins
+  only (USDC; not BTC/ETH). Subscription support looks like a request-access preview and renewal authorization,
+  trial support, cancellation and fees are undocumented, so accept it only after Stripe confirms in writing
+  (question 6 in the Stripe inquiry); otherwise offer it for one-time Renew-now (D4) at most.
   **Work packages after APPROVED:** W1 swap the 5 Stripe env vars (secret key, webhook secret, publishable key,
   Pro price id, portal config id) on Vercel and the Railway services; W2 recreate product/price (USD), webhook
   endpoint, portal configuration and payment-method settings in the US account; W3 add `adaptive_pricing` in
@@ -57,7 +61,8 @@ search it with `Grep` instead of bulk-reading.
   7-day trial and an affiliate coupon, then check `presentment_details` in the webhooks.
   **Unverified (test in sandbox or ask Stripe):** Adaptive Pricing with a trial; whether renewals keep the
   exchange rate; UPI for a US business in subscription mode; whether the Japan rule applies to a US account;
-  Stripe's decision on the business category. Money and auth steps escalate to Davin (non-negotiable 5).
+  Stripe's decision on the business category; stablecoin subscriptions (access, renewals, trial, fees). Money
+  and auth steps escalate to Davin (non-negotiable 5).
 
 ## Security, CI & Governance
 
