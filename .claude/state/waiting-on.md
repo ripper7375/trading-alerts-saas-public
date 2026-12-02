@@ -35,8 +35,12 @@ search it with `Grep` instead of bulk-reading.
   Why: the Thai Stripe account settles in THB only (no multi-currency settlement in TH), so our USD prices are
   not eligible for Adaptive Pricing, and Stripe Tax is off for it. A Wyoming LLC would open a Stripe US account
   (USD settlement). The live Thai account has 0 customers and 0 subscriptions, so no data migration.
-  Supporting notes (gitignored, not links): `davintrade-stripe-US-wyoming-llc/` — Stripe inquiry drafts (EN/TH)
-  and website-copy recommendations (EN/TH).
+  **Read first:** gitignored folder `davintrade-stripe-US-wyoming-llc/` (plain text, not links; it syncs by Syncthing,
+  not git): `05`/`06` payment-flows-and-open-work (EN/TH: what Davin studied and concluded, the agreed flow model,
+  open-work table O1–O12), `01`/`02` Stripe inquiry drafts, `03`/`04` website-copy recommendations.
+  Agreed model: India/Brazil = UPI AutoPay / Pix Automático on fixed INR/BRL prices plus cards in INR/BRL; other
+  countries = cards with Adaptive Pricing (Nigeria USD only) plus stablecoin (USDC, subscription unclear); Skrill and
+  direct crypto-to-wallet are outside Stripe and not decided. Stripe replaces dLocal's local methods in 2 of 10 countries.
   **Gates before DRAFT:** (G1) LLC formed, EIN, US bank account, Stripe US account activated; (G2) Stripe's
   written answer that this business is supported (it sells analysis software, no brokerage, no orders; the list
   does not name the category, so Stripe decides in review); (G3) the decisions below.
@@ -61,8 +65,12 @@ search it with `Grep` instead of bulk-reading.
   7-day trial and an affiliate coupon, then check `presentment_details` in the webhooks.
   **Unverified (test in sandbox or ask Stripe):** Adaptive Pricing with a trial; whether renewals keep the
   exchange rate; UPI for a US business in subscription mode; whether the Japan rule applies to a US account;
-  Stripe's decision on the business category; stablecoin subscriptions (access, renewals, trial, fees). Money
-  and auth steps escalate to Davin (non-negotiable 5).
+  Stripe's decision on the business category; stablecoin subscriptions (access, renewals, trial, fees); what
+  currency Checkout shows cards when `currency_options` exist; Skrill (currencies, subscription, countries);
+  direct crypto receipt (not recommended); whether inline `price_data` can carry `currency_options`.
+  **Also open:** website-copy order and content review (`03`/`04`); after D2/dLocal retirement update the
+  "money charged is USD (Stripe/dLocal)" rule in `.claude/rules/i18n-compliance.md` and the dLocal text in
+  README/ARCHITECTURE. Money and auth steps escalate to Davin (non-negotiable 5).
 
 ## Security, CI & Governance
 
