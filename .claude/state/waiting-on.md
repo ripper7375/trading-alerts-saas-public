@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-12-02
+updated_at: 2026-12-03
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -114,6 +114,13 @@ search it with `Grep` instead of bulk-reading.
   `24.22.3` on Vercel and chat VPS; optional `zstd` refusal decision; draining seconds on the other three
   services (no variable, Railway default `0`, read 2026-11-30). Steps:
   [railway-services-deploy](../../docs/runbooks/railway-services-deploy.md).
+- **Node.js security release of 2026-12-09 (advance notice read 2026-12-03) — WATCH (Davin):**
+  nodejs.org announces new `26.x`, `24.x` and `22.x` "on or shortly after" 2026-12-09, highest severity HIGH on each
+  line. No CVE IDs, patched versions or affected components yet (page updated 2026-12-02; [notice](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)).
+  After release: read the post, check CVEs (`gh api advisories`, NVD), raise the tag and digest in the three
+  `*/Dockerfile` (`money-service`, `operation-service`, `railway-gateway`; money/deploy gates apply, ask Davin),
+  rebuild the chat stack image (`node:22-alpine`, unpinned; `docs/runbooks/contabo-chat-stack.md`), read the live
+  patch on Vercel, and upgrade the dev machine. New patch floor to record in `infrastructure.md`.
 - **Railway Config as Code cutoff 2027-01-01 (found 2026-11-29) — OPEN (Davin):** `railway.toml` /
   `railway.json` stop being read. The dashboard builder still says Railpack on all four services (the files
   override it today). All four have a Dockerfile since 2026-11-29. Before the cutoff, move each service's builder
