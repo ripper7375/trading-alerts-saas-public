@@ -218,3 +218,17 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > **Ad-hoc order TA-P12 + End-modal 45s tweak (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Arabic navbar spacing (`marketing-navbar.tsx:55,85,183` `gap-3`/`gap-6`), fake `3` alerts badge removal (`chat-sidebar.tsx:95,165,295`), and `PREVIEW_REDIRECT_SECONDS = 45` (`lib/ads/preview-clock.ts:23`) are BUILT & REVIEWED_PASS locally, uncommitted. Report: `TA-P12-report.md`.**
 > **Verified:** `TA-P12` `6` suites / `129` tests, then after 45s tweak `17` suites / `537` tests (`__tests__/lib/ads/` + `__tests__/components/ads/`), `eslint` 0, `tsc` 0, `npm run build` 0 (`next-env.d.ts` clean), `check-operating-docs.mjs` PASS (53 files); `localhost:3000` stopped cleanly.
 > **Position at EOD:** All planned local ad-preview & Q3 code work (`TA-P1..P5`, `P7..P12`, `T1..T5`, `L1`, `X1`) is `REVIEWED_PASS` uncommitted; next gates are Gate A #3 (native/counsel review), US LLC + Stripe US (`X2`) + Meta `DavinTrade LLC` portfolio, and staged commit/PR/deploy (`operation-service`, `money-service`, `.app` before `.com`).
+
+<!-- session 2026-12-09 phase1-app-changes-plan -->
+
+> **Phase 1 app changes (2026-12-09), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the Phase 0 plan
+> (pricing, payment and notification changes) is APPROVED by Davin; nothing is built. The affiliate program is to be
+> hidden for Phase 1. Private plan, gitignored: `davintrade-ads-strategy/plans/` (dated 2026-12-09).**
+> **Needs from Davin:** land the uncommitted `TA-*` work first (same files); a LINE Developers channel; accountant and
+> lawyer advice before any real transfer payment.
+> **WP-0 (landing the `TA-*` work):** pull request 563 is open, branch `feat/terminal-ads-preview-tracking-trial-guard`, six commits, full local checks green,
+> CI running; not merged. The company name and address in the footer and `/privacy` were left out on purpose (uncommitted local change) until the company exists.
+> **WP-AF (affiliate neutral at 0%):** branch `feat/affiliate-neutral-at-zero`, stacked on that pull request. The SystemConfig discount and commission are a ceiling on
+> every code (both stacks); public pages stop advertising the program while both are 0 (it still works by link). Davin sets the two rates himself; until then nothing changes.
+> **Changed:** private-folder entries in `.gitignore`; no schema or setting.
+> **Unconfirmed:** the live Stripe subscription count (read blocked by the permission check) and per-key price rows.

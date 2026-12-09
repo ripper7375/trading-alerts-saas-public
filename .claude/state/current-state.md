@@ -65,6 +65,14 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-09 wp-a2-pricing-v2-flag -->
+
+> **WP-A2 (2026-12-09): `PRICING_V2_ENABLED`, default off.** Branch `feat/four-month-checkout`, stacked on `feat/four-month-money-core`. Flag on (set the SAME value on the web app
+> AND money-service): checkout sells `four_month` and `yearly` only (`400 PLAN_NOT_AVAILABLE` otherwise), both `dlocal/create` routes answer `410`, no `renew_now`, no switch to monthly.
+> Flag off = today's behaviour. Admin field and public config carry the four-month price (`/api/config/affiliate` adds `fourMonthPrice`, `publicPlans`).
+> **Not done on purpose:** yearly -> four-month at renewal (schedule) is split out (not needed to sell); the Stripe test-clock run (trial -> charge -> renewal -> receipt -> MRR) needs Davin's test-mode keys.
+> **Verified:** monolith `test:ci` 23,510 passed, `tsc`/`eslint`/`build` clean; money-service 1,350 passed, builds.
+
 <!-- session 2026-12-09 wp-a1-four-month-money-core -->
 
 > **WP-A1 (2026-12-09): four-month card plan in the money core, no public change.** Branch `feat/four-month-money-core`, stacked on
@@ -74,17 +82,3 @@ Full historical details of earlier builds live in
 > **Deviation:** no `Invoice` columns added (nothing reads them yet; a column the webhook writes before Davin applies the schema would break the webhook). They come with WP-P1/B.
 > **Verified:** monolith `test:ci` 23,461 passed, `tsc` 0, `eslint` 0, `build` ok; money-service 1,335 and operation-service 1,023 tests, builds ok.
 > **Next:** WP-A2 (checkout, change-plan, dLocal closure, behind `PRICING_V2_ENABLED`, admin field for the key).
-
-<!-- session 2026-12-09 phase1-app-changes-plan -->
-
-> **Phase 1 app changes (2026-12-09), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the Phase 0 plan
-> (pricing, payment and notification changes) is APPROVED by Davin; nothing is built. The affiliate program is to be
-> hidden for Phase 1. Private plan, gitignored: `davintrade-ads-strategy/plans/` (dated 2026-12-09).**
-> **Needs from Davin:** land the uncommitted `TA-*` work first (same files); a LINE Developers channel; accountant and
-> lawyer advice before any real transfer payment.
-> **WP-0 (landing the `TA-*` work):** pull request 563 is open, branch `feat/terminal-ads-preview-tracking-trial-guard`, six commits, full local checks green,
-> CI running; not merged. The company name and address in the footer and `/privacy` were left out on purpose (uncommitted local change) until the company exists.
-> **WP-AF (affiliate neutral at 0%):** branch `feat/affiliate-neutral-at-zero`, stacked on that pull request. The SystemConfig discount and commission are a ceiling on
-> every code (both stacks); public pages stop advertising the program while both are 0 (it still works by link). Davin sets the two rates himself; until then nothing changes.
-> **Changed:** private-folder entries in `.gitignore`; no schema or setting.
-> **Unconfirmed:** the live Stripe subscription count (read blocked by the permission check) and per-key price rows.
