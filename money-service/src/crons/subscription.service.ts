@@ -15,6 +15,7 @@ import { Injectable } from '@nestjs/common';
 import { logger } from '../common/logger.util';
 import { OutboxService } from '../outbox/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { prepaidRowsWhere } from '../stripe/prepaid';
 
 /**
  * Result of check expiring subscriptions job
@@ -115,8 +116,9 @@ export class SubscriptionCronService {
         where: {
           status: 'ACTIVE',
           renewalReminderSent: false,
-          // Only dLocal subscriptions - they have dLocalPaymentId set
-          dLocalPaymentId: { not: null },
+          // Only prepaid subscriptions - dLocal, or bank transfer/Skrill with no
+          // Stripe subscription (WP-P1)
+          ...prepaidRowsWhere(),
           expiresAt: {
             gte: windowStart,
             lte: windowEnd,
@@ -242,8 +244,9 @@ export class SubscriptionCronService {
       const expiredSubscriptionRows = await this.prisma.subscription.findMany({
         where: {
           status: 'ACTIVE',
-          // Only dLocal subscriptions - they have dLocalPaymentId set
-          dLocalPaymentId: { not: null },
+          // Only prepaid subscriptions - dLocal, or bank transfer/Skrill with no
+          // Stripe subscription (WP-P1)
+          ...prepaidRowsWhere(),
           expiresAt: {
             lt: now,
           },

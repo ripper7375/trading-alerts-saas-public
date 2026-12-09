@@ -1,11 +1,12 @@
 /**
  * Downgrade Expired Subscriptions Cron Service
  *
- * Identifies expired dLocal subscriptions and downgrades users
+ * Identifies expired prepaid subscriptions and downgrades users
  * to FREE tier. This cron runs daily.
  *
  * Key Rules:
- * - Only processes dLocal subscriptions (Stripe manages its own lifecycle)
+ * - Only processes prepaid subscriptions (Stripe manages its own lifecycle;
+ *   a row that holds a Stripe subscription is never downgraded here)
  * - Sets user tier to FREE
  * - Sets subscription status to CANCELED (using enum value)
  * - Creates notification for user
@@ -13,6 +14,7 @@
  * @module lib/cron/downgrade-expired-subscriptions
  */
 
+import { prepaidRowsWhere } from '@/lib/billing/prepaid';
 import { prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/logger';
 
@@ -68,8 +70,9 @@ export async function downgradeExpiredSubscriptions(
     const expiredSubscriptionRows = await prisma.subscription.findMany({
       where: {
         status: 'ACTIVE',
-        // Only dLocal subscriptions - they have dLocalPaymentId set
-        dLocalPaymentId: { not: null },
+        // Only prepaid subscriptions - dLocal, or bank transfer/Skrill with no
+        // Stripe subscription (WP-P1)
+        ...prepaidRowsWhere(),
         expiresAt: {
           lt: now,
         },

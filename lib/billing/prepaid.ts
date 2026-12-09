@@ -1,0 +1,128 @@
+/**
+ * Provider-neutral prepaid plans (WP-P1).
+ *
+ * A prepaid plan buys a period that ends at `Subscription.expiresAt`; nothing
+ * renews it. dLocal was the only one, marked by `dLocalPaymentId`. Bank
+ * transfer and Skrill follow, marked by `Subscription.billingProvider`, with
+ * the provider's own reference in `Subscription.prepaidReference`.
+ *
+ * The rules that decide "is this row a prepaid plan" live here once, so the
+ * reminder cron, the downgrade cron, the billing page and the stacked expiry
+ * cannot drift apart:
+ *
+ * - A row with a `dLocalPaymentId` is DLOCAL, exactly as before WP-P1.
+ * - A row with a bank-transfer or Skrill `billingProvider` is prepaid only
+ *   while it holds no Stripe subscription. A live card subscription renews by
+ *   itself and must never be downgraded by the prepaid cron.
+ * - A card checkout clears every prepaid column (`clearedPrepaidFields`), so
+ *   a customer who moves from a prepaid plan to a card plan is not read as
+ *   prepaid afterwards.
+ *
+ * Imports `./plan-cadence` only, which sits next to this file in both
+ * services: byte copy of money-service/src/stripe/prepaid.ts; a test fails on
+ * any difference.
+ *
+ * @module lib/billing/prepaid
+ */
+
+import { addCalendarMonths } from './plan-cadence';
+
+export type PrepaidProvider = 'DLOCAL' | 'BANK_TRANSFER' | 'SKRILL';
+
+/** Every provider whose plans are prepaid, dLocal first. */
+export const PREPAID_PROVIDERS: readonly PrepaidProvider[] = [
+  'DLOCAL',
+  'BANK_TRANSFER',
+  'SKRILL',
+];
+
+/** The prepaid providers marked by `billingProvider` rather than by dLocalPaymentId. */
+const MARKED_PROVIDERS = ['BANK_TRANSFER', 'SKRILL'] as const;
+
+export function isPrepaidProvider(value: unknown): value is PrepaidProvider {
+  return (
+    typeof value === 'string' &&
+    (PREPAID_PROVIDERS as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * The prepaid provider of a subscription row, or null when it is not a
+ * prepaid plan (a card plan, an empty row).
+ */
+export function prepaidProviderOf(row: {
+  dLocalPaymentId?: string | null;
+  billingProvider?: string | null;
+  stripeSubscriptionId?: string | null;
+}): PrepaidProvider | null {
+  if (row.dLocalPaymentId) return 'DLOCAL';
+  if (row.stripeSubscriptionId) return null;
+  if (
+    (MARKED_PROVIDERS as readonly string[]).includes(row.billingProvider ?? '')
+  ) {
+    return row.billingProvider as PrepaidProvider;
+  }
+  return null;
+}
+
+/**
+ * The `where` fragment both crons add to their own conditions: the rows
+ * `prepaidProviderOf` calls prepaid. A new object on every call.
+ */
+export function prepaidRowsWhere(): {
+  OR: Array<
+    | { dLocalPaymentId: { not: null } }
+    | {
+        billingProvider: { in: string[] };
+        stripeSubscriptionId: null;
+      }
+  >;
+} {
+  return {
+    OR: [
+      { dLocalPaymentId: { not: null } },
+      {
+        billingProvider: { in: [...MARKED_PROVIDERS] },
+        stripeSubscriptionId: null,
+      },
+    ],
+  };
+}
+
+/**
+ * What a card checkout writes onto the subscription row so that no prepaid
+ * marker survives it.
+ */
+export function clearedPrepaidFields(): {
+  billingProvider: null;
+  prepaidReference: null;
+  dLocalPaymentId: null;
+  dLocalPaymentMethod: null;
+  dLocalCountry: null;
+  dLocalCurrency: null;
+} {
+  return {
+    billingProvider: null,
+    prepaidReference: null,
+    dLocalPaymentId: null,
+    dLocalPaymentMethod: null,
+    dLocalCountry: null,
+    dLocalCurrency: null,
+  };
+}
+
+/**
+ * `max(now, current expiry)` plus `months` calendar months (clamped to the end
+ * of the month). The month-based twin of dLocal's day-based `stackedExpiry`:
+ * a customer who pays again before the plan ends keeps the time left. A
+ * missing or unreadable current expiry counts as already over.
+ */
+export function stackedExpiryByMonths(
+  currentExpiresAt: Date | string | null | undefined,
+  months: number,
+  now: number = Date.now()
+): Date {
+  const current = currentExpiresAt ? new Date(currentExpiresAt).getTime() : 0;
+  const start = Math.max(now, Number.isNaN(current) ? 0 : current);
+  return addCalendarMonths(new Date(start), months);
+}

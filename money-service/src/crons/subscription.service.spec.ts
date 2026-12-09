@@ -130,7 +130,13 @@ describe('SubscriptionCronService', () => {
       expect(prismaMock.subscription.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            dLocalPaymentId: { not: null },
+            OR: [
+              { dLocalPaymentId: { not: null } },
+              {
+                billingProvider: { in: ['BANK_TRANSFER', 'SKRILL'] },
+                stripeSubscriptionId: null,
+              },
+            ],
           }),
         })
       );
@@ -520,7 +526,13 @@ describe('SubscriptionCronService', () => {
       expect(prismaMock.subscription.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            dLocalPaymentId: { not: null },
+            OR: [
+              { dLocalPaymentId: { not: null } },
+              {
+                billingProvider: { in: ['BANK_TRANSFER', 'SKRILL'] },
+                stripeSubscriptionId: null,
+              },
+            ],
           }),
         })
       );

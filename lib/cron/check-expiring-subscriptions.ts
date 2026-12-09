@@ -1,17 +1,18 @@
 /**
  * Check Expiring Subscriptions Cron Service
  *
- * Identifies dLocal subscriptions expiring in 3 days and marks
+ * Identifies prepaid subscriptions (dLocal, bank transfer) expiring in 3 days and marks
  * them for renewal reminders. This cron runs daily.
  *
  * Key Rules:
- * - Only checks dLocal subscriptions (Stripe auto-renews)
+ * - Only checks prepaid subscriptions (Stripe auto-renews)
  * - Sends reminder 3 days before expiry
  * - Marks reminder as sent to prevent duplicates
  *
  * @module lib/cron/check-expiring-subscriptions
  */
 
+import { prepaidRowsWhere } from '@/lib/billing/prepaid';
 import { prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/logger';
 
@@ -79,8 +80,9 @@ export async function checkExpiringSubscriptions(
       where: {
         status: 'ACTIVE',
         renewalReminderSent: false,
-        // Only dLocal subscriptions - they have dLocalPaymentId set
-        dLocalPaymentId: { not: null },
+        // Only prepaid subscriptions - dLocal, or bank transfer/Skrill with no
+        // Stripe subscription (WP-P1)
+        ...prepaidRowsWhere(),
         expiresAt: {
           gte: windowStart,
           lte: windowEnd,
