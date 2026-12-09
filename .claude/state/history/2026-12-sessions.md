@@ -250,3 +250,11 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > Flag off = today's behaviour. Admin field and public config carry the four-month price (`/api/config/affiliate` adds `fourMonthPrice`, `publicPlans`).
 > **Not done on purpose:** yearly -> four-month at renewal (schedule) is split out (not needed to sell); the Stripe test-clock run (trial -> charge -> renewal -> receipt -> MRR) needs Davin's test-mode keys.
 > **Verified:** monolith `test:ci` 23,510 passed, `tsc`/`eslint`/`build` clean; money-service 1,350 passed, builds.
+
+<!-- session 2026-12-09 wp-a3-public-surfaces -->
+
+> **WP-A3 (2026-12-09): public pricing surfaces follow the server flag.** Branch `feat/four-month-public-surfaces`, stacked on `feat/four-month-checkout`. One hook answer (`useAffiliateConfig`: `publicPlans`, `fourMonthPrice`, `pricingV2`,
+> flag-aware `annualSavingsPercent` = yearly vs three 4-month periods) feeds `/pricing`, landing, card checkout (4-month/annual, `?billing=four_month`), upgrade nudges, post-preview modal, billing and settings pages;
+> dLocal choice and `/checkout/dlocal` redirect to card checkout while the flag is on. 11 new keys x 20 dictionaries (+ the terms billing sentence, server-side flag). Flag off = unchanged.
+> **For Davin:** the Terms sentence changed (every four months or every year); have counsel read it and decide whether "Last Revised" moves. The change-plan page (yearly -> 4-month at renewal) is untouched on purpose.
+> **Verified:** monolith `test:ci` green after one pinned-key fix, `tsc`/`eslint`/`build` clean.
