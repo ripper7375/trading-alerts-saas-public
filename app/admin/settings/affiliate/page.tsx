@@ -207,6 +207,14 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
               </CardTitle>
             </CardHeader>
             <CardContent>
+              {discountPercent === 0 && commissionPercent === 0 && (
+                <p className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">
+                  {t(
+                    'admin.affiliates.neutral_notice',
+                    'Both rates are 0: the affiliate program is hidden from public pages and changes no price or payout. It still works by direct link. Set a rate above 0 to show it again. A code issued earlier never gives more than the rate set here.'
+                  )}
+                </p>
+              )}
               <form onSubmit={handleSave} className="space-y-6">
                 {/* Discount Percent */}
                 <div className="space-y-1">
@@ -234,7 +242,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     )}
                   </p>
                   {settings?.discountPercent.updatedBy && (
-                    <p className="text-muted-foreground/70 text-xs">
+                    <p className="text-xs text-muted-foreground/70">
                       {t(
                         'admin.affiliates.last_updated_by',
                         'Last updated by {who} on {date}'
@@ -274,7 +282,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     )}
                   </p>
                   {settings?.commissionPercent.updatedBy && (
-                    <p className="text-muted-foreground/70 text-xs">
+                    <p className="text-xs text-muted-foreground/70">
                       {t(
                         'admin.affiliates.last_updated_by',
                         'Last updated by {who} on {date}'

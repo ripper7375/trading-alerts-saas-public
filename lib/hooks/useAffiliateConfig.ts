@@ -81,6 +81,14 @@ export interface UseAffiliateConfigReturn {
   calculateCommissionAmount: (price: number) => number;
   /** Helper function to calculate discount amount */
   calculateDiscountAmount: (price: number) => number;
+  /**
+   * Whether the program may be advertised: the config has been read from
+   * SystemConfig and the discount or the commission is above 0. While both
+   * are 0 the program is neutral and hidden from public pages (it still
+   * works by direct link); while the config is loading, failed or is the
+   * code-default fallback it is hidden too, so nothing flashes on the page.
+   */
+  programVisible: boolean;
   /** Loading state */
   isLoading: boolean;
   /** Error state */
@@ -192,6 +200,12 @@ export function useAffiliateConfig(): UseAffiliateConfigReturn {
       ? Math.max(0, Math.round((1 - annualPrice / (regularPrice * 12)) * 100))
       : 0;
   const minimumPayoutUsd = data?.minimumPayoutUsd ?? DEFAULTS.minimumPayoutUsd;
+  // Only a live answer counts: the loading defaults and the code-default
+  // fallback are 20/20 and must not make the program appear.
+  const programVisible =
+    data !== undefined &&
+    data.source !== 'fallback' &&
+    (data.discountPercent > 0 || data.commissionPercent > 0);
 
   /**
    * Calculate price after applying affiliate discount
@@ -234,6 +248,7 @@ export function useAffiliateConfig(): UseAffiliateConfigReturn {
     calculateDiscountedPrice,
     calculateCommissionAmount,
     calculateDiscountAmount,
+    programVisible,
     isLoading,
     error,
   };

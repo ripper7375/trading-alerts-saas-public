@@ -7,6 +7,7 @@ import {
   PlayCircle,
 } from 'lucide-react';
 
+import { AffiliateProgramGate } from '@/components/affiliate/affiliate-program-gate';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -208,17 +209,19 @@ export default async function AcademyPage({
                 <ArrowRight className="ml-1.5 h-4 w-4" />
               </Link>
             </Button>
-            <Button
-              asChild
-              variant="outline"
-              className="border-slate-300 bg-white px-6 py-5 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <Link href="/affiliate/register">
-                <Sparkles className="mr-2 h-4 w-4 text-amber-600 dark:text-amber-400" />
-                {dict['analytics.join_affiliate_program'] ??
-                  'Join Affiliate Program'}
-              </Link>
-            </Button>
+            <AffiliateProgramGate>
+              <Button
+                asChild
+                variant="outline"
+                className="border-slate-300 bg-white px-6 py-5 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <Link href="/affiliate/register">
+                  <Sparkles className="mr-2 h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  {dict['analytics.join_affiliate_program'] ??
+                    'Join Affiliate Program'}
+                </Link>
+              </Button>
+            </AffiliateProgramGate>
           </div>
         </div>
       </section>

@@ -55,3 +55,72 @@ describe('useAffiliateConfig — minimumPayoutUsd', () => {
     expect(global.fetch).toHaveBeenCalledWith('/api/config/affiliate');
   });
 });
+
+describe('useAffiliateConfig: programVisible (the program is advertised only while it pays or discounts)', () => {
+  const serve = (body: Record<string, unknown>): void => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ source: 'live', codesPerMonth: 15, ...body }),
+    }) as unknown as typeof fetch;
+  };
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('is false while the config is loading: nothing is advertised until the rates are known', () => {
+    global.fetch = jest.fn(
+      () => new Promise(() => undefined)
+    ) as unknown as typeof fetch;
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    expect(result.current.programVisible).toBe(false);
+  });
+
+  it('is false when the endpoint fails', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.error).toBeDefined());
+    expect(result.current.programVisible).toBe(false);
+  });
+
+  it('is false when both rates are 0', async () => {
+    serve({ discountPercent: 0, commissionPercent: 0 });
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.config).toBeDefined());
+    expect(result.current.programVisible).toBe(false);
+  });
+
+  it('is true when the discount is above 0', async () => {
+    serve({ discountPercent: 20, commissionPercent: 0 });
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.programVisible).toBe(true));
+  });
+
+  it('is true when the commission is above 0', async () => {
+    serve({ discountPercent: 0, commissionPercent: 20 });
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.programVisible).toBe(true));
+  });
+
+  it('is false when the answer is the code-default fallback, even though the defaults are 20/20', async () => {
+    serve({ source: 'fallback', discountPercent: 20, commissionPercent: 20 });
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.config).toBeDefined());
+    expect(result.current.programVisible).toBe(false);
+  });
+});

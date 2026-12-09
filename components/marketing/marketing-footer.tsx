@@ -4,9 +4,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { CookieSettingsTrigger } from '@/components/consent/cookie-settings-trigger';
 import { useLocale } from '@/lib/context/locale-context';
+import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
 export function MarketingFooter() {
   const { t } = useLocale();
+  // The program is advertised only while it pays or discounts (it stays usable by link)
+  const { programVisible } = useAffiliateConfig();
 
   return (
     // while the consent banner is a bottom sheet, the page can still scroll past it (TA-T2)
@@ -123,14 +126,16 @@ export function MarketingFooter() {
                   {t('Help & Support')}
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/affiliate"
-                  className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
-                >
-                  {t('Affiliate Program')}
-                </Link>
-              </li>
+              {programVisible && (
+                <li>
+                  <Link
+                    href="/affiliate"
+                    className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
+                  >
+                    {t('Affiliate Program')}
+                  </Link>
+                </li>
+              )}
               <li>
                 <Link
                   href="/about"

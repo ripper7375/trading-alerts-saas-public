@@ -35,8 +35,10 @@ export function LandingPricing() {
     calculateDiscountedPrice,
   } = useAffiliateConfig();
 
+  // A ?ref= link changes the page only while a discount exists
+  const refDiscount = Boolean(affiliateCode) && discountPercent > 0;
   const discountedPrice = calculateDiscountedPrice(regularPrice);
-  const proPriceDisplay = affiliateCode
+  const proPriceDisplay = refDiscount
     ? discountedPrice.toFixed(2)
     : regularPrice.toFixed(2);
 
@@ -63,7 +65,7 @@ export function LandingPricing() {
         </div>
 
         {/* Affiliate discount banner -- only when a ?ref= code is present */}
-        {affiliateCode && (
+        {refDiscount && (
           <div className="mx-auto mb-10 max-w-2xl rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-500/15 via-emerald-500/5 to-slate-100 p-4 text-center dark:from-emerald-500/10 dark:via-[#0d101a] dark:to-[#090b14]">
             <p className="text-sm text-slate-700 dark:text-slate-300">
               <span className="font-bold text-emerald-700 dark:text-emerald-400">
