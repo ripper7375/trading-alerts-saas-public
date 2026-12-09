@@ -38,7 +38,7 @@ export default function SettingsPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
 
   const tier = (session?.user?.tier || 'FREE') as Tier;
-  const { regularPrice } = useAffiliateConfig();
+  const { regularPrice, pricingV2 = false } = useAffiliateConfig();
 
   useEffect(() => {
     let cancelled = false;
@@ -123,7 +123,11 @@ export default function SettingsPage(): React.ReactElement {
               <div className="mt-1 text-muted-foreground">
                 {tier === 'FREE'
                   ? t('settings.free_forever', 'Free Forever')
-                  : `${formatCurrency(regularPrice)}/${t('checkout.month', 'month')}`}
+                  : pricingV2
+                    ? // The price of the plan the subscriber bought is on the
+                      // billing page; no monthly figure is claimed here.
+                      null
+                    : `${formatCurrency(regularPrice)}/${t('checkout.month', 'month')}`}
               </div>
             </div>
 

@@ -191,7 +191,12 @@ export default function BillingSettingsPage(): React.ReactElement {
     ? viewAs.role
     : (session?.user as { role?: string } | undefined)?.role;
   const tierConfig = TIER_CONFIG[userTier] ?? TIER_CONFIG.FREE;
-  const { regularPrice, annualPrice } = useAffiliateConfig();
+  const {
+    regularPrice,
+    annualPrice,
+    fourMonthPrice = 0,
+    pricingV2 = false,
+  } = useAffiliateConfig();
 
   const displayState: SubscriptionDisplayState =
     subscriptionData?.displayState ?? 'FREE';
@@ -437,8 +442,14 @@ export default function BillingSettingsPage(): React.ReactElement {
   // The subscriber's own plan: its period and the price it was bought at
   // (existing subscribers keep theirs), else today's SystemConfig price.
   const isYearlyPlan = subscription?.planType === 'YEARLY';
+  const isFourMonthPlan = subscription?.planType === 'FOUR_MONTH';
   const planPriceUsd =
-    subscription?.amountUsd ?? (isYearlyPlan ? annualPrice : regularPrice);
+    subscription?.amountUsd ??
+    (isYearlyPlan
+      ? annualPrice
+      : isFourMonthPlan
+        ? fourMonthPrice
+        : regularPrice);
   // When a cancellation is scheduled: the date PRO ends (the end of the paid
   // period, or of the trial). The server sends Stripe's own date.
   const periodEndText = subscription?.currentPeriodEnd
@@ -892,7 +903,9 @@ export default function BillingSettingsPage(): React.ReactElement {
               /
               {userTier === 'PRO' && isYearlyPlan
                 ? t('billing.year', 'year')
-                : t('billing.month', 'month')}
+                : userTier === 'PRO' && isFourMonthPlan
+                  ? t('checkout.four_months', '4 months')
+                  : t('billing.month', 'month')}
             </span>
           </div>
           {userTier === 'PRO' && displayCurrency !== 'USD' && (
@@ -1284,10 +1297,15 @@ export default function BillingSettingsPage(): React.ReactElement {
                   {t('billing.unlock_more_with_pro', 'Unlock More with PRO')}
                 </h3>
                 <p className="mb-4 opacity-90">
-                  {t(
-                    'billing.upgrade_prompt',
-                    'Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price}/month.'
-                  ).replace('{price}', formatCurrency(regularPrice))}
+                  {pricingV2
+                    ? t(
+                        'billing.upgrade_prompt_four',
+                        'Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price} every 4 months.'
+                      ).replace('{price}', formatCurrency(fourMonthPrice))
+                    : t(
+                        'billing.upgrade_prompt',
+                        'Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price}/month.'
+                      ).replace('{price}', formatCurrency(regularPrice))}
                 </p>
                 <Link href="/pricing">
                   <Button className="bg-white font-semibold text-zinc-900 hover:bg-white/90">

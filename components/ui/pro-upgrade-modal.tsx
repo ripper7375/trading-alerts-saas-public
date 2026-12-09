@@ -39,7 +39,11 @@ export function ProUpgradeModal({
 }: ProUpgradeModalProps): React.JSX.Element {
   const { t, formatCurrency } = useLocale();
   // The admin's SystemConfig PRO price, as charged at checkout.
-  const { regularPrice } = useAffiliateConfig();
+  const {
+    regularPrice,
+    fourMonthPrice = 0,
+    pricingV2 = false,
+  } = useAffiliateConfig();
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -99,9 +103,11 @@ export function ProUpgradeModal({
               {t('7-Day Free Trial')}
             </span>
             <span className="text-lg font-extrabold text-amber-700 dark:text-amber-400">
-              {formatCurrency(regularPrice)}{' '}
+              {formatCurrency(pricingV2 ? fourMonthPrice : regularPrice)}{' '}
               <span className="text-xs font-normal text-muted-foreground">
-                / {t('month')}
+                {pricingV2
+                  ? t('pricing.per_four_months', '/ 4 months')
+                  : `/ ${t('month')}`}
               </span>
             </span>
           </div>

@@ -190,7 +190,11 @@ export function PostPreviewComparisonDialog({
 }): React.JSX.Element {
   const { t, formatCurrency } = useLocale();
   // the admin's SystemConfig PRO price, as charged at checkout
-  const { regularPrice } = useAffiliateConfig();
+  const {
+    regularPrice,
+    fourMonthPrice = 0,
+    pricingV2 = false,
+  } = useAffiliateConfig();
 
   const freeLines: PlanLine[] = [
     { text: t('terminalAds.freeModal.free_charts'), included: true },
@@ -237,9 +241,18 @@ export function PostPreviewComparisonDialog({
           <PlanCard
             name={t('terminalAds.freeModal.pro_name')}
             tag={t('terminalAds.freeModal.pro_tag')}
-            price={fillTemplate(t('terminalAds.freeModal.pro_price'), {
-              price: formatCurrency(regularPrice),
-            })}
+            price={fillTemplate(
+              t(
+                pricingV2
+                  ? 'terminalAds.freeModal.pro_price_four'
+                  : 'terminalAds.freeModal.pro_price'
+              ),
+              {
+                price: formatCurrency(
+                  pricingV2 ? fourMonthPrice : regularPrice
+                ),
+              }
+            )}
             lines={proLines}
             highlighted
           />

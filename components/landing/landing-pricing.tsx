@@ -33,14 +33,18 @@ export function LandingPricing() {
     annualPrice,
     annualSavingsPercent,
     calculateDiscountedPrice,
+    fourMonthPrice = 0,
+    pricingV2 = false,
   } = useAffiliateConfig();
+  // The plan on sale: four months while the server flag is on (WP-A3).
+  const basePrice = pricingV2 ? fourMonthPrice : regularPrice;
 
   // A ?ref= link changes the page only while a discount exists
   const refDiscount = Boolean(affiliateCode) && discountPercent > 0;
-  const discountedPrice = calculateDiscountedPrice(regularPrice);
+  const discountedPrice = calculateDiscountedPrice(basePrice);
   const proPriceDisplay = refDiscount
     ? discountedPrice.toFixed(2)
-    : regularPrice.toFixed(2);
+    : basePrice.toFixed(2);
 
   return (
     <section
@@ -159,14 +163,16 @@ export function LandingPricing() {
               <div className="mb-6 flex items-baseline space-x-2">
                 {affiliateCode && (
                   <span className="font-mono text-lg text-slate-400 line-through dark:text-slate-600">
-                    {formatCurrency(regularPrice)}
+                    {formatCurrency(basePrice)}
                   </span>
                 )}
                 <span className="font-mono text-4xl font-extrabold text-slate-900 dark:text-white">
                   {formatCurrency(Number(proPriceDisplay))}
                 </span>
                 <span className="text-sm text-slate-500 dark:text-slate-400">
-                  {t('/ month')}
+                  {pricingV2
+                    ? t('pricing.per_four_months', '/ 4 months')
+                    : t('/ month')}
                 </span>
               </div>
               <p className="-mt-4 mb-6 text-xs text-slate-600 dark:text-slate-400">
