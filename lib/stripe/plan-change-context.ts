@@ -54,7 +54,7 @@ export interface PlanChangeContext {
   /** The one PRO item on it. */
   itemId: string;
   /** The billing period the subscription runs on now, from the live interval. */
-  livePlanType: 'MONTHLY' | 'YEARLY' | null;
+  livePlanType: 'MONTHLY' | 'FOUR_MONTH' | 'YEARLY' | null;
   /** The switch to monthly that is really waiting, else null. */
   pending: ReturnType<typeof effectivePendingPlan>;
   /** The schedule attached to the live subscription, if any. */
@@ -146,7 +146,7 @@ export async function loadPlanChangeContext(
     );
   }
 
-  const livePlanType = planTypeForInterval(item.interval);
+  const livePlanType = planTypeForInterval(item.interval, item.intervalCount);
   const liveScheduleId = scheduleIdOf(live.schedule);
   const pending = effectivePendingPlan(row, {
     hasSchedule: liveScheduleId !== null,

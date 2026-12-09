@@ -28,6 +28,8 @@ export interface DynamicAffiliateConfig {
   threeDayPriceUsd: number;
   /** Annual PRO price in USD, billed once a year */
   annualPriceUsd: number;
+  /** Four-month PRO price in USD, billed once every four months */
+  fourMonthPriceUsd: number;
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -111,17 +113,17 @@ export const AFFILIATE_CONFIG = {
 } as const;
 
 /** Billing interval of a subscription invoice. */
-export type CommissionBillingInterval = 'month' | 'year';
+export type CommissionBillingInterval = 'month' | 'four_month' | 'year';
 
 /**
  * Number of commission-bearing invoices that make up
  * MAX_RECURRING_COMMISSION_MONTHS for a billing interval: 24 for monthly,
- * 2 for annual.
+ * 6 for four-monthly, 2 for annual.
  */
 export function getMaxCommissionCycles(
   interval: CommissionBillingInterval
 ): number {
-  const monthsPerCycle = interval === 'year' ? 12 : 1;
+  const monthsPerCycle = commissionMonthsForInterval(interval);
   return Math.ceil(
     AFFILIATE_CONFIG.MAX_RECURRING_COMMISSION_MONTHS / monthsPerCycle
   );
@@ -129,14 +131,15 @@ export function getMaxCommissionCycles(
 
 /**
  * Months of subscription lifetime one paid invoice covers (decision E4): a
- * monthly invoice 1, a yearly invoice 12. The prorated invoice of a monthly to
- * yearly upgrade is a yearly invoice (it starts the yearly period), so it
- * covers 12.
+ * monthly invoice 1, a four-month invoice 4, a yearly invoice 12. The prorated
+ * invoice of a monthly to yearly upgrade is a yearly invoice (it starts the
+ * yearly period), so it covers 12.
  */
 export function commissionMonthsForInterval(
   interval: CommissionBillingInterval
 ): number {
-  return interval === 'year' ? 12 : 1;
+  if (interval === 'year') return 12;
+  return interval === 'four_month' ? 4 : 1;
 }
 
 /**

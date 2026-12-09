@@ -7,12 +7,14 @@
  * @module __tests__/lib/stripe/subscription-actions-plan-change.test
  */
 
+import { planTypeForRecurring } from '@/lib/billing/plan-cadence';
 import {
   PRORATION_MAX_AGE_SECONDS,
   PRORATION_MAX_FUTURE_SECONDS,
   allowedActionsOf,
   displayStateOf,
   effectivePendingPlan,
+  liveIntervalCountOf,
   liveIntervalOf,
   parseChangePlanBody,
   planTypeForInterval,
@@ -44,6 +46,26 @@ describe('allowedActionsOf: billing-period actions (plan §6)', () => {
     expect(
       allowedActionsOf(facts({ status: 'TRIALING', planType: 'MONTHLY' }))
     ).toEqual(['update_card', 'upgrade_to_yearly', 'cancel']);
+  });
+
+  it('ACTIVE four-month: update card, upgrade to yearly now, cancel (WP-A1)', () => {
+    expect(allowedActionsOf(facts({ planType: 'FOUR_MONTH' }))).toEqual([
+      'update_card',
+      'upgrade_to_yearly',
+      'cancel',
+    ]);
+  });
+
+  it('TRIALING four-month: the upgrade is offered, as for monthly', () => {
+    expect(
+      allowedActionsOf(facts({ status: 'TRIALING', planType: 'FOUR_MONTH' }))
+    ).toEqual(['update_card', 'upgrade_to_yearly', 'cancel']);
+  });
+
+  it('a four-month plan never offers a switch to monthly', () => {
+    expect(allowedActionsOf(facts({ planType: 'FOUR_MONTH' }))).not.toContain(
+      'switch_to_monthly'
+    );
   });
 
   it('ACTIVE yearly: update card, switch to monthly at renewal, cancel', () => {
@@ -225,6 +247,50 @@ describe('liveIntervalOf', () => {
   it('is null for an item with no recurring price', () => {
     expect(liveIntervalOf({ items: { data: [item(null)] } })).toBeNull();
     expect(liveIntervalOf({ items: { data: [{ price: null }] } })).toBeNull();
+  });
+});
+
+describe('liveIntervalCountOf', () => {
+  const item = (interval_count?: number | null) => ({
+    price: { recurring: { interval_count } },
+  });
+
+  it('reads the interval_count of the one PRO item, 1 when Stripe omits it', () => {
+    expect(liveIntervalCountOf({ items: { data: [item(4)] } })).toBe(4);
+    expect(liveIntervalCountOf({ items: { data: [item(1)] } })).toBe(1);
+    expect(liveIntervalCountOf({ items: { data: [item(undefined)] } })).toBe(1);
+  });
+
+  it('is null for an unknown subscription, no items, or more than one item', () => {
+    expect(liveIntervalCountOf(null)).toBeNull();
+    expect(liveIntervalCountOf({})).toBeNull();
+    expect(
+      liveIntervalCountOf({ items: { data: [item(1), item(4)] } })
+    ).toBeNull();
+  });
+});
+
+describe('planTypeForInterval with an interval count', () => {
+  it.each([
+    ['month', 1, 'MONTHLY'],
+    ['month', 4, 'FOUR_MONTH'],
+    ['year', 1, 'YEARLY'],
+    ['month', 2, null],
+    ['month', 3, null],
+    ['year', 4, null],
+    ['week', 4, null],
+  ] as const)('%s x %i -> %p', (interval, count, expected) => {
+    expect(planTypeForInterval(interval, count)).toBe(expected);
+  });
+
+  it('answers like the cadence table for every interval and count', () => {
+    for (const interval of ['month', 'year', 'week', 'day', null, undefined]) {
+      for (const count of [undefined, null, 1, 2, 3, 4, 6, 12]) {
+        expect(planTypeForInterval(interval, count)).toBe(
+          planTypeForRecurring(interval, count)
+        );
+      }
+    }
   });
 });
 

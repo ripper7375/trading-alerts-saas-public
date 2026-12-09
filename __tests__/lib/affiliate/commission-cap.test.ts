@@ -170,3 +170,39 @@ describe('commissionWindow (E4: months of lifetime, cap 24)', () => {
     expect(AFFILIATE_CONFIG.MAX_RECURRING_COMMISSION_MONTHS).toBe(24);
   });
 });
+
+describe('four-month invoices (WP-A1)', () => {
+  it('a four-month invoice covers 4 months, so the cap is 6 invoices', () => {
+    expect(commissionMonthsForInterval('four_month')).toBe(4);
+    expect(getMaxCommissionCycles('four_month')).toBe(6);
+    expect(getMaxCommissionCycles('four_month') * 4).toBe(
+      AFFILIATE_CONFIG.MAX_RECURRING_COMMISSION_MONTHS
+    );
+  });
+
+  it('is payable until 24 months are paid on, and the 6th invoice ends the attribution', () => {
+    expect(commissionWindow(0, 'four_month')).toEqual({
+      payable: true,
+      months: 4,
+      capReached: false,
+    });
+    expect(commissionWindow(20, 'four_month')).toEqual({
+      payable: true,
+      months: 4,
+      capReached: true,
+    });
+    expect(commissionWindow(24, 'four_month')).toMatchObject({
+      payable: false,
+    });
+  });
+
+  it('counts a mix of earlier invoices by the months each covered', () => {
+    expect(
+      commissionMonthsBefore(
+        ['in_year', 'in_four', 'in_four2'],
+        { in_year: 12, in_four: 4, in_four2: 4 },
+        1
+      )
+    ).toBe(20);
+  });
+});

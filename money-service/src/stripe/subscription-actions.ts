@@ -283,9 +283,10 @@ export function allowedActionsOf(
   }
 
   const actions: SubscriptionAction[] = ['update_card'];
-  if (facts.planType === 'MONTHLY') {
+  if (facts.planType === 'MONTHLY' || facts.planType === 'FOUR_MONTH') {
     // Also during the free trial (decision E3): the price changes now, the
-    // first charge at the trial end is the yearly price.
+    // first charge at the trial end is the yearly price. A four-month plan moves
+    // up to yearly the same way a monthly one does (WP-A1).
     actions.push('upgrade_to_yearly');
   } else if (facts.planType === 'YEARLY' && state === 'ACTIVE') {
     actions.push('switch_to_monthly');
@@ -298,12 +299,21 @@ export function allowedActionsOf(
 // BILLING PERIOD (Manage Subscription S3, workflows W5a and W5b)
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-/** `Subscription.planType` for a Stripe recurring interval, null if neither. */
+/**
+ * `Subscription.planType` for a Stripe recurring price, null if it is not a PRO
+ * cadence: month x 1 is MONTHLY, month x 4 is FOUR_MONTH, year x 1 is YEARLY.
+ * `intervalCount` defaults to 1 so a caller that only has the interval keeps the
+ * old answer. The same table as plan-cadence.ts (a test keeps them in step);
+ * written out here because this file is a byte copy with no imports.
+ */
 export function planTypeForInterval(
-  interval: string | null | undefined
-): 'MONTHLY' | 'YEARLY' | null {
-  if (interval === 'month') return 'MONTHLY';
-  if (interval === 'year') return 'YEARLY';
+  interval: string | null | undefined,
+  intervalCount: number | null | undefined = 1
+): 'MONTHLY' | 'FOUR_MONTH' | 'YEARLY' | null {
+  const count = intervalCount ?? 1;
+  if (interval === 'month' && count === 1) return 'MONTHLY';
+  if (interval === 'month' && count === 4) return 'FOUR_MONTH';
+  if (interval === 'year' && count === 1) return 'YEARLY';
   return null;
 }
 
@@ -327,6 +337,31 @@ export function liveIntervalOf(
   const items = subscription?.items?.data ?? [];
   return items.length === 1
     ? (items[0]?.price?.recurring?.interval ?? null)
+    : null;
+}
+
+/**
+ * The `interval_count` of a Stripe subscription's one PRO item (1 for a monthly
+ * or yearly price, 4 for the four-month price), null when the subscription is
+ * unknown or does not have exactly one item. Read it with `liveIntervalOf`.
+ */
+export function liveIntervalCountOf(
+  subscription:
+    | {
+        items?: {
+          data?: ReadonlyArray<{
+            price?: {
+              recurring?: { interval_count?: number | null } | null;
+            } | null;
+          }>;
+        };
+      }
+    | null
+    | undefined
+): number | null {
+  const items = subscription?.items?.data ?? [];
+  return items.length === 1
+    ? (items[0]?.price?.recurring?.interval_count ?? 1)
     : null;
 }
 

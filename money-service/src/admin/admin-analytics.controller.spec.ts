@@ -46,6 +46,7 @@ describe('AdminAnalyticsController', () => {
             getThreeDayPriceUsd: jest.fn().mockResolvedValue(2.49),
             getCodesPerMonth: jest.fn().mockResolvedValue(12),
             getAnnualPriceUsd: jest.fn().mockResolvedValue(350),
+            getFourMonthPriceUsd: jest.fn().mockResolvedValue(95),
           },
         },
       ],
@@ -92,12 +93,19 @@ describe('AdminAnalyticsController', () => {
   });
 
   it('weights annual subscribers at the annual price / 12', async () => {
-    prismaMock.subscription.findMany.mockResolvedValue([
-      { userId: 'y1' },
-      { userId: 'y2' },
-      { userId: 'y3' },
-      { userId: 'y4' },
-    ] as never);
+    prismaMock.subscription.findMany.mockImplementation(((args: {
+      where: { planType: string };
+    }) =>
+      Promise.resolve(
+        args.where.planType === 'YEARLY'
+          ? [
+              { userId: 'y1' },
+              { userId: 'y2' },
+              { userId: 'y3' },
+              { userId: 'y4' },
+            ]
+          : []
+      )) as never);
     prismaMock.user.count
       .mockResolvedValueOnce(100) // totalUsers
       .mockResolvedValueOnce(80) // freeUsers
@@ -118,5 +126,31 @@ describe('AdminAnalyticsController', () => {
     expect(result.revenue.mrr).toBe(676.67);
     expect(result.revenue.arr).toBe(8120); // unrounded MRR x 12
     expect(result.growth.newUsersThisMonth).toBe(5);
+  });
+
+  it('weights four-month subscribers at the four-month price / 4 (WP-A1)', async () => {
+    prismaMock.subscription.findMany.mockImplementation(((args: {
+      where: { planType: string };
+    }) =>
+      Promise.resolve(
+        args.where.planType === 'FOUR_MONTH'
+          ? [{ userId: 'f1' }, { userId: 'f2' }]
+          : []
+      )) as never);
+    prismaMock.user.count
+      .mockResolvedValueOnce(100) // totalUsers
+      .mockResolvedValueOnce(80) // freeUsers
+      .mockResolvedValueOnce(20) // proUsers
+      .mockResolvedValueOnce(2) // PRO users on the four-month plan
+      .mockResolvedValueOnce(5); // newUsersThisMonth
+
+    const result = await controller.getAnalytics(requestWithRole('ADMIN'));
+
+    expect(prismaMock.subscription.findMany).toHaveBeenCalledWith({
+      where: { planType: 'FOUR_MONTH' },
+      select: { userId: true },
+    });
+    // 18 monthly x $35 + 2 four-month x $95 / 4 = 630 + 47.5
+    expect(result.revenue.mrr).toBe(677.5);
   });
 });
