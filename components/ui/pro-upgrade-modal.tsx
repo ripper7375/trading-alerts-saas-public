@@ -43,7 +43,7 @@ export function ProUpgradeModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-card/95 border-amber-500/30 backdrop-blur-xl sm:max-w-[480px]">
+      <DialogContent className="border-amber-500/30 bg-card/95 backdrop-blur-xl sm:max-w-[480px]">
         <DialogHeader className="space-y-3">
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500 ring-1 ring-amber-500/20">
@@ -63,12 +63,12 @@ export function ProUpgradeModal({
           </div>
           <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
             {t(
-              'Upgrade your account to unlock multi-timeframe channel overlays, 100 active price alerts, and priority updates for XAUUSD.'
+              'Upgrade your account to unlock the multi-timeframe channel overlay and up to 100 active price alerts for XAUUSD.'
             )}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="border-border/50 bg-muted/30 my-2 space-y-2.5 rounded-xl border p-3.5 text-xs">
+        <div className="my-2 space-y-2.5 rounded-xl border border-border/50 bg-muted/30 p-3.5 text-xs">
           <div className="flex items-center gap-2 font-medium text-foreground">
             <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>
@@ -84,7 +84,12 @@ export function ProUpgradeModal({
           </div>
           <div className="flex items-center gap-2 font-medium text-foreground">
             <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>{t('Priority real-time market data updates.')}</span>
+            <span>
+              {t(
+                'terminalAds.freeModal.pro_watermark',
+                'Everything in Free — without any chart watermark'
+              )}
+            </span>
           </div>
         </div>
 

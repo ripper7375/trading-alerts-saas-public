@@ -131,6 +131,18 @@
     "intake.refusal.understanding_failed": "질문을 읽지 못했습니다. 다시 시도해 주세요.",
     "intake.refusal.out_of_scope": "이 분석가는 M5와 M15 차트의 골드(XAUUSD)만 다룹니다. 그에 대해 질문해 주세요."
   },
+  "ms-MY": {
+    "intake.refusal.not_signed_in": "Sila log masuk untuk bertanya kepada penganalisis AI.",
+    "intake.refusal.tier_required": "Penganalisis AI ialah sebahagian daripada pelan Pro.",
+    "intake.refusal.thread_invalid": "Perbualan ini tidak tersedia. Mulakan yang baharu tentang emas (XAUUSD).",
+    "intake.refusal.profile_not_set": "Sahkan profil dagangan anda dahulu.",
+    "intake.refusal.quota_insufficient": "Peruntukan penganalisis AI anda telah habis digunakan buat masa ini. Sila cuba lagi kemudian.",
+    "intake.refusal.feature_unavailable": "Penganalisis AI belum tersedia.",
+    "intake.refusal.question_empty": "Taip soalan tentang emas (XAUUSD) dahulu.",
+    "intake.refusal.question_too_long": "Soalan anda terlalu panjang. Sila hadkannya kepada {limit} aksara atau kurang.",
+    "intake.refusal.understanding_failed": "Soalan itu tidak dapat dibaca sebentar tadi. Sila cuba lagi.",
+    "intake.refusal.out_of_scope": "Penganalisis ini hanya meliputi emas (XAUUSD) pada carta M5 dan M15. Tanya tentang perkara tersebut."
+  },
   "pt-BR": {
     "intake.refusal.not_signed_in": "Entre na sua conta para perguntar ao analista de IA.",
     "intake.refusal.tier_required": "O analista de IA faz parte do plano Pro.",

@@ -64,7 +64,6 @@ describe.each(TEXT_PAGES)('%s writes its text on the server', (file) => {
 const CLIENT_LEAVES = [
   'components/affiliate/affiliate-landing-leaves.tsx',
   'components/affiliate/commission-percent-text.tsx',
-  'components/marketing/blog-browser.tsx',
   'components/marketing/docs-browser.tsx',
   'components/marketing/econ-news-filters.tsx',
   'components/marketing/help-search-box.tsx',
@@ -82,10 +81,7 @@ describe.each(CLIENT_LEAVES)('%s', (file) => {
  * directive, because a value exported from a 'use client' module reaches a
  * Server Component as a reference, not as the value.
  */
-const PLAIN_MODULES = [
-  'components/marketing/blog-categories.ts',
-  'components/marketing/econ-news-presets.ts',
-];
+const PLAIN_MODULES = ['components/marketing/econ-news-presets.ts'];
 
 describe.each(PLAIN_MODULES)('%s', (file) => {
   it("is not a 'use client' module", () => {

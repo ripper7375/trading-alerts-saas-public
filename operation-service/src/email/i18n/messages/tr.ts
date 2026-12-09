@@ -179,13 +179,10 @@ export const tr: EmailMessages = {
     '**Çoklu Zaman Dilimi Görselleştirmesi** - M5 yapısını M15 grafiklerinin üzerine bindirin',
   'subscription.pro4':
     '**Özel XAUUSD Analizleri** - Tam M5/M15 gösterge verileri (79 sütunun tamamı)',
-  'subscription.pro5': '**Saatte 300 API İsteği**',
-  'subscription.pro6': '**Öncelikli Destek ve Veri Dışa Aktarma**',
   'subscription.freeHeading': 'Ücretsiz Planınız Şunları İçerir:',
   'subscription.free1': '**XAUUSD (Altın)** - M5 ve M15 grafikleri',
   'subscription.free2':
     '**Tam Gösterge Verileri** - Pro ile aynı piyasa verileri',
-  'subscription.free3': '**Saatte 60 API İsteği**',
   'subscription.upgradeLead':
     'Uyarılar, çizgi uyarıları ve çoklu zaman dilimi görünümü için {link}!',
   'subscription.upgradeLink': "Pro'ya geçin",

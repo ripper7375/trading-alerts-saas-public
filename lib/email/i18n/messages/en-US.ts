@@ -1,5 +1,5 @@
 /**
- * The English source of every e-mail text. All 19 locales are typed against
+ * The English source of every e-mail text. All 20 locales are typed against
  * this object (`EmailMessages`), so a key missing from any of them fails
  * `tsc`. Text only: no HTML. Markup is limited to `**bold**` and `{placeholder}`;
  * the renderer escapes both the placeholders and the text itself.
@@ -187,12 +187,9 @@ export const enUS = {
     '**Multi-Timeframe Visualization** - Overlay M5 structure on M15 charts',
   'subscription.pro4':
     '**Exclusive XAUUSD Insights** - Full M5/M15 indicator data (all 79 columns)',
-  'subscription.pro5': '**300 API Requests/Hour**',
-  'subscription.pro6': '**Priority Support & Data Export**',
   'subscription.freeHeading': 'Your Free Plan Includes:',
   'subscription.free1': '**XAUUSD (Gold)** - M5 and M15 charts',
   'subscription.free2': '**Full Indicator Data** - Same market data as Pro',
-  'subscription.free3': '**60 API Requests/Hour**',
   'subscription.upgradeLead':
     '{link} for alerts, line alerts, and multi-timeframe view!',
   'subscription.upgradeLink': 'Upgrade to Pro',

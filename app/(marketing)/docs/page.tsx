@@ -40,19 +40,11 @@ export default async function DocsPage() {
     },
     {
       icon: Brain,
-      title: t('2. Conversational AI Copilot'),
-      summary: t(
-        'How to interact with Davin AI for market structure queries, harmonic levels, and risk calculations.'
-      ),
+      title: t('2. AI Analyst'),
+      summary: t('The live AI Analyst is not available yet.'),
       content: [
         t(
-          'Click the AI Mascot chat trigger at the bottom right of any workspace or terminal.'
-        ),
-        t(
-          'Ask prompts such as "Summarize current XAUUSD M15 fractal structure" or "What is today\'s key liquidity pool?".'
-        ),
-        t(
-          'Davin AI references live order flow, MT5 tick feeds, and historical volatility matrices.'
+          'The chat button in the corner opens the Support Centre, not a market analyst.'
         ),
       ],
     },
@@ -60,7 +52,7 @@ export default async function DocsPage() {
       icon: LineChart,
       title: t('3. Fractal Analysis & Multi-Timeframe Signals'),
       summary: t(
-        'Understanding M5/M15 fractal markers, liquidity sweeps, and trend alignment metrics.'
+        'Understanding M5/M15 fractal markers and multi-timeframe channels.'
       ),
       content: [
         t(
@@ -77,29 +69,21 @@ export default async function DocsPage() {
     {
       icon: Bell,
       title: t('4. Real-Time Alert Engine'),
-      summary: t(
-        'Creating custom price triggers, fractal breach alerts, and webhook notifications.'
-      ),
+      summary: t('Creating price alerts for XAUUSD.'),
       content: [
-        t('Navigate to /alerts/new to build conditional trigger logic.'),
+        t('Go to /alerts/new and set a price level (PRO).'),
         t(
-          'Select delivery methods: In-app real-time popups, sound pings, Telegram bot, or custom webhook JSON payloads.'
+          'Our server checks your alerts and marks triggered ones on your Alerts page.'
         ),
-        t(
-          'Monitor alert execution velocity and historical triggers in /alerts.'
-        ),
+        t('See your active and triggered alerts in /alerts.'),
       ],
     },
     {
       icon: CreditCard,
-      title: t('5. Subscriptions, Invoicing & dLocal/Stripe Billing'),
-      summary: t(
-        'Managing PRO access, localized payment gateways, and recurring invoices.'
-      ),
+      title: t('5. Subscriptions, Invoicing & Billing'),
+      summary: t('Managing PRO access and recurring invoices.'),
       content: [
-        t(
-          'Upgrade seamlessly through /checkout supporting Credit Cards, PromptPay, Pix, and regional bank transfers via dLocal & Stripe.'
-        ),
+        t('Upgrade through /checkout. Payments are processed by Stripe.'),
         t(
           'Download official PDF invoices and change payment methods under /settings/billing.'
         ),
@@ -182,13 +166,13 @@ export default async function DocsPage() {
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-400">
                 {t(
-                  'Complete reference for trading workspaces, algorithmic signals, conversational AI, billing, and API endpoints.'
+                  'Guides for the workspaces, charts, alerts, billing and the affiliate program.'
                 )}
               </p>
 
               {/* Search Input */}
               <DocsSearchInput
-                placeholder={t('Search topics, signals, webhooks...')}
+                placeholder={t('Search topics, charts, alerts...')}
               />
             </div>
 

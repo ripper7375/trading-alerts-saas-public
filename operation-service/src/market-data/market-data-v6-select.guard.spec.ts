@@ -261,7 +261,10 @@ describe('behaviour: against a database that lacks a column the code knows about
   );
 
   it('the alert checker still takes the XAUUSD price from market_data_v6, not Flask', async () => {
-    const service = new AlertCheckerService(prisma) as unknown as {
+    const service = new AlertCheckerService(
+      prisma,
+      {} as ConstructorParameters<typeof AlertCheckerService>[1]
+    ) as unknown as {
       fetchXauusdPriceFromGatewayPipeline: (
         tf: string
       ) => Promise<number | null>;

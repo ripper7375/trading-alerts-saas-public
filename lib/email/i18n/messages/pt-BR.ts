@@ -183,13 +183,10 @@ export const ptBR: EmailMessages = {
     '**Visualização multi-timeframe** - Sobreponha a estrutura de M5 aos gráficos de M15',
   'subscription.pro4':
     '**Informações exclusivas de XAUUSD** - Dados completos dos indicadores M5/M15 (todas as 79 colunas)',
-  'subscription.pro5': '**300 requisições de API por hora**',
-  'subscription.pro6': '**Suporte prioritário e exportação de dados**',
   'subscription.freeHeading': 'Seu plano gratuito inclui:',
   'subscription.free1': '**XAUUSD (ouro)** - gráficos M5 e M15',
   'subscription.free2':
     '**Dados completos dos indicadores** - Os mesmos dados de mercado do Pro',
-  'subscription.free3': '**60 requisições de API por hora**',
   'subscription.upgradeLead':
     '{link} para ter alertas, alertas de linhas e visão multi-timeframe!',
   'subscription.upgradeLink': 'Faça upgrade para o Pro',

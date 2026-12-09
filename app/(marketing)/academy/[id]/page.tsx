@@ -143,7 +143,7 @@ export default async function TutorialDetailPage({
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
                   {dict['academy.sidebar_cta_subtitle'] ??
-                    'Get full AI pattern recognition and real-time alerts with DavinTrade PRO.'}
+                    'Get price alerts and the multi-timeframe overlay with DavinTrade PRO.'}
                 </p>
                 <Button
                   asChild

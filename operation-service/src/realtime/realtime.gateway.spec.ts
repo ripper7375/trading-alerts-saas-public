@@ -414,6 +414,33 @@ describe('RealtimeGateway', () => {
       expect(emit).toHaveBeenCalledWith('alert_fired', msg.marker);
     });
 
+    it('emits only the notification for a message with no chart marker', () => {
+      const emit = jest.fn();
+      fakeServer.to.mockReturnValue({
+        emit,
+      } as unknown as ReturnType<Server['to']>);
+      const onMessageHandler = fakeRedis.on.mock.calls.find(
+        (call) => call[0] === 'message'
+      )?.[1] as (channel: string, raw: string) => void;
+      const msg: AlertFiredMessage = {
+        userId: 'user-7',
+        notification: {
+          id: 'notification-1',
+          type: 'ALERT',
+          title: 'XAUUSD M5 alert',
+          body: 'Price 2051.2 is above your target of 2050',
+          priority: 'HIGH',
+          link: '/alerts',
+          createdAt: '2026-12-08T10:00:00.000Z',
+        },
+      };
+
+      onMessageHandler('alerts:fired', JSON.stringify(msg));
+
+      expect(fakeServer.to).toHaveBeenCalledWith('user:user-7');
+      expect(emit.mock.calls).toEqual([['notification', msg.notification]]);
+    });
+
     it('is invoked by the alerts:fired subscriber on a well-formed message', () => {
       const deliverSpy = jest.spyOn(gateway, 'deliver');
       const onMessageHandler = fakeRedis.on.mock.calls.find(

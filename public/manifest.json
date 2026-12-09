@@ -1,7 +1,7 @@
 {
   "name": "DavinTrade AI",
   "short_name": "DavinTrade",
-  "description": "AI-powered trading analysis platform for Gold, Forex, Crypto, and Indices with advanced fractal analysis",
+  "description": "XAUUSD charts on M5 and M15, with price alerts for PRO members. DavinTrade places no orders.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",

@@ -174,13 +174,10 @@ export const th: EmailMessages = {
     '**การแสดงผลหลายไทม์เฟรม** - ซ้อนโครงสร้าง M5 บนกราฟ M15',
   'subscription.pro4':
     '**ข้อมูลเชิงลึก XAUUSD เฉพาะสมาชิก** - ข้อมูลอินดิเคเตอร์ M5/M15 ครบถ้วน (ทั้ง 79 คอลัมน์)',
-  'subscription.pro5': '**คำขอ API 300 ครั้งต่อชั่วโมง**',
-  'subscription.pro6': '**การสนับสนุนแบบเร่งด่วนและการส่งออกข้อมูล**',
   'subscription.freeHeading': 'แพ็กเกจฟรีของคุณประกอบด้วย:',
   'subscription.free1': '**XAUUSD (ทองคำ)** - กราฟ M5 และ M15',
   'subscription.free2':
     '**ข้อมูลอินดิเคเตอร์ครบถ้วน** - ข้อมูลตลาดเดียวกับ Pro',
-  'subscription.free3': '**คำขอ API 60 ครั้งต่อชั่วโมง**',
   'subscription.upgradeLead':
     '{link} เพื่อรับการแจ้งเตือน การแจ้งเตือนเส้น และมุมมองหลายไทม์เฟรม!',
   'subscription.upgradeLink': 'อัปเกรดเป็น Pro',

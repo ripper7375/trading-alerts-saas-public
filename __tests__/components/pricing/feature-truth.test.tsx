@@ -1,15 +1,21 @@
 /**
  * Feature truth (M1.0, decision Q3): the web pages claim only what the product
  * does today. No Data Export, no Priority Support, no e-mail/push/SMS alerts
- * (alerts are in-app), no Market Comments feed (Stack E is not built), and the
- * AI Analyst only where it is enabled for everybody.
+ * (alerts are in-app), no Market Comments feed (Stack E is not built), no hourly
+ * API limit (no request is counted per hour), and the AI Analyst only where it
+ * is enabled for everybody.
  */
 import { render, screen } from '@testing-library/react';
 
 import PricingPage from '@/app/(marketing)/pricing/page';
+import HelpPage from '@/app/settings/help/page';
 import PrivacySettingsPage from '@/app/settings/privacy/page';
+import { AlertsProUpgrade } from '@/components/alerts/alerts-pro-upgrade';
+import { UpgradePrompt } from '@/components/dashboard/upgrade-prompt';
+import { LandingFeatures } from '@/components/landing/landing-features';
 import { LandingPricing } from '@/components/landing/landing-pricing';
 import { TierComparison } from '@/components/pricing/tier-comparison';
+import { ProUpgradeModal } from '@/components/ui/pro-upgrade-modal';
 
 jest.mock('@/lib/context/locale-context', () => ({
   useLocale: () => ({
@@ -18,6 +24,8 @@ jest.mock('@/lib/context/locale-context', () => ({
     currency: 'USD',
     language: 'en-US',
   }),
+  // the shared dialog's close button reads this (the upgrade modal, TA-P9)
+  Translated: ({ fallback }: { fallback: string }) => fallback,
 }));
 
 jest.mock('@/lib/hooks/useAffiliateConfig', () => ({
@@ -39,6 +47,11 @@ const FALSE_CLAIMS = [
   /priority support/i,
   /email\/push/i,
   /market comments/i,
+  /rate limit/i,
+  /requests\/hour/i,
+  /\d+\/hour/i,
+  /read-only alerts/i,
+  /local payment methods/i,
 ];
 const AI_CLAIMS = [/AI Analyst/i, /AI Token/i];
 
@@ -111,7 +124,70 @@ describe('landing pricing', () => {
     expect(page()).not.toContain('5 Standard Alert Rules');
     expect(page()).not.toMatch(/unlimited/i);
     expect(page()).toContain('0 Active Alerts (PRO Exclusive)');
-    expect(page()).toContain('Up to 100 Sub-500ms Price Breach Alerts');
+    expect(page()).toContain('Up to 100 Price Breach Alerts');
+  });
+
+  it('names no AI feature, latency or Free multi-timeframe terminal (TA-P9)', () => {
+    render(<LandingPricing />);
+
+    for (const claim of [
+      /confluence/i,
+      /dual AI/i,
+      /multi-model/i,
+      /AI market history/i,
+      /AI capabilities/i,
+      /4-panel/i,
+      /500\s?ms/i,
+      /read-only/i,
+    ]) {
+      expect(page()).not.toMatch(claim);
+    }
+    expect(page()).toContain('Multi-Timeframe Overlay (PRO)');
+  });
+});
+
+// TA-P9: alerts are not sent outside the app, Free and PRO share one market feed, and
+// neither the AI Analyst nor Market Comments exists for anyone today.
+describe('upgrade surfaces (TA-P9)', () => {
+  const NOT_SENT = [/\bSMS\b/, /push/i, /500\s?ms/i];
+  const NOT_BUILT = [/priority/i, /market comments/i, /AI Copilot/i];
+  const expectNone = (claims: RegExp[]): void => {
+    for (const claim of claims) expect(page()).not.toMatch(claim);
+  };
+
+  it('the Free alerts page claims no e-mail, push or SMS delivery', () => {
+    render(<AlertsProUpgrade />);
+
+    expectNone([...NOT_SENT, ...NOT_BUILT, /e-?mail/i]);
+    expect(page()).toContain('see in the app which ones have triggered');
+  });
+
+  it('the upgrade modal claims no priority data', () => {
+    render(<ProUpgradeModal isOpen onClose={jest.fn()} />);
+
+    expectNone([...NOT_SENT, ...NOT_BUILT]);
+    expect(page()).toContain('without any chart watermark');
+  });
+
+  it('the dashboard prompt claims no faster updates', () => {
+    render(<UpgradePrompt />);
+
+    expectNone([...NOT_SENT, ...NOT_BUILT, /30s/]);
+  });
+
+  it('the landing feature cards claim no push delivery or latency figure', () => {
+    render(<LandingFeatures />);
+
+    expectNone(NOT_SENT);
+    expect(page()).toContain('marks triggered alerts on your Alerts page');
+  });
+
+  it('the help answer on alerts claims no push, e-mail or latency figure', () => {
+    render(<HelpPage />);
+
+    expectNone([...NOT_SENT, /e-?mail notifications/i]);
+    expect(page()).toContain('How do price alerts work?');
+    expect(page()).toContain('marks triggered alerts on your Alerts page');
   });
 });
 

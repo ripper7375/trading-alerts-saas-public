@@ -175,13 +175,10 @@ export const vi: EmailMessages = {
     '**Hiển thị đa khung thời gian** - Phủ cấu trúc M5 lên biểu đồ M15',
   'subscription.pro4':
     '**Thông tin độc quyền về XAUUSD** - Dữ liệu chỉ báo M5/M15 đầy đủ (cả 79 cột)',
-  'subscription.pro5': '**300 yêu cầu API mỗi giờ**',
-  'subscription.pro6': '**Hỗ trợ ưu tiên và xuất dữ liệu**',
   'subscription.freeHeading': 'Gói miễn phí của bạn bao gồm:',
   'subscription.free1': '**XAUUSD (vàng)** - biểu đồ M5 và M15',
   'subscription.free2':
     '**Dữ liệu chỉ báo đầy đủ** - Cùng dữ liệu thị trường như gói Pro',
-  'subscription.free3': '**60 yêu cầu API mỗi giờ**',
   'subscription.upgradeLead':
     '{link} để có cảnh báo, cảnh báo đường vẽ và chế độ xem đa khung thời gian!',
   'subscription.upgradeLink': 'Nâng cấp lên Pro',

@@ -76,6 +76,20 @@ describe('Landing and Auth Navigation (Items 1 & 2)', () => {
     cleanup();
   });
 
+  describe('LandingHero claims (TA-P9)', () => {
+    it('shows no alert latency figure', () => {
+      mockUseSession.mockReturnValue({
+        data: null,
+        status: 'unauthenticated',
+      });
+
+      const { container } = renderWithLocale(<LandingHero />);
+
+      expect(container.textContent).not.toMatch(/500\s?ms/i);
+      expect(container.textContent).not.toContain('Alert Trigger Time');
+    });
+  });
+
   describe('Item 1: LandingHero CTA button navigation', () => {
     it('navigates to sign in page (/login) when not logged in', () => {
       mockUseSession.mockReturnValue({

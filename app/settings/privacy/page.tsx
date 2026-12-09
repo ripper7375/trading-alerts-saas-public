@@ -1,13 +1,22 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Eye, Download, AlertCircle, Loader2, Check, Mail } from 'lucide-react';
+import {
+  Eye,
+  Download,
+  AlertCircle,
+  Cookie,
+  Loader2,
+  Check,
+  Mail,
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { CookieSettingsTrigger } from '@/components/consent/cookie-settings-trigger';
 import { cn } from '@/lib/utils';
 import { useLocale } from '@/lib/context/locale-context';
 
@@ -235,6 +244,31 @@ export default function PrivacySettingsPage(): React.ReactElement {
             </CardContent>
           </Card>
         </div>
+      </section>
+
+      <Separator className="my-8" />
+
+      {/* TA-T2: where cookie consent is changed or withdrawn */}
+      <section className="mb-8">
+        <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+          <Cookie className="h-5 w-5" />
+          {t('consent.settings.title', 'Cookie & tracking settings')}
+        </h3>
+        <Card>
+          <CardContent className="p-4">
+            <p className="mb-4 text-sm text-muted-foreground">
+              {t(
+                'consent.manage_desc',
+                'Choose whether DavinTrade may use marketing cookies and ad attribution in this browser.'
+              )}
+            </p>
+            <Button asChild variant="outline">
+              <CookieSettingsTrigger>
+                {t('consent.manage', 'Manage cookie settings')}
+              </CookieSettingsTrigger>
+            </Button>
+          </CardContent>
+        </Card>
       </section>
 
       <Separator className="my-8" />

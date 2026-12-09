@@ -17,6 +17,112 @@ import {
   checkAlertCondition,
 } from './alert-checker.service';
 
+type Deps = ConstructorParameters<typeof AlertCheckerService>;
+
+interface Row {
+  id: string;
+  userId: string;
+  symbol: string;
+  timeframe: string;
+  condition: string;
+  isActive: boolean;
+  lastTriggered: Date | null;
+  triggerCount: number;
+}
+
+const above2050 = JSON.stringify({ type: 'price_above', targetValue: 2050 });
+const storedAt = new Date('2026-12-08T10:00:00.000Z');
+
+const priceAlert = (overrides: Partial<Row> = {}): Row => ({
+  id: 'alert-1',
+  userId: 'user-1',
+  symbol: 'XAUUSD',
+  timeframe: 'M5',
+  condition: above2050,
+  isActive: true,
+  lastTriggered: null,
+  triggerCount: 0,
+  ...overrides,
+});
+
+/**
+ * An in-memory stand-in for the two tables a fire writes. `updateMany` honours
+ * its `where`, and a transaction that throws puts the alerts and notifications
+ * back, so the tests assert on what was stored rather than on call lists.
+ */
+function makeStore(rows: Row[], close = 2051.2) {
+  const alerts = new Map(rows.map((row) => [row.id, { ...row }]));
+  const notifications: Array<Record<string, unknown>> = [];
+
+  const updateMany = jest.fn(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string; isActive: boolean; condition: string };
+      data: {
+        isActive: boolean;
+        lastTriggered: Date;
+        triggerCount: { increment: number };
+      };
+    }) => {
+      const row = alerts.get(where.id);
+      if (
+        !row ||
+        row.isActive !== where.isActive ||
+        row.condition !== where.condition
+      ) {
+        return { count: 0 };
+      }
+      row.isActive = data.isActive;
+      row.lastTriggered = data.lastTriggered;
+      row.triggerCount += data.triggerCount.increment;
+      return { count: 1 };
+    }
+  );
+  const create = jest.fn(
+    async ({ data }: { data: Record<string, unknown> }) => {
+      const id = `notification-${notifications.length + 1}`;
+      notifications.push({ id, ...data });
+      return { id, createdAt: storedAt };
+    }
+  );
+  const tx = { alert: { updateMany }, notification: { create } };
+  const findMany = jest.fn(async () =>
+    [...alerts.values()]
+      .filter((row) => row.isActive)
+      .map((row) => ({ ...row }))
+  );
+  const prisma = {
+    alert: { findMany },
+    marketDataV6: { findFirst: jest.fn().mockResolvedValue({ close }) },
+    $transaction: jest.fn(async (run: (client: typeof tx) => unknown) => {
+      const before = [...alerts.values()].map((row) => ({ ...row }));
+      const stored = notifications.length;
+      try {
+        return await run(tx);
+      } catch (error) {
+        before.forEach((row) => alerts.set(row.id, row));
+        notifications.length = stored;
+        throw error;
+      }
+    }),
+  } as unknown as Deps[0];
+
+  const publishNotification = jest.fn().mockResolvedValue(undefined);
+  const bridge = { publishNotification } as unknown as Deps[1];
+
+  return {
+    alerts,
+    notifications,
+    updateMany,
+    create,
+    findMany,
+    publishNotification,
+    service: () => new AlertCheckerService(prisma, bridge),
+  };
+}
+
 describe('Alert Checker Job', () => {
   describe('checkAlertCondition', () => {
     describe('price_above condition', () => {
@@ -106,20 +212,33 @@ describe('Alert Checker Job', () => {
 
       let fetchSpy: jest.SpyInstance;
       let findMany: jest.Mock;
-      let update: jest.Mock;
+      let updateMany: jest.Mock;
       let marketDataFindFirst: jest.Mock;
       let service: AlertCheckerService;
 
       beforeEach(() => {
         fetchSpy = jest.spyOn(global, 'fetch');
         findMany = jest.fn().mockResolvedValue([mockAlert]);
-        update = jest.fn().mockResolvedValue({});
+        updateMany = jest.fn().mockResolvedValue({ count: 1 });
         marketDataFindFirst = jest.fn();
+        const tx = {
+          alert: { updateMany },
+          notification: {
+            create: jest
+              .fn()
+              .mockResolvedValue({ id: 'n-1', createdAt: storedAt }),
+          },
+        };
         const prisma = {
-          alert: { findMany, update },
+          alert: { findMany },
           marketDataV6: { findFirst: marketDataFindFirst },
-        } as unknown as ConstructorParameters<typeof AlertCheckerService>[0];
-        service = new AlertCheckerService(prisma);
+          $transaction: jest.fn(async (run: (client: unknown) => unknown) =>
+            run(tx)
+          ),
+        } as unknown as Deps[0];
+        service = new AlertCheckerService(prisma, {
+          publishNotification: jest.fn(),
+        } as unknown as Deps[1]);
       });
 
       afterEach(() => {
@@ -137,8 +256,10 @@ describe('Alert Checker Job', () => {
           select: { close: true },
         });
         expect(fetchSpy).not.toHaveBeenCalled();
-        expect(update).toHaveBeenCalledWith(
-          expect.objectContaining({ where: { id: 'alert-1' } })
+        expect(updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ id: 'alert-1' }),
+          })
         );
       });
 
@@ -165,8 +286,10 @@ describe('Alert Checker Job', () => {
           })
         );
         // Latest bar's close is used as the current price.
-        expect(update).toHaveBeenCalledWith(
-          expect.objectContaining({ where: { id: 'alert-1' } })
+        expect(updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ id: 'alert-1' }),
+          })
         );
       });
 
@@ -213,5 +336,202 @@ describe('Alert Checker Job', () => {
         );
       });
     });
+  });
+});
+
+describe('a triggered price alert', () => {
+  it('stores one ALERT notification and deactivates the alert', async () => {
+    const store = makeStore([priceAlert()]);
+
+    await store.service().checkAlerts();
+
+    expect(store.notifications).toEqual([
+      {
+        id: 'notification-1',
+        userId: 'user-1',
+        type: 'ALERT',
+        priority: 'HIGH',
+        title: 'XAUUSD M5 alert',
+        body: 'Price 2051.2 is above your target of 2050',
+        link: '/alerts',
+      },
+    ]);
+    expect(store.alerts.get('alert-1')).toMatchObject({
+      isActive: false,
+      triggerCount: 1,
+      lastTriggered: expect.any(Date),
+    });
+  });
+
+  it('claims the alert only while it is still active and unchanged', async () => {
+    const store = makeStore([priceAlert()]);
+
+    await store.service().checkAlerts();
+
+    expect(store.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'alert-1', isActive: true, condition: above2050 },
+      })
+    );
+  });
+
+  it.each([
+    ['price_below', 2048.7, 'Price 2048.7 is below your target of 2050'],
+    [
+      'price_equals',
+      2051.2,
+      'Price 2051.2 is within 0.5% of your target of 2050',
+    ],
+    ['price_above', 2051.23456, 'Price 2051.23 is above your target of 2050'],
+  ])('words a %s fire at %p', async (type, close, body) => {
+    const condition = JSON.stringify({ type, targetValue: 2050 });
+    const store = makeStore([priceAlert({ condition })], close);
+
+    await store.service().checkAlerts();
+
+    expect(store.notifications.map((n) => n['body'])).toEqual([body]);
+  });
+
+  it('pushes the stored notification to its owner, with no chart marker', async () => {
+    const store = makeStore([priceAlert()]);
+
+    await store.service().checkAlerts();
+
+    expect(store.publishNotification).toHaveBeenCalledTimes(1);
+    expect(store.publishNotification).toHaveBeenCalledWith('user-1', {
+      id: 'notification-1',
+      type: 'ALERT',
+      title: 'XAUUSD M5 alert',
+      body: 'Price 2051.2 is above your target of 2050',
+      priority: 'HIGH',
+      link: '/alerts',
+      createdAt: storedAt.toISOString(),
+    });
+  });
+
+  it.each([
+    [
+      'paused',
+      (rows: Map<string, Row>) => {
+        rows.get('alert-1')!.isActive = false;
+      },
+    ],
+    [
+      'edited',
+      (rows: Map<string, Row>) => {
+        rows.get('alert-1')!.condition = JSON.stringify({
+          type: 'price_above',
+          targetValue: 2100,
+        });
+      },
+    ],
+    [
+      'deleted',
+      (rows: Map<string, Row>) => {
+        rows.delete('alert-1');
+      },
+    ],
+  ])(
+    'notifies nobody when the alert is %s during the tick',
+    async (_, change) => {
+      const store = makeStore([priceAlert()]);
+      store.findMany.mockImplementationOnce(async () => {
+        const read = [{ ...store.alerts.get('alert-1')! }];
+        change(store.alerts);
+        return read;
+      });
+
+      await store.service().checkAlerts();
+
+      expect(store.updateMany).toHaveBeenCalledTimes(1);
+      expect(store.notifications).toEqual([]);
+      expect(store.publishNotification).not.toHaveBeenCalled();
+    }
+  );
+
+  it('writes nothing while the condition is not met', async () => {
+    const store = makeStore([priceAlert()], 2049);
+
+    await store.service().checkAlerts();
+
+    expect(store.updateMany).not.toHaveBeenCalled();
+    expect(store.notifications).toEqual([]);
+  });
+
+  it('leaves the alert active when the row cannot be stored, carries on, and fires on the next tick', async () => {
+    const store = makeStore([
+      priceAlert(),
+      priceAlert({ id: 'alert-2', userId: 'user-2' }),
+    ]);
+    store.create.mockRejectedValueOnce(new Error('db down'));
+    const service = store.service();
+
+    await service.checkAlerts();
+
+    expect(store.notifications.map((n) => n['userId'])).toEqual(['user-2']);
+    expect(store.publishNotification).toHaveBeenCalledTimes(1);
+    expect(store.alerts.get('alert-1')).toMatchObject({
+      isActive: true,
+      triggerCount: 0,
+    });
+
+    await service.checkAlerts();
+
+    expect(store.notifications.map((n) => n['userId'])).toEqual([
+      'user-2',
+      'user-1',
+    ]);
+  });
+
+  it('keeps the stored notification and carries on when the live push fails', async () => {
+    const store = makeStore([
+      priceAlert(),
+      priceAlert({ id: 'alert-2', userId: 'user-2' }),
+    ]);
+    store.publishNotification.mockRejectedValue(new Error('redis down'));
+
+    await expect(store.service().checkAlerts()).resolves.toBeUndefined();
+
+    expect(store.notifications).toHaveLength(2);
+    expect(store.alerts.get('alert-1')!.isActive).toBe(false);
+  });
+
+  it('does not notify again on the next tick', async () => {
+    const store = makeStore([priceAlert()]);
+    const service = store.service();
+
+    await service.checkAlerts();
+    await service.checkAlerts();
+
+    expect(store.notifications).toHaveLength(1);
+  });
+
+  it('notifies once when two workers check the same alert at the same time', async () => {
+    const store = makeStore([priceAlert()]);
+
+    await Promise.all([
+      store.service().checkAlerts(),
+      store.service().checkAlerts(),
+    ]);
+
+    expect(store.updateMany).toHaveBeenCalledTimes(2);
+    expect(store.notifications).toHaveLength(1);
+    expect(store.publishNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves line alerts to the line engine', async () => {
+    const store = makeStore([
+      priceAlert({
+        condition: JSON.stringify({
+          targetLevel: 'channel_top',
+          direction: 'either',
+        }),
+      }),
+    ]);
+
+    await store.service().checkAlerts();
+
+    expect(store.updateMany).not.toHaveBeenCalled();
+    expect(store.notifications).toEqual([]);
   });
 });

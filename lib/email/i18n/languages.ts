@@ -12,7 +12,7 @@
  * then (3) English and UTC, which is what every e-mail used before this existed.
  */
 
-/** The 19 locales of `lib/i18n/languages.ts`, in the same order. */
+/** The 20 locales of `lib/i18n/languages.ts`, in the same order. */
 export const EMAIL_LANGUAGES = [
   'en-US',
   'en-GB',
@@ -33,6 +33,7 @@ export const EMAIL_LANGUAGES = [
   'id',
   'th',
   'tr',
+  'ms-MY',
 ] as const;
 
 export type EmailLanguage = (typeof EMAIL_LANGUAGES)[number];
@@ -86,6 +87,7 @@ const BASE_LANGUAGES: Record<string, EmailLanguage> = {
   id: 'id',
   th: 'th',
   tr: 'tr',
+  ms: 'ms-MY',
 };
 
 /**

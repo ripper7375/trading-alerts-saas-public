@@ -257,6 +257,12 @@ describe('Email Service', () => {
       expect(html).toContain('alert');
     });
 
+    it('states no API request limit, because none is enforced', () => {
+      const html = getUpgradePromptEmail('User', 'alert_limit', 35);
+
+      expect(html).not.toMatch(/API|requests\/hour/);
+    });
+
     it('should include correct pricing and trial info', () => {
       const html = getUpgradePromptEmail('User', 'alert_limit', 35);
 

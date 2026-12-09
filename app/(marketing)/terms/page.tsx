@@ -49,10 +49,7 @@ export default async function TermsPage() {
                 <li>
                   {t('Real-time XAUUSD price charts with fractal analysis')}
                 </li>
-                <li>{t('Conversational AI market analysis via Davin AI')}</li>
-                <li>
-                  {t('Custom price and line-touch alert notifications (PRO)')}
-                </li>
+                <li>{t('Custom price alerts (PRO)')}</li>
                 <li>
                   {t('Multi-timeframe visualization and drawing tools (PRO)')}
                 </li>
@@ -87,7 +84,7 @@ export default async function TermsPage() {
               </h2>
               <p>
                 {t(
-                  'PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely through accredited payment partners including dLocal and Stripe.'
+                  'PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.'
                 )}
               </p>
             </section>

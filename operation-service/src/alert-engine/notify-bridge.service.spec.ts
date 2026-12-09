@@ -9,9 +9,11 @@
 
 import {
   buildAlertFiredMessage,
+  NotifyBridgeService,
   parseAlertFired,
   publishAlertFired,
   type AlertFiredMessage,
+  type AlertNotification,
 } from './notify-bridge.service';
 import type { FireEvent } from './types';
 
@@ -58,6 +60,30 @@ describe('notify-bridge messages', () => {
       (published as unknown as { payload: string }).payload
     );
     expect(parsed).toEqual<AlertFiredMessage>(msg);
+  });
+
+  it('publishes a notification with no marker, and parses it back', async () => {
+    const publish = jest.fn().mockResolvedValue(1);
+    const service = new NotifyBridgeService({
+      getClient: () => ({ publish }),
+    } as unknown as ConstructorParameters<typeof NotifyBridgeService>[0]);
+    const notification: AlertNotification = {
+      id: 'notification-1',
+      type: 'ALERT',
+      title: 'XAUUSD M5 alert',
+      body: 'Price 2051.2 is above your target of 2050',
+      priority: 'HIGH',
+      link: '/alerts',
+      createdAt: '2026-12-08T10:00:00.000Z',
+    };
+
+    await service.publishNotification('u1', notification);
+
+    expect(publish).toHaveBeenCalledWith('alerts:fired', expect.any(String));
+    expect(parseAlertFired(publish.mock.calls[0][1] as string)).toEqual({
+      userId: 'u1',
+      notification,
+    });
   });
 
   it('parse returns null on garbage / incomplete payloads', () => {

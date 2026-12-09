@@ -17,6 +17,7 @@ import frDict from '@/lib/i18n/dictionaries/fr.json';
 import koDict from '@/lib/i18n/dictionaries/ko.json';
 import zhDict from '@/lib/i18n/dictionaries/zh.json';
 import zhTWDict from '@/lib/i18n/dictionaries/zh-TW.json';
+import msMYDict from '@/lib/i18n/dictionaries/ms-MY.json';
 
 /**
  * Server-safe mirror of `lib/context/locale-context.tsx`'s dictionary map, for
@@ -32,7 +33,7 @@ import zhTWDict from '@/lib/i18n/dictionaries/zh-TW.json';
  * Server Components write their text through `getServerTranslator()`
  * (`lib/i18n/server-translator.ts`), which reads from here.
  *
- * Server Components and pages share one chunk of this (19 dictionaries, 6.5 MB), so
+ * Server Components and pages share one chunk of this (20 dictionaries, 7 MB), so
  * for them the size does not matter. A ROUTE HANDLER must not import this file,
  * directly or through another module: Turbopack gave every group of route
  * handlers that reached it its own 7.8 MB copy plus a 7.7 MB source map (four
@@ -64,6 +65,7 @@ const dictionaries: Record<string, Record<string, string>> = {
   ko: koDict,
   zh: zhDict,
   'zh-TW': zhTWDict,
+  'ms-MY': msMYDict,
 };
 
 /** Same fallback convention as `dictionaryFor()` in locale-context.tsx: en-GB is the base. */

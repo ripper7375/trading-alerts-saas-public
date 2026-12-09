@@ -175,13 +175,10 @@ export const id: EmailMessages = {
     '**Visualisasi multi-timeframe** - Tumpuk struktur M5 pada grafik M15',
   'subscription.pro4':
     '**Wawasan eksklusif XAUUSD** - Data indikator M5/M15 lengkap (semua 79 kolom)',
-  'subscription.pro5': '**300 permintaan API per jam**',
-  'subscription.pro6': '**Dukungan prioritas dan ekspor data**',
   'subscription.freeHeading': 'Paket gratis Anda mencakup:',
   'subscription.free1': '**XAUUSD (emas)** - grafik M5 dan M15',
   'subscription.free2':
     '**Data indikator lengkap** - Data pasar yang sama dengan Pro',
-  'subscription.free3': '**60 permintaan API per jam**',
   'subscription.upgradeLead':
     '{link} untuk mendapatkan peringatan, peringatan garis, dan tampilan multi-timeframe!',
   'subscription.upgradeLink': 'Upgrade ke Pro',

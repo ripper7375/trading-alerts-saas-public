@@ -7,6 +7,7 @@ import { Check, Sparkles, Zap, ArrowRight } from 'lucide-react';
 import { useLocale } from '@/lib/context/locale-context';
 import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { useHydrationSafeCurrency } from '@/lib/hooks/useHydrationSafeCurrency';
 import { PRO_TIER_CONFIG } from '@/lib/tier-config';
 
 /**
@@ -20,7 +21,9 @@ import { PRO_TIER_CONFIG } from '@/lib/tier-config';
  * call: keep the working affiliate feature under the new look).
  */
 export function LandingPricing() {
-  const { t, formatCurrency } = useLocale();
+  const { t } = useLocale();
+  // This section has its own Suspense boundary (app/(marketing)/page.tsx).
+  const formatCurrency = useHydrationSafeCurrency();
   const searchParams = useSearchParams();
   const affiliateCode = searchParams.get('ref');
 
@@ -54,7 +57,7 @@ export function LandingPricing() {
           </h2>
           <p className="text-base text-slate-500 dark:text-slate-400 sm:text-lg">
             {t(
-              'Start with our generous FREE tier or unlock full PRO multi-model AI capabilities.'
+              'Start free, or upgrade to PRO for alerts and multi-timeframe charts.'
             )}
           </p>
         </div>
@@ -88,7 +91,7 @@ export function LandingPricing() {
                   {t('FREE STARTER TIER')}
                 </span>
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  {t('Read-Only Analyst')}
+                  {t('Live Charts')}
                 </span>
               </div>
               <div className="mb-6 flex items-baseline space-x-2">
@@ -100,19 +103,18 @@ export function LandingPricing() {
                 </span>
               </div>
               <p className="mb-6 text-sm text-slate-500 dark:text-slate-400">
-                {t(
-                  'Ideal for beginner traders wanting read-only AI market history and live M5 XAUUSD charts.'
-                )}
+                {t('Live XAUUSD M5 and M15 charts with no time limit.')}
               </p>
 
               <ul className="mb-8 space-y-3 text-sm text-slate-700 dark:text-slate-300">
                 <li className="flex items-center space-x-3">
                   <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  <span>{t('Read-Only Multi-Timeframe Terminal')}</span>
-                </li>
-                <li className="flex items-center space-x-3">
-                  <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  <span>{t('Live M5 XAUUSD Chart Stream')}</span>
+                  <span>
+                    {t(
+                      'alerts.free_includes_1',
+                      'XAUUSD (Gold) charts on M5 and M15'
+                    )}
+                  </span>
                 </li>
                 <li className="flex items-center space-x-3 text-slate-600 dark:text-slate-500">
                   <span className="flex h-4 w-4 items-center justify-center rounded-full border border-slate-300 text-[10px] dark:border-slate-700">
@@ -124,7 +126,7 @@ export function LandingPricing() {
                   <span className="flex h-4 w-4 items-center justify-center rounded-full border border-slate-300 text-[10px] dark:border-slate-700">
                     ✕
                   </span>
-                  <span>{t('Multi-Model AI Confluence (Pro)')}</span>
+                  <span>{t('Multi-Timeframe Overlay (PRO)')}</span>
                 </li>
               </ul>
             </div>
@@ -178,7 +180,7 @@ export function LandingPricing() {
               </p>
               <p className="mb-6 text-sm text-slate-700 dark:text-slate-300">
                 {t(
-                  'Full 4-Panel Workbench, dual AI model confluence score, sub-500ms alerts, & local multi-currency checkout.'
+                  'Multi-timeframe channel overlay, up to 100 price alerts, and charts without watermark.'
                 )}
               </p>
 
@@ -186,26 +188,25 @@ export function LandingPricing() {
                 <li className="flex items-center space-x-3">
                   <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <span className="font-bold">
-                    {t('Full 4-Panel Resizable Workbench')}
+                    {t('M5-on-M15 Channel Overlay')}
                   </span>
                 </li>
                 <li className="flex items-center space-x-3">
                   <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <span>{t('Dual AI Model Pattern Verification')}</span>
+                  <span>
+                    {t(
+                      'terminalAds.freeModal.pro_watermark',
+                      'Everything in Free — without any chart watermark'
+                    )}
+                  </span>
                 </li>
                 <li className="flex items-center space-x-3">
                   <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <span>
                     {t(
                       'pricing.landing_price_alerts',
-                      'Up to {count} Sub-500ms Price Breach Alerts'
+                      'Up to {count} Price Breach Alerts'
                     ).replace('{count}', String(PRO_TIER_CONFIG.maxAlerts))}
-                  </span>
-                </li>
-                <li className="flex items-center space-x-3">
-                  <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <span>
-                    {t('Multi-Currency Local Checkout (£, ₹, ₫, ฿, ₦, Rs)')}
                   </span>
                 </li>
               </ul>
