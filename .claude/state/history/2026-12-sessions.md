@@ -278,3 +278,13 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > **Deviation from D16:** the trial start lives in the monolith, not money-service: eligibility needs a header only the monolith sees and no monolith -> money-service service credential exists. It writes no Subscription or payment. Inventing that credential is an auth change, so it stays for Davin.
 > **Not done on purpose (WP-B1b):** LINE Login routes (needs a LINE Developers channel from Davin), the no-card button and billing state, `StartTrialNoCard` event, pixel-privacy paths for the callback. Not done: nulling `VerifiedIdentity.userId` when the deletion worker runs (privacy decision for Davin).
 > **Verified:** monolith `test:ci`, money-service 1,369 and operation-service 1,023 passed, `tsc` clean in both.
+
+<!-- session 2026-12-10 wp-b1b-line-trial -->
+
+> **WP-B1b (2026-12-10): LINE Login and the no-card trial surfaces.** Branch `feat/th-line-trial-routes`, stacked on `feat/th-trial-identity`. `lib/trial/line-login.ts` (HMAC-signed flow cookie binding state+nonce+user, `openid` scope only,
+> ID token verified by LINE then audience/issuer/expiry/subject/nonce re-checked, errors never carry the secret). Routes: `GET /api/trial/no-card` (`{available}`, never a reason), `POST .../line/start` (plain 404 unless available),
+> `GET .../line/callback` (always redirects to `/settings/billing?trial=started|refused|cancelled|error`, no `code`/`state` in the URL). UI: "No card?" block under the Stripe button (renders only on a server yes),
+> outcome notice and a "trial ends on {date}" banner on the billing page; `GET /api/subscription` adds `trial.endsAt`. 7 keys x 20 dictionaries. `/api/trial` is pixel-free. Everything stays off until `TH_TRANSFER_ENABLED=true`.
+> **For Davin before it can work:** a LINE Developers LINE Login channel; set `LINE_LOGIN_CHANNEL_ID`, `LINE_LOGIN_CHANNEL_SECRET`, `NEXT_PUBLIC_APP_URL`, and register `<APP_URL>/api/trial/no-card/line/callback` as the channel's callback URL. Tested only against a fake LINE: do one real run on staging first.
+> **Not done on purpose:** `StartTrialNoCard` (the marketing-DB function `record_event_v1` was never read and probably rejects unknown names, so adding it blind could break tracking); a Thai-language review of the 7 new strings by a native reader.
+> **Verified:** monolith tests, `tsc`, ESLint clean; see the PR for suite totals.
