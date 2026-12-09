@@ -9,10 +9,10 @@ import React, {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { usePathname } from 'next/navigation';
 import { useDisplayUsdRates } from '@/lib/fx/use-display-usd-rates';
+import { useIsServerOrHydrating } from '@/lib/hooks/useIsServerOrHydrating';
 import {
   SUPPORTED_COUNTRIES,
   getCountryByCode,
@@ -52,21 +52,6 @@ import {
 } from '@/lib/i18n/client-dictionaries';
 import { translate } from '@/lib/i18n/translate';
 
-const subscribeNever = (): (() => void) => () => {};
-
-/**
- * True while React renders on the server and while it hydrates that markup,
- * false for every render that starts in the browser (`useSyncExternalStore`
- * uses `getServerSnapshot` for exactly those two cases).
- */
-function useIsServerOrHydrating(): boolean {
-  return !useSyncExternalStore(
-    subscribeNever,
-    () => true,
-    () => false
-  );
-}
-
 export type { LocalePreferences };
 export { defaultPreferences };
 
@@ -95,6 +80,18 @@ function keepTimezone(
     timezone: prev.timezone,
     timezoneSetByUser: !!prev.timezoneSetByUser,
   };
+}
+
+function currencyFormatter(
+  { currency, language }: LocalePreferences,
+  usdRates: DisplayUsdRates | null
+): (amountInUSD: number) => string {
+  return (amountInUSD) =>
+    formatCurrencyAmount(amountInUSD, {
+      currency: currency || 'GBP',
+      language,
+      rates: usdRates?.rates,
+    });
 }
 
 function readStoredPreferences(): LocalePreferences | null {
@@ -169,6 +166,17 @@ interface LocaleContextType extends LocalePreferences {
    * in any currency but USD are an approximation of the USD charge.
    */
   usdRates: DisplayUsdRates | null;
+  /**
+   * The rates the server rendered with. For a component whose markup names the
+   * snapshot: render this one while hydrating, since `usdRates` may already be
+   * a refreshed one by then.
+   */
+  serverUsdRates: DisplayUsdRates | null;
+  /**
+   * formatCurrency as the server rendered it (its currency, language and
+   * rates). Read it through `useHydrationSafeCurrency()`.
+   */
+  formatServerCurrency: (amountInUSD: number) => string;
   formatRelativeTime: (minutesAgo: number) => string;
   t: (keyOrText: string, fallback?: string) => string;
 }
@@ -284,6 +292,8 @@ function LocaleProviderBody({
     useState<LocalePreferences>(serverPreferences);
 
   const usdRates = useDisplayUsdRates(initialUsdRates);
+  const [serverUsdRates] = useState(initialUsdRates ?? null);
+  const [hydrationPreferences] = useState(serverPreferences);
 
   const [dictionary, setDictionary] = useState<Dictionary>(seedDictionary);
 
@@ -526,12 +536,11 @@ function LocaleProviderBody({
     const formatDateTime = (utc: number | string | Date): string =>
       formatDateTimeInZone(utc, preferences);
 
-    const formatCurrency = (amountInUSD: number): string =>
-      formatCurrencyAmount(amountInUSD, {
-        currency: preferences.currency || 'GBP',
-        language: preferences.language,
-        rates: usdRates?.rates,
-      });
+    const formatCurrency = currencyFormatter(preferences, usdRates);
+    const formatServerCurrency = currencyFormatter(
+      hydrationPreferences,
+      serverUsdRates
+    );
 
     const formatRelativeTime = (minutesAgo: number): string => {
       if (minutesAgo < 1) return t('time.just_now', 'just now');
@@ -554,6 +563,8 @@ function LocaleProviderBody({
       formatDateTime,
       formatCurrency,
       usdRates,
+      serverUsdRates,
+      formatServerCurrency,
       formatRelativeTime,
       t,
     };
@@ -564,6 +575,8 @@ function LocaleProviderBody({
     setCountryCode,
     updatePreferences,
     usdRates,
+    serverUsdRates,
+    hydrationPreferences,
   ]);
 
   return (

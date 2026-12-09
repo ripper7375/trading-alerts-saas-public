@@ -3,8 +3,8 @@
   "locale": "zh-TW",
   "source": {
     "kind": "STAND_IN",
-    "run_id": "standin-6dbff6a5865c",
-    "fingerprint_sha256": "6dbff6a5865cbdbac63ffd282e0cb2bd0071b70b39a6ac97a07a952c1e4001c0",
+    "run_id": "standin-266340e9caeb",
+    "fingerprint_sha256": "266340e9caeb6c5ba0509faad8c4a930d885d69daeebd08feb1872cf6d386498",
     "scenario": "M01",
     "trader": "DAY_TRADER",
     "pass": 1

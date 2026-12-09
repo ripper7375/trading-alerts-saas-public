@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /**
- * The two texts of the Turnstile check (CODE-15) exist in all 19 dictionaries, in English in the
+ * The two texts of the Turnstile check (CODE-15) exist in all 20 dictionaries, in English in the
  * two English files and as a real translation in the other 17. The English wording is what the
  * forms use as their fallback, so the two must not drift.
  */
@@ -29,8 +29,8 @@ const files = fs
   .sort();
 
 describe('CODE-15: the Turnstile texts are in every dictionary', () => {
-  it('finds the 19 dictionaries', () => {
-    expect(files).toHaveLength(19);
+  it('finds the 20 dictionaries', () => {
+    expect(files).toHaveLength(20);
   });
 
   describe.each(Object.keys(ENGLISH))('%s', (key) => {
@@ -47,13 +47,13 @@ describe('CODE-15: the Turnstile texts are in every dictionary', () => {
       }
     );
 
-    it('is translated in the 17 other languages (it differs from English)', () => {
+    it('is translated in the 18 other languages (it differs from English)', () => {
       const english = load('en-GB.json')[key];
       const untranslated = files
         .filter((file) => !file.startsWith('en-'))
         .filter((file) => load(file)[key] === english);
 
-      expect(files.filter((file) => !file.startsWith('en-'))).toHaveLength(17);
+      expect(files.filter((file) => !file.startsWith('en-'))).toHaveLength(18);
       expect(untranslated).toEqual([]);
     });
   });

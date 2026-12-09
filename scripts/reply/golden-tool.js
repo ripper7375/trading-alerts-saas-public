@@ -91,6 +91,7 @@ const LOCALES = [
   'id',
   'th',
   'tr',
+  'ms-MY',
 ];
 const FIXED_REASONS = [
   'DATA_STALE',

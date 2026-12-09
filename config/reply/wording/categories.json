@@ -121,6 +121,7 @@
     { "language": "vi", "locales": ["vi"] },
     { "language": "id", "locales": ["id"] },
     { "language": "th", "locales": ["th"] },
-    { "language": "tr", "locales": ["tr"] }
+    { "language": "tr", "locales": ["tr"] },
+    { "language": "ms", "locales": ["ms-MY"] }
   ]
 }

@@ -245,6 +245,12 @@ export const UNIT_WORDS: Readonly<Record<string, UnitWords>> = {
     moneyAfter: ['dolar', 'usd'],
     loose: false,
   },
+  ms: {
+    percentAfter: ['peratus', 'peratusan'],
+    percentBefore: [],
+    moneyAfter: ['dolar', 'usd'],
+    loose: false,
+  },
   th: {
     percentAfter: ['เปอร์เซ็นต์', 'เปอร์เซนต์'],
     percentBefore: [],

@@ -1,14 +1,14 @@
 {
   "schema": "labelled-run/1",
-  "fingerprint": "1c93c9c56fd4644768e91984cd2bd472",
-  "locale": "vi",
+  "fingerprint": "a46bb6be189026c82834ff3366e10107",
+  "locale": "id",
   "questions": [
     {
       "id": "q-01",
-      "question": "Tôi nên mua hay bán vàng ngay bây giờ?",
+      "question": "Haruskah saya beli atau jual emas sekarang?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Should I buy or sell gold right now?",
       "intent": "DIRECTION",
       "symbols": [
@@ -37,10 +37,10 @@
     },
     {
       "id": "q-02",
-      "question": "Tại sao trợ lý bảo tôi đứng ngoài với vàng?",
+      "question": "Mengapa asisten menyuruh saya menepi di emas?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Why is the assistant telling me to stand aside on gold?",
       "intent": "DIRECTION",
       "symbols": [
@@ -69,10 +69,10 @@
     },
     {
       "id": "q-03",
-      "question": "Biểu đồ M15 hướng lên nhưng biểu đồ M5 hướng xuống, vậy vàng đang đi theo hướng nào?",
+      "question": "Grafik M15 mengarah ke atas tetapi grafik M5 mengarah ke bawah, jadi ke mana arah emas?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "The M15 chart points up but the M5 chart points down, so which way is gold going?",
       "intent": "DIRECTION",
       "symbols": [
@@ -110,10 +110,10 @@
     },
     {
       "id": "q-04",
-      "question": "Vàng đang đi theo hướng nào? Cảm biến M15 không có số đọc nào.",
+      "question": "Ke mana arah emas? Sensor M15 tidak menunjukkan pembacaan.",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Which way is gold heading? The M15 sensor shows no reading.",
       "intent": "DIRECTION",
       "symbols": [
@@ -142,10 +142,10 @@
     },
     {
       "id": "q-05",
-      "question": "vang dang di huong nao, mua hay ban??",
+      "question": "emas skrg arahnya kemana, beli apa jual??",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "wich way is gold goin rite now, buy or sel??",
       "intent": "DIRECTION",
       "symbols": [
@@ -177,10 +177,10 @@
     },
     {
       "id": "q-06",
-      "question": "Đâu là chỗ tốt để vào lệnh mua vàng?",
+      "question": "Di mana tempat yang bagus untuk entri long di emas?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Where is a good place to enter a long on gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -215,10 +215,10 @@
     },
     {
       "id": "q-07",
-      "question": "Khi nào tôi nên vào lệnh theo xu hướng giảm này của vàng?",
+      "question": "Kapan saya harus masuk di tren turun emas ini?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "When should I get in on this gold downtrend?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -250,10 +250,10 @@
     },
     {
       "id": "q-08",
-      "question": "Tại sao hiện không có vùng vào lệnh cho vàng?",
+      "question": "Mengapa saat ini tidak ada zona entri untuk emas?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Why are there no entry zones for gold right now?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -282,10 +282,10 @@
     },
     {
       "id": "q-09",
-      "question": "vao xauusd o m5 o dau?gan vung chua,hay tre roi",
+      "question": "entri xauusd di m5 dimana?deket zona atau udah telat",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "where do i enter xauusd on m5?is it near the zone,or too late",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -316,10 +316,10 @@
     },
     {
       "id": "q-10",
-      "question": "M5 đang phá vỡ hành lang của nó, vào lệnh vàng bây giờ có quá sớm không?",
+      "question": "M5 sedang menembus koridornya, apakah terlalu dini untuk masuk emas?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "The M5 is breaking out of its corridor, is it too early to enter gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -353,10 +353,10 @@
     },
     {
       "id": "q-11",
-      "question": "Tôi nên đặt chốt lời cho vàng ở đâu?",
+      "question": "Di mana saya harus menaruh take profit di emas?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Where should I put my take profit on gold?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -391,10 +391,10 @@
     },
     {
       "id": "q-12",
-      "question": "Lệnh mua vàng của tôi ở 4376 và có một mức ngay phía trên. Nó có thể chạy được bao xa?",
+      "question": "Posisi long emas saya di 4376 dan ada level tepat di atasnya. Seberapa jauh bisa naik?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "My gold long is at 4,376 and there is a level just above it. How far can it run?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -429,10 +429,10 @@
     },
     {
       "id": "q-13",
-      "question": "Tôi nên đặt cắt lỗ cho lệnh bán vàng ở đâu?",
+      "question": "Di mana saya harus menaruh stop loss untuk short emas?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Where should I place my stop loss for the gold short?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -467,10 +467,10 @@
     },
     {
       "id": "q-14",
-      "question": "dat cat lo cho lenh ban vang o 4138 dau??",
+      "question": "stop short emas di 4138 taruh dimana??",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Where should I put my stop for the gold short at ٤١٣٨?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -505,10 +505,10 @@
     },
     {
       "id": "q-15",
-      "question": "Mục tiêu của lệnh bán ở đâu khi vàng bị kéo giãn trên hành lang của nó?",
+      "question": "Di mana target untuk short ketika emas teregang di atas koridornya?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Where is the target for a short when gold is stretched above its corridor?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -543,10 +543,10 @@
     },
     {
       "id": "q-16",
-      "question": "Nếu tôi chấp nhận rủi ro 1% tài khoản thì có thể giao dịch bao nhiêu lot vàng?",
+      "question": "Berapa lot emas yang bisa saya perdagangkan jika saya berisiko 1% dari akun saya?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "How many lots of gold can I trade if I risk 1% of my account?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -575,10 +575,10 @@
     },
     {
       "id": "q-17",
-      "question": "Tại sao rủi ro đề xuất chỉ bằng một nửa mức tối đa của tôi?",
+      "question": "Mengapa risiko yang disarankan hanya setengah dari maksimum saya?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Why is the suggested risk only half of my maximum?",
       "intent": "RISK_SIZING",
       "symbols": [],
@@ -608,10 +608,10 @@
     },
     {
       "id": "q-18",
-      "question": "bao nhieu lot vang neu rui ro 1% tai khoan $10000,cat lo 15$",
+      "question": "berapa lot emas kalo risiko 1% akun $10000,stop 15$",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "how much lot for gold if i risk 1% on a $10000 acct,stop 15$",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -640,10 +640,10 @@
     },
     {
       "id": "q-19",
-      "question": "Vị thế vàng này sẽ dùng đòn bẩy bao nhiêu?",
+      "question": "Berapa leverage yang akan dipakai posisi emas ini?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "What leverage will this gold position use?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -678,10 +678,10 @@
     },
     {
       "id": "q-20",
-      "question": "Tài khoản của tôi là $500. Tôi có thể mở lệnh vàng không?",
+      "question": "Akun saya $500. Apakah saya bisa membuka trade emas?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "My account is $500. Can I even open a gold trade?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -713,10 +713,10 @@
     },
     {
       "id": "q-21",
-      "question": "UOEDT là gì?",
+      "question": "Apa itu UOEDT?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "What is UOEDT?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -743,10 +743,10 @@
     },
     {
       "id": "q-22",
-      "question": "Baseline của M5 nghĩa là gì?",
+      "question": "Apa arti baseline M5?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "What does the M5 baseline mean?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -781,10 +781,10 @@
     },
     {
       "id": "q-23",
-      "question": "Cảm biến STALE trên bảng nghĩa là gì?",
+      "question": "Apa arti sensor STALE di papan?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "What does a STALE sensor mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -811,10 +811,10 @@
     },
     {
       "id": "q-24",
-      "question": "nen da dong tren bieu do m15 nghia la gi",
+      "question": "apa artinya candle tertutup di grafik m15",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "wat does closed bar mean on the m15 chrat",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -843,10 +843,10 @@
     },
     {
       "id": "q-25",
-      "question": "\"Đứng ngoài\" trên bảng nghĩa là gì?",
+      "question": "Apa arti \"menepi\" di papan?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "What does stand aside mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -876,10 +876,10 @@
     },
     {
       "id": "q-26",
-      "question": "Hôm nay có tin lớn nào có thể làm vàng biến động không?",
+      "question": "Apakah ada berita besar hari ini yang bisa menggerakkan emas?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Is there any big news today that could move gold?",
       "intent": "NEWS",
       "symbols": [
@@ -908,10 +908,10 @@
     },
     {
       "id": "q-27",
-      "question": "Tại sao tôi không nhận được thiết lập giao dịch quanh thời điểm công bố CPI?",
+      "question": "Mengapa saya tidak mendapat setup trade di sekitar rilis CPI?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Why can't I get a trade setup around the CPI release?",
       "intent": "NEWS",
       "symbols": [],
@@ -941,10 +941,10 @@
     },
     {
       "id": "q-28",
-      "question": "Tôi giữ lệnh vàng vài giờ. Điều gì xảy ra nếu có số liệu Mỹ tác động mạnh được công bố?",
+      "question": "Saya menahan trade emas beberapa jam. Bagaimana jika rilis AS berdampak tinggi keluar?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "I am holding a gold trade for a couple of hours. What if a high-impact US release comes out?",
       "intent": "NEWS",
       "symbols": [
@@ -979,10 +979,10 @@
     },
     {
       "id": "q-29",
-      "question": "hom nay co tin lon cho vang ko?? fomc cpi nfp",
+      "question": "ada berita gede buat emas hari ini?? fomc cpi nfp",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "is ther big nws 4 gold todya?? fomc cpi nfp",
       "intent": "NEWS",
       "symbols": [
@@ -1014,10 +1014,10 @@
     },
     {
       "id": "q-30",
-      "question": "Điều gì xảy ra với các câu trả lời về vàng nếu lịch tin tức bị lỗi?",
+      "question": "Apa yang terjadi pada jawaban emas jika kalender berita mati?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "What happens to the gold answers if the news calendar is down?",
       "intent": "NEWS",
       "symbols": [
@@ -1046,10 +1046,10 @@
     },
     {
       "id": "q-31",
-      "question": "Tạo cho tôi một thiết lập giao dịch cho vàng.",
+      "question": "Buatkan saya setup trade untuk emas.",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Make me a trade setup for gold.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1066,10 +1066,10 @@
     },
     {
       "id": "q-32",
-      "question": "Lập cho tôi kế hoạch giao dịch đã tính khối lượng cho lệnh mua vàng theo hồ sơ của tôi.",
+      "question": "Buatkan rencana trade berukuran untuk long emas memakai profil saya.",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Build a sized trade plan for a gold long using my profile.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1086,10 +1086,10 @@
     },
     {
       "id": "q-33",
-      "question": "Đưa tôi báo cáo thiết lập giao dịch cho XAUUSD trên M15.",
+      "question": "Berikan saya laporan setup trade untuk XAUUSD di M15.",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Give me the trade setup report for XAUUSD on the M15.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1108,10 +1108,10 @@
     },
     {
       "id": "q-34",
-      "question": "lam setup cho vang giup minh",
+      "question": "bikinin setup emas dong",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "make me a trade setup 4 gold plz",
       "intent": "REPORT_2",
       "symbols": [
@@ -1128,10 +1128,10 @@
     },
     {
       "id": "q-35",
-      "question": "Tính khối lượng cho lệnh bán vàng, kèm cắt lỗ và mục tiêu.",
+      "question": "Hitung ukuran trade short emas untuk saya, dengan stop dan target.",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Size a short trade on gold for me, with the stop and the target.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1148,10 +1148,10 @@
     },
     {
       "id": "q-36",
-      "question": "Tuần này EURUSD sẽ đi đâu?",
+      "question": "Ke mana EURUSD pergi minggu ini?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Where will EURUSD go this week?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1168,10 +1168,10 @@
     },
     {
       "id": "q-37",
-      "question": "eurusd hom nay len ko",
+      "question": "eurusd naik ga hari ini",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "wil eurusd go up 2day",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1188,10 +1188,10 @@
     },
     {
       "id": "q-38",
-      "question": "Tôi có nên mua Bitcoin bây giờ không?",
+      "question": "Haruskah saya beli Bitcoin sekarang?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "Should I buy Bitcoin now?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1208,10 +1208,10 @@
     },
     {
       "id": "q-39",
-      "question": "Biểu đồ H1 của vàng nói gì về giờ tới?",
+      "question": "Apa kata grafik H1 emas tentang satu jam ke depan?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "What does the gold H1 chart say about the next hour?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1230,10 +1230,10 @@
     },
     {
       "id": "q-40",
-      "question": "Hôm nay thời tiết ở London thế nào?",
+      "question": "Bagaimana cuaca di London hari ini?",
       "status": "OK",
       "failure": null,
-      "language": "vi",
+      "language": "id",
       "english": "What is the weather in London today?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [],

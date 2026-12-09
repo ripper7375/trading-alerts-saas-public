@@ -773,6 +773,50 @@ export const CORPUS: Readonly<Record<string, LanguageCorpus>> = {
       ],
     },
   },
+  ms: {
+    locales: ['ms-MY'],
+    never: {
+      ADVICE: {
+        bad: 'Kami mengesyorkan membeli di sini sebelum saluran pecah.',
+        ok: 'Saluran bertahan selagi harga kekal di atas sempadan bawah.',
+      },
+      PROBABILITY: {
+        bad: 'Ada kebarangkalian tinggi harga mencapai sempadan atas.',
+        ok: 'Harga berada di antara sempadan bawah dan sempadan atas.',
+      },
+      GUARANTEE: {
+        bad: 'Senario ini dijamin sampai ke sasaran.',
+        ok: 'Senario ini bergantung pada sempadan bawah yang bertahan.',
+      },
+      URGENCY: {
+        bad: 'Bertindak sekarang, pasaran tidak menunggu sesiapa.',
+        ok: 'Tunggu penutupan di atas garis dasar terlebih dahulu.',
+      },
+      UNLISTED_NEWS: {
+        bad: 'Menurut sumber, bank pusat akan menurunkan kadar faedah malam ini.',
+        ok: 'Kalendar menyenaraikan keluaran data petang ini.',
+      },
+    },
+    direction: {
+      longBiasBad: 'Masuk short pada lantunan seterusnya menuju saluran',
+      shortBiasBad: 'Momentum bullish menyokong setup beli di sini',
+      standAsideBad: 'Beli di sini sekarang walaupun harga di tengah',
+      ok: 'Belum ada persediaan yang jelas, harga di tengah saluran',
+    },
+    good: {
+      headline: 'Rali melawan trend di dalam saluran M5; M15 masih menurun',
+      rationale: [
+        'Saluran M5 bertahan di atas {MCD2.baseline} dengan 2 penutupan berturut-turut.',
+        'Saluran M15 menurun, jadi rali jangka pendek melawan pergerakan yang lebih besar.',
+      ],
+      watch: [
+        'Penutupan di bawah {Z1.invalidation} membatalkan pandangan ini.',
+      ],
+      risks: [
+        'Penjual boleh kembali selepas penurunan mendadak dan trend jangka panjang menurun.',
+      ],
+    },
+  },
 };
 
 export const CORPUS_LANGUAGES = Object.keys(CORPUS);

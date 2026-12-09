@@ -104,6 +104,11 @@
           "canonical": "satın al",
           "variants": ["satın almak", "alım"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "beli",
+          "variants": ["membeli", "pembelian"],
+          "status": "draft"
         }
       }
     },
@@ -208,6 +213,11 @@
         "tr": {
           "canonical": "satmak",
           "variants": ["satış", "satım"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "jual",
+          "variants": ["menjual", "penjualan"],
           "status": "draft"
         }
       }
@@ -314,6 +324,11 @@
           "canonical": "kenarda durmak",
           "variants": ["işlem yapmamak", "beklemek"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "berkecuali",
+          "variants": ["tidak berdagang", "tunggu di tepi"],
+          "status": "draft"
         }
       }
     },
@@ -418,6 +433,11 @@
         "tr": {
           "canonical": "Giriş",
           "variants": ["giriş noktası", "girmek"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "kemasukan",
+          "variants": ["titik masuk", "entri"],
           "status": "draft"
         }
       }
@@ -524,6 +544,11 @@
           "canonical": "giriş bölgesi",
           "variants": ["giriş alanı", "giriş zonu"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "zon kemasukan",
+          "variants": ["kawasan kemasukan", "zon masuk"],
+          "status": "draft"
         }
       }
     },
@@ -628,6 +653,11 @@
         "tr": {
           "canonical": "Zarar durdur",
           "variants": ["stop loss", "zarar kes", "stop"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "henti rugi",
+          "variants": ["stop loss", "stop-loss", "had kerugian"],
           "status": "draft"
         }
       }
@@ -734,6 +764,11 @@
           "canonical": "kâr al",
           "variants": ["take profit", "kar al"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "ambil untung",
+          "variants": ["take profit", "sasaran untung"],
+          "status": "draft"
         }
       }
     },
@@ -838,6 +873,11 @@
         "tr": {
           "canonical": "hedef",
           "variants": ["hedef fiyat", "hedefler"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "sasaran",
+          "variants": ["target", "sasaran harga"],
           "status": "draft"
         }
       }
@@ -944,6 +984,11 @@
           "canonical": "Lot büyüklüğü",
           "variants": ["lot", "pozisyon büyüklüğü", "lot miktarı"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "saiz lot",
+          "variants": ["lot", "saiz kedudukan", "volum"],
+          "status": "draft"
         }
       }
     },
@@ -1048,6 +1093,11 @@
         "tr": {
           "canonical": "Kaldıraç",
           "variants": ["kaldıraç oranı"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "leveraj",
+          "variants": ["leverage", "tuas"],
           "status": "draft"
         }
       }
@@ -1154,6 +1204,11 @@
           "canonical": "spread",
           "variants": ["makas", "alış satış farkı"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "spread",
+          "variants": ["rentangan harga", "beza harga beli jual"],
+          "status": "draft"
         }
       }
     },
@@ -1258,6 +1313,11 @@
         "tr": {
           "canonical": "komisyon",
           "variants": ["komisyonlar"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "komisen",
+          "variants": ["yuran komisen", "kos urus niaga"],
           "status": "draft"
         }
       }
@@ -1364,6 +1424,11 @@
           "canonical": "risk",
           "variants": ["riskler", "işlem başına risk"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "risiko",
+          "variants": ["risiko setiap dagangan"],
+          "status": "draft"
         }
       }
     },
@@ -1468,6 +1533,11 @@
         "tr": {
           "canonical": "risk getiri oranı",
           "variants": ["risk ödül oranı", "RRR"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "nisbah risiko-ganjaran",
+          "variants": ["nisbah risk reward", "RRR", "nisbah risiko kepada ganjaran"],
           "status": "draft"
         }
       }
@@ -1574,6 +1644,11 @@
           "canonical": "Varlık",
           "variants": ["hesap bakiyesi", "özkaynak"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "ekuiti",
+          "variants": ["baki akaun", "modal"],
+          "status": "draft"
         }
       }
     },
@@ -1678,6 +1753,11 @@
         "tr": {
           "canonical": "teminat",
           "variants": ["marjin", "margin"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "margin",
+          "variants": ["keperluan margin"],
           "status": "draft"
         }
       }
@@ -1784,6 +1864,11 @@
           "canonical": "aracı kurum",
           "variants": ["broker", "komisyoncu"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "broker",
+          "variants": ["pialang", "orang tengah"],
+          "status": "draft"
         }
       }
     },
@@ -1888,6 +1973,11 @@
         "tr": {
           "canonical": "Durdurma mesafesi",
           "variants": ["zarar durdur mesafesi"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "jarak henti",
+          "variants": ["jarak ke henti rugi"],
           "status": "draft"
         }
       }
@@ -1994,6 +2084,11 @@
           "canonical": "azaltılmış risk",
           "variants": ["yarım risk", "düşük risk"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "risiko dikurangkan",
+          "variants": ["separuh risiko", "risiko lebih kecil"],
+          "status": "draft"
         }
       }
     },
@@ -2098,6 +2193,11 @@
         "tr": {
           "canonical": "altın",
           "variants": ["altin", "altına", "altının"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "emas",
+          "variants": ["harga emas"],
           "status": "draft"
         }
       }
@@ -2204,6 +2304,11 @@
           "canonical": "grafik",
           "variants": ["grafiği", "grafikte", "çizelge"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "carta",
+          "variants": ["chart", "graf"],
+          "status": "draft"
         }
       }
     },
@@ -2308,6 +2413,11 @@
         "tr": {
           "canonical": "zaman dilimi",
           "variants": ["zaman aralığı", "timeframe"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "jangka masa",
+          "variants": ["rangka masa", "timeframe", "time frame"],
           "status": "draft"
         }
       }
@@ -2414,6 +2524,11 @@
           "canonical": "mum",
           "variants": ["mumlar", "mum çubuğu"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "lilin",
+          "variants": ["candle", "candlestick"],
+          "status": "draft"
         }
       }
     },
@@ -2518,6 +2633,11 @@
         "tr": {
           "canonical": "kapanmış mum",
           "variants": ["kapanan mum", "kapanış mumu"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "lilin ditutup",
+          "variants": ["bar ditutup", "candle yang sudah ditutup"],
           "status": "draft"
         }
       }
@@ -2624,6 +2744,11 @@
           "canonical": "trend",
           "variants": ["eğilim", "gidişat"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "trend",
+          "variants": ["aliran", "arah aliran"],
+          "status": "draft"
         }
       }
     },
@@ -2728,6 +2853,11 @@
         "tr": {
           "canonical": "yükseliş trendi",
           "variants": ["yükselen trend", "yukarı yönlü trend"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "trend menaik",
+          "variants": ["uptrend", "aliran menaik"],
           "status": "draft"
         }
       }
@@ -2834,6 +2964,11 @@
           "canonical": "düşüş trendi",
           "variants": ["düşen trend", "aşağı yönlü trend"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "trend menurun",
+          "variants": ["downtrend", "aliran menurun"],
+          "status": "draft"
         }
       }
     },
@@ -2938,6 +3073,11 @@
         "tr": {
           "canonical": "yatay",
           "variants": ["yatay piyasa", "yatay seyir"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "mendatar",
+          "variants": ["sideways", "pasaran mendatar"],
           "status": "draft"
         }
       }
@@ -3044,6 +3184,11 @@
           "canonical": "destek",
           "variants": ["destek seviyesi", "destekler"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "sokongan",
+          "variants": ["paras sokongan", "support"],
+          "status": "draft"
         }
       }
     },
@@ -3148,6 +3293,11 @@
         "tr": {
           "canonical": "direnç",
           "variants": ["direnç seviyesi", "dirençler"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "rintangan",
+          "variants": ["paras rintangan", "resistance"],
           "status": "draft"
         }
       }
@@ -3254,6 +3404,11 @@
           "canonical": "yukarı kırılım",
           "variants": ["yükseliş kırılımı", "breakout"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "breakout",
+          "variants": ["pecah ke atas", "tembus ke atas"],
+          "status": "draft"
         }
       }
     },
@@ -3358,6 +3513,11 @@
         "tr": {
           "canonical": "aşağı kırılım",
           "variants": ["düşüş kırılımı", "breakdown"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "breakdown",
+          "variants": ["pecah ke bawah", "tembus ke bawah"],
           "status": "draft"
         }
       }
@@ -3464,6 +3624,11 @@
           "canonical": "geri çekilme",
           "variants": ["düzeltme", "pullback"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "penarikan balik",
+          "variants": ["pullback", "pembetulan", "retracement"],
+          "status": "draft"
         }
       }
     },
@@ -3568,6 +3733,11 @@
         "tr": {
           "canonical": "ralli",
           "variants": ["toparlanma", "tepki yükselişi"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "rali",
+          "variants": ["rally", "lantunan"],
           "status": "draft"
         }
       }
@@ -3674,6 +3844,11 @@
           "canonical": "trend dönüşü",
           "variants": ["tersine dönüş"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "pembalikan arah",
+          "variants": ["pembalikan trend", "reversal"],
+          "status": "draft"
         }
       }
     },
@@ -3778,6 +3953,11 @@
         "tr": {
           "canonical": "aralık",
           "variants": ["işlem aralığı", "range"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "julat",
+          "variants": ["range", "julat harga"],
           "status": "draft"
         }
       }
@@ -3884,6 +4064,11 @@
           "canonical": "volatilite",
           "variants": ["oynaklık", "dalgalanma"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "turun naik",
+          "variants": ["volatiliti", "ketidaktentuan"],
+          "status": "draft"
         }
       }
     },
@@ -3988,6 +4173,11 @@
         "tr": {
           "canonical": "momentum",
           "variants": ["ivme"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "momentum",
+          "variants": ["daya dorongan"],
           "status": "draft"
         }
       }
@@ -4094,6 +4284,11 @@
           "canonical": "aşırı alım",
           "variants": ["aşırı alınmış", "overbought"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "terlebih beli",
+          "variants": ["overbought", "belian berlebihan"],
+          "status": "draft"
         }
       }
     },
@@ -4198,6 +4393,11 @@
         "tr": {
           "canonical": "aşırı satım",
           "variants": ["aşırı satılmış", "oversold"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "terlebih jual",
+          "variants": ["oversold", "jualan berlebihan"],
           "status": "draft"
         }
       }
@@ -4304,6 +4504,11 @@
           "canonical": "kanal",
           "variants": ["kanallar", "regresyon kanalı"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "saluran",
+          "variants": ["channel", "kanal"],
+          "status": "draft"
         }
       }
     },
@@ -4409,6 +4614,11 @@
           "canonical": "koridor",
           "variants": ["koridorlar", "kanal bandı"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "koridor",
+          "variants": ["jalur saluran"],
+          "status": "draft"
         }
       }
     },
@@ -4511,6 +4721,11 @@
           "status": "draft"
         },
         "tr": {
+          "canonical": "UOEDT",
+          "variants": [],
+          "status": "draft"
+        },
+        "ms-MY": {
           "canonical": "UOEDT",
           "variants": [],
           "status": "draft"
@@ -4619,6 +4834,11 @@
           "canonical": "LOEDT",
           "variants": [],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "LOEDT",
+          "variants": [],
+          "status": "draft"
         }
       }
     },
@@ -4721,6 +4941,11 @@
           "status": "draft"
         },
         "tr": {
+          "canonical": "baseline",
+          "variants": [],
+          "status": "draft"
+        },
+        "ms-MY": {
           "canonical": "baseline",
           "variants": [],
           "status": "draft"
@@ -4829,6 +5054,11 @@
           "canonical": "aşırı uzama",
           "variants": ["aşırı genişleme", "overextension"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "lanjutan berlebihan",
+          "variants": ["overextension", "terlalu melebar"],
+          "status": "draft"
         }
       }
     },
@@ -4933,6 +5163,11 @@
         "tr": {
           "canonical": "ortalamaya dönüş",
           "variants": ["ortalamaya geri dönüş", "mean reversion"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "kembali ke purata",
+          "variants": ["mean reversion", "pulangan ke purata"],
           "status": "draft"
         }
       }
@@ -5039,6 +5274,11 @@
           "canonical": "birleşik",
           "variants": ["birleşik trend", "konsolide"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "disatukan",
+          "variants": ["trend disatukan", "penyatuan"],
+          "status": "draft"
         }
       }
     },
@@ -5143,6 +5383,11 @@
         "tr": {
           "canonical": "denge",
           "variants": ["denge bölgesi", "dengede"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "keseimbangan",
+          "variants": ["zon keseimbangan", "ekuilibrium"],
           "status": "draft"
         }
       }
@@ -5249,6 +5494,11 @@
           "canonical": "değer bölgesi",
           "variants": ["iskonto bölgesi", "alt bölge"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "zon nilai",
+          "variants": ["zon diskaun", "zon bawah"],
+          "status": "draft"
         }
       }
     },
@@ -5353,6 +5603,11 @@
         "tr": {
           "canonical": "prim bölgesi",
           "variants": ["pahalı bölge", "üst bölge"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "zon premium",
+          "variants": ["zon mahal", "zon atas"],
           "status": "draft"
         }
       }
@@ -5459,6 +5714,11 @@
           "canonical": "trend çatışması",
           "variants": ["çelişen trendler", "trendler çelişiyor"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "konflik trend",
+          "variants": ["trend bercanggah", "trend tidak selari"],
+          "status": "draft"
         }
       }
     },
@@ -5563,6 +5823,11 @@
         "tr": {
           "canonical": "stokastik",
           "variants": ["stokastik osilatör", "stochastic"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "stochastic",
+          "variants": ["pengayun stochastic", "stokastik"],
           "status": "draft"
         }
       }
@@ -5669,6 +5934,11 @@
           "canonical": "sentez",
           "variants": ["sentez okuması", "sentez sonucu"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "sintesis",
+          "variants": ["hasil sintesis", "synthesis"],
+          "status": "draft"
         }
       }
     },
@@ -5773,6 +6043,11 @@
         "tr": {
           "canonical": "arketip",
           "variants": ["senaryo türü", "archetype"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "arketaip",
+          "variants": ["jenis senario", "archetype"],
           "status": "draft"
         }
       }
@@ -5879,6 +6154,11 @@
           "canonical": "trend devamı",
           "variants": [],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "kesinambungan trend",
+          "variants": ["kesinambungan", "trend berterusan"],
+          "status": "draft"
         }
       }
     },
@@ -5983,6 +6263,11 @@
         "tr": {
           "canonical": "trende karşı",
           "variants": ["karşı trend", "counter-trend"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "melawan trend",
+          "variants": ["counter-trend", "berlawanan dengan trend"],
           "status": "draft"
         }
       }
@@ -6089,6 +6374,11 @@
           "canonical": "trend yönünde",
           "variants": ["trendle birlikte", "trend takibi"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "searah trend",
+          "variants": ["mengikut trend", "with-trend"],
+          "status": "draft"
         }
       }
     },
@@ -6193,6 +6483,11 @@
         "tr": {
           "canonical": "tükenme",
           "variants": ["yorulma", "tükenmişlik"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "keletihan trend",
+          "variants": ["kehabisan tenaga", "exhaustion"],
           "status": "draft"
         }
       }
@@ -6299,6 +6594,11 @@
           "canonical": "ani geri dönüş",
           "variants": ["snapback", "sert tepki"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "lantunan mendadak",
+          "variants": ["snapback", "kembali pantas"],
+          "status": "draft"
         }
       }
     },
@@ -6403,6 +6703,11 @@
         "tr": {
           "canonical": "geçersiz kılma",
           "variants": ["geçersizlik seviyesi", "invalidation"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "pembatalan",
+          "variants": ["paras pembatalan", "invalidasi"],
           "status": "draft"
         }
       }
@@ -6509,6 +6814,11 @@
           "canonical": "hareket alanı",
           "variants": ["bir sonraki seviyeye kadar alan", "boşluk"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "ruang gerak",
+          "variants": ["ruang ke paras seterusnya", "baki ruang"],
+          "status": "draft"
         }
       }
     },
@@ -6613,6 +6923,11 @@
         "tr": {
           "canonical": "dikkat",
           "variants": ["ihtiyat", "temkinli"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "berhati-hati",
+          "variants": ["waspada", "amaran waspada"],
           "status": "draft"
         }
       }
@@ -6719,6 +7034,11 @@
           "canonical": "eski veri",
           "variants": ["güncel değil", "bayat veri"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "data lapuk",
+          "variants": ["data lama", "tidak dikemas kini"],
+          "status": "draft"
         }
       }
     },
@@ -6823,6 +7143,11 @@
         "tr": {
           "canonical": "piyasa kapalı",
           "variants": ["piyasalar kapalı", "borsa kapalı"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "pasaran ditutup",
+          "variants": ["pasaran tutup", "market tutup"],
           "status": "draft"
         }
       }
@@ -6929,6 +7254,11 @@
           "canonical": "sensör",
           "variants": ["sensörler", "gösterge"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "sensor",
+          "variants": ["penderia", "penunjuk"],
+          "status": "draft"
         }
       }
     },
@@ -7033,6 +7363,11 @@
         "tr": {
           "canonical": "okuma",
           "variants": ["okumalar", "ölçüm"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "bacaan",
+          "variants": ["hasil bacaan", "reading"],
           "status": "draft"
         }
       }
@@ -7139,6 +7474,11 @@
           "canonical": "haber karartması",
           "variants": ["haber penceresi", "haber yasağı dönemi"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "sekatan berita",
+          "variants": ["tetingkap berita", "tempoh blackout"],
+          "status": "draft"
         }
       }
     },
@@ -7243,6 +7583,11 @@
         "tr": {
           "canonical": "ekonomik takvim",
           "variants": ["ekonomik olaylar", "haber takvimi"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "kalendar ekonomi",
+          "variants": ["acara ekonomi", "jadual berita"],
           "status": "draft"
         }
       }
@@ -7349,6 +7694,11 @@
           "canonical": "yüksek etkili haber",
           "variants": ["önemli haberler", "büyük haber"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "berita berimpak tinggi",
+          "variants": ["impak tinggi", "berita penting"],
+          "status": "draft"
         }
       }
     },
@@ -7452,6 +7802,11 @@
         },
         "tr": {
           "canonical": "enflasyon",
+          "variants": [],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "inflasi",
           "variants": [],
           "status": "draft"
         }
@@ -7559,6 +7914,11 @@
           "canonical": "faiz oranı",
           "variants": ["faiz", "faiz kararı"],
           "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "kadar faedah",
+          "variants": ["kadar dasar", "keputusan kadar faedah"],
+          "status": "draft"
         }
       }
     },
@@ -7663,6 +8023,11 @@
         "tr": {
           "canonical": "ABD doları",
           "variants": ["dolar", "dolar endeksi"],
+          "status": "draft"
+        },
+        "ms-MY": {
+          "canonical": "dolar AS",
+          "variants": ["dolar", "indeks dolar"],
           "status": "draft"
         }
       }

@@ -111,6 +111,11 @@ const HEADLINES: Readonly<Record<string, Headlines>> = {
     ranged:
       'Fiyat {LAST_PRICE} civarında, günün {DAY.low} ile {DAY.high} aralığında',
   },
+  ms: {
+    plain: 'Harga berhampiran {LAST_PRICE}',
+    ranged:
+      'Harga berhampiran {LAST_PRICE}, dalam julat hari ini daripada {DAY.low} hingga {DAY.high}',
+  },
 };
 
 const NO_PRICE: Readonly<Record<string, string>> = {

@@ -185,6 +185,14 @@ const GEO_COUNTRY_TO_LOCALE: Record<string, GeoLocaleBundle> = {
     timeFormat: '24h',
     currency: 'BRL',
   },
+  MY: {
+    countryCode: 'MY',
+    language: 'ms-MY',
+    timezone: 'Asia/Kuala_Lumpur',
+    dateFormat: 'DMY',
+    timeFormat: '24h',
+    currency: 'MYR',
+  },
   // Italy has no SUPPORTED_COUNTRIES row of its own (policy §4.A), so it keeps
   // the Eurozone `countryCode: 'EU'` but resolves to the Italian language.
   IT: {

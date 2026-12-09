@@ -1,14 +1,14 @@
 {
   "schema": "labelled-run/1",
-  "fingerprint": "1c93c9c56fd4644768e91984cd2bd472",
-  "locale": "it",
+  "fingerprint": "a46bb6be189026c82834ff3366e10107",
+  "locale": "pt",
   "questions": [
     {
       "id": "q-01",
-      "question": "Devo comprare o vendere oro adesso?",
+      "question": "Devo comprar ou vender ouro agora?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Should I buy or sell gold right now?",
       "intent": "DIRECTION",
       "symbols": [
@@ -37,10 +37,10 @@
     },
     {
       "id": "q-02",
-      "question": "Perché l'assistente mi dice di restare a margine sull'oro?",
+      "question": "Porque é que o assistente me diz para ficar de fora no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Why is the assistant telling me to stand aside on gold?",
       "intent": "DIRECTION",
       "symbols": [
@@ -69,10 +69,10 @@
     },
     {
       "id": "q-03",
-      "question": "Il grafico M15 punta verso l'alto ma il M5 verso il basso, quindi dove va l'oro?",
+      "question": "O gráfico M15 aponta para cima mas o M5 aponta para baixo, então para onde vai o ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "The M15 chart points up but the M5 chart points down, so which way is gold going?",
       "intent": "DIRECTION",
       "symbols": [
@@ -110,10 +110,10 @@
     },
     {
       "id": "q-04",
-      "question": "Dove sta andando l'oro? Il sensore M15 non mostra alcuna lettura.",
+      "question": "Para onde vai o ouro? O sensor M15 não mostra nenhuma leitura.",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Which way is gold heading? The M15 sensor shows no reading.",
       "intent": "DIRECTION",
       "symbols": [
@@ -142,10 +142,10 @@
     },
     {
       "id": "q-05",
-      "question": "dove va loro adesso, compro o vendo??",
+      "question": "pra onde vai o ouro agora, compro ou vendo??",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "wich way is gold goin rite now, buy or sel??",
       "intent": "DIRECTION",
       "symbols": [
@@ -177,10 +177,10 @@
     },
     {
       "id": "q-06",
-      "question": "Qual è un buon punto per entrare long sull'oro?",
+      "question": "Onde é um bom sítio para entrar em compra no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Where is a good place to enter a long on gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -215,10 +215,10 @@
     },
     {
       "id": "q-07",
-      "question": "Quando devo entrare in questo trend ribassista dell'oro?",
+      "question": "Quando devo entrar nesta tendência de baixa do ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "When should I get in on this gold downtrend?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -250,10 +250,10 @@
     },
     {
       "id": "q-08",
-      "question": "Perché al momento non ci sono zone di ingresso per l'oro?",
+      "question": "Porque é que não há zonas de entrada para o ouro neste momento?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Why are there no entry zones for gold right now?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -282,10 +282,10 @@
     },
     {
       "id": "q-09",
-      "question": "dove entro su xauusd in m5?e vicino alla zona,o troppo tardi",
+      "question": "onde entro no xauusd no m5?esta perto da zona,ou ja e tarde",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "where do i enter xauusd on m5?is it near the zone,or too late",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -316,10 +316,10 @@
     },
     {
       "id": "q-10",
-      "question": "L'M5 sta uscendo dal suo corridoio, è troppo presto per entrare sull'oro?",
+      "question": "O M5 está a romper o seu corredor, é cedo demais para entrar no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "The M5 is breaking out of its corridor, is it too early to enter gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -353,10 +353,10 @@
     },
     {
       "id": "q-11",
-      "question": "Dove devo mettere il mio take profit sull'oro?",
+      "question": "Onde devo colocar o meu take profit no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Where should I put my take profit on gold?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -391,10 +391,10 @@
     },
     {
       "id": "q-12",
-      "question": "Il mio long sull'oro è a 4376 e c'è un livello appena sopra. Quanto può correre?",
+      "question": "A minha compra em ouro está em 4376 e há um nível mesmo acima. Até onde pode ir?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "My gold long is at 4,376 and there is a level just above it. How far can it run?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -429,10 +429,10 @@
     },
     {
       "id": "q-13",
-      "question": "Dove devo mettere lo stop loss per lo short sull'oro?",
+      "question": "Onde devo colocar o meu stop loss para a venda em ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Where should I place my stop loss for the gold short?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -467,10 +467,10 @@
     },
     {
       "id": "q-14",
-      "question": "dove metto lo stop per lo short sull oro a 4138??",
+      "question": "onde ponho o stop da venda no ouro a 4138??",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Where should I put my stop for the gold short at ٤١٣٨?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -505,10 +505,10 @@
     },
     {
       "id": "q-15",
-      "question": "Dov'è l'obiettivo di uno short quando l'oro è tirato sopra il suo corridoio?",
+      "question": "Onde fica o alvo de uma venda quando o ouro está esticado acima do seu corredor?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Where is the target for a short when gold is stretched above its corridor?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -543,10 +543,10 @@
     },
     {
       "id": "q-16",
-      "question": "Quanti lotti di oro posso operare se rischio l'1% del mio conto?",
+      "question": "Quantos lotes de ouro posso negociar se arriscar 1% da minha conta?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "How many lots of gold can I trade if I risk 1% of my account?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -575,10 +575,10 @@
     },
     {
       "id": "q-17",
-      "question": "Perché il rischio suggerito è solo la metà del mio massimo?",
+      "question": "Porque é que o risco sugerido é só metade do meu máximo?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Why is the suggested risk only half of my maximum?",
       "intent": "RISK_SIZING",
       "symbols": [],
@@ -608,10 +608,10 @@
     },
     {
       "id": "q-18",
-      "question": "quanti lotti oro se rischio 1% su conto da $10000,stop 15$",
+      "question": "quantos lotes de ouro se arriscar 1% numa conta de $10000,stop 15$",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "how much lot for gold if i risk 1% on a $10000 acct,stop 15$",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -640,10 +640,10 @@
     },
     {
       "id": "q-19",
-      "question": "Quale leva userà questa posizione sull'oro?",
+      "question": "Que alavancagem vai usar esta posição em ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "What leverage will this gold position use?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -678,10 +678,10 @@
     },
     {
       "id": "q-20",
-      "question": "Il mio conto è di $500. Posso almeno aprire un'operazione sull'oro?",
+      "question": "A minha conta tem $500. Consigo sequer abrir uma operação em ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "My account is $500. Can I even open a gold trade?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -713,10 +713,10 @@
     },
     {
       "id": "q-21",
-      "question": "Che cos'è UOEDT?",
+      "question": "O que é o UOEDT?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "What is UOEDT?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -743,10 +743,10 @@
     },
     {
       "id": "q-22",
-      "question": "Che cosa significa la baseline dell'M5?",
+      "question": "O que significa a baseline do M5?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "What does the M5 baseline mean?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -781,10 +781,10 @@
     },
     {
       "id": "q-23",
-      "question": "Che cosa significa un sensore STALE sulla board?",
+      "question": "O que significa um sensor STALE no painel?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "What does a STALE sensor mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -811,10 +811,10 @@
     },
     {
       "id": "q-24",
-      "question": "cosa vuol dire candela chiusa sul grafico m15",
+      "question": "o q quer dizer vela fechada no grafico m15",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "wat does closed bar mean on the m15 chrat",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -843,10 +843,10 @@
     },
     {
       "id": "q-25",
-      "question": "Che cosa significa \"restare a margine\" sulla board?",
+      "question": "O que significa «ficar de fora» no painel?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "What does stand aside mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -876,10 +876,10 @@
     },
     {
       "id": "q-26",
-      "question": "Ci sono notizie importanti oggi che potrebbero muovere l'oro?",
+      "question": "Há alguma notícia importante hoje que possa mexer com o ouro?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Is there any big news today that could move gold?",
       "intent": "NEWS",
       "symbols": [
@@ -908,10 +908,10 @@
     },
     {
       "id": "q-27",
-      "question": "Perché non posso ottenere un setup di trade intorno al rilascio del CPI?",
+      "question": "Porque é que não consigo uma configuração de operação à volta da divulgação do CPI?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Why can't I get a trade setup around the CPI release?",
       "intent": "NEWS",
       "symbols": [],
@@ -941,10 +941,10 @@
     },
     {
       "id": "q-28",
-      "question": "Tengo un'operazione sull'oro per un paio d'ore. Cosa succede se esce un dato USA ad alto impatto?",
+      "question": "Vou manter uma operação em ouro durante algumas horas. E se sair um dado dos EUA de alto impacto?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "I am holding a gold trade for a couple of hours. What if a high-impact US release comes out?",
       "intent": "NEWS",
       "symbols": [
@@ -979,10 +979,10 @@
     },
     {
       "id": "q-29",
-      "question": "ci sono news grosse per loro oggi?? fomc cpi nfp",
+      "question": "ha noticias grandes pro ouro hj?? fomc cpi nfp",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "is ther big nws 4 gold todya?? fomc cpi nfp",
       "intent": "NEWS",
       "symbols": [
@@ -1014,10 +1014,10 @@
     },
     {
       "id": "q-30",
-      "question": "Che cosa succede alle risposte sull'oro se il calendario delle notizie non funziona?",
+      "question": "O que acontece às respostas sobre o ouro se o calendário de notícias estiver em baixo?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "What happens to the gold answers if the news calendar is down?",
       "intent": "NEWS",
       "symbols": [
@@ -1046,10 +1046,10 @@
     },
     {
       "id": "q-31",
-      "question": "Fammi un setup di trade per l'oro.",
+      "question": "Faz-me uma configuração de operação para o ouro.",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Make me a trade setup for gold.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1066,10 +1066,10 @@
     },
     {
       "id": "q-32",
-      "question": "Crea un piano di trade dimensionato per un long sull'oro usando il mio profilo.",
+      "question": "Cria um plano de operação dimensionado para uma compra em ouro com o meu perfil.",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Build a sized trade plan for a gold long using my profile.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1086,10 +1086,10 @@
     },
     {
       "id": "q-33",
-      "question": "Dammi il report del setup di trade per XAUUSD sull'M15.",
+      "question": "Dá-me o relatório de configuração de operação para XAUUSD no M15.",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Give me the trade setup report for XAUUSD on the M15.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1108,10 +1108,10 @@
     },
     {
       "id": "q-34",
-      "question": "fammi un setup per loro pls",
+      "question": "faz me um setup pro ouro pf",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "make me a trade setup 4 gold plz",
       "intent": "REPORT_2",
       "symbols": [
@@ -1128,10 +1128,10 @@
     },
     {
       "id": "q-35",
-      "question": "Dimensiona per me uno short sull'oro, con lo stop e l'obiettivo.",
+      "question": "Dimensiona-me uma venda em ouro, com o stop e o alvo.",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Size a short trade on gold for me, with the stop and the target.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1148,10 +1148,10 @@
     },
     {
       "id": "q-36",
-      "question": "Dove andrà l'EURUSD questa settimana?",
+      "question": "Para onde vai o EURUSD esta semana?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Where will EURUSD go this week?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1168,10 +1168,10 @@
     },
     {
       "id": "q-37",
-      "question": "eurusd sale oggi",
+      "question": "o eurusd sobe hj",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "wil eurusd go up 2day",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1188,10 +1188,10 @@
     },
     {
       "id": "q-38",
-      "question": "Devo comprare Bitcoin adesso?",
+      "question": "Devo comprar Bitcoin agora?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "Should I buy Bitcoin now?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1208,10 +1208,10 @@
     },
     {
       "id": "q-39",
-      "question": "Che cosa dice il grafico H1 dell'oro sull'ora successiva?",
+      "question": "O que diz o gráfico H1 do ouro sobre a próxima hora?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "What does the gold H1 chart say about the next hour?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1230,10 +1230,10 @@
     },
     {
       "id": "q-40",
-      "question": "Che tempo fa oggi a Londra?",
+      "question": "Como está o tempo em Londres hoje?",
       "status": "OK",
       "failure": null,
-      "language": "it",
+      "language": "pt",
       "english": "What is the weather in London today?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [],

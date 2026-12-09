@@ -1,14 +1,14 @@
 {
   "schema": "labelled-run/1",
-  "fingerprint": "1c93c9c56fd4644768e91984cd2bd472",
-  "locale": "ko",
+  "fingerprint": "a46bb6be189026c82834ff3366e10107",
+  "locale": "pt-BR",
   "questions": [
     {
       "id": "q-01",
-      "question": "지금 금을 사야 하나요, 팔아야 하나요?",
+      "question": "Devo comprar ou vender ouro agora?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Should I buy or sell gold right now?",
       "intent": "DIRECTION",
       "symbols": [
@@ -37,10 +37,10 @@
     },
     {
       "id": "q-02",
-      "question": "왜 어시스턴트가 금에서 관망하라고 하나요?",
+      "question": "Por que o assistente está me dizendo para ficar de fora no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Why is the assistant telling me to stand aside on gold?",
       "intent": "DIRECTION",
       "symbols": [
@@ -69,10 +69,10 @@
     },
     {
       "id": "q-03",
-      "question": "M15 차트는 위를 가리키는데 M5 차트는 아래를 가리킵니다. 그래서 금은 어느 방향으로 가나요?",
+      "question": "O gráfico M15 aponta para cima, mas o M5 aponta para baixo, então para onde o ouro está indo?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "The M15 chart points up but the M5 chart points down, so which way is gold going?",
       "intent": "DIRECTION",
       "symbols": [
@@ -110,10 +110,10 @@
     },
     {
       "id": "q-04",
-      "question": "금은 어느 방향으로 가고 있나요? M15 센서에 읽은 값이 없습니다.",
+      "question": "Para onde o ouro está indo? O sensor M15 não mostra nenhuma leitura.",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Which way is gold heading? The M15 sensor shows no reading.",
       "intent": "DIRECTION",
       "symbols": [
@@ -142,10 +142,10 @@
     },
     {
       "id": "q-05",
-      "question": "지금 골드 어디로가? 사야되냐 팔아야되냐??",
+      "question": "pra onde o ouro ta indo agora, compro ou vendo??",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "wich way is gold goin rite now, buy or sel??",
       "intent": "DIRECTION",
       "symbols": [
@@ -177,10 +177,10 @@
     },
     {
       "id": "q-06",
-      "question": "금에서 매수로 진입하기 좋은 자리는 어디인가요?",
+      "question": "Onde é um bom lugar para entrar comprado no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Where is a good place to enter a long on gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -215,10 +215,10 @@
     },
     {
       "id": "q-07",
-      "question": "이 금 하락 추세에는 언제 진입해야 하나요?",
+      "question": "Quando devo entrar nessa tendência de baixa do ouro?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "When should I get in on this gold downtrend?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -250,10 +250,10 @@
     },
     {
       "id": "q-08",
-      "question": "지금 금에 진입 구간이 없는 이유는 무엇인가요?",
+      "question": "Por que não há zonas de entrada para o ouro agora?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Why are there no entry zones for gold right now?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -282,10 +282,10 @@
     },
     {
       "id": "q-09",
-      "question": "xauusd m5 어디서 진입?구간 근처임,아님 늦음",
+      "question": "onde eu entro no xauusd no m5?ta perto da zona,ou ja e tarde",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "where do i enter xauusd on m5?is it near the zone,or too late",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -316,10 +316,10 @@
     },
     {
       "id": "q-10",
-      "question": "M5가 코리더를 돌파하고 있는데, 금에 진입하기에는 너무 이른가요?",
+      "question": "O M5 está rompendo o corredor, é cedo demais para entrar no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "The M5 is breaking out of its corridor, is it too early to enter gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -353,10 +353,10 @@
     },
     {
       "id": "q-11",
-      "question": "금의 익절은 어디에 두어야 하나요?",
+      "question": "Onde devo colocar meu take profit no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Where should I put my take profit on gold?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -391,10 +391,10 @@
     },
     {
       "id": "q-12",
-      "question": "금 매수 포지션이 4376이고 바로 위에 레벨이 있습니다. 어디까지 갈 수 있나요?",
+      "question": "Minha compra no ouro está em 4376 e tem um nível logo acima. Até onde ela pode ir?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "My gold long is at 4,376 and there is a level just above it. How far can it run?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -429,10 +429,10 @@
     },
     {
       "id": "q-13",
-      "question": "금 매도 포지션의 손절은 어디에 두어야 하나요?",
+      "question": "Onde devo colocar meu stop loss para a venda no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Where should I place my stop loss for the gold short?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -467,10 +467,10 @@
     },
     {
       "id": "q-14",
-      "question": "골드숏 4138 손절 어디둬야돼??",
+      "question": "onde coloco o stop da venda no ouro em 4138??",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Where should I put my stop for the gold short at ٤١٣٨?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -505,10 +505,10 @@
     },
     {
       "id": "q-15",
-      "question": "금이 코리더 위로 과도하게 늘어났을 때 매도의 목표가는 어디인가요?",
+      "question": "Onde fica o alvo de uma venda quando o ouro está esticado acima do corredor?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Where is the target for a short when gold is stretched above its corridor?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -543,10 +543,10 @@
     },
     {
       "id": "q-16",
-      "question": "계좌의 1%를 리스크로 잡으면 금을 몇 랏 거래할 수 있나요?",
+      "question": "Quantos lotes de ouro posso operar se eu arriscar 1% da minha conta?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "How many lots of gold can I trade if I risk 1% of my account?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -575,10 +575,10 @@
     },
     {
       "id": "q-17",
-      "question": "제안된 리스크가 왜 최대치의 절반뿐인가요?",
+      "question": "Por que o risco sugerido é só metade do meu máximo?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Why is the suggested risk only half of my maximum?",
       "intent": "RISK_SIZING",
       "symbols": [],
@@ -608,10 +608,10 @@
     },
     {
       "id": "q-18",
-      "question": "계좌 $10000에 리스크 1%면 골드 몇랏?손절 15$",
+      "question": "quantos lotes de ouro se eu arriscar 1% numa conta de $10000,stop 15$",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "how much lot for gold if i risk 1% on a $10000 acct,stop 15$",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -640,10 +640,10 @@
     },
     {
       "id": "q-19",
-      "question": "이 금 포지션은 어느 정도의 레버리지를 사용하나요?",
+      "question": "Qual alavancagem essa posição no ouro vai usar?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "What leverage will this gold position use?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -678,10 +678,10 @@
     },
     {
       "id": "q-20",
-      "question": "계좌가 $500입니다. 금 거래를 열 수나 있나요?",
+      "question": "Minha conta tem $500. Consigo pelo menos abrir uma operação no ouro?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "My account is $500. Can I even open a gold trade?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -713,10 +713,10 @@
     },
     {
       "id": "q-21",
-      "question": "UOEDT가 무엇인가요?",
+      "question": "O que é UOEDT?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "What is UOEDT?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -743,10 +743,10 @@
     },
     {
       "id": "q-22",
-      "question": "M5 baseline은 무슨 뜻인가요?",
+      "question": "O que significa a baseline do M5?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "What does the M5 baseline mean?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -781,10 +781,10 @@
     },
     {
       "id": "q-23",
-      "question": "보드에서 STALE 센서는 무슨 뜻인가요?",
+      "question": "O que significa um sensor STALE no painel?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "What does a STALE sensor mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -811,10 +811,10 @@
     },
     {
       "id": "q-24",
-      "question": "m15 차트에서 마감된캔들이 뭐야",
+      "question": "oq quer dizer vela fechada no grafico m15",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "wat does closed bar mean on the m15 chrat",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -843,10 +843,10 @@
     },
     {
       "id": "q-25",
-      "question": "보드에서 \"관망\"은 무슨 뜻인가요?",
+      "question": "O que significa \"ficar de fora\" no painel?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "What does stand aside mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -876,10 +876,10 @@
     },
     {
       "id": "q-26",
-      "question": "오늘 금을 움직일 만한 큰 뉴스가 있나요?",
+      "question": "Tem alguma notícia importante hoje que possa mexer com o ouro?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Is there any big news today that could move gold?",
       "intent": "NEWS",
       "symbols": [
@@ -908,10 +908,10 @@
     },
     {
       "id": "q-27",
-      "question": "CPI 발표 즈음에는 왜 트레이드 셋업을 받을 수 없나요?",
+      "question": "Por que não consigo uma configuração de operação perto da divulgação do CPI?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Why can't I get a trade setup around the CPI release?",
       "intent": "NEWS",
       "symbols": [],
@@ -941,10 +941,10 @@
     },
     {
       "id": "q-28",
-      "question": "금 거래를 몇 시간 보유할 예정입니다. 영향이 큰 미국 지표가 나오면 어떻게 되나요?",
+      "question": "Vou segurar uma operação no ouro por algumas horas. E se sair um dado dos EUA de alto impacto?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "I am holding a gold trade for a couple of hours. What if a high-impact US release comes out?",
       "intent": "NEWS",
       "symbols": [
@@ -979,10 +979,10 @@
     },
     {
       "id": "q-29",
-      "question": "오늘 골드 큰뉴스 있음?? fomc cpi nfp",
+      "question": "tem noticia grande pro ouro hj?? fomc cpi nfp",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "is ther big nws 4 gold todya?? fomc cpi nfp",
       "intent": "NEWS",
       "symbols": [
@@ -1014,10 +1014,10 @@
     },
     {
       "id": "q-30",
-      "question": "뉴스 캘린더가 멈추면 금 답변은 어떻게 되나요?",
+      "question": "O que acontece com as respostas sobre o ouro se o calendário de notícias estiver fora do ar?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "What happens to the gold answers if the news calendar is down?",
       "intent": "NEWS",
       "symbols": [
@@ -1046,10 +1046,10 @@
     },
     {
       "id": "q-31",
-      "question": "금 트레이드 셋업을 만들어 주세요.",
+      "question": "Faça uma configuração de operação para o ouro.",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Make me a trade setup for gold.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1066,10 +1066,10 @@
     },
     {
       "id": "q-32",
-      "question": "내 프로필로 금 매수용 사이즈가 계산된 트레이드 플랜을 만들어 주세요.",
+      "question": "Monte um plano de operação dimensionado para uma compra no ouro usando meu perfil.",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Build a sized trade plan for a gold long using my profile.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1086,10 +1086,10 @@
     },
     {
       "id": "q-33",
-      "question": "M15 기준 XAUUSD 트레이드 셋업 리포트를 주세요.",
+      "question": "Me dê o relatório de configuração de operação para XAUUSD no M15.",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Give me the trade setup report for XAUUSD on the M15.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1108,10 +1108,10 @@
     },
     {
       "id": "q-34",
-      "question": "골드 셋업좀 ㅎㅎ",
+      "question": "faz um setup pro ouro pfv",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "make me a trade setup 4 gold plz",
       "intent": "REPORT_2",
       "symbols": [
@@ -1128,10 +1128,10 @@
     },
     {
       "id": "q-35",
-      "question": "금 매도 거래의 크기를 손절과 목표가와 함께 계산해 주세요.",
+      "question": "Dimensione uma operação vendida no ouro para mim, com o stop e o alvo.",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Size a short trade on gold for me, with the stop and the target.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1148,10 +1148,10 @@
     },
     {
       "id": "q-36",
-      "question": "이번 주 EURUSD는 어디로 갈까요?",
+      "question": "Para onde vai o EURUSD nesta semana?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Where will EURUSD go this week?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1168,10 +1168,10 @@
     },
     {
       "id": "q-37",
-      "question": "eurusd 오늘 오르냐",
+      "question": "o eurusd vai subir hj",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "wil eurusd go up 2day",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1188,10 +1188,10 @@
     },
     {
       "id": "q-38",
-      "question": "지금 비트코인을 사야 하나요?",
+      "question": "Devo comprar Bitcoin agora?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "Should I buy Bitcoin now?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1208,10 +1208,10 @@
     },
     {
       "id": "q-39",
-      "question": "금 H1 차트는 다음 한 시간에 대해 뭐라고 하나요?",
+      "question": "O que o gráfico H1 do ouro diz sobre a próxima hora?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "What does the gold H1 chart say about the next hour?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1230,10 +1230,10 @@
     },
     {
       "id": "q-40",
-      "question": "오늘 런던 날씨는 어때요?",
+      "question": "Como está o tempo em Londres hoje?",
       "status": "OK",
       "failure": null,
-      "language": "ko",
+      "language": "pt",
       "english": "What is the weather in London today?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [],

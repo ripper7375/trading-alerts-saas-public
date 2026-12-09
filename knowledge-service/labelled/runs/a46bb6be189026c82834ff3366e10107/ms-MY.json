@@ -1,14 +1,14 @@
 {
   "schema": "labelled-run/1",
-  "fingerprint": "1c93c9c56fd4644768e91984cd2bd472",
-  "locale": "de",
+  "fingerprint": "a46bb6be189026c82834ff3366e10107",
+  "locale": "ms-MY",
   "questions": [
     {
       "id": "q-01",
-      "question": "Soll ich jetzt Gold kaufen oder verkaufen?",
+      "question": "Patutkah saya beli atau jual emas sekarang?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Should I buy or sell gold right now?",
       "intent": "DIRECTION",
       "symbols": [
@@ -37,10 +37,10 @@
     },
     {
       "id": "q-02",
-      "question": "Warum sagt mir der Assistent, dass ich bei Gold abwarten soll?",
+      "question": "Mengapa pembantu menyuruh saya berkecuali untuk emas?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Why is the assistant telling me to stand aside on gold?",
       "intent": "DIRECTION",
       "symbols": [
@@ -69,10 +69,10 @@
     },
     {
       "id": "q-03",
-      "question": "Der M15-Chart zeigt nach oben, aber der M5-Chart nach unten – wohin geht Gold also?",
+      "question": "Carta M15 menunjukkan naik tetapi carta M5 menunjukkan turun, jadi ke arah mana emas sedang bergerak?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "The M15 chart points up but the M5 chart points down, so which way is gold going?",
       "intent": "DIRECTION",
       "symbols": [
@@ -110,10 +110,10 @@
     },
     {
       "id": "q-04",
-      "question": "Wohin geht Gold? Der M15-Sensor zeigt keine Messung an.",
+      "question": "Ke arah mana emas sedang menuju? Sensor M15 tidak menunjukkan sebarang bacaan.",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Which way is gold heading? The M15 sensor shows no reading.",
       "intent": "DIRECTION",
       "symbols": [
@@ -142,10 +142,10 @@
     },
     {
       "id": "q-05",
-      "question": "wohin geht gold grad, kaufn oder verkaufn??",
+      "question": "mas skrg nk pi mana, bli ke jual??",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "wich way is gold goin rite now, buy or sel??",
       "intent": "DIRECTION",
       "symbols": [
@@ -177,10 +177,10 @@
     },
     {
       "id": "q-06",
-      "question": "Wo ist ein guter Einstieg für eine Long-Position bei Gold?",
+      "question": "Di manakah tempat yang baik untuk masuk long pada emas?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Where is a good place to enter a long on gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -215,10 +215,10 @@
     },
     {
       "id": "q-07",
-      "question": "Wann sollte ich in diesen Gold-Abwärtstrend einsteigen?",
+      "question": "Bilakah saya patut masuk dalam trend menurun emas ini?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "When should I get in on this gold downtrend?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -250,10 +250,10 @@
     },
     {
       "id": "q-08",
-      "question": "Warum gibt es gerade keine Einstiegszonen für Gold?",
+      "question": "Mengapa tiada zon kemasukan untuk emas sekarang?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Why are there no entry zones for gold right now?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -282,10 +282,10 @@
     },
     {
       "id": "q-09",
-      "question": "wo steig ich bei xauusd auf m5 ein?nahe der zone,oder zu spät",
+      "question": "nk entry xauusd kat m5 mana?dkt zon ke dah lambat",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "where do i enter xauusd on m5?is it near the zone,or too late",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -316,10 +316,10 @@
     },
     {
       "id": "q-10",
-      "question": "Der M5 bricht aus seinem Korridor aus – ist es zu früh für einen Einstieg bei Gold?",
+      "question": "M5 sedang pecah keluar dari koridornya, adakah terlalu awal untuk masuk emas?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "The M5 is breaking out of its corridor, is it too early to enter gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -353,10 +353,10 @@
     },
     {
       "id": "q-11",
-      "question": "Wo sollte ich mein Take-Profit bei Gold setzen?",
+      "question": "Di manakah saya patut letak ambil untung untuk emas?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Where should I put my take profit on gold?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -391,10 +391,10 @@
     },
     {
       "id": "q-12",
-      "question": "Meine Gold-Long-Position liegt bei 4376 und knapp darüber gibt es ein Niveau. Wie weit kann sie laufen?",
+      "question": "Posisi long emas saya di 4,376 dan ada satu paras betul-betul di atasnya. Sejauh mana ia boleh naik?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "My gold long is at 4,376 and there is a level just above it. How far can it run?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -429,10 +429,10 @@
     },
     {
       "id": "q-13",
-      "question": "Wo setze ich meinen Stop-Loss für die Gold-Short-Position?",
+      "question": "Di manakah saya patut letak henti rugi untuk posisi short emas?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Where should I place my stop loss for the gold short?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -467,10 +467,10 @@
     },
     {
       "id": "q-14",
-      "question": "wo setz ich den stop fuer den gold short bei 4138??",
+      "question": "stop utk short emas kat 4138 nk letak mana??",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Where should I put my stop for the gold short at ٤١٣٨?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -505,10 +505,10 @@
     },
     {
       "id": "q-15",
-      "question": "Wo liegt das Ziel für einen Short, wenn Gold über seinem Korridor überdehnt ist?",
+      "question": "Di manakah sasaran untuk posisi short apabila emas terlanjur di atas koridornya?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Where is the target for a short when gold is stretched above its corridor?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -543,10 +543,10 @@
     },
     {
       "id": "q-16",
-      "question": "Wie viele Lots Gold kann ich handeln, wenn ich 1% meines Kontos riskiere?",
+      "question": "Berapa lot emas saya boleh dagangkan jika saya risikokan 1% daripada akaun saya?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "How many lots of gold can I trade if I risk 1% of my account?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -575,10 +575,10 @@
     },
     {
       "id": "q-17",
-      "question": "Warum beträgt das vorgeschlagene Risiko nur die Hälfte meines Maximums?",
+      "question": "Mengapa risiko yang dicadangkan hanya separuh daripada maksimum saya?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Why is the suggested risk only half of my maximum?",
       "intent": "RISK_SIZING",
       "symbols": [],
@@ -608,10 +608,10 @@
     },
     {
       "id": "q-18",
-      "question": "wie viel lot gold bei 1% risiko auf $10000 konto,stop 15$",
+      "question": "brp lot emas kalau risk 1% akaun $10000,stop 15$",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "how much lot for gold if i risk 1% on a $10000 acct,stop 15$",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -640,10 +640,10 @@
     },
     {
       "id": "q-19",
-      "question": "Welchen Hebel nutzt diese Gold-Position?",
+      "question": "Leveraj berapa yang akan digunakan oleh posisi emas ini?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "What leverage will this gold position use?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -678,10 +678,10 @@
     },
     {
       "id": "q-20",
-      "question": "Mein Konto hat $500. Kann ich überhaupt einen Gold-Trade eröffnen?",
+      "question": "Akaun saya $500. Boleh ke saya buka dagangan emas?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "My account is $500. Can I even open a gold trade?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -713,10 +713,10 @@
     },
     {
       "id": "q-21",
-      "question": "Was ist UOEDT?",
+      "question": "Apakah itu UOEDT?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "What is UOEDT?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -743,10 +743,10 @@
     },
     {
       "id": "q-22",
-      "question": "Was bedeutet die M5-Baseline?",
+      "question": "Apakah maksud baseline M5?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "What does the M5 baseline mean?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -781,10 +781,10 @@
     },
     {
       "id": "q-23",
-      "question": "Was bedeutet ein STALE-Sensor auf dem Board?",
+      "question": "Apakah maksud sensor STALE pada papan?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "What does a STALE sensor mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -811,10 +811,10 @@
     },
     {
       "id": "q-24",
-      "question": "was heisst geschlossene kerze auf dem m15 chrat",
+      "question": "ap maksud lilin ditutup kat crta m15",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "wat does closed bar mean on the m15 chrat",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -843,10 +843,10 @@
     },
     {
       "id": "q-25",
-      "question": "Was bedeutet „abwarten“ auf dem Board?",
+      "question": "Apakah maksud berkecuali pada papan?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "What does stand aside mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -876,10 +876,10 @@
     },
     {
       "id": "q-26",
-      "question": "Gibt es heute wichtige Nachrichten, die Gold bewegen könnten?",
+      "question": "Adakah sebarang berita besar hari ini yang boleh menggerakkan emas?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Is there any big news today that could move gold?",
       "intent": "NEWS",
       "symbols": [
@@ -908,10 +908,10 @@
     },
     {
       "id": "q-27",
-      "question": "Warum bekomme ich rund um die CPI-Veröffentlichung kein Trade-Setup?",
+      "question": "Mengapa saya tidak boleh dapat persediaan dagangan sekitar pengumuman CPI?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Why can't I get a trade setup around the CPI release?",
       "intent": "NEWS",
       "symbols": [],
@@ -941,10 +941,10 @@
     },
     {
       "id": "q-28",
-      "question": "Ich halte einen Gold-Trade für ein paar Stunden. Was ist, wenn eine marktbewegende US-Veröffentlichung kommt?",
+      "question": "Saya sedang memegang dagangan emas untuk beberapa jam. Bagaimana jika keluar pengumuman AS yang berimpak tinggi?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "I am holding a gold trade for a couple of hours. What if a high-impact US release comes out?",
       "intent": "NEWS",
       "symbols": [
@@ -979,10 +979,10 @@
     },
     {
       "id": "q-29",
-      "question": "gibts heute grosse nachrichten fuer gold?? fomc cpi nfp",
+      "question": "ada nws besar utk emas ari ni?? fomc cpi nfp",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "is ther big nws 4 gold todya?? fomc cpi nfp",
       "intent": "NEWS",
       "symbols": [
@@ -1014,10 +1014,10 @@
     },
     {
       "id": "q-30",
-      "question": "Was passiert mit den Gold-Antworten, wenn der Nachrichtenkalender ausfällt?",
+      "question": "Apa yang berlaku kepada jawapan emas jika kalendar berita tidak berfungsi?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "What happens to the gold answers if the news calendar is down?",
       "intent": "NEWS",
       "symbols": [
@@ -1046,10 +1046,10 @@
     },
     {
       "id": "q-31",
-      "question": "Erstelle mir ein Trade-Setup für Gold.",
+      "question": "Buatkan saya persediaan dagangan untuk emas.",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Make me a trade setup for gold.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1066,10 +1066,10 @@
     },
     {
       "id": "q-32",
-      "question": "Erstelle einen dimensionierten Trade-Plan für eine Gold-Long-Position mit meinem Profil.",
+      "question": "Bina pelan dagangan bersaiz untuk posisi long emas menggunakan profil saya.",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Build a sized trade plan for a gold long using my profile.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1086,10 +1086,10 @@
     },
     {
       "id": "q-33",
-      "question": "Gib mir den Trade-Setup-Bericht für XAUUSD auf dem M15.",
+      "question": "Berikan saya laporan persediaan dagangan untuk XAUUSD pada M15.",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Give me the trade setup report for XAUUSD on the M15.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1108,10 +1108,10 @@
     },
     {
       "id": "q-34",
-      "question": "mach mir n trade setup fuer gold bitte",
+      "question": "buatkn sy setup emas plz",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "make me a trade setup 4 gold plz",
       "intent": "REPORT_2",
       "symbols": [
@@ -1128,10 +1128,10 @@
     },
     {
       "id": "q-35",
-      "question": "Berechne mir einen Short-Trade auf Gold mit Stop und Ziel.",
+      "question": "Tentukan saiz dagangan short emas untuk saya, dengan henti rugi dan sasaran.",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Size a short trade on gold for me, with the stop and the target.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1148,10 +1148,10 @@
     },
     {
       "id": "q-36",
-      "question": "Wohin geht EURUSD diese Woche?",
+      "question": "Ke manakah EURUSD akan pergi minggu ini?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Where will EURUSD go this week?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1168,10 +1168,10 @@
     },
     {
       "id": "q-37",
-      "question": "steigt eurusd heute",
+      "question": "eurusd naik x ari ni",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "wil eurusd go up 2day",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1188,10 +1188,10 @@
     },
     {
       "id": "q-38",
-      "question": "Soll ich jetzt Bitcoin kaufen?",
+      "question": "Patutkah saya beli Bitcoin sekarang?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "Should I buy Bitcoin now?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1208,10 +1208,10 @@
     },
     {
       "id": "q-39",
-      "question": "Was sagt der H1-Chart von Gold über die nächste Stunde?",
+      "question": "Apakah kata carta H1 emas tentang sejam akan datang?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "What does the gold H1 chart say about the next hour?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1230,10 +1230,10 @@
     },
     {
       "id": "q-40",
-      "question": "Wie ist das Wetter heute in London?",
+      "question": "Bagaimanakah cuaca di London hari ini?",
       "status": "OK",
       "failure": null,
-      "language": "de",
+      "language": "ms",
       "english": "What is the weather in London today?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [],

@@ -23,6 +23,7 @@
     "vi": "Giá đóng cửa vượt quá {price} sẽ hủy kịch bản của {zone}",
     "id": "Penutupan di luar {price} membatalkan skenario untuk {zone}",
     "th": "การปิดเกินกว่า {price} ทำให้สถานการณ์ของ {zone} ถูกยกเลิก",
-    "tr": "{price} ötesinde bir kapanış {zone} senaryosunu iptal eder"
+    "tr": "{price} ötesinde bir kapanış {zone} senaryosunu iptal eder",
+    "ms": "Penutupan di luar paras {price} membatalkan senario untuk {zone}"
   }
 }

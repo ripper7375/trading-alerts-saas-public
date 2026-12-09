@@ -1,10 +1,10 @@
 {
   "schema": "labelled-run-manifest/1",
-  "fingerprint": "1c93c9c56fd4644768e91984cd2bd472",
+  "fingerprint": "a46bb6be189026c82834ff3366e10107",
   "provenance": "STAND_IN",
   "model_id": "stand-in/labels-v1",
-  "prompt_version": "understand-1",
-  "prompt_sha256": "7afa76306b10f667301334ace50f2289d4f1384a598937a1beb1d6c309b781ed",
+  "prompt_version": "understand-2",
+  "prompt_sha256": "257338826e3488c0bfbb2c917261ffcef66d0b41b5ed279fd0d8aec48b94384a",
   "glossary_version": "1.0.0-draft",
   "base_set_sha256": "20767810cfe8b9adb43d1ad2ad78c37d500efd3bf100a38d0c7e56d2c4e37e6a",
   "locale_sha256": {
@@ -25,7 +25,8 @@
     "vi": "3e35ba192acd2818ada7a753450c61897b720f3c54b359c3d2e5f501e6ca2466",
     "id": "e22a652b54dc0d3fb9aab7bce1b7c1a082f156b4b4664a8c26a9ba744bb6d11a",
     "th": "8d7a8119cdc9b7fcefb40cd14c705b30bc1991c6056ccff01d92d1e3b646164d",
-    "tr": "3c80c752e77af3e8aa6f92dfb39ba8693f7903e578eab60c43ce6aecf9e57c21"
+    "tr": "3c80c752e77af3e8aa6f92dfb39ba8693f7903e578eab60c43ce6aecf9e57c21",
+    "ms-MY": "1ec4aaffec876b51251c555c9e9d701f3b12f04aaa9922d791220bd9bb162c4f"
   },
   "routing_version": "routing-v1",
   "locales": [
@@ -47,7 +48,8 @@
     "vi",
     "id",
     "th",
-    "tr"
+    "tr",
+    "ms-MY"
   ],
   "recorded_on": "2026-10-14",
   "calls": 0,

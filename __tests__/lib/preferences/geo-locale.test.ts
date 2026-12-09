@@ -130,3 +130,19 @@ describe('resolveTradingViewLocale', () => {
     expect(resolveTradingViewLocale(undefined)).toBe('en');
   });
 });
+
+describe('Malaysia (TA-L1)', () => {
+  it('resolves MY to ms-MY / MYR / Kuala Lumpur with its own countryCode', () => {
+    expect(resolveLocaleFromCountryHeader('my')).toEqual({
+      countryCode: 'MY',
+      language: 'ms-MY',
+      timezone: 'Asia/Kuala_Lumpur',
+      dateFormat: 'DMY',
+      timeFormat: '24h',
+      currency: 'MYR',
+    });
+    expect(isSupportedLanguage('ms-MY')).toBe(true);
+    expect(isValidPreference('countryCode', 'MY')).toBe(true);
+    expect(resolveTradingViewLocale('ms-MY')).toBe('ms_MY');
+  });
+});

@@ -77,8 +77,9 @@ const LANGUAGES = [
   'id',
   'th',
   'tr',
+  'ms',
 ];
-const LATIN = new Set(['en', 'es', 'de', 'pt', 'it', 'fr', 'id', 'tr']);
+const LATIN = new Set(['en', 'es', 'de', 'pt', 'it', 'fr', 'id', 'tr', 'ms']);
 const UNSPACED = new Set(['ja', 'zh', 'zh-TW', 'th', 'ko']);
 /** The fewest phrases a concept may have in a language. */
 const MIN_PHRASES = 2;

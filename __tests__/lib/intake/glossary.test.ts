@@ -197,9 +197,9 @@ describe('the committed glossary: the term list', () => {
   });
 });
 
-describe('the committed glossary: the 19 locales', () => {
-  it('writes every term in every one of the 19 locales, and in no other', () => {
-    expect(LOCALES).toHaveLength(19);
+describe('the committed glossary: the 20 locales', () => {
+  it('writes every term in every one of the 20 locales, and in no other', () => {
+    expect(LOCALES).toHaveLength(20);
     for (const term of GLOSSARY.terms) {
       expect(Object.keys(term.forms).sort()).toEqual([...LOCALES].sort());
     }

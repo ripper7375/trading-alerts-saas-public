@@ -15,6 +15,7 @@ export const FX_SUPPORTED_CURRENCIES = [
   'AED',
   'KRW',
   'BRL',
+  'MYR',
 ] as const;
 
 export type FxRateProvider = 'currencybeacon' | 'frankfurter' | 'fixed';

@@ -28,8 +28,8 @@ import { dictOf } from '../checks/helpers/checks-fixtures';
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 describe('the file', () => {
-  it('has one line for each of the 17 languages of the 19 locales, and no other', () => {
-    expect(LINE_LANGUAGES).toHaveLength(17);
+  it('has one line for each of the 18 languages of the 20 locales, and no other', () => {
+    expect(LINE_LANGUAGES).toHaveLength(18);
     expect(Object.keys(file.lines).sort()).toEqual([...LINE_LANGUAGES].sort());
     expect(checkInvalidationLines(file)).toEqual([]);
     expect(INVALIDATION_LINES.version).toBe('1.0.0-draft');
@@ -290,7 +290,7 @@ describe('loading the file', () => {
     jest.isolateModules(() => {
       const loaded = require('@/lib/reply/report1/invalidation-line');
       expect(loaded.INVALIDATION_LINES.version).toBe('1.0.0-draft');
-      expect(Object.keys(loaded.INVALIDATION_LINES.lines)).toHaveLength(17);
+      expect(Object.keys(loaded.INVALIDATION_LINES.lines)).toHaveLength(18);
     });
   });
 });

@@ -67,6 +67,7 @@ const LOCALES = [
   'id',
   'th',
   'tr',
+  'ms-MY',
 ];
 const KINDS = ['STAND_IN', 'LIVE'];
 const FORBIDDEN_KEY = /equity|commission/i;

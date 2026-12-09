@@ -564,7 +564,7 @@ describe('every language is read as it is written', () => {
   });
 
   it('holds a set of languages in the wording that the test can name', () => {
-    expect(Object.keys(WORDING.languages)).toHaveLength(17);
+    expect(Object.keys(WORDING.languages)).toHaveLength(18);
   });
 });
 

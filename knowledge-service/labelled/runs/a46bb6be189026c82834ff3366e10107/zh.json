@@ -1,14 +1,14 @@
 {
   "schema": "labelled-run/1",
-  "fingerprint": "1c93c9c56fd4644768e91984cd2bd472",
-  "locale": "hi",
+  "fingerprint": "a46bb6be189026c82834ff3366e10107",
+  "locale": "zh",
   "questions": [
     {
       "id": "q-01",
-      "question": "क्या मुझे अभी सोना खरीदना चाहिए या बेचना चाहिए?",
+      "question": "我现在应该买入还是卖出黄金？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Should I buy or sell gold right now?",
       "intent": "DIRECTION",
       "symbols": [
@@ -37,10 +37,10 @@
     },
     {
       "id": "q-02",
-      "question": "असिस्टेंट मुझे सोने में किनारे रहने के लिए क्यों कह रहा है?",
+      "question": "为什么助手让我在黄金上观望？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Why is the assistant telling me to stand aside on gold?",
       "intent": "DIRECTION",
       "symbols": [
@@ -69,10 +69,10 @@
     },
     {
       "id": "q-03",
-      "question": "M15 चार्ट ऊपर की ओर है लेकिन M5 चार्ट नीचे की ओर, तो सोना किस तरफ जा रहा है?",
+      "question": "M15图表向上，但M5图表向下，那么黄金会往哪个方向走？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "The M15 chart points up but the M5 chart points down, so which way is gold going?",
       "intent": "DIRECTION",
       "symbols": [
@@ -110,10 +110,10 @@
     },
     {
       "id": "q-04",
-      "question": "सोना किस दिशा में जा रहा है? M15 सेंसर कोई रीडिंग नहीं दिखा रहा।",
+      "question": "黄金往哪个方向走？M15传感器没有读数。",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Which way is gold heading? The M15 sensor shows no reading.",
       "intent": "DIRECTION",
       "symbols": [
@@ -142,10 +142,10 @@
     },
     {
       "id": "q-05",
-      "question": "gold abhi kidhar ja raha hai, kharidun ya bechun??",
+      "question": "黄金现在咋走 买还是卖??",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "wich way is gold goin rite now, buy or sel??",
       "intent": "DIRECTION",
       "symbols": [
@@ -177,10 +177,10 @@
     },
     {
       "id": "q-06",
-      "question": "सोने में लॉन्ग एंट्री के लिए अच्छी जगह कौन सी है?",
+      "question": "在黄金上做多，哪里是好的入场位置？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Where is a good place to enter a long on gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -215,10 +215,10 @@
     },
     {
       "id": "q-07",
-      "question": "मुझे सोने के इस डाउनट्रेंड में कब एंट्री लेनी चाहिए?",
+      "question": "我应该什么时候在这波黄金下降趋势中入场？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "When should I get in on this gold downtrend?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -250,10 +250,10 @@
     },
     {
       "id": "q-08",
-      "question": "अभी सोने के लिए एंट्री ज़ोन क्यों नहीं हैं?",
+      "question": "为什么现在黄金没有入场区域？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Why are there no entry zones for gold right now?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -282,10 +282,10 @@
     },
     {
       "id": "q-09",
-      "question": "xauusd m5 par kahan entry loon?zone ke paas hai ya late",
+      "question": "xauusd m5哪进场?靠近区域还是晚了",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "where do i enter xauusd on m5?is it near the zone,or too late",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -316,10 +316,10 @@
     },
     {
       "id": "q-10",
-      "question": "M5 अपने कॉरिडोर से बाहर निकल रहा है, क्या सोने में एंट्री लेना अभी जल्दी है?",
+      "question": "M5正在突破它的走廊，现在入场黄金是不是太早了？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "The M5 is breaking out of its corridor, is it too early to enter gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -353,10 +353,10 @@
     },
     {
       "id": "q-11",
-      "question": "सोने में मैं टेक प्रॉफिट कहाँ रखूँ?",
+      "question": "黄金的止盈应该放在哪里？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Where should I put my take profit on gold?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -391,10 +391,10 @@
     },
     {
       "id": "q-12",
-      "question": "सोने में मेरी खरीद 4376 पर है और ठीक ऊपर एक लेवल है। यह कितनी दूर जा सकती है?",
+      "question": "我的黄金多单在4376，上方不远处有一个价位。它还能走多远？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "My gold long is at 4,376 and there is a level just above it. How far can it run?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -429,10 +429,10 @@
     },
     {
       "id": "q-13",
-      "question": "सोने की बिक्री के लिए स्टॉप लॉस कहाँ रखूँ?",
+      "question": "黄金空单的止损应该放在哪里？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Where should I place my stop loss for the gold short?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -467,10 +467,10 @@
     },
     {
       "id": "q-14",
-      "question": "सोने की सेल का स्टॉप ४१३८ पर कहाँ रखूँ?",
+      "question": "黄金空单止损放在４１３８哪里？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Where should I put my stop for the gold short at ٤١٣٨?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -505,10 +505,10 @@
     },
     {
       "id": "q-15",
-      "question": "जब सोना अपने कॉरिडोर के ऊपर खिंच जाए तो बिक्री का टारगेट कहाँ है?",
+      "question": "当黄金在走廊上方过度拉伸时，空单的目标位在哪里？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Where is the target for a short when gold is stretched above its corridor?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -543,10 +543,10 @@
     },
     {
       "id": "q-16",
-      "question": "अगर मैं अपने खाते का 1% जोखिम लूँ तो सोने के कितने लॉट ट्रेड कर सकता हूँ?",
+      "question": "如果我冒账户1%的风险，可以交易多少手黄金？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "How many lots of gold can I trade if I risk 1% of my account?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -575,10 +575,10 @@
     },
     {
       "id": "q-17",
-      "question": "सुझाया गया जोखिम मेरे अधिकतम का सिर्फ आधा क्यों है?",
+      "question": "为什么建议的风险只有我最大值的一半？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Why is the suggested risk only half of my maximum?",
       "intent": "RISK_SIZING",
       "symbols": [],
@@ -608,10 +608,10 @@
     },
     {
       "id": "q-18",
-      "question": "$१०००० खाते पर 1% रिस्क हो तो सोने के कितने लॉट,स्टॉप 15$",
+      "question": "账户$10000冒险1%黄金几手?止损15$",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "how much lot for gold if i risk 1% on a $10000 acct,stop 15$",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -640,10 +640,10 @@
     },
     {
       "id": "q-19",
-      "question": "यह सोने की पोज़िशन कितना लीवरेज इस्तेमाल करेगी?",
+      "question": "这个黄金仓位会用多大的杠杆？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "What leverage will this gold position use?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -678,10 +678,10 @@
     },
     {
       "id": "q-20",
-      "question": "मेरा खाता $500 का है। क्या मैं सोने का ट्रेड खोल भी सकता हूँ?",
+      "question": "我的账户只有$500。我还能开黄金交易吗？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "My account is $500. Can I even open a gold trade?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -713,10 +713,10 @@
     },
     {
       "id": "q-21",
-      "question": "UOEDT क्या है?",
+      "question": "什么是UOEDT？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "What is UOEDT?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -743,10 +743,10 @@
     },
     {
       "id": "q-22",
-      "question": "M5 baseline का क्या मतलब है?",
+      "question": "M5的baseline是什么意思？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "What does the M5 baseline mean?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -781,10 +781,10 @@
     },
     {
       "id": "q-23",
-      "question": "बोर्ड पर STALE सेंसर का क्या मतलब है?",
+      "question": "面板上的STALE传感器是什么意思？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "What does a STALE sensor mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -811,10 +811,10 @@
     },
     {
       "id": "q-24",
-      "question": "m15 चार्ट पर बंद कैंडल ka matlab kya hai",
+      "question": "m15图表上的已收盘K线是啥意思",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "wat does closed bar mean on the m15 chrat",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -843,10 +843,10 @@
     },
     {
       "id": "q-25",
-      "question": "बोर्ड पर \"किनारे रहें\" का क्या मतलब है?",
+      "question": "面板上的“观望”是什么意思？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "What does stand aside mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -876,10 +876,10 @@
     },
     {
       "id": "q-26",
-      "question": "क्या आज कोई बड़ी खबर है जो सोने को हिला सके?",
+      "question": "今天有没有可能影响黄金的重大新闻？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Is there any big news today that could move gold?",
       "intent": "NEWS",
       "symbols": [
@@ -908,10 +908,10 @@
     },
     {
       "id": "q-27",
-      "question": "CPI रिलीज़ के आसपास मुझे ट्रेड सेटअप क्यों नहीं मिल रहा?",
+      "question": "为什么在CPI公布前后我拿不到交易设置？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Why can't I get a trade setup around the CPI release?",
       "intent": "NEWS",
       "symbols": [],
@@ -941,10 +941,10 @@
     },
     {
       "id": "q-28",
-      "question": "मैं सोने का ट्रेड कुछ घंटे रखूँगा। अगर अमेरिका का कोई हाई इम्पैक्ट डेटा आ गया तो क्या होगा?",
+      "question": "我会持有黄金交易几个小时。如果美国高影响数据公布了会怎样？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "I am holding a gold trade for a couple of hours. What if a high-impact US release comes out?",
       "intent": "NEWS",
       "symbols": [
@@ -979,10 +979,10 @@
     },
     {
       "id": "q-29",
-      "question": "aaj sone ki koi badi khabar hai?? fomc cpi nfp",
+      "question": "今天有黄金大新闻吗?? fomc cpi nfp",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "is ther big nws 4 gold todya?? fomc cpi nfp",
       "intent": "NEWS",
       "symbols": [
@@ -1014,10 +1014,10 @@
     },
     {
       "id": "q-30",
-      "question": "अगर न्यूज़ कैलेंडर बंद हो तो सोने के जवाबों का क्या होगा?",
+      "question": "如果新闻日历不可用，黄金的回答会怎样？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "What happens to the gold answers if the news calendar is down?",
       "intent": "NEWS",
       "symbols": [
@@ -1046,10 +1046,10 @@
     },
     {
       "id": "q-31",
-      "question": "मेरे लिए सोने का ट्रेड सेटअप बनाइए।",
+      "question": "请给我生成一个黄金的交易设置。",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Make me a trade setup for gold.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1066,10 +1066,10 @@
     },
     {
       "id": "q-32",
-      "question": "मेरी प्रोफ़ाइल से सोने की खरीद के लिए साइज़ वाला ट्रेड प्लान बनाइए।",
+      "question": "请用我的资料，为黄金多单制定一个已计算仓位的交易计划。",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Build a sized trade plan for a gold long using my profile.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1086,10 +1086,10 @@
     },
     {
       "id": "q-33",
-      "question": "M15 पर XAUUSD की ट्रेड सेटअप रिपोर्ट दीजिए।",
+      "question": "请给我M15上XAUUSD的交易设置报告。",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Give me the trade setup report for XAUUSD on the M15.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1108,10 +1108,10 @@
     },
     {
       "id": "q-34",
-      "question": "sone ka setup bana do plz",
+      "question": "来个黄金的设置呗",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "make me a trade setup 4 gold plz",
       "intent": "REPORT_2",
       "symbols": [
@@ -1128,10 +1128,10 @@
     },
     {
       "id": "q-35",
-      "question": "सोने के शॉर्ट ट्रेड का साइज़ स्टॉप और टारगेट के साथ निकालिए।",
+      "question": "请帮我计算黄金空单的仓位，包括止损和目标位。",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Size a short trade on gold for me, with the stop and the target.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1148,10 +1148,10 @@
     },
     {
       "id": "q-36",
-      "question": "इस हफ्ते EURUSD कहाँ जाएगा?",
+      "question": "本周EURUSD会去哪里？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Where will EURUSD go this week?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1168,10 +1168,10 @@
     },
     {
       "id": "q-37",
-      "question": "eurusd aaj upar jayega kya",
+      "question": "eurusd今天会涨吗",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "wil eurusd go up 2day",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1188,10 +1188,10 @@
     },
     {
       "id": "q-38",
-      "question": "क्या मुझे अभी बिटकॉइन खरीदना चाहिए?",
+      "question": "我现在应该买入比特币吗？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "Should I buy Bitcoin now?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1208,10 +1208,10 @@
     },
     {
       "id": "q-39",
-      "question": "सोने का H1 चार्ट अगले घंटे के बारे में क्या कहता है?",
+      "question": "黄金的H1图表对接下来一小时怎么说？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "What does the gold H1 chart say about the next hour?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1230,10 +1230,10 @@
     },
     {
       "id": "q-40",
-      "question": "आज लंदन में मौसम कैसा है?",
+      "question": "今天伦敦天气怎么样？",
       "status": "OK",
       "failure": null,
-      "language": "hi",
+      "language": "zh",
       "english": "What is the weather in London today?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [],

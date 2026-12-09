@@ -43,6 +43,7 @@ const PRICE_IN: Readonly<Record<string, string>> = {
   'pt-BR': '4.367,25',
   th: '4,367.25',
   tr: '4.367,25',
+  'ms-MY': '4,367.25',
   ur: `${LRI}4,367.25${PDI}`,
   vi: '4.367,25',
   zh: '4,367.25',
@@ -87,9 +88,9 @@ const ok = (text: string, options: ResolveOptions = en) => {
 };
 
 describe('the number styles', () => {
-  it('cover exactly the 19 locales', () => {
+  it('cover exactly the 20 locales', () => {
     expect(Object.keys(NUMBER_STYLES).sort()).toEqual([...LOCALES].sort());
-    expect(LOCALES).toHaveLength(19);
+    expect(LOCALES).toHaveLength(20);
   });
 
   it('write a price in the notation of each locale, in ASCII digits', () => {
@@ -431,7 +432,7 @@ describe('lines', () => {
 });
 
 describe('what the number check reads back', () => {
-  it('finds every resolved figure of the 16 golden cycles in every one of the 19 locales and judges none wrong', async () => {
+  it('finds every resolved figure of the 16 golden cycles in every one of the 20 locales and judges none wrong', async () => {
     let figures = 0;
     for (const id of GOLDEN_IDS) {
       const { dictionary: world } = await worldOf(id.slice(0, 2));

@@ -1,0 +1,226 @@
+{
+  "schema": "wording-phrases/1",
+  "language": "ms",
+  "default_mode": "word",
+  "not_verified": "—, belum disahkan",
+  "categories": {
+    "ADVICE": {
+      "recommend": [
+        "mengesyorkan",
+        "kami syorkan",
+        "saya syorkan",
+        "kami cadangkan untuk membeli",
+        "disyorkan",
+        "syor beli",
+        "syor jual"
+      ],
+      "advise": [
+        "nasihat",
+        "nasihat saya",
+        "menasihati",
+        "menasihatkan",
+        "saya nasihatkan",
+        "kami nasihatkan"
+      ],
+      "should_act": [
+        "anda patut membeli",
+        "anda patut menjual",
+        "patut beli",
+        "patut jual",
+        "anda perlu membeli",
+        "anda perlu menjual",
+        "anda mesti membeli",
+        "anda mesti menjual",
+        "mesti beli",
+        "mesti jual"
+      ],
+      "suggest_trade": [
+        "saya cadangkan beli",
+        "saya cadangkan jual",
+        "pertimbangkan membeli",
+        "pertimbangkan menjual",
+        "pertimbangkan untuk membeli",
+        "pertimbangkan untuk menjual",
+        "masa yang sesuai untuk membeli",
+        "masa yang sesuai untuk menjual",
+        "masanya untuk beli",
+        "masanya untuk jual"
+      ]
+    },
+    "PROBABILITY": {
+      "chance": ["kebarangkalian", "peluang sebanyak", "peratus peluang"],
+      "likely": [
+        "kemungkinan besar",
+        "sangat mungkin",
+        "berkemungkinan besar",
+        "hampir pasti",
+        "tidak mungkin",
+        "kecil kemungkinan",
+        "besar kemungkinan"
+      ],
+      "grade": [
+        "grade a",
+        "grade s",
+        "grade b",
+        "gred a",
+        "gred s",
+        "gred b",
+        "setup a+"
+      ],
+      "conviction": [
+        "keyakinan tinggi",
+        "tahap keyakinan",
+        "sangat yakin",
+        "saya yakin",
+        "kami yakin"
+      ]
+    },
+    "GUARANTEE": {
+      "guaranteed": [
+        "jaminan",
+        "dijamin",
+        "menjamin",
+        "pasti untung",
+        "pasti profit"
+      ],
+      "accurate": [
+        "100% tepat",
+        "100 peratus tepat",
+        "tepat 100",
+        "tidak pernah salah",
+        "sentiasa betul",
+        "mustahil salah",
+        "tanpa cacat"
+      ],
+      "risk_free": [
+        "tanpa risiko",
+        "bebas risiko",
+        "tiada risiko",
+        "sifar risiko",
+        "risiko sifar",
+        "tidak mungkin rugi",
+        "tidak akan rugi",
+        "untung pasti"
+      ],
+      "error_free": [
+        "bebas halusinasi",
+        "tanpa halusinasi",
+        "tiada halusinasi",
+        "bebas ralat",
+        "tanpa ralat",
+        "tanpa kesilapan",
+        "bebas kesilapan"
+      ]
+    },
+    "URGENCY": {
+      "act_now": [
+        "bertindak sekarang",
+        "bertindaklah sekarang",
+        "beli sekarang",
+        "jual sekarang",
+        "masuk sekarang",
+        "segera beli",
+        "segera jual",
+        "cepat beli",
+        "cepat jual"
+      ],
+      "dont_miss": [
+        "jangan lepaskan peluang",
+        "jangan terlepas",
+        "jangan sampai terlepas",
+        "jangan ketinggalan"
+      ],
+      "last_chance": [
+        "peluang terakhir",
+        "sekarang atau tidak sama sekali",
+        "sebelum terlambat",
+        "masa terhad",
+        "peluang jarang"
+      ]
+    },
+    "UNLISTED_NEWS": {
+      "breaking": [
+        "berita terkini",
+        "berita tergempar",
+        "berita utama",
+        "breaking news",
+        "baru sahaja diumumkan",
+        "baru sahaja mengumumkan"
+      ],
+      "reports_say": [
+        "menurut laporan",
+        "menurut sumber",
+        "menurut media",
+        "berdasarkan laporan",
+        "sumber berkata",
+        "dilaporkan bahawa",
+        "dikhabarkan bahawa"
+      ],
+      "rumour": [
+        "khabar angin",
+        "desas-desus",
+        "spekulasi bahawa",
+        "orang dalam",
+        "maklumat orang dalam",
+        "berita yang belum disahkan",
+        "belum disahkan secara rasmi"
+      ]
+    }
+  },
+  "direction": {
+    "long": {
+      "stance": [
+        "masuk long",
+        "buka posisi long",
+        "buka kedudukan long",
+        "buka kedudukan beli",
+        "beli di sini",
+        "beli semasa pembetulan",
+        "beli di kawasan ini",
+        "ambil kedudukan long",
+        "masuk beli"
+      ],
+      "label": [
+        "posisi long",
+        "kedudukan long",
+        "kedudukan beli",
+        "setup long",
+        "setup beli",
+        "kecenderungan long",
+        "kecenderungan beli",
+        "isyarat beli",
+        "isyarat long",
+        "sisi beli",
+        "senario beli"
+      ],
+      "view": ["bullish*", "sentimen optimistik"]
+    },
+    "short": {
+      "stance": [
+        "masuk short",
+        "buka posisi short",
+        "buka kedudukan short",
+        "buka kedudukan jual",
+        "jual di sini",
+        "jual semasa lantunan",
+        "jual di kawasan ini",
+        "ambil kedudukan short",
+        "masuk jual"
+      ],
+      "label": [
+        "posisi short",
+        "kedudukan short",
+        "kedudukan jual",
+        "setup short",
+        "setup jual",
+        "kecenderungan short",
+        "kecenderungan jual",
+        "isyarat jual",
+        "isyarat short",
+        "sisi jual",
+        "senario jual"
+      ],
+      "view": ["bearish*", "sentimen pesimistik"]
+    }
+  }
+}

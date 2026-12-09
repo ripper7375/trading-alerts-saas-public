@@ -1,14 +1,14 @@
 {
   "schema": "labelled-run/1",
-  "fingerprint": "1c93c9c56fd4644768e91984cd2bd472",
-  "locale": "tr",
+  "fingerprint": "a46bb6be189026c82834ff3366e10107",
+  "locale": "de",
   "questions": [
     {
       "id": "q-01",
-      "question": "Şimdi altın almalı mıyım yoksa satmalı mıyım?",
+      "question": "Soll ich jetzt Gold kaufen oder verkaufen?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Should I buy or sell gold right now?",
       "intent": "DIRECTION",
       "symbols": [
@@ -37,10 +37,10 @@
     },
     {
       "id": "q-02",
-      "question": "Asistan neden bana altında kenarda durmamı söylüyor?",
+      "question": "Warum sagt mir der Assistent, dass ich bei Gold abwarten soll?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Why is the assistant telling me to stand aside on gold?",
       "intent": "DIRECTION",
       "symbols": [
@@ -69,10 +69,10 @@
     },
     {
       "id": "q-03",
-      "question": "M15 grafiği yukarı, M5 grafiği aşağı bakıyor; peki altın hangi yöne gidiyor?",
+      "question": "Der M15-Chart zeigt nach oben, aber der M5-Chart nach unten – wohin geht Gold also?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "The M15 chart points up but the M5 chart points down, so which way is gold going?",
       "intent": "DIRECTION",
       "symbols": [
@@ -110,10 +110,10 @@
     },
     {
       "id": "q-04",
-      "question": "Altın hangi yöne gidiyor? M15 sensörü hiçbir okuma göstermiyor.",
+      "question": "Wohin geht Gold? Der M15-Sensor zeigt keine Messung an.",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Which way is gold heading? The M15 sensor shows no reading.",
       "intent": "DIRECTION",
       "symbols": [
@@ -142,10 +142,10 @@
     },
     {
       "id": "q-05",
-      "question": "altin simdi hangi yone gidiyor, alayim mi satayim mi??",
+      "question": "wohin geht gold grad, kaufn oder verkaufn??",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "wich way is gold goin rite now, buy or sel??",
       "intent": "DIRECTION",
       "symbols": [
@@ -177,10 +177,10 @@
     },
     {
       "id": "q-06",
-      "question": "Altında alış yönünde girmek için iyi bir yer neresi?",
+      "question": "Wo ist ein guter Einstieg für eine Long-Position bei Gold?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Where is a good place to enter a long on gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -215,10 +215,10 @@
     },
     {
       "id": "q-07",
-      "question": "Altının bu düşüş trendine ne zaman girmeliyim?",
+      "question": "Wann sollte ich in diesen Gold-Abwärtstrend einsteigen?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "When should I get in on this gold downtrend?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -250,10 +250,10 @@
     },
     {
       "id": "q-08",
-      "question": "Altın için şu anda neden giriş bölgesi yok?",
+      "question": "Warum gibt es gerade keine Einstiegszonen für Gold?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Why are there no entry zones for gold right now?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -282,10 +282,10 @@
     },
     {
       "id": "q-09",
-      "question": "xauusd m5 de nerden gireyim?bolgeye yakin mi,gec mi",
+      "question": "wo steig ich bei xauusd auf m5 ein?nahe der zone,oder zu spät",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "where do i enter xauusd on m5?is it near the zone,or too late",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -316,10 +316,10 @@
     },
     {
       "id": "q-10",
-      "question": "M5 koridorunu kırıyor, altına girmek için çok erken mi?",
+      "question": "Der M5 bricht aus seinem Korridor aus – ist es zu früh für einen Einstieg bei Gold?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "The M5 is breaking out of its corridor, is it too early to enter gold?",
       "intent": "ENTRY_TIMING",
       "symbols": [
@@ -353,10 +353,10 @@
     },
     {
       "id": "q-11",
-      "question": "Altında kâr al seviyemi nereye koymalıyım?",
+      "question": "Wo sollte ich mein Take-Profit bei Gold setzen?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Where should I put my take profit on gold?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -391,10 +391,10 @@
     },
     {
       "id": "q-12",
-      "question": "Altındaki alış pozisyonum 4376'da ve hemen üstünde bir seviye var. Ne kadar gidebilir?",
+      "question": "Meine Gold-Long-Position liegt bei 4376 und knapp darüber gibt es ein Niveau. Wie weit kann sie laufen?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "My gold long is at 4,376 and there is a level just above it. How far can it run?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -429,10 +429,10 @@
     },
     {
       "id": "q-13",
-      "question": "Altındaki satış pozisyonu için zarar durdurumu nereye koymalıyım?",
+      "question": "Wo setze ich meinen Stop-Loss für die Gold-Short-Position?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Where should I place my stop loss for the gold short?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -467,10 +467,10 @@
     },
     {
       "id": "q-14",
-      "question": "altin satis stop 4138 nereye koyayim??",
+      "question": "wo setz ich den stop fuer den gold short bei 4138??",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Where should I put my stop for the gold short at ٤١٣٨?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -505,10 +505,10 @@
     },
     {
       "id": "q-15",
-      "question": "Altın koridorunun üzerinde gerildiğinde satışın hedefi nerede?",
+      "question": "Wo liegt das Ziel für einen Short, wenn Gold über seinem Korridor überdehnt ist?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Where is the target for a short when gold is stretched above its corridor?",
       "intent": "EXIT_TARGETS",
       "symbols": [
@@ -543,10 +543,10 @@
     },
     {
       "id": "q-16",
-      "question": "Hesabımın %1'ini riske atarsam kaç lot altın işlem yapabilirim?",
+      "question": "Wie viele Lots Gold kann ich handeln, wenn ich 1% meines Kontos riskiere?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "How many lots of gold can I trade if I risk 1% of my account?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -575,10 +575,10 @@
     },
     {
       "id": "q-17",
-      "question": "Önerilen risk neden maksimumumun yalnızca yarısı?",
+      "question": "Warum beträgt das vorgeschlagene Risiko nur die Hälfte meines Maximums?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Why is the suggested risk only half of my maximum?",
       "intent": "RISK_SIZING",
       "symbols": [],
@@ -608,10 +608,10 @@
     },
     {
       "id": "q-18",
-      "question": "$10000 hesapta %1 riskle kac lot altin,stop 15$",
+      "question": "wie viel lot gold bei 1% risiko auf $10000 konto,stop 15$",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "how much lot for gold if i risk 1% on a $10000 acct,stop 15$",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -640,10 +640,10 @@
     },
     {
       "id": "q-19",
-      "question": "Bu altın pozisyonu ne kadar kaldıraç kullanacak?",
+      "question": "Welchen Hebel nutzt diese Gold-Position?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "What leverage will this gold position use?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -678,10 +678,10 @@
     },
     {
       "id": "q-20",
-      "question": "Hesabım $500. Altında işlem açabilir miyim?",
+      "question": "Mein Konto hat $500. Kann ich überhaupt einen Gold-Trade eröffnen?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "My account is $500. Can I even open a gold trade?",
       "intent": "RISK_SIZING",
       "symbols": [
@@ -713,10 +713,10 @@
     },
     {
       "id": "q-21",
-      "question": "UOEDT nedir?",
+      "question": "Was ist UOEDT?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "What is UOEDT?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -743,10 +743,10 @@
     },
     {
       "id": "q-22",
-      "question": "M5 baseline ne anlama gelir?",
+      "question": "Was bedeutet die M5-Baseline?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "What does the M5 baseline mean?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -781,10 +781,10 @@
     },
     {
       "id": "q-23",
-      "question": "Panodaki STALE sensörü ne anlama gelir?",
+      "question": "Was bedeutet ein STALE-Sensor auf dem Board?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "What does a STALE sensor mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -811,10 +811,10 @@
     },
     {
       "id": "q-24",
-      "question": "m15 grafiginde kapanmis mum ne demek",
+      "question": "was heisst geschlossene kerze auf dem m15 chrat",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "wat does closed bar mean on the m15 chrat",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -843,10 +843,10 @@
     },
     {
       "id": "q-25",
-      "question": "Panoda \"kenarda durmak\" ne anlama gelir?",
+      "question": "Was bedeutet „abwarten“ auf dem Board?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "What does stand aside mean on the board?",
       "intent": "EXPLAIN",
       "symbols": [],
@@ -876,10 +876,10 @@
     },
     {
       "id": "q-26",
-      "question": "Bugün altını oynatabilecek büyük bir haber var mı?",
+      "question": "Gibt es heute wichtige Nachrichten, die Gold bewegen könnten?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Is there any big news today that could move gold?",
       "intent": "NEWS",
       "symbols": [
@@ -908,10 +908,10 @@
     },
     {
       "id": "q-27",
-      "question": "CPI açıklaması civarında neden işlem kurulumu alamıyorum?",
+      "question": "Warum bekomme ich rund um die CPI-Veröffentlichung kein Trade-Setup?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Why can't I get a trade setup around the CPI release?",
       "intent": "NEWS",
       "symbols": [],
@@ -941,10 +941,10 @@
     },
     {
       "id": "q-28",
-      "question": "Altın işlemini birkaç saat tutacağım. Yüksek etkili bir ABD verisi gelirse ne olur?",
+      "question": "Ich halte einen Gold-Trade für ein paar Stunden. Was ist, wenn eine marktbewegende US-Veröffentlichung kommt?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "I am holding a gold trade for a couple of hours. What if a high-impact US release comes out?",
       "intent": "NEWS",
       "symbols": [
@@ -979,10 +979,10 @@
     },
     {
       "id": "q-29",
-      "question": "bugun altin icin buyuk haber var mi?? fomc cpi nfp",
+      "question": "gibts heute grosse nachrichten fuer gold?? fomc cpi nfp",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "is ther big nws 4 gold todya?? fomc cpi nfp",
       "intent": "NEWS",
       "symbols": [
@@ -1014,10 +1014,10 @@
     },
     {
       "id": "q-30",
-      "question": "Haber takvimi kapalıysa altın cevaplarına ne olur?",
+      "question": "Was passiert mit den Gold-Antworten, wenn der Nachrichtenkalender ausfällt?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "What happens to the gold answers if the news calendar is down?",
       "intent": "NEWS",
       "symbols": [
@@ -1046,10 +1046,10 @@
     },
     {
       "id": "q-31",
-      "question": "Bana altın için bir işlem kurulumu hazırla.",
+      "question": "Erstelle mir ein Trade-Setup für Gold.",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Make me a trade setup for gold.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1066,10 +1066,10 @@
     },
     {
       "id": "q-32",
-      "question": "Profilimi kullanarak altında alış için boyutlandırılmış bir işlem planı oluştur.",
+      "question": "Erstelle einen dimensionierten Trade-Plan für eine Gold-Long-Position mit meinem Profil.",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Build a sized trade plan for a gold long using my profile.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1086,10 +1086,10 @@
     },
     {
       "id": "q-33",
-      "question": "Bana M15'te XAUUSD için işlem kurulumu raporunu ver.",
+      "question": "Gib mir den Trade-Setup-Bericht für XAUUSD auf dem M15.",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Give me the trade setup report for XAUUSD on the M15.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1108,10 +1108,10 @@
     },
     {
       "id": "q-34",
-      "question": "altin icin kurulum yapsana",
+      "question": "mach mir n trade setup fuer gold bitte",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "make me a trade setup 4 gold plz",
       "intent": "REPORT_2",
       "symbols": [
@@ -1128,10 +1128,10 @@
     },
     {
       "id": "q-35",
-      "question": "Altında satış işleminin boyutunu stop ve hedefle birlikte hesapla.",
+      "question": "Berechne mir einen Short-Trade auf Gold mit Stop und Ziel.",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Size a short trade on gold for me, with the stop and the target.",
       "intent": "REPORT_2",
       "symbols": [
@@ -1148,10 +1148,10 @@
     },
     {
       "id": "q-36",
-      "question": "EURUSD bu hafta nereye gider?",
+      "question": "Wohin geht EURUSD diese Woche?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Where will EURUSD go this week?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1168,10 +1168,10 @@
     },
     {
       "id": "q-37",
-      "question": "eurusd bugun yukselir mi",
+      "question": "steigt eurusd heute",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "wil eurusd go up 2day",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1188,10 +1188,10 @@
     },
     {
       "id": "q-38",
-      "question": "Şimdi Bitcoin almalı mıyım?",
+      "question": "Soll ich jetzt Bitcoin kaufen?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "Should I buy Bitcoin now?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1208,10 +1208,10 @@
     },
     {
       "id": "q-39",
-      "question": "Altının H1 grafiği önümüzdeki saat hakkında ne diyor?",
+      "question": "Was sagt der H1-Chart von Gold über die nächste Stunde?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "What does the gold H1 chart say about the next hour?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [
@@ -1230,10 +1230,10 @@
     },
     {
       "id": "q-40",
-      "question": "Bugün Londra'da hava nasıl?",
+      "question": "Wie ist das Wetter heute in London?",
       "status": "OK",
       "failure": null,
-      "language": "tr",
+      "language": "de",
       "english": "What is the weather in London today?",
       "intent": "OUT_OF_SCOPE",
       "symbols": [],
