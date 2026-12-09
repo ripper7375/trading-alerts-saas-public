@@ -24,6 +24,7 @@ import 'server-only';
 import {
   GetObjectCommand,
   HeadObjectCommand,
+  PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -201,4 +202,34 @@ export async function getChartImage(
     if (isObjectNotFound(error)) return null;
     throw error;
   }
+}
+
+/**
+ * Store an object in the private bucket (WP-B2: payment slips, under
+ * `transfer-slips/`). The bucket is private; nothing here makes an object
+ * public. Content type is set from what the caller verified, never from a
+ * client header.
+ */
+export async function putPrivateObject(input: {
+  key: string;
+  body: Uint8Array;
+  contentType: string;
+}): Promise<void> {
+  await getClient().send(
+    new PutObjectCommand({
+      Bucket: requireEnv('R2_BUCKET'),
+      Key: input.key,
+      Body: input.body,
+      ContentType: input.contentType,
+    })
+  );
+}
+
+/** A short-lived presigned GET URL for any object key (the admin slip view, WP-B3). */
+export async function getSignedObjectUrl(key: string): Promise<string> {
+  return getSignedUrl(
+    getClient(),
+    new GetObjectCommand({ Bucket: requireEnv('R2_BUCKET'), Key: key }),
+    { expiresIn: signedUrlTtlSeconds() }
+  );
 }
