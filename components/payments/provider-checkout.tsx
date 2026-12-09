@@ -31,6 +31,7 @@ import { rememberRenewalPayment } from '@/lib/billing/renew';
 import { useCheckoutRenewal } from './checkout-access';
 import { useCheckoutHref } from './checkout-navigation';
 import { NoCardTrialOffer } from '@/components/trial/no-card-trial';
+import { TransferOffer } from '@/components/transfer/transfer-offer';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -544,6 +545,8 @@ export function ProviderCheckout({
 
                 {/* WP-B1b: shown only when the server says the Thai no-card trial is open to this visitor */}
                 {!renewing && <NoCardTrialOffer />}
+                {/* WP-B2: bank transfer, only when the server says the visitor may use it */}
+                {!renewing && <TransferOffer />}
               </div>
             </CardContent>
           </Card>
