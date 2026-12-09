@@ -26,6 +26,7 @@ import {
   displayStateOf,
   effectivePendingPlan,
   isPaymentProblem,
+  liveIntervalCountOf,
   liveIntervalOf,
   planTypeForInterval,
   providerOf,
@@ -304,7 +305,10 @@ export async function GET(
       ? liveIntervalOf(stripeSubscription)
       : null;
     const planType =
-      planTypeForInterval(liveInterval) ?? userSubscription.planType;
+      planTypeForInterval(
+        liveInterval,
+        liveIntervalCountOf(stripeSubscription)
+      ) ?? userSubscription.planType;
     const pendingPlan = effectivePendingPlan(
       userSubscription,
       stripeSubscription

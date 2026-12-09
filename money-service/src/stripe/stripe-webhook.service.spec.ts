@@ -10,6 +10,8 @@ import { AffiliateConfigService } from '../affiliate/affiliate-config.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { createPrismaMock } from '../test-utils/prisma-mock';
 
+import { addCalendarMonths } from './plan-cadence';
+
 import { StripeService } from './stripe.service';
 import { StripeWebhookService } from './stripe-webhook.service';
 
@@ -67,6 +69,7 @@ describe('StripeWebhookService', () => {
             getThreeDayPriceUsd: jest.fn().mockResolvedValue(2.49),
             getCodesPerMonth: jest.fn().mockResolvedValue(12),
             getAnnualPriceUsd: jest.fn().mockResolvedValue(350),
+            getFourMonthPriceUsd: jest.fn().mockResolvedValue(95),
           },
         },
         {
@@ -167,6 +170,40 @@ describe('StripeWebhookService', () => {
           payload: expect.objectContaining({
             billingPeriod: 'yearly',
             priceUsd: 350,
+          }),
+        })
+      );
+    });
+
+    it('records the four-month price, plan type and period for a four-month checkout (WP-A1)', async () => {
+      const before = Date.now();
+      await service.handleCheckoutCompleted({
+        ...baseSession,
+        metadata: { userId: 'user-1', billingPeriod: 'four_month' },
+      } as unknown as Stripe.Checkout.Session);
+
+      expect(prismaMock.subscription.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({
+            amountUsd: 95,
+            planType: 'FOUR_MONTH',
+          }),
+        })
+      );
+      const { create } = prismaMock.subscription.upsert.mock.calls[0]![0]! as {
+        create: { expiresAt: Date };
+      };
+      const expected = addCalendarMonths(new Date(before), 4).getTime();
+      expect(Math.abs(create.expiresAt.getTime() - expected)).toBeLessThan(
+        60_000
+      );
+      expect(outboxServiceMock.recordInTransaction).toHaveBeenCalledWith(
+        prismaMock,
+        expect.objectContaining({
+          eventType: 'TIER_UPGRADED',
+          payload: expect.objectContaining({
+            billingPeriod: 'four_month',
+            priceUsd: 95,
           }),
         })
       );
@@ -508,6 +545,30 @@ describe('StripeWebhookService', () => {
         ).not.toHaveBeenCalled();
       });
 
+      it('a four-month item is not a monthly one: it does not end a pending switch to monthly (WP-A1)', async () => {
+        prismaMock.subscription.findFirst.mockResolvedValue(pendingRow());
+
+        await service.handleSubscriptionUpdated(
+          subscriptionBilling('month', {
+            items: {
+              data: [
+                {
+                  price: {
+                    recurring: { interval: 'month', interval_count: 4 },
+                  },
+                },
+              ],
+            },
+          })
+        );
+
+        const { data } = prismaMock.subscription.update.mock.calls[0]![0]!;
+        expect(data).not.toHaveProperty('pendingPlanType');
+        expect(
+          stripeServiceMock.releaseSubscriptionSchedule
+        ).not.toHaveBeenCalled();
+      });
+
       it('does nothing about a switch when none is pending (an ordinary monthly renewal)', async () => {
         prismaMock.subscription.findFirst.mockResolvedValue(
           pendingRow({ pendingPlanType: null, stripeScheduleId: null })
@@ -714,6 +775,28 @@ describe('StripeWebhookService', () => {
       );
     });
 
+    it('reports a four-month subscriber as four_month, at the amount stored on the subscription (WP-A1)', async () => {
+      prismaMock.subscription.findFirst.mockResolvedValue({
+        id: 'sub-row-1',
+        userId: 'user-1',
+        planType: 'FOUR_MONTH',
+        amountUsd: 95,
+      } as never);
+
+      await service.handleInvoiceFailed(failedInvoice);
+
+      expect(outboxServiceMock.recordInTransaction).toHaveBeenCalledWith(
+        prismaMock,
+        expect.objectContaining({
+          eventType: 'PAYMENT_FAILED',
+          payload: expect.objectContaining({
+            billingPeriod: 'four_month',
+            priceUsd: 95,
+          }),
+        })
+      );
+    });
+
     it('reports a yearly subscriber as yearly, at the amount stored on the subscription', async () => {
       prismaMock.subscription.findFirst.mockResolvedValue({
         id: 'sub-row-1',
@@ -860,6 +943,101 @@ describe('StripeWebhookService', () => {
             planType: 'MONTHLY',
             amountUsd: 300,
           }),
+        })
+      );
+    });
+
+    it('renews as FOUR_MONTH when the invoice line bills every 4 months, expiring four calendar months out (WP-A1)', async () => {
+      prismaMock.subscription.findFirst.mockResolvedValue({
+        id: 'sub-row-1',
+        userId: 'user-1',
+      } as never);
+
+      const before = Date.now();
+      await service.handleInvoiceSucceeded({
+        ...baseInvoice,
+        total: 9500,
+        amount_paid: 9500,
+        lines: {
+          data: [
+            {
+              tax_rates: [],
+              price: {
+                currency: 'usd',
+                unit_amount: 9500,
+                recurring: { interval: 'month', interval_count: 4 },
+              },
+            },
+          ],
+        },
+      } as unknown as Stripe.Invoice);
+
+      const { data } = prismaMock.subscription.update.mock.calls[0]![0]! as {
+        data: { planType: string; amountUsd: number; expiresAt: Date };
+      };
+      expect(data).toMatchObject({ planType: 'FOUR_MONTH', amountUsd: 95 });
+      const expected = addCalendarMonths(new Date(before), 4).getTime();
+      expect(Math.abs(data.expiresAt.getTime() - expected)).toBeLessThan(
+        60_000
+      );
+    });
+
+    it('keeps the stored plan type, and its period, when the invoice line is not a PRO cadence (WP-A1)', async () => {
+      prismaMock.subscription.findFirst.mockResolvedValue({
+        id: 'sub-row-1',
+        userId: 'user-1',
+        planType: 'FOUR_MONTH',
+      } as never);
+
+      await service.handleInvoiceSucceeded({
+        ...baseInvoice,
+        amount_paid: 9500,
+      } as unknown as Stripe.Invoice);
+
+      const { data } = prismaMock.subscription.update.mock.calls[0]![0]! as {
+        data: { planType: string; expiresAt: Date };
+      };
+      expect(data.planType).toBe('FOUR_MONTH');
+      const expected = addCalendarMonths(new Date(), 4).getTime();
+      expect(Math.abs(data.expiresAt.getTime() - expected)).toBeLessThan(
+        60_000
+      );
+    });
+
+    it('hands a four-month invoice to the commission service as four_month, with a four-month fallback for a four-month row (WP-A1)', async () => {
+      prismaMock.subscription.findFirst.mockResolvedValue({
+        id: 'sub-row-1',
+        userId: 'user-1',
+        stripeSubscriptionId: 'sub_123',
+        affiliateCodeId: 'code-1',
+        planType: 'FOUR_MONTH',
+      } as never);
+
+      await service.handleInvoiceSucceeded({
+        ...baseInvoice,
+        total: 9500,
+        amount_paid: 9500,
+        lines: {
+          data: [
+            {
+              tax_rates: [],
+              price: {
+                currency: 'usd',
+                unit_amount: 9500,
+                recurring: { interval: 'month', interval_count: 4 },
+              },
+            },
+          ],
+        },
+      } as unknown as Stripe.Invoice);
+
+      expect(
+        conversionProcessorMock.creditAffiliateCommission
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          interval: 'four_month',
+          grossRevenueUsd: 95,
+          fallbackPriorMonths: 4,
         })
       );
     });

@@ -208,7 +208,7 @@ export async function GET(
             description: getInvoiceDescription(invoice),
             invoicePdfUrl: invoice.invoice_pdf || taxRecord?.invoicePdf || null,
             provider: 'STRIPE',
-            planType: invoicePlan(invoice).yearly ? 'YEARLY' : 'MONTHLY',
+            planType: invoicePlan(invoice).planType ?? 'MONTHLY',
             hostedInvoiceUrl:
               taxRecord?.hostedInvoiceUrl ?? invoice.hosted_invoice_url ?? null,
             taxAmount: taxRecord ? Number(taxRecord.taxAmount) : 0,

@@ -38,7 +38,14 @@ import {
   getAffiliateConfigFromDB,
   getAnnualPriceUsd,
   getBasePriceUsd,
+  getFourMonthPriceUsd,
 } from '@/lib/affiliate/db';
+import {
+  addCalendarMonths,
+  cadenceForPeriod,
+  cadenceForPlanType,
+  type PlanCadence,
+} from '@/lib/billing/plan-cadence';
 import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { invoicePlan } from '@/lib/stripe/invoice-plan';
 import { scheduleIdOf } from '@/lib/stripe/subscription-actions';
@@ -54,6 +61,32 @@ async function getUserContact(userId: string) {
     where: { id: userId },
     select: { email: true, name: true },
   });
+}
+
+/**
+ * When the period just paid ends: a year out, four calendar months out, or 30
+ * days for monthly (and for anything unknown). The renewal webhooks that follow
+ * overwrite it with Stripe's own `current_period_end`.
+ */
+function nextBillingDateFor(cadence: PlanCadence | null): Date {
+  const now = new Date();
+  if (cadence?.months === 12) {
+    now.setFullYear(now.getFullYear() + 1);
+    return now;
+  }
+  if (cadence && cadence.months > 1) {
+    return addCalendarMonths(now, cadence.months);
+  }
+  now.setDate(now.getDate() + 30);
+  return now;
+}
+
+/** The commission interval of an invoice that covers `months` months of PRO. */
+function commissionIntervalForMonths(
+  months: number
+): CommissionBillingInterval {
+  if (months >= 12) return 'year';
+  return months === 4 ? 'four_month' : 'month';
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -88,13 +121,18 @@ export async function handleCheckoutCompleted(
 
   try {
     // Determine billing period from session metadata or line items
-    const billingPeriod =
-      session.metadata?.['billingPeriod'] === 'yearly' ? 'yearly' : 'monthly';
+    const metadataPeriod = session.metadata?.['billingPeriod'];
+    const billingPeriod: 'monthly' | 'four_month' | 'yearly' =
+      metadataPeriod === 'yearly' || metadataPeriod === 'four_month'
+        ? metadataPeriod
+        : 'monthly';
     // The PRO price checkout charged: the admin's SystemConfig price.
     const amountUsd =
       billingPeriod === 'yearly'
         ? await getAnnualPriceUsd()
-        : await getBasePriceUsd();
+        : billingPeriod === 'four_month'
+          ? await getFourMonthPriceUsd()
+          : await getBasePriceUsd();
 
     // Update user tier to PRO
     const user = await prisma.user.update({
@@ -108,15 +146,11 @@ export async function handleCheckoutCompleted(
     });
 
     // Calculate next billing date based on billing period
-    const nextBillingDate = new Date();
-    if (billingPeriod === 'yearly') {
-      nextBillingDate.setFullYear(nextBillingDate.getFullYear() + 1);
-    } else {
-      nextBillingDate.setDate(nextBillingDate.getDate() + 30);
-    }
+    const cadence = cadenceForPeriod(billingPeriod);
+    const nextBillingDate = nextBillingDateFor(cadence);
 
     // Map billing period to plan type
-    const planType = billingPeriod === 'yearly' ? 'YEARLY' : 'MONTHLY';
+    const planType = cadence?.planType ?? 'MONTHLY';
 
     // Reserve the affiliate code (if any) BEFORE writing the subscription so
     // its id can be stamped in the same write -- and so a stale id from a
@@ -231,8 +265,11 @@ export async function handleSubscriptionUpdated(
     // yearly to the monthly price). The pending fields are cleared, and the
     // schedule, which stays attached to the subscription through phase 2 and
     // makes Stripe refuse `cancel_at_period_end`, is released.
+    // Monthly means one month: a four-month item also bills per 'month' (with
+    // an interval_count of 4) and must not end a pending switch to monthly.
+    const recurring = subscription.items?.data?.[0]?.price?.recurring;
     const billsMonthly =
-      subscription.items?.data?.[0]?.price?.recurring?.interval === 'month';
+      recurring?.interval === 'month' && (recurring.interval_count ?? 1) === 1;
     const switchTookEffect =
       dbSubscription.pendingPlanType === 'MONTHLY' && billsMonthly;
 
@@ -426,8 +463,14 @@ export async function handleInvoiceFailed(
         Number(dbSubscription.amountUsd) ||
           (dbSubscription.planType === 'YEARLY'
             ? await getAnnualPriceUsd()
-            : await getBasePriceUsd()),
-        dbSubscription.planType === 'YEARLY' ? 'yearly' : 'monthly'
+            : dbSubscription.planType === 'FOUR_MONTH'
+              ? await getFourMonthPriceUsd()
+              : await getBasePriceUsd()),
+        dbSubscription.planType === 'YEARLY'
+          ? 'yearly'
+          : dbSubscription.planType === 'FOUR_MONTH'
+            ? 'four_month'
+            : 'monthly'
       );
     }
 
@@ -494,16 +537,17 @@ export async function handleInvoiceSucceeded(
     // Billing period and list price from the invoice's own price line (not
     // from the amount paid: the PRO price is admin-editable)
     const amountPaid = invoice.amount_paid || 0;
-    const { yearly: isYearly, listPriceUsd } = invoicePlan(invoice);
-    const billingPeriod = isYearly ? 'yearly' : 'monthly';
+    const {
+      planType: invoicePlanType,
+      months,
+      listPriceUsd,
+    } = invoicePlan(invoice);
+    // An invoice line that is not a PRO cadence leaves the stored plan as it is
+    // (monthly for a row that never had one) instead of guessing.
+    const planType = invoicePlanType ?? dbSubscription.planType ?? 'MONTHLY';
 
-    // Calculate next billing date based on billing period
-    const nextBillingDate = new Date();
-    if (isYearly) {
-      nextBillingDate.setFullYear(nextBillingDate.getFullYear() + 1);
-    } else {
-      nextBillingDate.setDate(nextBillingDate.getDate() + 30);
-    }
+    // Calculate next billing date based on the plan the invoice bills
+    const nextBillingDate = nextBillingDateFor(cadenceForPlanType(planType));
 
     // Update subscription with new billing period
     await prisma.subscription.update({
@@ -513,7 +557,7 @@ export async function handleInvoiceSucceeded(
         stripeCurrentPeriodEnd: nextBillingDate,
         expiresAt: nextBillingDate,
         renewalReminderSent: false,
-        planType: isYearly ? 'YEARLY' : 'MONTHLY',
+        planType,
         ...(listPriceUsd !== null && { amountUsd: listPriceUsd }),
       },
     });
@@ -543,8 +587,8 @@ export async function handleInvoiceSucceeded(
         dbSubscription.stripeSubscriptionId,
         amountPaid / 100,
         invoice.id,
-        isYearly ? 'year' : 'month',
-        dbSubscription.planType === 'YEARLY' ? 12 : 1
+        commissionIntervalForMonths(months),
+        cadenceForPlanType(dbSubscription.planType)?.months ?? 1
       );
     }
 
@@ -589,7 +633,7 @@ export async function handleInvoiceSucceeded(
     }
 
     console.log(
-      `[Webhook] Payment succeeded for user ${dbSubscription.userId}, amount: $${amountPaid / 100} (${billingPeriod})`
+      `[Webhook] Payment succeeded for user ${dbSubscription.userId}, amount: $${amountPaid / 100} (${planType})`
     );
   } catch (error) {
     console.error('[Webhook] Error handling invoice succeeded:', error);

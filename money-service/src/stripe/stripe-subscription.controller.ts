@@ -208,7 +208,7 @@ export class StripeSubscriptionController {
       });
     }
 
-    const livePlanType = planTypeForInterval(item.interval);
+    const livePlanType = planTypeForInterval(item.interval, item.intervalCount);
     const liveScheduleId = scheduleIdOf(live.schedule);
     const pending = effectivePendingPlan(row, {
       hasSchedule: liveScheduleId !== null,

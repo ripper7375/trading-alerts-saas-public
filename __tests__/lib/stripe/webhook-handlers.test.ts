@@ -85,6 +85,7 @@ jest.mock('@/lib/affiliate/db', () => ({
   __esModule: true,
   getBasePriceUsd: () => Promise.resolve(35),
   getAnnualPriceUsd: () => Promise.resolve(350),
+  getFourMonthPriceUsd: () => Promise.resolve(95),
   getAffiliateConfigFromDB: (...args: unknown[]) =>
     mockGetAffiliateConfig(...args),
 }));
@@ -123,6 +124,7 @@ jest.mock('@/lib/stripe/stripe', () => ({
     mockReleaseSchedule(...args),
 }));
 
+import { addCalendarMonths } from '@/lib/billing/plan-cadence';
 import {
   handleCheckoutCompleted,
   handleSubscriptionUpdated,
@@ -176,6 +178,39 @@ describe('Stripe Webhook Handlers', () => {
         'PRO',
         'yearly',
         350
+      );
+    });
+
+    it('records the SystemConfig four-month price and plan type for a four-month checkout (WP-A1)', async () => {
+      mockUserUpdate.mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'Test User',
+      });
+      mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+      mockSendSubscriptionConfirmationEmail.mockResolvedValue(undefined);
+
+      const before = Date.now();
+      await handleCheckoutCompleted({
+        ...mockSession,
+        metadata: { userId: 'user-123', billingPeriod: 'four_month' },
+      } as unknown as Stripe.Checkout.Session);
+
+      const { create } = mockSubscriptionUpsert.mock.calls[0][0] as {
+        create: { amountUsd: number; planType: string; expiresAt: Date };
+      };
+      expect(create).toMatchObject({ amountUsd: 95, planType: 'FOUR_MONTH' });
+      // About four calendar months out, not 30 days and not a year.
+      const expected = addCalendarMonths(new Date(before), 4).getTime();
+      expect(Math.abs(create.expiresAt.getTime() - expected)).toBeLessThan(
+        60_000
+      );
+      expect(mockSendSubscriptionConfirmationEmail).toHaveBeenCalledWith(
+        'user@example.com',
+        'Test User',
+        'PRO',
+        'four_month',
+        95
       );
     });
 
@@ -873,6 +908,28 @@ describe('Stripe Webhook Handlers', () => {
       expect(mockReleaseSchedule).not.toHaveBeenCalled();
     });
 
+    it('a four-month item is not a monthly one: it does not end a pending switch to monthly (WP-A1)', async () => {
+      mockSubscriptionFindFirst.mockResolvedValue(pendingRow());
+
+      await handleSubscriptionUpdated(
+        billing('month', {
+          items: {
+            data: [
+              {
+                price: { recurring: { interval: 'month', interval_count: 4 } },
+              },
+            ],
+          },
+        })
+      );
+
+      const { data } = mockSubscriptionUpdate.mock.calls[0]![0] as {
+        data: Record<string, unknown>;
+      };
+      expect(data).not.toHaveProperty('pendingPlanType');
+      expect(mockReleaseSchedule).not.toHaveBeenCalled();
+    });
+
     it('does nothing about a switch when none is pending (an ordinary monthly event)', async () => {
       mockSubscriptionFindFirst.mockResolvedValue(
         pendingRow({ pendingPlanType: null, stripeScheduleId: null })
@@ -963,6 +1020,25 @@ describe('Stripe Webhook Handlers', () => {
         'Card declined',
         350,
         'yearly'
+      );
+    });
+
+    it('quotes a four-month subscriber the four-month price and period (WP-A1)', async () => {
+      mockSubscriptionFindFirst.mockResolvedValue({
+        ...mockDbSubscription,
+        planType: 'FOUR_MONTH',
+      });
+      mockSubscriptionUpdate.mockResolvedValue({ id: 'sub-db-123' });
+      mockSendPaymentFailedEmail.mockResolvedValue(undefined);
+
+      await handleInvoiceFailed(mockInvoice);
+
+      expect(mockSendPaymentFailedEmail).toHaveBeenCalledWith(
+        'user@example.com',
+        'Test User',
+        'Card declined',
+        95,
+        'four_month'
       );
     });
 
@@ -1131,6 +1207,72 @@ describe('Stripe Webhook Handlers', () => {
       expect(mockSubscriptionUpdate).toHaveBeenCalledWith({
         where: { id: 'sub-db-123' },
         data: expect.objectContaining({ planType: 'MONTHLY', amountUsd: 300 }),
+      });
+    });
+
+    describe('four-month plan (WP-A1)', () => {
+      const fourMonthInvoice = {
+        ...mockInvoice,
+        amount_paid: 9500,
+        total: 9500,
+        lines: {
+          data: [
+            {
+              tax_rates: [],
+              price: {
+                currency: 'usd',
+                unit_amount: 9500,
+                recurring: { interval: 'month', interval_count: 4 },
+              },
+            },
+          ],
+        },
+      } as unknown as Stripe.Invoice;
+
+      it('renews as FOUR_MONTH at the invoice list price, expiring four calendar months out', async () => {
+        mockSubscriptionFindFirst.mockResolvedValue(mockDbSubscription);
+        mockSubscriptionUpdate.mockResolvedValue({ id: 'sub-db-123' });
+        mockUserUpdate.mockResolvedValue({ id: 'user-123' });
+        mockSendPaymentReceiptEmail.mockResolvedValue(undefined);
+
+        const before = Date.now();
+        await handleInvoiceSucceeded(fourMonthInvoice);
+
+        const { data } = mockSubscriptionUpdate.mock.calls[0]![0] as {
+          data: {
+            planType: string;
+            amountUsd: number;
+            expiresAt: Date;
+            stripeCurrentPeriodEnd: Date;
+          };
+        };
+        expect(data).toMatchObject({ planType: 'FOUR_MONTH', amountUsd: 95 });
+        const expected = addCalendarMonths(new Date(before), 4).getTime();
+        expect(Math.abs(data.expiresAt.getTime() - expected)).toBeLessThan(
+          60_000
+        );
+        expect(data.stripeCurrentPeriodEnd).toEqual(data.expiresAt);
+      });
+
+      it('keeps the stored plan type, and its period, when the invoice line is not a PRO cadence', async () => {
+        mockSubscriptionFindFirst.mockResolvedValue({
+          ...mockDbSubscription,
+          planType: 'FOUR_MONTH',
+        });
+        mockSubscriptionUpdate.mockResolvedValue({ id: 'sub-db-123' });
+        mockUserUpdate.mockResolvedValue({ id: 'user-123' });
+        mockSendPaymentReceiptEmail.mockResolvedValue(undefined);
+
+        await handleInvoiceSucceeded(mockInvoice); // no recurring price line
+
+        const { data } = mockSubscriptionUpdate.mock.calls[0]![0] as {
+          data: { planType: string; expiresAt: Date };
+        };
+        expect(data.planType).toBe('FOUR_MONTH');
+        const expected = addCalendarMonths(new Date(), 4).getTime();
+        expect(Math.abs(data.expiresAt.getTime() - expected)).toBeLessThan(
+          60_000
+        );
       });
     });
 
@@ -1486,6 +1628,68 @@ describe('Stripe Webhook Handlers', () => {
         expect(mockSubscriptionUpdate).toHaveBeenCalledWith({
           where: { id: 'sub-db-123' },
           data: { affiliateCodeId: null },
+        });
+      });
+
+      describe('four-month plan: the 24-month cap is 6 four-month invoices (WP-A1)', () => {
+        const fourMonthInvoice = {
+          ...mockInvoice,
+          amount_paid: 9500,
+          total: 9500,
+          lines: {
+            data: [
+              {
+                tax_rates: [],
+                price: {
+                  currency: 'usd',
+                  unit_amount: 9500,
+                  recurring: { interval: 'month', interval_count: 4 },
+                },
+              },
+            ],
+          },
+        } as unknown as Stripe.Invoice;
+        const fourMonthRow = {
+          ...dbSubscriptionWithCode,
+          planType: 'FOUR_MONTH',
+        };
+        const prior = (n: number) =>
+          Array.from({ length: n }, (_, i) => ({
+            stripeInvoiceId: `inv_four_${i + 1}`,
+          }));
+
+        it('credits the 1st four-month invoice with the discount and keeps the attribution', async () => {
+          mockSubscriptionFindFirst.mockResolvedValue(dbSubscriptionWithCode);
+
+          await handleInvoiceSucceeded(fourMonthInvoice);
+
+          expect(mockCalculateFullBreakdown).toHaveBeenCalledWith(95, 20, 20);
+          expect(mockSubscriptionUpdate).not.toHaveBeenCalledWith({
+            where: { id: 'sub-db-123' },
+            data: { affiliateCodeId: null },
+          });
+        });
+
+        it('credits the 6th four-month invoice (20 months before it) and clears the attribution', async () => {
+          mockSubscriptionFindFirst.mockResolvedValue(fourMonthRow);
+          mockCommissionFindMany.mockResolvedValue(prior(5));
+
+          await handleInvoiceSucceeded(fourMonthInvoice);
+
+          expect(mockCommissionCreate).toHaveBeenCalled();
+          expect(mockSubscriptionUpdate).toHaveBeenCalledWith({
+            where: { id: 'sub-db-123' },
+            data: { affiliateCodeId: null },
+          });
+        });
+
+        it('does not credit a 7th four-month invoice', async () => {
+          mockSubscriptionFindFirst.mockResolvedValue(fourMonthRow);
+          mockCommissionFindMany.mockResolvedValue(prior(6));
+
+          await handleInvoiceSucceeded(fourMonthInvoice);
+
+          expect(mockCommissionCreate).not.toHaveBeenCalled();
         });
       });
 

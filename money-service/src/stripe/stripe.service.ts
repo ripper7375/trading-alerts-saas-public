@@ -76,11 +76,15 @@ export function isStripeCardError(error: unknown): boolean {
  */
 export function proItemOf(
   subscription: Stripe.Subscription
-): { id: string; interval: string | null } | null {
+): { id: string; interval: string | null; intervalCount: number } | null {
   const items = subscription.items?.data ?? [];
   const item = items.length === 1 ? items[0] : undefined;
   if (!item) return null;
-  return { id: item.id, interval: item.price?.recurring?.interval ?? null };
+  return {
+    id: item.id,
+    interval: item.price?.recurring?.interval ?? null,
+    intervalCount: item.price?.recurring?.interval_count ?? 1,
+  };
 }
 
 /**
@@ -571,7 +575,8 @@ export class StripeService {
   /**
    * How many months of subscription lifetime each of a subscription's invoices
    * covers (E4): 12 for a yearly plan line (the prorated upgrade invoice
-   * included), 1 for a monthly one. Keyed by Stripe invoice id; one list call.
+   * included), 4 for a four-month one, 1 for a monthly one. Keyed by Stripe
+   * invoice id; one list call.
    */
   async getInvoiceMonthsById(
     subscriptionId: string
@@ -582,7 +587,7 @@ export class StripeService {
     });
     const months: Record<string, number> = {};
     for (const invoice of invoices.data) {
-      if (invoice.id) months[invoice.id] = invoicePlan(invoice).yearly ? 12 : 1;
+      if (invoice.id) months[invoice.id] = invoicePlan(invoice).months;
     }
     return months;
   }
