@@ -264,6 +264,10 @@ model Subscription {
   expiresAt           DateTime?
   renewalReminderSent Boolean            @default(false)
 
+  // WP-P1: provider-neutral prepaid plans. Hand-mirrored from the root schema.
+  billingProvider  String?
+  prepaidReference String?
+
   // Manage Subscription S2. Hand-mirrored from the root
   // prisma/non-market-data/schema.prisma (same types and defaults; a test
   // compares the two models).
@@ -312,6 +316,8 @@ model Payment {
 
   status        String // 'PENDING', 'COMPLETED', 'FAILED', 'REFUNDED', 'CANCELLED'
   failureReason String?
+  paidAt        DateTime?
+  refundedAt    DateTime?
 
   ipAddress         String?
   deviceFingerprint String?
@@ -350,6 +356,10 @@ model Invoice {
 
   invoicePdf       String?
   hostedInvoiceUrl String?
+
+  planType   String?
+  refundedAt DateTime?
+  disputedAt DateTime?
 
   paidAt    DateTime?
   createdAt DateTime  @default(now())

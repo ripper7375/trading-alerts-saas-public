@@ -474,11 +474,18 @@ model Subscription {
   dLocalCurrency      String? // 'INR', 'IDR', 'PKR', etc.
 
   // Common fields
-  planType            String? // 'MONTHLY', 'YEARLY', 'THREE_DAY' (dLocal only)
+  planType            String? // 'MONTHLY', 'FOUR_MONTH', 'YEARLY', 'THREE_DAY' (dLocal only)
   amountUsd           Float
   status              SubscriptionStatus
-  expiresAt           DateTime? // Explicit expiry date (critical for dLocal)
+  expiresAt           DateTime? // Explicit expiry date (critical for prepaid plans)
   renewalReminderSent Boolean            @default(false)
+
+  // WP-P1: provider-neutral prepaid plans. A prepaid plan ends at expiresAt and
+  // nothing renews it. dLocal stays marked by dLocalPaymentId; bank transfer
+  // and Skrill are marked here. Null on a card plan. Hand-mirrored in
+  // money-service/prisma/schema.prisma and types/prisma-stubs.d.ts.
+  billingProvider  String? // 'DLOCAL' | 'BANK_TRANSFER' | 'SKRILL'
+  prepaidReference String? // the provider's own reference for this plan
 
   // Manage Subscription S2: cancel at period end (W3/W4) and the scheduled
   // plan switch S3 will use. Stripe-only; all additive. The same six fields,
@@ -555,7 +562,7 @@ model Payment {
   paymentMethod String?
 
   // Additional Data
-  planType       String? // 'THREE_DAY', 'MONTHLY', 'YEARLY'
+  planType       String? // 'THREE_DAY', 'MONTHLY', 'FOUR_MONTH', 'YEARLY'
   duration       Int? // Days (3 or 30)
   discountCode   String?
   discountAmount Decimal?
@@ -563,6 +570,8 @@ model Payment {
   // Status and Timestamps
   status        String // 'PENDING', 'COMPLETED', 'FAILED', 'REFUNDED', 'CANCELLED'
   failureReason String?
+  paidAt        DateTime? // WP-P1: when the money arrived
+  refundedAt    DateTime? // WP-P1: when it went back
 
   // Fraud Detection Metadata
   ipAddress         String?
@@ -609,6 +618,11 @@ model Invoice {
   // Documents (Nuance 1: only populated from invoice.payment_succeeded)
   invoicePdf       String?
   hostedInvoiceUrl String?
+
+  // WP-P1: what the invoice paid for and what happened to the money after
+  planType   String? // 'MONTHLY' | 'FOUR_MONTH' | 'YEARLY'
+  refundedAt DateTime?
+  disputedAt DateTime?
 
   paidAt    DateTime?
   createdAt DateTime  @default(now())
