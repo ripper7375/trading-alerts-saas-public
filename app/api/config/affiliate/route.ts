@@ -26,6 +26,7 @@ import {
   getDisbursementSettings,
 } from '@/lib/disbursement/settings';
 import { AFFILIATE_CONFIG } from '@/lib/affiliate/constants';
+import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import {
   FREE_TIER_CONFIG,
   PRO_TIER_CONFIG,
@@ -49,6 +50,8 @@ interface PublicTerms {
   maxAlertsPro: number;
 }
 
+type PublicPlan = 'monthly' | 'four_month' | 'yearly';
+
 interface AffiliateConfigResponse extends PublicTerms {
   schemaVersion: 1;
   source: 'live' | 'fallback';
@@ -59,6 +62,14 @@ interface AffiliateConfigResponse extends PublicTerms {
   threeDayPrice: number;
   /** Annual PRO price in USD, billed once a year */
   annualPrice: number;
+  /** Four-month PRO price in USD, billed once every four months */
+  fourMonthPrice: number;
+  /**
+   * The billing periods offered to new customers: `monthly` and `yearly`
+   * today, `four_month` and `yearly` while PRICING_V2_ENABLED is on. The
+   * client follows the server flag instead of keeping its own.
+   */
+  publicPlans: PublicPlan[];
   /** Minimum approved balance (USD) before an affiliate is paid */
   minimumPayoutUsd: number;
   lastUpdated: string;
@@ -76,6 +87,7 @@ const DEFAULTS = {
   affiliate_base_price: '29.0',
   affiliate_three_day_price: '1.99',
   affiliate_annual_price: '290.0',
+  affiliate_four_month_price: '80',
 } as const;
 
 const PUBLIC_TERMS: PublicTerms = {
@@ -89,6 +101,13 @@ const PUBLIC_TERMS: PublicTerms = {
   maxAlertsFree: FREE_TIER_CONFIG.maxAlerts,
   maxAlertsPro: PRO_TIER_CONFIG.maxAlerts,
 };
+
+/** The billing periods a new customer may buy, by the PRICING_V2_ENABLED flag. */
+function publicPlans(): PublicPlan[] {
+  return isPricingV2Enabled()
+    ? ['four_month', 'yearly']
+    : ['monthly', 'yearly'];
+}
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // GET HANDLER
@@ -116,6 +135,7 @@ export async function GET(
             'affiliate_base_price',
             'affiliate_three_day_price',
             'affiliate_annual_price',
+            'affiliate_four_month_price',
           ],
         },
       },
@@ -164,6 +184,11 @@ export async function GET(
         configMap['affiliate_annual_price'] ??
           DEFAULTS['affiliate_annual_price']
       ),
+      fourMonthPrice: parseFloat(
+        configMap['affiliate_four_month_price'] ??
+          DEFAULTS['affiliate_four_month_price']
+      ),
+      publicPlans: publicPlans(),
       minimumPayoutUsd,
       lastUpdated: latestUpdate?.toISOString() ?? new Date().toISOString(),
     };
@@ -188,6 +213,8 @@ export async function GET(
       regularPrice: parseFloat(DEFAULTS.affiliate_base_price),
       threeDayPrice: parseFloat(DEFAULTS.affiliate_three_day_price),
       annualPrice: parseFloat(DEFAULTS.affiliate_annual_price),
+      fourMonthPrice: parseFloat(DEFAULTS.affiliate_four_month_price),
+      publicPlans: publicPlans(),
       minimumPayoutUsd:
         DISBURSEMENT_SETTING_DEFINITIONS.minimumPayoutUsd.default,
       lastUpdated: new Date().toISOString(),

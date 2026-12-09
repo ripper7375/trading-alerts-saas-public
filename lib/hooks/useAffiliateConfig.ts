@@ -36,6 +36,16 @@ export interface AffiliateConfig {
   threeDayPrice: number;
   /** Annual PRO price in USD, billed once a year */
   annualPrice: number;
+  /**
+   * Four-month PRO price in USD (WP-A2). Optional: a server from before the
+   * change does not send it.
+   */
+  fourMonthPrice?: number;
+  /**
+   * The billing periods offered to new customers, from the server flag
+   * (WP-A2). Optional for the same reason; absent means monthly and yearly.
+   */
+  publicPlans?: Array<'monthly' | 'four_month' | 'yearly'>;
   /** Minimum approved balance (USD) before a payout (DECISION-LOG F83) */
   minimumPayoutUsd: number;
   /** ISO timestamp of when config was last updated */

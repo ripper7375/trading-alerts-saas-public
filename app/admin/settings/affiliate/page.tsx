@@ -36,6 +36,7 @@ interface AffiliateSettings {
   basePrice: ConfigValue;
   threeDayPrice: ConfigValue;
   annualPrice: ConfigValue;
+  fourMonthPrice: ConfigValue;
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -62,6 +63,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
   const [basePrice, setBasePrice] = useState<number>(29);
   const [threeDayPrice, setThreeDayPrice] = useState<number>(1.99);
   const [annualPrice, setAnnualPrice] = useState<number>(290);
+  const [fourMonthPrice, setFourMonthPrice] = useState<number>(80);
   const [reason, setReason] = useState<string>('');
 
   // Fetch current settings
@@ -88,6 +90,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
       setBasePrice(data.basePrice.value);
       setThreeDayPrice(data.threeDayPrice.value);
       setAnnualPrice(data.annualPrice.value);
+      setFourMonthPrice(data.fourMonthPrice.value);
     } catch (err) {
       setError(
         err instanceof Error
@@ -122,6 +125,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
           basePrice,
           threeDayPrice,
           annualPrice,
+          fourMonthPrice,
           reason: reason || undefined,
         }),
       });
@@ -386,6 +390,32 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     {t(
                       'admin.affiliates.annual_price_desc',
                       'PRO price in USD for a year, billed once a year (Stripe and dLocal). Existing annual subscribers keep their price.'
+                    )}
+                  </p>
+                </div>
+
+                {/* Four-month PRO Price */}
+                <div className="space-y-1">
+                  <Label htmlFor="fourMonthPrice">
+                    {t(
+                      'admin.affiliates.four_month_price',
+                      'Four-month PRO Price ($)'
+                    )}
+                  </Label>
+                  <Input
+                    type="number"
+                    id="fourMonthPrice"
+                    min="0"
+                    step="0.01"
+                    value={fourMonthPrice}
+                    onChange={(e) =>
+                      setFourMonthPrice(parseFloat(e.target.value))
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      'admin.affiliates.four_month_price_desc',
+                      'PRO price in USD for four months, billed once every four months. Sold only while the pricing flag is on. Existing subscribers keep their price.'
                     )}
                   </p>
                 </div>
