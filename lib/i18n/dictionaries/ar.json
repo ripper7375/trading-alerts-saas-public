@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "تُعالج المدفوعات بواسطة Stripe. يمكنك عرض الفواتير وتحديث بيانات الدفع في الإعدادات -> الفوترة والفواتير.",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "مرحباً بك في مركز دعم DavinTrade! كيف يمكننا مساعدتك اليوم؟",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "لا تقدم DavinTrade AI أي تعهد أو ضمان، صريحًا كان أو ضمنيًا، بأن أي تنبيه أو علامة فراكتال أو مخرجات ذكاء اصطناعي تحاوري أو رسم تنتجه المنصة سيكون مربحًا أو لن يؤدي إلى خسائر.",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "تُفوتر اشتراكات PRO مقدمًا بشكل شهري أو سنوي متكرر. يمكنك الإلغاء في أي وقت عبر /settings/billing قبل تاريخ التجديد. تُعالج جميع المدفوعات بأمان عبر شريك الدفع لدينا، Stripe."
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "تُفوتر اشتراكات PRO مقدمًا بشكل شهري أو سنوي متكرر. يمكنك الإلغاء في أي وقت عبر /settings/billing قبل تاريخ التجديد. تُعالج جميع المدفوعات بأمان عبر شريك الدفع لدينا، Stripe.",
+  "pricing.four_month_billing": "الفوترة كل 4 أشهر",
+  "pricing.per_four_months": "/ 4 أشهر",
+  "checkout.four_month": "4 أشهر",
+  "checkout.pro_four_month": "PRO 4 أشهر",
+  "checkout.four_month_abbr": "4 أشهر",
+  "checkout.four_months": "4 أشهر",
+  "dashboard.upgrade_desc_four": "احصل على نظام التنبيهات الكامل وأدوات الرسم المتقدمة مقابل {price} فقط كل 4 أشهر",
+  "dashboard.upgrade_now_four": "رقِّ الآن - {price} / 4 أشهر",
+  "billing.upgrade_prompt_four": "احصل على 100 تنبيه سعري، وتنبيهات خطوط محرك الرسم، وعرض متعدد الأطر الزمنية مقابل {price} فقط كل 4 أشهر.",
+  "terminalAds.freeModal.pro_price_four": "ثم {price} / 4 أشهر",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "تُفوتَر اشتراكات PRO مسبقًا بشكل متكرر، كل أربعة أشهر أو كل سنة بحسب الخطة التي تختارها. يمكنك الإلغاء في أي وقت عبر /settings/billing قبل تاريخ التجديد. تتم معالجة جميع المدفوعات بأمان عبر شريك الدفع لدينا، Stripe."
 }

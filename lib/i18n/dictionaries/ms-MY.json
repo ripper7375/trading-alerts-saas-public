@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "Pembayaran diproses oleh Stripe. Anda boleh melihat invois dan mengemas kini butiran pembayaran di Tetapan -> Pengebilan & Invois.",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "Selamat datang ke Pusat Sokongan DavinTrade! Bagaimana kami boleh membantu anda hari ini?",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI tidak membuat sebarang representasi atau waranti, nyata atau tersirat, bahawa mana-mana makluman, penanda fraktal, output perbualan AI atau lukisan yang dihasilkan oleh platform akan menguntungkan atau tidak akan mengakibatkan kerugian.",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Langganan PRO dibilkan terlebih dahulu secara berulang setiap bulan atau setiap tahun. Anda boleh membatalkannya pada bila-bila masa melalui /settings/billing sebelum tarikh pembaharuan. Semua pembayaran diproses dengan selamat oleh rakan pembayaran kami, Stripe."
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Langganan PRO dibilkan terlebih dahulu secara berulang setiap bulan atau setiap tahun. Anda boleh membatalkannya pada bila-bila masa melalui /settings/billing sebelum tarikh pembaharuan. Semua pembayaran diproses dengan selamat oleh rakan pembayaran kami, Stripe.",
+  "pricing.four_month_billing": "Pengebilan 4 Bulan",
+  "pricing.per_four_months": "/ 4 bulan",
+  "checkout.four_month": "4 Bulan",
+  "checkout.pro_four_month": "PRO 4 Bulan",
+  "checkout.four_month_abbr": "4 bln",
+  "checkout.four_months": "4 bulan",
+  "dashboard.upgrade_desc_four": "Dapatkan sistem makluman penuh dan alat carta lanjutan dengan hanya {price} setiap 4 bulan",
+  "dashboard.upgrade_now_four": "Naik Taraf Sekarang - {price} / 4 bulan",
+  "billing.upgrade_prompt_four": "Dapatkan 100 makluman harga, makluman garis enjin lukisan dan visualisasi pelbagai jangka masa dengan hanya {price} setiap 4 bulan.",
+  "terminalAds.freeModal.pro_price_four": "kemudian {price} / 4 bulan",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Langganan PRO ditagih terlebih dahulu secara berulang, setiap empat bulan atau setiap tahun bergantung pada pelan yang anda pilih. Anda boleh membatalkan pada bila-bila masa melalui /settings/billing sebelum tarikh pembaharuan. Semua pembayaran diproses dengan selamat oleh rakan pembayaran kami, Stripe."
 }

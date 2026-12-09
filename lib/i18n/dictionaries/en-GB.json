@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "Welcome to DavinTrade Support Centre! How can we help you today?",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe."
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.",
+  "pricing.four_month_billing": "4-Month Billing",
+  "pricing.per_four_months": "/ 4 months",
+  "checkout.four_month": "4-Month",
+  "checkout.pro_four_month": "PRO 4-Month",
+  "checkout.four_month_abbr": "4 mo",
+  "checkout.four_months": "4 months",
+  "dashboard.upgrade_desc_four": "Get the full alert system and advanced chart tools for just {price} every 4 months",
+  "dashboard.upgrade_now_four": "Upgrade Now - {price} / 4 months",
+  "billing.upgrade_prompt_four": "Get 100 price alerts, drawing engine line alerts and multi-timeframe visualisation for just {price} every 4 months.",
+  "terminalAds.freeModal.pro_price_four": "then {price} / 4 months",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe."
 }

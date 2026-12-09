@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "お支払いはStripeが処理します。請求書の確認と支払い情報の更新は、設定 -> 請求と請求書 で行えます。",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "DavinTradeサポートセンターへようこそ。本日はどのようなご用件でしょうか。",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI は、本プラットフォームによって生成されるアラート、フラクタルマーカー、AI対話出力、描画が利益をもたらすこと、または損失を生じさせないことを明示的にも黙示的にも表明・保証するものではありません。",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO サブスクリプションは、毎月または毎年の自動更新ベースで前払い請求されます。更新日前に /settings/billing からいつでも解約できます。すべてのお支払いは、決済パートナーのStripeを通じて安全に処理されます。"
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO サブスクリプションは、毎月または毎年の自動更新ベースで前払い請求されます。更新日前に /settings/billing からいつでも解約できます。すべてのお支払いは、決済パートナーのStripeを通じて安全に処理されます。",
+  "pricing.four_month_billing": "4か月ごとの請求",
+  "pricing.per_four_months": "/ 4か月",
+  "checkout.four_month": "4か月",
+  "checkout.pro_four_month": "PRO 4か月",
+  "checkout.four_month_abbr": "4か月",
+  "checkout.four_months": "4か月",
+  "dashboard.upgrade_desc_four": "アラートの全機能と高度なチャートツールが、4か月ごとにわずか{price}で利用できます",
+  "dashboard.upgrade_now_four": "今すぐアップグレード - {price} / 4か月",
+  "billing.upgrade_prompt_four": "価格アラート100件、描画エンジンのラインアラート、マルチタイムフレーム表示が、4か月ごとにわずか{price}で利用できます。",
+  "terminalAds.freeModal.pro_price_four": "その後 {price} / 4か月",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO サブスクリプションは、選択したプランに応じて4か月ごとまたは1年ごとに、前払いで定期的に請求されます。更新日の前であれば、/settings/billing からいつでもキャンセルできます。すべての支払いは、決済パートナーの Stripe により安全に処理されます。"
 }

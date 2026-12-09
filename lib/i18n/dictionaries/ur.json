@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "ادائیگیاں Stripe پروسیس کرتا ہے۔ آپ سیٹنگز -> بلنگ اور انوائسز میں انوائسز دیکھ اور ادائیگی کی تفصیلات تبدیل کر سکتے ہیں۔",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "DavinTrade سپورٹ سینٹر میں خوش آمدید! آج ہم آپ کی کیسے مدد کریں؟",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI کوئی صریح یا مضمر نمائندگی یا ضمانت نہیں دیتا کہ پلیٹ فارم کی طرف سے تیار کردہ کوئی بھی الرٹ، فریکٹل مارکر، AI آؤٹ پٹ، یا ڈرائنگ منافع بخش ہوگی یا اس کے نتیجے میں نقصان نہیں ہوگا۔",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO سبسکرپشنز کا بل پہلے سے ماہانہ یا سالانہ بنیادوں پر لیا جاتا ہے۔ آپ تجدید کی تاریخ سے پہلے /settings/billing کے ذریعے کسی بھی وقت منسوخ کر سکتے ہیں۔ تمام ادائیگیاں ہمارے ادائیگی پارٹنر Stripe کے ذریعے محفوظ طریقے سے پروسیس کی جاتی ہیں۔"
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO سبسکرپشنز کا بل پہلے سے ماہانہ یا سالانہ بنیادوں پر لیا جاتا ہے۔ آپ تجدید کی تاریخ سے پہلے /settings/billing کے ذریعے کسی بھی وقت منسوخ کر سکتے ہیں۔ تمام ادائیگیاں ہمارے ادائیگی پارٹنر Stripe کے ذریعے محفوظ طریقے سے پروسیس کی جاتی ہیں۔",
+  "pricing.four_month_billing": "ہر 4 ماہ بلنگ",
+  "pricing.per_four_months": "/ 4 ماہ",
+  "checkout.four_month": "4 ماہ",
+  "checkout.pro_four_month": "PRO 4 ماہ",
+  "checkout.four_month_abbr": "4 ماہ",
+  "checkout.four_months": "4 ماہ",
+  "dashboard.upgrade_desc_four": "مکمل الرٹ نظام اور جدید چارٹ ٹولز ہر 4 ماہ میں صرف {price} میں حاصل کریں",
+  "dashboard.upgrade_now_four": "ابھی اپ گریڈ کریں - {price} / 4 ماہ",
+  "billing.upgrade_prompt_four": "ہر 4 ماہ میں صرف {price} میں 100 قیمت الرٹس، ڈرائنگ انجن لائن الرٹس اور ملٹی ٹائم فریم ویژولائزیشن حاصل کریں۔",
+  "terminalAds.freeModal.pro_price_four": "اس کے بعد {price} / 4 ماہ",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO سبسکرپشنز آپ کے منتخب کردہ پلان کے مطابق ہر چار ماہ یا ہر سال پیشگی بار بار بل کی جاتی ہیں۔ آپ تجدید کی تاریخ سے پہلے کسی بھی وقت /settings/billing کے ذریعے منسوخ کر سکتے ہیں۔ تمام ادائیگیاں ہمارے ادائیگی پارٹنر Stripe کے ذریعے محفوظ طریقے سے پروسیس کی جاتی ہیں۔"
 }

@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "การชำระเงินดำเนินการโดย Stripe คุณดูใบแจ้งหนี้และแก้ไขข้อมูลการชำระเงินได้ที่ การตั้งค่า -> การเรียกเก็บเงินและใบแจ้งหนี้",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "ยินดีต้อนรับสู่ศูนย์ช่วยเหลือ DavinTrade วันนี้ให้เราช่วยอะไรได้บ้าง",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI ไม่รับรองหรือรับประกัน ไม่ว่าโดยชัดแจ้งหรือโดยปริยาย ว่าการแจ้งเตือน, เครื่องหมายแฟร็กทัล, ผลลัพธ์การสนทนาของ AI หรือภาพวาดใดๆ ที่สร้างโดยแพลตฟอร์มจะก่อให้เกิดกำไรหรือไม่ก่อให้เกิดผลขาดทุน",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "การสมัครสมาชิก PRO จะเรียกเก็บเงินล่วงหน้าเป็นรายเดือนหรือรายปีอย่างต่อเนื่อง คุณสามารถยกเลิกได้ตลอดเวลาผ่าน /settings/billing ก่อนถึงวันที่ต่ออายุ การชำระเงินทั้งหมดดำเนินการอย่างปลอดภัยโดย Stripe ซึ่งเป็นพันธมิตรการชำระเงินของเรา"
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "การสมัครสมาชิก PRO จะเรียกเก็บเงินล่วงหน้าเป็นรายเดือนหรือรายปีอย่างต่อเนื่อง คุณสามารถยกเลิกได้ตลอดเวลาผ่าน /settings/billing ก่อนถึงวันที่ต่ออายุ การชำระเงินทั้งหมดดำเนินการอย่างปลอดภัยโดย Stripe ซึ่งเป็นพันธมิตรการชำระเงินของเรา",
+  "pricing.four_month_billing": "เรียกเก็บทุก 4 เดือน",
+  "pricing.per_four_months": "/ 4 เดือน",
+  "checkout.four_month": "4 เดือน",
+  "checkout.pro_four_month": "PRO 4 เดือน",
+  "checkout.four_month_abbr": "4 ด.",
+  "checkout.four_months": "4 เดือน",
+  "dashboard.upgrade_desc_four": "รับระบบการแจ้งเตือนเต็มรูปแบบและเครื่องมือกราฟขั้นสูงเพียง {price} ทุก 4 เดือน",
+  "dashboard.upgrade_now_four": "อัปเกรดทันที - {price} / 4 เดือน",
+  "billing.upgrade_prompt_four": "รับการแจ้งเตือนราคา 100 รายการ การแจ้งเตือนเส้นเครื่องมือวาด และการแสดงผลหลายกรอบเวลา ในราคาเพียง {price} ทุก 4 เดือน",
+  "terminalAds.freeModal.pro_price_four": "จากนั้น {price} / 4 เดือน",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "การสมัครสมาชิก PRO เรียกเก็บเงินล่วงหน้าเป็นรอบ ทุก 4 เดือนหรือทุกปีตามแพ็กเกจที่คุณเลือก คุณสามารถยกเลิกได้ทุกเมื่อผ่าน /settings/billing ก่อนวันต่ออายุ การชำระเงินทั้งหมดดำเนินการอย่างปลอดภัยโดย Stripe พันธมิตรด้านการชำระเงินของเรา"
 }

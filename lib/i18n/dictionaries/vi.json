@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "Thanh toán do Stripe xử lý. Bạn có thể xem hóa đơn và cập nhật thông tin thanh toán tại Cài đặt -> Thanh toán & hóa đơn.",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "Chào mừng đến Trung tâm hỗ trợ DavinTrade! Hôm nay chúng tôi có thể giúp gì cho bạn?",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI không tuyên bố hoặc bảo đảm, dù rõ ràng hay ngụ ý, rằng bất kỳ cảnh báo, điểm đánh dấu fractal, phản hồi hội thoại AI hoặc hình vẽ nào do nền tảng tạo ra sẽ sinh lời hoặc không dẫn đến thua lỗ.",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Các gói đăng ký PRO được lập hóa đơn trả trước theo định kỳ hằng tháng hoặc hằng năm. Bạn có thể hủy bất kỳ lúc nào qua /settings/billing trước ngày gia hạn. Mọi khoản thanh toán được đối tác thanh toán Stripe của chúng tôi xử lý an toàn."
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Các gói đăng ký PRO được lập hóa đơn trả trước theo định kỳ hằng tháng hoặc hằng năm. Bạn có thể hủy bất kỳ lúc nào qua /settings/billing trước ngày gia hạn. Mọi khoản thanh toán được đối tác thanh toán Stripe của chúng tôi xử lý an toàn.",
+  "pricing.four_month_billing": "Thanh toán 4 tháng một lần",
+  "pricing.per_four_months": "/ 4 tháng",
+  "checkout.four_month": "4 tháng",
+  "checkout.pro_four_month": "PRO 4 tháng",
+  "checkout.four_month_abbr": "4 th",
+  "checkout.four_months": "4 tháng",
+  "dashboard.upgrade_desc_four": "Có toàn bộ hệ thống cảnh báo và công cụ biểu đồ nâng cao chỉ với {price} mỗi 4 tháng",
+  "dashboard.upgrade_now_four": "Nâng cấp ngay - {price} / 4 tháng",
+  "billing.upgrade_prompt_four": "Nhận 100 cảnh báo giá, cảnh báo đường của công cụ vẽ và hiển thị đa khung thời gian chỉ với {price} mỗi 4 tháng.",
+  "terminalAds.freeModal.pro_price_four": "sau đó {price} / 4 tháng",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Gói PRO được thanh toán trước theo định kỳ, mỗi bốn tháng hoặc mỗi năm tùy gói bạn chọn. Bạn có thể hủy bất cứ lúc nào tại /settings/billing trước ngày gia hạn. Mọi khoản thanh toán đều được đối tác thanh toán Stripe xử lý an toàn."
 }

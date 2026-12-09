@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "Ödemeler Stripe tarafından işlenir. Faturaları görmek ve ödeme bilgilerini güncellemek için Ayarlar -> Faturalandırma ve Faturalar bölümüne gidin.",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "DavinTrade Destek Merkezi’ne hoş geldiniz! Bugün size nasıl yardımcı olabiliriz?",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI, platform tarafından üretilen herhangi bir alarmın, fraktal işaretinin, yapay zekâ çıktısının veya çizimin kârlı olacağına veya zararla sonuçlanmayacağına dair açık veya zımni hiçbir beyan veya garanti vermez.",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO abonelikleri, yinelenen aylık veya yıllık bazda peşin olarak faturalandırılır. Yenileme tarihinden önce /settings/billing adresinden istediğiniz zaman iptal edebilirsiniz. Tüm ödemeler, ödeme ortağımız Stripe tarafından güvenli şekilde işlenir."
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO abonelikleri, yinelenen aylık veya yıllık bazda peşin olarak faturalandırılır. Yenileme tarihinden önce /settings/billing adresinden istediğiniz zaman iptal edebilirsiniz. Tüm ödemeler, ödeme ortağımız Stripe tarafından güvenli şekilde işlenir.",
+  "pricing.four_month_billing": "4 Aylık Faturalandırma",
+  "pricing.per_four_months": "/ 4 ay",
+  "checkout.four_month": "4 Ay",
+  "checkout.pro_four_month": "PRO 4 Ay",
+  "checkout.four_month_abbr": "4 ay",
+  "checkout.four_months": "4 ay",
+  "dashboard.upgrade_desc_four": "Tam alarm sistemini ve gelişmiş grafik araçlarını 4 ayda bir yalnızca {price} karşılığında edinin",
+  "dashboard.upgrade_now_four": "Şimdi Yükselt - {price} / 4 ay",
+  "billing.upgrade_prompt_four": "100 fiyat alarmı, çizim motoru çizgi alarmları ve çoklu zaman dilimi görselleştirmeyi 4 ayda bir yalnızca {price} karşılığında edinin.",
+  "terminalAds.freeModal.pro_price_four": "sonrasında {price} / 4 ay",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO abonelikleri, seçtiğiniz plana göre dört ayda bir veya yılda bir olmak üzere düzenli olarak peşin faturalandırılır. Yenileme tarihinden önce /settings/billing üzerinden istediğiniz zaman iptal edebilirsiniz. Tüm ödemeler ödeme ortağımız Stripe tarafından güvenli şekilde işlenir."
 }

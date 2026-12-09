@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "결제는 Stripe에서 처리합니다. 설정 -> 결제 및 청구서에서 청구서를 확인하고 결제 정보를 변경할 수 있습니다.",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "DavinTrade 지원 센터에 오신 것을 환영합니다! 오늘 무엇을 도와드릴까요?",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI는 플랫폼에서 생성된 어떠한 알림, 프랙탈 마커, AI 대화형 출력물 또는 도면이 수익을 보장하거나 손실을 초래하지 않을 것이라는 점을 명시적 또는 묵시적으로 진술하거나 보증하지 않습니다.",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 구독은 월간 또는 연간 반복 기준으로 사전 청구됩니다. 갱신일 이전에 /settings/billing을 통해 언제든지 취소할 수 있습니다. 모든 결제는 결제 파트너인 Stripe를 통해 안전하게 처리됩니다."
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 구독은 월간 또는 연간 반복 기준으로 사전 청구됩니다. 갱신일 이전에 /settings/billing을 통해 언제든지 취소할 수 있습니다. 모든 결제는 결제 파트너인 Stripe를 통해 안전하게 처리됩니다.",
+  "pricing.four_month_billing": "4개월 결제",
+  "pricing.per_four_months": "/ 4개월",
+  "checkout.four_month": "4개월",
+  "checkout.pro_four_month": "PRO 4개월",
+  "checkout.four_month_abbr": "4개월",
+  "checkout.four_months": "4개월",
+  "dashboard.upgrade_desc_four": "4개월마다 {price}에 전체 알림 시스템과 고급 차트 도구를 이용하세요",
+  "dashboard.upgrade_now_four": "지금 업그레이드 - 4개월 {price}",
+  "billing.upgrade_prompt_four": "4개월마다 {price}의 가격으로 100개의 가격 알림, 드로잉 엔진 라인 알림 및 다중 시간대 시각화 혜택을 누리세요.",
+  "terminalAds.freeModal.pro_price_four": "이후 {price} / 4개월",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 구독은 선택한 플랜에 따라 4개월마다 또는 매년 선불로 정기 청구됩니다. 갱신일 이전에 /settings/billing에서 언제든지 취소할 수 있습니다. 모든 결제는 결제 파트너인 Stripe를 통해 안전하게 처리됩니다."
 }

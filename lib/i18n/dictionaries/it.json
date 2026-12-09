@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "I pagamenti sono elaborati da Stripe. Puoi vedere le fatture e aggiornare i dati di pagamento in Impostazioni -> Fatturazione e fatture.",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "Benvenuto nel Centro di supporto DavinTrade! Come possiamo aiutarti oggi?",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI non rilascia alcuna dichiarazione o garanzia, espressa o implicita, che qualsiasi avviso, marcatore frattale, output conversazionale dell'IA o disegno prodotto dalla piattaforma generi profitti o eviti perdite.",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Gli abbonamenti PRO sono fatturati in anticipo su base ricorrente mensile o annuale. Puoi annullare l'iscrizione in qualsiasi momento tramite /settings/billing prima della data di rinnovo. Tutti i pagamenti vengono elaborati in modo sicuro dal nostro partner di pagamento, Stripe."
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Gli abbonamenti PRO sono fatturati in anticipo su base ricorrente mensile o annuale. Puoi annullare l'iscrizione in qualsiasi momento tramite /settings/billing prima della data di rinnovo. Tutti i pagamenti vengono elaborati in modo sicuro dal nostro partner di pagamento, Stripe.",
+  "pricing.four_month_billing": "Fatturazione ogni 4 mesi",
+  "pricing.per_four_months": "/ 4 mesi",
+  "checkout.four_month": "4 mesi",
+  "checkout.pro_four_month": "PRO 4 mesi",
+  "checkout.four_month_abbr": "4 mesi",
+  "checkout.four_months": "4 mesi",
+  "dashboard.upgrade_desc_four": "Ottieni il sistema completo di avvisi e strumenti grafici avanzati a soli {price} ogni 4 mesi",
+  "dashboard.upgrade_now_four": "Esegui subito l'upgrade - {price} / 4 mesi",
+  "billing.upgrade_prompt_four": "Ottieni 100 avvisi di prezzo, avvisi su linee del motore di disegno e visualizzazione multi-timeframe a soli {price} ogni 4 mesi.",
+  "terminalAds.freeModal.pro_price_four": "poi {price} / 4 mesi",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Gli abbonamenti PRO vengono fatturati in anticipo in modo ricorrente, ogni quattro mesi o ogni anno a seconda del piano scelto. Puoi annullare in qualsiasi momento da /settings/billing prima della data di rinnovo. Tutti i pagamenti sono elaborati in modo sicuro dal nostro partner di pagamento, Stripe."
 }

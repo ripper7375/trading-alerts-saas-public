@@ -5520,5 +5520,16 @@
   "Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.": "付款由 Stripe 處理。您可以在 設定 -> 帳單與發票 中查看發票並更新付款資訊。",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "歡迎來到 DavinTrade 支援中心！今天有什麼可以幫您？",
   "DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.": "DavinTrade AI 不作任何明示或暗示的陳述或保證，表明該平臺產生的任何警報、分形標記、AI 對話輸出或繪圖將會獲利或不會導致虧損。",
-  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 訂閱採用按月或按年定期預付款形式計費。您可以在續訂日期之前隨時透過 /settings/billing 取消訂閱。所有付款均由我們的支付合作夥伴 Stripe 安全處理。"
+  "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 訂閱採用按月或按年定期預付款形式計費。您可以在續訂日期之前隨時透過 /settings/billing 取消訂閱。所有付款均由我們的支付合作夥伴 Stripe 安全處理。",
+  "pricing.four_month_billing": "每4個月計費",
+  "pricing.per_four_months": "/ 4個月",
+  "checkout.four_month": "4個月",
+  "checkout.pro_four_month": "PRO 4個月",
+  "checkout.four_month_abbr": "4個月",
+  "checkout.four_months": "4個月",
+  "dashboard.upgrade_desc_four": "每4個月僅需 {price}，即可獲得完整警報系統和高階圖表工具",
+  "dashboard.upgrade_now_four": "立即升級 - 每4個月 {price}",
+  "billing.upgrade_prompt_four": "每4個月僅需 {price}，即可獲得 100 條價格警報、畫線引擎趨勢線警報及多時間框架視覺化。",
+  "terminalAds.freeModal.pro_price_four": "之後 {price} / 4個月",
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 訂閱依您選擇的方案，每四個月或每年預先定期計費。您可以在續訂日期之前透過 /settings/billing 隨時取消。所有付款均由我們的支付合作夥伴 Stripe 安全處理。"
 }

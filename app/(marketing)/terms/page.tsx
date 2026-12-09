@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Scale, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import { getServerTranslator } from '@/lib/i18n/server-translator';
 
 export default async function TermsPage() {
@@ -83,9 +84,13 @@ export default async function TermsPage() {
                 4. {t('Subscription Fees & Billing Cycles')}
               </h2>
               <p>
-                {t(
-                  'PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.'
-                )}
+                {isPricingV2Enabled()
+                  ? t(
+                      'PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.'
+                    )
+                  : t(
+                      'PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.'
+                    )}
               </p>
             </section>
 
