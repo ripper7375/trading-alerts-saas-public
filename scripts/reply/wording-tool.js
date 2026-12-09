@@ -543,7 +543,8 @@ function contentSha256(all) {
   );
 }
 
-const cell = (text) => String(text).replace(/\|/g, '\\|');
+const cell = (text) =>
+  String(text).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 const phraseText = (entry) =>
   typeof entry === 'string'
     ? entry

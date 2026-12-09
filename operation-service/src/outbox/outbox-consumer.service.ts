@@ -316,19 +316,19 @@ export class OutboxConsumerService {
       // Forward-compatible: money-service may ship a new eventType before
       // this consumer knows about it. Never 500/retry-storm for that --
       // a future release adds the case, not a retry.
-      console.warn(
-        `[Outbox] Unrecognized eventType '${event.eventType}', skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Unrecognized eventType, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'unrecognized-event-type' };
     }
 
     const priceUsd = priceUsdOf(event.payload);
     if (PRICED_EVENT_TYPES.has(event.eventType) && priceUsd === null) {
-      console.warn(
-        `[Outbox] ${event.eventType} event has no usable priceUsd, skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Event has no usable priceUsd, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'missing-price' };
     }
 
@@ -336,8 +336,8 @@ export class OutboxConsumerService {
     const payoutNotice = isPayoutEvent ? payoutNoticeOf(event.payload) : null;
     if (isPayoutEvent && payoutNotice === null) {
       console.warn(
-        `[Outbox] ${event.eventType} event has no usable dates or hold length, skipping`,
-        { outboxEventId: event.id }
+        '[Outbox] Event has no usable dates or hold length, skipping',
+        { outboxEventId: event.id, eventType: event.eventType }
       );
       return { status: 'skipped', reason: 'invalid-payload' };
     }
@@ -346,10 +346,10 @@ export class OutboxConsumerService {
       event.eventType === 'SUBSCRIPTION_RESUMED' &&
       renewsAtOf(event.payload) === null
     ) {
-      console.warn(
-        `[Outbox] ${event.eventType} event has no usable renewsAt, skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Event has no usable renewsAt, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'missing-renews-at' };
     }
 
@@ -357,10 +357,10 @@ export class OutboxConsumerService {
       event.eventType === 'SUBSCRIPTION_UPGRADED' &&
       upgradeDetailsOf(event.payload) === null
     ) {
-      console.warn(
-        `[Outbox] ${event.eventType} event has no usable details, skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Event has no usable details, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'missing-upgrade-details' };
     }
 
@@ -368,10 +368,10 @@ export class OutboxConsumerService {
       event.eventType === 'SUBSCRIPTION_DOWNGRADE_SCHEDULED' &&
       switchDetailsOf(event.payload) === null
     ) {
-      console.warn(
-        `[Outbox] ${event.eventType} event has no usable details, skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Event has no usable details, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'missing-switch-details' };
     }
 

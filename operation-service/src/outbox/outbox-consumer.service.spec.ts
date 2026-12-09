@@ -1039,6 +1039,42 @@ describe('OutboxConsumerService', () => {
     expect(findUnique).not.toHaveBeenCalled();
   });
 
+  describe('skip warnings never use event data as the format string', () => {
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => warn.mockRestore());
+
+    it.each([
+      ['an unrecognized eventType', '%s%d%o-SOME_FUTURE_EVENT'],
+      ['a priced event without priceUsd', 'PAYMENT_FAILED'],
+      ['a payout event without dates', 'PAYOUT_DETAILS_CHANGED'],
+      ['a resume event without renewsAt', 'SUBSCRIPTION_RESUMED'],
+      ['an upgrade event without details', 'SUBSCRIPTION_UPGRADED'],
+      ['a downgrade event without details', 'SUBSCRIPTION_DOWNGRADE_SCHEDULED'],
+    ])(
+      'passes a constant message and the eventType as data for %s',
+      async (_label, eventType) => {
+        const result = await service.processEvent(makeEvent(eventType, {}));
+
+        expect(result.status).toBe('skipped');
+        expect(warn).toHaveBeenCalledTimes(1);
+        const [message, details] = warn.mock.calls[0] as [
+          string,
+          Record<string, unknown>,
+        ];
+        expect(message).toMatch(/^\[Outbox\] [A-Za-z ,-]+$/);
+        expect(message).not.toContain(eventType);
+        expect(details).toEqual(
+          expect.objectContaining({ outboxEventId: 'evt_1', eventType })
+        );
+      }
+    );
+  });
+
   it('skips when the user is not found', async () => {
     findUnique.mockResolvedValue(null);
     const result = await service.processEvent(

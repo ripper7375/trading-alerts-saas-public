@@ -446,7 +446,8 @@ function counts(file) {
   return { cells, scored, live };
 }
 
-const cell = (text) => String(text).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const cell = (text) =>
+  String(text).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const rangeText = (r) =>
   r.min === r.max ? String(r.min) : `${r.min} to ${r.max}`;
 
