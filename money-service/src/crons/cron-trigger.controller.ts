@@ -30,6 +30,11 @@ export class CronTriggerController {
     return this.scheduler.handleExpireNoCardTrials();
   }
 
+  @Post('expire-transfer-orders')
+  expireTransferOrders() {
+    return this.scheduler.handleExpireTransferOrders();
+  }
+
   @Post('daily-maintenance')
   dailyMaintenance() {
     return this.scheduler.handleDailyMaintenance();

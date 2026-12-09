@@ -984,3 +984,43 @@ model TrialGrant {
   @@index([path, endsAt])
   @@index([startedAt])
 }
+
+/// WP-B3: mirrored from the root prisma/non-market-data/schema.prisma (a test compares them).
+/// The expiry job and the pending-slip grace of the trial job read it.
+model TransferOrder {
+  id        String   @id @default(cuid())
+  reference String   @unique
+  userId    String
+  planType  String // 'FOUR_MONTH' | 'YEARLY'
+  priceUsd  Float // the SystemConfig price when the order was made
+  amountThb Int // whole baht, rounded up (D3)
+  fxRate    Float // THB per USD used
+  fxAsOf    DateTime // when that rate was published
+  expiresAt DateTime // 48 h after creation
+  status    String   @default("AWAITING_SLIP")
+  country   String? // the trusted country when created (admin view only)
+
+  payeeNameShown String
+
+  slipKey       String?
+  slipSha256    String?   @unique
+  slipConsentAt DateTime?
+  submittedAt   DateTime?
+
+  bankReference     String?   @unique
+  amountReceivedThb Int?
+  transferredAt     DateTime?
+  approvedAt        DateTime?
+  approvedBy        String?
+  rejectReason      String?
+  bonusMonths       Int       @default(0)
+  offerId           String?
+  refundedAt        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([status, expiresAt])
+  @@index([submittedAt])
+}

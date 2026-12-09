@@ -458,6 +458,16 @@ export class CronsScheduler {
   }
 
   /**
+   * Job: expire-transfer-orders (WP-B3) — hourly. Marks unpaid bank-transfer
+   * orders past 48 hours as EXPIRED. New job, not in `vercel.json`.
+   */
+  async handleExpireTransferOrders(): Promise<{ expired: number }> {
+    const result = await this.subscriptionCron.expireTransferOrders();
+    logger.info(`[CRON] ${result.expired} unpaid transfer orders expired`);
+    return result;
+  }
+
+  /**
    * Job: purge-processed-webhook-events — daily, "30 5 * * *". Housekeeping
    * for the ProcessedWebhookEvent claim table (Remediation Tier 2 §6.1): rows
    * older than 90 days are deleted. New job, not in `vercel.json`.
@@ -563,6 +573,13 @@ export class CronsScheduler {
   async scheduledExpireNoCardTrials(): Promise<void> {
     await this.runScheduled('expire-no-card-trials', () =>
       this.handleExpireNoCardTrials()
+    );
+  }
+
+  @Cron('20 * * * *')
+  async scheduledExpireTransferOrders(): Promise<void> {
+    await this.runScheduled('expire-transfer-orders', () =>
+      this.handleExpireTransferOrders()
     );
   }
 

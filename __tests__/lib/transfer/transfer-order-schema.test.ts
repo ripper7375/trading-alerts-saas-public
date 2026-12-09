@@ -89,6 +89,27 @@ describe('TransferOrder', () => {
   });
 });
 
+describe('the money-service mirror (WP-B3: its jobs read orders)', () => {
+  const rows = (path: string): string[] => {
+    const match = /\nmodel TransferOrder \{\n([\s\S]*?)\n\}/.exec(read(path));
+    return match![1]!
+      .split('\n')
+      .map((line) =>
+        line
+          .replace(/\/\/.*$/, '')
+          .trim()
+          .replace(/\s+/g, ' ')
+      )
+      .filter((line) => line !== '');
+  };
+
+  it('declares every field and index exactly as the root does', () => {
+    expect(rows('money-service/prisma/schema.prisma')).toEqual(
+      rows('prisma/non-market-data/schema.prisma')
+    );
+  });
+});
+
 describe('the migration', () => {
   const sql = read(`${MIGRATION}/migration.sql`);
   const statements = sql

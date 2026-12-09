@@ -87,6 +87,9 @@ export interface ExpireNoCardTrialsOptions {
   dryRun?: boolean;
 }
 
+/** D11: how long a submitted slip waiting for review keeps access. */
+const PENDING_SLIP_GRACE_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class SubscriptionCronService {
   constructor(
@@ -383,6 +386,23 @@ export class SubscriptionCronService {
   }
 
   /**
+   * Mark unpaid bank-transfer orders past their 48 hours as EXPIRED (WP-B3,
+   * hourly). The app already READS them as expired; this makes the stored status
+   * agree. A slip that arrived in time moved the order to PENDING_REVIEW and is
+   * not touched.
+   */
+  async expireTransferOrders(): Promise<{ expired: number }> {
+    const { count } = await this.prisma.transferOrder.updateMany({
+      where: { status: 'AWAITING_SLIP', expiresAt: { lt: new Date() } },
+      data: { status: 'EXPIRED' },
+    });
+    if (count > 0) {
+      logger.info('Unpaid transfer orders expired', { expired: count });
+    }
+    return { expired: count };
+  }
+
+  /**
    * Return expired, unpaid no-card trials to FREE (WP-B1, hourly).
    *
    * A no-card trial (LINE-verified, no card) flips the user to PRO with
@@ -432,6 +452,20 @@ export class SubscriptionCronService {
               select: { id: true },
             });
             if (subscription) return false;
+
+            // D11: a payment slip in review keeps PRO until the later of the
+            // trial end and 24 hours after it was submitted.
+            const inReview = await tx.transferOrder.findFirst({
+              where: {
+                userId: user.id,
+                status: 'PENDING_REVIEW',
+                submittedAt: {
+                  gt: new Date(now.getTime() - PENDING_SLIP_GRACE_MS),
+                },
+              },
+              select: { id: true },
+            });
+            if (inReview) return false;
 
             const flipped = await tx.user.updateMany({
               where: { id: user.id, tier: 'PRO', trialStatus: 'ACTIVE' },

@@ -812,4 +812,75 @@ describe('SubscriptionCronService', () => {
       await expect(service.expireNoCardTrials()).rejects.toThrow('db down');
     });
   });
+
+  describe('expireTransferOrders (WP-B3)', () => {
+    const NOW = new Date('2026-12-20T10:00:00.000Z');
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('marks unpaid orders past their 48 hours as EXPIRED, and only those', async () => {
+      prismaMock.transferOrder.updateMany.mockResolvedValue({
+        count: 3,
+      } as never);
+
+      const result = await service.expireTransferOrders();
+
+      expect(result).toEqual({ expired: 3 });
+      expect(prismaMock.transferOrder.updateMany).toHaveBeenCalledWith({
+        where: { status: 'AWAITING_SLIP', expiresAt: { lt: NOW } },
+        data: { status: 'EXPIRED' },
+      });
+    });
+
+    it('lets a database failure through', async () => {
+      prismaMock.transferOrder.updateMany.mockRejectedValue(
+        new Error('db down')
+      );
+      await expect(service.expireTransferOrders()).rejects.toThrow('db down');
+    });
+  });
+
+  describe('expireNoCardTrials: a slip in review keeps PRO (D11)', () => {
+    const NOW = new Date('2026-12-20T10:00:00.000Z');
+    const user = { id: 'u1', email: 'u1@test.com', name: 'u1' };
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+      prismaMock.user.findMany.mockResolvedValue([user] as never);
+      prismaMock.subscription.findUnique.mockResolvedValue(null);
+      prismaMock.user.updateMany.mockResolvedValue({ count: 1 } as never);
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('skips a user whose slip was submitted less than 24 hours ago', async () => {
+      prismaMock.transferOrder.findFirst.mockResolvedValue({
+        id: 'o1',
+      } as never);
+
+      const result = await service.expireNoCardTrials();
+
+      expect(result.expired).toEqual([]);
+      expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+      expect(prismaMock.transferOrder.findFirst).toHaveBeenCalledWith({
+        where: {
+          userId: 'u1',
+          status: 'PENDING_REVIEW',
+          submittedAt: { gt: new Date('2026-12-19T10:00:00.000Z') },
+        },
+        select: { id: true },
+      });
+    });
+
+    it('ends the trial when there is no fresh slip in review', async () => {
+      prismaMock.transferOrder.findFirst.mockResolvedValue(null);
+      const result = await service.expireNoCardTrials();
+      expect(result.expired.map((e) => e.userId)).toEqual(['u1']);
+    });
+  });
 });
