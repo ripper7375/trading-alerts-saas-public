@@ -232,3 +232,13 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > every code (both stacks); public pages stop advertising the program while both are 0 (it still works by link). Davin sets the two rates himself; until then nothing changes.
 > **Changed:** private-folder entries in `.gitignore`; no schema or setting.
 > **Unconfirmed:** the live Stripe subscription count (read blocked by the permission check) and per-key price rows.
+
+<!-- session 2026-12-09 wp-a1-four-month-money-core -->
+
+> **WP-A1 (2026-12-09): four-month card plan in the money core, no public change.** Branch `feat/four-month-money-core`, stacked on
+> `feat/affiliate-neutral-at-zero`. One cadence table (`lib/billing/plan-cadence.ts`, byte copy `money-service/src/stripe/plan-cadence.ts`);
+> `invoicePlan()` now returns `{planType, months, listPriceUsd}`; webhooks, MRR, commission months (`four_month` = 4), `planTypeForInterval(interval, count)`,
+> e-mail period and the outbox consumer know `FOUR_MONTH`; SystemConfig key `affiliate_four_month_price` is READ (default 80, no row needed, no admin field yet).
+> **Deviation:** no `Invoice` columns added (nothing reads them yet; a column the webhook writes before Davin applies the schema would break the webhook). They come with WP-P1/B.
+> **Verified:** monolith `test:ci` 23,461 passed, `tsc` 0, `eslint` 0, `build` ok; money-service 1,335 and operation-service 1,023 tests, builds ok.
+> **Next:** WP-A2 (checkout, change-plan, dLocal closure, behind `PRICING_V2_ENABLED`, admin field for the key).
