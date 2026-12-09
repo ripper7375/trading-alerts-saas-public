@@ -41,6 +41,12 @@ jest.mock('@/lib/transfer/orders', () => ({
   attachSlip: (...a: unknown[]) => mockAttach(...a),
 }));
 
+const mockNotify = jest.fn();
+jest.mock('@/lib/transfer/notify-admin', () => ({
+  __esModule: true,
+  notifyAdminOfSlip: (...a: unknown[]) => mockNotify(...a),
+}));
+
 const mockRateTable = jest.fn();
 jest.mock('@/lib/fx/usd-rates', () => ({
   __esModule: true,
@@ -299,6 +305,8 @@ describe('POST /api/payments/transfer/orders/{reference}/slip', () => {
   it('hands the bytes and the consent to the service and answers 204', async () => {
     const response = await upload();
     expect(response.status).toBe(204);
+    // The operator is told (WP-B3); only for a slip that was accepted.
+    expect(mockNotify).toHaveBeenCalledWith('DT23456789AB');
     const call = mockAttach.mock.calls[0]![0];
     expect(call).toMatchObject({
       reference: 'DT23456789AB',

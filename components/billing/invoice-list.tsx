@@ -38,7 +38,7 @@ export interface Invoice {
   currency: string;
   /** USD value of the charge, for the indicative conversion; null if unknown. */
   amountUsd: number | null;
-  provider: 'STRIPE' | 'DLOCAL';
+  provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER';
   status: 'paid' | 'open' | 'failed';
   description: string;
   invoicePdfUrl: string | null;
@@ -245,7 +245,7 @@ export function InvoiceList({
       invoice.currency.toUpperCase() !== displayCurrency
   );
   const hasLocalCharges = invoices.some(
-    (invoice) => invoice.provider === 'DLOCAL'
+    (invoice) => invoice.provider !== 'STRIPE'
   );
 
   return (
@@ -262,7 +262,7 @@ export function InvoiceList({
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full">
           <thead>
-            <tr className="bg-muted/50 border-b">
+            <tr className="border-b bg-muted/50">
               <th className="px-4 py-3 text-left text-sm font-semibold">
                 {t('Date')}
               </th>
@@ -288,7 +288,7 @@ export function InvoiceList({
               return (
                 <tr
                   key={invoice.id}
-                  className={`hover:bg-muted/50 border-b transition-colors last:border-b-0 ${
+                  className={`border-b transition-colors last:border-b-0 hover:bg-muted/50 ${
                     isEven ? '' : 'bg-muted/30'
                   }`}
                 >
@@ -363,7 +363,7 @@ export function InvoiceList({
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1"
                             aria-label={
-                              invoice.provider === 'DLOCAL'
+                              invoice.provider !== 'STRIPE'
                                 ? t(
                                     'billing.download_receipt',
                                     'Download receipt (PDF)'

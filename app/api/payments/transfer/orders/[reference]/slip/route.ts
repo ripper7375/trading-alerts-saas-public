@@ -17,6 +17,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { notifyAdminOfSlip } from '@/lib/transfer/notify-admin';
 import { attachSlip } from '@/lib/transfer/orders';
 import { gate, notFound, respond } from '@/lib/transfer/route-helpers';
 import { MAX_SLIP_BYTES } from '@/lib/transfer/slip-image';
@@ -59,7 +60,10 @@ export async function POST(
     consent: form.get('consent') === 'true',
   });
 
-  if (result.ok) return respond(null, 204);
+  if (result.ok) {
+    await notifyAdminOfSlip(reference);
+    return respond(null, 204);
+  }
   if (result.reason === 'NOT_FOUND') return notFound();
   return respond({ code: result.reason }, STATUS[result.reason] ?? 400);
 }

@@ -50,6 +50,7 @@ const mockPaymentFindFirst = jest.fn();
 const mockSubscriptionFindUnique = jest.fn();
 const mockInvoiceFindMany = jest.fn();
 const mockUserFindUnique = jest.fn();
+const mockTransferOrderFindUnique = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
   prisma: {
@@ -62,6 +63,9 @@ jest.mock('@/lib/db/prisma', () => ({
     },
     invoice: { findMany: (...a: unknown[]) => mockInvoiceFindMany(...a) },
     user: { findUnique: (...a: unknown[]) => mockUserFindUnique(...a) },
+    transferOrder: {
+      findUnique: (...a: unknown[]) => mockTransferOrderFindUnique(...a),
+    },
   },
 }));
 
@@ -229,7 +233,7 @@ describe('GET /api/invoices/[id]/receipt', () => {
       where: {
         id: 'someone-elses',
         userId: 'user-1',
-        provider: 'DLOCAL',
+        provider: { in: ['DLOCAL', 'BANK_TRANSFER'] },
         status: 'COMPLETED',
       },
     });
@@ -251,5 +255,72 @@ describe('GET /api/invoices/[id]/receipt', () => {
     );
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(Buffer.from(response.body).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+});
+
+describe('a Thai bank transfer (WP-B3)', () => {
+  const transferPayment = {
+    id: 'pay_transfer_0001',
+    userId: 'user-1',
+    provider: 'BANK_TRANSFER',
+    providerPaymentId: 'DT23456789AB',
+    status: 'COMPLETED',
+    createdAt: new Date('2026-12-15T09:00:00.000Z'),
+    paidAt: new Date('2026-12-15T09:00:00.000Z'),
+    amount: 3325,
+    amountUSD: 95,
+    currency: 'THB',
+    country: 'TH',
+    paymentMethod: 'PROMPTPAY',
+    planType: 'FOUR_MONTH',
+    duration: null,
+    discountCode: null,
+    discountAmount: null,
+  };
+
+  beforeEach(() => {
+    mockGetServerSession.mockResolvedValue(SESSION);
+    mockSubscriptionFindUnique.mockResolvedValue(null);
+    mockInvoiceFindMany.mockResolvedValue([]);
+  });
+
+  it('is listed with the baht paid, the USD price and a receipt link', async () => {
+    mockPaymentFindMany.mockResolvedValue([transferPayment]);
+    const { GET } = await import('@/app/api/invoices/route');
+    const body = await (await GET(request() as never)).json();
+    expect(body.invoices[0]).toMatchObject({
+      amount: 3325,
+      currency: 'THB',
+      amountUsd: 95,
+      provider: 'BANK_TRANSFER',
+      description: 'Trading Alerts PRO - 4 Months',
+      invoicePdfUrl: '/api/invoices/pay_transfer_0001/receipt',
+    });
+  });
+
+  it('has a receipt that names the payee the order was made with', async () => {
+    mockPaymentFindFirst.mockResolvedValue(transferPayment);
+    mockTransferOrderFindUnique.mockResolvedValue({
+      payeeNameShown: 'Payee Name',
+    });
+    mockUserFindUnique.mockResolvedValue({
+      name: 'Buyer',
+      email: 'buyer@example.com',
+    });
+
+    const { GET } = await import('@/app/api/invoices/[id]/receipt/route');
+    const res = await GET(request() as never, {
+      params: Promise.resolve({ id: 'pay_transfer_0001' }),
+    });
+
+    expect(res.status).toBe(200);
+    // This file mocks NextResponse: headers are keyed as written.
+    expect(
+      (res.headers as unknown as Map<string, string>).get('Content-Type')
+    ).toBe('application/pdf');
+    expect(mockTransferOrderFindUnique).toHaveBeenCalledWith({
+      where: { reference: 'DT23456789AB' },
+      select: { payeeNameShown: true },
+    });
   });
 });

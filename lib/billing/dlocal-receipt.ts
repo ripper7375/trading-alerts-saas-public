@@ -82,6 +82,8 @@ export interface ReceiptData {
   amountPaid: { amount: number; currency: string };
   /** Local currency units per 1 USD, as applied by dLocal. */
   exchangeRate: number | null;
+  /** WP-B3: replaces the dLocal wording for another payment channel. */
+  paidVia?: { note: string; rateLabel: string };
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -145,7 +147,9 @@ export function planDescription(planType: string | null): string {
     ? 'Trading Alerts PRO - 3 Day'
     : planType === 'YEARLY'
       ? 'Trading Alerts PRO - Annual'
-      : 'Trading Alerts PRO - Monthly';
+      : planType === 'FOUR_MONTH'
+        ? 'Trading Alerts PRO - 4 Months'
+        : 'Trading Alerts PRO - Monthly';
 }
 
 export function buildDlocalReceipt(
