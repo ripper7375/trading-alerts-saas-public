@@ -258,3 +258,12 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > dLocal choice and `/checkout/dlocal` redirect to card checkout while the flag is on. 11 new keys x 20 dictionaries (+ the terms billing sentence, server-side flag). Flag off = unchanged.
 > **For Davin:** the Terms sentence changed (every four months or every year); have counsel read it and decide whether "Last Revised" moves. The change-plan page (yearly -> 4-month at renewal) is untouched on purpose.
 > **Verified:** monolith `test:ci` green after one pinned-key fix, `tsc`/`eslint`/`build` clean.
+
+<!-- session 2026-12-09 wp-p1-prepaid-neutral -->
+
+> **WP-P1 (2026-12-09): provider-neutral prepaid plans.** Branch `feat/prepaid-provider-neutral`, stacked on `feat/four-month-public-surfaces`. New import-free `lib/billing/prepaid.ts` (byte copy in money-service) decides what a prepaid row is:
+> a `dLocalPaymentId` (DLOCAL, as before) or a `billingProvider` of BANK_TRANSFER/SKRILL on a row with NO Stripe subscription. Both crons (reminder, downgrade) and `currentExpiryOf` use it; a live card subscriber is never downgraded.
+> `providerOf`/`allowedActionsOf` know the new providers (bank transfer gets `renew_now`, not closed by the flag); a card checkout now clears every prepaid column on the reused row; dLocal completion stamps `Payment.paidAt`.
+> **For Davin: apply `prisma/migrations/20261210000000_add_prepaid_provider_fields` BEFORE deploying money-service and the monolith** (7 nullable columns; header has the pre-check and rollback). The Executor did not apply it.
+> **Not done on purpose (comes with WP-B):** billing/cancel/change-plan pages and invoice list still branch on `provider === 'DLOCAL'` only; invoices/receipts and revenue SQL for non-dLocal payments; writing `billingProvider` (nothing writes it yet).
+> **Verified:** monolith `test:ci`, money-service 1,351 and operation-service 1,023 passed, `tsc`/`eslint` clean.
