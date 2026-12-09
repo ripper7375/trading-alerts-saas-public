@@ -267,3 +267,14 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > **For Davin: apply `prisma/migrations/20261210000000_add_prepaid_provider_fields` BEFORE deploying money-service and the monolith** (7 nullable columns; header has the pre-check and rollback). The Executor did not apply it.
 > **Not done on purpose (comes with WP-B):** billing/cancel/change-plan pages and invoice list still branch on `provider === 'DLOCAL'` only; invoices/receipts and revenue SQL for non-dLocal payments; writing `billingProvider` (nothing writes it yet).
 > **Verified:** monolith `test:ci`, money-service 1,351 and operation-service 1,023 passed, `tsc`/`eslint` clean.
+
+<!-- session 2026-12-09 wp-b1a-trial-records -->
+
+> **WP-B1a (2026-12-09): the records and rules behind the single-use trial.** Branch `feat/th-trial-identity`, stacked on `feat/prepaid-provider-neutral`. New `TrialGrant` (one per user, `card`|`no_card`) and `VerifiedIdentity`
+> (keyed HMAC of a LINE subject, unique, no FK so deleting an account cannot erase it). `lib/trial/`: `trustedCountry` (ONLY `x-vercel-ip-country`; `cf-ipcountry` and `x-country-code` are ignored),
+> `hashIdentity`, `startNoCardTrial` (one transaction; refusals roll back; no Subscription row), `isThTransferEnabled`. A card checkout marks the session `trial=1` and both webhooks upsert the grant.
+> money-service gets an hourly `expire-no-card-trials` job (PRO + ACTIVE + past `trialEndDate`, no Subscription row, conditional write). Nothing user-facing yet.
+> **For Davin: apply `prisma/migrations/20261211000000_add_trial_grant_and_identity` BEFORE deploying** (the card webhook now writes `TrialGrant`), and set `TRIAL_IDENTITY_HMAC_KEY` (>= 32 random chars, never rotate) on the web app.
+> **Deviation from D16:** the trial start lives in the monolith, not money-service: eligibility needs a header only the monolith sees and no monolith -> money-service service credential exists. It writes no Subscription or payment. Inventing that credential is an auth change, so it stays for Davin.
+> **Not done on purpose (WP-B1b):** LINE Login routes (needs a LINE Developers channel from Davin), the no-card button and billing state, `StartTrialNoCard` event, pixel-privacy paths for the callback. Not done: nulling `VerifiedIdentity.userId` when the deletion worker runs (privacy decision for Davin).
+> **Verified:** monolith `test:ci`, money-service 1,369 and operation-service 1,023 passed, `tsc` clean in both.
