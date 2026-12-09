@@ -85,6 +85,12 @@ describe('StripeCheckoutController', () => {
     }).compile();
 
     controller = moduleRef.get(StripeCheckoutController);
+
+    // Default: a first-time user who has never used the free trial (TA-X1).
+    prismaMock.user.findUnique.mockResolvedValue({
+      hasUsedFreeTrial: false,
+    } as never);
+    prismaMock.subscription.findUnique.mockResolvedValue(null);
   });
 
   it('returns sessionId and url on success', async () => {
@@ -178,7 +184,8 @@ describe('StripeCheckoutController', () => {
       'idem-key-1',
       'cus_returning_1',
       35, // the SystemConfig PRO price
-      'monthly'
+      'monthly',
+      false // a prior Subscription row: no repeat trial
     );
   });
 
@@ -227,7 +234,8 @@ describe('StripeCheckoutController', () => {
       'idem-key-1',
       undefined,
       350, // the SystemConfig annual price
-      'yearly'
+      'yearly',
+      true
     );
   });
 
@@ -255,7 +263,8 @@ describe('StripeCheckoutController', () => {
       'idem-key-1',
       undefined,
       35, // the SystemConfig PRO price
-      'monthly'
+      'monthly',
+      true
     );
   });
 
@@ -299,8 +308,65 @@ describe('StripeCheckoutController', () => {
       'idem-key-1',
       undefined,
       35, // the SystemConfig PRO price
-      'monthly'
+      'monthly',
+      true
     );
+  });
+
+  describe('single-use 7-day trial eligibility (TA-X1 / D12)', () => {
+    /** The `eligibleForTrial` argument (11th) of the createCheckoutSession call. */
+    const eligibleArg = (): unknown => {
+      expect(stripeServiceMock.createCheckoutSession).toHaveBeenCalledTimes(1);
+      const args = stripeServiceMock.createCheckoutSession.mock
+        .calls[0] as unknown[];
+      expect(args).toHaveLength(11);
+      return args[10];
+    };
+
+    beforeEach(() => {
+      stripeServiceMock.createCheckoutSession.mockResolvedValue({
+        id: 'cs_trial',
+        url: 'https://checkout.stripe.com/pay/cs_trial',
+      });
+    });
+
+    it('first-time user (hasUsedFreeTrial false, no Subscription row) is eligible', async () => {
+      await controller.createCheckout(makeRequest(), undefined);
+
+      expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        select: { hasUsedFreeTrial: true },
+      });
+      expect(eligibleArg()).toBe(true);
+    });
+
+    it('returning user with hasUsedFreeTrial true gets no trial', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        hasUsedFreeTrial: true,
+      } as never);
+
+      await controller.createCheckout(makeRequest(), undefined);
+
+      expect(eligibleArg()).toBe(false);
+    });
+
+    it('user with a prior Subscription row gets no trial even if hasUsedFreeTrial is false', async () => {
+      prismaMock.subscription.findUnique.mockResolvedValue({
+        stripeCustomerId: null,
+      } as never);
+
+      await controller.createCheckout(makeRequest(), undefined);
+
+      expect(eligibleArg()).toBe(false);
+    });
+
+    it('fails closed when the user row cannot be found', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+
+      await controller.createCheckout(makeRequest(), undefined);
+
+      expect(eligibleArg()).toBe(false);
+    });
   });
 
   it('maps a STRIPE_PRO_PRICE_ID error to 500 STRIPE_CONFIG_ERROR', async () => {

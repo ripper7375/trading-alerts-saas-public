@@ -91,6 +91,13 @@ export function proItemOf(
  */
 export const CHECKOUT_IDEMPOTENCY_WINDOW_MS = 60_000;
 
+/**
+ * Length of the single-use free trial (TA-X1 / D12). Mirrors the monolith's
+ * `TRIAL_CONFIG.DURATION_DAYS` (lib/tier-config); money-service cannot import
+ * the monolith, so the value is repeated here.
+ */
+export const TRIAL_PERIOD_DAYS = 7;
+
 /** PRO billing period: monthly (`affiliate_base_price`) or yearly (`affiliate_annual_price`). */
 export type BillingPeriod = 'monthly' | 'yearly';
 
@@ -231,6 +238,10 @@ export class StripeService {
    *   yearly). Omitted (monthly only): the Stripe Price's own amount.
    * @param billingPeriod - 'monthly' (default) or 'yearly'; recorded in the
    *   session and subscription metadata, which the webhook reads.
+   * @param eligibleForTrial - Whether to attach the single-use 7-day free
+   *   trial (TA-X1 / D12). Fail-closed: defaults to `false`, so a caller
+   *   that has not checked the user's trial history never grants a trial.
+   *   Mirrors lib/stripe/stripe.ts.
    */
   async createCheckoutSession(
     userId: string,
@@ -242,7 +253,8 @@ export class StripeService {
     idempotencyKey?: string,
     existingStripeCustomerId?: string,
     unitAmountUsd?: number,
-    billingPeriod: BillingPeriod = 'monthly'
+    billingPeriod: BillingPeriod = 'monthly',
+    eligibleForTrial: boolean = false
   ): Promise<Stripe.Checkout.Session> {
     const priceId = this.proTierPriceId;
     if (!priceId) {
@@ -274,7 +286,10 @@ export class StripeService {
           billingPeriod,
           ...(affiliateCode && { affiliateCode }),
         },
-        trial_period_days: 7,
+        // Single-use 7-day trial (TA-X1 / D12): attached ONLY when the
+        // caller has resolved eligibility from the database. Omitted
+        // otherwise, so Stripe charges immediately on checkout.
+        ...(eligibleForTrial && { trial_period_days: TRIAL_PERIOD_DAYS }),
       },
       // Multi-jurisdiction tax automation (davintrade-vat-stack, Section 3.1).
       // Enabled when STRIPE_TAX_ENABLED=true (e.g. UK Ltd entity with Stripe Tax).

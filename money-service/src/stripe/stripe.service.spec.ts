@@ -70,7 +70,65 @@ describe('StripeService', () => {
   });
 
   describe('createCheckoutSession', () => {
-    it('creates a session with the PRO price and 7-day trial, no idempotency key', async () => {
+    describe('single-use 7-day trial (TA-X1 / D12)', () => {
+      const createSession = async (
+        eligibleForTrial?: boolean
+      ): Promise<Record<string, unknown>> => {
+        mockSessionsCreate.mockResolvedValue({ id: 'cs_trial' });
+
+        await service.createCheckoutSession(
+          'user-1',
+          'user@example.com',
+          'https://app/success',
+          'https://app/cancel',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          'monthly',
+          ...(eligibleForTrial === undefined ? [] : [eligibleForTrial])
+        );
+
+        return mockSessionsCreate.mock.calls[0][0] as Record<string, unknown>;
+      };
+
+      it('attaches trial_period_days: 7 when eligibleForTrial is true', async () => {
+        const params = await createSession(true);
+
+        expect(params['subscription_data']).toEqual(
+          expect.objectContaining({ trial_period_days: 7 })
+        );
+      });
+
+      it('omits trial_period_days when eligibleForTrial is false', async () => {
+        const params = await createSession(false);
+        const subscriptionData = params['subscription_data'] as Record<
+          string,
+          unknown
+        >;
+
+        expect(subscriptionData).not.toHaveProperty('trial_period_days');
+        // Everything else on the session is preserved.
+        expect(subscriptionData['metadata']).toEqual({
+          userId: 'user-1',
+          tier: 'PRO',
+          billingPeriod: 'monthly',
+        });
+        expect(params['tax_id_collection']).toEqual({ enabled: true });
+        expect(params['mode']).toBe('subscription');
+      });
+
+      it('fails closed: grants no trial when the flag is not passed', async () => {
+        const params = await createSession(undefined);
+
+        expect(params['subscription_data']).not.toHaveProperty(
+          'trial_period_days'
+        );
+      });
+    });
+
+    it('creates a session with the PRO price, no trial by default and no idempotency key', async () => {
       mockSessionsCreate.mockResolvedValue({
         id: 'cs_123',
         url: 'https://checkout.stripe.com/pay/cs_123',
