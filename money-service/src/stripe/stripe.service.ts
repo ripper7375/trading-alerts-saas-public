@@ -23,6 +23,11 @@ import Stripe from 'stripe';
 import { logger } from '../common/logger.util';
 
 import { invoicePlan, planLineOf } from './invoice-plan';
+import {
+  cadenceForPeriod,
+  PLAN_CADENCES,
+  type PlanPeriod,
+} from './plan-cadence';
 
 /** What identifies the new price on a subscription item or a schedule phase. */
 export type ProPriceFields =
@@ -103,7 +108,7 @@ export const CHECKOUT_IDEMPOTENCY_WINDOW_MS = 60_000;
 export const TRIAL_PERIOD_DAYS = 7;
 
 /** PRO billing period: monthly (`affiliate_base_price`) or yearly (`affiliate_annual_price`). */
-export type BillingPeriod = 'monthly' | 'yearly';
+export type BillingPeriod = PlanPeriod;
 
 @Injectable()
 export class StripeService {
@@ -165,11 +170,17 @@ export class StripeService {
     unitAmountUsd: number | undefined,
     billingPeriod: BillingPeriod = 'monthly'
   ): Promise<Stripe.Checkout.SessionCreateParams.LineItem> {
-    const interval = billingPeriod === 'yearly' ? 'year' : 'month';
+    const cadence = cadenceForPeriod(billingPeriod) ?? PLAN_CADENCES[0]!;
+    const { interval, intervalCount } = cadence;
     if (unitAmountUsd === undefined) {
       if (billingPeriod === 'yearly') {
         throw new Error(
           'An annual checkout needs the SystemConfig annual price'
+        );
+      }
+      if (billingPeriod === 'four_month') {
+        throw new Error(
+          'A four-month checkout needs the SystemConfig four-month price'
         );
       }
       return { price: priceId, quantity: 1 };
@@ -183,7 +194,7 @@ export class StripeService {
       base.currency === 'usd' &&
       base.unit_amount === unitAmount &&
       (base.recurring?.interval ?? 'month') === interval &&
-      (base.recurring?.interval_count ?? 1) === 1
+      (base.recurring?.interval_count ?? 1) === intervalCount
     ) {
       return { price: priceId, quantity: 1 };
     }
@@ -197,7 +208,7 @@ export class StripeService {
         unit_amount: unitAmount,
         product:
           typeof base.product === 'string' ? base.product : base.product.id,
-        recurring: { interval, interval_count: 1 },
+        recurring: { interval, interval_count: intervalCount },
         ...(taxBehavior && { tax_behavior: taxBehavior }),
       },
       quantity: 1,
@@ -217,7 +228,12 @@ export class StripeService {
     const windowBucket = Math.floor(
       Date.now() / CHECKOUT_IDEMPOTENCY_WINDOW_MS
     );
-    const period = billingPeriod === 'yearly' ? ':yearly' : '';
+    const period =
+      billingPeriod === 'yearly'
+        ? ':yearly'
+        : billingPeriod === 'four_month'
+          ? ':four_month'
+          : '';
     return createHash('sha256')
       .update(
         `checkout:${userId}:${affiliateCode ?? 'none'}:${windowBucket}${period}`

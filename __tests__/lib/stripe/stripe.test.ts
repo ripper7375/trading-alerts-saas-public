@@ -185,6 +185,18 @@ describe('Stripe Client Functions', () => {
       expect(keyNoCode).not.toBe(keyWithCode);
     });
 
+    it('a four-month attempt has its own key, distinct from monthly and yearly (WP-A2)', async () => {
+      const { buildCheckoutIdempotencyKey } = await import(
+        '@/lib/stripe/stripe'
+      );
+      const monthly = buildCheckoutIdempotencyKey('u', undefined, 'monthly');
+      const four = buildCheckoutIdempotencyKey('u', undefined, 'four_month');
+      const yearly = buildCheckoutIdempotencyKey('u', undefined, 'yearly');
+      expect(new Set([monthly, four, yearly]).size).toBe(3);
+      // monthly keys are unchanged
+      expect(monthly).toBe(buildCheckoutIdempotencyKey('u', undefined));
+    });
+
     it('changes once the idempotency window elapses', async () => {
       const { buildCheckoutIdempotencyKey, CHECKOUT_IDEMPOTENCY_WINDOW_MS } =
         await import('@/lib/stripe/stripe');
@@ -558,7 +570,7 @@ describe('Stripe Client Functions', () => {
       };
       const checkout = async (
         unitAmountUsd?: number,
-        billingPeriod?: 'monthly' | 'yearly'
+        billingPeriod?: 'monthly' | 'four_month' | 'yearly'
       ) => {
         const { createCheckoutSession } = await import('@/lib/stripe/stripe');
         await createCheckoutSession(
@@ -693,6 +705,44 @@ describe('Stripe Client Functions', () => {
         expect(params.metadata['billingPeriod']).toBe('yearly');
         expect(params.subscription_data.metadata['billingPeriod']).toBe(
           'yearly'
+        );
+      });
+
+      it('bills the four-month plan every 4 months on the same product (WP-A2)', async () => {
+        expect(await checkout(95, 'four_month')).toEqual([
+          {
+            price_data: {
+              currency: 'usd',
+              unit_amount: 9500,
+              product: 'prod_pro',
+              recurring: { interval: 'month', interval_count: 4 },
+              tax_behavior: 'exclusive',
+            },
+            quantity: 1,
+          },
+        ]);
+        const params = mockCheckoutSessionsCreate.mock.calls.at(-1)?.[0] as {
+          metadata: Record<string, string>;
+          subscription_data: { metadata: Record<string, string> };
+        };
+        expect(params.metadata['billingPeriod']).toBe('four_month');
+        expect(params.subscription_data.metadata['billingPeriod']).toBe(
+          'four_month'
+        );
+      });
+
+      it('never reuses the monthly Stripe Price for a four-month amount that happens to match', async () => {
+        mockPricesRetrieve.mockResolvedValue({
+          ...stripePrice,
+          unit_amount: 9500,
+        });
+        const [line] = await checkout(95, 'four_month');
+        expect(line).toHaveProperty('price_data');
+      });
+
+      it('refuses a four-month checkout without the SystemConfig price', async () => {
+        await expect(checkout(undefined, 'four_month')).rejects.toThrow(
+          'four-month checkout needs'
         );
       });
 

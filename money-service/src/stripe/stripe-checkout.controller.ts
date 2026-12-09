@@ -30,11 +30,13 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 import { PrismaService } from '../prisma/prisma.service';
 
+import { resolveCheckoutPeriod } from './plan-cadence';
+import { isPricingV2Enabled } from './pricing-flag';
 import { type BillingPeriod, StripeService } from './stripe.service';
 
 interface CheckoutRequestBody {
   affiliateCode?: string;
-  /** 'yearly' for the annual plan; anything else is monthly */
+  /** 'yearly', 'four_month' (flag on) or monthly; see resolveCheckoutPeriod */
   billingPeriod?: string;
 }
 
@@ -66,8 +68,23 @@ export class StripeCheckoutController {
       }
 
       const affiliateCode = body?.affiliateCode;
-      const billingPeriod: BillingPeriod =
-        body?.billingPeriod === 'yearly' ? 'yearly' : 'monthly';
+      // PRICING_V2_ENABLED off: today's rule (yearly, else monthly). On: the
+      // public plans are four-month and yearly only -- mirrors
+      // app/api/checkout/route.ts.
+      const billingPeriod: BillingPeriod | null = resolveCheckoutPeriod(
+        body?.billingPeriod,
+        isPricingV2Enabled({
+          PRICING_V2_ENABLED:
+            this.configService.get<string>('PRICING_V2_ENABLED'),
+        })
+      );
+      if (billingPeriod === null) {
+        throw new BadRequestException({
+          error: 'Plan not available',
+          message: 'This plan is not available. Please choose another plan.',
+          code: 'PLAN_NOT_AVAILABLE',
+        });
+      }
 
       // Reuse an existing Stripe customer (e.g. re-subscribing after a
       // prior cancellation) so checkout can attach `customer_update` --
@@ -177,7 +194,9 @@ export class StripeCheckoutController {
         // The admin's PRO price (SystemConfig), not a fixed Stripe amount.
         billingPeriod === 'yearly'
           ? await this.affiliateConfig.getAnnualPriceUsd()
-          : await this.affiliateConfig.getBasePriceUsd(),
+          : billingPeriod === 'four_month'
+            ? await this.affiliateConfig.getFourMonthPriceUsd()
+            : await this.affiliateConfig.getBasePriceUsd(),
         billingPeriod,
         eligibleForTrial
       );
