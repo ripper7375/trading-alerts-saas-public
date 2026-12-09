@@ -252,6 +252,19 @@ async function withinBudget(work: Promise<void>, ms: number): Promise<void> {
   clearTimeout(timer);
 }
 
+/**
+ * The billing period an e-mail names, from an outbox payload: monthly when the
+ * payload has none (an event from before money-service sent one) or one this
+ * service does not know.
+ */
+function billingPeriodOf(
+  value: unknown
+): 'monthly' | 'four_month' | 'yearly' | 'three_day' {
+  return value === 'yearly' || value === 'four_month' || value === 'three_day'
+    ? value
+    : 'monthly';
+}
+
 @Injectable()
 export class OutboxConsumerService {
   constructor(
@@ -534,12 +547,7 @@ export class OutboxConsumerService {
         }
         // An event without a billingPeriod (one from before money-service
         // sent it) is shown as monthly rather than rejected.
-        const billingPeriod =
-          payload['billingPeriod'] === 'yearly'
-            ? 'yearly'
-            : payload['billingPeriod'] === 'three_day'
-              ? 'three_day'
-              : 'monthly';
+        const billingPeriod = billingPeriodOf(payload['billingPeriod']);
         return sendSubscriptionConfirmationEmail(
           email,
           name,
@@ -628,12 +636,7 @@ export class OutboxConsumerService {
           typeof payload['failureReason'] === 'string'
             ? (payload['failureReason'] as string)
             : 'Payment method declined';
-        const billingPeriod =
-          payload['billingPeriod'] === 'yearly'
-            ? 'yearly'
-            : payload['billingPeriod'] === 'three_day'
-              ? 'three_day'
-              : 'monthly';
+        const billingPeriod = billingPeriodOf(payload['billingPeriod']);
         return sendPaymentFailedEmail(
           email,
           name,

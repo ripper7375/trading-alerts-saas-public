@@ -30,6 +30,7 @@ export const msMY: EmailMessages = {
   'billing.perMonth': '{price}/bulan',
   'billing.perYear': '{price}/tahun',
   'billing.perThreeDays': '{price}/3 hari',
+  'billing.perFourMonths': '{price}/4 bulan',
 
   'security.changePassword': 'Tukar kata laluan anda dengan segera',
   'security.secureButton': 'Lindungi Akaun Saya',

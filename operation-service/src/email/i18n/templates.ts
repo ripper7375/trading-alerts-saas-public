@@ -464,12 +464,26 @@ export function buildPayoutDetailsChangedEmail(
 
 // ─── Subscription mail ──────────────────────────────────────────────────────
 
+/** The message that prints a price per billing period; monthly when unknown. */
+function billingPriceKey(
+  period: 'monthly' | 'four_month' | 'yearly' | 'three_day' | undefined
+):
+  | 'billing.perMonth'
+  | 'billing.perFourMonths'
+  | 'billing.perYear'
+  | 'billing.perThreeDays' {
+  if (period === 'yearly') return 'billing.perYear';
+  if (period === 'four_month') return 'billing.perFourMonths';
+  if (period === 'three_day') return 'billing.perThreeDays';
+  return 'billing.perMonth';
+}
+
 export function buildSubscriptionConfirmationEmail(
   locale: EmailLocale,
   input: {
     name: string | null | undefined;
     plan: 'FREE' | 'PRO';
-    billingPeriod: 'monthly' | 'yearly' | 'three_day';
+    billingPeriod: 'monthly' | 'four_month' | 'yearly' | 'three_day';
     /** PRO price per billing period, as charged. */
     priceUsd: number;
   }
@@ -481,14 +495,9 @@ export function buildSubscriptionConfirmationEmail(
 
   const billing =
     plan === 'PRO'
-      ? ctx.p(
-          input.billingPeriod === 'yearly'
-            ? 'billing.perYear'
-            : input.billingPeriod === 'three_day'
-              ? 'billing.perThreeDays'
-              : 'billing.perMonth',
-          { price: formatEmailUsd(input.priceUsd, locale, 0) }
-        )
+      ? ctx.p(billingPriceKey(input.billingPeriod), {
+          price: formatEmailUsd(input.priceUsd, locale, 0),
+        })
       : formatEmailUsd(0, locale, 0);
 
   // The 3-day plan is charged at checkout, so it has no 7-day free trial.
@@ -591,20 +600,15 @@ export function buildPaymentFailedEmail(
     reason: string;
     /** The subscriber's own price per billing period, in USD. */
     price: number;
-    billingPeriod?: 'monthly' | 'yearly' | 'three_day';
+    billingPeriod?: 'monthly' | 'four_month' | 'yearly' | 'three_day';
   }
 ): BuiltEmail {
   const ctx = createContext(locale);
   const name = displayName(ctx, input.name);
   const url = appUrl(BANNER_URL_FALLBACK);
-  const amount = ctx.p(
-    input.billingPeriod === 'yearly'
-      ? 'billing.perYear'
-      : input.billingPeriod === 'three_day'
-        ? 'billing.perThreeDays'
-        : 'billing.perMonth',
-    { price: formatEmailUsd(input.price, locale, 0) }
-  );
+  const amount = ctx.p(billingPriceKey(input.billingPeriod), {
+    price: formatEmailUsd(input.price, locale, 0),
+  });
   const support = textLink(
     `mailto:${SUPPORT_EMAIL}`,
     SUPPORT_EMAIL,

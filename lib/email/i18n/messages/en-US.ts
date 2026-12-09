@@ -36,6 +36,7 @@ export const enUS = {
   'billing.perMonth': '{price}/month',
   'billing.perYear': '{price}/year',
   'billing.perThreeDays': '{price}/3 days',
+  'billing.perFourMonths': '{price}/4 months',
 
   'security.changePassword': 'Change your password immediately',
   'security.secureButton': 'Secure My Account',

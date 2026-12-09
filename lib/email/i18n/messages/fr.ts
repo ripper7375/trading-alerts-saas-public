@@ -29,6 +29,7 @@ export const fr: EmailMessages = {
   'billing.perMonth': '{price}/mois',
   'billing.perYear': '{price}/an',
   'billing.perThreeDays': '{price}/3 jours',
+  'billing.perFourMonths': '{price}/4 mois',
 
   'security.changePassword': 'Modifiez immédiatement votre mot de passe',
   'security.secureButton': 'Sécuriser mon compte',

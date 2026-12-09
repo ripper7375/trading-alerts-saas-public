@@ -208,6 +208,24 @@ describe('OutboxConsumerService', () => {
     );
   });
 
+  it('passes a four_month billingPeriod on TIER_UPGRADED through to the confirmation email (WP-A1)', async () => {
+    await service.processEvent(
+      makeEvent('TIER_UPGRADED', {
+        tier: 'PRO',
+        provider: 'STRIPE',
+        billingPeriod: 'four_month',
+        priceUsd: 95,
+      })
+    );
+    expect(mockSendSubscriptionConfirmationEmail).toHaveBeenCalledWith(
+      'ada@example.com',
+      'Ada',
+      'PRO',
+      'four_month',
+      95
+    );
+  });
+
   it('defaults TIER_UPGRADED to monthly billing when the payload has no billingPeriod, keeping its priceUsd', async () => {
     await service.processEvent(
       makeEvent('TIER_UPGRADED', {
@@ -633,6 +651,24 @@ describe('OutboxConsumerService', () => {
       'Card declined',
       1.99,
       'three_day'
+    );
+  });
+
+  it('passes a four_month billingPeriod on PAYMENT_FAILED through to the payment failed email (WP-A1)', async () => {
+    await service.processEvent(
+      makeEvent('PAYMENT_FAILED', {
+        provider: 'STRIPE',
+        failureReason: 'Card declined',
+        billingPeriod: 'four_month',
+        priceUsd: 95,
+      })
+    );
+    expect(mockSendPaymentFailedEmail).toHaveBeenCalledWith(
+      'ada@example.com',
+      'Ada',
+      'Card declined',
+      95,
+      'four_month'
     );
   });
 

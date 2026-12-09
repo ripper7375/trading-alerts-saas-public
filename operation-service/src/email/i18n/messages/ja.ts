@@ -29,6 +29,7 @@ export const ja: EmailMessages = {
   'billing.perMonth': '{price}／月',
   'billing.perYear': '{price}／年',
   'billing.perThreeDays': '{price}／3日',
+  'billing.perFourMonths': '{price}／4か月',
 
   'security.changePassword': 'ただちにパスワードを変更する',
   'security.secureButton': 'アカウントを保護する',

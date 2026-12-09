@@ -30,6 +30,7 @@ export const ar: EmailMessages = {
   'billing.perMonth': '{price}/شهريًا',
   'billing.perYear': '{price}/سنويًا',
   'billing.perThreeDays': '{price}/3 أيام',
+  'billing.perFourMonths': '{price}/4 أشهر',
 
   'security.changePassword': 'غيّر كلمة المرور فورًا',
   'security.secureButton': 'تأمين حسابي',

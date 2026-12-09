@@ -29,6 +29,7 @@ export const th: EmailMessages = {
   'billing.perMonth': '{price}/เดือน',
   'billing.perYear': '{price}/ปี',
   'billing.perThreeDays': '{price}/3 วัน',
+  'billing.perFourMonths': '{price}/4 เดือน',
 
   'security.changePassword': 'เปลี่ยนรหัสผ่านของคุณทันที',
   'security.secureButton': 'รักษาความปลอดภัยบัญชีของฉัน',
