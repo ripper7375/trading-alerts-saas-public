@@ -54,6 +54,13 @@ const adminNavItems: AdminNavItem[] = [
     href: '/admin/users',
   },
   {
+    id: 'transfers',
+    icon: '🏦',
+    labelKey: 'nav.admin.transfers',
+    fallback: 'Bank Transfers',
+    href: '/admin/payments/transfers',
+  },
+  {
     id: 'fraud-alerts',
     icon: '🚩',
     labelKey: 'nav.admin.fraud_alerts',
