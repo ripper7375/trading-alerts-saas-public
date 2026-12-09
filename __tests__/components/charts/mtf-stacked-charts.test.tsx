@@ -623,3 +623,70 @@ describe('MtfStackedCharts view-only timeframe profiles', () => {
     expect(screen.getAllByTitle('Instant prompt to AI chat')).toHaveLength(2);
   });
 });
+
+describe('MtfStackedCharts upper-only layout (the mobile ad route)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    localStorage.setItem(
+      LOCALE_STORAGE_KEY,
+      JSON.stringify(defaultPreferences)
+    );
+    mockUseOhlcvFeed.mockReturnValue({
+      data: null,
+      isConnected: true,
+      isLoading: false,
+      error: null,
+      source: 'db',
+      lastUpdatedAt: null,
+    } as ReturnType<typeof useOhlcvFeed>);
+    mockUseSession.mockReturnValue({ data: { user: { tier: 'PRO' } } });
+  });
+
+  it('draws the M15 pane alone, with no M5 pane and no divider', () => {
+    render(<MtfStackedCharts symbol="XAUUSD" isPro layout="upper-only" />);
+
+    expect(screen.getByTestId('mtf-upper-container')).toBeInTheDocument();
+    expect(screen.queryByTestId('mtf-lower-container')).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Drag to resize the upper and lower charts')
+    ).not.toBeInTheDocument();
+    const timeframes = mockUseOhlcvFeed.mock.calls.map((c) => c[1]);
+    expect(timeframes).toContain('M15');
+    expect(timeframes).not.toContain('M5');
+  });
+
+  it('keeps the toolbar and gives the single canvas the whole box', () => {
+    render(<MtfStackedCharts symbol="XAUUSD" isPro layout="upper-only" />);
+
+    expect(screen.getByTestId('mtf-toggle')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Trendline' })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('drawing-layer-M15')).toBeInTheDocument();
+  });
+
+  it('renders a leading control and keeps the end corner free when asked', () => {
+    render(
+      <MtfStackedCharts
+        symbol="XAUUSD"
+        isPro
+        layout="upper-only"
+        reserveTopEndInset
+        topBarLeading={<button type="button">leading</button>}
+      />
+    );
+
+    expect(screen.getByText('leading')).toBeInTheDocument();
+    expect(screen.getByTestId('mtf-top-end-inset')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
+  });
+
+  it('changes nothing for the default stacked layout', () => {
+    render(<MtfStackedCharts symbol="XAUUSD" isPro />);
+
+    expect(screen.getByTestId('mtf-lower-container')).toBeInTheDocument();
+    expect(screen.queryByTestId('mtf-top-end-inset')).not.toBeInTheDocument();
+  });
+});

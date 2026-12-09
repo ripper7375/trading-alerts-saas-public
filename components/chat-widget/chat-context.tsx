@@ -7,6 +7,9 @@
 // exposes those as real callbacks instead of only support_message.
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+
+import { isTerminalAdsPath } from '@/lib/ads/preview-links';
 import {
   chatSocketManager,
   type ChatMessage,
@@ -38,7 +41,7 @@ const initialWelcomeMessages: ChatMessage[] = [
   {
     id: 'welcome-1',
     sender: 'bot',
-    text: 'Welcome to DavinTrade Support Centre! How can our AI Quantitative Team assist you today?',
+    text: 'Welcome to DavinTrade Support Centre! How can we help you today?',
     // Raw ISO timestamp — formatted for display at render time via
     // useLocale()'s formatTimestamp(), since this module-level array is
     // built outside any component and cannot call useLocale() itself.
@@ -60,7 +63,13 @@ export function SupportChatProvider({
   const [activeTopic, setActiveTopic] = useState('Product Info');
   const [chatError, setChatError] = useState<ChatError | null>(null);
 
+  // `/terminal-ads` (plan TA-P5) has no support chat: its visitor is signed out and the button is not
+  // shown (`FloatingChatTrigger`), so no token is asked for and no socket is opened there. Leaving the
+  // route connects as usual; `initSocket` itself only ever starts once.
+  const onAdRoute = isTerminalAdsPath(usePathname());
+
   useEffect(() => {
+    if (onAdRoute) return;
     void chatSocketManager.initSocket({
       onMessage: (incomingMsg) => {
         setMessages((prev) => [...prev, incomingMsg]);
@@ -74,7 +83,7 @@ export function SupportChatProvider({
         setIsTyping(false);
       },
     });
-  }, []);
+  }, [onAdRoute]);
 
   const openChat = () => {
     setIsOpen(true);

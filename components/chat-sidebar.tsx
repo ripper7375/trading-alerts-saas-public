@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -22,6 +22,8 @@ import {
   LogOut,
   Inbox,
   HelpCircle,
+  LogIn,
+  UserRound,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -43,7 +45,10 @@ import {
   type ZoomProfileId,
 } from '@/lib/charts/zoom-profiles';
 import { useLocale } from '@/lib/context/locale-context';
+import { previewLoginHref } from '@/lib/ads/preview-links';
+import { trackPreviewEvent } from '@/lib/tracking/preview-tracking';
 
+import { ExploreSheet, type ExploreTopic } from './ads/explore-sheet';
 import { useDemo } from './chat/demo-source';
 import { ThreadList } from './chat/thread-list';
 import { ProFeatureLinks } from './sidebar/pro-feature-links';
@@ -62,6 +67,18 @@ interface ChatSidebarProps {
   zoomProfileId?: ZoomProfileId;
   /** The Zoom menu is shown only when this is given. */
   onSelectZoomProfile?: (id: ZoomProfileId) => void;
+  /**
+   * `/terminal-ads` (plan TA-P5, §5.5): the sidebar of a signed-out visitor. It links to no protected
+   * page or route and prefetches nothing. Main Dashboard, Real-Time Alerts and Notifications open a
+   * preview sheet, PRO Upgrade is offered, Management, Sessions, the PRO pages, PNG Download and the
+   * account menu are left out, and the footer is a Guest badge with Sign in. Off when omitted.
+   */
+  presentationMode?: boolean;
+  /**
+   * With `presentationMode`: the host shows the preview sheet itself (the phone's Menu sheet, which
+   * unmounts this sidebar when it closes). Omitted, the sidebar renders the sheet.
+   */
+  onOpenExplore?: (topic: ExploreTopic) => void;
 }
 
 /**
@@ -75,9 +92,11 @@ export function ChatSidebar({
   isCollapsed = false,
   onToggleCollapse,
   tier = 'PRO',
-  unreadAlertsCount = 3,
+  unreadAlertsCount = 0,
   zoomProfileId = DEFAULT_ZOOM_PROFILE_ID,
   onSelectZoomProfile,
+  presentationMode = false,
+  onOpenExplore,
 }: ChatSidebarProps) {
   const pathname = usePathname();
   const { t, language } = useLocale();
@@ -86,6 +105,8 @@ export function ChatSidebar({
     pathname === '/free'
       ? 'FREE'
       : ((session?.user?.tier as Tier | undefined) ?? tier);
+  // a signed-out visitor's sidebar prefetches nothing: protected targets would answer 401/403
+  const prefetch = presentationMode ? false : undefined;
   const userName = session?.user?.name || 'Trader';
   const userInitials = userName
     .split(' ')
@@ -95,6 +116,12 @@ export function ChatSidebar({
     .slice(0, 2);
   // the Free tier's one thread is the recorded example (ADR-072, ADR-098 D19)
   const demo = useDemo(language);
+
+  const [exploreTopic, setExploreTopic] = useState<ExploreTopic | null>(null);
+  const openExplore = onOpenExplore ?? setExploreTopic;
+  // the guest footer of `presentationMode` only (TA-T4)
+  const countSignInIntent = (): void =>
+    trackPreviewEvent('SignupIntent', { customData: { source: 'sidebar' } });
 
   // Same bridge-aware logout as components/layout/header.tsx.
   const handleLogout = async (): Promise<void> => {
@@ -111,11 +138,20 @@ export function ChatSidebar({
     window.location.href = '/login';
   };
 
-  const navItems = [
+  // `explore`: in a presentation the item opens that preview sheet instead of its page
+  const navItems: Array<{
+    label: string;
+    href: string;
+    icon: typeof Home;
+    badge?: string | number;
+    isProGated?: boolean;
+    explore?: ExploreTopic;
+  }> = [
     {
       label: t('nav.dashboard', 'Main Dashboard'),
       href: '/dashboard',
       icon: LayoutDashboard,
+      explore: 'dashboard',
     },
     {
       label: t('nav.home', 'Home Page'),
@@ -126,15 +162,23 @@ export function ChatSidebar({
       label: t('nav.alerts', 'Real-Time Alerts'),
       href: '/alerts',
       icon: Bell,
-      badge: currentTier === 'FREE' ? 'PRO' : unreadAlertsCount,
+      badge:
+        currentTier === 'FREE'
+          ? 'PRO'
+          : unreadAlertsCount > 0
+            ? unreadAlertsCount
+            : undefined,
       isProGated: currentTier === 'FREE',
+      explore: 'alerts',
     },
     {
       label: t('nav.notifications', 'Notifications'),
       href: '/notifications',
       icon: Inbox,
+      explore: 'notifications',
     },
-    ...(currentTier === 'FREE'
+    // a presentation draws the PRO workspace, but its visitor has no plan yet
+    ...(currentTier === 'FREE' || presentationMode
       ? [
           {
             label: t('nav.pro_upgrade', 'PRO Upgrade'),
@@ -170,7 +214,11 @@ export function ChatSidebar({
         {!isCollapsed && (
           <div className="flex min-w-0 flex-col justify-center">
             <div className="flex items-center gap-2 truncate text-base font-bold tracking-tight">
-              <Link href="/" className="flex items-center gap-2">
+              <Link
+                prefetch={prefetch}
+                href="/"
+                className="flex items-center gap-2"
+              >
                 <div className="shadow-xs relative h-6 w-6 shrink-0 overflow-hidden rounded-md ring-1 ring-amber-500/40">
                   <Image
                     src="/DavinTrade_Logo.jpg"
@@ -224,53 +272,75 @@ export function ChatSidebar({
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href;
+            const explore = presentationMode ? item.explore : undefined;
+            const itemClassName = cn(
+              'h-9 justify-start rounded-xl text-xs font-semibold transition-all',
+              isCollapsed && 'justify-center px-0',
+              isActive
+                ? 'border-[var(--primary)]/40 bg-[var(--primary)]/15 shadow-[var(--primary)]/10 border font-bold text-[var(--primary)] shadow-md'
+                : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground'
+            );
+            const content = (
+              <>
+                <Icon
+                  className={cn(
+                    'h-4 w-4 shrink-0',
+                    !isCollapsed && 'mr-2.5',
+                    isActive && 'text-[var(--primary)]'
+                  )}
+                />
+                {!isCollapsed && (
+                  <div className="flex min-w-0 flex-1 items-center justify-between">
+                    <span className="truncate">{item.label}</span>
+                    {Boolean(item.badge) && (
+                      <Badge
+                        className={cn(
+                          'h-4 shrink-0 px-1.5 font-mono text-[9px]',
+                          item.isProGated
+                            ? 'border-[var(--primary)]/50 bg-[var(--primary)]/10 gap-0.5 text-[var(--primary)]'
+                            : 'border-rose-500/40 bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                        )}
+                      >
+                        {item.isProGated && (
+                          <Lock className="mr-0.5 inline h-2.5 w-2.5" />
+                        )}
+                        {item.badge}
+                      </Badge>
+                    )}
+                  </div>
+                )}
+              </>
+            );
             return (
               <Fragment key={item.href}>
-                <Button
-                  asChild
-                  variant={isActive ? 'default' : 'ghost'}
-                  className={cn(
-                    'h-9 justify-start rounded-xl text-xs font-semibold transition-all',
-                    isCollapsed && 'justify-center px-0',
-                    isActive
-                      ? 'border-[var(--primary)]/40 bg-[var(--primary)]/15 shadow-[var(--primary)]/10 border font-bold text-[var(--primary)] shadow-md'
-                      : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground'
-                  )}
-                >
-                  <Link
-                    href={item.href}
+                {explore ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={itemClassName}
+                    onClick={() => openExplore(explore)}
+                    aria-haspopup="dialog"
                     title={isCollapsed ? item.label : undefined}
                     aria-label={isCollapsed ? item.label : undefined}
                   >
-                    <Icon
-                      className={cn(
-                        'h-4 w-4 shrink-0',
-                        !isCollapsed && 'mr-2.5',
-                        isActive && 'text-[var(--primary)]'
-                      )}
-                    />
-                    {!isCollapsed && (
-                      <div className="flex min-w-0 flex-1 items-center justify-between">
-                        <span className="truncate">{item.label}</span>
-                        {item.badge && (
-                          <Badge
-                            className={cn(
-                              'h-4 shrink-0 px-1.5 font-mono text-[9px]',
-                              item.isProGated
-                                ? 'border-[var(--primary)]/50 bg-[var(--primary)]/10 gap-0.5 text-[var(--primary)]'
-                                : 'border-rose-500/40 bg-rose-500/20 text-rose-700 dark:text-rose-300'
-                            )}
-                          >
-                            {item.isProGated && (
-                              <Lock className="mr-0.5 inline h-2.5 w-2.5" />
-                            )}
-                            {item.badge}
-                          </Badge>
-                        )}
-                      </div>
-                    )}
-                  </Link>
-                </Button>
+                    {content}
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    variant={isActive ? 'default' : 'ghost'}
+                    className={itemClassName}
+                  >
+                    <Link
+                      prefetch={prefetch}
+                      href={item.href}
+                      title={isCollapsed ? item.label : undefined}
+                      aria-label={isCollapsed ? item.label : undefined}
+                    >
+                      {content}
+                    </Link>
+                  </Button>
+                )}
                 {/* Zoom sits under Notifications: it changes the charts beside
                     it instead of opening a page. */}
                 {item.href === '/notifications' && onSelectZoomProfile && (
@@ -285,101 +355,159 @@ export function ChatSidebar({
           })}
         </nav>
 
-        {/* Management Navigation */}
-        <div className="mt-4 px-2.5">
-          {!isCollapsed && (
-            <h3 className="mb-2 truncate px-2 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-              {t('nav.management_header', 'MANAGEMENT')}
-            </h3>
-          )}
-          <nav className="grid gap-1">
-            {managementNavItems.map((item, index) => {
-              const Icon = item.icon;
-              const isActive = pathname.startsWith(item.href);
-              return (
-                <Button
-                  key={index}
-                  asChild
-                  variant="ghost"
-                  className={cn(
-                    'h-8.5 justify-start rounded-xl text-xs font-medium transition-all',
-                    isCollapsed && 'justify-center px-0',
-                    isActive
-                      ? 'border-[var(--primary)]/30 bg-[var(--primary)]/10 border font-bold text-[var(--primary)]'
-                      : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground'
-                  )}
-                >
-                  <Link
-                    href={item.href}
-                    title={isCollapsed ? item.label : undefined}
-                    aria-label={isCollapsed ? item.label : undefined}
-                  >
-                    <Icon
+        {/* A signed-out visitor has no account to manage and no conversations. */}
+        {!presentationMode && (
+          <>
+            {/* Management Navigation */}
+            <div className="mt-4 px-2.5">
+              {!isCollapsed && (
+                <h3 className="mb-2 truncate px-2 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                  {t('nav.management_header', 'MANAGEMENT')}
+                </h3>
+              )}
+              <nav className="grid gap-1">
+                {managementNavItems.map((item, index) => {
+                  const Icon = item.icon;
+                  const isActive = pathname.startsWith(item.href);
+                  return (
+                    <Button
+                      key={index}
+                      asChild
+                      variant="ghost"
                       className={cn(
-                        'h-3.5 w-3.5 shrink-0 text-muted-foreground',
-                        !isCollapsed && 'mr-2'
+                        'h-8.5 justify-start rounded-xl text-xs font-medium transition-all',
+                        isCollapsed && 'justify-center px-0',
+                        isActive
+                          ? 'border-[var(--primary)]/30 bg-[var(--primary)]/10 border font-bold text-[var(--primary)]'
+                          : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground'
                       )}
-                    />
-                    {!isCollapsed && (
-                      <span className="truncate text-[11px]">{item.label}</span>
-                    )}
-                  </Link>
-                </Button>
-              );
-            })}
-          </nav>
-        </div>
+                    >
+                      <Link
+                        prefetch={prefetch}
+                        href={item.href}
+                        title={isCollapsed ? item.label : undefined}
+                        aria-label={isCollapsed ? item.label : undefined}
+                      >
+                        <Icon
+                          className={cn(
+                            'h-3.5 w-3.5 shrink-0 text-muted-foreground',
+                            !isCollapsed && 'mr-2'
+                          )}
+                        />
+                        {!isCollapsed && (
+                          <span className="truncate text-[11px]">
+                            {item.label}
+                          </span>
+                        )}
+                      </Link>
+                    </Button>
+                  );
+                })}
+              </nav>
+            </div>
 
-        {/* Sessions Section: the trader's real conversations (build step 7 part 9) */}
-        <div className="mt-4 px-2.5">
-          {!isCollapsed && (
-            <h3 className="mb-2 truncate px-2 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-              {t('nav.sessions_header', 'SESSIONS')}
-            </h3>
-          )}
-          <ThreadList
-            collapsed={isCollapsed}
-            tier={currentTier === 'PRO' ? 'PRO' : 'FREE'}
-            demo={demo}
-          />
-        </div>
+            {/* Sessions Section: the trader's real conversations (build step 7 part 9) */}
+            <div className="mt-4 px-2.5">
+              {!isCollapsed && (
+                <h3 className="mb-2 truncate px-2 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                  {t('nav.sessions_header', 'SESSIONS')}
+                </h3>
+              )}
+              <ThreadList
+                collapsed={isCollapsed}
+                tier={currentTier === 'PRO' ? 'PRO' : 'FREE'}
+                demo={demo}
+              />
+            </div>
+          </>
+        )}
       </ScrollArea>
 
-      {/* Action Section: PNG Download + Upgrade CTA */}
-      <div className="shrink-0 space-y-2 border-t border-sidebar-border bg-sidebar p-2.5">
-        {currentTier === 'FREE' && (
-          <Link
-            href="/pricing"
-            title={isCollapsed ? t('Upgrade to PRO') : undefined}
-            aria-label={isCollapsed ? t('Upgrade to PRO') : undefined}
-          >
-            {/* Icon-only on the collapsed rail: the label overflowed 64px. */}
+      {presentationMode ? (
+        /* Guest Footer: the way back in for a visitor who has an account */
+        <div
+          data-testid="sidebar-guest-footer"
+          className="shrink-0 border-t border-sidebar-border bg-sidebar p-2.5"
+        >
+          {isCollapsed ? (
             <Button
+              asChild
+              variant="outline"
               size="sm"
-              className={cn(
-                'h-8 w-full bg-gradient-to-r from-amber-500 to-amber-600 text-xs font-extrabold text-slate-950 shadow-md shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500',
-                isCollapsed && 'px-0'
-              )}
+              className="h-9 w-full rounded-xl p-0"
             >
-              <Sparkles
-                className={cn(
-                  'h-3.5 w-3.5 fill-black',
-                  !isCollapsed && 'mr-1.5'
-                )}
-              />
-              {!isCollapsed && t('Upgrade to PRO')}
+              <Link
+                prefetch={prefetch}
+                href={previewLoginHref(pathname)}
+                onClick={countSignInIntent}
+                title={t('terminalAds.sidebar.sign_in')}
+                aria-label={t('terminalAds.sidebar.sign_in')}
+              >
+                <LogIn className="h-4 w-4 text-[var(--primary)] rtl:-scale-x-100" />
+              </Link>
             </Button>
-          </Link>
-        )}
+          ) : (
+            <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-sidebar-border bg-sidebar-accent/30 p-2 shadow-inner">
+              <Badge className="min-w-0 gap-1 border-border bg-muted text-[10px] font-bold text-muted-foreground">
+                <UserRound className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  {t('terminalAds.sidebar.guest')}
+                </span>
+              </Badge>
+              <Button
+                asChild
+                size="sm"
+                className="h-8 shrink-0 text-xs font-bold"
+              >
+                <Link
+                  prefetch={prefetch}
+                  href={previewLoginHref(pathname)}
+                  onClick={countSignInIntent}
+                >
+                  {t('terminalAds.sidebar.sign_in')}
+                </Link>
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Action Section: PNG Download + Upgrade CTA */}
+          <div className="shrink-0 space-y-2 border-t border-sidebar-border bg-sidebar p-2.5">
+            {currentTier === 'FREE' && (
+              <Link
+                prefetch={prefetch}
+                href="/pricing"
+                title={isCollapsed ? t('Upgrade to PRO') : undefined}
+                aria-label={isCollapsed ? t('Upgrade to PRO') : undefined}
+              >
+                {/* Icon-only on the collapsed rail: the label overflowed 64px. */}
+                <Button
+                  size="sm"
+                  className={cn(
+                    'h-8 w-full bg-gradient-to-r from-amber-500 to-amber-600 text-xs font-extrabold text-slate-950 shadow-md shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500',
+                    isCollapsed && 'px-0'
+                  )}
+                >
+                  <Sparkles
+                    className={cn(
+                      'h-3.5 w-3.5 fill-black',
+                      !isCollapsed && 'mr-1.5'
+                    )}
+                  />
+                  {!isCollapsed && t('Upgrade to PRO')}
+                </Button>
+              </Link>
+            )}
 
-        {/* The two PRO feature pages. Locked (frosted glass + padlock) on the
+            {/* The two PRO feature pages. Locked (frosted glass + padlock) on the
             FREE workbench; see components/sidebar/pro-feature-links.tsx. */}
-        <ProFeatureLinks
-          locked={currentTier === 'FREE'}
-          isCollapsed={isCollapsed}
-        />
+            <ProFeatureLinks
+              locked={currentTier === 'FREE'}
+              isCollapsed={isCollapsed}
+            />
 
-        {/*
+            {/*
           PRO gets a plain anchor so the browser drives the download -- same
           pattern as the affiliate resource download. FREE gets the same
           locked frosted-glass treatment as the two ProFeatureLinks cards
@@ -388,146 +516,173 @@ export function ChatSidebar({
           instead of PNG Download's own plain outlined/two-line style. The
           real refusal happens server-side at the route either way.
         */}
-        {currentTier === 'PRO' ? (
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className={cn(
-              'border-[var(--primary)]/30 bg-[var(--primary)]/5 shadow-xs hover:border-[var(--primary)]/60 hover:bg-[var(--primary)]/15 h-auto w-full flex-col justify-center rounded-xl py-2 text-center transition-all',
-              isCollapsed && 'p-2'
+            {currentTier === 'PRO' ? (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className={cn(
+                  'border-[var(--primary)]/30 bg-[var(--primary)]/5 shadow-xs hover:border-[var(--primary)]/60 hover:bg-[var(--primary)]/15 h-auto w-full flex-col justify-center rounded-xl py-2 text-center transition-all',
+                  isCollapsed && 'p-2'
+                )}
+              >
+                <Link
+                  prefetch={prefetch}
+                  href="/api/chart/download"
+                  aria-label={t('PNG Download')}
+                >
+                  {!isCollapsed ? (
+                    <div className="flex min-w-0 flex-col items-center">
+                      <span className="flex items-center gap-1.5 truncate text-xs font-bold text-[var(--primary)]">
+                        <Download className="h-3.5 w-3.5 shrink-0" />
+                        {t('PNG Download')}
+                      </span>
+                      <span className="mt-0.5 truncate font-mono text-[9px] text-muted-foreground">
+                        {t('Matplotlib 2-Panel Vision Render')}
+                      </span>
+                    </div>
+                  ) : (
+                    <Download className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                  )}
+                </Link>
+              </Button>
+            ) : isCollapsed ? (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 w-full rounded-xl p-0"
+              >
+                <Link
+                  prefetch={prefetch}
+                  href="/pricing"
+                  title={`${t('PNG Download')} -- ${t('Upgrade to PRO')}`}
+                  aria-label={`${t('PNG Download')} -- ${t('Upgrade to PRO')}`}
+                >
+                  <Lock className="h-4 w-4 text-[var(--primary)]" />
+                </Link>
+              </Button>
+            ) : (
+              <Link
+                prefetch={prefetch}
+                href="/pricing"
+                aria-label={`${t('PNG Download')} -- ${t('Upgrade to PRO')}`}
+                className="group relative block overflow-hidden rounded-xl border border-sidebar-border shadow-sm"
+              >
+                {/* The real label, visible but frosted -- it shows what PRO unlocks. */}
+                <span
+                  aria-hidden="true"
+                  className="flex min-h-10 select-none items-center justify-center px-2 py-2 text-center text-xs font-bold text-sidebar-foreground blur-[1.5px]"
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                  {t('PNG Download')}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute inset-0 flex items-center justify-center gap-1.5 backdrop-blur-[2px] transition-colors',
+                    'bg-white/45 group-hover:bg-white/60 dark:bg-slate-950/45 dark:group-hover:bg-slate-950/60'
+                  )}
+                >
+                  <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  <span className="text-[11px] font-extrabold text-amber-700 dark:text-amber-300">
+                    {t('Upgrade to PRO')}
+                  </span>
+                </span>
+              </Link>
             )}
-          >
-            <Link href="/api/chart/download" aria-label={t('PNG Download')}>
-              {!isCollapsed ? (
-                <div className="flex min-w-0 flex-col items-center">
-                  <span className="flex items-center gap-1.5 truncate text-xs font-bold text-[var(--primary)]">
-                    <Download className="h-3.5 w-3.5 shrink-0" />
-                    {t('PNG Download')}
-                  </span>
-                  <span className="mt-0.5 truncate font-mono text-[9px] text-muted-foreground">
-                    {t('Matplotlib 2-Panel Vision Render')}
-                  </span>
-                </div>
-              ) : (
-                <Download className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-              )}
-            </Link>
-          </Button>
-        ) : isCollapsed ? (
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-9 w-full rounded-xl p-0"
-          >
-            <Link
-              href="/pricing"
-              title={`${t('PNG Download')} -- ${t('Upgrade to PRO')}`}
-              aria-label={`${t('PNG Download')} -- ${t('Upgrade to PRO')}`}
-            >
-              <Lock className="h-4 w-4 text-[var(--primary)]" />
-            </Link>
-          </Button>
-        ) : (
-          <Link
-            href="/pricing"
-            aria-label={`${t('PNG Download')} -- ${t('Upgrade to PRO')}`}
-            className="group relative block overflow-hidden rounded-xl border border-sidebar-border shadow-sm"
-          >
-            {/* The real label, visible but frosted -- it shows what PRO unlocks. */}
-            <span
-              aria-hidden="true"
-              className="flex min-h-10 select-none items-center justify-center px-2 py-2 text-center text-xs font-bold text-sidebar-foreground blur-[1.5px]"
-            >
-              <Download className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-              {t('PNG Download')}
-            </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                'absolute inset-0 flex items-center justify-center gap-1.5 backdrop-blur-[2px] transition-colors',
-                'bg-white/45 group-hover:bg-white/60 dark:bg-slate-950/45 dark:group-hover:bg-slate-950/60'
-              )}
-            >
-              <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-              <span className="text-[11px] font-extrabold text-amber-700 dark:text-amber-300">
-                {t('Upgrade to PRO')}
-              </span>
-            </span>
-          </Link>
-        )}
-      </div>
+          </div>
 
-      {/* User Profile Footer */}
-      <div className="shrink-0 border-t border-sidebar-border bg-sidebar p-2.5">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <div
-              className={cn(
-                'flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-accent/30 p-2 shadow-inner transition-colors hover:bg-sidebar-accent',
-                isCollapsed && 'justify-center border-0 bg-transparent p-1'
-              )}
-            >
-              <Avatar className="h-7 w-7 shrink-0 ring-1 ring-amber-500/40">
-                <AvatarImage src={session?.user?.image || undefined} />
-                <AvatarFallback className="bg-muted text-xs text-muted-foreground">
-                  {userInitials}
-                </AvatarFallback>
-              </Avatar>
-              {!isCollapsed && (
-                <div className="flex flex-1 flex-col overflow-hidden">
-                  <span className="truncate text-xs font-bold text-sidebar-foreground">
-                    {userName}
-                  </span>
-                  <span
-                    className={cn(
-                      'flex items-center gap-1 truncate text-[10px] font-bold',
-                      currentTier === 'PRO'
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-muted-foreground'
-                    )}
-                  >
-                    <ShieldCheck className="h-3 w-3 shrink-0" />
-                    {currentTier === 'PRO' ? t('Pro Plan') : t('Free Plan')}
-                  </span>
+          {/* User Profile Footer */}
+          <div className="shrink-0 border-t border-sidebar-border bg-sidebar p-2.5">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <div
+                  className={cn(
+                    'flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-accent/30 p-2 shadow-inner transition-colors hover:bg-sidebar-accent',
+                    isCollapsed && 'justify-center border-0 bg-transparent p-1'
+                  )}
+                >
+                  <Avatar className="h-7 w-7 shrink-0 ring-1 ring-amber-500/40">
+                    <AvatarImage src={session?.user?.image || undefined} />
+                    <AvatarFallback className="bg-muted text-xs text-muted-foreground">
+                      {userInitials}
+                    </AvatarFallback>
+                  </Avatar>
+                  {!isCollapsed && (
+                    <div className="flex flex-1 flex-col overflow-hidden">
+                      <span className="truncate text-xs font-bold text-sidebar-foreground">
+                        {userName}
+                      </span>
+                      <span
+                        className={cn(
+                          'flex items-center gap-1 truncate text-[10px] font-bold',
+                          currentTier === 'PRO'
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-muted-foreground'
+                        )}
+                      >
+                        <ShieldCheck className="h-3 w-3 shrink-0" />
+                        {currentTier === 'PRO' ? t('Pro Plan') : t('Free Plan')}
+                      </span>
+                    </div>
+                  )}
+                  {!isCollapsed && (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  )}
                 </div>
-              )}
-              {!isCollapsed && (
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              )}
-            </div>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-48 border-sidebar-border bg-popover text-xs text-popover-foreground">
-            <DropdownMenuLabel className="font-bold text-amber-600 dark:text-amber-400">
-              {t('Account Options')}
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator className="bg-border" />
-            <DropdownMenuItem asChild>
-              <Link href="/settings/profile" className="cursor-pointer">
-                {t('Profile Settings')}
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/settings/security" className="cursor-pointer">
-                {t('Security & 2FA')}
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/settings/billing" className="cursor-pointer">
-                {t('Billing & Invoices')}
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-border" />
-            <DropdownMenuItem
-              onClick={handleLogout}
-              className="flex cursor-pointer items-center text-rose-600 dark:text-rose-400"
-            >
-              <LogOut className="mr-1.5 h-3.5 w-3.5" /> {t('Log out')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-48 border-sidebar-border bg-popover text-xs text-popover-foreground">
+                <DropdownMenuLabel className="font-bold text-amber-600 dark:text-amber-400">
+                  {t('Account Options')}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator className="bg-border" />
+                <DropdownMenuItem asChild>
+                  <Link
+                    prefetch={prefetch}
+                    href="/settings/profile"
+                    className="cursor-pointer"
+                  >
+                    {t('Profile Settings')}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link
+                    prefetch={prefetch}
+                    href="/settings/security"
+                    className="cursor-pointer"
+                  >
+                    {t('Security & 2FA')}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link
+                    prefetch={prefetch}
+                    href="/settings/billing"
+                    className="cursor-pointer"
+                  >
+                    {t('Billing & Invoices')}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-border" />
+                <DropdownMenuItem
+                  onClick={handleLogout}
+                  className="flex cursor-pointer items-center text-rose-600 dark:text-rose-400"
+                >
+                  <LogOut className="mr-1.5 h-3.5 w-3.5" /> {t('Log out')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </>
+      )}
+
+      {presentationMode && !onOpenExplore ? (
+        <ExploreSheet
+          topic={exploreTopic}
+          onClose={() => setExploreTopic(null)}
+        />
+      ) : null}
     </aside>
   );
 }

@@ -83,6 +83,21 @@ describe('TickerTape', () => {
     __resetTickerTapeCacheForTests();
   });
 
+  // Must stay first: React reports an unknown DOM prop once per module load.
+  it('passes no prop React rejects to the iframes', () => {
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    render(<TickerTape />);
+    const reported = consoleError.mock.calls.flat().map(String);
+    consoleError.mockRestore();
+
+    expect(reported.filter((part) => /allowTransparency/i.test(part))).toEqual(
+      []
+    );
+  });
+
   it('renders both a light and a dark iframe, each pointed at the TradingView embed URL', () => {
     const { container } = render(<TickerTape />);
 

@@ -1,12 +1,4 @@
-import {
-  Bell,
-  Zap,
-  TrendingUp,
-  Lightbulb,
-  BarChart3,
-  Clock,
-  LineChart,
-} from 'lucide-react';
+import { Bell, Lightbulb, BarChart3, Clock, LineChart } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
 // Database entity types for TypeScript (Prisma types may not be generated yet)
@@ -41,7 +33,7 @@ import { getDictionary } from '@/lib/i18n/get-dictionary';
  * Server component that displays:
  * - Welcome message with tier badge
  * - Quick start tips
- * - Stats cards (XAUUSD M5/M15, alerts, API usage)
+ * - Stats cards (XAUUSD M5/M15, alerts)
  * - Recent alerts widget
  * - Upgrade prompt for FREE users
  */
@@ -67,8 +59,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
     title: string;
     symbol: string;
     timeframe: string;
-    targetPrice: number;
-    currentPrice: number;
+    targetPrice: number | null;
     createdAt: string;
   }[] = [];
 
@@ -95,17 +86,15 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
         status = 'triggered';
       }
 
-      // Try to extract target price from condition JSON, fallback to placeholder
-      let targetPrice = 100.0; // Placeholder - would come from condition or real-time data
+      // The price alert's stored target; a drawing line alert has none
+      let targetPrice: number | null = null;
       try {
         const conditionData = JSON.parse(alert.condition);
-        if (conditionData.targetPrice) {
-          targetPrice = conditionData.targetPrice;
-        } else if (conditionData.price) {
-          targetPrice = conditionData.price;
+        if (typeof conditionData.targetValue === 'number') {
+          targetPrice = conditionData.targetValue;
         }
       } catch {
-        // Condition is not valid JSON or doesn't have price, use placeholder
+        // Condition is not valid JSON: show no target
       }
 
       return {
@@ -120,7 +109,6 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
         symbol: alert.symbol,
         timeframe: alert.timeframe,
         targetPrice,
-        currentPrice: targetPrice * 0.98, // Placeholder - would come from real-time data
         createdAt: alert.createdAt.toISOString(),
       };
     });
@@ -271,48 +259,22 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
           />
         </div>
 
-        {/* Usage Stats Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
-          <StatsCard
-            title={dict['dashboard.stat_active_alerts'] || 'Active Alerts'}
-            value={
-              userTier === 'PRO'
-                ? `${alertCount}/${tierConfig.maxAlerts}`
-                : dict['dashboard.stat_pro_only'] || 'PRO only'
-            }
-            icon={Bell}
-            variant="usage"
-            current={alertCount}
-            max={Math.max(tierConfig.maxAlerts, 1)}
-            approachingLimitLabel={
-              dict['dashboard.approaching_limit'] || 'Approaching limit'
-            }
-          />
-          <StatsCard
-            title={dict['dashboard.stat_api_usage'] || 'API Usage'}
-            value="42/60"
-            description={
-              dict['dashboard.stat_requests_hour'] || 'requests this hour'
-            }
-            icon={Zap}
-            variant="usage"
-            current={42}
-            max={60}
-            approachingLimitLabel={
-              dict['dashboard.approaching_limit'] || 'Approaching limit'
-            }
-          />
-          <StatsCard
-            title={dict['dashboard.stat_chart_views'] || 'Chart Views'}
-            value="156"
-            description={dict['dashboard.stat_this_week'] || 'this week'}
-            icon={TrendingUp}
-            change={12}
-            changeLabel={
-              dict['dashboard.stat_from_last_week'] || 'from last week'
-            }
-          />
-        </div>
+        {/* Alert Usage Card */}
+        <StatsCard
+          title={dict['dashboard.stat_active_alerts'] || 'Active Alerts'}
+          value={
+            userTier === 'PRO'
+              ? `${alertCount}/${tierConfig.maxAlerts}`
+              : dict['dashboard.stat_pro_only'] || 'PRO only'
+          }
+          icon={Bell}
+          variant="usage"
+          current={alertCount}
+          max={Math.max(tierConfig.maxAlerts, 1)}
+          approachingLimitLabel={
+            dict['dashboard.approaching_limit'] || 'Approaching limit'
+          }
+        />
 
         {/* Widgets Grid */}
         <div className="grid grid-cols-1 gap-6">
@@ -325,8 +287,6 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
               triggered: dict['dashboard.status_triggered'],
               paused: dict['dashboard.status_paused'],
               target: dict['dashboard.target'],
-              current: dict['dashboard.current'],
-              distance: dict['dashboard.distance'],
               emptyTitle: dict['dashboard.no_alerts_yet'],
               emptyDescription: dict['dashboard.no_alerts_desc'],
               createFirstAlert: dict['dashboard.create_first_alert'],

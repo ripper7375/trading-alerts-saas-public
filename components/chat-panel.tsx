@@ -39,6 +39,8 @@ export interface ChatPanelProps {
   tier: Tier;
   onCollapsePanel?: () => void;
   onOpenUpgradeModal?: () => void;
+  /** the server says the AI Analyst is on for everybody (Free tier wording only) */
+  aiAnalystEnabled?: boolean;
   symbol?: string;
   timeframe?: string;
   pendingPrompt?: string | null;
@@ -49,6 +51,7 @@ export default function ChatPanel({
   tier,
   onCollapsePanel,
   onOpenUpgradeModal,
+  aiAnalystEnabled = false,
   pendingPrompt,
   onClearPendingPrompt,
 }: ChatPanelProps): React.JSX.Element {
@@ -64,6 +67,7 @@ export default function ChatPanel({
     <ChatPanelView
       tier={chatTier}
       demo={demo}
+      aiAnalystEnabled={aiAnalystEnabled}
       overlay={inherited !== null ? workspaceOverlay : launcher.element}
       {...(onCollapsePanel === undefined ? {} : { onCollapsePanel })}
       {...(onOpenUpgradeModal === undefined ? {} : { onOpenUpgradeModal })}

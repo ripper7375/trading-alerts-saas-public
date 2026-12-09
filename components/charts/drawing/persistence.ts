@@ -178,3 +178,16 @@ export function createDrawingPersistence(
     },
   };
 }
+
+/**
+ * Persistence that keeps nothing: presentation mode (`/terminal-ads`) lets a signed-out visitor draw
+ * on the chart, and the drawings live in the engine for the visit only. No request is sent and no
+ * server id exists, so a line alert (which needs one) cannot be created.
+ */
+export function createInMemoryPersistence(): DrawingPersistence {
+  return {
+    load: () => Promise.resolve([]),
+    sync: () => Promise.resolve(),
+    resolveServerId: () => Promise.resolve(null),
+  };
+}

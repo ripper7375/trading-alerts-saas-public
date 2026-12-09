@@ -22,6 +22,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { usePresentation } from '@/components/workspace/presentation-context';
+
 interface UseMtfPreferenceResult {
   enabled: boolean;
   setEnabled: (next: boolean) => void;
@@ -30,14 +32,16 @@ interface UseMtfPreferenceResult {
 }
 
 export function useMtfPreference(active: boolean): UseMtfPreferenceResult {
-  const [enabled, setEnabledState] = useState(false);
+  // presentation mode (`/terminal-ads`): the overlay starts on and nothing is read or saved
+  const presentation = usePresentation() !== null;
+  const [enabled, setEnabledState] = useState(presentation);
   const [isSaving, setIsSaving] = useState(false);
   // Guards against a slow GET landing after the user has already toggled and
   // clobbering their choice with the stale stored value.
   const touchedRef = useRef(false);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || presentation) return;
 
     let cancelled = false;
 
@@ -59,27 +63,31 @@ export function useMtfPreference(active: boolean): UseMtfPreferenceResult {
     return (): void => {
       cancelled = true;
     };
-  }, [active]);
+  }, [active, presentation]);
 
-  const setEnabled = useCallback((next: boolean): void => {
-    touchedRef.current = true;
-    setEnabledState(next);
-    setIsSaving(true);
+  const setEnabled = useCallback(
+    (next: boolean): void => {
+      touchedRef.current = true;
+      setEnabledState(next);
+      if (presentation) return;
+      setIsSaving(true);
 
-    void (async (): Promise<void> => {
-      try {
-        await fetch('/api/user/preferences', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ m5OnM15: next }),
-        });
-      } catch (error) {
-        console.error('[mtf] failed to persist overlay preference:', error);
-      } finally {
-        setIsSaving(false);
-      }
-    })();
-  }, []);
+      void (async (): Promise<void> => {
+        try {
+          await fetch('/api/user/preferences', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ m5OnM15: next }),
+          });
+        } catch (error) {
+          console.error('[mtf] failed to persist overlay preference:', error);
+        } finally {
+          setIsSaving(false);
+        }
+      })();
+    },
+    [presentation]
+  );
 
   return { enabled, setEnabled, isSaving };
 }

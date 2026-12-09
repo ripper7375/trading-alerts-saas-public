@@ -150,17 +150,8 @@ export function SupportChatWidget() {
               className="h-full w-full object-cover"
             />
           </div>
-          <div className="flex flex-col">
-            <div className="flex items-center space-x-1.5 text-sm font-bold text-slate-900 dark:text-white">
-              <span>{t('Support Centre')}</span>
-              <span className="py-0.2 rounded bg-amber-500/20 px-1.5 text-[9px] font-bold text-amber-700 dark:text-amber-300">
-                {t('AI SaaS')}
-              </span>
-            </div>
-            <div className="flex items-center space-x-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-              <span className="h-1.5 w-1.5 animate-ping rounded-full bg-emerald-400" />
-              <span>{t('Online 24/7 • Sub-2min Response')}</span>
-            </div>
+          <div className="text-sm font-bold text-slate-900 dark:text-white">
+            {t('Support Centre')}
           </div>
         </div>
 

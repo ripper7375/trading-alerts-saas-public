@@ -5,7 +5,7 @@ import { getSession } from '@/lib/auth/session';
 import { isChartZoomEnabled } from '@/lib/charts/zoom-flag';
 import { localizedMetadata } from '@/lib/i18n/server-metadata';
 import { isInstantPromptsEnabled } from '@/lib/intake/server/flags';
-import { isReplyEnabled } from '@/lib/reply/server/flags';
+import { isReplyEnabled, replyAvailability } from '@/lib/reply/server/flags';
 
 import { FreeWorkspace } from './free-workspace';
 
@@ -39,6 +39,8 @@ export default async function FreePage(): Promise<React.ReactElement> {
       instantPromptsEnabled={isInstantPromptsEnabled()}
       replyEnabled={isReplyEnabled(process.env)}
       zoomEnabled={isChartZoomEnabled()}
+      isFreeTier={(session.user.tier ?? 'FREE') !== 'PRO'}
+      aiAnalystEnabled={replyAvailability(process.env) === 'live'}
     />
   );
 }

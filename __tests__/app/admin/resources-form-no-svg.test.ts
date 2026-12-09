@@ -3,7 +3,7 @@
  *
  * CODE-12: the Media Kit refuses SVG uploads, so the admin form must not offer
  * them: not in the file picker's `accept` list and not in the helper texts it
- * shows in any of the 19 languages.
+ * shows in any of the 20 languages.
  */
 
 import fs from 'fs';
@@ -24,8 +24,8 @@ const locales = fs
   .sort();
 
 describe('admin Media Kit upload form (no SVG)', () => {
-  it('lists all 19 dictionaries', () => {
-    expect(locales).toHaveLength(19);
+  it('lists all 20 dictionaries', () => {
+    expect(locales).toHaveLength(20);
   });
 
   it('the file picker accepts PNG, JPG, MP4 and PDF only', () => {

@@ -4,6 +4,7 @@ import { LogOut, LineChart, UserCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useSession, signOut } from 'next-auth/react';
 
+import { TerminalAdsLoginBanner } from '@/components/ads/terminal-ads-login-banner';
 import LoginForm from '@/components/auth/login-form';
 import { Button } from '@/components/ui/button';
 import { isAuthBridgeEnabled } from '@/lib/auth/auth-bridge-flag';
@@ -75,5 +76,10 @@ export default function LoginPage(): React.JSX.Element {
     );
   }
 
-  return <LoginForm />;
+  return (
+    <div className="flex w-full flex-col items-center gap-4">
+      <TerminalAdsLoginBanner />
+      <LoginForm />
+    </div>
+  );
 }

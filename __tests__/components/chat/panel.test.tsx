@@ -611,7 +611,7 @@ describe('the collapse control and the shell’s props', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('keeps the props the workspace passes: the same seven, with the same names', () => {
+  it('keeps the props the workspace passes: these eight, with these names (aiAnalystEnabled since TA-P9)', () => {
     const source = ts.createSourceFile(
       'chat-panel.tsx',
       readFileSync(join(ROOT, 'components/chat-panel.tsx'), 'utf8'),
@@ -633,6 +633,7 @@ describe('the collapse control and the shell’s props', () => {
       'tier',
       'onCollapsePanel?',
       'onOpenUpgradeModal?',
+      'aiAnalystEnabled?',
       'symbol?',
       'timeframe?',
       'pendingPrompt?',
@@ -777,7 +778,44 @@ describe('the Free tier', () => {
     );
     expect(screen.getByRole('note')).toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent(
-      CHAT_TEXT['chat.demo.body']
+      CHAT_TEXT['chat.demo.body_planned']
+    );
+  });
+
+  // TA-P9: "upgrade to ask your own questions" is true only while the analyst is on for everybody
+  it.each([
+    [false, 'chat.free.body_planned', 'chat.demo.body_planned'],
+    [true, 'chat.free.body', 'chat.demo.body'],
+  ] as const)(
+    'with the analyst live = %s, the footer and the banner read %s and %s',
+    (aiAnalystEnabled, footer, banner) => {
+      install({});
+      renderIn(
+        <ChatProvider tier="FREE">
+          <ChatPanelView
+            tier="FREE"
+            demo={demo()}
+            aiAnalystEnabled={aiAnalystEnabled}
+          />
+        </ChatProvider>
+      );
+      expect(screen.getByTestId('free-footer')).toHaveTextContent(
+        CHAT_TEXT[footer]
+      );
+      expect(screen.getByRole('note')).toHaveTextContent(CHAT_TEXT[banner]);
+    }
+  );
+
+  it('the panel shell passes the answer on, and promises nothing when not told', () => {
+    install({});
+    const { unmount } = renderIn(<ChatPanel tier="FREE" />);
+    expect(screen.getByTestId('free-footer')).toHaveTextContent(
+      CHAT_TEXT['chat.free.body_planned']
+    );
+    unmount();
+    renderIn(<ChatPanel tier="FREE" aiAnalystEnabled />);
+    expect(screen.getByTestId('free-footer')).toHaveTextContent(
+      CHAT_TEXT['chat.free.body']
     );
   });
 });

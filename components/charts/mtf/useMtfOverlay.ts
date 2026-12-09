@@ -42,6 +42,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 
 import { ohlcvFeedLimit } from '@/hooks/use-ohlcv-db-feed';
+import { usePresentation } from '@/components/workspace/presentation-context';
 import type { ChannelSource } from '@/lib/active-indicator/sources';
 import {
   REFRESH_AFTER_SLOT_MS,
@@ -97,6 +98,8 @@ export function useMtfOverlay(
   }
 ): UseMtfOverlayResult {
   const { symbol, sourceTimeframe, variant } = options;
+  // presentation mode (`/terminal-ads`): the snapshot answers, never the network
+  const marketFetch = usePresentation()?.fetchMarket;
   const seriesRef = useRef<ISeriesApi<'Line'>[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -150,7 +153,7 @@ export function useMtfOverlay(
 
     const load = async (): Promise<void> => {
       try {
-        const res = await fetch(url);
+        const res = await (marketFetch ?? fetch)(url);
         const data = (await res.json()) as ChannelResponse;
 
         if (cancelled) return;
@@ -212,7 +215,7 @@ export function useMtfOverlay(
       if (timer !== null) clearTimeout(timer);
       removeSeries();
     };
-  }, [chart, enabled, symbol, sourceTimeframe, variant]);
+  }, [chart, enabled, symbol, sourceTimeframe, variant, marketFetch]);
 
   return { isLoading, error, isShown };
 }

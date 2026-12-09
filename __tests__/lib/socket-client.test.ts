@@ -52,7 +52,9 @@ describe('chatSocketManager — offline / unconfigured', () => {
     expect(onFallbackReply).toHaveBeenCalledTimes(1);
     const reply = onFallbackReply.mock.calls[0][0];
     expect(reply.sender).toBe('bot');
-    expect(reply.text).toMatch(/PRO Tier/);
+    expect(reply.text).toBe(
+      'PRO adds the multi-timeframe overlay and up to 100 price alerts. See the Pricing page.'
+    );
   }, 10000);
 
   it('initSocket() no-ops and never calls io() when NEXT_PUBLIC_SOCKET_CHAT_URL is unset', async () => {

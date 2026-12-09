@@ -42,6 +42,8 @@ export interface ChatPanelViewProps {
   demo: DemoRecording | null;
   onCollapsePanel?: () => void;
   onOpenUpgradeModal?: () => void;
+  /** the AI Analyst is on for everybody: only then may the Free tier be told PRO can ask it */
+  aiAnalystEnabled?: boolean;
   /** a prompt from Panel C that is waiting to be put in the composer */
   pendingPrompt?: string | null;
   onClearPendingPrompt?: () => void;
@@ -151,7 +153,11 @@ function Unavailable(): ReactElement {
 
 function FreeFooter({
   onOpenUpgradeModal,
-}: Pick<ChatPanelViewProps, 'onOpenUpgradeModal'>): ReactElement {
+  aiAnalystEnabled,
+}: Pick<
+  ChatPanelViewProps,
+  'onOpenUpgradeModal' | 'aiAnalystEnabled'
+>): ReactElement {
   const { t } = useLocale();
   const { tr } = useChatWords();
   return (
@@ -170,7 +176,9 @@ function FreeFooter({
               {tr('chat.free.title')}
             </div>
             <div className="text-[10px] text-muted-foreground">
-              {tr('chat.free.body')}
+              {tr(
+                aiAnalystEnabled ? 'chat.free.body' : 'chat.free.body_planned'
+              )}
             </div>
           </div>
         </div>
@@ -194,6 +202,7 @@ export function ChatPanelView({
   demo,
   onCollapsePanel,
   onOpenUpgradeModal,
+  aiAnalystEnabled = false,
   pendingPrompt,
   onClearPendingPrompt,
   overlay,
@@ -227,8 +236,11 @@ export function ChatPanelView({
 
       {tier === 'FREE' ? (
         <>
-          <DemoReplay demo={demo} />
-          <FreeFooter onOpenUpgradeModal={onOpenUpgradeModal} />
+          <DemoReplay demo={demo} aiAnalystEnabled={aiAnalystEnabled} />
+          <FreeFooter
+            onOpenUpgradeModal={onOpenUpgradeModal}
+            aiAnalystEnabled={aiAnalystEnabled}
+          />
         </>
       ) : (
         <>

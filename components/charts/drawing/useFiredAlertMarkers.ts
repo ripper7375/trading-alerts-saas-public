@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef } from 'react';
 
 import { useRealtimeSocket } from '@/hooks/use-realtime-socket';
+import { usePresentation } from '@/components/workspace/presentation-context';
 
 import { FiredMarkerStore, type FiredMarkerView } from './firedMarkers';
 
@@ -40,6 +41,8 @@ export function useFiredAlertMarkers(
 ): void {
   const storeRef = useRef<FiredMarkerStore>(new FiredMarkerStore());
   const pluginRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  // presentation mode (`/terminal-ads`): nobody is signed in, so no socket and no token request
+  const presentation = usePresentation() !== null;
 
   useEffect(() => {
     if (!series) return;
@@ -57,6 +60,7 @@ export function useFiredAlertMarkers(
   }, [series]);
 
   useRealtimeSocket({
+    enabled: !presentation,
     onAlertFired: (marker) => {
       if (marker.symbol !== symbol || marker.timeframe !== timeframe) return;
       const views = storeRef.current.add(

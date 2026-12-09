@@ -18,6 +18,7 @@
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 import { useEffect, useRef } from 'react';
 
+import { usePresentation } from '@/components/workspace/presentation-context';
 import type { UpcomingEconomicEvent } from '@/lib/economic-events/queries';
 import {
   startVisiblePolling,
@@ -35,6 +36,8 @@ export function useEventMarkers(
   enabled: boolean
 ): void {
   const linesRef = useRef<EventVerticalLine[]>([]);
+  // presentation mode (`/terminal-ads`): the snapshot answers, never the network
+  const marketFetch = usePresentation()?.fetchMarket;
 
   useEffect(() => {
     if (!chart || !series || !enabled) return;
@@ -49,7 +52,10 @@ export function useEventMarkers(
     // hidden or a request is still open -- the same shape as useUpcomingEvents.
     const load = async ({ signal, isStopped }: PollRequest): Promise<void> => {
       try {
-        const res = await fetch('/api/market/economic-events', { signal });
+        const res = await (marketFetch ?? fetch)(
+          '/api/market/economic-events',
+          { signal }
+        );
         if (!res.ok) {
           if (!isStopped()) clearLines();
           return;
@@ -86,5 +92,5 @@ export function useEventMarkers(
       stopPolling();
       clearLines();
     };
-  }, [chart, series, enabled]);
+  }, [chart, series, enabled, marketFetch]);
 }

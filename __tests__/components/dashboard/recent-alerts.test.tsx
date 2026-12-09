@@ -33,7 +33,6 @@ const sampleAlerts = [
     symbol: 'XAUUSD',
     timeframe: 'H1',
     targetPrice: 2050.0,
-    currentPrice: 2040.5,
     createdAt: '2024-01-15T10:00:00Z',
   },
   {
@@ -43,7 +42,6 @@ const sampleAlerts = [
     symbol: 'EURUSD',
     timeframe: 'M15',
     targetPrice: 1.09,
-    currentPrice: 1.092,
     createdAt: '2024-01-15T09:30:00Z',
   },
   {
@@ -53,7 +51,6 @@ const sampleAlerts = [
     symbol: 'GBPUSD',
     timeframe: 'D1',
     targetPrice: 1.26,
-    currentPrice: 1.265,
     createdAt: '2024-01-15T08:00:00Z',
   },
 ];
@@ -133,40 +130,20 @@ describe('RecentAlerts Component', () => {
       expect(screen.getByText(/Target: \$2050\.00/)).toBeInTheDocument();
     });
 
-    it('should display current price', () => {
-      render(<RecentAlerts alerts={[sampleAlerts[0]]} />);
+    it('should show no current price or distance', () => {
+      render(<RecentAlerts alerts={sampleAlerts} />);
 
-      expect(screen.getByText(/Current: \$2040\.50/)).toBeInTheDocument();
+      expect(screen.queryByText(/Current/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Distance/)).not.toBeInTheDocument();
     });
 
-    it('should calculate and display distance percentage', () => {
-      render(<RecentAlerts alerts={[sampleAlerts[0]]} />);
+    it('should omit the target when the alert has no target price', () => {
+      render(
+        <RecentAlerts alerts={[{ ...sampleAlerts[0], targetPrice: null }]} />
+      );
 
-      // Distance = (2050 - 2040.50) / 2040.50 * 100 = 0.47%
-      const distanceElement = screen.getByText(/Distance:/);
-      expect(distanceElement).toBeInTheDocument();
-    });
-
-    it('should show positive distance in green', () => {
-      render(<RecentAlerts alerts={[sampleAlerts[0]]} />);
-
-      // Target > Current, so positive distance
-      const distanceText = screen.getByText(/\+0\.47%/);
-      expect(distanceText).toHaveClass('text-green-600');
-    });
-
-    it('should show negative distance in red', () => {
-      const alertWithNegativeDistance = {
-        ...sampleAlerts[0],
-        targetPrice: 2030.0,
-        currentPrice: 2040.5,
-      };
-
-      render(<RecentAlerts alerts={[alertWithNegativeDistance]} />);
-
-      // Target < Current, so negative distance
-      const distanceText = screen.getByText(/-0\.51%/);
-      expect(distanceText).toHaveClass('text-red-600');
+      expect(screen.getByText(/H1/)).toBeInTheDocument();
+      expect(screen.queryByText(/Target/)).not.toBeInTheDocument();
     });
   });
 
@@ -221,7 +198,6 @@ describe('RecentAlerts Component', () => {
       symbol: 'XAUUSD',
       timeframe: 'H1',
       targetPrice: 2000 + i,
-      currentPrice: 1990 + i,
       createdAt: new Date().toISOString(),
     }));
 
