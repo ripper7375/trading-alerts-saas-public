@@ -24,6 +24,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 
 import { AffiliateConfigService } from '../affiliate/affiliate-config.service';
+import { effectiveRate } from '../affiliate/effective-rate';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
@@ -130,7 +131,13 @@ export class StripeCheckoutController {
           });
         }
 
-        discountPercent = codeRecord.discountPercent;
+        // The code keeps the discount it was issued with, up to the current
+        // SystemConfig discount: at 0 the code is still accepted and
+        // attributed, and the price does not change.
+        discountPercent = effectiveRate(
+          codeRecord.discountPercent,
+          await this.affiliateConfig.getDiscountPercent()
+        );
       }
 
       // Remediation Tier 2 §6.5: no localhost fallback. These URLs are where

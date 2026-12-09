@@ -34,7 +34,12 @@ import {
   commissionWindow,
   type CommissionBillingInterval,
 } from '@/lib/affiliate/constants';
-import { getAnnualPriceUsd, getBasePriceUsd } from '@/lib/affiliate/db';
+import {
+  getAffiliateConfigFromDB,
+  getAnnualPriceUsd,
+  getBasePriceUsd,
+} from '@/lib/affiliate/db';
+import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { invoicePlan } from '@/lib/stripe/invoice-plan';
 import { scheduleIdOf } from '@/lib/stripe/subscription-actions';
 import { tierForStripeStatus } from '@/lib/stripe/tier-rule';
@@ -1108,10 +1113,15 @@ async function processAffiliateCommission(
 
     const cycleNumber = priorCommissions.length + 1;
     const isFirstCycle = cycleNumber === 1;
+    // A code keeps the percentages it was issued with, up to the current
+    // SystemConfig ones: at 0 the program has no effect on any amount.
+    const config = await getAffiliateConfigFromDB();
     const breakdown = calculateFullBreakdown(
       grossRevenueUsd,
-      isFirstCycle ? affiliateCode.discountPercent : 0,
-      affiliateCode.commissionPercent
+      isFirstCycle
+        ? effectiveRate(affiliateCode.discountPercent, config.discountPercent)
+        : 0,
+      effectiveRate(affiliateCode.commissionPercent, config.commissionPercent)
     );
 
     // Create commission record for this billing cycle.

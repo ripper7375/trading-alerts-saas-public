@@ -10,7 +10,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 
-import { getAnnualPriceUsd, getBasePriceUsd } from '@/lib/affiliate/db';
+import { effectiveRate } from '@/lib/affiliate/effective-rate';
+import {
+  getAnnualPriceUsd,
+  getBasePriceUsd,
+  getDiscountPercent,
+} from '@/lib/affiliate/db';
 import { authOptions } from '@/lib/auth/auth-options';
 import {
   type BillingPeriod,
@@ -185,7 +190,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
       }
 
-      discountPercent = codeRecord.discountPercent;
+      // The code keeps the discount it was issued with, up to the current
+      // SystemConfig discount: at 0 the code is still accepted and attributed,
+      // and the price does not change.
+      discountPercent = effectiveRate(
+        codeRecord.discountPercent,
+        await getDiscountPercent()
+      );
     }
 
     // Build success and cancel URLs

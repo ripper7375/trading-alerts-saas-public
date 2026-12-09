@@ -77,10 +77,16 @@ jest.mock('@/lib/email/subscription-emails', () => ({
 
 // The admin's SystemConfig PRO price; deliberately not the $29 default so
 // a hardcoded figure would fail these tests.
+// The SystemConfig discount and commission percentages are a ceiling on a
+// code's own (see lib/affiliate/effective-rate.ts); 20/20 matches the codes
+// used below, so only the ceiling tests change them.
+const mockGetAffiliateConfig = jest.fn();
 jest.mock('@/lib/affiliate/db', () => ({
   __esModule: true,
   getBasePriceUsd: () => Promise.resolve(35),
   getAnnualPriceUsd: () => Promise.resolve(350),
+  getAffiliateConfigFromDB: (...args: unknown[]) =>
+    mockGetAffiliateConfig(...args),
 }));
 
 jest.mock('@/lib/email/email', () => ({
@@ -1293,6 +1299,10 @@ describe('Stripe Webhook Handlers', () => {
           discountPercent: 20,
           commissionPercent: 20,
         });
+        mockGetAffiliateConfig.mockResolvedValue({
+          discountPercent: 20,
+          commissionPercent: 20,
+        });
         // No prior cycles by default -- individual tests override to
         // simulate later renewals / the cap being reached.
         mockCommissionFindMany.mockResolvedValue([]);
@@ -1300,6 +1310,58 @@ describe('Stripe Webhook Handlers', () => {
         mockAffiliateProfileUpdate.mockResolvedValue({
           userId: 'affiliate-user-1',
           totalEarnings: 5.8,
+        });
+      });
+
+      describe('SystemConfig percentages are a ceiling (the program is neutral at 0)', () => {
+        it('SystemConfig 0/0 and a code issued at 20/20: the breakdown uses 0% discount and 0% commission', async () => {
+          mockSubscriptionFindFirst.mockResolvedValue(dbSubscriptionWithCode);
+          mockGetAffiliateConfig.mockResolvedValue({
+            discountPercent: 0,
+            commissionPercent: 0,
+          });
+
+          await handleInvoiceSucceeded(mockInvoice);
+
+          expect(mockCalculateFullBreakdown).toHaveBeenCalledWith(
+            expect.any(Number),
+            0,
+            0
+          );
+          // the attribution row is still written, so the program keeps working
+          expect(mockCommissionCreate).toHaveBeenCalledTimes(1);
+        });
+
+        it('SystemConfig 20/20 and a code issued at 20/20: unchanged, 20% and 20%', async () => {
+          mockSubscriptionFindFirst.mockResolvedValue(dbSubscriptionWithCode);
+          mockGetAffiliateConfig.mockResolvedValue({
+            discountPercent: 20,
+            commissionPercent: 20,
+          });
+
+          await handleInvoiceSucceeded(mockInvoice);
+
+          expect(mockCalculateFullBreakdown).toHaveBeenCalledWith(
+            expect.any(Number),
+            20,
+            20
+          );
+        });
+
+        it('only the commission at 0: the discount of the first cycle stays 20%', async () => {
+          mockSubscriptionFindFirst.mockResolvedValue(dbSubscriptionWithCode);
+          mockGetAffiliateConfig.mockResolvedValue({
+            discountPercent: 20,
+            commissionPercent: 0,
+          });
+
+          await handleInvoiceSucceeded(mockInvoice);
+
+          expect(mockCalculateFullBreakdown).toHaveBeenCalledWith(
+            expect.any(Number),
+            20,
+            0
+          );
         });
       });
 
