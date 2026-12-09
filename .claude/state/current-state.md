@@ -72,7 +72,11 @@ Full historical details of earlier builds live in
 > hidden for Phase 1. Private plan, gitignored: `davintrade-ads-strategy/plans/` (dated 2026-12-09).**
 > **Needs from Davin:** land the uncommitted `TA-*` work first (same files); a LINE Developers channel; accountant and
 > lawyer advice before any real transfer payment.
-> **Changed:** a `.gitignore` entry for the private folder (uncommitted). No product code, schema or setting.
+> **WP-0 (landing the `TA-*` work):** pull request 563 is open, branch `feat/terminal-ads-preview-tracking-trial-guard`, six commits, full local checks green,
+> CI running; not merged. The company name and address in the footer and `/privacy` were left out on purpose (uncommitted local change) until the company exists.
+> **WP-AF (affiliate neutral at 0%):** branch `feat/affiliate-neutral-at-zero`, stacked on that pull request. The SystemConfig discount and commission are a ceiling on
+> every code (both stacks); public pages stop advertising the program while both are 0 (it still works by link). Davin sets the two rates himself; until then nothing changes.
+> **Changed:** private-folder entries in `.gitignore`; no schema or setting.
 > **Unconfirmed:** the live Stripe subscription count (read blocked by the permission check) and per-key price rows.
 
 <!-- session 2026-12-08 ta-p12-pre-ads-ui-polish -->
