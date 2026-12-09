@@ -242,3 +242,11 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > **Deviation:** no `Invoice` columns added (nothing reads them yet; a column the webhook writes before Davin applies the schema would break the webhook). They come with WP-P1/B.
 > **Verified:** monolith `test:ci` 23,461 passed, `tsc` 0, `eslint` 0, `build` ok; money-service 1,335 and operation-service 1,023 tests, builds ok.
 > **Next:** WP-A2 (checkout, change-plan, dLocal closure, behind `PRICING_V2_ENABLED`, admin field for the key).
+
+<!-- session 2026-12-09 wp-a2-pricing-v2-flag -->
+
+> **WP-A2 (2026-12-09): `PRICING_V2_ENABLED`, default off.** Branch `feat/four-month-checkout`, stacked on `feat/four-month-money-core`. Flag on (set the SAME value on the web app
+> AND money-service): checkout sells `four_month` and `yearly` only (`400 PLAN_NOT_AVAILABLE` otherwise), both `dlocal/create` routes answer `410`, no `renew_now`, no switch to monthly.
+> Flag off = today's behaviour. Admin field and public config carry the four-month price (`/api/config/affiliate` adds `fourMonthPrice`, `publicPlans`).
+> **Not done on purpose:** yearly -> four-month at renewal (schedule) is split out (not needed to sell); the Stripe test-clock run (trial -> charge -> renewal -> receipt -> MRR) needs Davin's test-mode keys.
+> **Verified:** monolith `test:ci` 23,510 passed, `tsc`/`eslint`/`build` clean; money-service 1,350 passed, builds.
