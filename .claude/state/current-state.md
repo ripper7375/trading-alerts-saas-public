@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-02
+updated_at: 2026-12-09
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -65,30 +65,18 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
-<!-- session 2026-12-01 zoom-h1h4-gate-g-c -->
+<!-- session 2026-12-09 phase1-app-changes-plan -->
 
-> **Ad-hoc session (2026-12-01), branch `docs/zoom-h1-h4-phase-b-c` (from `cbee4ab6`): ZOOM-H1H4 Gate G-C is PASSED
-> and the Phase B and C records go to `main` by a documentation-only pull request. Phase D is BLOCKED by `D7`. Details
-> in section 12 of the [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
-> **Needs from Davin:** approve the merge of that pull request. Phase D needs all of: the Thai Windows VPS collector
-> resumed, SQL 3 showing a live `M15` bar opened less than 30 minutes before, and your explicit yes.
-> **Changed & verified:** documents only (handoff and `.claude/state/`); no product code, Vercel, database or dashboard
-> change. Davin, signed in on `www.davintrade.app`: no Zoom menu, `M15 - M5` as before. `origin/main` was still
-> `cbee4ab6` after a fetch.
-> **Unconfirmed / found:** the Executor saw no signed-in Production page or candle answer; Production candle freshness
-> was not measured (SQL 3 not run).
+> **Phase 1 app changes (2026-12-09), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the Phase 0 plan
+> (pricing, payment and notification changes) is APPROVED by Davin; nothing is built. The affiliate program is to be
+> hidden for Phase 1. Private plan, gitignored: `davintrade-ads-strategy/plans/` (dated 2026-12-09).**
+> **Needs from Davin:** land the uncommitted `TA-*` work first (same files); a LINE Developers channel; accountant and
+> lawyer advice before any real transfer payment.
+> **Changed:** a `.gitignore` entry for the private folder (uncommitted). No product code, schema or setting.
+> **Unconfirmed:** the live Stripe subscription count (read blocked by the permission check) and per-key price rows.
 
-<!-- session 2026-12-01 zoom-h1h4-phase-c -->
+<!-- session 2026-12-08 ta-p12-pre-ads-ui-polish -->
 
-> **Ad-hoc session (2026-12-01), ZOOM-H1H4 Phase C: [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557) is merged to `main`
-> (`cbee4ab6`) and Production is verified signed out; Gate G-C waits for Davin. Details in section 12 of the
-> [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
-> **Needs from Davin:** check Production signed in (no Zoom menu, `M15 - M5` as before) and accept Gate G-C; say how
-> the Phase B and C documents get committed (still uncommitted in the worktree). Phase D needs live candles (`D7`)
-> and its own yes.
-> **Changed & verified:** the merge, then documents. `main` checks: 26 success, 1 expected failure (migration
-> `20261114000000` is not on Production; left so). Vercel `dpl_3MWPiM9TmM8WfNaHE1FyPza93tfd` Ready; signed out `/`
-> 200, `/free` and `/terminal` 307, `H1` candles 401, `/dev/workspace` 404; `CHART_ZOOM_ENABLED` set for Preview
-> only; no error log line on the new deployment.
-> **Unconfirmed / found:** no signed-in Production page or candle answer; GitHub rejected the short SHA in the
-> merge command, so the full SHA of the same commit was used; no Railway service redeployed.
+> **Ad-hoc order TA-P12 + End-modal 45s tweak (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Arabic navbar spacing (`marketing-navbar.tsx:55,85,183` `gap-3`/`gap-6`), fake `3` alerts badge removal (`chat-sidebar.tsx:95,165,295`), and `PREVIEW_REDIRECT_SECONDS = 45` (`lib/ads/preview-clock.ts:23`) are BUILT & REVIEWED_PASS locally, uncommitted. Report: `TA-P12-report.md`.**
+> **Verified:** `TA-P12` `6` suites / `129` tests, then after 45s tweak `17` suites / `537` tests (`__tests__/lib/ads/` + `__tests__/components/ads/`), `eslint` 0, `tsc` 0, `npm run build` 0 (`next-env.d.ts` clean), `check-operating-docs.mjs` PASS (53 files); `localhost:3000` stopped cleanly.
+> **Position at EOD:** All planned local ad-preview & Q3 code work (`TA-P1..P5`, `P7..P12`, `T1..T5`, `L1`, `X1`) is `REVIEWED_PASS` uncommitted; next gates are Gate A #3 (native/counsel review), US LLC + Stripe US (`X2`) + Meta `DavinTrade LLC` portfolio, and staged commit/PR/deploy (`operation-service`, `money-service`, `.app` before `.com`).
