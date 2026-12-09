@@ -65,6 +65,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-09 wp-a1-four-month-money-core -->
+
+> **WP-A1 (2026-12-09): four-month card plan in the money core, no public change.** Branch `feat/four-month-money-core`, stacked on
+> `feat/affiliate-neutral-at-zero`. One cadence table (`lib/billing/plan-cadence.ts`, byte copy `money-service/src/stripe/plan-cadence.ts`);
+> `invoicePlan()` now returns `{planType, months, listPriceUsd}`; webhooks, MRR, commission months (`four_month` = 4), `planTypeForInterval(interval, count)`,
+> e-mail period and the outbox consumer know `FOUR_MONTH`; SystemConfig key `affiliate_four_month_price` is READ (default 80, no row needed, no admin field yet).
+> **Deviation:** no `Invoice` columns added (nothing reads them yet; a column the webhook writes before Davin applies the schema would break the webhook). They come with WP-P1/B.
+> **Verified:** monolith `test:ci` 23,461 passed, `tsc` 0, `eslint` 0, `build` ok; money-service 1,335 and operation-service 1,023 tests, builds ok.
+> **Next:** WP-A2 (checkout, change-plan, dLocal closure, behind `PRICING_V2_ENABLED`, admin field for the key).
+
 <!-- session 2026-12-09 phase1-app-changes-plan -->
 
 > **Phase 1 app changes (2026-12-09), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the Phase 0 plan
@@ -78,9 +88,3 @@ Full historical details of earlier builds live in
 > every code (both stacks); public pages stop advertising the program while both are 0 (it still works by link). Davin sets the two rates himself; until then nothing changes.
 > **Changed:** private-folder entries in `.gitignore`; no schema or setting.
 > **Unconfirmed:** the live Stripe subscription count (read blocked by the permission check) and per-key price rows.
-
-<!-- session 2026-12-08 ta-p12-pre-ads-ui-polish -->
-
-> **Ad-hoc order TA-P12 + End-modal 45s tweak (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Arabic navbar spacing (`marketing-navbar.tsx:55,85,183` `gap-3`/`gap-6`), fake `3` alerts badge removal (`chat-sidebar.tsx:95,165,295`), and `PREVIEW_REDIRECT_SECONDS = 45` (`lib/ads/preview-clock.ts:23`) are BUILT & REVIEWED_PASS locally, uncommitted. Report: `TA-P12-report.md`.**
-> **Verified:** `TA-P12` `6` suites / `129` tests, then after 45s tweak `17` suites / `537` tests (`__tests__/lib/ads/` + `__tests__/components/ads/`), `eslint` 0, `tsc` 0, `npm run build` 0 (`next-env.d.ts` clean), `check-operating-docs.mjs` PASS (53 files); `localhost:3000` stopped cleanly.
-> **Position at EOD:** All planned local ad-preview & Q3 code work (`TA-P1..P5`, `P7..P12`, `T1..T5`, `L1`, `X1`) is `REVIEWED_PASS` uncommitted; next gates are Gate A #3 (native/counsel review), US LLC + Stripe US (`X2`) + Meta `DavinTrade LLC` portfolio, and staged commit/PR/deploy (`operation-service`, `money-service`, `.app` before `.com`).
