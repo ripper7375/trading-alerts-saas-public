@@ -49,6 +49,7 @@ import { CronLockService } from './cron-lock.service';
 import {
   CheckExpiringResult,
   DowngradeExpiredResult,
+  ExpireNoCardTrialsResult,
   SubscriptionCronService,
 } from './subscription.service';
 import {
@@ -445,6 +446,18 @@ export class CronsScheduler {
   }
 
   /**
+   * Job: expire-no-card-trials (WP-B1) — hourly. Returns an expired, unpaid
+   * no-card trial to FREE. New job, not in `vercel.json`.
+   */
+  async handleExpireNoCardTrials(): Promise<ExpireNoCardTrialsResult> {
+    const result = await this.subscriptionCron.expireNoCardTrials();
+    logger.info(
+      `[CRON] ${result.expired.length} of ${result.processed} no-card trials returned to FREE`
+    );
+    return result;
+  }
+
+  /**
    * Job: purge-processed-webhook-events — daily, "30 5 * * *". Housekeeping
    * for the ProcessedWebhookEvent claim table (Remediation Tier 2 §6.1): rows
    * older than 90 days are deleted. New job, not in `vercel.json`.
@@ -543,6 +556,13 @@ export class CronsScheduler {
   async scheduledSyncRiseWorksAccounts(): Promise<void> {
     await this.runScheduled('sync-riseworks-accounts', () =>
       this.handleSyncRiseWorksAccounts()
+    );
+  }
+
+  @Cron('10 * * * *')
+  async scheduledExpireNoCardTrials(): Promise<void> {
+    await this.runScheduled('expire-no-card-trials', () =>
+      this.handleExpireNoCardTrials()
     );
   }
 

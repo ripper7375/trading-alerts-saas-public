@@ -32,6 +32,7 @@ describe('CronsScheduler', () => {
   let subscriptionCronMock: {
     checkExpiringSubscriptions: jest.Mock;
     downgradeExpiredSubscriptions: jest.Mock;
+    expireNoCardTrials: jest.Mock;
   };
   let affiliateCronMock: { runMonthlyDistribution: jest.Mock };
   let disbursementProcessorMock: {
@@ -52,6 +53,9 @@ describe('CronsScheduler', () => {
       downgradeExpiredSubscriptions: jest
         .fn()
         .mockResolvedValue({ downgrades: [], processed: 0, errors: [] }),
+      expireNoCardTrials: jest
+        .fn()
+        .mockResolvedValue({ expired: [], processed: 0, errors: [] }),
     };
     affiliateCronMock = {
       runMonthlyDistribution: jest.fn().mockResolvedValue({
@@ -269,6 +273,7 @@ describe('CronsScheduler', () => {
         | 'scheduledSendMonthlyReports'
         | 'scheduledSyncRiseWorksAccounts'
         | 'scheduledPurgeProcessedWebhookEvents'
+        | 'scheduledExpireNoCardTrials'
       >
     > = [
       'scheduledCheckExpiringSubscriptions',
@@ -281,6 +286,7 @@ describe('CronsScheduler', () => {
       'scheduledSendMonthlyReports',
       'scheduledSyncRiseWorksAccounts',
       'scheduledPurgeProcessedWebhookEvents',
+      'scheduledExpireNoCardTrials',
     ];
 
     const underlyingHandlerFor: Record<string, keyof CronsScheduler> = {
@@ -295,6 +301,7 @@ describe('CronsScheduler', () => {
       scheduledSendMonthlyReports: 'handleSendMonthlyReports',
       scheduledSyncRiseWorksAccounts: 'handleSyncRiseWorksAccounts',
       scheduledPurgeProcessedWebhookEvents: 'handlePurgeProcessedWebhookEvents',
+      scheduledExpireNoCardTrials: 'handleExpireNoCardTrials',
     };
 
     it.each(scheduledMethods)(
@@ -354,6 +361,11 @@ describe('CronsScheduler', () => {
       expect(
         subscriptionCronMock.checkExpiringSubscriptions
       ).toHaveBeenCalledTimes(1);
+    });
+
+    it('handleExpireNoCardTrials delegates to SubscriptionCronService (WP-B1)', async () => {
+      await scheduler.handleExpireNoCardTrials();
+      expect(subscriptionCronMock.expireNoCardTrials).toHaveBeenCalledTimes(1);
     });
 
     it('handleDowngradeExpiredSubscriptions delegates to SubscriptionCronService', async () => {
@@ -465,6 +477,11 @@ describe('CronsScheduler', () => {
         'scheduledPurgeProcessedWebhookEvents',
         'handlePurgeProcessedWebhookEvents',
         'purge-processed-webhook-events',
+      ],
+      [
+        'scheduledExpireNoCardTrials',
+        'handleExpireNoCardTrials',
+        'expire-no-card-trials',
       ],
     ];
 

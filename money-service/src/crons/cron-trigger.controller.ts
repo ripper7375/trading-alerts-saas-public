@@ -25,6 +25,11 @@ export class CronTriggerController {
     return this.scheduler.handleCheckExpiringSubscriptions();
   }
 
+  @Post('expire-no-card-trials')
+  expireNoCardTrials() {
+    return this.scheduler.handleExpireNoCardTrials();
+  }
+
   @Post('daily-maintenance')
   dailyMaintenance() {
     return this.scheduler.handleDailyMaintenance();

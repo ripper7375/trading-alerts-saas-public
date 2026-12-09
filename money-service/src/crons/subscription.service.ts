@@ -66,6 +66,27 @@ export interface DowngradeExpiredOptions {
   dryRun?: boolean;
 }
 
+/**
+ * Result of the no-card trial expiry job (WP-B1)
+ */
+export interface ExpireNoCardTrialsResult {
+  expired: Array<{
+    userId: string;
+    email: string;
+    name: string | null;
+  }>;
+  processed: number;
+  errors: string[];
+}
+
+/**
+ * Options for the no-card trial expiry job
+ */
+export interface ExpireNoCardTrialsOptions {
+  /** Dry run - don't update database (default: false) */
+  dryRun?: boolean;
+}
+
 @Injectable()
 export class SubscriptionCronService {
   constructor(
@@ -355,6 +376,118 @@ export class SubscriptionCronService {
       return result;
     } catch (error) {
       logger.error('Failed to downgrade expired subscriptions', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Return expired, unpaid no-card trials to FREE (WP-B1, hourly).
+   *
+   * A no-card trial (LINE-verified, no card) flips the user to PRO with
+   * `trialStatus = ACTIVE` and writes NO Subscription row; nothing else ends
+   * it. A user is selected when PRO, ACTIVE and past `trialEndDate`, and is
+   * skipped when a Subscription row exists (they paid, or started a card
+   * trial: both move `trialStatus` off ACTIVE or create the row). The write is
+   * conditional (`updateMany` where still PRO and ACTIVE), so a second run, or
+   * another instance, finds nothing left to do.
+   */
+  async expireNoCardTrials(
+    options: ExpireNoCardTrialsOptions = {}
+  ): Promise<ExpireNoCardTrialsResult> {
+    const { dryRun = false } = options;
+    const result: ExpireNoCardTrialsResult = {
+      expired: [],
+      processed: 0,
+      errors: [],
+    };
+
+    try {
+      const now = new Date();
+      const candidates = await this.prisma.user.findMany({
+        where: {
+          tier: 'PRO',
+          trialStatus: 'ACTIVE',
+          trialEndDate: { lt: now },
+        },
+        select: { id: true, email: true, name: true },
+      });
+      result.processed = candidates.length;
+
+      for (const user of candidates) {
+        try {
+          if (dryRun) {
+            result.expired.push({
+              userId: user.id,
+              email: user.email,
+              name: user.name,
+            });
+            continue;
+          }
+
+          const downgraded = await this.prisma.$transaction(async (tx) => {
+            const subscription = await tx.subscription.findUnique({
+              where: { userId: user.id },
+              select: { id: true },
+            });
+            if (subscription) return false;
+
+            const flipped = await tx.user.updateMany({
+              where: { id: user.id, tier: 'PRO', trialStatus: 'ACTIVE' },
+              data: { tier: 'FREE', trialStatus: 'EXPIRED' },
+            });
+            if (flipped.count !== 1) return false;
+
+            await tx.notification.create({
+              data: {
+                userId: user.id,
+                type: 'SUBSCRIPTION',
+                title: 'Free trial ended',
+                body: 'Your 7-day free trial has ended and you are back on the FREE tier. Choose a plan anytime to regain PRO access.',
+                priority: 'HIGH',
+              },
+            });
+
+            await this.outboxService.recordInTransaction(tx, {
+              aggregateType: 'User',
+              aggregateId: user.id,
+              eventType: 'TIER_DOWNGRADED',
+              payload: { tier: 'FREE', reason: 'TRIAL_EXPIRED' },
+            });
+            return true;
+          });
+
+          if (downgraded) {
+            result.expired.push({
+              userId: user.id,
+              email: user.email,
+              name: user.name,
+            });
+            logger.info('No-card trial expired, user returned to FREE', {
+              userId: user.id,
+            });
+          }
+        } catch (error) {
+          const message = `Failed to expire trial for user ${user.id}: ${
+            error instanceof Error ? error.message : 'Unknown error'
+          }`;
+          result.errors.push(message);
+          logger.error('Error expiring no-card trial', {
+            userId: user.id,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          });
+        }
+      }
+
+      logger.info('Expire no-card trials completed', {
+        processed: result.processed,
+        expired: result.expired.length,
+        errors: result.errors.length,
+      });
+      return result;
+    } catch (error) {
+      logger.error('Failed to expire no-card trials', {
         error: error instanceof Error ? error.message : 'Unknown error',
       });
       throw error;
