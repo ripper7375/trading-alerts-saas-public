@@ -320,6 +320,7 @@ describe('PageView', () => {
     '/verify-2fa',
     '/settings/account',
     '/api/trial/no-card/line/callback?code=c&state=s',
+    '/checkout/transfer/DT23456789AB',
     '/checkout/return?payment_id=D-1',
   ])('loads nothing when the visit starts on %s', async (url) => {
     window.history.replaceState({}, '', url);

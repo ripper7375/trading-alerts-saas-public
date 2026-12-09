@@ -33,6 +33,9 @@ it.each([
   ['/settings/account/delete/confirm', ''],
   // WP-B1b: LINE returns to the trial callback with `code` and `state` in the URL.
   ['/api/trial/no-card/line/callback', '?code=abc&state=def'],
+  // WP-B2: an order reference is a payment identifier.
+  ['/checkout/transfer/DT23456789AB', ''],
+  ['/th/checkout/transfer', ''],
   ['/th/api/trial/no-card/line/callback', ''],
   ['/login', '?token=abc'],
   ['/register', '?email=jane%40example.com'],

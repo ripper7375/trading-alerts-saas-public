@@ -30,6 +30,8 @@ const PIXEL_FREE_ROOTS = [
   '/settings/account',
   // WP-B1b: LINE returns here with `code` and `state` in the URL.
   '/api/trial',
+  // WP-B2: the transfer order page carries an order reference (a payment identifier) in its path.
+  '/checkout/transfer',
 ];
 
 /** Query parameters of this app that carry a secret, an account or a payment. */
