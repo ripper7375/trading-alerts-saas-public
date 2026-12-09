@@ -51,6 +51,7 @@ import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { invoicePlan } from '@/lib/stripe/invoice-plan';
 import { scheduleIdOf } from '@/lib/stripe/subscription-actions';
 import { tierForStripeStatus } from '@/lib/stripe/tier-rule';
+import { TRIAL_CONFIG } from '@/lib/tier-config';
 
 /**
  * Subscription/AffiliateProfile no longer carry a `user` relation (Session
@@ -205,6 +206,25 @@ export async function handleCheckoutCompleted(
         affiliateCodeId: reservedAffiliateCode?.id ?? null,
       },
     });
+
+    // WP-B1: a checkout that attached the 7-day trial records the grant. The
+    // upsert's empty `update` means a replayed webhook never moves the dates.
+    if (session.metadata?.['trial'] === '1') {
+      const startedAt = new Date();
+      await prisma.trialGrant.upsert({
+        where: { userId },
+        create: {
+          userId,
+          path: 'card',
+          startedAt,
+          endsAt: new Date(
+            startedAt.getTime() +
+              TRIAL_CONFIG.DURATION_DAYS * 24 * 60 * 60 * 1000
+          ),
+        },
+        update: {},
+      });
+    }
 
     // Send subscription confirmation email with correct tier features
     if (user.email) {

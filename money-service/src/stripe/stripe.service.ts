@@ -298,6 +298,9 @@ export class StripeService {
         tier: 'PRO',
         billingPeriod,
         ...(affiliateCode && { affiliateCode }),
+        // WP-B1: tells the webhook a trial was attached, so it can record the
+        // TrialGrant (`checkout.session.completed` carries no trial fields).
+        ...(eligibleForTrial && { trial: '1' }),
       },
       subscription_data: {
         metadata: {

@@ -316,6 +316,18 @@ describe('Stripe Client Functions', () => {
         );
       });
 
+      it('marks the session trial=1 when the trial is attached, so the webhook can record the grant (WP-B1)', async () => {
+        const params = await callWith(true);
+        expect(params['metadata']).toMatchObject({ trial: '1' });
+      });
+
+      it('leaves the marker off when no trial is attached', async () => {
+        for (const eligible of [false, undefined]) {
+          const params = await callWith(eligible);
+          expect(params['metadata']).not.toHaveProperty('trial');
+        }
+      });
+
       it('omits trial_period_days when eligibleForTrial is false', async () => {
         const params = await callWith(false);
         const subscriptionData = params['subscription_data'] as Record<

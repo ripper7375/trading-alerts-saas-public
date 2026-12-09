@@ -13,6 +13,7 @@ const mockSubscriptionFindFirst = jest.fn();
 const mockSubscriptionUpdate = jest.fn();
 const mockSubscriptionUpsert = jest.fn();
 const mockInvoiceUpsert = jest.fn();
+const mockTrialGrantUpsert = jest.fn();
 const mockAffiliateCodeFindUnique = jest.fn();
 const mockAffiliateCodeUpdate = jest.fn();
 const mockAffiliateCodeUpdateMany = jest.fn();
@@ -30,6 +31,9 @@ jest.mock('@/lib/db/prisma', () => ({
     user: {
       update: (...args: unknown[]) => mockUserUpdate(...args),
       findUnique: (...args: unknown[]) => mockUserFindUnique(...args),
+    },
+    trialGrant: {
+      upsert: (...args: unknown[]) => mockTrialGrantUpsert(...args),
     },
     subscription: {
       findFirst: (...args: unknown[]) => mockSubscriptionFindFirst(...args),
@@ -254,6 +258,51 @@ describe('Stripe Webhook Handlers', () => {
         stripeScheduleId: null,
       });
       expect(create).not.toHaveProperty('pendingPlanType');
+    });
+
+    it('records a card TrialGrant when the session carries the trial marker (WP-B1)', async () => {
+      mockUserUpdate.mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'Test User',
+      });
+      mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+      mockSendSubscriptionConfirmationEmail.mockResolvedValue(undefined);
+
+      const before = Date.now();
+      await handleCheckoutCompleted({
+        ...mockSession,
+        metadata: { ...mockSession.metadata, trial: '1' },
+      } as unknown as Stripe.Checkout.Session);
+
+      expect(mockTrialGrantUpsert).toHaveBeenCalledTimes(1);
+      const arg = mockTrialGrantUpsert.mock.calls[0][0] as {
+        where: unknown;
+        create: { startedAt: Date; endsAt: Date };
+        update: unknown;
+      };
+      expect(arg.where).toEqual({ userId: 'user-123' });
+      expect(arg.create).toMatchObject({ userId: 'user-123', path: 'card' });
+      expect(arg.create.startedAt.getTime()).toBeGreaterThanOrEqual(before);
+      expect(arg.create.endsAt.getTime() - arg.create.startedAt.getTime()).toBe(
+        7 * 24 * 60 * 60 * 1000
+      );
+      // A replay must not move an existing grant.
+      expect(arg.update).toEqual({});
+    });
+
+    it('records no TrialGrant for a session without the marker', async () => {
+      mockUserUpdate.mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'Test User',
+      });
+      mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+      mockSendSubscriptionConfirmationEmail.mockResolvedValue(undefined);
+
+      await handleCheckoutCompleted(mockSession);
+
+      expect(mockTrialGrantUpsert).not.toHaveBeenCalled();
     });
 
     it('a card checkout clears every prepaid marker the row held (WP-P1)', async () => {

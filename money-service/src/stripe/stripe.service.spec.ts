@@ -93,6 +93,19 @@ describe('StripeService', () => {
         return mockSessionsCreate.mock.calls[0][0] as Record<string, unknown>;
       };
 
+      it('marks the session trial=1 when the trial is attached, so the webhook can record the grant (WP-B1)', async () => {
+        const params = await createSession(true);
+        expect(params['metadata']).toMatchObject({ trial: '1' });
+      });
+
+      it('leaves the marker off when no trial is attached', async () => {
+        for (const eligible of [false, undefined]) {
+          mockSessionsCreate.mockClear();
+          const params = await createSession(eligible);
+          expect(params['metadata']).not.toHaveProperty('trial');
+        }
+      });
+
       it('attaches trial_period_days: 7 when eligibleForTrial is true', async () => {
         const params = await createSession(true);
 

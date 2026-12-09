@@ -39,7 +39,7 @@ import {
   type PlanCadence,
 } from './plan-cadence';
 import { clearedPrepaidFields } from './prepaid';
-import { StripeService } from './stripe.service';
+import { StripeService, TRIAL_PERIOD_DAYS } from './stripe.service';
 import { scheduleIdOf } from './subscription-actions';
 import { tierForStripeStatus } from './tier-rule';
 
@@ -230,6 +230,25 @@ export class StripeWebhookService {
             affiliateCodeId: reservedAffiliateCodeId,
           },
         });
+
+        // WP-B1: a checkout that attached the 7-day trial records the grant.
+        // The upsert's empty `update` means a replayed webhook never moves the
+        // dates.
+        if (session.metadata?.['trial'] === '1') {
+          const startedAt = new Date();
+          await tx.trialGrant.upsert({
+            where: { userId },
+            create: {
+              userId,
+              path: 'card',
+              startedAt,
+              endsAt: new Date(
+                startedAt.getTime() + TRIAL_PERIOD_DAYS * 24 * 60 * 60 * 1000
+              ),
+            },
+            update: {},
+          });
+        }
 
         await this.outboxService.recordInTransaction(tx, {
           aggregateType: 'User',

@@ -106,6 +106,31 @@ describe('StripeWebhookService', () => {
       expect(create).not.toHaveProperty('cancelAtPeriodEnd');
     });
 
+    it('records a card TrialGrant when the session carries the trial marker (WP-B1)', async () => {
+      const before = Date.now();
+      await service.handleCheckoutCompleted({
+        ...baseSession,
+        metadata: { userId: 'user-1', trial: '1' },
+      } as unknown as Stripe.Checkout.Session);
+
+      expect(prismaMock.trialGrant.upsert).toHaveBeenCalledTimes(1);
+      const arg = prismaMock.trialGrant.upsert.mock.calls[0]![0]!;
+      expect(arg.where).toEqual({ userId: 'user-1' });
+      expect(arg.create).toMatchObject({ userId: 'user-1', path: 'card' });
+      const create = arg.create as { startedAt: Date; endsAt: Date };
+      expect(create.startedAt.getTime()).toBeGreaterThanOrEqual(before);
+      expect(create.endsAt.getTime() - create.startedAt.getTime()).toBe(
+        7 * 24 * 60 * 60 * 1000
+      );
+      // A replay must not move an existing grant.
+      expect(arg.update).toEqual({});
+    });
+
+    it('records no TrialGrant for a session without the marker', async () => {
+      await service.handleCheckoutCompleted(baseSession);
+      expect(prismaMock.trialGrant.upsert).not.toHaveBeenCalled();
+    });
+
     it('a card checkout clears every prepaid marker the row held (WP-P1)', async () => {
       await service.handleCheckoutCompleted(baseSession);
 
