@@ -187,6 +187,7 @@ describe('POST /api/subscription/resume', () => {
           stripeSubscriptionId: true,
           stripeCurrentPeriodEnd: true,
           dLocalPaymentId: true,
+          billingProvider: true,
           cancelAtPeriodEnd: true,
         },
       });

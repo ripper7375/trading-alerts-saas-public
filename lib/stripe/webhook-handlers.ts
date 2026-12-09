@@ -46,6 +46,7 @@ import {
   cadenceForPlanType,
   type PlanCadence,
 } from '@/lib/billing/plan-cadence';
+import { clearedPrepaidFields } from '@/lib/billing/prepaid';
 import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { invoicePlan } from '@/lib/stripe/invoice-plan';
 import { scheduleIdOf } from '@/lib/stripe/subscription-actions';
@@ -187,6 +188,10 @@ export async function handleCheckoutCompleted(
         pendingPlanType: null,
         pendingPlanEffectiveAt: null,
         stripeScheduleId: null,
+        // ...and is no longer a prepaid plan (WP-P1): a bank-transfer or dLocal
+        // marker left on the row would have the daily prepaid cron downgrade a
+        // paying card subscriber.
+        ...clearedPrepaidFields(),
       },
       create: {
         userId,

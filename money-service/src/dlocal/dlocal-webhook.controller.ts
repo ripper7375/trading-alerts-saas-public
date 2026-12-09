@@ -221,6 +221,7 @@ export class DlocalWebhookController {
         data: {
           status: 'COMPLETED',
           providerStatus: webhookData.status,
+          paidAt: new Date(),
           updatedAt: new Date(),
         },
       });

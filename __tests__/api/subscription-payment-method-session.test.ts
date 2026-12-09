@@ -120,6 +120,7 @@ describe('POST /api/subscription/payment-method-session', () => {
         stripeCustomerId: true,
         stripeSubscriptionId: true,
         dLocalPaymentId: true,
+        billingProvider: true,
       },
     });
     expect(mockUserFindUnique).toHaveBeenCalledWith({

@@ -101,6 +101,7 @@ export async function loadPlanChangeContext(
       stripeSubscriptionId: true,
       stripeCurrentPeriodEnd: true,
       dLocalPaymentId: true,
+      billingProvider: true,
       cancelAtPeriodEnd: true,
       pendingPlanType: true,
       pendingPlanEffectiveAt: true,

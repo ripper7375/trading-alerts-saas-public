@@ -219,7 +219,11 @@ describe('DlocalWebhookController', () => {
 
     expect(prismaMock.payment.updateMany).toHaveBeenCalledWith({
       where: { id: 'payment-1', status: { not: 'COMPLETED' } },
-      data: expect.objectContaining({ status: 'COMPLETED' }),
+      data: expect.objectContaining({
+        status: 'COMPLETED',
+        // WP-P1: the moment the money arrived
+        paidAt: expect.any(Date),
+      }),
     });
     expect(prismaMock.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },

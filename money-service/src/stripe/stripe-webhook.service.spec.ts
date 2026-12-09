@@ -106,6 +106,25 @@ describe('StripeWebhookService', () => {
       expect(create).not.toHaveProperty('cancelAtPeriodEnd');
     });
 
+    it('a card checkout clears every prepaid marker the row held (WP-P1)', async () => {
+      await service.handleCheckoutCompleted(baseSession);
+
+      // A customer who moves from a bank-transfer or dLocal plan to a card plan
+      // reuses the row. Left in place, the marker would make the daily prepaid
+      // cron downgrade a paying subscriber.
+      const { update, create } =
+        prismaMock.subscription.upsert.mock.calls[0]![0]!;
+      expect(update).toMatchObject({
+        billingProvider: null,
+        prepaidReference: null,
+        dLocalPaymentId: null,
+        dLocalPaymentMethod: null,
+        dLocalCountry: null,
+        dLocalCurrency: null,
+      });
+      expect(create).not.toHaveProperty('billingProvider');
+    });
+
     it('...and with no switch to monthly waiting on the old subscription (S3)', async () => {
       await service.handleCheckoutCompleted(baseSession);
 

@@ -353,6 +353,7 @@ describe('StripeSubscriptionController: billing period (S3)', () => {
           stripeSubscriptionId: true,
           stripeCurrentPeriodEnd: true,
           dLocalPaymentId: true,
+          billingProvider: true,
           cancelAtPeriodEnd: true,
           pendingPlanType: true,
           pendingPlanEffectiveAt: true,

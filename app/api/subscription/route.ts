@@ -35,6 +35,7 @@ import {
   showsSubscription,
   type SubscriptionAction,
   type SubscriptionDisplayState,
+  type SubscriptionProvider,
 } from '@/lib/stripe/subscription-actions';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -56,7 +57,7 @@ interface SubscriptionResponse {
   subscription: {
     id: string;
     status: string;
-    provider: 'STRIPE' | 'DLOCAL' | null; // NEW: Payment provider
+    provider: SubscriptionProvider; // Payment provider (prepaid ones: DLOCAL, BANK_TRANSFER, SKRILL)
     planType: string | null; // MONTHLY, YEARLY, THREE_DAY
     /** This subscriber's own price per billing period (USD), as charged */
     amountUsd: number | null;
@@ -195,6 +196,7 @@ export async function GET(
         stripeSubscriptionId: true,
         stripeCurrentPeriodEnd: true,
         dLocalPaymentId: true,
+        billingProvider: true,
         dLocalPaymentMethod: true,
         dLocalCountry: true,
         cancelAtPeriodEnd: true,

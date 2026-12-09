@@ -38,6 +38,7 @@ import {
   cadenceForPlanType,
   type PlanCadence,
 } from './plan-cadence';
+import { clearedPrepaidFields } from './prepaid';
 import { StripeService } from './stripe.service';
 import { scheduleIdOf } from './subscription-actions';
 import { tierForStripeStatus } from './tier-rule';
@@ -212,6 +213,10 @@ export class StripeWebhookService {
             pendingPlanType: null,
             pendingPlanEffectiveAt: null,
             stripeScheduleId: null,
+            // ...and is no longer a prepaid plan (WP-P1): a bank-transfer or
+            // dLocal marker left on the row would have the daily prepaid cron
+            // downgrade a paying card subscriber.
+            ...clearedPrepaidFields(),
           },
           create: {
             userId,

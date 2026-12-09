@@ -256,6 +256,32 @@ describe('Stripe Webhook Handlers', () => {
       expect(create).not.toHaveProperty('pendingPlanType');
     });
 
+    it('a card checkout clears every prepaid marker the row held (WP-P1)', async () => {
+      mockUserUpdate.mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'Test User',
+      });
+      mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+      mockSendSubscriptionConfirmationEmail.mockResolvedValue(undefined);
+
+      await handleCheckoutCompleted(mockSession);
+
+      // A customer who moves from a bank-transfer or dLocal plan to a card plan
+      // reuses the row (Subscription.userId is unique). Left in place, the
+      // marker would make the daily prepaid cron downgrade a paying subscriber.
+      const { update, create } = mockSubscriptionUpsert.mock.calls[0][0];
+      expect(update).toMatchObject({
+        billingProvider: null,
+        prepaidReference: null,
+        dLocalPaymentId: null,
+        dLocalPaymentMethod: null,
+        dLocalCountry: null,
+        dLocalCurrency: null,
+      });
+      expect(create).not.toHaveProperty('billingProvider');
+    });
+
     it('should upgrade user to PRO and create subscription', async () => {
       const mockUser = {
         id: 'user-123',

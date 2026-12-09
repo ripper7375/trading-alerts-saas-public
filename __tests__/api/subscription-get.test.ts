@@ -291,6 +291,7 @@ describe('GET /api/subscription -- scheduled cancellation (S2, W3/W4)', () => {
         stripeSubscriptionId: true,
         stripeCurrentPeriodEnd: true,
         dLocalPaymentId: true,
+        billingProvider: true,
         dLocalPaymentMethod: true,
         dLocalCountry: true,
         cancelAtPeriodEnd: true,

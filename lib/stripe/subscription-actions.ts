@@ -15,12 +15,35 @@
  * switch to monthly at renewal, and the undo), the DOWNGRADE_PENDING display
  * state, and the checks both stacks share for a change-plan request. S4 added
  * the dLocal side: `renew_now`, the EXPIRING display state (a dLocal plan
- * within three days of `expiresAt`) and `renewsAutomatically`.
+ * within three days of `expiresAt`) and `renewsAutomatically`. WP-P1 made the
+ * prepaid side provider-neutral: a bank-transfer or Skrill plan behaves like a
+ * dLocal one, except that dLocal is closed to new purchases under
+ * PRICING_V2_ENABLED and the others are not.
  *
  * @module lib/stripe/subscription-actions
  */
 
-export type SubscriptionProvider = 'STRIPE' | 'DLOCAL' | null;
+export type SubscriptionProvider =
+  | 'STRIPE'
+  | 'DLOCAL'
+  | 'BANK_TRANSFER'
+  | 'SKRILL'
+  | null;
+
+/**
+ * True for a provider whose plans are prepaid: they end at `expiresAt` and
+ * nothing renews them. Same set as `PREPAID_PROVIDERS` in lib/billing/prepaid.ts
+ * (repeated: this file has no imports).
+ */
+export function isPrepaidSubscriptionProvider(
+  provider: SubscriptionProvider
+): boolean {
+  return (
+    provider === 'DLOCAL' ||
+    provider === 'BANK_TRANSFER' ||
+    provider === 'SKRILL'
+  );
+}
 
 /** The longest cancellation reason the cancel route stores (characters). */
 export const CANCELLATION_REASON_MAX = 500;
@@ -175,13 +198,24 @@ export function renewsAutomatically(
   return facts.provider === 'STRIPE' && facts.cancelAtPeriodEnd !== true;
 }
 
-/** Same precedence the billing page has always used: dLocal, then Stripe. */
+/**
+ * Same precedence the billing page has always used: dLocal, then Stripe. A
+ * bank-transfer or Skrill `billingProvider` (WP-P1) counts only on a row that
+ * holds no Stripe subscription: a live card plan wins.
+ */
 export function providerOf(row: {
   dLocalPaymentId?: string | null;
   stripeSubscriptionId?: string | null;
+  billingProvider?: string | null;
 }): SubscriptionProvider {
   if (row.dLocalPaymentId) return 'DLOCAL';
   if (row.stripeSubscriptionId) return 'STRIPE';
+  if (
+    row.billingProvider === 'BANK_TRANSFER' ||
+    row.billingProvider === 'SKRILL'
+  ) {
+    return row.billingProvider;
+  }
   return null;
 }
 
@@ -236,10 +270,10 @@ export function displayStateOf(
   if (!showsSubscription(facts.tier, facts.status)) return 'FREE';
   if (facts.status === 'PAST_DUE') return 'PAST_DUE';
   if (facts.status === 'UNPAID') return 'UNPAID';
-  // A dLocal plan close to its end (W6). It cannot be cancelled or switched, so
+  // A prepaid plan close to its end (W6). It cannot be cancelled or switched, so
   // nothing below applies to it.
   if (
-    facts.provider === 'DLOCAL' &&
+    isPrepaidSubscriptionProvider(facts.provider ?? null) &&
     facts.status === 'ACTIVE' &&
     isWithinExpiringWindow(facts.expiresAt, facts.now)
   ) {
@@ -287,10 +321,10 @@ export function allowedActionsOf(
   // plan is prepaid and ends at `expiresAt` (D8), and a row with no provider
   // has nothing to cancel. A live dLocal plan can be renewed at any time, not
   // only inside the EXPIRING window; the days left are added (W6, D6).
-  if (facts.provider === 'DLOCAL') {
+  if (isPrepaidSubscriptionProvider(facts.provider)) {
     // dLocal is closed to new purchases while PRICING_V2_ENABLED is on, and a
-    // renewal is a purchase.
-    if (pricingV2Of(facts)) return [];
+    // renewal is a purchase. Bank transfer and Skrill are not closed by it.
+    if (facts.provider === 'DLOCAL' && pricingV2Of(facts)) return [];
     return facts.status === 'ACTIVE' ? ['renew_now'] : [];
   }
   if (facts.provider !== 'STRIPE') return [];
