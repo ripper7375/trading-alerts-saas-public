@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Jetzt upgraden - {price} / 4 Monate",
   "billing.upgrade_prompt_four": "Erhalten Sie 100 Preisalarme, Linienalarme der Zeichen-Engine und Multi-Timeframe-Visualisierung für nur {price} alle 4 Monate.",
   "terminalAds.freeModal.pro_price_four": "danach {price} / 4 Monate",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO-Abonnements werden im Voraus wiederkehrend abgerechnet, alle vier Monate oder jährlich, je nach gewähltem Tarif. Sie können jederzeit vor dem Verlängerungsdatum über /settings/billing kündigen. Alle Zahlungen werden sicher über unseren Zahlungspartner Stripe verarbeitet."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO-Abonnements werden im Voraus wiederkehrend abgerechnet, alle vier Monate oder jährlich, je nach gewähltem Tarif. Sie können jederzeit vor dem Verlängerungsdatum über /settings/billing kündigen. Alle Zahlungen werden sicher über unseren Zahlungspartner Stripe verarbeitet.",
+  "checkout.no_card_trial_cta": "Keine Karte? Starte mit LINE eine kostenlose Testphase",
+  "checkout.no_card_trial_note": "7 Tage PRO, ohne Zahlungsdaten. Nur in Thailand verfügbar.",
+  "billing.no_card_trial_active": "Deine kostenlose Testphase endet am {date}. Wähle einen Tarif, um PRO zu behalten.",
+  "billing.trial_started": "Deine kostenlose Testphase hat begonnen. Nutze PRO 7 Tage lang.",
+  "billing.trial_refused": "Für dieses Konto konnten wir keine kostenlose Testphase starten.",
+  "billing.trial_cancelled": "Die Anmeldung mit LINE wurde abgebrochen. Es wurde keine Testphase gestartet.",
+  "billing.trial_error": "Etwas ist schiefgelaufen, es wurde keine Testphase gestartet. Bitte versuche es erneut."
 }

@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "今すぐアップグレード - {price} / 4か月",
   "billing.upgrade_prompt_four": "価格アラート100件、描画エンジンのラインアラート、マルチタイムフレーム表示が、4か月ごとにわずか{price}で利用できます。",
   "terminalAds.freeModal.pro_price_four": "その後 {price} / 4か月",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO サブスクリプションは、選択したプランに応じて4か月ごとまたは1年ごとに、前払いで定期的に請求されます。更新日の前であれば、/settings/billing からいつでもキャンセルできます。すべての支払いは、決済パートナーの Stripe により安全に処理されます。"
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO サブスクリプションは、選択したプランに応じて4か月ごとまたは1年ごとに、前払いで定期的に請求されます。更新日の前であれば、/settings/billing からいつでもキャンセルできます。すべての支払いは、決済パートナーの Stripe により安全に処理されます。",
+  "checkout.no_card_trial_cta": "カードをお持ちでない方は、LINEで無料トライアルを開始",
+  "checkout.no_card_trial_note": "PROを7日間、お支払い情報なしでご利用いただけます。タイ国内のみ。",
+  "billing.no_card_trial_active": "無料トライアルは{date}に終了します。PROを続けるにはプランをお選びください。",
+  "billing.trial_started": "無料トライアルが始まりました。7日間PROをお楽しみください。",
+  "billing.trial_refused": "このアカウントでは無料トライアルを開始できませんでした。",
+  "billing.trial_cancelled": "LINEでのログインがキャンセルされました。トライアルは開始されていません。",
+  "billing.trial_error": "問題が発生し、トライアルは開始されませんでした。もう一度お試しください。"
 }

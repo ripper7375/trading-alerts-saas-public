@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "अभी अपग्रेड करें - {price} / 4 महीने",
   "billing.upgrade_prompt_four": "हर 4 महीने में सिर्फ़ {price} में 100 मूल्य अलर्ट, ड्रॉइंग इंजन लाइन अलर्ट और मल्टी-टाइमफ़्रेम विज़ुअलाइज़ेशन पाएँ।",
   "terminalAds.freeModal.pro_price_four": "उसके बाद {price} / 4 महीने",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO सब्सक्रिप्शन आपके चुने हुए प्लान के अनुसार हर चार महीने या हर साल अग्रिम रूप से बार-बार बिल किए जाते हैं। आप नवीनीकरण की तारीख से पहले कभी भी /settings/billing से रद्द कर सकते हैं। सभी भुगतान हमारे भुगतान भागीदार Stripe द्वारा सुरक्षित रूप से संसाधित किए जाते हैं।"
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO सब्सक्रिप्शन आपके चुने हुए प्लान के अनुसार हर चार महीने या हर साल अग्रिम रूप से बार-बार बिल किए जाते हैं। आप नवीनीकरण की तारीख से पहले कभी भी /settings/billing से रद्द कर सकते हैं। सभी भुगतान हमारे भुगतान भागीदार Stripe द्वारा सुरक्षित रूप से संसाधित किए जाते हैं।",
+  "checkout.no_card_trial_cta": "कार्ड नहीं है? LINE से मुफ़्त ट्रायल शुरू करें",
+  "checkout.no_card_trial_note": "भुगतान विवरण के बिना 7 दिन PRO। केवल थाईलैंड में उपलब्ध।",
+  "billing.no_card_trial_active": "आपका मुफ़्त ट्रायल {date} को समाप्त होगा। PRO जारी रखने के लिए कोई प्लान चुनें।",
+  "billing.trial_started": "आपका मुफ़्त ट्रायल शुरू हो गया है। 7 दिन PRO का आनंद लें।",
+  "billing.trial_refused": "हम इस खाते के लिए मुफ़्त ट्रायल शुरू नहीं कर सके।",
+  "billing.trial_cancelled": "LINE साइन-इन रद्द कर दिया गया। कोई ट्रायल शुरू नहीं हुआ।",
+  "billing.trial_error": "कुछ गलत हो गया और कोई ट्रायल शुरू नहीं हुआ। कृपया फिर से कोशिश करें।"
 }

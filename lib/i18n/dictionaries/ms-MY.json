@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Naik Taraf Sekarang - {price} / 4 bulan",
   "billing.upgrade_prompt_four": "Dapatkan 100 makluman harga, makluman garis enjin lukisan dan visualisasi pelbagai jangka masa dengan hanya {price} setiap 4 bulan.",
   "terminalAds.freeModal.pro_price_four": "kemudian {price} / 4 bulan",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Langganan PRO ditagih terlebih dahulu secara berulang, setiap empat bulan atau setiap tahun bergantung pada pelan yang anda pilih. Anda boleh membatalkan pada bila-bila masa melalui /settings/billing sebelum tarikh pembaharuan. Semua pembayaran diproses dengan selamat oleh rakan pembayaran kami, Stripe."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Langganan PRO ditagih terlebih dahulu secara berulang, setiap empat bulan atau setiap tahun bergantung pada pelan yang anda pilih. Anda boleh membatalkan pada bila-bila masa melalui /settings/billing sebelum tarikh pembaharuan. Semua pembayaran diproses dengan selamat oleh rakan pembayaran kami, Stripe.",
+  "checkout.no_card_trial_cta": "Tiada kad? Mulakan percubaan percuma dengan LINE",
+  "checkout.no_card_trial_note": "PRO selama 7 hari tanpa butiran pembayaran. Hanya tersedia di Thailand.",
+  "billing.no_card_trial_active": "Percubaan percuma anda tamat pada {date}. Pilih pelan untuk terus menggunakan PRO.",
+  "billing.trial_started": "Percubaan percuma anda telah bermula. Nikmati PRO selama 7 hari.",
+  "billing.trial_refused": "Kami tidak dapat memulakan percubaan percuma untuk akaun ini.",
+  "billing.trial_cancelled": "Log masuk LINE dibatalkan. Tiada percubaan dimulakan.",
+  "billing.trial_error": "Berlaku ralat dan tiada percubaan dimulakan. Sila cuba lagi."
 }

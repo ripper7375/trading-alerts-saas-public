@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Mejora ahora - {price} / 4 meses",
   "billing.upgrade_prompt_four": "Obtén 100 alertas de precio, alertas de línea del motor de dibujo y visualización multi-marco temporal por solo {price} cada 4 meses.",
   "terminalAds.freeModal.pro_price_four": "después {price} / 4 meses",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Las suscripciones PRO se facturan por adelantado de forma recurrente, cada cuatro meses o cada año según el plan que elijas. Puedes cancelar en cualquier momento desde /settings/billing antes de la fecha de renovación. Todos los pagos se procesan de forma segura a través de nuestro socio de pagos, Stripe."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Las suscripciones PRO se facturan por adelantado de forma recurrente, cada cuatro meses o cada año según el plan que elijas. Puedes cancelar en cualquier momento desde /settings/billing antes de la fecha de renovación. Todos los pagos se procesan de forma segura a través de nuestro socio de pagos, Stripe.",
+  "checkout.no_card_trial_cta": "¿Sin tarjeta? Empieza una prueba gratis con LINE",
+  "checkout.no_card_trial_note": "7 días de PRO, sin datos de pago. Solo disponible en Tailandia.",
+  "billing.no_card_trial_active": "Tu prueba gratuita termina el {date}. Elige un plan para mantener PRO.",
+  "billing.trial_started": "Tu prueba gratuita ha comenzado. Disfruta de PRO durante 7 días.",
+  "billing.trial_refused": "No hemos podido iniciar una prueba gratuita para esta cuenta.",
+  "billing.trial_cancelled": "Se canceló el inicio de sesión con LINE. No se inició ninguna prueba.",
+  "billing.trial_error": "Algo salió mal y no se inició ninguna prueba. Inténtalo de nuevo."
 }

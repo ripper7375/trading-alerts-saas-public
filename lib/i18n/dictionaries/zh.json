@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "立即升级 - 每4个月 {price}",
   "billing.upgrade_prompt_four": "每4个月仅需 {price}，即可获得 100 条价格警报、画线引擎趋势线警报及多时间框架可视化。",
   "terminalAds.freeModal.pro_price_four": "之后 {price} / 4个月",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 订阅按您选择的方案，每四个月或每年提前定期计费。您可以在续订日期之前通过 /settings/billing 随时取消。所有付款均由我们的支付合作伙伴 Stripe 安全处理。"
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 订阅按您选择的方案，每四个月或每年提前定期计费。您可以在续订日期之前通过 /settings/billing 随时取消。所有付款均由我们的支付合作伙伴 Stripe 安全处理。",
+  "checkout.no_card_trial_cta": "没有银行卡？通过 LINE 开始免费试用",
+  "checkout.no_card_trial_note": "无需支付信息，免费体验 PRO 7 天。仅限泰国地区。",
+  "billing.no_card_trial_active": "您的免费试用将于 {date} 结束。请选择套餐以继续使用 PRO。",
+  "billing.trial_started": "您的免费试用已开始，尽享 7 天 PRO。",
+  "billing.trial_refused": "我们无法为此账户开始免费试用。",
+  "billing.trial_cancelled": "已取消 LINE 登录，未开始试用。",
+  "billing.trial_error": "出现问题，未开始试用。请重试。"
 }

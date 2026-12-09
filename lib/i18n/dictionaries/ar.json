@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "رقِّ الآن - {price} / 4 أشهر",
   "billing.upgrade_prompt_four": "احصل على 100 تنبيه سعري، وتنبيهات خطوط محرك الرسم، وعرض متعدد الأطر الزمنية مقابل {price} فقط كل 4 أشهر.",
   "terminalAds.freeModal.pro_price_four": "ثم {price} / 4 أشهر",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "تُفوتَر اشتراكات PRO مسبقًا بشكل متكرر، كل أربعة أشهر أو كل سنة بحسب الخطة التي تختارها. يمكنك الإلغاء في أي وقت عبر /settings/billing قبل تاريخ التجديد. تتم معالجة جميع المدفوعات بأمان عبر شريك الدفع لدينا، Stripe."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "تُفوتَر اشتراكات PRO مسبقًا بشكل متكرر، كل أربعة أشهر أو كل سنة بحسب الخطة التي تختارها. يمكنك الإلغاء في أي وقت عبر /settings/billing قبل تاريخ التجديد. تتم معالجة جميع المدفوعات بأمان عبر شريك الدفع لدينا، Stripe.",
+  "checkout.no_card_trial_cta": "لا تملك بطاقة؟ ابدأ تجربة مجانية عبر LINE",
+  "checkout.no_card_trial_note": "٧ أيام من PRO دون إدخال بيانات الدفع. متاح في تايلاند فقط.",
+  "billing.no_card_trial_active": "تنتهي تجربتك المجانية في {date}. اختر خطة للاستمرار في PRO.",
+  "billing.trial_started": "بدأت تجربتك المجانية. استمتع بـ PRO لمدة ٧ أيام.",
+  "billing.trial_refused": "تعذّر بدء تجربة مجانية لهذا الحساب.",
+  "billing.trial_cancelled": "تم إلغاء تسجيل الدخول عبر LINE. لم تبدأ أي تجربة.",
+  "billing.trial_error": "حدث خطأ ولم تبدأ أي تجربة. يرجى المحاولة مرة أخرى."
 }

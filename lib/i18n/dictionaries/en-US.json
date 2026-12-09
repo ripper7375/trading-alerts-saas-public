@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Upgrade Now - {price} / 4 months",
   "billing.upgrade_prompt_four": "Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price} every 4 months.",
   "terminalAds.freeModal.pro_price_four": "then {price} / 4 months",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.",
+  "checkout.no_card_trial_cta": "No card? Start a free trial with LINE",
+  "checkout.no_card_trial_note": "7 days of PRO, no payment details. Available in Thailand only.",
+  "billing.no_card_trial_active": "Your free trial ends on {date}. Choose a plan to keep PRO.",
+  "billing.trial_started": "Your free trial has started. Enjoy PRO for 7 days.",
+  "billing.trial_refused": "We could not start a free trial for this account.",
+  "billing.trial_cancelled": "LINE sign-in was cancelled. No trial was started.",
+  "billing.trial_error": "Something went wrong and no trial was started. Please try again."
 }

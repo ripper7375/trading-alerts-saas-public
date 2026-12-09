@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "อัปเกรดทันที - {price} / 4 เดือน",
   "billing.upgrade_prompt_four": "รับการแจ้งเตือนราคา 100 รายการ การแจ้งเตือนเส้นเครื่องมือวาด และการแสดงผลหลายกรอบเวลา ในราคาเพียง {price} ทุก 4 เดือน",
   "terminalAds.freeModal.pro_price_four": "จากนั้น {price} / 4 เดือน",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "การสมัครสมาชิก PRO เรียกเก็บเงินล่วงหน้าเป็นรอบ ทุก 4 เดือนหรือทุกปีตามแพ็กเกจที่คุณเลือก คุณสามารถยกเลิกได้ทุกเมื่อผ่าน /settings/billing ก่อนวันต่ออายุ การชำระเงินทั้งหมดดำเนินการอย่างปลอดภัยโดย Stripe พันธมิตรด้านการชำระเงินของเรา"
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "การสมัครสมาชิก PRO เรียกเก็บเงินล่วงหน้าเป็นรอบ ทุก 4 เดือนหรือทุกปีตามแพ็กเกจที่คุณเลือก คุณสามารถยกเลิกได้ทุกเมื่อผ่าน /settings/billing ก่อนวันต่ออายุ การชำระเงินทั้งหมดดำเนินการอย่างปลอดภัยโดย Stripe พันธมิตรด้านการชำระเงินของเรา",
+  "checkout.no_card_trial_cta": "ไม่มีบัตร? เริ่มทดลองใช้ฟรีด้วย LINE",
+  "checkout.no_card_trial_note": "ใช้ PRO ฟรี 7 วัน ไม่ต้องกรอกข้อมูลการชำระเงิน ใช้ได้เฉพาะในประเทศไทย",
+  "billing.no_card_trial_active": "การทดลองใช้ฟรีของคุณจะสิ้นสุดในวันที่ {date} เลือกแพ็กเกจเพื่อใช้ PRO ต่อ",
+  "billing.trial_started": "เริ่มทดลองใช้ฟรีแล้ว สนุกกับ PRO ได้เลย 7 วัน",
+  "billing.trial_refused": "ไม่สามารถเริ่มทดลองใช้ฟรีสำหรับบัญชีนี้ได้",
+  "billing.trial_cancelled": "ยกเลิกการเข้าสู่ระบบด้วย LINE แล้ว ยังไม่ได้เริ่มทดลองใช้",
+  "billing.trial_error": "เกิดข้อผิดพลาดและยังไม่ได้เริ่มทดลองใช้ กรุณาลองอีกครั้ง"
 }

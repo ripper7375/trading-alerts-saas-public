@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Esegui subito l'upgrade - {price} / 4 mesi",
   "billing.upgrade_prompt_four": "Ottieni 100 avvisi di prezzo, avvisi su linee del motore di disegno e visualizzazione multi-timeframe a soli {price} ogni 4 mesi.",
   "terminalAds.freeModal.pro_price_four": "poi {price} / 4 mesi",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Gli abbonamenti PRO vengono fatturati in anticipo in modo ricorrente, ogni quattro mesi o ogni anno a seconda del piano scelto. Puoi annullare in qualsiasi momento da /settings/billing prima della data di rinnovo. Tutti i pagamenti sono elaborati in modo sicuro dal nostro partner di pagamento, Stripe."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Gli abbonamenti PRO vengono fatturati in anticipo in modo ricorrente, ogni quattro mesi o ogni anno a seconda del piano scelto. Puoi annullare in qualsiasi momento da /settings/billing prima della data di rinnovo. Tutti i pagamenti sono elaborati in modo sicuro dal nostro partner di pagamento, Stripe.",
+  "checkout.no_card_trial_cta": "Niente carta? Inizia una prova gratuita con LINE",
+  "checkout.no_card_trial_note": "7 giorni di PRO, senza dati di pagamento. Disponibile solo in Thailandia.",
+  "billing.no_card_trial_active": "La tua prova gratuita termina il {date}. Scegli un piano per mantenere PRO.",
+  "billing.trial_started": "La tua prova gratuita è iniziata. Goditi PRO per 7 giorni.",
+  "billing.trial_refused": "Non è stato possibile avviare una prova gratuita per questo account.",
+  "billing.trial_cancelled": "L'accesso con LINE è stato annullato. Nessuna prova è stata avviata.",
+  "billing.trial_error": "Qualcosa è andato storto e non è stata avviata alcuna prova. Riprova."
 }

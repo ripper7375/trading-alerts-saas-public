@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Nâng cấp ngay - {price} / 4 tháng",
   "billing.upgrade_prompt_four": "Nhận 100 cảnh báo giá, cảnh báo đường của công cụ vẽ và hiển thị đa khung thời gian chỉ với {price} mỗi 4 tháng.",
   "terminalAds.freeModal.pro_price_four": "sau đó {price} / 4 tháng",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Gói PRO được thanh toán trước theo định kỳ, mỗi bốn tháng hoặc mỗi năm tùy gói bạn chọn. Bạn có thể hủy bất cứ lúc nào tại /settings/billing trước ngày gia hạn. Mọi khoản thanh toán đều được đối tác thanh toán Stripe xử lý an toàn."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Gói PRO được thanh toán trước theo định kỳ, mỗi bốn tháng hoặc mỗi năm tùy gói bạn chọn. Bạn có thể hủy bất cứ lúc nào tại /settings/billing trước ngày gia hạn. Mọi khoản thanh toán đều được đối tác thanh toán Stripe xử lý an toàn.",
+  "checkout.no_card_trial_cta": "Không có thẻ? Bắt đầu dùng thử miễn phí bằng LINE",
+  "checkout.no_card_trial_note": "7 ngày PRO, không cần thông tin thanh toán. Chỉ có tại Thái Lan.",
+  "billing.no_card_trial_active": "Bản dùng thử miễn phí của bạn kết thúc vào {date}. Hãy chọn một gói để tiếp tục dùng PRO.",
+  "billing.trial_started": "Bản dùng thử miễn phí đã bắt đầu. Hãy tận hưởng PRO trong 7 ngày.",
+  "billing.trial_refused": "Chúng tôi không thể bắt đầu dùng thử miễn phí cho tài khoản này.",
+  "billing.trial_cancelled": "Đã hủy đăng nhập LINE. Chưa có bản dùng thử nào được bắt đầu.",
+  "billing.trial_error": "Đã xảy ra lỗi và chưa có bản dùng thử nào được bắt đầu. Vui lòng thử lại."
 }

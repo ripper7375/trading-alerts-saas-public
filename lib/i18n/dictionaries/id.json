@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Tingkatkan Sekarang - {price} / 4 bulan",
   "billing.upgrade_prompt_four": "Dapatkan 100 peringatan harga, peringatan garis mesin gambar, dan visualisasi multi-timeframe hanya {price} setiap 4 bulan.",
   "terminalAds.freeModal.pro_price_four": "lalu {price} / 4 bulan",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Langganan PRO ditagih di muka secara berulang, setiap empat bulan atau setiap tahun tergantung paket yang Anda pilih. Anda dapat membatalkan kapan saja melalui /settings/billing sebelum tanggal perpanjangan. Semua pembayaran diproses dengan aman oleh mitra pembayaran kami, Stripe."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Langganan PRO ditagih di muka secara berulang, setiap empat bulan atau setiap tahun tergantung paket yang Anda pilih. Anda dapat membatalkan kapan saja melalui /settings/billing sebelum tanggal perpanjangan. Semua pembayaran diproses dengan aman oleh mitra pembayaran kami, Stripe.",
+  "checkout.no_card_trial_cta": "Tidak punya kartu? Mulai uji coba gratis dengan LINE",
+  "checkout.no_card_trial_note": "PRO 7 hari tanpa data pembayaran. Hanya tersedia di Thailand.",
+  "billing.no_card_trial_active": "Uji coba gratis Anda berakhir pada {date}. Pilih paket untuk tetap memakai PRO.",
+  "billing.trial_started": "Uji coba gratis Anda telah dimulai. Nikmati PRO selama 7 hari.",
+  "billing.trial_refused": "Kami tidak dapat memulai uji coba gratis untuk akun ini.",
+  "billing.trial_cancelled": "Masuk dengan LINE dibatalkan. Tidak ada uji coba yang dimulai.",
+  "billing.trial_error": "Terjadi kesalahan dan tidak ada uji coba yang dimulai. Silakan coba lagi."
 }

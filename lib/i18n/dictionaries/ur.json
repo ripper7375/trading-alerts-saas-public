@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "ابھی اپ گریڈ کریں - {price} / 4 ماہ",
   "billing.upgrade_prompt_four": "ہر 4 ماہ میں صرف {price} میں 100 قیمت الرٹس، ڈرائنگ انجن لائن الرٹس اور ملٹی ٹائم فریم ویژولائزیشن حاصل کریں۔",
   "terminalAds.freeModal.pro_price_four": "اس کے بعد {price} / 4 ماہ",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO سبسکرپشنز آپ کے منتخب کردہ پلان کے مطابق ہر چار ماہ یا ہر سال پیشگی بار بار بل کی جاتی ہیں۔ آپ تجدید کی تاریخ سے پہلے کسی بھی وقت /settings/billing کے ذریعے منسوخ کر سکتے ہیں۔ تمام ادائیگیاں ہمارے ادائیگی پارٹنر Stripe کے ذریعے محفوظ طریقے سے پروسیس کی جاتی ہیں۔"
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO سبسکرپشنز آپ کے منتخب کردہ پلان کے مطابق ہر چار ماہ یا ہر سال پیشگی بار بار بل کی جاتی ہیں۔ آپ تجدید کی تاریخ سے پہلے کسی بھی وقت /settings/billing کے ذریعے منسوخ کر سکتے ہیں۔ تمام ادائیگیاں ہمارے ادائیگی پارٹنر Stripe کے ذریعے محفوظ طریقے سے پروسیس کی جاتی ہیں۔",
+  "checkout.no_card_trial_cta": "کارڈ نہیں ہے؟ LINE کے ذریعے مفت ٹرائل شروع کریں",
+  "checkout.no_card_trial_note": "7 دن کا PRO، ادائیگی کی تفصیلات کے بغیر۔ صرف تھائی لینڈ میں دستیاب۔",
+  "billing.no_card_trial_active": "آپ کا مفت ٹرائل {date} کو ختم ہو جائے گا۔ PRO جاری رکھنے کے لیے کوئی پلان منتخب کریں۔",
+  "billing.trial_started": "آپ کا مفت ٹرائل شروع ہو گیا ہے۔ 7 دن PRO سے لطف اٹھائیں۔",
+  "billing.trial_refused": "ہم اس اکاؤنٹ کے لیے مفت ٹرائل شروع نہیں کر سکے۔",
+  "billing.trial_cancelled": "LINE سائن اِن منسوخ کر دیا گیا۔ کوئی ٹرائل شروع نہیں ہوا۔",
+  "billing.trial_error": "کچھ غلط ہو گیا اور کوئی ٹرائل شروع نہیں ہوا۔ براہِ کرم دوبارہ کوشش کریں۔"
 }

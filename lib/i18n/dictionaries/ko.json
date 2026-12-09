@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "지금 업그레이드 - 4개월 {price}",
   "billing.upgrade_prompt_four": "4개월마다 {price}의 가격으로 100개의 가격 알림, 드로잉 엔진 라인 알림 및 다중 시간대 시각화 혜택을 누리세요.",
   "terminalAds.freeModal.pro_price_four": "이후 {price} / 4개월",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 구독은 선택한 플랜에 따라 4개월마다 또는 매년 선불로 정기 청구됩니다. 갱신일 이전에 /settings/billing에서 언제든지 취소할 수 있습니다. 모든 결제는 결제 파트너인 Stripe를 통해 안전하게 처리됩니다."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 구독은 선택한 플랜에 따라 4개월마다 또는 매년 선불로 정기 청구됩니다. 갱신일 이전에 /settings/billing에서 언제든지 취소할 수 있습니다. 모든 결제는 결제 파트너인 Stripe를 통해 안전하게 처리됩니다.",
+  "checkout.no_card_trial_cta": "카드가 없으신가요? LINE으로 무료 체험 시작",
+  "checkout.no_card_trial_note": "결제 정보 없이 PRO를 7일간 이용하세요. 태국에서만 제공됩니다.",
+  "billing.no_card_trial_active": "무료 체험은 {date}에 종료됩니다. PRO를 계속 사용하려면 요금제를 선택하세요.",
+  "billing.trial_started": "무료 체험이 시작되었습니다. 7일간 PRO를 즐기세요.",
+  "billing.trial_refused": "이 계정으로는 무료 체험을 시작할 수 없습니다.",
+  "billing.trial_cancelled": "LINE 로그인이 취소되었습니다. 체험이 시작되지 않았습니다.",
+  "billing.trial_error": "문제가 발생하여 체험이 시작되지 않았습니다. 다시 시도해 주세요."
 }

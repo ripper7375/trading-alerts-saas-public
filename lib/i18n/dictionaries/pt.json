@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Atualizar agora - {price} / 4 meses",
   "billing.upgrade_prompt_four": "Obtenha 100 alertas de preço, alertas de linha do motor de desenho e visualização de vários períodos por apenas {price} a cada 4 meses.",
   "terminalAds.freeModal.pro_price_four": "depois {price} / 4 meses",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "As subscrições PRO são faturadas antecipadamente de forma recorrente, a cada quatro meses ou todos os anos, consoante o plano que escolher. Pode cancelar a qualquer momento em /settings/billing antes da data de renovação. Todos os pagamentos são processados em segurança pelo nosso parceiro de pagamentos, a Stripe."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "As subscrições PRO são faturadas antecipadamente de forma recorrente, a cada quatro meses ou todos os anos, consoante o plano que escolher. Pode cancelar a qualquer momento em /settings/billing antes da data de renovação. Todos os pagamentos são processados em segurança pelo nosso parceiro de pagamentos, a Stripe.",
+  "checkout.no_card_trial_cta": "Sem cartão? Comece um teste gratuito com o LINE",
+  "checkout.no_card_trial_note": "7 dias de PRO, sem dados de pagamento. Disponível apenas na Tailândia.",
+  "billing.no_card_trial_active": "O seu teste gratuito termina a {date}. Escolha um plano para manter o PRO.",
+  "billing.trial_started": "O seu teste gratuito começou. Aproveite o PRO durante 7 dias.",
+  "billing.trial_refused": "Não foi possível iniciar um teste gratuito para esta conta.",
+  "billing.trial_cancelled": "O início de sessão com o LINE foi cancelado. Nenhum teste foi iniciado.",
+  "billing.trial_error": "Ocorreu um erro e nenhum teste foi iniciado. Tente novamente."
 }

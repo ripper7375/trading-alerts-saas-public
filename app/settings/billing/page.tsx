@@ -29,6 +29,10 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useUserViewAs } from '@/components/admin/user-view-as/user-view-as-context';
 import { InvoiceList, type Invoice } from '@/components/billing/invoice-list';
+import {
+  NoCardTrialBanner,
+  TrialOutcomeNotice,
+} from '@/components/trial/no-card-trial';
 import { withViewAsQuery } from '@/lib/admin/user-view-as-paths';
 import { formatChargedAmount } from '@/lib/billing/invoice-amounts';
 import { renewCheckoutHref } from '@/lib/billing/renew';
@@ -129,6 +133,8 @@ interface SubscriptionData {
     convertedAt: string | null;
     cancelledAt: string | null;
     hasUsedFreeTrial: boolean;
+    /** When a trial ends; a no-card trial has no Subscription row to say (WP-B1b). */
+    endsAt?: string | null;
   };
 }
 
@@ -481,6 +487,13 @@ export default function BillingSettingsPage(): React.ReactElement {
       <h2 className="mb-6 text-2xl font-bold text-foreground">
         {t('billing.title', 'Billing & Subscription')}
       </h2>
+
+      {/* The LINE callback's outcome (WP-B1b): ?trial=started|refused|cancelled|error */}
+      <TrialOutcomeNotice />
+      {userTier === 'PRO' &&
+        !subscription &&
+        trial?.status === 'ACTIVE' &&
+        trial.endsAt && <NoCardTrialBanner endsAt={trial.endsAt} />}
 
       {userRole === 'AFFILIATE' && (
         <div className="mb-6 rounded-lg border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-900 dark:bg-indigo-900/20">

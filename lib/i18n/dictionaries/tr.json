@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Şimdi Yükselt - {price} / 4 ay",
   "billing.upgrade_prompt_four": "100 fiyat alarmı, çizim motoru çizgi alarmları ve çoklu zaman dilimi görselleştirmeyi 4 ayda bir yalnızca {price} karşılığında edinin.",
   "terminalAds.freeModal.pro_price_four": "sonrasında {price} / 4 ay",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO abonelikleri, seçtiğiniz plana göre dört ayda bir veya yılda bir olmak üzere düzenli olarak peşin faturalandırılır. Yenileme tarihinden önce /settings/billing üzerinden istediğiniz zaman iptal edebilirsiniz. Tüm ödemeler ödeme ortağımız Stripe tarafından güvenli şekilde işlenir."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO abonelikleri, seçtiğiniz plana göre dört ayda bir veya yılda bir olmak üzere düzenli olarak peşin faturalandırılır. Yenileme tarihinden önce /settings/billing üzerinden istediğiniz zaman iptal edebilirsiniz. Tüm ödemeler ödeme ortağımız Stripe tarafından güvenli şekilde işlenir.",
+  "checkout.no_card_trial_cta": "Kartınız yok mu? LINE ile ücretsiz denemeyi başlatın",
+  "checkout.no_card_trial_note": "Ödeme bilgisi olmadan 7 gün PRO. Yalnızca Tayland'da geçerlidir.",
+  "billing.no_card_trial_active": "Ücretsiz denemeniz {date} tarihinde sona erer. PRO'yu sürdürmek için bir plan seçin.",
+  "billing.trial_started": "Ücretsiz denemeniz başladı. 7 gün boyunca PRO'nun keyfini çıkarın.",
+  "billing.trial_refused": "Bu hesap için ücretsiz deneme başlatılamadı.",
+  "billing.trial_cancelled": "LINE ile giriş iptal edildi. Herhangi bir deneme başlatılmadı.",
+  "billing.trial_error": "Bir sorun oluştu ve deneme başlatılmadı. Lütfen tekrar deneyin."
 }

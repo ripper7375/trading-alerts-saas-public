@@ -5531,5 +5531,12 @@
   "dashboard.upgrade_now_four": "Passer à PRO maintenant - {price} / 4 mois",
   "billing.upgrade_prompt_four": "Obtenez 100 alertes de prix, des alertes de ligne de tracé et la visualisation multi-unités de temps pour seulement {price} tous les 4 mois.",
   "terminalAds.freeModal.pro_price_four": "puis {price} / 4 mois",
-  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Les abonnements PRO sont facturés d'avance de manière récurrente, tous les quatre mois ou chaque année selon le forfait choisi. Vous pouvez résilier à tout moment depuis /settings/billing avant la date de renouvellement. Tous les paiements sont traités en toute sécurité par notre partenaire de paiement, Stripe."
+  "PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Les abonnements PRO sont facturés d'avance de manière récurrente, tous les quatre mois ou chaque année selon le forfait choisi. Vous pouvez résilier à tout moment depuis /settings/billing avant la date de renouvellement. Tous les paiements sont traités en toute sécurité par notre partenaire de paiement, Stripe.",
+  "checkout.no_card_trial_cta": "Pas de carte ? Démarrez un essai gratuit avec LINE",
+  "checkout.no_card_trial_note": "7 jours de PRO, sans coordonnées de paiement. Disponible uniquement en Thaïlande.",
+  "billing.no_card_trial_active": "Votre essai gratuit se termine le {date}. Choisissez un forfait pour conserver PRO.",
+  "billing.trial_started": "Votre essai gratuit a commencé. Profitez de PRO pendant 7 jours.",
+  "billing.trial_refused": "Nous n'avons pas pu démarrer d'essai gratuit pour ce compte.",
+  "billing.trial_cancelled": "La connexion avec LINE a été annulée. Aucun essai n'a été démarré.",
+  "billing.trial_error": "Une erreur s'est produite et aucun essai n'a été démarré. Veuillez réessayer."
 }

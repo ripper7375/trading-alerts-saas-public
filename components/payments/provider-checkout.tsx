@@ -30,6 +30,7 @@ import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { rememberRenewalPayment } from '@/lib/billing/renew';
 import { useCheckoutRenewal } from './checkout-access';
 import { useCheckoutHref } from './checkout-navigation';
+import { NoCardTrialOffer } from '@/components/trial/no-card-trial';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -540,6 +541,9 @@ export function ProviderCheckout({
                   <CreditCard className="mr-2 h-5 w-5" />
                   {t('checkout.continue_to_payment', 'Continue to Payment')}
                 </Button>
+
+                {/* WP-B1b: shown only when the server says the Thai no-card trial is open to this visitor */}
+                {!renewing && <NoCardTrialOffer />}
               </div>
             </CardContent>
           </Card>

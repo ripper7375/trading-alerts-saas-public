@@ -93,7 +93,11 @@ function expectNoMonthlyClaim(container: HTMLElement): void {
 }
 
 function postedPeriod(): string {
-  const body = JSON.parse(mockFetch.mock.calls[0]![1].body as string);
+  // Not calls[0]: the no-card trial question (WP-B1b) is asked first.
+  const call = mockFetch.mock.calls.find(
+    ([url]) => String(url) === '/api/checkout'
+  )!;
+  const body = JSON.parse(call[1].body as string);
   return body.billingPeriod as string;
 }
 
