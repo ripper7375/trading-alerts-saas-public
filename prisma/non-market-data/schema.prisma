@@ -1893,3 +1893,38 @@ model AiUsageReservation {
   @@index([user_id, created_at])
   @@map("ai_usage_reservations")
 }
+
+/// WP-B1: one row per user who ever started a free trial, by either path. The
+/// single-use rule no longer depends on a Subscription row (a no-card trial has
+/// none). `excluded` ('staff' | 'tester' | 'duplicate') keeps internal accounts
+/// out of the ad-test counts. No relation to User by this schema's convention.
+/// Hand-mirrored in money-service/prisma/schema.prisma (a test compares them).
+model TrialGrant {
+  id        String    @id @default(cuid())
+  userId    String    @unique
+  path      String // 'card' | 'no_card'
+  startedAt DateTime
+  endsAt    DateTime
+  excluded  String? // 'staff' | 'tester' | 'duplicate'
+  country   String? // the trusted country at the time (admin view only)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([path, endsAt])
+  @@index([startedAt])
+}
+
+/// WP-B1: a verified external identity (LINE) behind a no-card trial. Only a
+/// keyed HMAC of the provider's subject is stored, never the subject itself. It
+/// is unique, so one LINE account cannot start a second trial on another
+/// account, and it deliberately has no relation to User: deleting an account
+/// must not delete the row that remembers the trial was used.
+model VerifiedIdentity {
+  id          String   @id @default(cuid())
+  provider    String // 'LINE'
+  subjectHash String   @unique
+  userId      String? // may be empty; never a foreign key
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}

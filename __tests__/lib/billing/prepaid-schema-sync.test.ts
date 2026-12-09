@@ -144,13 +144,12 @@ describe('the migration', () => {
     );
   });
 
-  it('sorts after the latest earlier migration', () => {
-    const names = readdirSync(resolve(ROOT, 'prisma/migrations')).filter(
-      (name) =>
-        name !== 'migration_lock.toml' && name !== MIGRATION.split('/').pop()
-    );
-    const latest = [...names].sort().pop()!;
-    expect(MIGRATION.split('/').pop()! > latest).toBe(true);
+  it('sorts after the migration that came before it, so Prisma applies it after that one', () => {
+    const names = readdirSync(resolve(ROOT, 'prisma/migrations'));
+    expect(names).toContain(MIGRATION.split('/').pop());
+    const previous = '20261114000000_add_trendline_context_tables';
+    expect(names).toContain(previous);
+    expect(MIGRATION.split('/').pop()! > previous).toBe(true);
   });
 
   it('states the rollout order, a rollback and the pre-check in its header', () => {
