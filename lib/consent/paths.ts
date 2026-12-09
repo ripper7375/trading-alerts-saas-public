@@ -28,6 +28,8 @@ const PIXEL_FREE_ROOTS = [
   '/forgot-password',
   '/verify-2fa',
   '/settings/account',
+  // WP-B1b: LINE returns here with `code` and `state` in the URL.
+  '/api/trial',
 ];
 
 /** Query parameters of this app that carry a secret, an account or a payment. */

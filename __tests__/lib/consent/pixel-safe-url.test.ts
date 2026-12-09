@@ -12,6 +12,8 @@ it.each([
   ['/register', '?ref=PARTNER10'],
   ['/login', '?from=terminal-ads&callbackUrl=%2Fterminal'],
   ['/settings/billing', ''],
+  // The callback redirects here with an outcome word only: nothing sensitive.
+  ['/settings/billing', '?trial=started'],
   ['/settings/accounts-help', ''],
   ['/checkout', '?plan=pro&billing=monthly'],
 ])('allows %s %s', (pathname, search) => {
@@ -29,6 +31,9 @@ it.each([
   ['/verify-2fa', ''],
   ['/settings/account', ''],
   ['/settings/account/delete/confirm', ''],
+  // WP-B1b: LINE returns to the trial callback with `code` and `state` in the URL.
+  ['/api/trial/no-card/line/callback', '?code=abc&state=def'],
+  ['/th/api/trial/no-card/line/callback', ''],
   ['/login', '?token=abc'],
   ['/register', '?email=jane%40example.com'],
   ['/checkout/return', '?payment_id=D-123'],
