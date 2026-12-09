@@ -12,6 +12,11 @@
 
 import useSWR from 'swr';
 
+import {
+  buildPublicPlans,
+  type PublicPeriod,
+} from '@/lib/billing/public-plans';
+
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -45,7 +50,7 @@ export interface AffiliateConfig {
    * The billing periods offered to new customers, from the server flag
    * (WP-A2). Optional for the same reason; absent means monthly and yearly.
    */
-  publicPlans?: Array<'monthly' | 'four_month' | 'yearly'>;
+  publicPlans?: PublicPeriod[];
   /** Minimum approved balance (USD) before a payout (DECISION-LOG F83) */
   minimumPayoutUsd: number;
   /** ISO timestamp of when config was last updated */
@@ -81,7 +86,16 @@ export interface UseAffiliateConfigReturn {
   threeDayPrice: number;
   /** Annual PRO price, billed once a year (default: 290.00) */
   annualPrice: number;
-  /** Percent saved by paying yearly instead of 12 monthly payments (0 or more) */
+  /** Four-month PRO price, billed every four months (default: 80.00) */
+  fourMonthPrice: number;
+  /** The billing periods on sale, from the server flag (today's monthly and yearly until it says otherwise) */
+  publicPlans: PublicPeriod[];
+  /** True when four-month and yearly are the plans on sale */
+  pricingV2: boolean;
+  /**
+   * Percent saved by paying yearly (0 or more): against 12 monthly payments, or
+   * against three four-month periods when four-month is the plan on sale.
+   */
   annualSavingsPercent: number;
   /** Minimum payout in USD (default: 50) — admin-editable at /admin/disbursement/settings */
   minimumPayoutUsd: number;
@@ -117,6 +131,7 @@ const DEFAULTS = {
   regularPrice: 29.0,
   threeDayPrice: 1.99,
   annualPrice: 290.0,
+  fourMonthPrice: 80.0,
   minimumPayoutUsd: 50,
 } as const;
 
@@ -205,10 +220,19 @@ export function useAffiliateConfig(): UseAffiliateConfigReturn {
   const regularPrice = data?.regularPrice ?? DEFAULTS.regularPrice;
   const threeDayPrice = data?.threeDayPrice ?? DEFAULTS.threeDayPrice;
   const annualPrice = data?.annualPrice ?? DEFAULTS.annualPrice;
-  const annualSavingsPercent =
-    regularPrice > 0
-      ? Math.max(0, Math.round((1 - annualPrice / (regularPrice * 12)) * 100))
-      : 0;
+  const fourMonthPrice = data?.fourMonthPrice ?? DEFAULTS.fourMonthPrice;
+  // The plans on sale follow the server flag; absent (loading, an older
+  // server) they are today's monthly and yearly, so nothing four-month is
+  // promised before the server says so.
+  const plans = buildPublicPlans({
+    publicPlans: data?.publicPlans,
+    regularPrice,
+    fourMonthPrice,
+    annualPrice,
+  });
+  // Flag off: against twelve months at the monthly price; on: against three
+  // four-month periods.
+  const annualSavingsPercent = plans.yearlySavingsPercent;
   const minimumPayoutUsd = data?.minimumPayoutUsd ?? DEFAULTS.minimumPayoutUsd;
   // Only a live answer counts: the loading defaults and the code-default
   // fallback are 20/20 and must not make the program appear.
@@ -253,6 +277,9 @@ export function useAffiliateConfig(): UseAffiliateConfigReturn {
     regularPrice,
     threeDayPrice,
     annualPrice,
+    fourMonthPrice,
+    publicPlans: plans.periods,
+    pricingV2: plans.pricingV2,
     annualSavingsPercent,
     minimumPayoutUsd,
     calculateDiscountedPrice,

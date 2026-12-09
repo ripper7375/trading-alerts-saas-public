@@ -124,3 +124,66 @@ describe('useAffiliateConfig: programVisible (the program is advertised only whi
     expect(result.current.programVisible).toBe(false);
   });
 });
+
+describe('useAffiliateConfig: the plans on sale (WP-A3)', () => {
+  const serve = (body: Record<string, unknown>): void => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        source: 'live',
+        codesPerMonth: 15,
+        discountPercent: 0,
+        commissionPercent: 0,
+        regularPrice: 29,
+        annualPrice: 200,
+        ...body,
+      }),
+    }) as unknown as typeof fetch;
+  };
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("while loading: today's plans, so nothing four-month is promised before the server answers", () => {
+    global.fetch = jest.fn(
+      () => new Promise(() => undefined)
+    ) as unknown as typeof fetch;
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    expect(result.current.publicPlans).toEqual(['monthly', 'yearly']);
+    expect(result.current.pricingV2).toBe(false);
+  });
+
+  it('server flag off: monthly and yearly, the yearly saving against twelve months', async () => {
+    serve({ publicPlans: ['monthly', 'yearly'], fourMonthPrice: 80 });
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.config).toBeDefined());
+    expect(result.current.pricingV2).toBe(false);
+    expect(result.current.annualSavingsPercent).toBe(43); // 1 - 200 / 348
+  });
+
+  it('server flag on: four-month and yearly, the saving against three four-month periods', async () => {
+    serve({ publicPlans: ['four_month', 'yearly'], fourMonthPrice: 80 });
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.pricingV2).toBe(true));
+    expect(result.current.publicPlans).toEqual(['four_month', 'yearly']);
+    expect(result.current.fourMonthPrice).toBe(80);
+    expect(result.current.annualSavingsPercent).toBe(17); // 1 - 200 / 240
+  });
+
+  it('an older server without the fields is read as today', async () => {
+    serve({});
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.config).toBeDefined());
+    expect(result.current.pricingV2).toBe(false);
+    expect(result.current.fourMonthPrice).toBe(80);
+  });
+});
