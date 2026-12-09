@@ -100,6 +100,24 @@ export function cadenceForPlanType(
 }
 
 /**
+ * The billing period a checkout request may buy, or null when it may not.
+ *
+ * Flag off (`PRICING_V2_ENABLED` unset): today's rule, `yearly` or else
+ * `monthly`; a four-month request is not honoured. Flag on: `four_month` and
+ * `yearly` only. `monthly`, `three_day`, a missing or an unknown period are not
+ * sold (the caller answers `400 PLAN_NOT_AVAILABLE`).
+ */
+export function resolveCheckoutPeriod(
+  requested: unknown,
+  pricingV2: boolean
+): PlanPeriod | null {
+  if (!pricingV2) return requested === 'yearly' ? 'yearly' : 'monthly';
+  return requested === 'four_month' || requested === 'yearly'
+    ? requested
+    : null;
+}
+
+/**
  * `date` moved forward by whole calendar months, clamped to the last day of the
  * target month (31 Oct + 4 months is 28 or 29 Feb, never 3 Mar).
  */

@@ -250,6 +250,55 @@ describe('liveIntervalOf', () => {
   });
 });
 
+describe('allowedActionsOf with pricingV2 (WP-A2)', () => {
+  it('yearly: no switch to monthly while monthly is not offered', () => {
+    expect(
+      allowedActionsOf(facts({ planType: 'YEARLY', pricingV2: true }))
+    ).toEqual(['update_card', 'cancel']);
+  });
+
+  it('a legacy monthly subscriber can still move up to yearly', () => {
+    expect(
+      allowedActionsOf(facts({ planType: 'MONTHLY', pricingV2: true }))
+    ).toEqual(['update_card', 'upgrade_to_yearly', 'cancel']);
+  });
+
+  it('a pending switch to monthly can still be kept as yearly', () => {
+    expect(
+      allowedActionsOf(
+        facts({
+          planType: 'YEARLY',
+          pendingPlanType: 'MONTHLY',
+          pricingV2: true,
+        })
+      )
+    ).toEqual(['keep_yearly', 'update_card', 'cancel']);
+  });
+
+  it('flag off (or unset): yearly can still switch to monthly', () => {
+    expect(
+      allowedActionsOf(facts({ planType: 'YEARLY', pricingV2: false }))
+    ).toContain('switch_to_monthly');
+  });
+
+  it('the fact defaults to the PRICING_V2_ENABLED environment variable', () => {
+    const saved = process.env['PRICING_V2_ENABLED'];
+    try {
+      process.env['PRICING_V2_ENABLED'] = 'true';
+      expect(allowedActionsOf(facts({ planType: 'YEARLY' }))).not.toContain(
+        'switch_to_monthly'
+      );
+      delete process.env['PRICING_V2_ENABLED'];
+      expect(allowedActionsOf(facts({ planType: 'YEARLY' }))).toContain(
+        'switch_to_monthly'
+      );
+    } finally {
+      if (saved === undefined) delete process.env['PRICING_V2_ENABLED'];
+      else process.env['PRICING_V2_ENABLED'] = saved;
+    }
+  });
+});
+
 describe('liveIntervalCountOf', () => {
   const item = (interval_count?: number | null) => ({
     price: { recurring: { interval_count } },

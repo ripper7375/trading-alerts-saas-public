@@ -122,8 +122,24 @@ export interface SubscriptionFacts {
    * it; unknown (null or missing) is never EXPIRING.
    */
   expiresAt?: Date | string | null;
+  /**
+   * PRICING_V2_ENABLED (WP-A2): monthly is no longer offered and dLocal is
+   * closed to new purchases, so a yearly plan has no switch to monthly and a
+   * dLocal plan no `renew_now`. Unset, it follows the `PRICING_V2_ENABLED`
+   * environment variable of the service reading it; tests pass it.
+   */
+  pricingV2?: boolean;
   /** The clock; tests pass one. */
   now?: Date;
+}
+
+/** The facts' `pricingV2`, else the environment variable (off when unset). */
+function pricingV2Of(facts: SubscriptionFacts): boolean {
+  if (typeof facts.pricingV2 === 'boolean') return facts.pricingV2;
+  return (
+    typeof process !== 'undefined' &&
+    process.env?.['PRICING_V2_ENABLED'] === 'true'
+  );
 }
 
 /**
@@ -272,6 +288,9 @@ export function allowedActionsOf(
   // has nothing to cancel. A live dLocal plan can be renewed at any time, not
   // only inside the EXPIRING window; the days left are added (W6, D6).
   if (facts.provider === 'DLOCAL') {
+    // dLocal is closed to new purchases while PRICING_V2_ENABLED is on, and a
+    // renewal is a purchase.
+    if (pricingV2Of(facts)) return [];
     return facts.status === 'ACTIVE' ? ['renew_now'] : [];
   }
   if (facts.provider !== 'STRIPE') return [];
@@ -288,7 +307,12 @@ export function allowedActionsOf(
     // first charge at the trial end is the yearly price. A four-month plan moves
     // up to yearly the same way a monthly one does (WP-A1).
     actions.push('upgrade_to_yearly');
-  } else if (facts.planType === 'YEARLY' && state === 'ACTIVE') {
+  } else if (
+    facts.planType === 'YEARLY' &&
+    state === 'ACTIVE' &&
+    !pricingV2Of(facts)
+  ) {
+    // Monthly is not offered while PRICING_V2_ENABLED is on.
     actions.push('switch_to_monthly');
   }
   actions.push('cancel');
