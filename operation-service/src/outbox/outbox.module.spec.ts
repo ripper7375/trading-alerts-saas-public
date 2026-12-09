@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import { MarketingDbService } from '../marketing/marketing-db.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisModule } from '../redis/redis.module';
 import { RedisService } from '../redis/redis.service';
@@ -31,6 +32,9 @@ describe('OutboxModule wiring', () => {
 
     expect(moduleRef.get(OutboxConsumerService)).toBeInstanceOf(
       OutboxConsumerService
+    );
+    expect(moduleRef.get(MarketingDbService, { strict: false })).toBeInstanceOf(
+      MarketingDbService
     );
   });
 });

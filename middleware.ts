@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 
+import {
+  PREVIEW_USED_PATH,
+  USED_COOKIE_NAME,
+  USED_COOKIE_VALUE,
+} from '@/lib/ads/preview-clock';
 import { validateOrigin } from '@/lib/csrf';
 import { SESSION_COOKIE_NAME } from '@/lib/operation-service/cookies';
 import {
@@ -211,6 +216,13 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  // TA-P3 (plan §5.3.2): the ad landing page only, `/terminal-ads` and `/<cc>/terminal-ads`. A
+  // signed-in visitor goes to their own workspace; a browser whose 5-minute preview is used up gets
+  // the quota page under the same URL. `/terminal` and `/free` stay on the protected branch below.
+  if (isTerminalAdsLanding(targetPathname)) {
+    return handleTerminalAdsLanding(request, countryPrefix, targetPathname);
+  }
+
   if (isProtectedPath(targetPathname)) {
     try {
       const token = await getToken({
@@ -280,6 +292,82 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     countryPrefix,
     buildLocaleResponse(request, countryPrefix, targetPathname)
   );
+}
+
+/** `/terminal-ads` itself (a trailing slash too), not `/terminal-ads/preview-used` or other children. */
+function isTerminalAdsLanding(targetPathname: string): boolean {
+  return (
+    targetPathname === '/terminal-ads' || targetPathname === '/terminal-ads/'
+  );
+}
+
+/**
+ * The `/terminal-ads` decision (plan §5.3.2). Order: a VALID session (decoded by `getToken()`, not
+ * the bare presence of a cookie, so an expired or forged cookie cannot bounce-loop) redirects to
+ * `/terminal`, which sends FREE users on to `/free`; else the `dt_tads_used=1` cookie REWRITES to
+ * the quota page (status 200, the URL does not change); else the page is served as before.
+ */
+async function handleTerminalAdsLanding(
+  request: NextRequest,
+  countryPrefix: string | null,
+  targetPathname: string
+): Promise<NextResponse> {
+  let hasSession = false;
+  try {
+    const token = await getToken({
+      req: request,
+      secret: process.env.NEXTAUTH_SECRET,
+      cookieName: SESSION_COOKIE_NAME,
+    });
+    hasSession = Boolean(token);
+  } catch (error) {
+    // Same stance as the auth gate: a decode error is not a reason to break the page. The visitor
+    // is treated as signed out (and still hits the quota check below).
+    console.error(
+      '[middleware] token decode failed on /terminal-ads, treating as signed out:',
+      error
+    );
+  }
+
+  if (hasSession) {
+    return finishWithLocale(
+      request,
+      countryPrefix,
+      NextResponse.redirect(new URL('/terminal', request.url))
+    );
+  }
+
+  if (request.cookies.get(USED_COOKIE_NAME)?.value === USED_COOKIE_VALUE) {
+    return finishWithLocale(
+      request,
+      countryPrefix,
+      rewriteTo(request, countryPrefix, PREVIEW_USED_PATH)
+    );
+  }
+
+  return finishWithLocale(
+    request,
+    countryPrefix,
+    buildLocaleResponse(request, countryPrefix, targetPathname)
+  );
+}
+
+/**
+ * An internal rewrite to `pathname` (the browser's URL does not change), carrying the country
+ * header like `buildLocaleResponse()` does so the server render uses the prefix's language.
+ */
+function rewriteTo(
+  request: NextRequest,
+  countryPrefix: string | null,
+  pathname: string
+): NextResponse {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+
+  const requestHeaders = new Headers(request.headers);
+  if (countryPrefix) requestHeaders.set(COUNTRY_HEADER, countryPrefix);
+
+  return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
 }
 
 /**

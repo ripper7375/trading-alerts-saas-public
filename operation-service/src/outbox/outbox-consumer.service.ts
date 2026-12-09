@@ -16,6 +16,11 @@
  * unresolvable recipient) returns a 'skipped' status instead -- retrying
  * those would just spam the dead-letter queue with unrecoverable rows
  * forever.
+ *
+ * TA-T5: a paid Stripe invoice is also reported as `Subscribe` to
+ * `<MARKETING_DB>` and Meta, for consented accounts only. It runs after the
+ * receipt is sent and the event is marked done, and can never fail the event:
+ * a 5xx there would send the receipt again.
  */
 
 import {
@@ -39,6 +44,9 @@ import {
   sendPayoutDetailsChangedEmail,
   sendSubscriptionConfirmationEmail,
 } from '../email/email.util';
+import { MarketingDbService } from '../marketing/marketing-db.service';
+import { describeDbError, sha256Hex } from '../marketing/marketing.util';
+import { MetaSubscribeCapiService } from '../marketing/meta-subscribe-capi.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 
@@ -199,11 +207,58 @@ function switchDetailsOf(payload: Record<string, unknown>): {
   return { effectiveAt, monthlyPriceUsd };
 }
 
+interface PaidInvoice {
+  invoiceId: string;
+  amountPaid: number;
+  currency: string;
+}
+
+/**
+ * The Stripe invoice a PAYMENT_SUCCEEDED event describes, or `null` when there
+ * is nothing to report: another provider, nothing paid, or an event from before
+ * money-service sent `invoiceId` and `currency`. A missing figure is never
+ * guessed.
+ */
+function paidStripeInvoiceOf(
+  payload: Record<string, unknown>
+): PaidInvoice | null {
+  const invoiceId = payload['invoiceId'];
+  const currency = payload['currency'];
+  const amountPaid = usdOf(payload, 'amountPaidUsd', false);
+  if (
+    payload['provider'] !== 'STRIPE' ||
+    typeof invoiceId !== 'string' ||
+    invoiceId === '' ||
+    typeof currency !== 'string' ||
+    amountPaid === null
+  ) {
+    return null;
+  }
+  return { invoiceId, amountPaid, currency };
+}
+
+/** money-service's publisher aborts a delivery after 15 s. */
+const SUBSCRIBE_REPORT_BUDGET_MS = 8_000;
+
+/** Waits for `work`, which must not reject, for at most `ms`; it then runs on. */
+async function withinBudget(work: Promise<void>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    work,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 @Injectable()
 export class OutboxConsumerService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService
+    private readonly redis: RedisService,
+    private readonly marketingDb: MarketingDbService,
+    private readonly subscribeCapi: MetaSubscribeCapiService
   ) {}
 
   private claimKey(eventId: string): string {
@@ -379,7 +434,57 @@ export class OutboxConsumerService {
     }
 
     if (claim === 'claimed') await this.markDone(event.id);
+
+    const paidInvoice =
+      event.eventType === 'PAYMENT_SUCCEEDED'
+        ? paidStripeInvoiceOf(payload)
+        : null;
+    if (paidInvoice) {
+      await withinBudget(
+        this.reportSubscribe(event, email, paidInvoice),
+        SUBSCRIBE_REPORT_BUDGET_MS
+      );
+    }
     return { status: 'processed' };
+  }
+
+  /**
+   * The database decides whether this is a consented first paid invoice; only
+   * then does Meta hear of it. `<MARKETING_DB>` receives hashes, never the user
+   * id, the address or the invoice id. Never rejects.
+   */
+  private async reportSubscribe(
+    event: OutboxEventDto,
+    email: string,
+    invoice: PaidInvoice
+  ): Promise<void> {
+    try {
+      const externalIdHash = sha256Hex(event.aggregateId);
+      const eventId = `Subscribe:${sha256Hex(invoice.invoiceId)}`;
+      const result = await this.marketingDb.recordSubscribe({
+        externalIdHash,
+        eventId,
+        valueUsd: invoice.amountPaid,
+        currency: invoice.currency,
+      });
+      if (!result?.capiDue) return;
+      await this.subscribeCapi.sendSubscribeCapi({
+        eventId,
+        externalIdHash,
+        email,
+        amountPaid: invoice.amountPaid,
+        currency: invoice.currency,
+        sourceDomain: result.sourceDomain,
+        countryCode: result.countryCode,
+        fbp: result.fbp,
+        fbc: result.fbc,
+      });
+    } catch (error) {
+      console.warn('[Outbox] Subscribe tracking failed', {
+        outboxEventId: event.id,
+        error: describeDbError(error),
+      });
+    }
   }
 
   /**

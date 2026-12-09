@@ -1,0 +1,53 @@
+/**
+ * Which paths change how the consent banner behaves (order TA-T2) and where the Pixel may report
+ * (TA-T3). Pure; a country prefix (`/th/...`) is ignored, as `middleware.ts` ignores it.
+ */
+import { isSupportedCountryPrefix } from '@/lib/i18n/locale-resolver';
+
+function withoutCountryPrefix(pathname: string): string {
+  const segments = pathname.split('/').filter(Boolean);
+  if (isSupportedCountryPrefix(segments[0]?.toLowerCase())) segments.shift();
+  return `/${segments.join('/')}`;
+}
+
+function isAtOrBelow(pathname: string, root: string): boolean {
+  const path = withoutCountryPrefix(pathname);
+  return path === root || path.startsWith(`${root}/`);
+}
+
+/** The admin panel: no banner and no analytics. */
+export function isAdminPath(pathname: string): boolean {
+  return isAtOrBelow(pathname, '/admin');
+}
+
+/** Pages that read a token or an address, and the account and admin pages. */
+const PIXEL_FREE_ROOTS = [
+  '/admin',
+  '/verify-email',
+  '/reset-password',
+  '/forgot-password',
+  '/verify-2fa',
+  '/settings/account',
+];
+
+/** Query parameters of this app that carry a secret, an account or a payment. */
+const SENSITIVE_PARAM =
+  /^(token|code|state|email|password|secret|signature|otp|key|session_?id|payment_?id|transaction_?id|user_?id)$/i;
+
+/**
+ * Whether Meta may be told this address: the Pixel sends the full URL (and the referrer) with every
+ * event. Unknown parameters pass, so an ad's own tags never silence a landing page.
+ */
+export function isPixelSafeUrl(pathname: string, search = ''): boolean {
+  if (PIXEL_FREE_ROOTS.some((root) => isAtOrBelow(pathname, root))) {
+    return false;
+  }
+  return Array.from(new URLSearchParams(search)).every(
+    ([name, value]) => !SENSITIVE_PARAM.test(name) && !/@|token=/i.test(value)
+  );
+}
+
+/** The ad landing route and its quota page: the banner waits for the preview. */
+export function isTerminalAdsPath(pathname: string): boolean {
+  return isAtOrBelow(pathname, '/terminal-ads');
+}

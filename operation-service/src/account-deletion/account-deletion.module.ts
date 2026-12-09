@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { CronLockService } from '../alert-engine/cron-lock.service';
+import { MarketingModule } from '../marketing/marketing.module';
 import { AccountDeletionScheduler } from './account-deletion.scheduler';
 import { AccountDeletionWorker } from './account-deletion.worker';
 import { BillingCanceller } from './billing-canceller';
@@ -19,9 +20,14 @@ import { StripeBillingCanceller } from './stripe-billing-canceller';
  * in this service, STRIPE_RESTRICTED_KEY). Without the key, a user who has a Stripe subscription
  * is not completed (the run logs an error and retries); users without one are.
  *
+ * MarketingModule (TA-T5) lets the worker remove the account's hash from
+ * `<MARKETING_DB>`. operation-service-worker needs `MARKETING_DB_INGEST_URL` for
+ * that; without it the step does nothing.
+ *
  * @module account-deletion/account-deletion.module
  */
 @Module({
+  imports: [MarketingModule],
   providers: [
     AccountDeletionWorker,
     AccountDeletionScheduler,

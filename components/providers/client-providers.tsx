@@ -13,6 +13,12 @@ import type { DisplayUsdRates } from '@/lib/country-config';
 import { SupportChatProvider } from '@/components/chat-widget/chat-context';
 import { FloatingChatTrigger } from '@/components/chat-widget/floating-chat-trigger';
 import { SupportChatWidget } from '@/components/chat-widget/support-chat-widget';
+import { ConsentBanner } from '@/components/consent/consent-banner';
+import { ConsentProvider } from '@/components/consent/consent-provider';
+import { CookieSettingsModal } from '@/components/consent/cookie-settings-modal';
+import { SiteAnalytics } from '@/components/consent/site-analytics';
+import { MetaPixelTracker } from '@/components/tracking/meta-pixel';
+import type { ConsentRecord } from '@/lib/consent/consent';
 
 /**
  * Support-chat widget mounted site-wide (Session 14-2, Decision 4). If
@@ -27,12 +33,14 @@ export default function ClientProviders({
   initialAppearance,
   detectedTimezone,
   initialUsdRates,
+  initialConsent,
 }: {
   children: React.ReactNode;
   initialPreferences?: LocalePreferences;
   initialAppearance?: AppearanceSettings;
   detectedTimezone?: string | null;
   initialUsdRates?: DisplayUsdRates | null;
+  initialConsent?: ConsentRecord | null;
 }) {
   return (
     <LocaleProvider
@@ -44,11 +52,19 @@ export default function ClientProviders({
         <Suspense fallback={null}>
           <ThemeSync />
         </Suspense>
-        <SupportChatProvider>
-          {children}
-          <FloatingChatTrigger />
-          <SupportChatWidget />
-        </SupportChatProvider>
+        <ConsentProvider initialConsent={initialConsent}>
+          {/* first in the page, so a keyboard user meets the choice first (TA-T2) */}
+          <ConsentBanner />
+          <SupportChatProvider>
+            {children}
+            <FloatingChatTrigger />
+            <SupportChatWidget />
+          </SupportChatProvider>
+          <CookieSettingsModal />
+          <SiteAnalytics />
+          {/* inert until marketing consent (TA-T3) */}
+          <MetaPixelTracker />
+        </ConsentProvider>
       </AppearanceProvider>
     </LocaleProvider>
   );

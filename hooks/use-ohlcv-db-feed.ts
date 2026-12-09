@@ -25,6 +25,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { usePresentation } from '@/components/workspace/presentation-context';
 import { msUntilNextCycleCheck } from '@/lib/charts/cycle-refresh';
 
 /** Bars asked for when a timeframe has no limit of its own. */
@@ -107,9 +108,10 @@ class FeedError extends Error {}
 
 async function requestBars(
   url: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  doFetch: typeof fetch
 ): Promise<OhlcvApiBody & { ohlcv: OhlcvFeedCandle[] }> {
-  const res = await fetch(url, { signal });
+  const res = await doFetch(url, { signal });
   // A proxy's error page is not JSON; the status already says it failed.
   const body = (await res.json().catch(() => null)) as OhlcvApiBody | null;
   if (!res.ok || !body?.success || !Array.isArray(body.ohlcv)) {
@@ -126,6 +128,8 @@ export function useOhlcvDbFeed(
   const barLimit = limit ?? ohlcvFeedLimit(timeframe);
   const key = `${symbol}|${timeframe}|${barLimit}`;
   const [state, setState] = useState<FeedState>(() => initialState(key));
+  // presentation mode (`/terminal-ads`): the snapshot answers, never the network
+  const marketFetch = usePresentation()?.fetchMarket;
 
   useEffect(() => {
     const requestKey = `${symbol}|${timeframe}|${barLimit}`;
@@ -167,7 +171,11 @@ export function useOhlcvDbFeed(
       dueAt = startedAt + msUntilNextCycleCheck(startedAt);
 
       try {
-        const body = await requestBars(url, controller.signal);
+        const body = await requestBars(
+          url,
+          controller.signal,
+          marketFetch ?? ((...args) => fetch(...args))
+        );
         if (stopped) return;
         setState({
           key: requestKey,
@@ -229,7 +237,7 @@ export function useOhlcvDbFeed(
       document.removeEventListener('visibilitychange', onVisibilityChange);
       request?.abort();
     };
-  }, [symbol, timeframe, barLimit]);
+  }, [symbol, timeframe, barLimit, marketFetch]);
 
   // The render that brings a new key comes before the effect that resets the
   // state: it must not hand the old key's bars out under the new name.

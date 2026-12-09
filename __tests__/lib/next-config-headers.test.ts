@@ -79,7 +79,7 @@ describe('security headers: production', () => {
     const script = directive(csp, 'script-src');
 
     expect(script).toBe(
-      "script-src 'self' 'unsafe-inline' https://js.stripe.com https://checkout.stripe.com https://s3.tradingview.com https://challenges.cloudflare.com"
+      "script-src 'self' 'unsafe-inline' https://js.stripe.com https://checkout.stripe.com https://s3.tradingview.com https://challenges.cloudflare.com https://connect.facebook.net"
     );
     const connect = directive(csp, 'connect-src');
     for (const origin of [
@@ -155,6 +155,24 @@ describe('CODE-15: the Cloudflare Turnstile origin', () => {
   });
 });
 
+describe('TA-T2: the Meta Pixel origins', () => {
+  it.each(['production', 'development'] as const)(
+    'allows the script, the pixel image and the beacon in %s, and nowhere else',
+    async (nodeEnv) => {
+      const csp = (await headersFor(nodeEnv)).get(
+        'Content-Security-Policy'
+      ) as string;
+      const has = (name: string, origin: string) =>
+        directive(csp, name).split(' ').includes(origin);
+
+      expect(has('script-src', 'https://connect.facebook.net')).toBe(true);
+      expect(has('img-src', 'https://www.facebook.com')).toBe(true);
+      expect(has('connect-src', 'https://www.facebook.com')).toBe(true);
+      expect(csp.match(/facebook\.(net|com)/g)).toHaveLength(3);
+    }
+  );
+});
+
 describe('security headers: development', () => {
   let headers: Map<string, string>;
   beforeAll(async () => {
@@ -165,7 +183,7 @@ describe('security headers: development', () => {
     const csp = headers.get('Content-Security-Policy') as string;
 
     expect(directive(csp, 'script-src')).toBe(
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://checkout.stripe.com https://s3.tradingview.com https://challenges.cloudflare.com"
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://checkout.stripe.com https://s3.tradingview.com https://challenges.cloudflare.com https://connect.facebook.net"
     );
   });
 
