@@ -165,12 +165,9 @@ export const ko: EmailMessages = {
     '**멀티 타임프레임 시각화** - M15 차트에 M5 구조를 겹쳐서 표시',
   'subscription.pro4':
     '**XAUUSD 전용 인사이트** - M5/M15 지표 데이터 전체(79개 열 모두)',
-  'subscription.pro5': '**시간당 API 요청 300회**',
-  'subscription.pro6': '**우선 지원 및 데이터 내보내기**',
   'subscription.freeHeading': '무료 요금제에 포함된 기능:',
   'subscription.free1': '**XAUUSD(금)** - M5 및 M15 차트',
   'subscription.free2': '**전체 지표 데이터** - Pro와 동일한 시장 데이터',
-  'subscription.free3': '**시간당 API 요청 60회**',
   'subscription.upgradeLead':
     '알림, 라인 알림, 멀티 타임프레임 보기를 이용하려면 {link}하세요!',
   'subscription.upgradeLink': 'Pro로 업그레이드',

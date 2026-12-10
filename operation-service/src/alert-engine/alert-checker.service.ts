@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { NotifyBridgeService } from './notify-bridge.service';
 
 /**
  * Alert Checker Job
@@ -88,11 +89,25 @@ function parseCondition(conditionJson: string): AlertCondition | null {
   }
 }
 
+/** What the trader reads. Stored in English, like the line-alert notifications. */
+function describeFire(condition: AlertCondition, currentPrice: number): string {
+  const relation = {
+    price_above: 'is above',
+    price_below: 'is below',
+    price_equals: 'is within 0.5% of',
+  }[condition.type];
+  const price = Number(currentPrice.toFixed(2));
+  return `Price ${price} ${relation} your target of ${condition.targetValue}`;
+}
+
 @Injectable()
 export class AlertCheckerService {
   private readonly logger = new Logger(AlertCheckerService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifyBridge: NotifyBridgeService
+  ) {}
 
   /**
    * Fetch the latest XAUUSD close price from the v6 Railway Gateway
@@ -174,34 +189,75 @@ export class AlertCheckerService {
   }
 
   /**
-   * Trigger an alert - update status
+   * Trigger an alert: deactivate it and store its in-app notification in one
+   * transaction, then push it live.
+   *
+   * The update claims the alert only while it is still active and unchanged, so
+   * a second worker, or a trader who paused, edited or deleted it since this
+   * tick read it, gets no notification. A failed transaction leaves the alert
+   * active for the next tick. The push is best effort: the row is already
+   * committed, and nothing is retried.
    *
    * @param alert - Alert record to trigger
+   * @param condition - The alert's parsed condition
    * @param currentPrice - Current price that triggered the alert
    */
   private async triggerAlert(
     alert: AlertRecord,
+    condition: AlertCondition,
     currentPrice: number
   ): Promise<void> {
-    const condition = parseCondition(alert.condition);
-
     this.logger.log(
       `Triggering alert ${alert.id}: ${alert.symbol} ` +
-        `${condition?.type} ${condition?.targetValue} (current: ${currentPrice})`
+        `${condition.type} ${condition.targetValue} (current: ${currentPrice})`
     );
 
+    const message = {
+      type: 'ALERT' as const,
+      priority: 'HIGH' as const,
+      title: `${alert.symbol} ${alert.timeframe} alert`,
+      body: describeFire(condition, currentPrice),
+      link: '/alerts',
+    };
+
     try {
-      // Update alert in database
-      await this.prisma.alert.update({
-        where: { id: alert.id },
-        data: {
-          isActive: false, // Deactivate after trigger
-          lastTriggered: new Date(),
-          triggerCount: { increment: 1 },
-        },
+      const stored = await this.prisma.$transaction(async (tx) => {
+        const claim = await tx.alert.updateMany({
+          where: { id: alert.id, isActive: true, condition: alert.condition },
+          data: {
+            isActive: false, // Deactivate after trigger
+            lastTriggered: new Date(),
+            triggerCount: { increment: 1 },
+          },
+        });
+        if (claim.count !== 1) return null;
+
+        return tx.notification.create({
+          data: { userId: alert.userId, ...message },
+          select: { id: true, createdAt: true },
+        });
       });
 
+      if (!stored) {
+        this.logger.log(
+          `Alert ${alert.id} changed or already fired, no notification`
+        );
+        return;
+      }
       this.logger.log(`Alert ${alert.id} triggered successfully`);
+
+      try {
+        await this.notifyBridge.publishNotification(alert.userId, {
+          id: stored.id,
+          ...message,
+          createdAt: stored.createdAt.toISOString(),
+        });
+      } catch (error) {
+        this.logger.error(
+          `Live push failed for alert ${alert.id}, notification is stored:`,
+          error
+        );
+      }
     } catch (error) {
       this.logger.error(`Failed to trigger alert ${alert.id}:`, error);
     }
@@ -271,7 +327,7 @@ export class AlertCheckerService {
           );
 
           if (conditionMet) {
-            await this.triggerAlert(alert, currentPrice);
+            await this.triggerAlert(alert, condition, currentPrice);
           }
         }
       }

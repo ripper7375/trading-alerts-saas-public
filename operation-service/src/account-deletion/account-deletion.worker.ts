@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { MarketingDbService } from '../marketing/marketing-db.service';
+import { sha256Hex } from '../marketing/marketing.util';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   DELETION_BATCH_SIZE,
@@ -28,7 +30,8 @@ export interface DeletionRunSummary {
  *
  *   1. claim it (CONFIRMED -> PROCESSING, conditional): from here a cancel is refused, so the
  *      irreversible step below cannot be undone by a late click;
- *   2. stop every recurring charge (BillingCanceller; throws if it cannot be sure);
+ *   2. stop every recurring charge (BillingCanceller; throws if it cannot be sure), then remove
+ *      the account's hash from `<MARKETING_DB>` (TA-T5, plan §6.7; skipped where none is set);
  *   3. in ONE transaction: delete the live artifacts (drawing alerts, alerts, drawings,
  *      notifications), sign the user out again, set User.deletedAt, mark the request COMPLETED.
  *
@@ -36,8 +39,8 @@ export interface DeletionRunSummary {
  * deletedAt set), Account, Payment, Commission, Subscription, login history, security alerts.
  *
  * Every step is safe to run again, so a crash anywhere leaves the request for a later run: step 1
- * takes over a PROCESSING claim older than DELETION_CLAIM_STALE_MS, step 2 is idempotent by
- * contract, and step 3 is all-or-nothing. A failure of one request never stops the others.
+ * takes over a PROCESSING claim older than DELETION_CLAIM_STALE_MS, both calls of step 2 are
+ * idempotent by contract, and step 3 is all-or-nothing. A failure of one request never stops the others.
  *
  * Logs carry ids and counts only: no address, no token, no name.
  *
@@ -49,7 +52,8 @@ export class AccountDeletionWorker {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly billing: BillingCanceller
+    private readonly billing: BillingCanceller,
+    private readonly marketingDb: MarketingDbService
   ) {}
 
   async processDueRequests(
@@ -140,14 +144,19 @@ export class AccountDeletionWorker {
     });
     if (claim.count === 0) return 'skipped';
 
-    // 2. Billing, outside the transaction: it is an external call that cannot be rolled back.
-    //    If it throws the request goes back to CONFIRMED so the next run does not wait out
-    //    the stale-claim window; nothing else has changed.
+    // 2. Billing, then the marketing database, outside the transaction: external calls that
+    //    cannot be rolled back. If one throws the request goes back to CONFIRMED so the next run
+    //    does not wait out the stale-claim window; nothing local has changed. A deletion is
+    //    never COMPLETED while the account's hash is still stored over there.
     let stripeSubscriptionsCanceled: number;
+    let marketingRowsForgotten: number | null;
     try {
       ({ stripeSubscriptionsCanceled } = await this.billing.cancelForUser(
         request.userId
       ));
+      marketingRowsForgotten = await this.marketingDb.forgetExternalId(
+        sha256Hex(request.userId)
+      );
     } catch (error) {
       await this.prisma.accountDeletionRequest
         .updateMany({
@@ -199,6 +208,7 @@ export class AccountDeletionWorker {
       requestId: request.id,
       userId: request.userId,
       stripeSubscriptionsCanceled,
+      marketingRowsForgotten: marketingRowsForgotten ?? 'not-configured',
       ...removed,
     });
     return 'completed';

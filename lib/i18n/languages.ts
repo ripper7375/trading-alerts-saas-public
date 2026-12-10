@@ -33,6 +33,7 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   { code: 'id', name: 'Indonesian (Bahasa Indonesia)', flag: '🇮🇩' },
   { code: 'th', name: 'Thai (ภาษาไทย)', flag: '🇹🇭' },
   { code: 'tr', name: 'Turkish (Türkçe)', flag: '🇹🇷' },
+  { code: 'ms-MY', name: 'Malay (Bahasa Melayu)', flag: '🇲🇾' },
 ];
 
 export const SUPPORTED_LANGUAGE_CODES: readonly string[] =

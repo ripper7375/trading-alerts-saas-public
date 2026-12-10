@@ -56,7 +56,7 @@ import { ENGLISH_MAX_CHARS, MAX_RESULT_TOKENS } from './limits';
 import { normalizeQuestion } from './normalize';
 
 /** The version of the prompt below: change the prompt, change this, and say why in the commit. */
-export const UNDERSTAND_PROMPT_VERSION = 'understand-1';
+export const UNDERSTAND_PROMPT_VERSION = 'understand-2';
 
 export const UNDERSTAND_SYSTEM_PROMPT = [
   'You are the question reader of a gold trading assistant. You never answer the question. You only describe it.',
@@ -67,7 +67,7 @@ export const UNDERSTAND_SYSTEM_PROMPT = [
   '',
   'Answer with ONE JSON object and nothing else: no prose, no code fence. It has exactly these fields:',
   '- "schema": the string "understand-result/1".',
-  '- "language": the language of the question. One of "en", "es", "de", "pt", "it", "ja", "ar", "fr", "ko", "zh", "zh-TW", "ur", "hi", "vi", "id", "th", "tr", or "und" if you cannot tell. "zh" is Simplified Chinese and "zh-TW" is Traditional Chinese.',
+  '- "language": the language of the question. One of "en", "es", "de", "pt", "it", "ja", "ar", "fr", "ko", "zh", "zh-TW", "ur", "hi", "vi", "id", "th", "tr", "ms", or "und" if you cannot tell. "zh" is Simplified Chinese and "zh-TW" is Traditional Chinese. "ms" is Malay as written in Malaysia and "id" is Indonesian.',
   '- "english": the whole question in English, faithful and complete, at most 1000 characters. Do not answer it, add to it, or explain it. Keep prices and numbers exactly as written. Keep level names (UOEDT, LOEDT, baseline, sr_1 and similar), state codes, rule ids, symbols and timeframes unchanged.',
   '- "intent": exactly one of:',
   '  "DIRECTION": which way the price may go; buy or sell now; the market view.',

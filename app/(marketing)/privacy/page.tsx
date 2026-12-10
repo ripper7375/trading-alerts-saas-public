@@ -1,8 +1,19 @@
 import { Lock } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { CookieSettingsTrigger } from '@/components/consent/cookie-settings-trigger';
 import { getServerTranslator } from '@/lib/i18n/server-translator';
 
+const LIST =
+  'list-disc space-y-1 ps-5 text-xs text-slate-600 dark:text-slate-400 md:text-sm';
+const STRONG = 'text-slate-900 dark:text-slate-200';
+const SUBHEADING = 'text-sm font-semibold text-slate-900 dark:text-slate-200';
+
+/**
+ * The wording of sections 1, 2, 4, 5 and 6 was approved by counsel on 2026-12-07 (order TA-T2,
+ * `davintrade-landing-page-for-ads/legal/`). A change of what it says about consent also bumps
+ * `CONSENT_VERSION` (`lib/consent/consent.ts`), which asks every visitor again.
+ */
 export default async function PrivacyPage() {
   const t = await getServerTranslator();
 
@@ -18,7 +29,7 @@ export default async function PrivacyPage() {
               {t('DavinTrade AI Privacy Policy')}
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              {t('Effective Date: August 16, 2026')}
+              {t('privacy.effective_date', 'Effective Date: December 7, 2026')}
             </p>
           </div>
 
@@ -45,7 +56,8 @@ export default async function PrivacyPage() {
               </h2>
               <p>
                 {t(
-                  'We collect information you provide directly (such as name, email address, password hashes, and billing details processed securely via dLocal/Stripe), as well as technical usage data (IP address, browser type, device identifiers, session timestamps, and workspace interaction events).'
+                  'privacy.collect_body',
+                  'We collect information you provide directly (such as name, email address, password hashes, and billing details processed securely via Stripe (or our authorized payment processors)), as well as technical usage data (IP address, browser type, device identifiers, session timestamps, and workspace interaction events).'
                 )}
               </p>
             </section>
@@ -54,7 +66,7 @@ export default async function PrivacyPage() {
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 2. {t('How We Use Your Data')}
               </h2>
-              <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-400 md:text-sm">
+              <ul className={LIST}>
                 <li>
                   {t(
                     'To provision and maintain your real-time trading workspaces and alert deliveries.'
@@ -72,7 +84,8 @@ export default async function PrivacyPage() {
                 </li>
                 <li>
                   {t(
-                    'To train and improve Davin AI conversational comprehension without logging private trading credentials.'
+                    'privacy.use_reliability',
+                    'To operate, maintain, and improve DavinTrade features and service reliability (we do not use private trading credentials or guest preview inputs to train external models).'
                   )}
                 </li>
               </ul>
@@ -98,13 +111,14 @@ export default async function PrivacyPage() {
                   'We do not sell your personal information. We share data only with:'
                 )}
               </p>
-              <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-400 md:text-sm">
+              <ul className={LIST}>
                 <li>
                   <strong className="text-slate-900 dark:text-slate-200">
                     {t('Payment processors')}
                   </strong>{' '}
                   {t(
-                    '(dLocal, Stripe) — to process your subscription payment.'
+                    'privacy.share_payments',
+                    'Stripe (or our authorized payment processors) — to process your subscription payment.'
                   )}
                 </li>
                 <li>
@@ -131,18 +145,112 @@ export default async function PrivacyPage() {
                     '— when required by law, subpoena, or to protect the rights and safety of our users.'
                   )}
                 </li>
+                <li>
+                  <strong className={STRONG}>
+                    {t(
+                      'privacy.share_ads_title',
+                      'Advertising measurement partners (Meta Platforms — opt-in only):'
+                    )}
+                  </strong>{' '}
+                  {t(
+                    'privacy.share_ads_body',
+                    'Only if you click Accept on our consent banner, we share conversion and engagement events (such as preview interactions, account registration, trial start, and subscription start) via Meta Pixel and Meta Conversions API (CAPI) using a shared Meta dataset across davintrade.app and davintrade.com. When you are signed in, we send a SHA-256 hash of your internal user ID (external_id) and (where available) a SHA-256 hash of your email address (computed at send time and not stored in our attribution database), together with browser/network routing metadata (client_ip_address, client_user_agent, _fbp, _fbc, and country code) to support event matching and deduplication.'
+                  )}
+                </li>
+                <li>
+                  <strong className={STRONG}>
+                    {t(
+                      'privacy.share_analytics_title',
+                      'Cookieless aggregate analytics:'
+                    )}
+                  </strong>{' '}
+                  {t(
+                    'privacy.share_analytics_body',
+                    'We may use Vercel Web Analytics in cookieless mode to measure aggregate page traffic and performance without setting advertising cookies or tracking individuals across sites.'
+                  )}
+                </li>
               </ul>
             </section>
 
-            <section className="space-y-2">
+            <section id="cookies" className="space-y-3">
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                5. {t('Cookies & Session Data')}
-              </h2>
-              <p>
+                5.{' '}
                 {t(
-                  'We use essential cookies to keep you signed in and remember your preferences, such as theme accent and appearance settings. We do not use third-party advertising or cross-site tracking cookies.'
+                  'privacy.cookies_title',
+                  'Cookies, Local Storage & Consent Choices'
+                )}
+              </h2>
+
+              <h3 className={SUBHEADING}>
+                {t(
+                  'privacy.necessary_title',
+                  'Strictly necessary cookies and storage (no opt-in required):'
+                )}
+              </h3>
+              <ul className={LIST}>
+                <li>
+                  {t(
+                    'privacy.necessary_auth',
+                    'Authentication session, security/CSRF, language (davintrade-locale), and display appearance (davintrade-appearance) cookies.'
+                  )}
+                </li>
+                <li>
+                  <strong className={STRONG}>
+                    {t(
+                      'privacy.necessary_quota_title',
+                      'Guest preview quota (dt_tads_used cookie, 365 days; and dt_tads_preview_v1 in localStorage) and plan comparison notice (dt_tads_free_modal_seen_v1 in localStorage):'
+                    )}
+                  </strong>{' '}
+                  {t(
+                    'privacy.necessary_quota_body',
+                    'Used on /terminal-ads when you start a 5-minute guest preview, to track remaining visible preview time and enforce the one-preview-per-browser limit. If you later open the Free workspace in the same browser, the preview record is read there so that a Free and PRO comparison can be shown once, and dt_tads_free_modal_seen_v1 records that it was shown. These contain no personal identifier, email, or tracking ID and are never sent to Meta or stored in our attribution database.'
+                  )}
+                </li>
+                <li>
+                  <strong className={STRONG}>
+                    {t(
+                      'privacy.necessary_consent_title',
+                      'Consent choice record (dt_consent cookie):'
+                    )}
+                  </strong>{' '}
+                  {t(
+                    'privacy.necessary_consent_body',
+                    'Records your Accept/Reject choice and policy version (v1).'
+                  )}
+                </li>
+              </ul>
+
+              <h3 className={SUBHEADING}>
+                {t(
+                  'privacy.marketing_title',
+                  'Marketing & attribution cookies/storage (loaded ONLY after you click Accept):'
+                )}
+              </h3>
+              <ul className={LIST}>
+                <li>
+                  {t(
+                    'privacy.marketing_token',
+                    'First-party visitor token (dt_vt, HttpOnly cookie) and Meta cookies (_fbp, _fbc).'
+                  )}
+                </li>
+                <li>
+                  {t(
+                    'privacy.marketing_session',
+                    'Transient sessionStorage holds campaign query parameters (utm_*, fbclid) only while the page is open before you choose Accept or Reject; if you click Reject, nothing is sent to Meta and no attribution row is created.'
+                  )}
+                </li>
+              </ul>
+
+              <p>
+                <strong className={STRONG}>
+                  {t('privacy.withdraw_title', 'Withdrawing consent:')}
+                </strong>{' '}
+                {t(
+                  'privacy.withdraw_body',
+                  'You may withdraw consent at any time via Cookie settings in the website footer or in Settings → Privacy. Withdrawing consent immediately stops future Meta Pixel and CAPI events and deletes your dt_vt cookie. Because hashed event data already transmitted to Meta prior to withdrawal is processed by Meta under its own systems, previously sent events cannot be recalled retroactively.'
                 )}
               </p>
+              <CookieSettingsTrigger className="rounded-lg border border-amber-500/50 px-4 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-500/10 dark:text-amber-400" />
             </section>
 
             <section className="space-y-2">
@@ -154,6 +262,41 @@ export default async function PrivacyPage() {
                   'We retain your account data for as long as your account is active, or as needed to comply with legal obligations, resolve disputes, and enforce our agreements. We use industry-standard technical and organizational measures — encryption in transit and at rest, hashed credentials, and access controls — to protect your data. No method of transmission or storage is 100% secure, and we cannot guarantee absolute security.'
                 )}
               </p>
+              <ul className={LIST}>
+                <li>
+                  <strong className={STRONG}>
+                    {t(
+                      'privacy.attribution_db_title',
+                      'Shared first-party attribution database (davintrade.app & davintrade.com):'
+                    )}
+                  </strong>{' '}
+                  {t(
+                    'privacy.attribution_db_body',
+                    'Both davintrade.app and davintrade.com are operated by DavinTrade under the same data controller and share one isolated marketing attribution database.'
+                  )}
+                </li>
+                <li>
+                  <strong className={STRONG}>
+                    {t('privacy.minimization_title', 'Data minimization:')}
+                  </strong>{' '}
+                  {t(
+                    'privacy.minimization_body',
+                    'The marketing attribution database stores only consented session/event records, campaign UTM parameters, country code, and — once registered — a one-way SHA-256 hash of your user ID (externalIdHash). It never stores raw email addresses, raw passwords, raw user IDs from davintrade.app, or raw IP addresses.'
+                  )}
+                </li>
+                <li>
+                  <strong className={STRONG}>
+                    {t(
+                      'privacy.retention_title',
+                      'Retention & account deletion:'
+                    )}
+                  </strong>{' '}
+                  {t(
+                    'privacy.retention_body',
+                    'Consented attribution sessions and conversion events automatically expire and are purged after 13 months. If you permanently delete your DavinTrade account (/settings/account), once deletion is completed our automated deletion workflow removes/nulls your externalIdHash across the marketing attribution database.'
+                  )}
+                </li>
+              </ul>
             </section>
 
             <section className="space-y-2">

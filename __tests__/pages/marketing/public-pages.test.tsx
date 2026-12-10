@@ -176,7 +176,7 @@ describe('Public marketing content pages', () => {
     render(withLocale(await AboutPage()));
     expect(
       screen.getByRole('heading', {
-        name: /Precision Gold Analytics Powered by/,
+        name: /Precision Gold Analytics for/,
         level: 1,
       })
     ).toBeInTheDocument();
@@ -201,11 +201,11 @@ describe('Public marketing content pages', () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(
-      screen.getByText(/Upgrade seamlessly through \/checkout/)
+      screen.getByText(/Upgrade through \/checkout\./)
     ).toBeInTheDocument();
   });
 
-  it('renders /blog with post entries', async () => {
+  it('renders /blog with an honest no-articles state (TA-P10)', async () => {
     render(withLocale(await BlogPage()));
     expect(
       screen.getByRole('heading', {
@@ -213,9 +213,10 @@ describe('Public marketing content pages', () => {
         level: 1,
       })
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Decoding Gold Fractal Geometry/)
-    ).toBeInTheDocument();
+    expect(screen.getByText('No articles yet.')).toBeInTheDocument();
+    // no dated post, and no newsletter box that would send nothing
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Subscribe' })).toBeNull();
   });
 
   it('renders /changelog with versioned release entries', async () => {

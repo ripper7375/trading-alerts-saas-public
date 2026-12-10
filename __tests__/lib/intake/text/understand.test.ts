@@ -79,16 +79,19 @@ describe('the prompt', () => {
   const PINNED: Record<string, string> = {
     'understand-1':
       '7afa76306b10f667301334ace50f2289d4f1384a598937a1beb1d6c309b781ed',
+    // TA-L1: "ms" joins the language list (ms-MY is the 20th locale)
+    'understand-2':
+      '257338826e3488c0bfbb2c917261ffcef66d0b41b5ed279fd0d8aec48b94384a',
   };
 
   it('has a version and a text that match what was pinned', async () => {
-    expect(UNDERSTAND_PROMPT_VERSION).toBe('understand-1');
+    expect(UNDERSTAND_PROMPT_VERSION).toBe('understand-2');
     expect(await sha256Hex(UNDERSTAND_SYSTEM_PROMPT)).toBe(
       PINNED[UNDERSTAND_PROMPT_VERSION]
     );
   });
 
-  it('names exactly the eight labels, the 17 languages and the contract id', () => {
+  it('names exactly the eight labels, the 18 languages and the contract id', () => {
     for (const intent of UNDERSTAND_INTENTS) {
       expect(UNDERSTAND_SYSTEM_PROMPT).toContain(`"${intent}"`);
     }
@@ -110,6 +113,7 @@ describe('the prompt', () => {
       'id',
       'th',
       'tr',
+      'ms',
       'und',
     ]) {
       expect(UNDERSTAND_SYSTEM_PROMPT).toContain(`"${language}"`);

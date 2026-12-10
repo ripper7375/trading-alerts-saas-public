@@ -1,48 +1,37 @@
 'use client';
 
-import { Brain, BellRing, Layers, Calculator, Cpu } from 'lucide-react';
+import { LineChart, BellRing, Layers, Cpu } from 'lucide-react';
 import { useLocale } from '@/lib/context/locale-context';
 
 const features = [
   {
-    icon: Brain,
-    title: 'AI Pattern Recognition',
-    description:
-      'Automated scanning for double bottoms, head & shoulders, order blocks, and Liquidity Sweeps in real time across M5 to D1 timeframes.',
-    badge: 'Real-time AI',
+    icon: LineChart,
+    title: 'Live Charts',
+    description: 'Live XAUUSD M5 and M15 charts with no time limit.',
+    badge: 'FREE',
     color: 'from-amber-500 to-amber-600',
     borderColor: 'hover:border-amber-500/50',
     glowColor: 'group-hover:shadow-amber-500/10',
   },
   {
     icon: BellRing,
-    title: 'Sub-500ms Breach Alerts',
+    title: 'Price Alerts',
     description:
-      'Set precise price breach and trendline alert triggers evaluated every 500ms on server-side engine with instant push notifications.',
-    badge: '<500ms Latency',
+      'Set price alerts on XAUUSD M5 and M15. Our server checks them and marks triggered alerts on your Alerts page.',
+    badge: 'PRO',
     color: 'from-emerald-500 to-emerald-600',
     borderColor: 'hover:border-emerald-500/50',
     glowColor: 'group-hover:shadow-emerald-500/10',
   },
   {
     icon: Layers,
-    title: 'Multi-Model Confluence',
+    title: 'Multi-Timeframe Overlay',
     description:
-      'Dual AI models cross-examine technical signals and macroeconomic sentiment to produce a 0–100% Confluence Score before you enter.',
-    badge: 'Dual AI Verification',
+      'Show the M5 channel on your M15 chart to compare both timeframes.',
+    badge: 'PRO',
     color: 'from-cyan-500 to-cyan-600',
     borderColor: 'hover:border-cyan-500/50',
     glowColor: 'group-hover:shadow-cyan-500/10',
-  },
-  {
-    icon: Calculator,
-    title: 'Risk & Order Calculator',
-    description:
-      'Institutional lot size computation based on account equity, maximum risk % per trade, spread buffer, and precise pip distance.',
-    badge: '1-Click Execution',
-    color: 'from-purple-500 to-purple-600',
-    borderColor: 'hover:border-purple-500/50',
-    glowColor: 'group-hover:shadow-purple-500/10',
   },
 ];
 
@@ -66,13 +55,13 @@ export function LandingFeatures() {
           </h2>
           <p className="text-base text-slate-500 dark:text-slate-400 sm:text-lg">
             {t(
-              'DavinTrade combines ultra-low latency price monitoring with cutting-edge conversational AI models to give you an unshakeable market edge.'
+              'DavinTrade brings XAUUSD charts and PRO price alerts into one place. It places no orders.'
             )}
           </p>
         </div>
 
         {/* Feature Grid */}
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((item, idx) => {
             const Icon = item.icon;
             return (

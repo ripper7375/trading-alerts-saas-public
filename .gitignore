@@ -215,6 +215,8 @@ docs/handoffs/2026-11-01-sec-audit-cloudflare-hardening-*.md
 davintrade-security-monitoring-pipeline/
 # Stripe US (Wyoming LLC) migration drafts: Stripe inquiry and compliance notes, may hold LLC/EIN details
 davintrade-stripe-US-wyoming-llc/
+# Skrill payment-channel design drafts: merchant-entity, category and fee notes, may later hold Skrill account details
+davintrade-skrill-payment/
 # davintrade.com marketing workspace (raw ~560 MB media, Harness legal/review notes, and isolated web/ private repo):
 # kept strictly out of the public trading-alerts-saas-public repository
 /davintrade-dot-com/
@@ -226,3 +228,10 @@ davintrade-stripe-US-wyoming-llc/
 # Executor's, and were accumulating untracked -- flagged in chat 2026-11-14, addressed here).
 # Scoped to this one folder, not repo-wide: other mql5-indicators/ folders track .ex5 on purpose.
 backend-stack-c/1_EA-and-backfill-worker-on-contabo-vps/v2_29_data_pipeline_architecture/mq5/new-market-context-synthesis-and-analysis-architecture/*.ex5
+# Private planning notes: kept out of the public repository
+davintrade-ads-strategy/
+# Ad landing-page plans, orders, reports and legal drafts: private working notes
+davintrade-landing-page-for-ads/
+# Company formation guide and security hardening spec: private working notes
+davintrade-us-llc-wyoming-registeration-and-annual-filing/
+davintrade-openrouter-security/

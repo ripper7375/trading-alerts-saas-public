@@ -503,8 +503,6 @@ export function buildSubscriptionConfirmationEmail(
           ctx.h('subscription.pro2'),
           ctx.h('subscription.pro3'),
           ctx.h('subscription.pro4'),
-          ctx.h('subscription.pro5'),
-          ctx.h('subscription.pro6'),
         ])}`;
 
   const upgradeLink = textLink(
@@ -516,7 +514,6 @@ export function buildSubscriptionConfirmationEmail(
         ${card.ul(ctx, [
           ctx.h('subscription.free1'),
           ctx.h('subscription.free2'),
-          ctx.h('subscription.free3'),
         ])}
         ${card.p(ctx.h('subscription.upgradeLead', { link: raw(upgradeLink) }), '16px 0')}`;
 

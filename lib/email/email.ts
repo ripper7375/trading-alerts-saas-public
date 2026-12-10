@@ -704,7 +704,6 @@ export function getUpgradePromptEmail(
           ${benefits[reason]}
           <li><strong>100 price alerts</strong> plus drawing-engine line alerts</li>
           <li><strong>Multi-timeframe visualization</strong> for XAUUSD M5/M15</li>
-          <li><strong>300 API requests/hour</strong> (vs 60 on Free)</li>
           <li><strong>7-day free trial</strong> to test all features</li>
         </ul>
 

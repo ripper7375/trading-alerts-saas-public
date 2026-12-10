@@ -30,10 +30,12 @@ jest.mock('@/components/workspace/trading-workspace', () => ({
     instantPromptsEnabled?: boolean;
     replyEnabled?: boolean;
     onOpenUpgradeModal?: () => void;
+    aiAnalystEnabled?: boolean;
   }) => (
     <button
       type="button"
       data-testid="workspace"
+      data-ai={String(props.aiAnalystEnabled)}
       data-tier={props.tier}
       data-instant={String(props.instantPromptsEnabled)}
       data-reply={String(props.replyEnabled)}
@@ -44,8 +46,18 @@ jest.mock('@/components/workspace/trading-workspace', () => ({
 }));
 
 jest.mock('@/components/ui/pro-upgrade-modal', () => ({
-  ProUpgradeModal: ({ isOpen }: { isOpen: boolean }) => (
-    <div data-testid="upgrade-modal" data-open={String(isOpen)} />
+  ProUpgradeModal: ({
+    isOpen,
+    featureName,
+  }: {
+    isOpen: boolean;
+    featureName?: string;
+  }) => (
+    <div
+      data-testid="upgrade-modal"
+      data-open={String(isOpen)}
+      data-feature={featureName}
+    />
   ),
 }));
 
@@ -231,6 +243,22 @@ describe('the workspace shells hand the flag to the shared workspace', () => {
       'data-open',
       'true'
     );
+  });
+
+  it('/free: the upgrade modal names only what PRO has today (TA-P9)', () => {
+    render(<FreeWorkspace />);
+    expect(screen.getByTestId('upgrade-modal')).toHaveAttribute(
+      'data-feature',
+      'PRO chart tools and alerts'
+    );
+  });
+
+  it('/free: the workspace is told whether the AI Analyst is live (TA-P9)', () => {
+    const { unmount } = render(<FreeWorkspace />);
+    expect(screen.getByTestId('workspace')).toHaveAttribute('data-ai', 'false');
+    unmount();
+    render(<FreeWorkspace aiAnalystEnabled />);
+    expect(screen.getByTestId('workspace')).toHaveAttribute('data-ai', 'true');
   });
 
   it('/free: off by default', () => {

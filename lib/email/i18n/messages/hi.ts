@@ -170,12 +170,9 @@ export const hi: EmailMessages = {
     '**मल्टी-टाइमफ़्रेम विज़ुअलाइज़ेशन** - M15 चार्ट पर M5 स्ट्रक्चर ओवरले करें',
   'subscription.pro4':
     '**XAUUSD की विशेष जानकारी** - M5/M15 इंडिकेटर का पूरा डेटा (सभी 79 कॉलम)',
-  'subscription.pro5': '**प्रति घंटे 300 API अनुरोध**',
-  'subscription.pro6': '**प्राथमिकता सपोर्ट और डेटा एक्सपोर्ट**',
   'subscription.freeHeading': 'आपके निःशुल्क प्लान में शामिल है:',
   'subscription.free1': '**XAUUSD (सोना)** - M5 और M15 चार्ट',
   'subscription.free2': '**पूरा इंडिकेटर डेटा** - Pro जैसा ही मार्केट डेटा',
-  'subscription.free3': '**प्रति घंटे 60 API अनुरोध**',
   'subscription.upgradeLead':
     'अलर्ट, लाइन अलर्ट और मल्टी-टाइमफ़्रेम व्यू के लिए {link}!',
   'subscription.upgradeLink': 'Pro में अपग्रेड करें',

@@ -67,6 +67,7 @@ const LOCALES = [
   'id',
   'th',
   'tr',
+  'ms-MY',
 ];
 const KINDS = ['STAND_IN', 'LIVE'];
 const FORBIDDEN_KEY = /equity|commission/i;
@@ -235,7 +236,8 @@ function structureProblems(all) {
 const contentSha256 = (all) =>
   sha256(canonical(LOCALES.map((locale) => [locale, all[locale]])));
 
-const cell = (text) => String(text).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const cell = (text) =>
+  String(text).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 function renderReview(all) {
   const first = all[LOCALES[0]].source;

@@ -25,12 +25,15 @@ import type {
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { usePresentation } from '@/components/workspace/presentation-context';
+
 import { AlertDialog, type LineAlertValues } from './AlertDialog';
 import { AlertsPanel } from './AlertsPanel';
 import { DrawingEngine } from './engine/DrawingEngine';
 import { PointerController } from './engine/PointerController';
 import {
   createDrawingPersistence,
+  createInMemoryPersistence,
   type DrawingPersistence,
 } from './persistence';
 import { StyleEditor } from './StyleEditor';
@@ -89,8 +92,11 @@ export function DrawingLayer({
   const [alertsRefreshKey, setAlertsRefreshKey] = useState(0);
 
   const { data: session } = useSession();
-  const tier: Tier =
-    session?.user?.tier === 'PRO' || session?.user?.tier === 'FREE'
+  // presentation mode (`/terminal-ads`): drawings live in memory only, nothing is saved or alerted
+  const presentation = usePresentation() !== null;
+  const tier: Tier = presentation
+    ? 'PRO'
+    : session?.user?.tier === 'PRO' || session?.user?.tier === 'FREE'
       ? session.user.tier
       : 'FREE';
 
@@ -99,7 +105,9 @@ export function DrawingLayer({
     if (!overlay) return;
 
     let cancelled = false;
-    const persistence = createDrawingPersistence(symbol, timeframe);
+    const persistence = presentation
+      ? createInMemoryPersistence()
+      : createDrawingPersistence(symbol, timeframe);
     persistenceRef.current = persistence;
 
     const engine = new DrawingEngine(chart, series, {
@@ -145,7 +153,15 @@ export function DrawingLayer({
       engineRef.current = null;
       persistenceRef.current = null;
     };
-  }, [chart, series, symbol, timeframe, onMarksChange, onActiveToolChange]);
+  }, [
+    chart,
+    series,
+    symbol,
+    timeframe,
+    onMarksChange,
+    onActiveToolChange,
+    presentation,
+  ]);
 
   useEffect(() => {
     if (externalTool !== undefined && engineRef.current) {
@@ -164,8 +180,8 @@ export function DrawingLayer({
   };
 
   const handleAddAlert = (): void => {
-    // V8: line alerts are PRO-exclusive (server enforces too).
-    if (tier !== 'PRO') return;
+    // V8: line alerts are PRO-exclusive (server enforces too); a presentation saves nothing to alert on.
+    if (tier !== 'PRO' || presentation) return;
     const engine = engineRef.current;
     if (!engine) return;
     const levels = engine.getSelectedAlertLevels();

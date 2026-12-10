@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { usePresentation } from '@/components/workspace/presentation-context';
 import type { LatestContainmentRate } from '@/lib/indicator-statistics/queries';
 import {
   startVisiblePolling,
@@ -22,6 +23,8 @@ const REFRESH_MS = 5 * 60 * 1000;
  */
 export function useContainmentRates(): LatestContainmentRate[] {
   const [rates, setRates] = useState<LatestContainmentRate[]>([]);
+  // presentation mode (`/terminal-ads`): the snapshot answers, never the network
+  const marketFetch = usePresentation()?.fetchMarket;
 
   useEffect(() => {
     // Aborted on unmount so an in-flight request cannot resolve into a
@@ -29,7 +32,10 @@ export function useContainmentRates(): LatestContainmentRate[] {
     // -- same shape as useUpcomingEvents.
     const load = async ({ signal, isStopped }: PollRequest) => {
       try {
-        const res = await fetch('/api/market/indicator-statistics', { signal });
+        const res = await (marketFetch ?? fetch)(
+          '/api/market/indicator-statistics',
+          { signal }
+        );
         const data: { rates?: LatestContainmentRate[] } = res.ok
           ? await res.json()
           : {};
@@ -42,7 +48,7 @@ export function useContainmentRates(): LatestContainmentRate[] {
     };
 
     return startVisiblePolling(load, REFRESH_MS);
-  }, []);
+  }, [marketFetch]);
 
   return rates;
 }

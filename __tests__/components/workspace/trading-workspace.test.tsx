@@ -99,8 +99,18 @@ jest.mock('@/components/chat-sidebar', () => ({
 
 jest.mock('@/components/chat-panel', () => ({
   __esModule: true,
-  default: ({ onCollapsePanel }: { onCollapsePanel?: () => void }) => (
-    <button type="button" onClick={onCollapsePanel}>
+  default: ({
+    onCollapsePanel,
+    aiAnalystEnabled,
+  }: {
+    onCollapsePanel?: () => void;
+    aiAnalystEnabled?: boolean;
+  }) => (
+    <button
+      type="button"
+      data-ai={String(aiAnalystEnabled)}
+      onClick={onCollapsePanel}
+    >
       Collapse AI Analyst
     </button>
   ),
@@ -156,6 +166,18 @@ describe('TradingWorkspace -- panel collapse', () => {
       LOCALE_STORAGE_KEY,
       JSON.stringify(defaultPreferences)
     );
+  });
+
+  it('tells the chat panel whether the AI Analyst is live, off unless the page says so (TA-P9)', () => {
+    const ai = (): string | null =>
+      screen
+        .getByRole('button', { name: 'Collapse AI Analyst' })
+        .getAttribute('data-ai');
+    const { unmount } = render(<TradingWorkspace tier="FREE" />);
+    expect(ai()).toBe('false');
+    unmount();
+    render(<TradingWorkspace tier="FREE" aiAnalystEnabled />);
+    expect(ai()).toBe('true');
   });
 
   afterEach(() => {

@@ -45,6 +45,7 @@ import ur from '@/config/reply/wording/phrases/ur.json';
 import vi from '@/config/reply/wording/phrases/vi.json';
 import zh from '@/config/reply/wording/phrases/zh.json';
 import zhTW from '@/config/reply/wording/phrases/zh-TW.json';
+import ms from '@/config/reply/wording/phrases/ms.json';
 
 import { LOCALES, familyOfLocale } from '../contracts/intake';
 import type { Locale } from '../contracts/intake';
@@ -94,6 +95,7 @@ export const WORDING_LANGUAGES = [
   'id',
   'th',
   'tr',
+  'ms',
 ] as const;
 export type WordingLanguage = (typeof WORDING_LANGUAGES)[number];
 
@@ -129,6 +131,7 @@ const LATIN: ReadonlySet<string> = new Set([
   'fr',
   'id',
   'tr',
+  'ms',
 ]);
 
 const INVISIBLE = /[\p{Cf}\p{Variation_Selector}\uD800-\uDFFF]/gu;
@@ -692,6 +695,7 @@ export const SHIPPED_WORDING_FILES: RawWording = {
     ko,
     zh,
     'zh-TW': zhTW,
+    ms,
     ur,
     hi,
     vi,

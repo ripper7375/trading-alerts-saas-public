@@ -57,11 +57,11 @@ MANIFEST_SCHEMA = "labelled-run-manifest/1"
 POINTER_SCHEMA = "labelled-run-pointer/1"
 APPROVAL_SCHEMA = "labelled-approval/1"
 
-#: The 19 interface locales, in the order of `lib/i18n/languages.ts`. The English base is the reference.
+#: The 20 interface locales, in the order of `lib/i18n/languages.ts`. The English base is the reference.
 ENGLISH = "en-US"
 LOCALES: tuple[str, ...] = (
     "en-US", "en-GB", "es", "de", "pt", "pt-BR", "it", "ja", "ar", "fr",
-    "ko", "zh", "zh-TW", "ur", "hi", "vi", "id", "th", "tr",
+    "ko", "zh", "zh-TW", "ur", "hi", "vi", "id", "th", "tr", "ms-MY",
 )  # fmt: skip
 TRANSLATED = tuple(locale for locale in LOCALES if locale != ENGLISH)
 
@@ -486,7 +486,7 @@ def check_run(run: Run, labelled: LabelledSet, *, glossary_version: str, routing
     if manifest.get("routing_version") != routing_version:
         problems.append(_fail(where, "STALE_ROUTING", f"recorded under {manifest.get('routing_version')}, the matrix is {routing_version}"))
     if manifest.get("locales") != list(LOCALES):
-        problems.append(_fail(where, "RUN_INVALID", "the run must cover the 19 locales in the order of the app"))
+        problems.append(_fail(where, "RUN_INVALID", "the run must cover the 20 locales in the order of the app"))
     shas = manifest.get("locale_sha256") if isinstance(manifest.get("locale_sha256"), dict) else {}
     for locale, file in labelled.locales.items():
         if shas.get(locale) != canonical_sha(file):

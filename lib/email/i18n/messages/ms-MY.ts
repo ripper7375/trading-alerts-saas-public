@@ -1,0 +1,301 @@
+import type { EmailMessages } from './en-US';
+
+export const msMY: EmailMessages = {
+  // ── Shared ────────────────────────────────────────────────────────────────
+  'common.greeting': 'Hai {name},',
+  'common.userFallback': 'Pengguna',
+  'common.questions':
+    'Jika anda mempunyai sebarang soalan, balas e-mel ini atau lawati pusat bantuan kami.',
+  'common.signature': 'Pasukan {app}',
+  'common.needHelpContact': 'Perlukan bantuan? Hubungi kami di {email}',
+  'common.needHelpReply':
+    'Perlukan bantuan? Balas e-mel ini atau hubungi kami di {email}',
+  'common.securityAlertsNote':
+    'Anda menerima e-mel ini kerana makluman keselamatan anda diaktifkan.',
+  'common.manageNotifications': 'Urus keutamaan pemberitahuan',
+
+  'label.time': 'Masa:',
+  'label.location': 'Lokasi:',
+  'label.ipAddress': 'Alamat IP:',
+  'label.device': 'Peranti:',
+  'label.browser': 'Pelayar:',
+  'label.os': 'Sistem Pengendalian:',
+
+  'value.unknown': 'Tidak diketahui',
+  'value.unknownLocation': 'Lokasi tidak diketahui',
+  'value.device.desktop': 'Komputer meja',
+  'value.device.mobile': 'Telefon mudah alih',
+  'value.device.tablet': 'Tablet',
+
+  'billing.perMonth': '{price}/bulan',
+  'billing.perYear': '{price}/tahun',
+  'billing.perThreeDays': '{price}/3 hari',
+
+  'security.changePassword': 'Tukar kata laluan anda dengan segera',
+  'security.secureButton': 'Lindungi Akaun Saya',
+
+  'freeTier.xauusd': 'XAUUSD (Emas) pada M5 dan M15',
+  'freeTier.marketData': 'Data pasaran penuh dan lapisan penunjuk',
+  'freeTier.noAlerts': 'Tiada makluman harga (ciri PRO)',
+
+  // ── Welcome (sent once the address is verified) ───────────────────────────
+  'welcome.title': 'Selamat datang ke Trading Alerts',
+  'welcome.heading': 'Selamat datang ke Trading Alerts, {name}!',
+  'welcome.body':
+    'Akaun anda telah berjaya dibuat. Anda kini bersedia untuk menetapkan makluman dagangan pertama anda!',
+  'welcome.getStarted': 'Mulakan:',
+  'welcome.step1': 'Buka carta XAUUSD pada M5 atau M15',
+  'welcome.step2': 'Terokai lapisan saluran dan struktur',
+  'welcome.step3': 'Sesuaikan keutamaan pemberitahuan anda',
+  'welcome.button': 'Pergi ke Papan Pemuka',
+  'welcome.subject': 'Selamat datang ke Trading Alerts!',
+
+  // ── Affiliate welcome ─────────────────────────────────────────────────────
+  'affiliateWelcome.title': 'Selamat datang ke Program Afiliat',
+  'affiliateWelcome.heading': 'Anda kini Rakan Afiliat, {name}!',
+  'affiliateWelcome.body':
+    'Akaun afiliat anda sudah aktif. Kami telah menjana {count} kod rujukan pertama anda — kod tersebut sudah tersedia di papan pemuka anda.',
+  'affiliateWelcome.button': 'Pergi ke Papan Pemuka Afiliat',
+  'affiliateWelcome.footer':
+    'Pembayaran dihantar melalui Wise sebaik sahaja baki anda melepasi jumlah minimum bulanan. Jika anda mempunyai sebarang soalan, balas e-mel ini atau lawati pusat bantuan kami.',
+  'affiliateWelcome.subject': 'Anda kini Rakan Afiliat - Trading Alerts',
+
+  // ── Verify e-mail address ─────────────────────────────────────────────────
+  'verify.heading': 'Sahkan Alamat E-mel Anda',
+  'verify.body':
+    'Hai {name}, sila klik butang di bawah untuk mengesahkan alamat e-mel anda dan mengaktifkan akaun anda.',
+  'verify.button': 'Sahkan Alamat E-mel',
+  'verify.ignore':
+    'Jika anda tidak membuat akaun di Trading Alerts, anda boleh mengabaikan e-mel ini dengan selamat.',
+  'verify.expiry': 'Pautan ini akan tamat tempoh dalam 24 jam.',
+  'verify.subject': 'Sahkan E-mel Anda - Trading Alerts',
+
+  // ── Reset password ────────────────────────────────────────────────────────
+  'reset.heading': 'Tetapkan Semula Kata Laluan Anda',
+  'reset.body':
+    'Hai {name}, kami menerima permintaan untuk menetapkan semula kata laluan anda. Klik butang di bawah untuk membuat kata laluan baharu.',
+  'reset.button': 'Tetapkan Semula Kata Laluan',
+  'reset.ignore':
+    'Jika anda tidak meminta penetapan semula kata laluan, anda boleh mengabaikan e-mel ini dengan selamat. Kata laluan anda tidak akan berubah.',
+  'reset.expiry': 'Pautan ini akan tamat tempoh dalam 1 jam.',
+  'reset.subject': 'Tetapkan Semula Kata Laluan Anda - Trading Alerts',
+
+  // ── New device sign-in ────────────────────────────────────────────────────
+  'newDevice.heading': 'Log Masuk daripada Peranti Baharu Dikesan',
+  'newDevice.body':
+    'Hai {name}, kami mengesan log masuk ke akaun Trading Alerts anda daripada peranti baharu:',
+  'newDevice.ifYou':
+    '**Jika itu anda:** Tiada tindakan diperlukan. Anda boleh mengabaikan e-mel ini dengan selamat.',
+  'newDevice.ifNotYou':
+    '**Jika itu bukan anda:** Seseorang mungkin mempunyai akses kepada akaun anda. Kami mengesyorkan:',
+  'newDevice.tip2':
+    'Semak sesi aktif anda dan log keluar peranti yang tidak dikenali',
+  'newDevice.tip3': 'Aktifkan pengesahan dua faktor untuk keselamatan tambahan',
+  'newDevice.subject': 'Makluman Keselamatan: Log Masuk Peranti Baharu Dikesan',
+
+  // ── Password changed ──────────────────────────────────────────────────────
+  'passwordChanged.heading': 'Kata Laluan Berjaya Ditukar',
+  'passwordChanged.body':
+    'Hai {name}, kata laluan akaun Trading Alerts anda telah ditukar.',
+  'passwordChanged.ifYou':
+    '**Jika anda membuat perubahan ini:** Tiada tindakan diperlukan. Akaun anda selamat.',
+  'passwordChanged.ifNotYou':
+    '**Jika anda tidak membuat perubahan ini:** Akaun anda mungkin telah dicerobohi. Sila:',
+  'passwordChanged.tip1':
+    'Tetapkan semula kata laluan anda dengan segera menggunakan ciri "Lupa Kata Laluan"',
+  'passwordChanged.tip2':
+    'Semak akaun anda untuk sebarang perubahan tanpa kebenaran',
+  'passwordChanged.tip3':
+    'Hubungi pasukan sokongan kami jika anda memerlukan bantuan',
+  'passwordChanged.subject': 'Makluman Keselamatan: Kata Laluan Ditukar',
+
+  // ── Two-factor authentication enabled ─────────────────────────────────────
+  'twoFactorEnabled.heading': 'Pengesahan Dua Faktor Diaktifkan',
+  'twoFactorEnabled.body':
+    'Hai {name}, pengesahan dua faktor telah berjaya diaktifkan pada akaun Trading Alerts anda.',
+  'twoFactorEnabled.remindersHeading': 'Peringatan Penting:',
+  'twoFactorEnabled.reminder1':
+    'Simpan kod sandaran anda di tempat yang selamat',
+  'twoFactorEnabled.reminder2':
+    'Anda memerlukan aplikasi pengesah anda untuk log masuk',
+  'twoFactorEnabled.reminder3':
+    'Jika anda kehilangan akses kepada pengesah anda, gunakan kod sandaran',
+  'twoFactorEnabled.ifNotYou':
+    '**Jika anda tidak mengaktifkan 2FA:** Akaun anda mungkin telah dicerobohi. Sila hubungi sokongan dengan segera.',
+  'twoFactorEnabled.button': 'Urus Tetapan Keselamatan',
+  'twoFactorEnabled.subject':
+    'Makluman Keselamatan: Pengesahan Dua Faktor Diaktifkan',
+
+  // ── Two-factor authentication disabled ────────────────────────────────────
+  'twoFactorDisabled.heading': 'Pengesahan Dua Faktor Dinyahaktifkan',
+  'twoFactorDisabled.body':
+    'Hai {name}, pengesahan dua faktor telah dinyahaktifkan pada akaun Trading Alerts anda.',
+  'twoFactorDisabled.warning':
+    'Akaun anda kini kurang selamat tanpa pengesahan dua faktor.',
+  'twoFactorDisabled.ifYou':
+    '**Jika anda menyahaktifkan 2FA:** Kami mengesyorkan anda mengaktifkannya semula untuk keselamatan maksimum.',
+  'twoFactorDisabled.ifNotYou':
+    '**Jika anda tidak menyahaktifkan 2FA:** Akaun anda mungkin telah dicerobohi. Sila:',
+  'twoFactorDisabled.tip2': 'Aktifkan semula pengesahan dua faktor',
+  'twoFactorDisabled.tip3':
+    'Semak akaun anda untuk sebarang perubahan tanpa kebenaran',
+  'twoFactorDisabled.subject':
+    'Makluman Keselamatan: Pengesahan Dua Faktor Dinyahaktifkan',
+
+  // ── Payout details added or changed (affiliate payouts) ──────────────────
+  'payoutDetails.heading': 'Butiran Pembayaran Keluar Diubah',
+  'payoutDetails.body':
+    'Hai {name}, butiran pembayaran keluar telah ditambah atau diubah pada akaun afiliat Trading Alerts anda.',
+  'payoutDetails.holdLabel': 'Pembayaran keluar ditahan sehingga:',
+  'payoutDetails.hold':
+    'Demi perlindungan anda, pembayaran keluar ke butiran ini ditahan selama {hours} jam. Pendapatan anda selamat dan akan dibayar setelah tempoh tahanan tamat.',
+  'payoutDetails.ifYou':
+    '**Jika anda membuat perubahan ini:** tiada tindakan diperlukan.',
+  'payoutDetails.ifNotYou':
+    '**Jika anda tidak membuat perubahan ini:** akaun anda mungkin telah dicerobohi. Sila:',
+  'payoutDetails.tip2':
+    'Hubungi pasukan sokongan kami sebelum tempoh tahanan tamat',
+  'payoutDetails.tip3':
+    'Semak akaun anda untuk sebarang perubahan tanpa kebenaran',
+  'payoutDetails.subject':
+    'Makluman Keselamatan: Butiran Pembayaran Keluar Anda Telah Diubah',
+
+  // ── Account deletion (confirm or cancel) ──────────────────────────────────
+  'accountDeletion.heading': 'Sahkan Pemadaman Akaun Anda',
+  'accountDeletion.body':
+    'Hai {name}, kami menerima permintaan untuk memadamkan akaun Trading Alerts anda secara kekal.',
+  'accountDeletion.confirmIntro':
+    '**Untuk meneruskan,** sahkan pemadaman dengan butang di bawah. Tindakan ini tidak boleh dibatalkan.',
+  'accountDeletion.confirmButton': 'Sahkan Pemadaman Akaun',
+  'accountDeletion.cancelIntro':
+    '**Jika anda berubah fikiran, atau itu bukan anda,** batalkan permintaan tersebut:',
+  'accountDeletion.cancelButton': 'Batalkan Permintaan Pemadaman',
+  'accountDeletion.expiry':
+    'Pautan ini tamat tempoh pada {date}. Sesiapa yang mempunyai pautan ini boleh bertindak ke atas permintaan anda, jadi sila jangan majukan e-mel ini.',
+  'accountDeletion.subject': 'Sahkan Pemadaman Akaun Anda - Trading Alerts',
+
+  // ── Subscription confirmed ────────────────────────────────────────────────
+  'subscription.heading': 'Langganan Disahkan!',
+  'subscription.body':
+    'Hai {name}, langganan **{plan}** anda kini sudah aktif.',
+  'subscription.planDetails': 'Butiran Pelan',
+  'subscription.tier': 'Peringkat:',
+  'subscription.billing': 'Pengebilan:',
+  'subscription.trial':
+    'Percubaan Percuma 7 Hari: Kad anda tidak akan dicaj sehingga percubaan anda tamat.',
+  'subscription.proHeading': 'Apa yang Anda Dapat dengan Pro:',
+  'subscription.pro1':
+    '**100 Makluman Harga** - Jangan terlepas peluang dagangan',
+  'subscription.pro2':
+    '**Makluman Garisan Enjin Lukisan** - Lukis garisan pada carta, dapatkan makluman apabila harga menyentuhnya',
+  'subscription.pro3':
+    '**Visualisasi Pelbagai Jangka Masa** - Lapiskan struktur M5 pada carta M15',
+  'subscription.pro4':
+    '**Cerapan XAUUSD Eksklusif** - Data penunjuk M5/M15 penuh (kesemua 79 lajur)',
+  'subscription.freeHeading': 'Pelan Percuma Anda Termasuk:',
+  'subscription.free1': '**XAUUSD (Emas)** - Carta M5 dan M15',
+  'subscription.free2':
+    '**Data Penunjuk Penuh** - Data pasaran yang sama seperti Pro',
+  'subscription.upgradeLead':
+    '{link} untuk makluman, makluman garisan dan paparan pelbagai jangka masa!',
+  'subscription.upgradeLink': 'Naik taraf ke Pro',
+  'subscription.subject': 'Langganan {plan} Disahkan',
+
+  // ── Subscription cancelled (user-initiated, effective now) ────────────────
+  'cancellation.heading': 'Langganan Dibatalkan',
+  'cancellation.body': 'Langganan {app} PRO anda telah dibatalkan.',
+  'cancellation.freeAccess': 'Anda kini mempunyai akses peringkat FREE:',
+  'cancellation.changedMind': 'Berubah fikiran?',
+  'cancellation.upgradeAgain':
+    'Anda boleh naik taraf semula pada bila-bila masa untuk mendapat semula akses kepada semua ciri PRO.',
+  'cancellation.button': 'Lihat Harga',
+  'cancellation.thanks': 'Terima kasih kerana mencuba PRO!',
+  'cancellation.subject': 'Langganan PRO anda telah dibatalkan',
+
+  // ── Payment failed ────────────────────────────────────────────────────────
+  'paymentFailed.heading': 'Pembayaran Gagal',
+  'paymentFailed.body':
+    'Kami tidak dapat memproses pembayaran anda untuk {app} PRO ({amount}).',
+  'paymentFailed.reason': '**Sebab:** {reason}',
+  'paymentFailed.action':
+    '**Sila kemas kini kaedah pembayaran anda dalam masa 3 hari** untuk mengekalkan akses PRO anda.',
+  'paymentFailed.button': 'Kemas Kini Kaedah Pembayaran',
+  'paymentFailed.downgrade':
+    'Jika tidak diselesaikan, akaun anda akan diturunkan taraf ke peringkat FREE.',
+  'paymentFailed.subject': 'Pembayaran Gagal - Tindakan Diperlukan',
+
+  // ── Payment receipt ───────────────────────────────────────────────────────
+  'receipt.title': 'Resit Pembayaran',
+  'receipt.heading': 'Pembayaran Berjaya',
+  'receipt.body': 'Pembayaran anda telah berjaya!',
+  'receipt.description': 'Penerangan',
+  'receipt.descriptionValue': '{app} PRO - Bulanan',
+  'receipt.amount': 'Jumlah',
+  'receipt.date': 'Tarikh',
+  'receipt.nextBilling': 'Tarikh pengebilan seterusnya',
+  'receipt.button': 'Muat Turun Invois',
+  'receipt.thanks': 'Terima kasih kerana menjadi ahli PRO!',
+  'receipt.subject': 'Resit Pembayaran - {app} PRO',
+
+  // ── Subscription cancelled (access continues until the period ends) ───────
+  'canceled.heading': 'Langganan Dibatalkan',
+  'canceled.body': 'Langganan **{plan}** anda telah dibatalkan.',
+  'canceled.accessUntil': '**Akses Sehingga:** {date}',
+  'canceled.accessNote':
+    'Anda akan terus mempunyai akses {plan} sehingga {date}.',
+  'canceled.afterwards':
+    'Selepas itu, akaun anda akan kembali ke pelan **Free** dengan:',
+  'canceled.reactivate': 'Berubah fikiran? {link}',
+  'canceled.reactivateLink': 'Aktifkan semula langganan anda',
+  'canceled.subject': 'Langganan Dibatalkan - Trading Alerts',
+
+  // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
+  'resumed.heading': 'Langganan Disambung Semula',
+  'resumed.body': 'Langganan **{plan}** anda akan diteruskan.',
+  'resumed.nextBilling': '**Tarikh Pengebilan Seterusnya:** {date}',
+  'resumed.note':
+    'Pembatalan anda telah ditarik balik. Anda mengekalkan akses {plan} penuh dan langganan anda diperbaharui secara automatik pada {date}.',
+  'resumed.manage':
+    'Anda boleh menyemak langganan anda pada bila-bila masa. {link}',
+  'resumed.manageLink': 'Buka tetapan pengebilan',
+  'resumed.subject': 'Langganan {plan} anda akan diteruskan - Trading Alerts',
+
+  // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
+  'upgraded.heading': 'Beralih kepada Pengebilan Tahunan',
+  'upgraded.body': 'Langganan **{plan}** anda kini dibil setiap tahun.',
+  'upgraded.charged': '**Dicaj hari ini:** {amount}',
+  'upgraded.price': '**Harga tahunan:** {price}',
+  'upgraded.nextBilling': '**Tarikh pengebilan seterusnya:** {date}',
+  'upgraded.firstCharge': '**Caj pertama:** {date}',
+  'upgraded.note':
+    'Caj hari ini ialah harga tahunan ditolak kredit bagi bahagian tempoh bulanan semasa anda yang belum digunakan.',
+  'upgraded.trialNote':
+    'Percubaan percuma anda diteruskan dan tiada apa-apa dicaj hari ini. Caj pertama anda, pada harga tahunan, ialah pada {date}.',
+  'upgraded.subject':
+    'Anda kini menggunakan pengebilan tahunan - Trading Alerts',
+  'switchScheduled.heading': 'Pertukaran ke Pengebilan Bulanan Dijadualkan',
+  'switchScheduled.body':
+    'Langganan **{plan}** anda akan bertukar kepada pengebilan bulanan pada {date}.',
+  'switchScheduled.date': '**Tarikh pertukaran:** {date}',
+  'switchScheduled.price': '**Harga bulanan mulai tarikh itu:** {price}',
+  'switchScheduled.note':
+    'Anda mengekalkan akses tahunan anda sehingga {date}. Tiada apa-apa dicaj atau dibayar balik sekarang, dan tiada kredit untuk tahun semasa.',
+  'switchScheduled.keep':
+    'Berubah fikiran? Anda boleh mengekalkan pengebilan tahunan sebelum tarikh itu. {link}',
+  'switchScheduled.subject':
+    'Pertukaran anda ke pengebilan bulanan telah dijadualkan - Trading Alerts',
+  'planChange.manage':
+    'Anda boleh menyemak langganan anda pada bila-bila masa. {link}',
+  'planChange.manageLink': 'Buka tetapan pengebilan',
+
+  // ── Affiliate commission ──────────────────────────────────────────────────
+  'commission.heading': 'Komisen Diperoleh!',
+  'commission.body':
+    'Berita baik! Kod afiliat anda baru sahaja digunakan dan anda telah memperoleh komisen.',
+  'commission.codeUsed': 'Kod Digunakan',
+  'commission.earned': 'Komisen Diperoleh',
+  'commission.total': 'Jumlah Pendapatan',
+  'commission.rate': '**Kadar Komisen:** {percent}% daripada hasil langganan',
+  'commission.button': 'Lihat Papan Pemuka',
+  'commission.subject': 'Komisen Diperoleh! {amount} - {app}',
+};

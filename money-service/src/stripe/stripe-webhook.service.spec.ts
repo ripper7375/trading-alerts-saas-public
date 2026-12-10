@@ -760,11 +760,15 @@ describe('StripeWebhookService', () => {
   describe('handleInvoiceSucceeded', () => {
     it('skips $0 invoices (trial period)', async () => {
       await service.handleInvoiceSucceeded({
+        id: 'inv_trial',
         customer: 'cus_123',
         amount_paid: 0,
+        currency: 'usd',
       } as unknown as Stripe.Invoice);
 
       expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+      // no PAYMENT_SUCCEEDED, so a free trial can never read as a Subscribe
+      expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
     });
 
     const baseInvoice = {
@@ -821,7 +825,19 @@ describe('StripeWebhookService', () => {
       });
       expect(outboxServiceMock.recordInTransaction).toHaveBeenCalledWith(
         prismaMock,
-        expect.objectContaining({ eventType: 'PAYMENT_SUCCEEDED' })
+        {
+          aggregateType: 'User',
+          aggregateId: 'user-1',
+          eventType: 'PAYMENT_SUCCEEDED',
+          payload: {
+            provider: 'STRIPE',
+            amountPaidUsd: 29,
+            nextBillingDate: expect.any(String),
+            // what operation-service needs to report the first paid invoice
+            invoiceId: 'inv_123',
+            currency: 'USD',
+          },
+        }
       );
     });
 

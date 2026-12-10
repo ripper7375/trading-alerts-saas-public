@@ -90,6 +90,7 @@ const ALL_LOCALES = [
   'id',
   'th',
   'tr',
+  'ms-MY',
 ];
 
 async function gate(
@@ -178,7 +179,7 @@ describe('the committed STAND-IN run', () => {
       'COST_TIME',
       'EXPECTATIONS',
     ]);
-    expect(summary.locales).toHaveLength(19);
+    expect(summary.locales).toHaveLength(20);
   });
 
   it('covers every cell of the scenario set once (a cell is a scenario, a trader type, a locale and a pass)', () => {
@@ -186,7 +187,7 @@ describe('the committed STAND-IN run', () => {
       (sum, scenario) =>
         sum +
         scenario.traders.length *
-          (scenario.locales === 'ALL' ? 19 : scenario.locales.length),
+          (scenario.locales === 'ALL' ? 20 : scenario.locales.length),
       0
     );
     expect(run.cells).toHaveLength(expected);
@@ -423,7 +424,7 @@ describe('the gate lets a model in only on a live run that meets every bar', () 
     );
   }, 60_000);
 
-  it('FAILS a registry row that does not list all 19 languages as good', async () => {
+  it('FAILS a registry row that does not list all 20 languages as good', async () => {
     const live = await liveCopyOf(stand, MODEL);
     const problems = await gate(
       live,

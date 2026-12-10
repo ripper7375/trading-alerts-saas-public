@@ -499,10 +499,10 @@ describe('parity', () => {
 });
 
 describe('glossary alignment', () => {
-  it('finds the glossary word for buy and sell in the direction lists of all 19 locales', () => {
+  it('finds the glossary word for buy and sell in the direction lists of all 20 locales', () => {
     const { rows, problems } = tool.glossaryRows(ROOT, tool.loadAll(ROOT));
     expect(problems).toEqual([]);
-    expect(rows).toHaveLength(2 * 19);
+    expect(rows).toHaveLength(2 * 20);
     expect(rows.every((r) => r.found && r.canonical !== null)).toBe(true);
     expect(
       rows
@@ -625,7 +625,7 @@ describe('the command line', () => {
 });
 
 describe('the corpus and the lists agree on the languages', () => {
-  it('cover the same 17 languages', () => {
+  it('cover the same 18 languages', () => {
     expect([...CORPUS_LANGUAGES].sort()).toEqual([...tool.LANGUAGES].sort());
     expect([...WORDING_LANGUAGES].sort()).toEqual([...tool.LANGUAGES].sort());
     expect(tool.WORDING_VERSION).toBe('wording.v1');
@@ -840,7 +840,7 @@ describe('the tool says what it found, in the words and the layout a person read
     const all = tool.loadAll(ROOT);
     const out = run(ROOT, 'parity').stdout.split('\n');
     expect(out[0]).toBe(['language', ...ALL_KEYS(all)].join('\t'));
-    expect(out).toHaveLength(1 + 17 + 1);
+    expect(out).toHaveLength(1 + 18 + 1);
     expect(out[out.length - 1]).toBe('');
     const en = readJson(ROOT, phraseFile('en'));
     const counts = [
@@ -854,7 +854,7 @@ describe('the tool says what it found, in the words and the layout a person read
       ),
     ];
     expect(out[1]).toBe(['en', ...counts].join('\t'));
-    expect(out.slice(1, 18).map((row) => row.split('\t')[0])).toEqual([
+    expect(out.slice(1, 19).map((row) => row.split('\t')[0])).toEqual([
       ...WORDING_LANGUAGES,
     ]);
   });
@@ -865,8 +865,8 @@ describe('the tool says what it found, in the words and the layout a person read
       'term\tside\tlocale\tglossary word\tin the direction lists'
     );
     expect(out[1]).toBe('buy\tlong\ten-US\tbuy\tyes');
-    expect(out).toHaveLength(1 + 38 + 1);
-    expect(out.filter((row) => row.endsWith('\tyes'))).toHaveLength(38);
+    expect(out).toHaveLength(1 + 40 + 1);
+    expect(out.filter((row) => row.endsWith('\tyes'))).toHaveLength(40);
 
     const root = copyTree();
     const file = readJson(root, phraseFile('es'));

@@ -24,6 +24,7 @@ const TRADINGVIEW_LOCALE_MAP: Record<string, string> = {
   ko: 'kr',
   zh: 'zh_CN',
   'zh-TW': 'zh_TW',
+  'ms-MY': 'ms_MY',
 };
 
 export function resolveTradingViewLocale(language?: string): string {

@@ -57,11 +57,12 @@ import {
   DEFAULT_SPLIT,
   FALLBACK_TOTAL_HEIGHT_PX,
   FREE_DEFAULT_SPLIT,
+  MIN_CHART_HEIGHT,
   minPanePercent,
   paneCanvasHeights,
 } from './mtf-split-layout';
 
-interface MtfStackedChartsProps {
+export interface MtfStackedChartsProps {
   symbol: string;
   /** Upper panel. Defaults to M15 in the proposed design. */
   upperTimeframe?: string;
@@ -99,7 +100,26 @@ interface MtfStackedChartsProps {
   replyEnabled?: boolean;
   /** The chat answered a press: the workspace opens Panel B if it was collapsed. */
   onChatResult?: (result: { threadId: string }) => void;
+  /**
+   * `stacked` (default): the M15 pane over the M5 pane with the draggable divider. `upper-only`: the
+   * upper pane alone, filling the box (the mobile `/terminal-ads` layout, where the M5 channel is
+   * drawn on the M15 chart by the overlay). Nothing else changes between the two.
+   */
+  layout?: 'stacked' | 'upper-only';
+  /** Rendered before the toolbar, outside its scroll area (the mobile chart-view toggle). */
+  topBarLeading?: React.ReactNode;
+  /**
+   * Keeps the end corner of the top row free (`TOP_END_INSET_CLASS`): the countdown chip of the ad
+   * route sits there, so no control may. Mirrors itself in right-to-left languages.
+   */
+  reserveTopEndInset?: boolean;
 }
+
+/**
+ * Space kept free at the end of the top row for the ad route's countdown chip: 88 px chip + 12 px
+ * margin + 8 px gap. `w-27` is not in Tailwind's scale, hence the arbitrary value.
+ */
+const TOP_END_INSET_CLASS = 'w-[6.75rem]';
 
 /** Percentages closer than this are the same divider position. */
 const SPLIT_EPSILON = 0.05;
@@ -118,6 +138,9 @@ export function MtfStackedCharts({
   onInstantResult,
   replyEnabled = false,
   onChatResult,
+  layout = 'stacked',
+  topBarLeading,
+  reserveTopEndInset = false,
 }: MtfStackedChartsProps): React.JSX.Element {
   const { t } = useLocale();
   const { data: session } = useSession();
@@ -356,6 +379,74 @@ export function MtfStackedCharts({
   const available = totalHeight ?? measuredHeight ?? FALLBACK_TOTAL_HEIGHT_PX;
   const [upperHeight, lowerHeight] = paneCanvasHeights(available, split);
   const minSize = minPanePercent(available);
+  const singlePane = layout === 'upper-only';
+  // the pane's `p-1` (8 px) and its 1 px border, top and bottom
+  const singlePaneCanvasHeight = Math.max(
+    MIN_CHART_HEIGHT,
+    Math.floor(available) - 10
+  );
+
+  const upperPane = (
+    <div
+      data-testid="mtf-upper-container"
+      className={cn(
+        'relative h-full w-full select-none overflow-hidden rounded-md transition-all duration-300 ease-out',
+        pressingPanel === 'upper'
+          ? 'border-2 border-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.5)] ring-2 ring-amber-500/30'
+          : activePanel === 'upper'
+            ? 'border border-border/90 ring-1 ring-border/50'
+            : 'border border-border/60'
+      )}
+      onPointerDownCapture={() => handlePanelPress('upper')}
+    >
+      {/* keyed: another timeframe is another chart, with none of
+                  the previous one's drawings, overlay or scroll position */}
+      <TradingChart
+        key={upperTimeframe}
+        symbol={symbol}
+        timeframe={upperTimeframe}
+        barLimit={upperBarLimit}
+        viewOnly={viewOnly}
+        height={singlePane ? singlePaneCanvasHeight : upperHeight}
+        showHeader={false}
+        showFooter={false}
+        isStacked={true}
+        hideToolbar={true}
+        onChartReady={setUpperChartApi}
+        externalTool={activePanel === 'upper' ? activeTool : null}
+        onActiveToolChange={(tool) => {
+          if (activePanel === 'upper') setActiveTool(tool);
+        }}
+        priceMode={upperPriceMode}
+        externalMtfEnabled={mtfEnabled}
+        watermark={!isPro ? 'DavinTrade' : undefined}
+        watermarkSubtext={!isPro ? `${symbol} ${upperTimeframe}` : undefined}
+        overlayBadge={marketContextBadge('upper', upperTimeframe)}
+        label={`${symbol} · ${upperTimeframe}`}
+      />
+    </div>
+  );
+
+  const toolbar = (
+    /* Unified top toolbar: Component 7 + 8 + 9 + Indicators + Padlock TF */
+    <MtfTopBar
+      activeTool={activeTool}
+      onSelectTool={setActiveTool}
+      onDeleteSelected={handleDeleteSelected}
+      priceMode={activePriceMode}
+      onPriceModeChange={handlePriceModeChange}
+      isPro={isPro}
+      mtfEnabled={mtfEnabled}
+      mtfLoading={mtfSaving}
+      onToggleMtf={setMtfEnabled}
+      activeIndicators={activeIndicators}
+      onToggleIndicator={handleToggleIndicator}
+      isTfLocked={isTfLocked}
+      onToggleTfLock={handleToggleTfLock}
+      upperTimeframe={upperTimeframe}
+      lowerTimeframe={lowerTimeframe}
+    />
+  );
 
   return (
     <div
@@ -363,175 +454,141 @@ export function MtfStackedCharts({
       className="flex h-full w-full flex-col overflow-hidden bg-background"
       style={totalHeight !== undefined ? { height: totalHeight } : undefined}
     >
-      {/* Unified top toolbar: Component 7 + 8 + 9 + Indicators + Padlock TF */}
-      <MtfTopBar
-        activeTool={activeTool}
-        onSelectTool={setActiveTool}
-        onDeleteSelected={handleDeleteSelected}
-        priceMode={activePriceMode}
-        onPriceModeChange={handlePriceModeChange}
-        isPro={isPro}
-        mtfEnabled={mtfEnabled}
-        mtfLoading={mtfSaving}
-        onToggleMtf={setMtfEnabled}
-        activeIndicators={activeIndicators}
-        onToggleIndicator={handleToggleIndicator}
-        isTfLocked={isTfLocked}
-        onToggleTfLock={handleToggleTfLock}
-        upperTimeframe={upperTimeframe}
-        lowerTimeframe={lowerTimeframe}
-      />
+      {topBarLeading !== undefined || reserveTopEndInset ? (
+        // the ad route's mobile top row: the leading control, the toolbar (scrolls inside its own
+        // box) and, at the end, a gap the countdown chip sits in
+        <div className="flex shrink-0 items-center pt-[env(safe-area-inset-top,0px)]">
+          {topBarLeading}
+          <div className="min-w-0 flex-1">{toolbar}</div>
+          {reserveTopEndInset && (
+            <div
+              aria-hidden="true"
+              data-testid="mtf-top-end-inset"
+              className={cn('h-10 shrink-0', TOP_END_INSET_CLASS)}
+            />
+          )}
+        </div>
+      ) : (
+        toolbar
+      )}
 
       {/* Panels container */}
       <div ref={panelsContainerRef} className="relative min-h-0 flex-1">
-        <ResizablePanelGroup
-          ref={groupRef}
-          direction="vertical"
-          className="h-full w-full"
-          onLayout={onLayout}
-        >
-          {/* Upper chart: M15 with Component 5 overlay badge */}
-          <ResizablePanel
-            id="mtf-upper"
-            order={1}
-            defaultSize={initialSplit[0]}
-            minSize={minSize}
-            className="overflow-hidden p-1"
+        {singlePane ? (
+          <div className="h-full w-full overflow-hidden p-1">{upperPane}</div>
+        ) : (
+          <ResizablePanelGroup
+            ref={groupRef}
+            direction="vertical"
+            className="h-full w-full"
+            onLayout={onLayout}
           >
-            <div
-              data-testid="mtf-upper-container"
-              className={cn(
-                'relative h-full w-full select-none overflow-hidden rounded-md transition-all duration-300 ease-out',
-                pressingPanel === 'upper'
-                  ? 'border-2 border-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.5)] ring-2 ring-amber-500/30'
-                  : activePanel === 'upper'
-                    ? 'border border-border/90 ring-1 ring-border/50'
-                    : 'border border-border/60'
-              )}
-              onPointerDownCapture={() => handlePanelPress('upper')}
+            {/* Upper chart: M15 with Component 5 overlay badge */}
+            <ResizablePanel
+              id="mtf-upper"
+              order={1}
+              defaultSize={initialSplit[0]}
+              minSize={minSize}
+              className="overflow-hidden p-1"
             >
-              {/* keyed: another timeframe is another chart, with none of
-                  the previous one's drawings, overlay or scroll position */}
-              <TradingChart
-                key={upperTimeframe}
-                symbol={symbol}
-                timeframe={upperTimeframe}
-                barLimit={upperBarLimit}
-                viewOnly={viewOnly}
-                height={upperHeight}
-                showHeader={false}
-                showFooter={false}
-                isStacked={true}
-                hideToolbar={true}
-                onChartReady={setUpperChartApi}
-                externalTool={activePanel === 'upper' ? activeTool : null}
-                onActiveToolChange={(tool) => {
-                  if (activePanel === 'upper') setActiveTool(tool);
-                }}
-                priceMode={upperPriceMode}
-                externalMtfEnabled={mtfEnabled}
-                watermark={!isPro ? 'DavinTrade' : undefined}
-                watermarkSubtext={
-                  !isPro ? `${symbol} ${upperTimeframe}` : undefined
-                }
-                overlayBadge={marketContextBadge('upper', upperTimeframe)}
-                label={`${symbol} · ${upperTimeframe}`}
-              />
-            </div>
-          </ResizablePanel>
+              {upperPane}
+            </ResizablePanel>
 
-          <ResizableHandle
-            aria-label={t('Drag to resize the upper and lower charts')}
-            onDoubleClick={handleResetSplit}
-            tooltipTitle={
-              isPro ? 'Reset chart split (50:50)' : 'Reset chart split (60:40)'
-            }
-            tooltipShortcut="Double-click"
-            tooltipSubtitle="Drag to resize"
-            tooltipSide="bottom"
-          />
+            <ResizableHandle
+              aria-label={t('Drag to resize the upper and lower charts')}
+              onDoubleClick={handleResetSplit}
+              tooltipTitle={
+                isPro
+                  ? 'Reset chart split (50:50)'
+                  : 'Reset chart split (60:40)'
+              }
+              tooltipShortcut="Double-click"
+              tooltipSubtitle="Drag to resize"
+              tooltipSide="bottom"
+            />
 
-          {/* Lower chart: M5 with Component 6 overlay badge */}
-          <ResizablePanel
-            id="mtf-lower"
-            order={2}
-            defaultSize={initialSplit[1]}
-            minSize={minSize}
-            className="overflow-hidden p-1"
-          >
-            <div
-              data-testid="mtf-lower-container"
-              className={cn(
-                'relative h-full w-full select-none overflow-hidden rounded-md transition-all duration-300 ease-out',
-                pressingPanel === 'lower'
-                  ? 'border-2 border-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.5)] ring-2 ring-amber-500/30'
-                  : activePanel === 'lower'
-                    ? 'border border-border/90 ring-1 ring-border/50'
-                    : 'border border-border/60'
-              )}
-              onPointerDownCapture={() => handlePanelPress('lower')}
+            {/* Lower chart: M5 with Component 6 overlay badge */}
+            <ResizablePanel
+              id="mtf-lower"
+              order={2}
+              defaultSize={initialSplit[1]}
+              minSize={minSize}
+              className="overflow-hidden p-1"
             >
-              <TradingChart
-                key={lowerTimeframe}
-                symbol={symbol}
-                timeframe={lowerTimeframe}
-                barLimit={lowerBarLimit}
-                viewOnly={viewOnly}
-                height={lowerHeight}
-                showHeader={false}
-                showFooter={false}
-                isStacked={true}
-                hideToolbar={true}
-                onChartReady={setLowerChartApi}
-                externalTool={activePanel === 'lower' ? activeTool : null}
-                onActiveToolChange={(tool) => {
-                  if (activePanel === 'lower') setActiveTool(tool);
-                }}
-                priceMode={lowerPriceMode}
-                watermark={!isPro ? 'DavinTrade' : undefined}
-                watermarkSubtext={
-                  !isPro ? `${symbol} ${lowerTimeframe}` : undefined
-                }
-                overlayBadge={marketContextBadge('lower', lowerTimeframe)}
-                label={`${symbol} · ${lowerTimeframe}`}
-              />
+              <div
+                data-testid="mtf-lower-container"
+                className={cn(
+                  'relative h-full w-full select-none overflow-hidden rounded-md transition-all duration-300 ease-out',
+                  pressingPanel === 'lower'
+                    ? 'border-2 border-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.5)] ring-2 ring-amber-500/30'
+                    : activePanel === 'lower'
+                      ? 'border border-border/90 ring-1 ring-border/50'
+                      : 'border border-border/60'
+                )}
+                onPointerDownCapture={() => handlePanelPress('lower')}
+              >
+                <TradingChart
+                  key={lowerTimeframe}
+                  symbol={symbol}
+                  timeframe={lowerTimeframe}
+                  barLimit={lowerBarLimit}
+                  viewOnly={viewOnly}
+                  height={lowerHeight}
+                  showHeader={false}
+                  showFooter={false}
+                  isStacked={true}
+                  hideToolbar={true}
+                  onChartReady={setLowerChartApi}
+                  externalTool={activePanel === 'lower' ? activeTool : null}
+                  onActiveToolChange={(tool) => {
+                    if (activePanel === 'lower') setActiveTool(tool);
+                  }}
+                  priceMode={lowerPriceMode}
+                  watermark={!isPro ? 'DavinTrade' : undefined}
+                  watermarkSubtext={
+                    !isPro ? `${symbol} ${lowerTimeframe}` : undefined
+                  }
+                  overlayBadge={marketContextBadge('lower', lowerTimeframe)}
+                  label={`${symbol} · ${lowerTimeframe}`}
+                />
 
-              {/* view-only profiles offer no drawing tools to either tier */}
-              {!isPro && !viewOnly && (
-                <div
-                  data-testid="free-tier-tools-banner"
-                  className={cn(
-                    'shadow-xs backdrop-blur-xs pointer-events-auto absolute z-20 flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-foreground',
-                    // the Free trader's Market Context badge is at the top left, where this
-                    // centred banner would cover it: the banner goes just below the badge
-                    freeBadgeAtTopLeft
-                      ? 'left-2.5 top-[42px] max-w-[calc(100%-1.25rem)]'
-                      : 'left-1/2 top-2.5 -translate-x-1/2'
-                  )}
-                >
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                  <span className="text-[11px] font-medium">
-                    {t(
-                      'charts.free_tier_tools_notice',
-                      'Drawing and Indicator Tools are unavailable for FREE Tier'
+                {/* view-only profiles offer no drawing tools to either tier */}
+                {!isPro && !viewOnly && (
+                  <div
+                    data-testid="free-tier-tools-banner"
+                    className={cn(
+                      'shadow-xs backdrop-blur-xs pointer-events-auto absolute z-20 flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-foreground',
+                      // the Free trader's Market Context badge is at the top left, where this
+                      // centred banner would cover it: the banner goes just below the badge
+                      freeBadgeAtTopLeft
+                        ? 'left-2.5 top-[42px] max-w-[calc(100%-1.25rem)]'
+                        : 'left-1/2 top-2.5 -translate-x-1/2'
                     )}
-                  </span>
-                  <Link
-                    href="/pricing"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => e.stopPropagation()}
-                    className="shadow-xs h-5.5 inline-flex items-center gap-1 rounded bg-amber-500 px-2 text-[10px] font-bold text-slate-950 transition-colors hover:bg-amber-400"
                   >
-                    <Sparkles className="h-2.5 w-2.5 fill-slate-950" />
-                    <span>
-                      {t('dashboard.upgrade_to_pro', 'Upgrade to PRO')}
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                    <span className="text-[11px] font-medium">
+                      {t(
+                        'charts.free_tier_tools_notice',
+                        'Drawing and Indicator Tools are unavailable for FREE Tier'
+                      )}
                     </span>
-                  </Link>
-                </div>
-              )}
-            </div>
-          </ResizablePanel>
-        </ResizablePanelGroup>
+                    <Link
+                      href="/pricing"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      className="shadow-xs h-5.5 inline-flex items-center gap-1 rounded bg-amber-500 px-2 text-[10px] font-bold text-slate-950 transition-colors hover:bg-amber-400"
+                    >
+                      <Sparkles className="h-2.5 w-2.5 fill-slate-950" />
+                      <span>
+                        {t('dashboard.upgrade_to_pro', 'Upgrade to PRO')}
+                      </span>
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        )}
       </div>
     </div>
   );

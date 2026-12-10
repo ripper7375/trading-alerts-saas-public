@@ -12,11 +12,8 @@ export default async function ChangelogPage() {
       // Midday UTC, so the day is the same in every timezone.
       date: '2026-08-16T12:00:00Z',
       badge: t('Latest Release'),
-      title: t('Conversational AI Copilot & Unified Multi-Language Workspaces'),
+      title: t('Multi-Language Workspaces'),
       items: [
-        t(
-          'Integrated 24/7 Davin AI conversational widget across all terminals and settings pages.'
-        ),
         t(
           'Full 12-language localization engine with real-time currency formatting.'
         ),
@@ -38,20 +35,17 @@ export default async function ChangelogPage() {
           'Automated batch payout scheduler with recipient bank account pre-validation.'
         ),
         t('Promotional discount code generator with click tracking telemetry.'),
-        t('Detailed commission statements with PDF/CSV export support.'),
+        t('Detailed commission statements with CSV export support.'),
       ],
     },
     {
       version: 'v2.0.0',
       date: '2026-06-15T12:00:00Z',
       badge: t('Architecture'),
-      title: t('Sub-Millisecond MT5 WebSocket Telemetry Engine'),
+      title: t('MT5 Data Pipeline for Gold'),
       items: [
-        t('Redesigned low-latency tick pipeline for Spot Gold (XAUUSD).'),
+        t('Redesigned data pipeline for Spot Gold (XAUUSD).'),
         t('Multi-timeframe fractal detection across M5 and M15 charts.'),
-        t(
-          'Multi-channel alert dispatch (In-app, Telegram bot, custom Webhooks).'
-        ),
       ],
     },
   ];
@@ -69,7 +63,7 @@ export default async function ChangelogPage() {
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {t(
-                'Follow the evolution of our quantitative AI trading platform, feature rollouts, and infrastructure enhancements.'
+                'Follow the evolution of our platform, feature rollouts, and infrastructure enhancements.'
               )}
             </p>
           </div>

@@ -64,9 +64,9 @@ const SCRIPT: Record<string, RegExp> = {
   'zh-TW': /[一-鿿]/,
 };
 
-describe('the 19 dictionaries', () => {
+describe('the 20 dictionaries', () => {
   test('are exactly the languages the app offers', () => {
-    expect(LANGUAGES).toHaveLength(19);
+    expect(LANGUAGES).toHaveLength(20);
     expect(Object.keys(dicts).sort()).toEqual([...LANGUAGES].sort());
   });
 

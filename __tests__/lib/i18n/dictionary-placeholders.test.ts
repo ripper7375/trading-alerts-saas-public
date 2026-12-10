@@ -10,6 +10,7 @@
 
 import enGB from '@/lib/i18n/dictionaries/en-GB.json';
 import itDict from '@/lib/i18n/dictionaries/it.json';
+import msMY from '@/lib/i18n/dictionaries/ms-MY.json';
 import ptBR from '@/lib/i18n/dictionaries/pt-BR.json';
 
 type Dict = Record<string, string>;
@@ -18,6 +19,7 @@ const reference = enGB as Dict;
 const LANGS: Array<[string, Dict]> = [
   ['it', itDict as Dict],
   ['pt-BR', ptBR as Dict],
+  ['ms-MY', msMY as Dict],
 ];
 
 /** Same substitution the app performs (e.g. app/settings/security/activity/page.tsx). */
@@ -79,5 +81,25 @@ describe('it dictionary user-facing strings', () => {
     const d = itDict as Dict;
     expect(render(d['settings.security.days_ago']!, 3)).toBe('3 giorno/i fa');
     expect(render(d['settings.security.hours_ago']!, 1)).toBe('1 ora/e fa');
+  });
+});
+
+describe('ms-MY dictionary parity (TA-L1)', () => {
+  const dict = msMY as Dict;
+  const names = (text: string): string =>
+    (text.match(/\{[a-zA-Z0-9_]+\}/g) ?? [])
+      .filter((name) => name !== '{plural}')
+      .sort()
+      .join();
+
+  it('has exactly the keys of en-GB, in its order', () => {
+    expect(Object.keys(dict)).toEqual(Object.keys(reference));
+  });
+
+  it('keeps every placeholder of every key', () => {
+    const broken = Object.keys(reference).filter(
+      (key) => names(dict[key] ?? '') !== names(reference[key] ?? '')
+    );
+    expect(broken).toEqual([]);
   });
 });

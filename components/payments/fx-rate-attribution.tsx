@@ -2,6 +2,7 @@
 
 import { useLocale } from '@/lib/context/locale-context';
 import type { FxRateProvider } from '@/lib/fx/rate-contract';
+import { useIsServerOrHydrating } from '@/lib/hooks/useIsServerOrHydrating';
 import { cn } from '@/lib/utils';
 
 const PROVIDERS: Record<
@@ -24,10 +25,16 @@ export interface FxRateAttributionProps {
 
 /** Attributes the snapshot used for the displayed subscription conversion. */
 export function FxRateAttribution({ className }: FxRateAttributionProps) {
-  const { t, usdRates, formatDateTime } = useLocale();
-  const provider = usdRates?.provider;
+  const { t, usdRates, serverUsdRates, formatDateTime } = useLocale();
+  // The pricing section hydrates in its own Suspense boundary, possibly after
+  // the provider has refreshed the rates and moved to the visitor's timezone.
+  // Hydrate what the server rendered; the time, which depends on that zone,
+  // is only ever written in the browser (its line is held to avoid a shift).
+  const hydrating = useIsServerOrHydrating();
+  const snapshot = hydrating ? serverUsdRates : usdRates;
+  const provider = snapshot?.provider;
   const source = provider && provider !== 'fixed' ? PROVIDERS[provider] : null;
-  const updatedAt = usdRates?.rateUpdatedAt;
+  const updatedAt = snapshot?.rateUpdatedAt;
   const sourceUpdatedAt =
     source && updatedAt && Number.isFinite(Date.parse(updatedAt))
       ? updatedAt
@@ -56,11 +63,13 @@ export function FxRateAttribution({ className }: FxRateAttributionProps) {
         )}
       </p>
       {sourceUpdatedAt ? (
-        <p>
+        <p className={cn(hydrating && 'invisible')}>
           {t('fx.attribution.updated', 'Source updated:')}{' '}
-          <time dateTime={sourceUpdatedAt}>
-            {formatDateTime(sourceUpdatedAt)}
-          </time>
+          {hydrating ? null : (
+            <time dateTime={sourceUpdatedAt}>
+              {formatDateTime(sourceUpdatedAt)}
+            </time>
+          )}
         </p>
       ) : null}
     </div>

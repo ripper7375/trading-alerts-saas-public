@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+
 import {
   InternalServerErrorException,
   ServiceUnavailableException,
@@ -124,9 +126,14 @@ describe('OutboxConsumerService', () => {
   let findUnique: jest.Mock;
   let createAlert: jest.Mock;
   let redis: FakeRedis;
+  let recordSubscribe: jest.Mock;
+  let sendSubscribeCapi: jest.Mock;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // no marketing database, as in every environment that has not set one
+    recordSubscribe = jest.fn().mockResolvedValue(null);
+    sendSubscribeCapi = jest.fn().mockResolvedValue('SENT');
     findUnique = jest.fn();
     createAlert = jest.fn().mockResolvedValue({ id: 'alert_1' });
     const prisma = {
@@ -134,9 +141,18 @@ describe('OutboxConsumerService', () => {
       securityAlert: { create: createAlert },
     } as unknown as ConstructorParameters<typeof OutboxConsumerService>[0];
     redis = new FakeRedis();
-    service = new OutboxConsumerService(prisma, {
-      getClient: () => redis,
-    } as unknown as ConstructorParameters<typeof OutboxConsumerService>[1]);
+    service = new OutboxConsumerService(
+      prisma,
+      {
+        getClient: () => redis,
+      } as unknown as ConstructorParameters<typeof OutboxConsumerService>[1],
+      { recordSubscribe } as unknown as ConstructorParameters<
+        typeof OutboxConsumerService
+      >[2],
+      { sendSubscribeCapi } as unknown as ConstructorParameters<
+        typeof OutboxConsumerService
+      >[3]
+    );
 
     mockSendSubscriptionConfirmationEmail.mockResolvedValue({
       success: true,
@@ -664,6 +680,188 @@ describe('OutboxConsumerService', () => {
     );
   });
 
+  describe('Subscribe for a paid invoice (TA-T5)', () => {
+    const sha = (value: string): string =>
+      createHash('sha256').update(value).digest('hex');
+    const EVENT_ID = `Subscribe:${sha('in_1')}`;
+    const PAID = {
+      provider: 'STRIPE',
+      amountPaidUsd: 29,
+      nextBillingDate: '2026-09-01T00:00:00.000Z',
+      invoiceId: 'in_1',
+      currency: 'USD',
+    };
+    const RECORDED = {
+      eventCreated: true,
+      capiDue: true,
+      sourceDomain: 'davintrade.app',
+      countryCode: 'TH',
+      fbp: 'fb.1.1.1',
+      fbc: null,
+    };
+    const paid = (payload: Record<string, unknown> = PAID): OutboxEventDto =>
+      makeEvent('PAYMENT_SUCCEEDED', payload);
+
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+      recordSubscribe.mockResolvedValue(RECORDED);
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => warn.mockRestore());
+
+    it('records the first paid invoice under hashes and sends it', async () => {
+      await expect(service.processEvent(paid())).resolves.toEqual({
+        status: 'processed',
+      });
+
+      expect(recordSubscribe).toHaveBeenCalledWith({
+        externalIdHash: sha('user_1'),
+        eventId: EVENT_ID,
+        valueUsd: 29,
+        currency: 'USD',
+      });
+      expect(sendSubscribeCapi).toHaveBeenCalledWith({
+        eventId: EVENT_ID,
+        externalIdHash: sha('user_1'),
+        email: 'ada@example.com',
+        amountPaid: 29,
+        currency: 'USD',
+        sourceDomain: 'davintrade.app',
+        countryCode: 'TH',
+        fbp: 'fb.1.1.1',
+        fbc: null,
+      });
+    });
+
+    it('starts only after the receipt is sent and the event is marked done', async () => {
+      const seen: unknown[] = [];
+      recordSubscribe.mockImplementation(async () => {
+        seen.push(
+          mockSendPaymentReceiptEmail.mock.calls.length,
+          redis.store.get('outbox-consumer:event:evt_1')?.value
+        );
+        return RECORDED;
+      });
+
+      await service.processEvent(paid());
+
+      expect(seen).toEqual([1, 'done']);
+    });
+
+    it.each([
+      [
+        'no consented session, or not the first invoice',
+        { eventCreated: false, capiDue: false },
+      ],
+      ['no marketing database', null],
+    ])('sends nothing to Meta: %s', async (_label, result) => {
+      recordSubscribe.mockResolvedValue(result);
+
+      await expect(service.processEvent(paid())).resolves.toEqual({
+        status: 'processed',
+      });
+
+      expect(sendSubscribeCapi).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a dLocal payment', { ...PAID, provider: 'DLOCAL' }],
+      [
+        'an event from before money-service sent the invoice id',
+        { ...PAID, invoiceId: undefined },
+      ],
+      ['an empty invoice id', { ...PAID, invoiceId: '' }],
+      ['a zero amount', { ...PAID, amountPaidUsd: 0 }],
+      ['an amount sent as text', { ...PAID, amountPaidUsd: '29' }],
+      ['no currency', { ...PAID, currency: undefined }],
+    ])(
+      'reports nothing for %s, and still sends the receipt',
+      async (_label, payload) => {
+        await service.processEvent(paid(payload));
+
+        expect(mockSendPaymentReceiptEmail).toHaveBeenCalledTimes(1);
+        expect(recordSubscribe).not.toHaveBeenCalled();
+      }
+    );
+
+    it('reports nothing for another event type with the same fields', async () => {
+      await service.processEvent(makeEvent('TIER_DOWNGRADED', PAID));
+
+      expect(recordSubscribe).not.toHaveBeenCalled();
+    });
+
+    it('reports nothing when the receipt could not be sent', async () => {
+      mockSendPaymentReceiptEmail.mockResolvedValue({ success: false });
+
+      await expect(service.processEvent(paid())).rejects.toThrow(
+        InternalServerErrorException
+      );
+
+      expect(recordSubscribe).not.toHaveBeenCalled();
+    });
+
+    it('reports nothing again on a redelivery of a finished event', async () => {
+      await service.processEvent(paid());
+      await service.processEvent(paid());
+
+      expect(mockSendPaymentReceiptEmail).toHaveBeenCalledTimes(1);
+      expect(recordSubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('still reports when Redis is down: the database dedupes', async () => {
+      redis.failing = true;
+
+      await service.processEvent(paid());
+
+      expect(recordSubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['the marketing database', () => recordSubscribe],
+      ['the Meta send', () => sendSubscribeCapi],
+    ])(
+      'answers processed when %s fails, logging a code only',
+      async (_label, mock) => {
+        mock().mockRejectedValue(
+          Object.assign(new Error('connect to db.example.test refused'), {
+            code: 'ECONNREFUSED',
+          })
+        );
+
+        await expect(service.processEvent(paid())).resolves.toEqual({
+          status: 'processed',
+        });
+
+        expect(mockSendPaymentReceiptEmail).toHaveBeenCalledTimes(1);
+        const logged = JSON.stringify(warn.mock.calls);
+        expect(logged).toContain('ECONNREFUSED');
+        expect(logged).not.toContain('db.example.test');
+        expect(logged).not.toContain('ada@example.com');
+      }
+    );
+
+    it('answers before the publisher gives up when tracking hangs', async () => {
+      jest.useFakeTimers();
+      try {
+        recordSubscribe.mockReturnValue(new Promise(() => undefined));
+        let result: unknown;
+        const done = service.processEvent(paid()).then((r) => {
+          result = r;
+        });
+
+        // money-service's publisher aborts a delivery after 15 s
+        await jest.advanceTimersByTimeAsync(10_000);
+
+        expect(result).toEqual({ status: 'processed' });
+        await done;
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
   it('dispatches COMMISSION_CREDITED to the affiliate commission email, resolving the recipient from aggregateId (F50)', async () => {
     findUnique.mockResolvedValue({
       email: 'affiliate@example.com',
@@ -839,6 +1037,42 @@ describe('OutboxConsumerService', () => {
       reason: 'unrecognized-event-type',
     });
     expect(findUnique).not.toHaveBeenCalled();
+  });
+
+  describe('skip warnings never use event data as the format string', () => {
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => warn.mockRestore());
+
+    it.each([
+      ['an unrecognized eventType', '%s%d%o-SOME_FUTURE_EVENT'],
+      ['a priced event without priceUsd', 'PAYMENT_FAILED'],
+      ['a payout event without dates', 'PAYOUT_DETAILS_CHANGED'],
+      ['a resume event without renewsAt', 'SUBSCRIPTION_RESUMED'],
+      ['an upgrade event without details', 'SUBSCRIPTION_UPGRADED'],
+      ['a downgrade event without details', 'SUBSCRIPTION_DOWNGRADE_SCHEDULED'],
+    ])(
+      'passes a constant message and the eventType as data for %s',
+      async (_label, eventType) => {
+        const result = await service.processEvent(makeEvent(eventType, {}));
+
+        expect(result.status).toBe('skipped');
+        expect(warn).toHaveBeenCalledTimes(1);
+        const [message, details] = warn.mock.calls[0] as [
+          string,
+          Record<string, unknown>,
+        ];
+        expect(message).toMatch(/^\[Outbox\] [A-Za-z ,-]+$/);
+        expect(message).not.toContain(eventType);
+        expect(details).toEqual(
+          expect.objectContaining({ outboxEventId: 'evt_1', eventType })
+        );
+      }
+    );
   });
 
   it('skips when the user is not found', async () => {

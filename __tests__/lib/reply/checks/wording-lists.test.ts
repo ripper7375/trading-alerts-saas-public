@@ -42,15 +42,15 @@ function damaged(change: (raw: Any) => void): RawWording {
 const problemsOf = (raw: RawWording): string[] => compileWording(raw).problems;
 
 describe('the shipped lists', () => {
-  it('load without a problem and cover the 17 languages of the 19 locales', () => {
+  it('load without a problem and cover the 18 languages of the 20 locales', () => {
     expect(problemsOf(SHIPPED_WORDING_FILES)).toEqual([]);
     expect(WORDING.version).toBe(WORDING_VERSION);
     expect(Object.keys(WORDING.languages)).toEqual([...WORDING_LANGUAGES]);
-    expect(WORDING_LANGUAGES).toHaveLength(17);
-    expect(LOCALES).toHaveLength(19);
+    expect(WORDING_LANGUAGES).toHaveLength(18);
+    expect(LOCALES).toHaveLength(20);
   });
 
-  it('give each of the 19 locales a list, English and Portuguese shared', () => {
+  it('give each of the 20 locales a list, English and Portuguese shared', () => {
     for (const locale of LOCALES) {
       const wording = wordingForLocale(locale);
       expect(wording).not.toBeNull();
@@ -137,7 +137,7 @@ describe('the shipped lists', () => {
     const marks = new Set(
       WORDING_LANGUAGES.map((l) => WORDING.languages[l].notVerified)
     );
-    expect(marks.size).toBe(17);
+    expect(marks.size).toBe(18);
     for (const language of WORDING_LANGUAGES) {
       const mark = WORDING.languages[language].notVerified;
       expect(mark.startsWith('—')).toBe(true);
@@ -370,7 +370,17 @@ describe('foldForMatching, letter by letter', () => {
     ['ł', 'l'],
     ['ı', 'i'],
   ])('writes %s as %s in the Latin-script languages', (letter, expected) => {
-    for (const language of ['en', 'es', 'de', 'pt', 'it', 'fr', 'id', 'tr']) {
+    for (const language of [
+      'en',
+      'es',
+      'de',
+      'pt',
+      'it',
+      'fr',
+      'id',
+      'tr',
+      'ms',
+    ]) {
       expect(foldForMatching(`a${letter}b`, language)).toBe(`a${expected}b`);
     }
   });

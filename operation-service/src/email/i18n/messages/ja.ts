@@ -174,12 +174,9 @@ export const ja: EmailMessages = {
     '**マルチタイムフレーム表示** - M15チャートにM5の構造を重ねて表示',
   'subscription.pro4':
     '**XAUUSD限定インサイト** - M5/M15のインジケーターデータをすべて提供（全79列）',
-  'subscription.pro5': '**1時間あたり300回のAPIリクエスト**',
-  'subscription.pro6': '**優先サポートとデータエクスポート**',
   'subscription.freeHeading': '無料プランに含まれる内容：',
   'subscription.free1': '**XAUUSD（ゴールド）** - M5・M15チャート',
   'subscription.free2': '**インジケーターの全データ** - Proと同じ市場データ',
-  'subscription.free3': '**1時間あたり60回のAPIリクエスト**',
   'subscription.upgradeLead':
     '{link}すると、アラート、ラインアラート、マルチタイムフレーム表示をご利用いただけます。',
   'subscription.upgradeLink': 'Proにアップグレード',

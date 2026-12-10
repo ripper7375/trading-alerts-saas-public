@@ -175,13 +175,10 @@ export const ur: EmailMessages = {
     '**ملٹی ٹائم فریم ویژولائزیشن** - M15 چارٹس پر M5 اسٹرکچر اوورلے کریں',
   'subscription.pro4':
     '**XAUUSD کی خصوصی بصیرت** - M5/M15 انڈیکیٹر کا مکمل ڈیٹا (تمام 79 کالمز)',
-  'subscription.pro5': '**فی گھنٹہ 300 API درخواستیں**',
-  'subscription.pro6': '**ترجیحی سپورٹ اور ڈیٹا ایکسپورٹ**',
   'subscription.freeHeading': 'آپ کے مفت پلان میں شامل ہے:',
   'subscription.free1': '**XAUUSD (سونا)** - M5 اور M15 چارٹس',
   'subscription.free2':
     '**انڈیکیٹر کا مکمل ڈیٹا** - وہی مارکیٹ ڈیٹا جو Pro میں ہے',
-  'subscription.free3': '**فی گھنٹہ 60 API درخواستیں**',
   'subscription.upgradeLead':
     'الرٹس، لائن الرٹس اور ملٹی ٹائم فریم ویو کے لیے {link}!',
   'subscription.upgradeLink': 'Pro میں اپ گریڈ کریں',

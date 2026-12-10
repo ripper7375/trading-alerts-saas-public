@@ -9,7 +9,7 @@
 ## Counts
 
 - 34 scenarios: 16 CYCLE, 1 DATA, 12 DEGRADED, 4 PLANTED, 1 DEMO.
-- 680 cells in one pass (a cell is a scenario, a trader type and a locale); 653 of them are written by the model under test in a live run (the rest are staged and cost nothing); 646 count toward a language's score.
+- 715 cells in one pass (a cell is a scenario, a trader type and a locale); 687 of them are written by the model under test in a live run (the rest are staged and cost nothing); 680 count toward a language's score.
 - Content hash: `8abd22de10ea2320deac4762922f60a9beda268c2f4ca86bda5fe97fbda6b968`
 
 ## Architecture 7.6: the ten rows and the scenarios that hold them

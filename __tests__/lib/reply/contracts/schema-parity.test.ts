@@ -183,9 +183,9 @@ describe('answer-1.schema.json', () => {
     );
   });
 
-  it('lists the 19 locales of the interface, and the closed list of actions', () => {
+  it('lists the 20 locales of the interface, and the closed list of actions', () => {
     expect(defs['locale']['enum']).toEqual([...LOCALES]);
-    expect(defs['locale']['enum']).toHaveLength(19);
+    expect(defs['locale']['enum']).toHaveLength(20);
     expect(schema['properties']['action']['enum']).toEqual([
       ...ANSWER_ACTIONS,
       null,

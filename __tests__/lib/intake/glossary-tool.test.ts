@@ -163,21 +163,21 @@ const statusesOf = (root: string, locale: string): string[] => [
 // ---------------------------------------------------------------------------------------
 
 describeTool('the committed review files', () => {
-  it('are what a fresh run makes, and the rules hold: 20 areas, no problem', () => {
+  it('are what a fresh run makes, and the rules hold: 21 areas, no problem', () => {
     const run = tool(['check']);
     expect(run.stderr).toBe('');
     expect(run.stdout).not.toMatch(/DIFFERENT/);
     expect(run.stdout).toMatch(
-      /20 area\(s\), \d+ approved, \d+ pending approval, 0 problem\(s\)/
+      /21 area\(s\), \d+ approved, \d+ pending approval, 0 problem\(s\)/
     );
     expect(run.status).toBe(0);
   });
 
-  it('list the 20 areas: the English term list and the 19 locales', () => {
+  it('list the 21 areas: the English term list and the 20 locales', () => {
     const run = tool(['list']);
     expect(run.status).toBe(0);
     const lines = run.stdout.trim().split('\n');
-    expect(lines).toHaveLength(20);
+    expect(lines).toHaveLength(21);
     expect(lines.map((l) => l.split(/\s+/)[0])).toEqual(AREAS);
     expect(lines[0]).toMatch(/73 terms/);
     expect(lines[1]).toMatch(/73 forms, 28 texts/);
@@ -269,7 +269,7 @@ describeTool('record and the approval gate', () => {
     const root = makeTree();
     const first = tool(['record'], root);
     expect(first.status).toBe(0);
-    expect(first.stdout).toMatch(/41 file\(s\) written/);
+    expect(first.stdout).toMatch(/43 file\(s\) written/);
     for (const area of AREAS) {
       expect(readApproval(root, area)).toMatchObject({
         status: 'PENDING',
@@ -289,16 +289,16 @@ describeTool('record and the approval gate', () => {
     expect(second.stdout).toMatch(/nothing to write/);
   });
 
-  it('check passes on what record wrote, and the gate refuses while 20 areas are PENDING', () => {
+  it('check passes on what record wrote, and the gate refuses while 21 areas are PENDING', () => {
     const root = recorded();
     const run = tool(['check'], root);
     expect(run.status).toBe(0);
     expect(run.stdout).toMatch(
-      /20 area\(s\), 0 approved, 20 pending approval, 0 problem\(s\)/
+      /21 area\(s\), 0 approved, 21 pending approval, 0 problem\(s\)/
     );
     const gate = tool(['check', '--require-approved'], root);
     expect(gate.status).toBe(1);
-    expect(gate.stderr).toMatch(/20 area\(s\) are not approved yet/);
+    expect(gate.stderr).toMatch(/21 area\(s\) are not approved yet/);
   });
 
   it('record never writes APPROVED: only a person does', () => {
@@ -329,7 +329,7 @@ describeTool('record and the approval gate', () => {
     const check = tool(['check'], root);
     expect(check.status).toBe(0);
     expect(check.stdout).toMatch(
-      /1 approved, 19 pending approval, 0 problem\(s\)/
+      /1 approved, 20 pending approval, 0 problem\(s\)/
     );
     // the form statuses are the one stored copy: draft is the safe direction, so it is a note
     expect(check.stdout).toMatch(
@@ -354,7 +354,7 @@ describeTool('record and the approval gate', () => {
     const after = tool(['check'], root);
     expect(after.status).toBe(0);
     expect(after.stdout).not.toMatch(/note /);
-    expect(after.stdout).toMatch(/1 approved, 19 pending approval/);
+    expect(after.stdout).toMatch(/1 approved, 20 pending approval/);
     expect(parseGlossary(readGlossary(root)).ok).toBe(true);
   });
 
@@ -400,20 +400,20 @@ describeTool('record and the approval gate', () => {
     expect(readApproval(root, 'de').status).toBe('APPROVED');
   });
 
-  it('opens the gate only when all 20 areas are approved; --only checks the areas named', () => {
+  it('opens the gate only when all 21 areas are approved; --only checks the areas named', () => {
     const root = recorded();
     for (const area of AREAS) approve(root, area);
     // the signatures alone open the gate: nothing generated has to be written first
     const early = tool(['check', '--require-approved'], root);
     expect(early.status).toBe(0);
     expect(early.stdout).toMatch(
-      /20 area\(s\), 20 approved, 0 pending approval, 0 problem\(s\)/
+      /21 area\(s\), 21 approved, 0 pending approval, 0 problem\(s\)/
     );
     expect(tool(['record'], root).status).toBe(0);
     const gate = tool(['check', '--require-approved'], root);
     expect(gate.status).toBe(0);
     expect(gate.stdout).toMatch(
-      /20 area\(s\), 20 approved, 0 pending approval, 0 problem\(s\)/
+      /21 area\(s\), 21 approved, 0 pending approval, 0 problem\(s\)/
     );
     expect(gate.stdout).not.toMatch(/note /);
     for (const locale of LOCALES)
@@ -570,7 +570,7 @@ describeTool('record and the approval gate', () => {
     expect(broken).toMatch(/approval\.json is not valid JSON/);
     expect(broken).not.toMatch(/approval\.json is not an object/);
     expect(broken).toMatch(
-      /20 area\(s\), 0 approved, 20 pending approval, 1 problem\(s\)/
+      /21 area\(s\), 0 approved, 21 pending approval, 1 problem\(s\)/
     );
     rmSync(approvalPath(root, 'it'));
     expect(tool(['check'], root).stdout).toMatch(
@@ -673,7 +673,7 @@ describeTool('a glossary that breaks its rules', () => {
       expect(run.stderr).toBe('');
       expect(run.stdout).toMatch(message);
       expect(run.stdout).toMatch(
-        /note {2}the 20 areas were not checked: the content breaks its rules/
+        /note {2}the 21 areas were not checked: the content breaks its rules/
       );
       expect(run.stdout).not.toMatch(/Traceback/);
     }
@@ -818,7 +818,7 @@ describeTool('what record and check do with what they are given', () => {
       /DIFFERENT {2}ko {2}\(PENDING\)\r?\n {4}review\.md is missing \(run record\)/
     );
     expect(run.stdout).toMatch(
-      /20 area\(s\), 0 approved, 20 pending approval, 1 problem\(s\)/
+      /21 area\(s\), 0 approved, 21 pending approval, 1 problem\(s\)/
     );
     expect(tool(['record'], root).stdout).toMatch(/wrote {2}ko\/review\.md/);
   });
@@ -876,7 +876,7 @@ describeTool('what record and check do with what they are given', () => {
     writeGlossary(root, glossary); // the layout
     const run = tool(['check'], root);
     expect(run.stdout).toMatch(
-      /20 area\(s\), 0 approved, 20 pending approval, 2 problem\(s\)/
+      /21 area\(s\), 0 approved, 21 pending approval, 2 problem\(s\)/
     );
   });
 
@@ -948,7 +948,7 @@ describeTool('what record and check do with what they are given', () => {
     );
     const run = tool(['list'], root);
     expect(run.status).toBe(0);
-    expect(run.stdout.trim().split('\n')).toHaveLength(20);
+    expect(run.stdout.trim().split('\n')).toHaveLength(21);
     expect(run.stderr).toBe('');
   });
 
@@ -1524,7 +1524,7 @@ describeTool('the rules of check', () => {
     const result = broken(() => undefined);
     expect(result.status).toBe(1);
     expect(result.out).toMatch(
-      /20 area\(s\), 0 approved, 20 pending approval, 1 problem\(s\)/
+      /21 area\(s\), 0 approved, 21 pending approval, 1 problem\(s\)/
     );
     expect(result.out).toMatch(
       /glossary\.v1\.json is not in the layout record writes/

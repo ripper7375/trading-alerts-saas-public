@@ -154,12 +154,9 @@ export const zhTW: EmailMessages = {
   'subscription.pro3': '**多週期視覺化** - 將 M5 結構疊加到 M15 圖表上',
   'subscription.pro4':
     '**XAUUSD 獨家洞察** - 完整的 M5/M15 指標資料（全部 79 欄）',
-  'subscription.pro5': '**每小時 300 次 API 請求**',
-  'subscription.pro6': '**優先支援與資料匯出**',
   'subscription.freeHeading': '免費方案包含：',
   'subscription.free1': '**XAUUSD（黃金）** - M5 和 M15 圖表',
   'subscription.free2': '**完整指標資料** - 與 Pro 相同的市場資料',
-  'subscription.free3': '**每小時 60 次 API 請求**',
   'subscription.upgradeLead': '{link}，即可使用提醒、線提醒和多週期檢視！',
   'subscription.upgradeLink': '升級到 Pro',
   'subscription.subject': '{plan} 訂閱已確認',

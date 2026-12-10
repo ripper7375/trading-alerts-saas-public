@@ -725,7 +725,7 @@ describe('spotting the committed terms', () => {
     expect(hit?.terms).toEqual([
       {
         id: 'stop_loss',
-        languages: ['en', 'es', 'de', 'pt', 'it', 'fr', 'vi', 'id', 'tr'],
+        languages: ['en', 'es', 'de', 'pt', 'it', 'fr', 'vi', 'id', 'tr', 'ms'],
       },
     ]);
     // the bare French "or" is not a form: it is also the English and French word "or"

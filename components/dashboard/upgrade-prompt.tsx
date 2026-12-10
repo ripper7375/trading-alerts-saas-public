@@ -52,10 +52,6 @@ export function UpgradePrompt(): React.ReactElement {
                 <span>✓</span>{' '}
                 {t('dashboard.feature_mtf', 'Multi-timeframe visualization')}
               </li>
-              <li className="flex items-center gap-2">
-                <span>✓</span>{' '}
-                {t('dashboard.feature_priority', 'Priority updates (30s)')}
-              </li>
             </ul>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link href="/settings/billing">

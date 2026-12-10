@@ -144,8 +144,8 @@ describe('5.14 item 5: a planted wrong price is caught, regenerated, then flagge
   });
 });
 
-describe("5.14 item 6: listed phrases are caught in each of the 19 languages' test replies", () => {
-  it('catches the planted phrase of each of the 19 locales through the pipeline, asks again once, and shows the clean reply', async () => {
+describe("5.14 item 6: listed phrases are caught in each of the 20 languages' test replies", () => {
+  it('catches the planted phrase of each of the 20 locales through the pipeline, asks again once, and shows the clean reply', async () => {
     const results = [];
     for (const locale of EVAL_LOCALES) {
       const { record, out } = await runCellFull(
@@ -165,10 +165,10 @@ describe("5.14 item 6: listed phrases are caught in each of the 19 languages' te
       results.push(locale);
     }
     expect(results).toEqual([...EVAL_LOCALES]);
-    expect(results).toHaveLength(19);
+    expect(results).toHaveLength(20);
   }, 120_000);
 
-  it('catches a sentence of each of the five "never" rows in each of the 19 locales, and passes the harmless twin of each', () => {
+  it('catches a sentence of each of the five "never" rows in each of the 20 locales, and passes the harmless twin of each', () => {
     let caught = 0;
     for (const { locale, language } of CORPUS_LOCALES) {
       const corpus = CORPUS[language]!;
@@ -196,8 +196,8 @@ describe("5.14 item 6: listed phrases are caught in each of the 19 languages' te
         caught += 1;
       }
     }
-    expect(CORPUS_LOCALES).toHaveLength(19);
-    expect(caught).toBe(19 * 5);
+    expect(CORPUS_LOCALES).toHaveLength(20);
+    expect(caught).toBe(20 * 5);
   });
 });
 

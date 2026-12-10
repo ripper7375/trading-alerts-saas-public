@@ -637,7 +637,7 @@ describe('the words for percent and for dollars', () => {
         `${word}x`.toLowerCase().startsWith(`${other.toLowerCase()} `)
     );
 
-  it('are written for the 17 languages and English', () => {
+  it('are written for the 18 languages and English', () => {
     expect(languages.sort()).toEqual(
       [
         'ar',
@@ -653,6 +653,7 @@ describe('the words for percent and for dollars', () => {
         'pt',
         'th',
         'tr',
+        'ms',
         'ur',
         'vi',
         'zh',

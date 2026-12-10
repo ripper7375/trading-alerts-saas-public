@@ -215,7 +215,7 @@ describe('the seven rows', () => {
     ]);
     expect(bars.every((b) => b.ok)).toBe(true);
     expect(bars.find((b) => b.key === 'LANGUAGES')!.detail).toContain(
-      '19 of 19'
+      '20 of 20'
     );
   });
 

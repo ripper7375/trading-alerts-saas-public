@@ -1,0 +1,214 @@
+---
+type: Concept/SessionHistory
+status: archived
+period: 2026-12-01..2026-12-31
+source: .claude/state/current-state.md (rotated entries)
+tags: [history, sessions, 2026-12]
+---
+
+# Session history — December 2026
+
+Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
+
+<!-- session 2026-12-08 ta-p9-p10-p11-reviewed -->
+
+> **Ad-hoc orders TA-P9, TA-P10 & TA-P11 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Q3 public/workspace product-truth cleanup + operation-service price-alert notification fix BUILT & REVIEWED_PASS locally (uncommitted, not deployed). Reports: `TA-P9`, `TA-P10`, `TA-P11`.**
+> **Verified:** TA-P9 (`21` suites / `573` tests + `tsc`), TA-P10 (`19` suites / `449` tests + `tsc`), TA-P11 (`4` specs / `75` tests + `tsc` + 20/20 throwaway-Postgres race proof), and Antigravity offline browser verification on `127.0.0.1:3111` (`/`, `/about`, `/blog`, `/docs`, `/help`, `/pricing`, `/privacy` at `1440x900`, `390x844`, and `ar` RTL).
+> **Open / before deploy:** Do not ship `DavinTrade LLC` footer/`/privacy` strings before US LLC formation; counsel review on `/terms`, `/disclaimer`, `/privacy` (Gate A #3); deploy TA-P11 from clean `origin/main` worktree; minor follow-ups (`marketing-navbar.tsx:85` `ar` `space-x-6` zero-gap, `chat-sidebar.tsx:95` hard-coded `unreadAlertsCount = 3`, `notification-list.tsx:362` Undo, empty `/xaux-vs-usdx` hero link).
+
+<!-- session 2026-12-08 ta-p8-free-comparison-modal -->
+
+> **Ad-hoc order TA-P8 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): a once-per-browser
+> Free-vs-PRO comparison on `/free` for `/terminal-ads` visitors is BUILT locally, uncommitted. Report:
+> `TA-P8-report.md`.**
+> **Needs from Davin:** Antigravity review. D-1..D-4 (unsupported claims dropped or gated) accepted 2026-12-08.
+> **Changed & verified:** `tsc` 0, lint 0 errors, full Jest 0 (700 suites, 23,162), build 0; browser at 1440x900 in `th`,
+> `en` (light, dark) and `ar`, with a made-up local session and the data stores off.
+> **Unconfirmed / found:** stale claims remain in `alerts.upgrade_hero_desc`, `ProUpgradeModal` and the guide's plans
+> answer (F-1, F-2); `/privacy` does not name the new `localStorage` key (F-3).
+
+<!-- session 2026-12-08 ta-p7-preview-polish -->
+
+> **Ad-hoc order TA-P7 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): `/terminal-ads`
+> preview polish (7-day PRO trial fallback, streamed answers, periodic `WARNING:` balloon, middle-top countdown) is BUILT
+> locally, uncommitted. Report: `TA-P7-report.md`.**
+> **Needs from Davin:** nothing blocking. Antigravity reviewed TA-P7 PASS and Davin kept the 64 px strip in
+> `trading-workspace.tsx` (D-1). Gate A #3 tracks the trial CTA destination (F-1), native review (F-2), German tone (F-3).
+> **Changed & verified:** `tsc` 0, lint 0 errors, `test:ci` 0 (696 suites, 23,039), build 0, operating docs pass; browser at
+> 1440x900 in `en`, `th` and Arabic (`/ae/`).
+> **Unconfirmed / found:** `/ar/` is not a route; 18 translations are unreviewed drafts; no screen reader, Safari or Firefox.
+
+<!-- session 2026-12-08 ta-t5-subscribe-cascade -->
+
+> **Ad-hoc order TA-T5 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): server-side
+> `Subscribe` CAPI, the account-deletion cascade and `StartTrial` without a value are BUILT locally, uncommitted. Report:
+> `TA-T5-report.md`.**
+> **Needs from Davin:** F-1 live Meta test (`website` kept) once the DavinTrade LLC Pixel/token exist; Antigravity review; counsel
+> on per-browser withdrawal (F-4); the release checklist in report §6.
+> **Changed & verified:** `.app`, `davintrade-dot-com/web` (gitignored), `money-service`, `operation-service`. `tsc` 0, lint 0 errors, `test:ci` 0 (696 suites, 22,988), build 0,
+> web 321 (local PostgreSQL 18), `operation-service` 1,004, `money-service` 1,319; local end-to-end passed.
+> **Unconfirmed / found:** Meta, Neon, Railway and Stripe. A failed `Subscribe` send is never retried (F-2).
+
+<!-- session 2026-12-08 ta-t4-preview-events -->
+
+> **Ad-hoc order TA-T4 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): preview events,
+> `HighIntentVisitor` and server-verified `StartTrial` (read-only on billing) are BUILT locally, uncommitted. Report:
+> `TA-T4-report.md`.**
+> **Needs from Davin:** Antigravity review; whether `StartTrial` should carry the plan price as `value` (F-3); counsel on
+> `/privacy` (F-2); the TA-T1 production steps and the Meta secrets.
+> **Changed & verified:** `tsc` 0, lint 0 errors, `test:ci` 0 (696 suites, 22,988 tests; 3 suites skipped), local build 0,
+> SQL replay on PGlite, browser: nothing before consent or after Reject; one id for Pixel and server after Accept.
+> **Unconfirmed / found:** Meta Test Events, Neon rows and `StartTrial` with a real Stripe test trial in a browser.
+
+<!-- session 2026-12-07 ta-t3-tracking -->
+
+> **Ad-hoc order TA-T3 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the consented Meta Pixel,
+> `/api/tracking/event` and `/identify`, server CAPI and the retry cron are BUILT locally, uncommitted. Report:
+> `TA-T3-report.md`.**
+> **Needs from Davin:** Antigravity review; the TA-T1 production steps; Pixel ID, CAPI token and `MARKETING_DB_INGEST_URL`
+> on Vercel; counsel to confirm `/privacy` covers page views (consented `PageView` added 2026-12-08, your decision).
+> **Changed & verified:** `tsc` 0, lint 0 errors, `test:ci` 0 (693 suites, 22,913 tests; 3 suites skipped), local build 0,
+> browser: nothing from Meta before consent, after Reject or on token pages. TA-T4 must widen the client event list.
+> **Unconfirmed / found:** Meta Test Events, Neon rows and the Vercel cron wait for the secrets.
+
+<!-- session 2026-12-07 q3-email-pro6-removal -->
+
+> **Ad-hoc Q3 cleanup (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the unbuilt "Priority
+> Support & Data Export" PRO line (`subscription.pro6`) is removed from the subscription confirmation e-mail in both mirrors,
+> uncommitted. Nothing was committed, pushed or deployed.**
+> **Needs from Davin:** review, then your yes to commit; the e-mail changes only after a deploy.
+> **Changed & verified:** `templates.ts` and 18 `messages/*.ts` in `lib/email/i18n/` and `operation-service/src/email/i18n/`
+> (`en-GB` never held the key), plus negative truth tests in `templates.test.ts` and `email-localized.spec.ts`. Root `tsc` 0,
+> lint 0 errors (5 warnings), `test:ci` 0 (679 suites, 22,573 tests; 3 suites skipped), `operation-service` `src/email` 59/59
+> and its `tsc` 0, prettier clean with `--end-of-line auto`.
+> **Unconfirmed / found:** the local `operation-service` Prisma client was stale (no `sessionVersion`); regenerated.
+
+<!-- session 2026-12-07 ta-t1-marketing-ingest -->
+
+> **Ad-hoc order TA-T1 / `.com` M1.5a (2026-12-07): the marketing schema, 4 `SECURITY DEFINER` ingestion functions and the
+> `app_ingest` role are BUILT in `davintrade-dot-com/web/` (private repo, ignored here) and verified on the Neon `dev`
+> branch only. Nothing was committed, pushed or deployed. Report:
+> `TA-T1-report.md`.**
+> **Needs from Davin:** Antigravity review; commit `web/` from the machine that has its `.git`; apply the migration to
+> production Neon; set the `app_ingest` password; add `MARKETING_DB_INGEST_URL` to `.app` on Vercel.
+> **Changed & verified:** `web/` type-check, lint, format 0; 296 tests with the 44 contract tests (252 without them);
+> no schema drift; parent `tsc` 0 and no `web/` file in this repo's `git status`. No `davintrade.app` code changed.
+> **Unconfirmed / found:** `pnpm build` fails in this machine's copy of `web/` (no `.git`, Tailwind over-scans; a copy with
+> `.git` builds); one new audit finding in the Prisma CLI chain (`effect`, high).
+
+<!-- session 2026-12-07 ta-p5-explore-sheets -->
+
+> **Ad-hoc order TA-P5 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the sidebar of
+> `/terminal-ads` is BUILT locally and uncommitted (Dashboard, Alerts, Notifications open preview sheets; Guest + Sign in
+> footer; no protected link; no support-chat socket on the ad routes, which closes TA-P4 F-1). Nothing was committed, pushed
+> or deployed. Report: `TA-P5-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; before Gate A, replace the dashboard screenshot or fix
+> its source: `API Usage 42/60` and `Chart Views 156` are hardcoded in `app/dashboard/page.tsx`.
+> **Changed & verified:** `components/ads/explore-sheet.tsx`, `public/ads/terminal/`, `chat-sidebar.tsx`,
+> `mobile-presentation-layout.tsx`, `chat-context.tsx`, 11 keys in 19 dictionaries. `tsc` 0, lint 0 errors, `test:ci` 0
+> (678 suites, 22,508 tests), i18n and prettier clean. Browser (1440x900, 390x844 en and ar): sheets load, zero
+> `/api/chat/token`, `wss://` or 4xx on the ad route.
+> **Unconfirmed / found:** also hid the two `/pro/` links the order did not name; real phones and in-app browsers untested.
+
+<!-- session 2026-12-07 ta-p4-guided-chat -->
+
+> **Ad-hoc order TA-P4 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the guided chat on
+> `/terminal-ads` is BUILT locally and uncommitted (800 ms typing indicator, auto-typed welcome, 4 chips, free-text matcher over
+> 6 curated answers, fallback + Create free account link; `TERMINAL_ADS_LIVE_AI` flag present and always false). Zero network
+> calls from the chat. Nothing was committed, pushed or deployed. Report:
+> `TA-P4-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; native and counsel review of the 28 new `terminalAds.guide.*`
+> keys in 17 languages (including the keyword lists) before Gate A.
+> **Changed & verified:** `lib/ads/live-ai-flag.ts`, `lib/ads/guided-chat.ts`, `components/ads/guided-chat-panel.tsx`,
+> `preview-signal.ts`, `PreviewLifecycle`, `TradingWorkspace` and `MobileWorkspaceBody` (guide replaces `ChatPanel` in
+> `presentationMode`), `app/terminal-ads/page.tsx`, 19 dictionaries, one line in the `lib/reply` importer allow-list test.
+> `tsc` 0, lint 0 errors, `test:ci` 0 (673 suites, 22,434 tests), i18n tests and script 0, prettier clean. Browser (1440x900,
+> 390x844 en and ar): welcome visible without scrolling (`scrollHeight` 844), zero requests and zero 4xx from the chat.
+> **Unconfirmed / found:** the page itself still opens `GET /api/chat/token` and a failing `wss://chat-api...` socket from
+> `lib/socket-client.ts` (not the chat; report F-1); the browser run caught and fixed a page-scroll bug (hidden text escaping the thread).
+
+<!-- session 2026-12-07 ta-p3-preview-lifecycle -->
+
+> **Ad-hoc order TA-P3 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the 5-minute preview on
+> `/terminal-ads` is BUILT locally and uncommitted (entry modal, countdown chip, 1-minute toast, end modal, `/login` banner,
+> quota page, `dt_tads_used` cookie + middleware rewrite, `localStorage` fallback). Nothing was committed, pushed or
+> deployed. Report: `TA-P3-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; counsel and native review of the 28 new
+> `terminalAds.*` keys (17 languages) before Gate A.
+> **Changed & verified:** `lib/ads/preview-*.ts`, `components/ads/*`, `app/api/ads/preview/used`, `app/terminal-ads/preview-used`,
+> `middleware.ts` (`/terminal-ads` branch only), login banner, Support Centre hidden on the ad routes, 28 keys in all 19
+> dictionaries. `tsc` 0, lint 0 errors, `test:ci` 0 (667 suites, 22,239 tests), i18n tests and script 0, prettier clean.
+> Browser (1440x900, 390x844 en and ar): full loop, quota rewrite (URL unchanged), `/th` prefix, `localStorage` fallback, zero 4xx.
+> **Unconfirmed / found:** chip sits at 46 px on >= 768 px to clear Panel D's header button; `middleware.ts` is deprecated in
+> Next 16 (`proxy.ts`); a cold dev start can 500 once (stale Turbopack), a reload fixes it.
+
+<!-- session 2026-12-07 ta-x1-trial-eligibility -->
+
+> **Ad-hoc money order TA-X1 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the 7-day trial is now
+> single-use on BOTH checkout paths and BUILT locally, uncommitted. Nothing was committed, pushed or deployed; no Stripe,
+> Prisma or env change. Report: `TA-X1-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit (money change; deploy is a separate decision).
+> **Changed & verified:** `createCheckoutSession` takes `eligibleForTrial` (default `false`) in `lib/stripe/stripe.ts` and
+> `money-service/.../stripe.service.ts`; the route and controller derive it (`!hasUsedFreeTrial`, monolith also
+> `!hasUsedStripeTrial`, no prior Subscription row, user found). Monolith `tsc` 0, lint 0 errors, `test:ci` 0 (662 suites,
+> 22,163 tests), prettier clean; money-service (scratch copy) `tsc` 0, Jest 82 suites / 1,319 tests, `nest build` 0.
+> Mutation check caught in both paths.
+> **Unconfirmed / found:** `hasUsedStripeTrial` is absent from money-service's schema and never set `true` anywhere; money-service
+> has no lint script; its checks need a scratch copy (no `node_modules` here).
+
+<!-- session 2026-12-07 ta-p2-terminal-ads-mobile -->
+
+> **Ad-hoc order TA-P2 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): `/terminal-ads` below 768 px
+> is BUILT locally and uncommitted (`Chart over Chat` + `Chart + AI` / `Market context` / `Menu` tab bar); desktop is
+> unchanged. Nothing was committed, pushed or deployed. Report:
+> `TA-P2-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; decide what the Support Centre button does on this route
+> (report F-2); say when P3 (countdown chip, modals) may start.
+> **Changed & verified:** opt-in `mobilePresentationLayout` on `TradingWorkspace`; new `components/workspace/mobile-*.tsx`,
+> `use-below-md.ts`, `workspace-charts.tsx`; `MtfStackedCharts` `layout='upper-only'`; 6 `terminalAds.mobile.*` keys in all 19
+> dictionaries. `tsc` 0, lint 0, `test:ci` 0 (661 suites, 22,154 tests), i18n tests and script 0, prettier clean. Browser
+> signed out: 390x844 en and ar (chart 52svh + chat visible, no scroll, tabs, Menu sheet, zero 4xx), 1440x900 4 panels as before.
+> **Unconfirmed / found:** the global Support Centre button was lifted above the tab bar (one class in `floating-chat-trigger.tsx`);
+> a dev-server locale flake showed English once in ar (existing, also on `/pricing`).
+
+<!-- session 2026-12-07 ta-p1-terminal-ads-desktop -->
+
+> **Ad-hoc order TA-P1 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the signed-out desktop
+> route `/terminal-ads` is BUILT locally and uncommitted; nothing was committed, pushed or deployed. Report:
+> `TA-P1-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; decide the real XAUUSD export that replaces the
+> generated snapshot before Gate A (report F-1); say when P2 (mobile) may start.
+> **Changed & verified:** new `app/terminal-ads/`, `lib/ads/`, `components/workspace/presentation-context.tsx`; additive
+> `presentationMode` plumbing in the workspace, charts, market hooks and sidebar (off by default). `tsc` 0, lint 0,
+> `test:ci` 0 (660 suites passed, 22,141 tests), the two i18n tests and the coverage script 0, prettier clean. Browser
+> 1440x900 signed out: HTTP 200, `noindex`, zero 4xx responses, PRO charts with M5 overlay; `/terminal` and `/free` still 307.
+> **Unconfirmed / found:** prices are seed-generated (F-1); chart event lines may sit off screen (F-2); a first-load
+> hydration warning appeared once when cookie and `localStorage` languages differed (F-3, existing mechanism).
+
+<!-- session 2026-12-01 zoom-h1h4-gate-g-c -->
+
+> **Ad-hoc session (2026-12-01), branch `docs/zoom-h1-h4-phase-b-c` (from `cbee4ab6`): ZOOM-H1H4 Gate G-C is PASSED
+> and the Phase B and C records go to `main` by a documentation-only pull request. Phase D is BLOCKED by `D7`. Details
+> in section 12 of the [handoff](../../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
+> **Needs from Davin:** approve the merge of that pull request. Phase D needs all of: the Thai Windows VPS collector
+> resumed, SQL 3 showing a live `M15` bar opened less than 30 minutes before, and your explicit yes.
+> **Changed & verified:** documents only (handoff and `.claude/state/`); no product code, Vercel, database or dashboard
+> change. Davin, signed in on `www.davintrade.app`: no Zoom menu, `M15 - M5` as before. `origin/main` was still
+> `cbee4ab6` after a fetch.
+> **Unconfirmed / found:** the Executor saw no signed-in Production page or candle answer; Production candle freshness
+> was not measured (SQL 3 not run).
+
+<!-- session 2026-12-01 zoom-h1h4-phase-c -->
+
+> **Ad-hoc session (2026-12-01), ZOOM-H1H4 Phase C: [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557) is merged to `main`
+> (`cbee4ab6`) and Production is verified signed out; Gate G-C waits for Davin. Details in section 12 of the
+> [handoff](../../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
+> **Needs from Davin:** check Production signed in (no Zoom menu, `M15 - M5` as before) and accept Gate G-C; say how
+> the Phase B and C documents get committed (still uncommitted in the worktree). Phase D needs live candles (`D7`)
+> and its own yes.
+> **Changed & verified:** the merge, then documents. `main` checks: 26 success, 1 expected failure (migration
+> `20261114000000` is not on Production; left so). Vercel `dpl_3MWPiM9TmM8WfNaHE1FyPza93tfd` Ready; signed out `/`
+> 200, `/free` and `/terminal` 307, `H1` candles 401, `/dev/workspace` 404; `CHART_ZOOM_ENABLED` set for Preview
+> only; no error log line on the new deployment.
+> **Unconfirmed / found:** no signed-in Production page or candle answer; GitHub rejected the short SHA in the
+> merge command, so the full SHA of the same commit was used; no Railway service redeployed.

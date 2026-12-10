@@ -105,6 +105,7 @@ const PRIMARY_COUNTRY_FOR_LANGUAGE: Record<string, string> = {
   fr: 'fr',
   ko: 'kr',
   'pt-BR': 'br',
+  'ms-MY': 'my',
   it: 'eu',
   pt: 'eu',
   es: 'eu',

@@ -30,7 +30,7 @@ export async function generateMetadata(): Promise<{
       'DavinTrade Academy | Learn to Trade & Master the Platform',
     description:
       dict['academy.meta_description'] ??
-      'Free video tutorials on trading fundamentals, risk management, market analysis, and how to get the most out of the DavinTrade AI platform.',
+      'Video lessons on trading basics, risk management and using DavinTrade appear here when published.',
   };
 }
 
@@ -97,7 +97,7 @@ export default async function AcademyPage({
 
           <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400 md:text-lg">
             {dict['academy.hero_subtitle'] ??
-              "Free video lessons on trading fundamentals and risk management, plus hands-on walkthroughs of DavinTrade's AI pattern recognition, alerts, and fractal analytics -- everything you need to trade with confidence."}
+              'Video lessons on trading basics, risk management and using DavinTrade appear here when published.'}
           </p>
 
           {/* Category filter pills */}
@@ -196,7 +196,7 @@ export default async function AcademyPage({
           </h2>
           <p className="text-slate-600 dark:text-slate-400">
             {dict['academy.cta_subtitle'] ??
-              "Upgrade to PRO for full AI pattern recognition and real-time alerts, or turn what you've learned into recurring income by introducing other traders to DavinTrade."}
+              'Upgrade to PRO for price alerts and the multi-timeframe overlay, or introduce other traders to DavinTrade as an affiliate.'}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <Button

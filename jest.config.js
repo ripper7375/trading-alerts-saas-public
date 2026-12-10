@@ -49,6 +49,9 @@ const config = {
     // condition), which Jest's CJS resolver can't load even though the
     // package is correctly installed. See __mocks__/lightweight-charts.js.
     '^lightweight-charts$': '<rootDir>/__mocks__/lightweight-charts.js',
+    // Same reason (ESM under jsdom's "browser" condition): Vercel Web Analytics
+    '^@vercel/analytics/react$':
+      '<rootDir>/__mocks__/vercel-analytics-react.js',
   },
 
   // ============================================================================

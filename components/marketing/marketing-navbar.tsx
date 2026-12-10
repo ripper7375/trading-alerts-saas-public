@@ -49,10 +49,10 @@ export function MarketingNavbar() {
   ];
 
   return (
-    <header className="bg-background/90 sticky top-0 z-50 w-full border-b border-border backdrop-blur-xl">
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-xl">
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         {/* Brand Logo with Davin AI Icon */}
-        <Link href="/" className="group flex items-center space-x-3">
+        <Link href="/" className="group flex items-center gap-3">
           <div className="relative flex h-10 w-10 overflow-hidden rounded-xl border border-amber-500/40 bg-amber-500/20 p-0.5 shadow-lg shadow-amber-500/20 transition-transform group-hover:scale-105">
             <Image
               src="/davintrade-ai-icon.png"
@@ -76,13 +76,13 @@ export function MarketingNavbar() {
               </Badge>
             </div>
             <span className="text-[10px] font-medium text-muted-foreground">
-              {t('Conversational Quantitative SaaS')}
+              {t('XAUUSD Charts & Alerts')}
             </span>
           </div>
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden items-center space-x-6 text-sm font-medium md:flex">
+        <nav className="hidden items-center gap-6 text-sm font-medium md:flex">
           <button
             type="button"
             onClick={() => setLanguageModalOpen(true)}
@@ -116,7 +116,7 @@ export function MarketingNavbar() {
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              className="bg-popover/95 w-48 border-border backdrop-blur-xl"
+              className="w-48 border-border bg-popover/95 backdrop-blur-xl"
             >
               {moreLinks.map((item) => (
                 <DropdownMenuItem key={item.href} asChild>
@@ -180,7 +180,7 @@ export function MarketingNavbar() {
         </nav>
 
         {/* Right CTA / Auth */}
-        <div className="hidden items-center space-x-3 md:flex">
+        <div className="hidden items-center gap-3 md:flex">
           <ThemeToggleButton />
           <Link href="/login">
             <Button variant="ghost" className="text-foreground hover:bg-accent">

@@ -558,6 +558,10 @@ export class StripeWebhookService {
             provider: 'STRIPE',
             amountPaidUsd: amountPaid / 100,
             nextBillingDate: nextBillingDate.toISOString(),
+            // Additive (TA-T5): operation-service reports a consented first
+            // paid invoice. The receipt e-mail reads only the fields above.
+            invoiceId: invoice.id,
+            currency: taxRecord.currency,
           },
         });
       });

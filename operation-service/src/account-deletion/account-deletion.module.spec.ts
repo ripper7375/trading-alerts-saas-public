@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 
+import { MarketingDbService } from '../marketing/marketing-db.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { AccountDeletionModule } from './account-deletion.module';
@@ -30,6 +31,10 @@ describe('AccountDeletionModule wiring', () => {
     );
     expect(moduleRef.get(AccountDeletionScheduler)).toBeInstanceOf(
       AccountDeletionScheduler
+    );
+    // a missing import would stop the app, not silently skip the cascade
+    expect(moduleRef.get(MarketingDbService, { strict: false })).toBeInstanceOf(
+      MarketingDbService
     );
   });
 

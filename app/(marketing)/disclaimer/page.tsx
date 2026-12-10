@@ -79,7 +79,7 @@ export default async function DisclaimerPage() {
               </h2>
               <p>
                 {t(
-                  'While DavinTrade AI strives to maintain sub-second data throughput via MetaTrader 5 (MT5) gateways and redundant WebSocket infrastructure, network disruptions, broker server lags, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.'
+                  'While DavinTrade AI aims to keep data and alerts current via MetaTrader 5 (MT5) gateways, network disruptions, broker server lags, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.'
                 )}
               </p>
             </section>
@@ -90,7 +90,7 @@ export default async function DisclaimerPage() {
               </h2>
               <p>
                 {t(
-                  'DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses. Any testimonials, examples, or case studies presented represent exceptional results and are not intended to represent or guarantee that anyone will achieve the same or similar results.'
+                  'DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses.'
                 )}
               </p>
             </section>

@@ -72,6 +72,7 @@ const REPLY_OUTSIDE: Readonly<Record<string, readonly string[]>> = {
     '@/config/reply/wording/phrases/it.json',
     '@/config/reply/wording/phrases/ja.json',
     '@/config/reply/wording/phrases/ko.json',
+    '@/config/reply/wording/phrases/ms.json',
     '@/config/reply/wording/phrases/pt.json',
     '@/config/reply/wording/phrases/th.json',
     '@/config/reply/wording/phrases/tr.json',
@@ -210,6 +211,9 @@ const ALLOWED_IMPORTERS: readonly string[] = [
   // and pass it down as a prop: the browser never sees the variable
   'app/free/page.tsx',
   'app/terminal/page.tsx',
+  // the ad route's live-AI switch (plan TA-P4): ONE file reads `replyAvailability` (flags only, server
+  // side) so `TERMINAL_ADS_LIVE_AI` can never turn on while the analyst is not `live`
+  'lib/ads/live-ai-flag.ts',
   // the chat routes (build step 7 part 7b): the message route, the threads API and the state route
   'app/api/chat/message/route.ts',
   'app/api/chat/state/route.ts',

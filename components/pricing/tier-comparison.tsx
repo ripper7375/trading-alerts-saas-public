@@ -23,11 +23,12 @@ import { FREE_TIER_CONFIG, PRO_TIER_CONFIG } from '@/lib/tier-config';
  * This version keeps seed-code's visual design but binds price to the
  * admin's SystemConfig price (useAffiliateConfig().regularPrice, the amount
  * checkout charges) via useLocale().formatCurrency, and lists what the tiers
- * have today (alerts, rate limit, drawing-engine line alerts, multi-timeframe
+ * have today (alerts, drawing-engine line alerts, multi-timeframe
  * visualization, in-app notifications). Data export, priority support, the
- * Market Comments feed and e-mail/push alerts are not built, so they are not
- * listed (M1.0, decision Q3). The AI Analyst lines appear only when the server
- * says the analyst is on for everybody (`aiAnalystEnabled`).
+ * Market Comments feed and e-mail/push alerts are not built, and no hourly API
+ * limit is enforced, so they are not listed (M1.0, decision Q3). The AI Analyst
+ * lines appear only when the server says the analyst is on for everybody
+ * (`aiAnalystEnabled`).
  *
  * Monthly / Annual toggle: both are real plans (annual added 2026-09-26),
  * priced from SystemConfig (`affiliate_base_price`, `affiliate_annual_price`)
@@ -86,11 +87,6 @@ export function TierComparison({
       name: t('Alert Notifications'),
       free: false,
       pro: true,
-    },
-    {
-      name: t('API Rate Limit'),
-      free: `${FREE_TIER_CONFIG.rateLimit}/${t('hour')}`,
-      pro: `${PRO_TIER_CONFIG.rateLimit}/${t('hour')}`,
     },
   ];
 
@@ -157,7 +153,7 @@ export function TierComparison({
                   {t('FREE Tier')}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  {t('Full XAUUSD data access, read-only alerts')}
+                  {t('Full XAUUSD M5 and M15 data access')}
                 </p>
               </div>
               <Badge
@@ -194,10 +190,6 @@ export function TierComparison({
               <li className="flex items-center gap-2">
                 <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />{' '}
                 {t('Full XAUUSD M5/M15 Data & Indicator Access')}
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />{' '}
-                {`${FREE_TIER_CONFIG.rateLimit} ${t('Requests/Hour')}`}
               </li>
               {aiAnalystEnabled && (
                 <li className="flex items-center gap-2 text-slate-400 dark:text-slate-500">
@@ -297,10 +289,6 @@ export function TierComparison({
                 <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />{' '}
                 {t('alerts.in_app_notifications', 'In-App Alert Notifications')}
               </li>
-              <li className="flex items-center gap-2">
-                <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />{' '}
-                {`${PRO_TIER_CONFIG.rateLimit} ${t('Requests/Hour')}`}
-              </li>
             </ul>
           </div>
         </div>
@@ -311,7 +299,7 @@ export function TierComparison({
         <p className="mx-auto max-w-3xl text-center text-xs text-slate-600 dark:text-slate-400">
           {t(
             'pricing.approx_note',
-            'Prices in {currency} are approximate: converted from USD at a recent market rate. Card payments are charged in USD ({usdPrice}), and your bank converts them at its own rate. Local payment methods show the exact amount in your currency at checkout.'
+            'Prices in {currency} are approximate: converted from USD at a recent market rate. Card payments are charged in USD ({usdPrice}), and your bank converts them at its own rate.'
           )
             .replace('{currency}', currency)
             .replace(

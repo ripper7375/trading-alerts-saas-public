@@ -62,7 +62,7 @@ export function LandingHero() {
 
       <div className="container relative z-10 mx-auto px-4 md:px-6">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-          {/* Left Column: Headline & Trust Indicators */}
+          {/* Left Column: Headline & calls to action */}
           <div className="space-y-8 lg:col-span-6">
             {/* Main Headline */}
             <div className="space-y-4">
@@ -73,7 +73,7 @@ export function LandingHero() {
               </h1>
               <p className="text-lg font-normal leading-relaxed text-slate-700 dark:text-slate-300">
                 {t(
-                  'Your highly sophisticated AI and Maths Models for higher XAUUSD trading quality'
+                  'Mathematical models and charts for analyzing XAUUSD on M5 and M15.'
                 )}
               </p>
             </div>
@@ -111,34 +111,6 @@ export function LandingHero() {
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </Link>
-
-            {/* Metric Trust Indicators */}
-            <div className="grid grid-cols-3 gap-4 pt-2">
-              <div className="rounded-xl border border-slate-200 bg-white/70 p-3 text-center dark:border-slate-800/80 dark:bg-[#0c101a]/70">
-                <div className="font-mono text-2xl font-extrabold text-amber-600 dark:text-amber-400">
-                  &lt;500ms
-                </div>
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  {t('Alert Trigger Time')}
-                </div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white/70 p-3 text-center dark:border-slate-800/80 dark:bg-[#0c101a]/70">
-                <div className="font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
-                  94.8%
-                </div>
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  {t('Signal Confluence Rate')}
-                </div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white/70 p-3 text-center dark:border-slate-800/80 dark:bg-[#0c101a]/70">
-                <div className="font-mono text-2xl font-extrabold text-cyan-400">
-                  24/7
-                </div>
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  {t('Multi-Model Oversight')}
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* Right Column: Hero Graphic featuring Mascot & Live Ticker Image */}

@@ -122,6 +122,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       select: { stripeCustomerId: true },
     });
 
+    // TA-X1 / D12: the 7-day free trial is single-use. Eligible only when the
+    // account has never used a trial (`hasUsedFreeTrial`, `hasUsedStripeTrial`)
+    // and has no Subscription row. Fail-closed: a missing user row means no
+    // trial.
+    const trialHistory = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { hasUsedFreeTrial: true, hasUsedStripeTrial: true },
+    });
+    const eligibleForTrial =
+      !!trialHistory &&
+      !trialHistory.hasUsedFreeTrial &&
+      !trialHistory.hasUsedStripeTrial &&
+      !existingSubscription;
+
     // Recurring-commission follow-up: the one-time welcome discount (and
     // the commission it unlocks for the referring affiliate) is a first-time
     // benefit only. A resuming/returning account never gets a fresh
@@ -199,7 +213,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       billingPeriod === 'yearly'
         ? await getAnnualPriceUsd()
         : await getBasePriceUsd(),
-      billingPeriod
+      billingPeriod,
+      eligibleForTrial
     );
 
     // Return session details

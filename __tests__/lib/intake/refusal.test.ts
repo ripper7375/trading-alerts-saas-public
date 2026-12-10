@@ -83,7 +83,7 @@ describe('buildRefusal and validateRefusal', () => {
         count += 1;
       }
     }
-    expect(count).toBe(190);
+    expect(count).toBe(200);
   });
 
   it('refuse every missing field, each on its own path', () => {

@@ -13,6 +13,8 @@ import { createHash } from 'crypto';
 
 import Stripe from 'stripe';
 
+import { TRIAL_CONFIG } from '@/lib/tier-config';
+
 import { invoicePlan, planLineOf } from './invoice-plan';
 import { STRIPE_API_VERSION } from './pinned-event';
 
@@ -227,6 +229,11 @@ export function buildCheckoutIdempotencyKey(
  *   Omitted (monthly only): the Stripe Price's own amount.
  * @param billingPeriod - 'monthly' (default) or 'yearly'; recorded in the
  *   session and subscription metadata, which the webhook reads.
+ * @param eligibleForTrial - Whether to attach the single-use 7-day free
+ *   trial (TA-X1 / D12). Fail-closed: defaults to `false`, so a caller that
+ *   has not checked the user's trial history never grants a trial. The
+ *   caller must resolve it from the DB (`hasUsedFreeTrial`,
+ *   `hasUsedStripeTrial`, prior Subscription row).
  * @returns Stripe Checkout Session
  */
 export async function createCheckoutSession(
@@ -239,7 +246,8 @@ export async function createCheckoutSession(
   idempotencyKey?: string,
   existingStripeCustomerId?: string,
   unitAmountUsd?: number,
-  billingPeriod: BillingPeriod = 'monthly'
+  billingPeriod: BillingPeriod = 'monthly',
+  eligibleForTrial: boolean = false
 ): Promise<Stripe.Checkout.Session> {
   if (!STRIPE_PRO_PRICE_ID) {
     throw new Error('STRIPE_PRO_PRICE_ID environment variable is not set');
@@ -270,7 +278,12 @@ export async function createCheckoutSession(
         billingPeriod,
         ...(affiliateCode && { affiliateCode }),
       },
-      trial_period_days: 7, // 7-day free trial
+      // Single-use 7-day trial (TA-X1 / D12): attached ONLY when the caller
+      // has resolved eligibility from the database. Omitted otherwise, so
+      // Stripe charges immediately on checkout.
+      ...(eligibleForTrial && {
+        trial_period_days: TRIAL_CONFIG.DURATION_DAYS,
+      }),
     },
     // Multi-jurisdiction tax automation (davintrade-vat-stack, Section 3.1):
     // Stripe Tax calculates VAT/GST from the customer's IP, billing

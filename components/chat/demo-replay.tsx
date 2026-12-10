@@ -24,8 +24,10 @@ import { useChatWords } from './use-chat-words';
 
 export function DemoReplay({
   demo,
+  aiAnalystEnabled = false,
 }: {
   demo: DemoRecording | null;
+  aiAnalystEnabled?: boolean;
 }): ReactElement {
   const { tr, time, inline } = useChatWords();
 
@@ -38,7 +40,7 @@ export function DemoReplay({
         <p
           role="status"
           data-testid="demo-empty"
-          className="bg-muted/30 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground"
+          className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
         >
           {tr('chat.demo.empty')}
         </p>
@@ -55,7 +57,11 @@ export function DemoReplay({
                 {tr('chat.demo.label', { time: inline(time(demo.as_of)) })}
               </span>
             </p>
-            <p className="text-muted-foreground">{tr('chat.demo.body')}</p>
+            <p className="text-muted-foreground">
+              {tr(
+                aiAnalystEnabled ? 'chat.demo.body' : 'chat.demo.body_planned'
+              )}
+            </p>
           </div>
           {demo.turns.map((turn, index) => (
             <div key={index} data-testid="demo-turn" className="space-y-3">

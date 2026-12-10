@@ -122,6 +122,7 @@ describe('the same facts in every locale', () => {
     id: 'Dukungan di {P} dan jarak stop {D} dolar pada 20:55 UTC',
     th: 'แนวรับที่ {P} ระยะหยุด {D} ดอลลาร์ เวลา 20:55 UTC',
     tr: 'Destek {P} ve stop mesafesi {D} dolar, saat 20:55 UTC',
+    'ms-MY': 'Sokongan di {P} dan jarak henti {D} dolar pada 20:55 UTC',
   };
 
   /** The notation and the digits each locale writes numbers in. */
@@ -148,6 +149,7 @@ describe('the same facts in every locale', () => {
     id: { price: () => '4.350,16', zero: 0x30 },
     th: { price: () => '4,350.16', zero: 0x0e50 },
     tr: { price: () => '4.350,16', zero: 0x30 },
+    'ms-MY': { price: () => '4,350.16', zero: 0x30 },
   };
 
   const make = (locale: string, price: string, distance: string): string => {
@@ -175,8 +177,8 @@ describe('the same facts in every locale', () => {
       .replace('{D}', style.zero === 0x30 ? dist : shown(dist));
   };
 
-  it('has a sentence for each of the 19 locales', () => {
-    expect(Object.keys(sentences)).toHaveLength(19);
+  it('has a sentence for each of the 20 locales', () => {
+    expect(Object.keys(sentences)).toHaveLength(20);
     expect(CORPUS_LOCALES.map((l) => l.locale).sort()).toEqual(
       Object.keys(sentences).sort()
     );
@@ -514,7 +516,7 @@ describe('flagging', () => {
     expect(notVerifiedMark('de')).toBe('—, nicht verifiziert');
   });
 
-  it('writes the mark in the language of each of the 19 locales and in no other', async () => {
+  it('writes the mark in the language of each of the 20 locales and in no other', async () => {
     const { dictionary } = await fixtureFor('01');
     const seen = new Set<string>();
     for (const { locale, language } of CORPUS_LOCALES) {

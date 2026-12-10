@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { PostPreviewComparisonGate } from '@/components/ads/post-preview-comparison-modal';
 import { TradingWorkspace } from '@/components/workspace/trading-workspace';
 import { ProUpgradeModal } from '@/components/ui/pro-upgrade-modal';
 
@@ -33,15 +34,25 @@ import { ProUpgradeModal } from '@/components/ui/pro-upgrade-modal';
  *
  * The panel layout and its collapse behaviour live in
  * components/workspace/trading-workspace.tsx, shared with `/terminal`.
+ *
+ * A Free visitor who ran the `/terminal-ads` preview is shown one Free-vs-PRO comparison after a
+ * minute here (plan TA-P8, components/ads/post-preview-comparison-modal.tsx); it waits while the
+ * upgrade modal is open. `aiAnalystEnabled` is the server's `replyAvailability() === 'live'`, the
+ * same rule `/pricing` uses to name the analyst; it also decides whether Panel B may say that PRO
+ * lets a trader ask the analyst (TA-P9).
  */
 export function FreeWorkspace({
   instantPromptsEnabled = false,
   replyEnabled = false,
   zoomEnabled = false,
+  isFreeTier = true,
+  aiAnalystEnabled = false,
 }: {
   instantPromptsEnabled?: boolean;
   replyEnabled?: boolean;
   zoomEnabled?: boolean;
+  isFreeTier?: boolean;
+  aiAnalystEnabled?: boolean;
 }): React.JSX.Element {
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
 
@@ -53,11 +64,17 @@ export function FreeWorkspace({
         instantPromptsEnabled={instantPromptsEnabled}
         replyEnabled={replyEnabled}
         zoomEnabled={zoomEnabled}
+        aiAnalystEnabled={aiAnalystEnabled}
       />
       <ProUpgradeModal
         isOpen={isUpgradeModalOpen}
         onClose={() => setIsUpgradeModalOpen(false)}
-        featureName="early access to AI Copilot & Market Comments"
+        featureName="PRO chart tools and alerts"
+      />
+      <PostPreviewComparisonGate
+        isFreeTier={isFreeTier}
+        suppressed={isUpgradeModalOpen}
+        aiAnalystEnabled={aiAnalystEnabled}
       />
     </>
   );

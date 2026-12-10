@@ -64,6 +64,7 @@ const LOCALES = [
   'id',
   'th',
   'tr',
+  'ms-MY',
 ];
 
 const tool = require('../../../scripts/reply/record-demo.js') as {

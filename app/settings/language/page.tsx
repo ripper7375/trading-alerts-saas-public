@@ -76,6 +76,7 @@ const currencies = [
   { code: 'ZAR', symbol: 'R', name: 'South African Rand' },
   { code: 'TRY', symbol: '₺', name: 'Turkish Lira' },
   { code: 'BRL', symbol: 'R$', name: 'Brazilian Real' },
+  { code: 'MYR', symbol: 'RM', name: 'Malaysian Ringgit' },
 ];
 
 export default function LanguageSettingsPage(): React.ReactElement {

@@ -154,12 +154,9 @@ export const zh: EmailMessages = {
   'subscription.pro3': '**多周期可视化** - 将 M5 结构叠加到 M15 图表上',
   'subscription.pro4':
     '**XAUUSD 独家洞察** - 完整的 M5/M15 指标数据（全部 79 列）',
-  'subscription.pro5': '**每小时 300 次 API 请求**',
-  'subscription.pro6': '**优先支持和数据导出**',
   'subscription.freeHeading': '免费套餐包含：',
   'subscription.free1': '**XAUUSD（黄金）** - M5 和 M15 图表',
   'subscription.free2': '**完整指标数据** - 与 Pro 相同的市场数据',
-  'subscription.free3': '**每小时 60 次 API 请求**',
   'subscription.upgradeLead': '{link}，即可使用提醒、线提醒和多周期视图！',
   'subscription.upgradeLink': '升级到 Pro',
   'subscription.subject': '{plan} 订阅已确认',

@@ -186,7 +186,7 @@ export function WorkspacePreview(): ReactElement {
         <ProUpgradeModal
           isOpen={upgrade}
           onClose={() => setUpgrade(false)}
-          featureName="early access to AI Copilot & Market Comments"
+          featureName="PRO chart tools and alerts"
         />
       ) : null}
 

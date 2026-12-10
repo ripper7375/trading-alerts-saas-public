@@ -92,3 +92,13 @@ describe('intraday provider contract parity', () => {
     );
   });
 });
+
+describe('MYR display currency (TA-L1)', () => {
+  it('is in both services at 4.45, and is not a dLocal charge currency', () => {
+    expect(contract.FX_SUPPORTED_CURRENCIES).toContain('MYR');
+    expect(money.FX_SUPPORTED_CURRENCIES).toContain('MYR');
+    expect(money.FALLBACK_USD_RATES['MYR']).toBe(4.45);
+    expect(CURRENCY_USD_RATES['MYR']).toBe(4.45);
+    expect(DLOCAL_CURRENCIES as string[]).not.toContain('MYR');
+  });
+});

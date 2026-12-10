@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import { Providers } from './providers';
 import './globals.css';
+import { CONSENT_COOKIE_NAME, parseConsentCookie } from '@/lib/consent/consent';
 import { LOCALE_COOKIE, LOCALE_STORAGE_KEY } from '@/lib/i18n/locale-resolver';
 import { SUPPORTED_LANGUAGE_CODES, textDirection } from '@/lib/i18n/languages';
 import { getServerAppearance } from '@/lib/appearance/server-appearance';
@@ -26,17 +27,8 @@ export const metadata: Metadata = {
     template: '%s | DavinTrade',
   },
   description:
-    'Get real-time AI-powered trading alerts for Gold (XAUUSD), Forex, Crypto, and Indices. Advanced fractal analysis with multiple timeframes.',
-  keywords: [
-    'trading alerts',
-    'forex signals',
-    'gold trading',
-    'XAUUSD',
-    'crypto alerts',
-    'trading signals',
-    'fractal analysis',
-    'AI trading analyst',
-  ],
+    'XAUUSD charts on M5 and M15, with price alerts for PRO members. DavinTrade places no orders.',
+  keywords: ['trading alerts', 'gold trading', 'XAUUSD', 'fractal analysis'],
   authors: [{ name: 'DavinTrade Team' }],
   creator: 'DavinTrade',
   publisher: 'DavinTrade',
@@ -45,15 +37,15 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     siteName: 'DavinTrade',
-    title: 'DavinTrade AI - Real-Time Trading Signals',
+    title: 'DavinTrade - XAUUSD Charts and Price Alerts',
     description:
-      'Get real-time AI-powered trading alerts for Gold, Forex, Crypto, and Indices.',
+      'XAUUSD charts on M5 and M15, with price alerts for PRO members. DavinTrade places no orders.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'DavinTrade AI - Real-Time Trading Signals',
+    title: 'DavinTrade - XAUUSD Charts and Price Alerts',
     description:
-      'Get real-time AI-powered trading alerts for Gold, Forex, Crypto, and Indices.',
+      'XAUUSD charts on M5 and M15, with price alerts for PRO members. DavinTrade places no orders.',
   },
   manifest: '/manifest.json',
   icons: {
@@ -122,6 +114,10 @@ export default async function RootLayout({
     headerStore
   );
   const detectedTimezone = detectedTimezoneFromHeaders(headerStore);
+  // the recorded cookie choice (TA-T2), so a visitor who answered never sees the banner flash
+  const initialConsent = parseConsentCookie(
+    cookieStore.get(CONSENT_COOKIE_NAME)?.value
+  );
   const initialLocale = initialPreferences.language;
   // Values interpolated into the inline script below. The resolver only
   // returns known language codes; JSON-encoding (with `<` escaped so nothing
@@ -209,6 +205,7 @@ export default async function RootLayout({
           detectedTimezone={detectedTimezone}
           initialAppearance={initialAppearance}
           initialUsdRates={initialUsdRates}
+          initialConsent={initialConsent}
         >
           {children}
         </Providers>

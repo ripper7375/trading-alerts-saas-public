@@ -168,13 +168,10 @@ export const ar: EmailMessages = {
     '**عرض متعدد الأطر الزمنية** - ضع هيكل M5 فوق مخططات M15',
   'subscription.pro4':
     '**رؤى حصرية لـ XAUUSD** - بيانات مؤشرات M5/M15 الكاملة (جميع الأعمدة الـ 79)',
-  'subscription.pro5': '**300 طلب API في الساعة**',
-  'subscription.pro6': '**دعم ذو أولوية وتصدير البيانات**',
   'subscription.freeHeading': 'تتضمن خطتك المجانية:',
   'subscription.free1': '**XAUUSD (الذهب)** - مخططات M5 وM15',
   'subscription.free2':
     '**بيانات المؤشرات الكاملة** - بيانات السوق نفسها المتاحة في Pro',
-  'subscription.free3': '**60 طلب API في الساعة**',
   'subscription.upgradeLead':
     '{link} للحصول على التنبيهات وتنبيهات الخطوط والعرض متعدد الأطر الزمنية!',
   'subscription.upgradeLink': 'الترقية إلى Pro',

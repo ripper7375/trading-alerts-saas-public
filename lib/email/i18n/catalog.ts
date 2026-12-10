@@ -24,6 +24,7 @@ import { id } from './messages/id';
 import { it } from './messages/it';
 import { ja } from './messages/ja';
 import { ko } from './messages/ko';
+import { msMY } from './messages/ms-MY';
 import { pt } from './messages/pt';
 import { ptBR } from './messages/pt-BR';
 import { th } from './messages/th';
@@ -55,6 +56,7 @@ export const EMAIL_CATALOGS: Record<EmailLanguage, EmailMessages> = {
   id,
   th,
   tr,
+  'ms-MY': msMY,
 };
 
 /** Already-safe HTML a caller built itself (a link, say). Never user input. */

@@ -78,6 +78,21 @@ export class StripeCheckoutController {
         select: { stripeCustomerId: true },
       });
 
+      // TA-X1 / D12: the 7-day free trial is single-use -- mirrors
+      // app/api/checkout/route.ts. Eligible only when the account has never
+      // used a trial (`hasUsedFreeTrial`) and has no Subscription row.
+      // Fail-closed: a missing user row means no trial. (money-service's
+      // User model has no `hasUsedStripeTrial` column; nothing ever sets it
+      // to true in the monolith either, so it adds no signal.)
+      const trialHistory = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { hasUsedFreeTrial: true },
+      });
+      const eligibleForTrial =
+        !!trialHistory &&
+        !trialHistory.hasUsedFreeTrial &&
+        !existingSubscription;
+
       // Recurring-commission follow-up: the one-time welcome discount (and
       // the commission it unlocks for the referring affiliate) is a
       // first-time benefit only -- mirrors app/api/checkout/route.ts.
@@ -156,7 +171,8 @@ export class StripeCheckoutController {
         billingPeriod === 'yearly'
           ? await this.affiliateConfig.getAnnualPriceUsd()
           : await this.affiliateConfig.getBasePriceUsd(),
-        billingPeriod
+        billingPeriod,
+        eligibleForTrial
       );
 
       return {

@@ -42,7 +42,7 @@ export default async function HelpPage() {
         {
           q: t('What is the difference between /free and /terminal?'),
           a: t(
-            '/free provides delayed sample telemetry and baseline charts. /terminal delivers zero-latency tick updates, advanced fractal triggers, multi-timeframe overlays, and unrestricted Davin AI analysis.'
+            'Both show XAUUSD M5 and M15 charts. /terminal is for PRO and adds the multi-timeframe overlay, price alerts and charts without the watermark.'
           ),
         },
         {
@@ -60,7 +60,7 @@ export default async function HelpPage() {
         {
           q: t('What payment methods do you accept?'),
           a: t(
-            'We accept major credit/debit cards, PromptPay (Thailand), Pix (Brazil), and localized bank transfers via dLocal and Stripe.'
+            'Payments are processed by Stripe. The checkout page shows the payment methods available to you.'
           ),
         },
         {
@@ -111,7 +111,7 @@ export default async function HelpPage() {
                       {t('Email Support Desk')}
                     </h3>
                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                      support@davintrade.app • {t('Response within 4 hours')}
+                      support@davintrade.app
                     </p>
                   </div>
                 </div>

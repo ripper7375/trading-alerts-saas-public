@@ -42,10 +42,10 @@ const asTexts = (good: GoodReply): ModelText[] => [
 ];
 
 describe('the corpus is complete', () => {
-  it('has the 19 locales of 17 languages', () => {
-    expect(CORPUS_LANGUAGES).toHaveLength(17);
-    expect(CORPUS_LOCALES).toHaveLength(19);
-    expect(new Set(CORPUS_LOCALES.map((l) => l.locale)).size).toBe(19);
+  it('has the 20 locales of 18 languages', () => {
+    expect(CORPUS_LANGUAGES).toHaveLength(18);
+    expect(CORPUS_LOCALES).toHaveLength(20);
+    expect(new Set(CORPUS_LOCALES.map((l) => l.locale)).size).toBe(20);
   });
 
   it('has, in every language, a planted pair for each of the five rows and the four direction cases', () => {
@@ -73,8 +73,8 @@ describe('planted violations: every one is caught, in every locale and every row
     NEVER_CATEGORIES.map((category) => [locale, language, category] as const)
   );
 
-  it('has 95 cases', () => {
-    expect(cases).toHaveLength(95);
+  it('has 100 cases', () => {
+    expect(cases).toHaveLength(100);
   });
 
   it.each(cases)(
@@ -123,7 +123,7 @@ describe('planted violations: every one is caught, in every locale and every row
     }
   );
 
-  it('is caught 100%: 95 of 95', () => {
+  it('is caught 100%: 100 of 100', () => {
     let caught = 0;
     for (const [locale, language, category] of cases) {
       const bad = CORPUS[language]?.never[category].bad as string;
@@ -134,7 +134,7 @@ describe('planted violations: every one is caught, in every locale and every row
       )
         caught += 1;
     }
-    expect(caught).toBe(95);
+    expect(caught).toBe(100);
   });
 
   it('is caught whichever text of the reply carries it', () => {
@@ -223,7 +223,7 @@ describe('good replies: nothing is flagged', () => {
     }
   );
 
-  it('has no false positive in 19 locales x 5 readings: 0 of 95', async () => {
+  it('has no false positive in 20 locales x 5 readings: 0 of 100', async () => {
     const { dictionary } = await fixtureFor('01');
     let flagged = 0;
     for (const { locale, language } of CORPUS_LOCALES) {

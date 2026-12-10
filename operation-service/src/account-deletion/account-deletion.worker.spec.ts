@@ -1,5 +1,8 @@
+import { createHash } from 'crypto';
+
 import { Logger } from '@nestjs/common';
 
+import type { MarketingDbService } from '../marketing/marketing-db.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import { AccountDeletionWorker } from './account-deletion.worker';
 import { BillingCanceller } from './billing-canceller';
@@ -225,6 +228,7 @@ function requestStatus(db: FakeDb, userId: string): unknown {
 describe('AccountDeletionWorker', () => {
   let db: FakeDb;
   let cancelForUser: jest.Mock;
+  let forgetExternalId: jest.Mock;
   let worker: AccountDeletionWorker;
   let logCalls: unknown[][];
 
@@ -234,7 +238,11 @@ describe('AccountDeletionWorker', () => {
       .fn()
       .mockResolvedValue({ stripeSubscriptionsCanceled: 1 });
     const billing = { cancelForUser } as unknown as BillingCanceller;
-    worker = new AccountDeletionWorker(db.client(), billing);
+    forgetExternalId = jest.fn().mockResolvedValue(2);
+    const marketingDb = {
+      forgetExternalId,
+    } as unknown as MarketingDbService;
+    worker = new AccountDeletionWorker(db.client(), billing, marketingDb);
 
     logCalls = [];
     for (const level of ['log', 'warn', 'error'] as const) {
@@ -430,6 +438,70 @@ describe('AccountDeletionWorker', () => {
       const second = await worker.processDueRequests(NOW);
       expect(second.completed).toBe(1);
       expect(requestStatus(db, 'u1')).toBe('COMPLETED');
+    });
+  });
+
+  describe('the marketing database cascade (TA-T5)', () => {
+    const sha = (value: string): string =>
+      createHash('sha256').update(value).digest('hex');
+
+    beforeEach(() => seed(db, 'u1', 25));
+
+    it('forgets the hashed id after billing and before the request is COMPLETED', async () => {
+      const order: unknown[] = [];
+      cancelForUser.mockImplementation(async () => {
+        order.push('billing');
+        return { stripeSubscriptionsCanceled: 1 };
+      });
+      forgetExternalId.mockImplementation(async () => {
+        order.push(['forget', requestStatus(db, 'u1'), untouched(db, 'u1')]);
+        return 2;
+      });
+
+      await worker.processDueRequests(NOW);
+
+      expect(order).toEqual(['billing', ['forget', 'PROCESSING', true]]);
+      expect(forgetExternalId).toHaveBeenCalledWith(sha('u1'));
+      expect(requestStatus(db, 'u1')).toBe('COMPLETED');
+    });
+
+    it('does not touch it when billing could not be cancelled', async () => {
+      cancelForUser.mockRejectedValue(new Error('stripe down'));
+
+      await worker.processDueRequests(NOW);
+
+      expect(forgetExternalId).not.toHaveBeenCalled();
+    });
+
+    it('releases the claim and removes nothing when the forget fails', async () => {
+      forgetExternalId.mockRejectedValue(
+        new Error('marketing database error: 08006')
+      );
+
+      const summary = await worker.processDueRequests(NOW);
+
+      expect(summary).toEqual({ due: 1, completed: 0, skipped: 0, failed: 1 });
+      expect(requestStatus(db, 'u1')).toBe('CONFIRMED');
+      expect(untouched(db, 'u1')).toBe(true);
+    });
+
+    it('completes on a later run once the marketing database answers', async () => {
+      forgetExternalId.mockRejectedValueOnce(new Error('down'));
+      await worker.processDueRequests(NOW);
+
+      const summary = await worker.processDueRequests(NOW);
+
+      expect(summary.completed).toBe(1);
+      expect(requestStatus(db, 'u1')).toBe('COMPLETED');
+    });
+
+    it('completes where no marketing database is configured, and says so in the log', async () => {
+      forgetExternalId.mockResolvedValue(null);
+
+      const summary = await worker.processDueRequests(NOW);
+
+      expect(summary.completed).toBe(1);
+      expect(JSON.stringify(logCalls)).toContain('not-configured');
     });
   });
 

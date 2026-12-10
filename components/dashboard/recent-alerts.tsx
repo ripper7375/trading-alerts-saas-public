@@ -18,8 +18,7 @@ interface Alert {
   title: string;
   symbol: string;
   timeframe: string;
-  targetPrice: number;
-  currentPrice: number;
+  targetPrice: number | null;
   createdAt: string;
 }
 
@@ -30,8 +29,6 @@ interface RecentAlertsLabels {
   triggered?: string;
   paused?: string;
   target?: string;
-  current?: string;
-  distance?: string;
   emptyTitle?: string;
   emptyDescription?: string;
   createFirstAlert?: string;
@@ -128,8 +125,6 @@ export function RecentAlerts({
             {displayAlerts.map((alert) => {
               const config = statusConfig[alert.status];
               const StatusIcon = config.icon;
-              const distance = alert.targetPrice - alert.currentPrice;
-              const distancePercent = (distance / alert.currentPrice) * 100;
 
               return (
                 <div
@@ -155,22 +150,9 @@ export function RecentAlerts({
                         </Badge>
                       </div>
                       <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-                        {alert.symbol} • {alert.timeframe} •{' '}
-                        {labels?.target ?? 'Target'}: $
-                        {alert.targetPrice.toFixed(2)}
-                      </p>
-                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
-                        {labels?.current ?? 'Current'}: $
-                        {alert.currentPrice.toFixed(2)} |{' '}
-                        {labels?.distance ?? 'Distance'}:{' '}
-                        <span
-                          className={cn(
-                            distance >= 0 ? 'text-green-600' : 'text-red-600'
-                          )}
-                        >
-                          {distance >= 0 ? '+' : ''}
-                          {distancePercent.toFixed(2)}%
-                        </span>
+                        {alert.symbol} • {alert.timeframe}
+                        {alert.targetPrice !== null &&
+                          ` • ${labels?.target ?? 'Target'}: $${alert.targetPrice.toFixed(2)}`}
                       </p>
                     </div>
                   </div>

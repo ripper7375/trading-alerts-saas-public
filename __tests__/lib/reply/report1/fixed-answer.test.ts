@@ -342,7 +342,7 @@ describe('who may state a direction', () => {
   });
 });
 
-describe('no free text, in any of the 19 languages (decision D20)', () => {
+describe('no free text, in any of the 20 languages (decision D20)', () => {
   it('carries nothing a sensor, the synthesis or the question wrote in prose', async () => {
     let compared = 0;
     for (const id of GOLDEN_IDS) {
@@ -393,7 +393,7 @@ describe('no free text, in any of the 19 languages (decision D20)', () => {
         }
       }
     }
-    expect(compared).toBe(16 * 2 * 19 * 2);
+    expect(compared).toBe(16 * 2 * 20 * 2);
   });
 
   it('keeps ids, prices and state codes ASCII and left to right in the right-to-left languages', async () => {

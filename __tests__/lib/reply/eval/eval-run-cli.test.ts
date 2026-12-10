@@ -250,7 +250,7 @@ describe('the stand-in commands (free, offline, deterministic)', () => {
       '--stand-in',
       '--write',
       '--date',
-      '2026-10-16',
+      '2026-12-07',
       '--out',
       out,
     ]);
@@ -329,7 +329,7 @@ describe('--estimate', () => {
       .reduce(
         (sum, s) =>
           sum +
-          s.traders.length * (s.locales === 'ALL' ? 19 : s.locales.length),
+          s.traders.length * (s.locales === 'ALL' ? 20 : s.locales.length),
         0
       );
     expect(result.out).toContain(`asks the model for ${cells * 2} replies`);
@@ -348,13 +348,13 @@ describe('--estimate', () => {
       'M01',
     ]);
     expect(result.code).toBe(0);
-    expect(result.out).toContain('asks the model for 19 replies');
-    // 19,600 prompt tokens at 0.3 and 2,048 reply tokens at 2.5 USD per million: $0.0110 a call, $0.21 for 19
+    expect(result.out).toContain('asks the model for 20 replies');
+    // 19,600 prompt tokens at 0.3 and 2,048 reply tokens at 2.5 USD per million: $0.0110 a call, $0.22 for 20
     expect(result.out).toContain(
       'Priced at 0.3 / 2.5 USD per million tokens (read 2026-10-16)'
     );
     expect(result.out).toContain('about $0.0110');
-    expect(result.out).toContain('at most about $0.21');
+    expect(result.out).toContain('at most about $0.22');
   });
 
   it('refuses a model that is not in the registry, and one that is no answer model', async () => {
@@ -410,7 +410,7 @@ describe('--live (against a fake OpenRouter on this machine)', () => {
     expect(seen).toEqual([]);
   }, 120_000);
 
-  it('records a LIVE run of the Free demo scenario in all 19 locales: the key only in the header, data_collection deny on every request, the cost counted, the run replayable', async () => {
+  it('records a LIVE run of the Free demo scenario in all 20 locales: the key only in the header, data_collection deny on every request, the cost counted, the run replayable', async () => {
     const file = join(tmp, 'live.json');
     const result = await live([
       '--model',
@@ -436,7 +436,7 @@ describe('--live (against a fake OpenRouter on this machine)', () => {
     expect(result.code).toBe(0);
 
     // 19 cells, 19 calls, each with the key in the Authorization header and nowhere else
-    expect(seen).toHaveLength(19);
+    expect(seen).toHaveLength(20);
     for (const call of seen) {
       expect(call.authorization).toBe(`Bearer ${KEY}`);
       expect(JSON.stringify(call.body)).not.toContain(KEY);
@@ -460,7 +460,7 @@ describe('--live (against a fake OpenRouter on this machine)', () => {
       provider: 'Fake Host',
     });
     expect(run.id).toBe(`live-${run.fingerprint.sha256.slice(0, 12)}`);
-    expect(run.cells).toHaveLength(19);
+    expect(run.cells).toHaveLength(20);
     expect(run.passes).toBe(1);
     expect(run.summary.all_pass).toBe(true);
     // what the service reported is what was counted: $0.0042 a call, in micro-dollars
@@ -470,7 +470,7 @@ describe('--live (against a fake OpenRouter on this machine)', () => {
     expect(run.cells.every((cell) => cell.calls[0]!.host === 'Fake Host')).toBe(
       true
     );
-    expect(run.summary.cost_time.messages).toBe(19);
+    expect(run.summary.cost_time.messages).toBe(20);
     // units are the cost the service reported, in micro-dollars (decision D2): an instant prompt has no Understand call
     expect(run.summary.cost_time.units_p50).toBe(4_200);
 
