@@ -9,6 +9,10 @@
     {
       "path": "/api/cron/slip-retention",
       "schedule": "47 3 * * *"
+    },
+    {
+      "path": "/api/cron/tax-threshold",
+      "schedule": "11 4 * * *"
     }
   ]
 }
