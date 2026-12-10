@@ -11,7 +11,8 @@ import { headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import type Stripe from 'stripe';
 
-import { constructWebhookEvent } from '@/lib/stripe/stripe';
+import { atPinnedVersion } from '@/lib/stripe/pinned-event';
+import { constructWebhookEvent, getStripeClient } from '@/lib/stripe/stripe';
 import {
   handleCheckoutCompleted,
   handleSubscriptionUpdated,
@@ -119,12 +120,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     console.log(`[Webhook] Received event: ${event.type}`);
 
     // Route to appropriate handler based on event type
-    const handle = resolveHandler(event);
-    if (!handle) {
+    if (!resolveHandler(event)) {
       // Log unhandled events but don't fail
       console.log(`[Webhook] Unhandled event type: ${event.type}`);
       return NextResponse.json({ received: true });
     }
+
+    // The endpoint may send a newer API version than the handlers read. A
+    // failure here answers 500, before the event is claimed, so Stripe
+    // delivers it again.
+    const current = await atPinnedVersion(event, getStripeClient);
+    const handle = resolveHandler(current)!;
 
     // Remediation Tier 2 §6.1: claim the event before its handler runs, so a
     // redelivery -- or the same event arriving at money-service's endpoint too

@@ -22,6 +22,7 @@ import Stripe from 'stripe';
 
 import { logger } from '../common/logger.util';
 
+import { atPinnedVersion, STRIPE_API_VERSION } from './pinned-event';
 import { invoicePlan, planLineOf } from './invoice-plan';
 
 /** What identifies the new price on a subscription item or a schedule phase. */
@@ -100,6 +101,11 @@ export class StripeService {
 
   constructor(private readonly configService: ConfigService) {}
 
+  /** A webhook event in this code's API version (see pinned-event.ts). */
+  atPinnedVersion(event: Stripe.Event): Promise<Stripe.Event> {
+    return atPinnedVersion(event, () => this.getClient());
+  }
+
   private getClient(): Stripe {
     if (this.stripeClient) {
       return this.stripeClient;
@@ -111,7 +117,7 @@ export class StripeService {
     }
 
     this.stripeClient = new Stripe(secretKey, {
-      apiVersion: '2024-11-20.acacia' as Stripe.LatestApiVersion,
+      apiVersion: STRIPE_API_VERSION as Stripe.LatestApiVersion,
       typescript: true,
     });
 

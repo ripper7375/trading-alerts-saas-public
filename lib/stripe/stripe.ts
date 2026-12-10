@@ -14,6 +14,7 @@ import { createHash } from 'crypto';
 import Stripe from 'stripe';
 
 import { invoicePlan, planLineOf } from './invoice-plan';
+import { STRIPE_API_VERSION } from './pinned-event';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // STRIPE CLIENT INITIALIZATION (LAZY)
@@ -46,7 +47,7 @@ export function getStripeClient(): Stripe {
   }
 
   stripeClient = new Stripe(secretKey, {
-    apiVersion: '2024-11-20.acacia' as Stripe.LatestApiVersion,
+    apiVersion: STRIPE_API_VERSION as Stripe.LatestApiVersion,
     typescript: true,
     // Without these the SDK waits 80 s per attempt (its default), well past a
     // Vercel function's budget. One network retry only: the SDK sends the same

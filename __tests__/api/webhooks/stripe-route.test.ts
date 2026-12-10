@@ -4,6 +4,8 @@
  * endpoint too (4A-13 dual delivery), does not repeat the handler.
  */
 
+const mockRetrieveSubscription = jest.fn();
+
 jest.mock('next/server', () => ({
   __esModule: true,
   NextResponse: {
@@ -29,6 +31,11 @@ jest.mock('@/lib/stripe/stripe', () => ({
   __esModule: true,
   constructWebhookEvent: (...args: unknown[]) =>
     mockConstructWebhookEvent(...args),
+  getStripeClient: () => ({
+    subscriptions: {
+      retrieve: (...args: unknown[]) => mockRetrieveSubscription(...args),
+    },
+  }),
 }));
 
 const mockHandlers = {
@@ -144,6 +151,42 @@ describe('POST /api/webhooks/stripe', () => {
       '[Webhook] Signature verification failed:',
       expect.stringContaining('No signatures found')
     );
+  });
+
+  describe('an event in a newer API version than the code reads', () => {
+    const newer = {
+      ...event('customer.subscription.updated'),
+      api_version: '2025-11-17.clover',
+      data: { object: { id: 'sub_1' } },
+    };
+
+    it('gives the handler the object read again through the API', async () => {
+      mockConstructWebhookEvent.mockReturnValue(newer);
+      mockRetrieveSubscription.mockResolvedValue({
+        id: 'sub_1',
+        current_period_end: 1818466462,
+      });
+
+      const result = await call();
+
+      expect(result.status).toBe(200);
+      expect(mockRetrieveSubscription).toHaveBeenCalledWith('sub_1');
+      expect(mockHandlers.handleSubscriptionUpdated).toHaveBeenCalledWith({
+        id: 'sub_1',
+        current_period_end: 1818466462,
+      });
+    });
+
+    it('answers 500 and claims nothing when it cannot be read, so Stripe retries', async () => {
+      mockConstructWebhookEvent.mockReturnValue(newer);
+      mockRetrieveSubscription.mockRejectedValue(new Error('Stripe is away'));
+
+      const result = await call();
+
+      expect(result.status).toBe(500);
+      expect(mockClaim).not.toHaveBeenCalled();
+      expect(mockHandlers.handleSubscriptionUpdated).not.toHaveBeenCalled();
+    });
   });
 
   it('claims the event by its id, runs the handler, and marks it completed', async () => {
