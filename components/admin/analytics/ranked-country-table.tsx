@@ -41,7 +41,7 @@ const METRIC_CONFIG = {
 } as const;
 
 /**
- * Master country rankings table (Metrics #13-#16, #18-#19): 17 primary
+ * Master country rankings table (Metrics #13-#16, #18-#19): the primary
  * jurisdictions + "Other Countries", ranked, with inline share-percentage
  * bars. Rank-1 row gets a subtle highlight, matching the prototype's
  * ranked-table pattern via `warning`/`info` tokens instead of raw hex.

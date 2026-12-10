@@ -121,8 +121,8 @@ describe('GET /api/admin/analytics/regional', () => {
     const data = await response.json();
 
     expect(response.status).toBe(200);
-    // 17 jurisdictions + OTHERS, every one present even with zero data.
-    expect(data.countryRankings).toHaveLength(18);
+    // 18 jurisdictions + OTHERS, every one present even with zero data.
+    expect(data.countryRankings).toHaveLength(19);
 
     const othersRow = data.countryRankings.find(
       (r: { isoCode: string }) => r.isoCode === 'OTHERS'
@@ -164,12 +164,12 @@ describe('GET /api/admin/analytics/regional', () => {
     const data = await response.json();
 
     expect(response.status).toBe(200);
-    expect(data.countryRankings).toHaveLength(18);
+    expect(data.countryRankings).toHaveLength(19);
     expect(
       data.countryRankings.every(
         (r: { totalUsers: number }) => r.totalUsers === 0
       )
     ).toBe(true);
-    expect(data.donutMarketShare.allUsers).toHaveLength(18);
+    expect(data.donutMarketShare.allUsers).toHaveLength(19);
   });
 });

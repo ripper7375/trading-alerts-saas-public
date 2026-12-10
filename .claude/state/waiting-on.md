@@ -25,6 +25,9 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
+- **VAT on PromptPay (2026-12-10) — OPEN (Davin):** bank-transfer orders cannot add VAT. Build it before
+  registering for Thai VAT (the TH threshold alert e-mail says so). Prices are tax-exclusive; never collect
+  tax in a country before registering there.
 - **Terminal ads TA-T5 release (2026-12-08) — OPEN (Davin):** built locally, uncommitted. Order: migrate
   `<MARKETING_DB>`; deploy `operation-service` + worker; then `money-service`. Needs
   `OUTBOX_PUBLISHER_ENABLED=true`, `MARKETING_DB_INGEST_URL` (both operation services) and the Meta variables.

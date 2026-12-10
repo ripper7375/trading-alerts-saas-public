@@ -62,7 +62,7 @@ describe('resolveJurisdictionIso -- "Other Countries" aggregation correctness', 
 });
 
 describe('jurisdictionCaseSql', () => {
-  it('should generate a CASE WHEN block covering all 17 jurisdictions plus an ELSE OTHERS fallback', () => {
+  it('should generate a CASE WHEN block covering every jurisdiction plus an ELSE OTHERS fallback', () => {
     const sql = jurisdictionCaseSql('"country"');
     expect(sql).toContain('CASE');
     expect(sql).toContain("ELSE 'OTHERS'");
@@ -155,7 +155,16 @@ describe('classifyAlertLevel -- VAT/tax threshold boundary correctness', () => {
     }
   });
 
-  it('should enumerate exactly 17 jurisdictions', () => {
-    expect(JURISDICTIONS).toHaveLength(17);
+  it('should enumerate exactly 18 jurisdictions', () => {
+    expect(JURISDICTIONS).toHaveLength(18);
+  });
+
+  it('watches Malaysia, one of the two launch markets', () => {
+    expect(JURISDICTIONS.find((j) => j.iso === 'MY')).toMatchObject({
+      countryCodesInGroup: ['MY'],
+      thresholdKind: 'AMOUNT',
+      thresholdCurrency: 'MYR',
+      thresholdLocalAmount: 500_000,
+    });
   });
 });

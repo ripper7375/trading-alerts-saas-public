@@ -56,6 +56,15 @@ describe('planThresholdAlerts', () => {
     expect(plan.next).toEqual({ TH: 'LEVEL_1_WARN' });
   });
 
+  it('watches Malaysia', () => {
+    // RM 500,000 is about USD 120,900.
+    const plan = planThresholdAlerts(sales({ MY: 75_000 }), {});
+
+    expect(plan.alerts.map((a) => [a.iso, a.level, a.currency])).toEqual([
+      ['MY', 'LEVEL_1_WARN', 'MYR'],
+    ]);
+  });
+
   it('says each level once', () => {
     const plan = planThresholdAlerts(sales({ TH: TH_62_PCT }), {
       TH: 'LEVEL_1_WARN',
@@ -145,6 +154,18 @@ describe('runThresholdAlert', () => {
     expect(saveState.mock.calls[0]![0].update.value).toBe(
       JSON.stringify({ TH: 'LEVEL_1_WARN' })
     );
+  });
+
+  it('reminds that transfers cannot add VAT yet, for Thailand only', async () => {
+    await runThresholdAlert(env);
+    expect(send.mock.calls[0]![2]).toContain('PromptPay');
+
+    send.mockClear();
+    query.mockResolvedValue([
+      { jurisdiction_iso: 'MY', trailing_12m_sales: 75_000 },
+    ]);
+    await runThresholdAlert(env);
+    expect(send.mock.calls[0]![2]).not.toContain('PromptPay');
   });
 
   it('keeps nothing when the mail is not accepted, so it is retried', async () => {

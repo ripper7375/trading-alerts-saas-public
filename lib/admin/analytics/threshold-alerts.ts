@@ -41,6 +41,11 @@ const ADVICE: Partial<Record<AlertLevel, string>> = {
     'Registration is due: the threshold is passed, or there is none.',
 };
 
+/** What must be done in a country besides registering, said in the mail. */
+const BEFORE_REGISTERING: Record<string, string> = {
+  TH: 'Bank-transfer (PromptPay) orders cannot add VAT yet: have that built before you register.',
+};
+
 export interface ThresholdAlert {
   iso: string;
   name: string;
@@ -110,7 +115,8 @@ function buildMail(
         a.threshold === null
           ? `USD ${amount(a.salesUsd)} sold, no threshold`
           : `${a.currency} ${amount(a.approxLocalSales)} of ${amount(a.threshold)} (${Math.floor(a.utilizationPct)}%)`;
-      return `<li><strong>${a.name}</strong>: ${position}. ${ADVICE[a.level] ?? ''}</li>`;
+      const also = BEFORE_REGISTERING[a.iso];
+      return `<li><strong>${a.name}</strong>: ${position}. ${ADVICE[a.level] ?? ''}${also ? ` ${also}` : ''}</li>`;
     })
     .join('');
 
