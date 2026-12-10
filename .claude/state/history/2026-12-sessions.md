@@ -10,6 +10,16 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-12 wp-b2-transfer-orders -->
+
+> **WP-B2 (2026-12-12): Thai bank-transfer orders, PromptPay QR, slip upload.** Branch `feat/th-transfer-orders`, stacked on `feat/th-line-trial-routes`. New `TransferOrder` table (every B3 column included, so B3 needs no second migration).
+> `lib/transfer/`: PromptPay payload (CRC-16/CCITT-FALSE vector + independent TLV reader; tags ascending), baht quote (USD SystemConfig price x LIVE rate, rounded up, a fallback table refuses), slip check (JPEG/PNG/WebP by content, <= 4 MB, SHA-256 unique), order service (one open order per user; slip stored in the private R2 bucket BEFORE the order moves to review),
+> customer view (names DavinTrade LLC and the payee name first; QR and bank details only while AWAITING_SLIP). Routes: `GET /api/payments/transfer` ({available}), `POST .../orders`, `GET .../orders/{ref}`, `POST .../orders/{ref}/slip`; all plain 404 to anyone who may not use transfer or does not own the order. Pages `/checkout/transfer` and `/checkout/transfer/{ref}` (pixel-free), a link under the card button.
+> 22 keys x 20 dictionaries. Everything stays off until `TH_TRANSFER_ENABLED=true`.
+> **For Davin:** apply `prisma/migrations/20261212000000_add_transfer_order`; set `TH_TRANSFER_PROMPTPAY_ID`, `TH_TRANSFER_PAYEE_NAME` (+ optional bank trio) on the web app; the R2 bucket needs write access for the existing R2 credentials; **scan the QR with a real banking app before anything else** (no unit test proves a bank accepts it); ask the bank whether a bill-payment QR with Ref1 exists (a personal QR does not carry our reference); accountant and lawyer before the first real payment.
+> **Not done on purpose (WP-B3):** admin queue, approval/reject/refund, receipts, CSV, the admin e-mail on upload, the order-expiry job (an unpaid order already READS as EXPIRED), D11 "pending slip keeps PRO". money-service has no `TransferOrder` mirror yet (monolith-only in B2, as in B1).
+> **Verified:** monolith tests, `tsc`, ESLint clean; see the PR for totals.
+
 <!-- session 2026-12-08 ta-p9-p10-p11-reviewed -->
 
 > **Ad-hoc orders TA-P9, TA-P10 & TA-P11 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Q3 public/workspace product-truth cleanup + operation-service price-alert notification fix BUILT & REVIEWED_PASS locally (uncommitted, not deployed). Reports: `TA-P9`, `TA-P10`, `TA-P11`.**

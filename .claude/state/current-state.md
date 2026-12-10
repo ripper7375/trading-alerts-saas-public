@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-09
+updated_at: 2026-12-10
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -65,6 +65,15 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-10 wp-b4-reminders-copy -->
+
+> **WP-B4 (2026-12-10): payment reminders, Thai ad wording, legal paragraphs.** Branch `feat/th-reminders`, stacked on `feat/th-transfer-review`. money-service hourly `send-payment-reminders` (`40 * * * *`): Day 5 (72 h left) and Day 7 (24 h left, none under 6 h) of a no-card trial; 7 and 3 days before a BANK_TRANSFER period expires; nothing while a slip is in review. `ReminderSend` (unique user, kind, period end) and the outbox event are written in one transaction.
+> operation-service sends the e-mail in the reader's language, then writes the in-app notice; a reminder past its date is skipped. Links go to `/checkout/transfer` (live amount and payee notice), never a QR image.
+> Copy, all behind `TH_TRANSFER_ENABLED`: ad pages and `/free` comparison word the trial without a card for a visitor in Thailand (decided server-side in the two layouts, no request); `/terms` and `/privacy` add the bank-transfer, no-card trial, LINE and slip paragraphs. The TA-P10 claims guard now ignores only that flag's block.
+> **For Davin:** apply `prisma/migrations/20261213000000_add_reminder_send` (after the three earlier ones); set `TH_TRANSFER_ENABLED` on money-service too; deploy money-service and operation-service. **Counsel must read the new `/terms` and `/privacy` paragraphs** (no refund or slip-retention wording was invented). Real-money transfer test.
+> **Not done:** renewal reminders for old dLocal rows; native read of the new translations.
+> **Verified:** see the PR for suite totals.
+
 <!-- session 2026-12-12 wp-b3-transfer-review -->
 
 > **WP-B3 (2026-12-12): transfer review, approval, refund, receipts, expiry.** Branch `feat/th-transfer-review`, stacked on `feat/th-transfer-orders`. `lib/transfer/review.ts` (one transaction each, conditional update): approve needs amount >= order (overpay reported), a unique bank reference, no LIVE card subscription; period = max(now, trial end, prepaid expiry) in calendar months; transfer before trial end = +1 month once per user; writes Payment, Subscription (BANK_TRANSFER), tier, outbox, notification. Reject needs a reason. Refund takes back the months bought and ends access only when none remain; a customer now on a card plan is untouched.
@@ -74,13 +83,3 @@ Full historical details of earlier builds live in
 > **For Davin:** deploy money-service with the schema applied (`TransferOrder` migration from B2); no new migration. Set `ADMIN_NOTIFY_EMAIL`. Do one full dry run (order, slip, approve, refund) on staging before real money.
 > **Not done on purpose:** reminders and the card-cancel bonus (WP-B4/B5); a 2FA step-up for approvals (admins already need 2FA).
 > **Verified:** see the PR for suite totals; `tsc`, ESLint clean.
-
-<!-- session 2026-12-12 wp-b2-transfer-orders -->
-
-> **WP-B2 (2026-12-12): Thai bank-transfer orders, PromptPay QR, slip upload.** Branch `feat/th-transfer-orders`, stacked on `feat/th-line-trial-routes`. New `TransferOrder` table (every B3 column included, so B3 needs no second migration).
-> `lib/transfer/`: PromptPay payload (CRC-16/CCITT-FALSE vector + independent TLV reader; tags ascending), baht quote (USD SystemConfig price x LIVE rate, rounded up, a fallback table refuses), slip check (JPEG/PNG/WebP by content, <= 4 MB, SHA-256 unique), order service (one open order per user; slip stored in the private R2 bucket BEFORE the order moves to review),
-> customer view (names DavinTrade LLC and the payee name first; QR and bank details only while AWAITING_SLIP). Routes: `GET /api/payments/transfer` ({available}), `POST .../orders`, `GET .../orders/{ref}`, `POST .../orders/{ref}/slip`; all plain 404 to anyone who may not use transfer or does not own the order. Pages `/checkout/transfer` and `/checkout/transfer/{ref}` (pixel-free), a link under the card button.
-> 22 keys x 20 dictionaries. Everything stays off until `TH_TRANSFER_ENABLED=true`.
-> **For Davin:** apply `prisma/migrations/20261212000000_add_transfer_order`; set `TH_TRANSFER_PROMPTPAY_ID`, `TH_TRANSFER_PAYEE_NAME` (+ optional bank trio) on the web app; the R2 bucket needs write access for the existing R2 credentials; **scan the QR with a real banking app before anything else** (no unit test proves a bank accepts it); ask the bank whether a bill-payment QR with Ref1 exists (a personal QR does not carry our reference); accountant and lawyer before the first real payment.
-> **Not done on purpose (WP-B3):** admin queue, approval/reject/refund, receipts, CSV, the admin e-mail on upload, the order-expiry job (an unpaid order already READS as EXPIRED), D11 "pending slip keeps PRO". money-service has no `TransferOrder` mirror yet (monolith-only in B2, as in B1).
-> **Verified:** monolith tests, `tsc`, ESLint clean; see the PR for totals.
