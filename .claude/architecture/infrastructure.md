@@ -86,9 +86,11 @@ related_docs:
   Which major Railway used before the Node 24 change was never confirmed. The chat stack's two Dockerfiles
   (`infra/contabo-chat-stack/apps/server`, `apps/bot-worker`) say `node:22-alpine` since 2026-10-22; the VPS picks them up only through the rebuild in
   `docs/runbooks/contabo-chat-stack.md`.
-- **Node patch floor (2026-11-12): 22.23.5 / 24.22.3**, set by the Node.js security release of 2026-11-11 (the one of
-  2026-10-21 set 22.23.4 / 24.22.1; the November versions include its fixes). What the repository cannot pin (the chat VPS
-  image, Vercel) still has to be read from a build log or `node -v`, as the bullet above says.
+- **Node patch floor (2026-12-09): 22.24.0 / 24.24.0**, set by the Node.js security release of 2026-12-09 (24.24.0 fixes four
+  High CVEs in `http2`, `tls` and `crypto`). The three service Dockerfiles pin 24.24.0; the bullet above still records what was
+  last verified live (24.22.3) until the deploys are read back. `security/security-inventory.yaml` still holds the 2026-11-11
+  floors: raise them in a `security-override` PR after the deploys. What the repository cannot pin (the chat VPS image, Vercel)
+  still has to be read from a build log or `node -v`.
 - **dLocal has no production account and is to be retired** (2026-11-23, Davin; first item of [waiting-on](../state/waiting-on.md)). It declined to open one for DavinTrade, so every dLocal
   rule below (the key, the webhook claim, the stacked expiry, the S4 deploy) describes code that can only run in the sandbox until the retirement order removes it. DavinTrade has not launched.
 - **money-service refuses to guess its public URL or its dLocal key** (Remediation 6.5): Stripe checkout needs `NEXTAUTH_URL`, dLocal create-payment needs

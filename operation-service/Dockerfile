@@ -3,7 +3,7 @@
 #
 # The Node patch version is the tag and digest below, and nothing else sets it. At each Node.js
 # security release, raise both together, and the same line in security/security-inventory.yaml.
-FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS base
+FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
 WORKDIR /app
 # Prisma looks for the system OpenSSL, which the slim image does not carry.
 RUN apt-get update \
