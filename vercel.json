@@ -5,6 +5,10 @@
     {
       "path": "/api/cron/tracking-retry",
       "schedule": "23 3 * * *"
+    },
+    {
+      "path": "/api/cron/slip-retention",
+      "schedule": "47 3 * * *"
     }
   ]
 }

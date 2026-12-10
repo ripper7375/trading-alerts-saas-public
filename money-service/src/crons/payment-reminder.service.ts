@@ -13,8 +13,12 @@
  * operation-service writes the e-mail and the in-app notice in the reader's
  * language. A new period has a new end date, so it is reminded again.
  *
- * Off with `TH_TRANSFER_ENABLED`: the reminders link to the transfer page,
- * which does not exist while the flag is off.
+ * - **A slip waiting 12 hours or more** is reported to the operator: the
+ *   customer has paid, and a no-card trial keeps PRO for only 24 hours.
+ *
+ * The customer reminders are off with `TH_TRANSFER_ENABLED`: they link to the
+ * transfer page, which does not exist while the flag is off. The slip alert is
+ * not: a slip already sent still has to be decided.
  *
  * @module crons/payment-reminder.service
  */
@@ -31,6 +35,7 @@ const TRIAL_DAY7_MS = 24 * HOUR_MS;
 const TRIAL_LAST_SEND_MS = 6 * HOUR_MS;
 const RENEWAL_FIRST_MS = 7 * 24 * HOUR_MS;
 const RENEWAL_SECOND_MS = 3 * 24 * HOUR_MS;
+const SLIP_OVERDUE_MS = 12 * HOUR_MS;
 
 export type ReminderKind =
   | 'TRIAL_DAY5'
@@ -72,6 +77,7 @@ export class PaymentReminderService {
   ): Promise<PaymentRemindersResult> {
     const { now = new Date(), env = process.env } = options;
     const result: PaymentRemindersResult = { sent: 0, errors: [] };
+    await this.alertOverdueSlips(now, result);
     if (env['TH_TRANSFER_ENABLED'] !== 'true') return result;
 
     await this.remindTrials(now, result);
@@ -82,6 +88,61 @@ export class PaymentReminderService {
       errors: result.errors.length,
     });
     return result;
+  }
+
+  /**
+   * One alert per submission, recorded like any reminder (the slip's
+   * submission time stands in for the period). operation-service mails the
+   * operator's address.
+   */
+  private async alertOverdueSlips(
+    now: Date,
+    result: PaymentRemindersResult
+  ): Promise<void> {
+    const slips = await this.prisma.transferOrder.findMany({
+      where: {
+        status: 'PENDING_REVIEW',
+        submittedAt: { lte: new Date(now.getTime() - SLIP_OVERDUE_MS) },
+      },
+      select: { id: true, reference: true, userId: true, submittedAt: true },
+    });
+
+    for (const slip of slips) {
+      const submittedAt = slip.submittedAt;
+      if (!submittedAt) continue;
+      try {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.reminderSend.create({
+            data: {
+              userId: slip.userId,
+              kind: 'SLIP_OVERDUE',
+              periodEndsAt: submittedAt,
+            },
+          });
+          await this.outboxService.recordInTransaction(tx, {
+            aggregateType: 'TransferOrder',
+            aggregateId: slip.id,
+            eventType: 'TRANSFER_REVIEW_OVERDUE',
+            payload: {
+              reference: slip.reference,
+              submittedAt: submittedAt.toISOString(),
+            },
+          });
+        });
+        result.sent += 1;
+      } catch (error) {
+        if (isDuplicate(error)) continue;
+        const message =
+          error instanceof Error ? error.message : 'Unknown error';
+        result.errors.push(
+          `Slip alert for order ${slip.id} failed: ${message}`
+        );
+        logger.error('Error queuing an overdue-slip alert', {
+          orderId: slip.id,
+          error: message,
+        });
+      }
+    }
   }
 
   private async remindTrials(

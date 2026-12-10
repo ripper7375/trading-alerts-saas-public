@@ -33,6 +33,7 @@ import {
   NoCardTrialBanner,
   TrialOutcomeNotice,
 } from '@/components/trial/no-card-trial';
+import { isPrepaidProvider } from '@/lib/billing/prepaid';
 import { withViewAsQuery } from '@/lib/admin/user-view-as-paths';
 import { formatChargedAmount } from '@/lib/billing/invoice-amounts';
 import { renewCheckoutHref } from '@/lib/billing/renew';
@@ -102,7 +103,7 @@ interface SubscriptionData {
   subscription: {
     id: string;
     status: string;
-    provider: 'STRIPE' | 'DLOCAL' | null;
+    provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER' | 'SKRILL' | null;
     planType: string | null;
     /** The subscriber's own price per billing period (USD), as charged */
     amountUsd?: number | null;
@@ -467,17 +468,18 @@ export default function BillingSettingsPage(): React.ReactElement {
     subscription?.currentPeriodEnd ??
     null;
   const pendingText = pendingEffectiveAt ? formatDate(pendingEffectiveAt) : '';
-  // A dLocal plan is prepaid (D8): no cancel, it just ends. Shown with the date.
+  // A prepaid plan (dLocal, bank transfer) has no cancel (D8): it just ends.
   const prepaidEndsOn =
-    userTier === 'PRO' && subscription?.provider === 'DLOCAL'
-      ? (subscription.expiresAt ?? null)
+    userTier === 'PRO' && isPrepaidProvider(subscription?.provider)
+      ? (subscription?.expiresAt ?? null)
       : null;
   const inTrial = trial?.status === 'ACTIVE' && Boolean(subscription?.trialEnd);
-  // W6: where "Renew now" goes, and the date the dLocal plan ends.
-  const renewHref = renewCheckoutHref(
-    subscription?.planType,
-    subscription?.dLocalCountry
-  );
+  // W6: where "Renew now" goes, and the date the prepaid plan ends. A transfer
+  // is renewed with another transfer.
+  const renewHref =
+    subscription?.provider === 'BANK_TRANSFER'
+      ? '/checkout/transfer'
+      : renewCheckoutHref(subscription?.planType, subscription?.dLocalCountry);
   const expiresText = subscription?.expiresAt
     ? formatDate(subscription.expiresAt)
     : '';
@@ -1175,6 +1177,13 @@ export default function BillingSettingsPage(): React.ReactElement {
                       </p>
                     )}
                   </div>
+                ) : subscription.provider === 'BANK_TRANSFER' ? (
+                  <p className="font-semibold text-foreground">
+                    {t(
+                      'billing.paid_via_transfer',
+                      'Paid by bank transfer or PromptPay'
+                    )}
+                  </p>
                 ) : subscription.paymentMethod ? (
                   <div className="flex items-center gap-4">
                     <div className="flex h-8 w-12 items-center justify-center rounded bg-muted">

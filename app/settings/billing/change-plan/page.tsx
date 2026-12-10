@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useUserViewAs } from '@/components/admin/user-view-as/user-view-as-context';
+import { isPrepaidProvider } from '@/lib/billing/prepaid';
 import { formatChargedAmount } from '@/lib/billing/invoice-amounts';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
@@ -58,7 +59,7 @@ interface SubscriptionData {
   allowedActions?: SubscriptionAction[];
   displayState?: SubscriptionDisplayState;
   subscription: {
-    provider: 'STRIPE' | 'DLOCAL' | null;
+    provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER' | 'SKRILL' | null;
     planType: string | null;
     currentPeriodEnd: string | null;
     expiresAt: string | null;
@@ -375,7 +376,7 @@ export default function ChangePlanPage(): React.ReactElement {
             ? formatDate(subscription.currentPeriodEnd)
             : ''
       );
-    } else if (subscription?.provider === 'DLOCAL') {
+    } else if (isPrepaidProvider(subscription?.provider)) {
       reason = t(
         'billing.change_plan.unavailable.prepaid',
         'Your plan is prepaid. You choose the billing period each time you renew it.'

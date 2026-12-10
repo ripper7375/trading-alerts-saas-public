@@ -24,6 +24,7 @@ const mockCommissionUpdate = jest.fn();
 const mockCommissionUpdateMany = jest.fn();
 const mockAffiliateProfileUpdate = jest.fn();
 const mockTransaction = jest.fn();
+const mockTransferOrderUpdateMany = jest.fn();
 
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
@@ -34,6 +35,9 @@ jest.mock('@/lib/db/prisma', () => ({
     },
     trialGrant: {
       upsert: (...args: unknown[]) => mockTrialGrantUpsert(...args),
+    },
+    transferOrder: {
+      updateMany: (...args: unknown[]) => mockTransferOrderUpdateMany(...args),
     },
     subscription: {
       findFirst: (...args: unknown[]) => mockSubscriptionFindFirst(...args),
@@ -303,6 +307,25 @@ describe('Stripe Webhook Handlers', () => {
       await handleCheckoutCompleted(mockSession);
 
       expect(mockTrialGrantUpsert).not.toHaveBeenCalled();
+    });
+
+    it('a card checkout closes the unpaid transfer order, so it is not paid twice', async () => {
+      mockUserUpdate.mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'Test User',
+      });
+      mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+      mockSendSubscriptionConfirmationEmail.mockResolvedValue(undefined);
+
+      await handleCheckoutCompleted(mockSession);
+
+      // Only an order still waiting for its slip. One in review means money may
+      // have moved: the admin decides, and approval refuses a live card plan.
+      expect(mockTransferOrderUpdateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-123', status: 'AWAITING_SLIP' },
+        data: { status: 'EXPIRED' },
+      });
     });
 
     it('a card checkout clears every prepaid marker the row held (WP-P1)', async () => {

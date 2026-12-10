@@ -140,8 +140,8 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
         UNION ALL
         SELECT "country", "amountUSD"::float8 AS amount_usd
         FROM "Payment"
-        WHERE "provider" = 'DLOCAL' AND "status" = 'COMPLETED'
-          AND "createdAt" >= NOW() - INTERVAL '12 months'
+        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
+          AND COALESCE("paidAt", "createdAt") >= NOW() - INTERVAL '12 months'
       )
       SELECT
         ${mergedRevenueCase} AS jurisdiction_iso,

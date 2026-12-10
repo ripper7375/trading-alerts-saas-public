@@ -207,6 +207,14 @@ export async function handleCheckoutCompleted(
       },
     });
 
+    // A card plan now exists, so an unpaid bank-transfer order must not be paid
+    // as well. One already in review stays for the admin, whose approval
+    // refuses a live card subscription.
+    await prisma.transferOrder.updateMany({
+      where: { userId, status: 'AWAITING_SLIP' },
+      data: { status: 'EXPIRED' },
+    });
+
     // WP-B1: a checkout that attached the 7-day trial records the grant. The
     // upsert's empty `update` means a replayed webhook never moves the dates.
     if (session.metadata?.['trial'] === '1') {

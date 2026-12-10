@@ -488,6 +488,20 @@ describe('CancelSubscriptionPage', () => {
         /Your plan is prepaid and ends on .*2026\. It does not renew automatically, so there is nothing to cancel\./,
       ],
       [
+        'the plan is bank-transfer (D8)',
+        {
+          ...active,
+          allowedActions: [],
+          subscription: {
+            provider: 'BANK_TRANSFER',
+            currentPeriodEnd: null,
+            expiresAt: '2026-12-05T12:00:00.000Z',
+            trialEnd: null,
+          },
+        },
+        /Your plan is prepaid and ends on .*2026\. It does not renew automatically, so there is nothing to cancel\./,
+      ],
+      [
         'the user has no PRO subscription',
         {
           tier: 'FREE',

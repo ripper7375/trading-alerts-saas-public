@@ -24,6 +24,7 @@ import 'server-only';
 import {
   GetObjectCommand,
   HeadObjectCommand,
+  DeleteObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -231,5 +232,12 @@ export async function getSignedObjectUrl(key: string): Promise<string> {
     getClient(),
     new GetObjectCommand({ Bucket: requireEnv('R2_BUCKET'), Key: key }),
     { expiresIn: signedUrlTtlSeconds() }
+  );
+}
+
+/** Removes an object. A key that is already gone is not an error in S3 or R2. */
+export async function deleteObject(key: string): Promise<void> {
+  await getClient().send(
+    new DeleteObjectCommand({ Bucket: requireEnv('R2_BUCKET'), Key: key })
   );
 }

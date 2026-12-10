@@ -17,6 +17,9 @@ import { getDisplayUsdRates } from '@/lib/fx/usd-rates';
 import { formatDateInZone } from '@/lib/i18n/format-datetime';
 import { getServerLocalePreferences } from '@/lib/i18n/server-locale';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
+import { providerOf } from '@/lib/stripe/subscription-actions';
+
+import { setAdTestExclusion } from './actions';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -41,6 +44,13 @@ const SUBSCRIPTION_STATUS_CLASS: Record<string, string> = {
   UNPAID: 'bg-red-600',
   CANCELED: 'bg-gray-600',
   INACTIVE: 'bg-gray-600',
+};
+
+const PROVIDER_LABEL: Record<string, string> = {
+  STRIPE: 'Stripe',
+  DLOCAL: 'dLocal',
+  BANK_TRANSFER: 'Bank transfer / PromptPay',
+  SKRILL: 'Skrill',
 };
 
 const TRIAL_STATUS_CLASS: Record<string, string> = {
@@ -139,20 +149,29 @@ export default async function AdminUserDetailPage({
     formatDateInZone(value, prefs);
   const dt = (key: string, fallback: string): string => dict[key] ?? fallback;
 
-  const [subscription, activeSessionCount, fraudAlerts, affiliateProfile] =
-    await Promise.all([
-      prisma.subscription.findUnique({ where: { userId: id } }),
-      prisma.userSession.count({ where: { userId: id, isActive: true } }),
-      prisma.fraudAlert.findMany({
-        where: { userId: id },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-      }),
-      prisma.affiliateProfile.findUnique({
-        where: { userId: id },
-        include: { _count: { select: { affiliateCodes: true } } },
-      }),
-    ]);
+  const [
+    subscription,
+    activeSessionCount,
+    fraudAlerts,
+    affiliateProfile,
+    trialGrant,
+  ] = await Promise.all([
+    prisma.subscription.findUnique({ where: { userId: id } }),
+    prisma.userSession.count({ where: { userId: id, isActive: true } }),
+    prisma.fraudAlert.findMany({
+      where: { userId: id },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    }),
+    prisma.affiliateProfile.findUnique({
+      where: { userId: id },
+      include: { _count: { select: { affiliateCodes: true } } },
+    }),
+    prisma.trialGrant.findUnique({
+      where: { userId: id },
+      select: { path: true, excluded: true },
+    }),
+  ]);
 
   const lastLoginAt = user.sessions[0]?.expires ?? null;
 
@@ -161,7 +180,7 @@ export default async function AdminUserDetailPage({
       <div>
         <Link
           href="/admin/users"
-          className="hover:text-primary/80 text-sm text-primary transition-colors"
+          className="text-sm text-primary transition-colors hover:text-primary/80"
         >
           {dt('admin.users.back_to_users', '← Back to Users')}
         </Link>
@@ -297,11 +316,7 @@ export default async function AdminUserDetailPage({
                     {dt('admin.users.provider', 'Provider')}
                   </span>
                   <span className="text-foreground">
-                    {subscription.stripeSubscriptionId
-                      ? 'Stripe'
-                      : subscription.dLocalPaymentId
-                        ? 'dLocal'
-                        : '—'}
+                    {PROVIDER_LABEL[providerOf(subscription) ?? ''] ?? '—'}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -311,6 +326,7 @@ export default async function AdminUserDetailPage({
                   <span className="font-mono text-xs text-muted-foreground">
                     {subscription.stripeSubscriptionId ||
                       subscription.dLocalPaymentId ||
+                      subscription.prepaidReference ||
                       '—'}
                   </span>
                 </div>
@@ -361,6 +377,39 @@ export default async function AdminUserDetailPage({
                   {formatDate(user.trialEndDate)}
                 </span>
               </div>
+            )}
+            {trialGrant && (
+              <form
+                action={setAdTestExclusion.bind(null, user.id)}
+                className="flex flex-wrap items-center justify-between gap-2"
+              >
+                <label
+                  htmlFor="ad-test-exclusion"
+                  className="text-muted-foreground"
+                >
+                  {dt('admin.users.ad_test_counts', 'Ad-test counts')} (
+                  {trialGrant.path})
+                </label>
+                <span className="flex items-center gap-2">
+                  <select
+                    id="ad-test-exclusion"
+                    name="excluded"
+                    defaultValue={trialGrant.excluded ?? ''}
+                    className="rounded-md border border-border bg-background px-2 py-1 text-foreground"
+                  >
+                    <option value="">Counted</option>
+                    <option value="staff">Excluded: staff</option>
+                    <option value="tester">Excluded: tester</option>
+                    <option value="duplicate">Excluded: duplicate</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="rounded-md border border-border px-3 py-1 text-foreground hover:bg-muted"
+                  >
+                    {dt('admin.users.save', 'Save')}
+                  </button>
+                </span>
+              </form>
             )}
           </CardContent>
         </Card>
@@ -447,7 +496,7 @@ export default async function AdminUserDetailPage({
                 {fraudAlerts.map((alert) => (
                   <li
                     key={alert.id}
-                    className="border-border/50 flex items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
+                    className="flex items-start justify-between gap-3 border-b border-border/50 pb-3 last:border-0 last:pb-0"
                   >
                     <div>
                       <Link

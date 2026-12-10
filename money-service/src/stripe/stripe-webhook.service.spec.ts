@@ -131,6 +131,17 @@ describe('StripeWebhookService', () => {
       expect(prismaMock.trialGrant.upsert).not.toHaveBeenCalled();
     });
 
+    it('a card checkout closes the unpaid transfer order, so it is not paid twice', async () => {
+      await service.handleCheckoutCompleted(baseSession);
+
+      // Only an order still waiting for its slip. One in review means money may
+      // have moved: the admin decides, and approval refuses a live card plan.
+      expect(prismaMock.transferOrder.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', status: 'AWAITING_SLIP' },
+        data: { status: 'EXPIRED' },
+      });
+    });
+
     it('a card checkout clears every prepaid marker the row held (WP-P1)', async () => {
       await service.handleCheckoutCompleted(baseSession);
 

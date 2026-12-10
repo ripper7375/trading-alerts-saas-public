@@ -43,6 +43,7 @@ import {
   sendTrialEndingReminderEmail,
 } from '../email/subscription-email.util';
 import {
+  sendEmail,
   sendPayoutDetailsChangedEmail,
   sendSubscriptionConfirmationEmail,
 } from '../email/email.util';
@@ -89,6 +90,7 @@ const KNOWN_EVENT_TYPES = new Set([
   'PAYOUT_DETAILS_CHANGED',
   'TRIAL_ENDING_REMINDER',
   'PREPAID_EXPIRING_REMINDER',
+  'TRANSFER_REVIEW_OVERDUE',
 ]);
 
 /**
@@ -261,6 +263,9 @@ interface Reminder {
   endsAt: Date;
 }
 
+/** `DT` + ten characters, as the web app makes them (order-reference.ts). */
+const ORDER_REFERENCE = /^DT[2-9A-HJKMNP-Z]{10}$/;
+
 /** money-service's publisher aborts a delivery after 15 s. */
 const SUBSCRIBE_REPORT_BUDGET_MS = 8_000;
 
@@ -358,6 +363,11 @@ export class OutboxConsumerService {
         { outboxEventId: event.id }
       );
       return { status: 'skipped', reason: 'unrecognized-event-type' };
+    }
+
+    // For the operator, not for a user: `aggregateId` is an order.
+    if (event.eventType === 'TRANSFER_REVIEW_OVERDUE') {
+      return this.alertOverdueReview(event);
     }
 
     const priceUsd = priceUsdOf(event.payload);
@@ -573,6 +583,57 @@ export class OutboxConsumerService {
         error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
+  }
+
+  /**
+   * A slip has waited 12 hours: the customer has paid and a no-card trial keeps
+   * PRO for only 24. Mailed to `ADMIN_NOTIFY_EMAIL`, in English, with the order
+   * reference and no personal data.
+   */
+  private async alertOverdueReview(
+    event: OutboxEventDto
+  ): Promise<OutboxProcessResult> {
+    const reference = event.payload['reference'];
+    if (typeof reference !== 'string' || !ORDER_REFERENCE.test(reference)) {
+      return { status: 'skipped', reason: 'invalid-payload' };
+    }
+    const to = process.env['ADMIN_NOTIFY_EMAIL']?.trim();
+    if (!to) {
+      console.warn(
+        '[Outbox] A slip is overdue and ADMIN_NOTIFY_EMAIL is not set',
+        { outboxEventId: event.id, reference }
+      );
+      return { status: 'skipped', reason: 'no-admin-address' };
+    }
+
+    const claim = await this.claim(event.id);
+    if (claim === 'done') return { status: 'skipped', reason: 'duplicate' };
+    if (claim === 'in-flight') {
+      throw new ServiceUnavailableException(
+        'Outbox event is already being delivered'
+      );
+    }
+
+    const base = (process.env['NEXTAUTH_URL'] ?? '').replace(/\/+$/, '');
+    try {
+      const result = await sendEmail(
+        to,
+        `Transfer slip still waiting after 12 hours: ${reference}`,
+        `<p>The payment slip for order <strong>${reference}</strong> has not been decided.</p>` +
+          '<p>The customer has paid. A trial keeps PRO for 24 hours after the slip was sent.</p>' +
+          `<p><a href="${base}/admin/payments/transfers">Review it</a></p>`
+      );
+      if (!result.success) {
+        throw new InternalServerErrorException(
+          result.error ?? 'Email send failed'
+        );
+      }
+    } catch (error) {
+      if (claim === 'claimed') await this.release(event.id);
+      throw error;
+    }
+    if (claim === 'claimed') await this.markDone(event.id);
+    return { status: 'processed' };
   }
 
   /**

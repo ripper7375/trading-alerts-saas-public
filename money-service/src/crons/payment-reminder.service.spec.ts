@@ -26,6 +26,13 @@ function setup(options: {
   /** userIds with a slip waiting for review */
   inReview?: string[];
   alreadySent?: Sent[];
+  /** slips waiting for review */
+  slips?: Array<{
+    id: string;
+    reference: string;
+    userId: string;
+    submittedAt: Date;
+  }>;
   env?: Record<string, string | undefined>;
 }) {
   const sent: Sent[] = [...(options.alreadySent ?? [])];
@@ -66,6 +73,7 @@ function setup(options: {
       ),
     },
     transferOrder: {
+      findMany: jest.fn().mockResolvedValue(options.slips ?? []),
       findFirst: jest.fn(async ({ where }: { where: { userId: string } }) =>
         (options.inReview ?? []).includes(where.userId) ? { id: 'ord' } : null
       ),
@@ -291,5 +299,54 @@ describe('PaymentReminderService', () => {
     expect(result.sent).toBe(1);
     expect(result.errors).toHaveLength(1);
     expect(events.map((e) => e.aggregateId)).toEqual(['u1']);
+  });
+
+  describe('slips waiting too long (the customer has paid)', () => {
+    const slip = {
+      id: 'ord_1',
+      reference: 'DT23456789AB',
+      userId: 'u3',
+      submittedAt: inHours(-13),
+    };
+
+    it('asks for slips submitted 12 hours ago or earlier', async () => {
+      const { run, prisma } = setup({});
+      await run();
+      expect(prisma.transferOrder.findMany).toHaveBeenCalledWith({
+        where: { status: 'PENDING_REVIEW', submittedAt: { lte: inHours(-12) } },
+        select: { id: true, reference: true, userId: true, submittedAt: true },
+      });
+    });
+
+    it('queues one alert per slip, with the reference and nothing personal', async () => {
+      const { run, events, sent } = setup({ slips: [slip] });
+      await run();
+      await run();
+
+      expect(sent).toEqual([
+        {
+          userId: 'u3',
+          kind: 'SLIP_OVERDUE',
+          periodEndsAt: slip.submittedAt,
+        },
+      ]);
+      expect(events).toEqual([
+        {
+          aggregateType: 'TransferOrder',
+          aggregateId: 'ord_1',
+          eventType: 'TRANSFER_REVIEW_OVERDUE',
+          payload: {
+            reference: 'DT23456789AB',
+            submittedAt: slip.submittedAt.toISOString(),
+          },
+        },
+      ]);
+    });
+
+    it('still alerts with the flag off: the slip was sent while it was on', async () => {
+      const { run, events } = setup({ slips: [slip], env: {} });
+      await expect(run()).resolves.toEqual({ sent: 1, errors: [] });
+      expect(events).toHaveLength(1);
+    });
   });
 });

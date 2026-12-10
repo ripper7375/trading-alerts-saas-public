@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import {
+  sendEmail,
   sendPayoutDetailsChangedEmail,
   sendSubscriptionConfirmationEmail,
 } from '../email/email.util';
@@ -25,6 +26,7 @@ import { OutboxEventDto } from './dto/outbox-event.dto';
 import { OutboxConsumerService } from './outbox-consumer.service';
 
 jest.mock('../email/email.util', () => ({
+  sendEmail: jest.fn(),
   sendSubscriptionConfirmationEmail: jest.fn(),
   sendPayoutDetailsChangedEmail: jest.fn(),
 }));
@@ -1199,6 +1201,72 @@ describe('OutboxConsumerService', () => {
           makeEvent('TRIAL_ENDING_REMINDER', { endsAt: later.toISOString() })
         )
       ).resolves.toEqual({ status: 'processed' });
+    });
+  });
+
+  describe('TRANSFER_REVIEW_OVERDUE (a paid slip nobody has decided)', () => {
+    const mockSend = sendEmail as jest.Mock;
+    const payload = {
+      reference: 'DT23456789AB',
+      submittedAt: '2026-12-15T01:00:00.000Z',
+    };
+    const saved = process.env['ADMIN_NOTIFY_EMAIL'];
+
+    beforeEach(() => {
+      process.env['ADMIN_NOTIFY_EMAIL'] = 'ops@example.com';
+      mockSend.mockResolvedValue({ success: true });
+    });
+    afterAll(() => {
+      process.env['ADMIN_NOTIFY_EMAIL'] = saved;
+    });
+
+    it('mails the operator the reference and the review page, once', async () => {
+      const event = makeEvent('TRANSFER_REVIEW_OVERDUE', payload, 'ord_1');
+
+      await expect(service.processEvent(event)).resolves.toEqual({
+        status: 'processed',
+      });
+      await expect(service.processEvent(event)).resolves.toEqual({
+        status: 'skipped',
+        reason: 'duplicate',
+      });
+
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      const [to, subject, html] = mockSend.mock.calls[0];
+      expect(to).toBe('ops@example.com');
+      expect(subject).toContain('DT23456789AB');
+      expect(html).toContain('/admin/payments/transfers');
+      // the order id is not a user: nobody is looked up
+      expect(findUnique).not.toHaveBeenCalled();
+    });
+
+    it('says so and does not retry when no operator address is set', async () => {
+      delete process.env['ADMIN_NOTIFY_EMAIL'];
+      await expect(
+        service.processEvent(
+          makeEvent('TRANSFER_REVIEW_OVERDUE', payload, 'ord_1')
+        )
+      ).resolves.toEqual({ status: 'skipped', reason: 'no-admin-address' });
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('skips a reference that is not one', async () => {
+      await expect(
+        service.processEvent(
+          makeEvent('TRANSFER_REVIEW_OVERDUE', { reference: '<b>x</b>' }, 'o')
+        )
+      ).resolves.toEqual({ status: 'skipped', reason: 'invalid-payload' });
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('is retried when the mail is refused', async () => {
+      mockSend.mockResolvedValueOnce({ success: false, error: 'Resend down' });
+      const event = makeEvent('TRANSFER_REVIEW_OVERDUE', payload, 'ord_1');
+
+      await expect(service.processEvent(event)).rejects.toThrow('Resend down');
+      await expect(service.processEvent(event)).resolves.toEqual({
+        status: 'processed',
+      });
     });
   });
 
