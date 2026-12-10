@@ -18,7 +18,7 @@ import 'server-only';
 import { prisma } from '@/lib/db/prisma';
 import { getUsdRateTable } from '@/lib/fx/usd-rates';
 
-import { JURISDICTIONS, jurisdictionCaseSql } from './jurisdictions';
+import { JURISDICTIONS, OTHERS_ISO } from './jurisdictions';
 
 /** Added to every converted amount. */
 export const FX_SAFETY_MARGIN = 0.05;
@@ -38,6 +38,20 @@ export interface JurisdictionSales {
   /** Units of that currency per 1 USD used for converting. */
   rate: number;
   rateSource: 'live' | 'fixed';
+}
+
+/** A row as the query returns it: still by country, not yet by jurisdiction. */
+type CountrySalesRow = Omit<SalesRow, 'jurisdiction_iso'> & {
+  country: string | null;
+};
+
+/** The jurisdiction a country's sales count toward; the same grouping as `jurisdictionCaseSql`. */
+function jurisdictionIsoFor(country: string | null): string {
+  const code = (country ?? '').toUpperCase();
+  return (
+    JURISDICTIONS.find((j) => j.countryCodesInGroup.includes(code))?.iso ??
+    OTHERS_ISO
+  );
 }
 
 interface RateTable {
@@ -90,7 +104,8 @@ export async function getThresholdSalesByIso(): Promise<
   Map<string, JurisdictionSales>
 > {
   const [rows, table] = await Promise.all([
-    prisma.$queryRawUnsafe<SalesRow[]>(`
+    // A constant statement: the jurisdiction grouping happens below, not in SQL.
+    prisma.$queryRawUnsafe<CountrySalesRow[]>(`
     WITH unified_sales AS (
       SELECT "taxCountry" AS country, "currency" AS currency,
         "amountTotal"::float8 AS amount_usd, NULL::float8 AS amount_local
@@ -104,7 +119,7 @@ export async function getThresholdSalesByIso(): Promise<
         AND COALESCE("paidAt", "createdAt") >= NOW() - INTERVAL '12 months'
     )
     SELECT
-      ${jurisdictionCaseSql('country')} AS jurisdiction_iso,
+      UPPER(country) AS country,
       UPPER(currency) AS currency,
       SUM(amount_usd)::float8 AS amount_usd,
       SUM(amount_local)::float8 AS amount_local
@@ -115,5 +130,11 @@ export async function getThresholdSalesByIso(): Promise<
     Promise.resolve(getUsdRateTable()).catch(() => null),
   ]);
 
-  return toThresholdSales(rows, table ?? null);
+  return toThresholdSales(
+    rows.map(({ country, ...row }) => ({
+      ...row,
+      jurisdiction_iso: jurisdictionIsoFor(country),
+    })),
+    table ?? null
+  );
 }

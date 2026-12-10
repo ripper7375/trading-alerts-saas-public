@@ -119,13 +119,13 @@ describe('GET /api/admin/analytics/regional', () => {
       // land inside the LEVEL_1_WARN band at its FX rate (jurisdictions.ts).
       .mockResolvedValueOnce([
         {
-          jurisdiction_iso: 'GB',
+          country: 'GB',
           currency: 'USD',
           amount_usd: 75000,
           amount_local: null,
         },
         {
-          jurisdiction_iso: 'TH',
+          country: 'TH',
           currency: 'USD',
           amount_usd: 68400,
           amount_local: null,

@@ -568,8 +568,8 @@ test('the reviewed exception of the SQL rule is still exactly what was reviewed'
   ];
   assert.equal(
     calls.length,
-    3,
-    'the file has the three reviewed statements, no more'
+    1,
+    'the file has the one reviewed statement, no more'
   );
   const interpolated = new Set(
     calls.flatMap((m) =>
@@ -578,7 +578,7 @@ test('the reviewed exception of the SQL rule is still exactly what was reviewed'
   );
   assert.deepEqual(
     [...interpolated].sort(),
-    ['invoiceOnlyCase', 'mergedRevenueCase', 'resolvedCountryCase'],
+    ['resolvedCountryCase'],
     'a new interpolation in the excluded file needs a new review'
   );
   // each one is the output of the CASE builder, called with a fixed column name

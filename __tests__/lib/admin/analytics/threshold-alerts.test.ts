@@ -51,7 +51,7 @@ const sales = (entries: Record<string, number>) =>
   );
 
 const row = (iso: string, usd: number) => ({
-  jurisdiction_iso: iso,
+  country: iso,
   currency: 'USD',
   amount_usd: usd,
   amount_local: null,

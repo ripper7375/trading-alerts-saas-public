@@ -14,6 +14,7 @@ jest.mock('@/lib/fx/usd-rates', () => ({ getUsdRateTable: jest.fn() }));
 
 import { getRegionalAnalytics } from '@/lib/admin/analytics/regional';
 import {
+  getThresholdSalesByIso,
   toThresholdSales,
   type SalesRow,
 } from '@/lib/admin/analytics/threshold-sales';
@@ -39,6 +40,12 @@ const transfer = (usd: number, thb: number): SalesRow => ({
   currency: 'THB',
   amount_usd: usd,
   amount_local: thb,
+});
+
+// what the query returns: the country, before it is grouped into a jurisdiction
+const byCountry = ({ jurisdiction_iso, ...row }: SalesRow) => ({
+  ...row,
+  country: jurisdiction_iso,
 });
 
 describe('toThresholdSales', () => {
@@ -100,10 +107,23 @@ describe('VAT threshold surveillance', () => {
     query.mockImplementation((sql: string) =>
       Promise.resolve(
         sql.includes('unified_sales')
-          ? [card('TH', 100), transfer(80, 2700)]
+          ? [byCountry(card('TH', 100)), byCountry(transfer(80, 2700))]
           : []
       )
     );
+  });
+
+  it('groups the countries of the query into their jurisdictions', async () => {
+    const sale = (country: string | null) => ({
+      ...byCountry(card('', 100)),
+      country,
+    });
+    query.mockResolvedValue([sale('de'), sale('FR'), sale('BR'), sale(null)]);
+
+    const sales = await getThresholdSalesByIso();
+
+    expect(sales.get('EU')!.usd).toBe(200);
+    expect(sales.get('OTHERS')!.usd).toBe(200);
   });
 
   it('counts bank-transfer sales toward the Thai threshold', async () => {
