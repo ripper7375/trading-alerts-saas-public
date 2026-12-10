@@ -10,6 +10,11 @@ jest.mock('@/lib/db/prisma', () => ({
   },
 }));
 jest.mock('@/lib/email/email', () => ({ sendEmail: jest.fn() }));
+jest.mock('@/lib/fx/usd-rates', () => ({
+  getUsdRateTable: jest.fn(() =>
+    Promise.resolve({ provider: 'currencybeacon', rates: { THB: 34, MYR: 4 } })
+  ),
+}));
 jest.mock('@/lib/logger', () => ({
   logger: { warn: jest.fn(), error: jest.fn(), info: jest.fn() },
 }));
@@ -18,6 +23,7 @@ import {
   planThresholdAlerts,
   runThresholdAlert,
 } from '@/lib/admin/analytics/threshold-alerts';
+import { JURISDICTIONS } from '@/lib/admin/analytics/jurisdictions';
 import { prisma } from '@/lib/db/prisma';
 import { sendEmail } from '@/lib/email/email';
 
@@ -31,8 +37,25 @@ const TH_30_PCT = 16_000;
 const TH_62_PCT = 34_000;
 const TH_85_PCT = 46_500;
 
+// USD sales as the threshold sees them, at each country's fixed rate.
 const sales = (entries: Record<string, number>) =>
-  new Map(Object.entries(entries));
+  new Map(
+    Object.entries(entries).map(([iso, usd]) => {
+      const rate =
+        JURISDICTIONS.find((j) => j.iso === iso)?.approxUsdFxRate ?? 1;
+      return [
+        iso,
+        { usd, local: usd * rate, rate, rateSource: 'fixed' as const },
+      ];
+    })
+  );
+
+const row = (iso: string, usd: number) => ({
+  jurisdiction_iso: iso,
+  currency: 'USD',
+  amount_usd: usd,
+  amount_local: null,
+});
 
 describe('planThresholdAlerts', () => {
   it('stays quiet below 60 percent', () => {
@@ -125,9 +148,7 @@ describe('runThresholdAlert', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    query.mockResolvedValue([
-      { jurisdiction_iso: 'TH', trailing_12m_sales: TH_62_PCT },
-    ]);
+    query.mockResolvedValue([row('TH', TH_62_PCT)]);
     findState.mockResolvedValue(null);
     saveState.mockResolvedValue({});
     send.mockResolvedValue({ success: true });
@@ -156,14 +177,20 @@ describe('runThresholdAlert', () => {
     );
   });
 
+  it('says which rate it converted at', async () => {
+    await runThresholdAlert(env);
+
+    expect(send.mock.calls[0]![2]).toContain(
+      '1 USD = 34 THB, live rate, plus 5%'
+    );
+  });
+
   it('reminds that transfers cannot add VAT yet, for Thailand only', async () => {
     await runThresholdAlert(env);
     expect(send.mock.calls[0]![2]).toContain('PromptPay');
 
     send.mockClear();
-    query.mockResolvedValue([
-      { jurisdiction_iso: 'MY', trailing_12m_sales: 75_000 },
-    ]);
+    query.mockResolvedValue([row('MY', 75_000)]);
     await runThresholdAlert(env);
     expect(send.mock.calls[0]![2]).not.toContain('PromptPay');
   });

@@ -357,7 +357,9 @@ export interface AlertClassification {
  */
 export function classifyAlertLevel(
   cfg: JurisdictionConfig,
-  trailing12mUsd: number
+  trailing12mUsd: number,
+  /** The same sales in the threshold's currency, where already worked out. */
+  localSales: number = trailing12mUsd * cfg.approxUsdFxRate
 ): AlertClassification {
   if (cfg.thresholdKind === 'NONE') {
     return {
@@ -367,7 +369,7 @@ export function classifyAlertLevel(
     };
   }
 
-  const approxLocalSales = trailing12mUsd * cfg.approxUsdFxRate;
+  const approxLocalSales = localSales;
 
   if (cfg.thresholdKind === 'ZERO') {
     return {

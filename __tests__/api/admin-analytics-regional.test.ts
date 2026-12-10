@@ -47,6 +47,12 @@ jest.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,
 }));
 
+jest.mock('@/lib/fx/usd-rates', () => ({
+  __esModule: true,
+  // No live rate: the gauges use each country's fixed one.
+  getUsdRateTable: () => Promise.resolve(null),
+}));
+
 const mockQueryRawUnsafe = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
@@ -112,8 +118,18 @@ describe('GET /api/admin/analytics/regional', () => {
       // the ranking (#16) and the threshold gauge (#17). GB's is chosen to
       // land inside the LEVEL_1_WARN band at its FX rate (jurisdictions.ts).
       .mockResolvedValueOnce([
-        { jurisdiction_iso: 'GB', trailing_12m_sales: 75000 },
-        { jurisdiction_iso: 'TH', trailing_12m_sales: 68400 },
+        {
+          jurisdiction_iso: 'GB',
+          currency: 'USD',
+          amount_usd: 75000,
+          amount_local: null,
+        },
+        {
+          jurisdiction_iso: 'TH',
+          currency: 'USD',
+          amount_usd: 68400,
+          amount_local: null,
+        },
       ]);
 
     const { GET } = await import('@/app/api/admin/analytics/regional/route');
@@ -146,7 +162,7 @@ describe('GET /api/admin/analytics/regional', () => {
     );
     const gbFxRate = getJurisdiction('GB')!.approxUsdFxRate;
     expect(gbTax.utilizationPct).toBeCloseTo(
-      ((75000 * gbFxRate) / 90000) * 100,
+      ((75000 * gbFxRate * 1.05) / 90000) * 100,
       1
     );
     expect(gbTax.alertLevel).toBe('LEVEL_1_WARN');

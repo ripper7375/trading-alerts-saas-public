@@ -21,7 +21,11 @@ import {
   classifyAlertLevel,
   type AlertLevel,
 } from './jurisdictions';
-import { getTrailing12mSalesByIso } from './threshold-sales';
+import {
+  FX_SAFETY_MARGIN,
+  getThresholdSalesByIso,
+  type JurisdictionSales,
+} from './threshold-sales';
 
 const STATE_KEY = 'tax_threshold_alert_state';
 
@@ -53,6 +57,8 @@ export interface ThresholdAlert {
   salesUsd: number;
   utilizationPct: number;
   approxLocalSales: number;
+  rate: number;
+  rateSource: JurisdictionSales['rateSource'];
   /** null where tax is due from the first sale. */
   threshold: number | null;
   currency: string;
@@ -61,7 +67,7 @@ export interface ThresholdAlert {
 export type AlertedLevels = Record<string, AlertLevel>;
 
 export function planThresholdAlerts(
-  salesByIso: Map<string, number>,
+  salesByIso: Map<string, JurisdictionSales>,
   alerted: AlertedLevels
 ): { alerts: ThresholdAlert[]; next: AlertedLevels } {
   const alerts: ThresholdAlert[] = [];
@@ -69,13 +75,15 @@ export function planThresholdAlerts(
 
   for (const jurisdiction of JURISDICTIONS) {
     const { iso } = jurisdiction;
-    const salesUsd = salesByIso.get(iso) ?? 0;
+    const sales = salesByIso.get(iso);
+    const salesUsd = sales?.usd ?? 0;
     // A place with no threshold reads as "collecting" even before any sale.
-    if (salesUsd <= 0) continue;
+    if (!sales || salesUsd <= 0) continue;
 
     const { level, utilizationPct, approxLocalSales } = classifyAlertLevel(
       jurisdiction,
-      salesUsd
+      salesUsd,
+      sales.local
     );
     const rank = RANK[level] ?? 0;
     if (rank === 0) continue;
@@ -91,6 +99,8 @@ export function planThresholdAlerts(
       name: jurisdiction.name,
       level,
       salesUsd,
+      rate: sales.rate,
+      rateSource: sales.rateSource,
       utilizationPct: utilizationPct ?? 0,
       approxLocalSales: approxLocalSales ?? 0,
       threshold: jurisdiction.thresholdLocalAmount,
@@ -104,6 +114,13 @@ export function planThresholdAlerts(
 const amount = (value: number): string =>
   Math.round(value).toLocaleString('en-US');
 
+/** How a dollar sale was turned into the threshold's currency. */
+function conversionNote(a: ThresholdAlert): string {
+  if (a.threshold === null || a.currency === 'USD') return '';
+  const kind = a.rateSource === 'live' ? 'live rate' : 'fixed rate';
+  return ` Converted at 1 USD = ${a.rate} ${a.currency}, ${kind}, plus ${FX_SAFETY_MARGIN * 100}%.`;
+}
+
 function buildMail(
   alerts: ThresholdAlert[],
   env: Record<string, string | undefined>
@@ -116,7 +133,7 @@ function buildMail(
           ? `USD ${amount(a.salesUsd)} sold, no threshold`
           : `${a.currency} ${amount(a.approxLocalSales)} of ${amount(a.threshold)} (${Math.floor(a.utilizationPct)}%)`;
       const also = BEFORE_REGISTERING[a.iso];
-      return `<li><strong>${a.name}</strong>: ${position}. ${ADVICE[a.level] ?? ''}${also ? ` ${also}` : ''}</li>`;
+      return `<li><strong>${a.name}</strong>: ${position}. ${ADVICE[a.level] ?? ''}${conversionNote(a)}${also ? ` ${also}` : ''}</li>`;
     })
     .join('');
 
@@ -124,7 +141,8 @@ function buildMail(
     subject: `VAT threshold alert: ${alerts.map((a) => a.name).join(', ')}`,
     html:
       `<p>Sales in the last 12 months:</p><ul>${rows}</ul>` +
-      `<p>Amounts use fixed reference exchange rates, so they are approximate. ` +
+      `<p>Sales received in a country's own currency are counted as received; ` +
+      `dollar sales are converted with a margin, so a warning comes early. ` +
       `The United States figure is a country total; its thresholds apply per state. ` +
       `Confirm with your accountant.</p>` +
       `<p><a href="${base}/admin/dashboards/regional">Open the regional dashboard</a></p>`,
@@ -154,7 +172,7 @@ export async function runThresholdAlert(
   if (!to) return { status: 'NOT_CONFIGURED' };
 
   const [salesByIso, row] = await Promise.all([
-    getTrailing12mSalesByIso(),
+    getThresholdSalesByIso(),
     prisma.systemConfig.findUnique({
       where: { key: STATE_KEY },
       select: { value: true },

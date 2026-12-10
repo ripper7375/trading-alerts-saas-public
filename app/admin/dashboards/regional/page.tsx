@@ -68,7 +68,7 @@ export default async function RegionalPage(): Promise<React.ReactElement> {
         </h2>
         <p className="text-xs text-muted-foreground">
           {dict['analytics.regional_subtitle'] ??
-            'Metrics #13-#19 -- 17 Whitelisted Jurisdictions + Other Countries'}
+            'Metrics #13-#19 -- 18 Whitelisted Jurisdictions + Other Countries'}
         </p>
       </div>
 

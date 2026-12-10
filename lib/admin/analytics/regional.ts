@@ -13,7 +13,7 @@
  * Countries" here -- documented behavior, not a bug in this route.
  *
  * Metrics #16 (country revenue) and #17 (VAT/tax surveillance) share one
- * source, `getTrailing12mSalesByIso()`: Stripe invoices plus bank-transfer
+ * source, `getThresholdSalesByIso()`: Stripe invoices plus bank-transfer
  * and dLocal payments. A registration threshold counts a country's sales
  * however they were paid, so no payment channel may be left out.
  *
@@ -34,7 +34,7 @@ import {
   type AlertLevel,
 } from './jurisdictions';
 import { round2 } from './date-windows';
-import { getTrailing12mSalesByIso } from './threshold-sales';
+import { getThresholdSalesByIso } from './threshold-sales';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -125,7 +125,7 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
       FROM user_country
       GROUP BY jurisdiction_iso
     `),
-    getTrailing12mSalesByIso(),
+    getThresholdSalesByIso(),
   ]);
 
   const userCountByIso = new Map(
@@ -142,7 +142,7 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
       totalUsers: counts?.total_users ?? 0,
       freeUsers: counts?.free_users ?? 0,
       proUsers: counts?.pro_users ?? 0,
-      trailing12mSalesUsd: round2(salesByIso.get(iso) ?? 0),
+      trailing12mSalesUsd: round2(salesByIso.get(iso)?.usd ?? 0),
     };
   });
 
@@ -177,16 +177,18 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
     .map((r, index) => ({ rank: index + 1, ...r }));
 
   const taxSurveillance = JURISDICTIONS.map((jurisdiction) => {
-    const trailing12mSalesUsd = round2(salesByIso.get(jurisdiction.iso) ?? 0);
+    const sales = salesByIso.get(jurisdiction.iso);
+    const trailing12mSalesUsd = round2(sales?.usd ?? 0);
     const classification = classifyAlertLevel(
       jurisdiction,
-      trailing12mSalesUsd
+      sales?.usd ?? 0,
+      sales?.local ?? 0
     );
     return {
       countryName: jurisdiction.name,
       isoCode: jurisdiction.iso,
       trailing12mSalesUsd,
-      fxRate: jurisdiction.approxUsdFxRate,
+      fxRate: sales?.rate ?? jurisdiction.approxUsdFxRate,
       approxLocalSales:
         classification.approxLocalSales !== null
           ? round2(classification.approxLocalSales)
