@@ -108,16 +108,12 @@ describe('GET /api/admin/analytics/regional', () => {
           pro_users: 0,
         },
       ])
-      .mockResolvedValueOnce([
-        { jurisdiction_iso: 'GB', trailing_12m_sales: 142500 },
-        { jurisdiction_iso: 'TH', trailing_12m_sales: 68400 },
-      ])
-      // Deliberately smaller than the #16 merged figure above -- #17 is
-      // Invoice-only (Stripe Tax/OSS scope), so it's a subset of #16's
-      // Stripe+dLocal total, not the same number. Chosen to land inside
-      // the LEVEL_1_WARN band at the live GB FX rate (jurisdictions.ts).
+      // One sales figure per country, from every payment channel, for both
+      // the ranking (#16) and the threshold gauge (#17). GB's is chosen to
+      // land inside the LEVEL_1_WARN band at its FX rate (jurisdictions.ts).
       .mockResolvedValueOnce([
         { jurisdiction_iso: 'GB', trailing_12m_sales: 75000 },
+        { jurisdiction_iso: 'TH', trailing_12m_sales: 68400 },
       ]);
 
     const { GET } = await import('@/app/api/admin/analytics/regional/route');
@@ -154,14 +150,14 @@ describe('GET /api/admin/analytics/regional', () => {
       1
     );
     expect(gbTax.alertLevel).toBe('LEVEL_1_WARN');
+    expect(gbTax.trailing12mSalesUsd).toBe(
+      data.countryRankings[gbIndex].trailing12mSalesUsd
+    );
   });
 
   it('should return an all-zero, non-crashing response on an empty database', async () => {
     mockRequireAdmin.mockResolvedValue(undefined);
-    mockQueryRawUnsafe
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
+    mockQueryRawUnsafe.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
     const { GET } = await import('@/app/api/admin/analytics/regional/route');
     const response = await GET();
