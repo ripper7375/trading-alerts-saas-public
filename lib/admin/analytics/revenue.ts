@@ -8,10 +8,7 @@
  * completed dLocal and bank-transfer `Payment.amountUSD` rows, so "Monthly Sales" reflects
  * true total company revenue across both processors rather than
  * understating it by excluding every dLocal-billed country. VAT/tax
- * surveillance (Metric #17, in regional.ts) intentionally stays
- * Invoice-only -- Stripe Tax/OSS is inherently Stripe-specific and dLocal
- * countries handle local tax differently, so that scope split is correct,
- * not an oversight.
+ * surveillance (Metric #17) counts the same sources (threshold-sales.ts).
  *
  * A sale is dated by `Payment.paidAt` (when the money arrived; a transfer is
  * approved later than that), falling back to `createdAt` for dLocal rows

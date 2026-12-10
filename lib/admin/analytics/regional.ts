@@ -12,10 +12,10 @@
  * FREE-tier-only users (no billing trail) to render mostly under "Other
  * Countries" here -- documented behavior, not a bug in this route.
  *
- * Metric #16 (country revenue) uses the same merged Stripe+dLocal source
- * as revenue.ts. Metric #17 (VAT/tax surveillance) stays Invoice-only via
- * the existing `v_country_trailing_12m_sales` view -- Stripe Tax/OSS is
- * inherently Stripe-specific, so that scope split is intentional.
+ * Metrics #16 (country revenue) and #17 (VAT/tax surveillance) share one
+ * source, `getTrailing12mSalesByIso()`: Stripe invoices plus bank-transfer
+ * and dLocal payments. A registration threshold counts a country's sales
+ * however they were paid, so no payment channel may be left out.
  *
  * @module lib/admin/analytics/regional
  */
@@ -34,6 +34,7 @@ import {
   type AlertLevel,
 } from './jurisdictions';
 import { round2 } from './date-windows';
+import { getTrailing12mSalesByIso } from './threshold-sales';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -86,23 +87,15 @@ interface UserCountRow {
   pro_users: number;
 }
 
-interface RevenueRow {
-  jurisdiction_iso: string;
-  trailing_12m_sales: number | null;
-}
-
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // QUERY
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
   const resolvedCountryCase = jurisdictionCaseSql('resolved_country');
-  const mergedRevenueCase = jurisdictionCaseSql('country');
-  const invoiceOnlyCase = jurisdictionCaseSql('"taxCountry"');
 
-  const [userCountRows, mergedRevenueRows, invoiceOnlyRevenueRows] =
-    await Promise.all([
-      prisma.$queryRawUnsafe<UserCountRow[]>(`
+  const [userCountRows, salesByIso] = await Promise.all([
+    prisma.$queryRawUnsafe<UserCountRow[]>(`
       WITH latest_invoice_country AS (
         SELECT DISTINCT ON ("userId") "userId", "taxCountry" AS country
         FROM "Invoice"
@@ -132,48 +125,12 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
       FROM user_country
       GROUP BY jurisdiction_iso
     `),
-      prisma.$queryRawUnsafe<RevenueRow[]>(`
-      WITH unified_sales AS (
-        SELECT "taxCountry" AS country, "amountTotal"::float8 AS amount_usd
-        FROM "Invoice"
-        WHERE "paidAt" IS NOT NULL AND "paidAt" >= NOW() - INTERVAL '12 months'
-        UNION ALL
-        SELECT "country", "amountUSD"::float8 AS amount_usd
-        FROM "Payment"
-        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
-          AND COALESCE("paidAt", "createdAt") >= NOW() - INTERVAL '12 months'
-      )
-      SELECT
-        ${mergedRevenueCase} AS jurisdiction_iso,
-        SUM(amount_usd)::float8 AS trailing_12m_sales
-      FROM unified_sales
-      GROUP BY jurisdiction_iso
-    `),
-      prisma.$queryRawUnsafe<RevenueRow[]>(`
-      SELECT
-        ${invoiceOnlyCase} AS jurisdiction_iso,
-        SUM("gross_sales_12m")::float8 AS trailing_12m_sales
-      FROM "v_country_trailing_12m_sales"
-      GROUP BY jurisdiction_iso
-    `),
-    ]);
+    getTrailing12mSalesByIso(),
+  ]);
 
   const userCountByIso = new Map(
     userCountRows.map((r) => [r.jurisdiction_iso, r])
   );
-  const mergedRevenueByIso = new Map(
-    mergedRevenueRows.map((r) => [
-      r.jurisdiction_iso,
-      r.trailing_12m_sales ?? 0,
-    ])
-  );
-  const invoiceOnlyRevenueByIso = new Map(
-    invoiceOnlyRevenueRows.map((r) => [
-      r.jurisdiction_iso,
-      r.trailing_12m_sales ?? 0,
-    ])
-  );
-
   const allIsoCodes = [...JURISDICTIONS.map((j) => j.iso), OTHERS_ISO];
 
   const rankingRowsUnsorted = allIsoCodes.map((iso) => {
@@ -185,7 +142,7 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
       totalUsers: counts?.total_users ?? 0,
       freeUsers: counts?.free_users ?? 0,
       proUsers: counts?.pro_users ?? 0,
-      trailing12mSalesUsd: round2(mergedRevenueByIso.get(iso) ?? 0),
+      trailing12mSalesUsd: round2(salesByIso.get(iso) ?? 0),
     };
   });
 
@@ -220,9 +177,7 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
     .map((r, index) => ({ rank: index + 1, ...r }));
 
   const taxSurveillance = JURISDICTIONS.map((jurisdiction) => {
-    const trailing12mSalesUsd = round2(
-      invoiceOnlyRevenueByIso.get(jurisdiction.iso) ?? 0
-    );
+    const trailing12mSalesUsd = round2(salesByIso.get(jurisdiction.iso) ?? 0);
     const classification = classifyAlertLevel(
       jurisdiction,
       trailing12mSalesUsd

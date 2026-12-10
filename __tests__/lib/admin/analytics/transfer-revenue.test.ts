@@ -15,7 +15,7 @@ const read = (file: string): string =>
 
 describe.each([
   ['lib/admin/analytics/revenue.ts', 2],
-  ['lib/admin/analytics/regional.ts', 1],
+  ['lib/admin/analytics/threshold-sales.ts', 1],
 ])('%s', (file, queries) => {
   const source = read(file);
 
