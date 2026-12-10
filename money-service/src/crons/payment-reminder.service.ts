@@ -1,0 +1,207 @@
+/**
+ * Payment reminders (WP-B4), hourly.
+ *
+ * - **Day 5 and Day 7 of a no-card trial.** A 7-day trial's fifth day starts 72
+ *   hours before it ends and its seventh 24 hours before. Day 7 is not sent
+ *   with less than 6 hours left: too late to pay and have a slip checked.
+ *   A card trial has a Subscription row and charges itself, so it gets none.
+ * - **Renewal of a bank-transfer period**, 7 and 3 days before it expires.
+ *
+ * This job only decides. In one transaction it records the send in
+ * `ReminderSend` (unique per user, kind and the period it is about, so a retry
+ * or a second instance cannot repeat it) and queues an outbox event;
+ * operation-service writes the e-mail and the in-app notice in the reader's
+ * language. A new period has a new end date, so it is reminded again.
+ *
+ * Off with `TH_TRANSFER_ENABLED`: the reminders link to the transfer page,
+ * which does not exist while the flag is off.
+ *
+ * @module crons/payment-reminder.service
+ */
+
+import { Injectable } from '@nestjs/common';
+
+import { logger } from '../common/logger.util';
+import { OutboxService } from '../outbox/outbox.service';
+import { PrismaService } from '../prisma/prisma.service';
+
+const HOUR_MS = 60 * 60 * 1000;
+const TRIAL_DAY5_MS = 72 * HOUR_MS;
+const TRIAL_DAY7_MS = 24 * HOUR_MS;
+const TRIAL_LAST_SEND_MS = 6 * HOUR_MS;
+const RENEWAL_FIRST_MS = 7 * 24 * HOUR_MS;
+const RENEWAL_SECOND_MS = 3 * 24 * HOUR_MS;
+
+export type ReminderKind =
+  | 'TRIAL_DAY5'
+  | 'TRIAL_DAY7'
+  | 'RENEWAL_7'
+  | 'RENEWAL_3';
+
+export interface PaymentRemindersResult {
+  sent: number;
+  errors: string[];
+}
+
+export interface PaymentRemindersOptions {
+  now?: Date;
+  env?: Record<string, string | undefined>;
+}
+
+interface Reminder {
+  userId: string;
+  kind: ReminderKind;
+  periodEndsAt: Date;
+  eventType: 'TRIAL_ENDING_REMINDER' | 'PREPAID_EXPIRING_REMINDER';
+  payload: Record<string, string>;
+}
+
+function isDuplicate(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'P2002';
+}
+
+@Injectable()
+export class PaymentReminderService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly outboxService: OutboxService
+  ) {}
+
+  async sendPaymentReminders(
+    options: PaymentRemindersOptions = {}
+  ): Promise<PaymentRemindersResult> {
+    const { now = new Date(), env = process.env } = options;
+    const result: PaymentRemindersResult = { sent: 0, errors: [] };
+    if (env['TH_TRANSFER_ENABLED'] !== 'true') return result;
+
+    await this.remindTrials(now, result);
+    await this.remindRenewals(now, result);
+
+    logger.info('Payment reminders completed', {
+      sent: result.sent,
+      errors: result.errors.length,
+    });
+    return result;
+  }
+
+  private async remindTrials(
+    now: Date,
+    result: PaymentRemindersResult
+  ): Promise<void> {
+    const trialists = await this.prisma.user.findMany({
+      where: {
+        tier: 'PRO',
+        trialStatus: 'ACTIVE',
+        trialEndDate: {
+          gte: new Date(now.getTime() + TRIAL_LAST_SEND_MS),
+          lte: new Date(now.getTime() + TRIAL_DAY5_MS),
+        },
+        isActive: true,
+        deletedAt: null,
+      },
+      select: { id: true, trialEndDate: true },
+    });
+
+    for (const user of trialists) {
+      const endsAt = user.trialEndDate;
+      if (!endsAt) continue;
+      const left = endsAt.getTime() - now.getTime();
+      if (left < TRIAL_LAST_SEND_MS || left > TRIAL_DAY5_MS) continue;
+
+      await this.attempt(user.id, result, async () => {
+        const subscription = await this.prisma.subscription.findUnique({
+          where: { userId: user.id },
+          select: { id: true },
+        });
+        if (subscription) return null;
+        return {
+          userId: user.id,
+          kind: left <= TRIAL_DAY7_MS ? 'TRIAL_DAY7' : 'TRIAL_DAY5',
+          periodEndsAt: endsAt,
+          eventType: 'TRIAL_ENDING_REMINDER',
+          payload: { endsAt: endsAt.toISOString() },
+        };
+      });
+    }
+  }
+
+  private async remindRenewals(
+    now: Date,
+    result: PaymentRemindersResult
+  ): Promise<void> {
+    const periods = await this.prisma.subscription.findMany({
+      where: {
+        status: 'ACTIVE',
+        billingProvider: 'BANK_TRANSFER',
+        stripeSubscriptionId: null,
+        expiresAt: {
+          gt: now,
+          lte: new Date(now.getTime() + RENEWAL_FIRST_MS),
+        },
+      },
+      select: { userId: true, expiresAt: true },
+    });
+
+    for (const period of periods) {
+      const expiresAt = period.expiresAt;
+      if (!expiresAt) continue;
+      const left = expiresAt.getTime() - now.getTime();
+
+      await this.attempt(period.userId, result, async () => ({
+        userId: period.userId,
+        kind: left <= RENEWAL_SECOND_MS ? 'RENEWAL_3' : 'RENEWAL_7',
+        periodEndsAt: expiresAt,
+        eventType: 'PREPAID_EXPIRING_REMINDER',
+        payload: { expiresAt: expiresAt.toISOString() },
+      }));
+    }
+  }
+
+  /**
+   * One user's reminder: nothing while their slip waits for review (they have
+   * paid, as far as they know), nothing twice, and one failure stops only that
+   * user.
+   */
+  private async attempt(
+    userId: string,
+    result: PaymentRemindersResult,
+    build: () => Promise<Reminder | null>
+  ): Promise<void> {
+    try {
+      const inReview = await this.prisma.transferOrder.findFirst({
+        where: { userId, status: 'PENDING_REVIEW' },
+        select: { id: true },
+      });
+      if (inReview) return;
+
+      const reminder = await build();
+      if (!reminder) return;
+
+      await this.prisma.$transaction(async (tx) => {
+        await tx.reminderSend.create({
+          data: {
+            userId: reminder.userId,
+            kind: reminder.kind,
+            periodEndsAt: reminder.periodEndsAt,
+          },
+        });
+        await this.outboxService.recordInTransaction(tx, {
+          aggregateType: 'User',
+          aggregateId: reminder.userId,
+          eventType: reminder.eventType,
+          payload: reminder.payload,
+        });
+      });
+      result.sent += 1;
+    } catch (error) {
+      // Already sent on an earlier run: not a failure.
+      if (isDuplicate(error)) return;
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      result.errors.push(`Reminder for user ${userId} failed: ${message}`);
+      logger.error('Error sending a payment reminder', {
+        userId,
+        error: message,
+      });
+    }
+  }
+}

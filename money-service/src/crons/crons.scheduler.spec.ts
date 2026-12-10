@@ -23,6 +23,7 @@ import { ProcessedWebhookEventService } from '../webhooks/processed-webhook-even
 import { AffiliateCronService } from './affiliate.service';
 import { CronLockService } from './cron-lock.service';
 import { CronsScheduler } from './crons.scheduler';
+import { PaymentReminderService } from './payment-reminder.service';
 import { SubscriptionCronService } from './subscription.service';
 import { WiseReconciliationService } from './wise-reconciliation.service';
 
@@ -35,6 +36,7 @@ describe('CronsScheduler', () => {
     expireNoCardTrials: jest.Mock;
     expireTransferOrders: jest.Mock;
   };
+  let paymentRemindersMock: { sendPaymentReminders: jest.Mock };
   let affiliateCronMock: { runMonthlyDistribution: jest.Mock };
   let disbursementProcessorMock: {
     processAutomatedDisbursements: jest.Mock;
@@ -58,6 +60,11 @@ describe('CronsScheduler', () => {
         .fn()
         .mockResolvedValue({ expired: [], processed: 0, errors: [] }),
       expireTransferOrders: jest.fn().mockResolvedValue({ expired: 0 }),
+    };
+    paymentRemindersMock = {
+      sendPaymentReminders: jest
+        .fn()
+        .mockResolvedValue({ sent: 0, errors: [] }),
     };
     affiliateCronMock = {
       runMonthlyDistribution: jest.fn().mockResolvedValue({
@@ -121,6 +128,7 @@ describe('CronsScheduler', () => {
         },
         { provide: PrismaService, useValue: prismaMock },
         { provide: SubscriptionCronService, useValue: subscriptionCronMock },
+        { provide: PaymentReminderService, useValue: paymentRemindersMock },
         { provide: AffiliateCronService, useValue: affiliateCronMock },
         {
           provide: DisbursementProcessorService,
@@ -277,6 +285,7 @@ describe('CronsScheduler', () => {
         | 'scheduledPurgeProcessedWebhookEvents'
         | 'scheduledExpireNoCardTrials'
         | 'scheduledExpireTransferOrders'
+        | 'scheduledSendPaymentReminders'
       >
     > = [
       'scheduledCheckExpiringSubscriptions',
@@ -291,6 +300,7 @@ describe('CronsScheduler', () => {
       'scheduledPurgeProcessedWebhookEvents',
       'scheduledExpireNoCardTrials',
       'scheduledExpireTransferOrders',
+      'scheduledSendPaymentReminders',
     ];
 
     const underlyingHandlerFor: Record<string, keyof CronsScheduler> = {
@@ -307,6 +317,7 @@ describe('CronsScheduler', () => {
       scheduledPurgeProcessedWebhookEvents: 'handlePurgeProcessedWebhookEvents',
       scheduledExpireNoCardTrials: 'handleExpireNoCardTrials',
       scheduledExpireTransferOrders: 'handleExpireTransferOrders',
+      scheduledSendPaymentReminders: 'handleSendPaymentReminders',
     };
 
     it.each(scheduledMethods)(
@@ -499,6 +510,11 @@ describe('CronsScheduler', () => {
         'scheduledExpireTransferOrders',
         'handleExpireTransferOrders',
         'expire-transfer-orders',
+      ],
+      [
+        'scheduledSendPaymentReminders',
+        'handleSendPaymentReminders',
+        'send-payment-reminders',
       ],
     ];
 

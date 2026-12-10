@@ -273,4 +273,24 @@ export const ja: EmailMessages = {
   'commission.rate': '**コミッション率：** サブスクリプション収益の{percent}%',
   'commission.button': 'ダッシュボードを見る',
   'commission.subject': 'コミッションを獲得しました！{amount} - {app}',
+  'trialEnding.subject': '無料トライアルは {date} に終了します',
+  'trialEnding.heading': '無料トライアルがまもなく終了します',
+  'trialEnding.body': '7日間の PRO 無料トライアルは {date} に終了します。',
+  'trialEnding.pay':
+    'PRO を継続するには、それまでに銀行振込または PromptPay でお支払いください。お支払いページに現在の金額が表示されます。',
+  'trialEnding.bonus':
+    'トライアル終了前にお振込みいただくと、1か月分が無料で追加されます。',
+  'trialEnding.notice':
+    'PRO 無料トライアルは {date} に終了します。継続するには、それまでに銀行振込または PromptPay でお支払いください。',
+  'renewal.subject': 'PRO の利用期限は {date} です',
+  'renewal.heading': 'PRO 利用の更新時期です',
+  'renewal.body':
+    '前払いの PRO 利用は {date} に終了します。自動更新はされません。',
+  'renewal.pay':
+    '継続するには、銀行振込または PromptPay でお支払いください。新しい期間は現在の期間の終了後に始まるため、早めに支払っても日数は失われません。',
+  'renewal.notice':
+    'PRO の利用期限は {date} です。銀行振込または PromptPay で更新してください。早めの支払いでも日数は失われません。',
+  'reminder.otherwise':
+    '何も操作しない場合、アカウントは FREE プランに戻ります。料金は請求されません。',
+  'reminder.payLink': 'お支払いページを開く',
 };

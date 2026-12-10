@@ -287,4 +287,25 @@ export const fr: EmailMessages = {
     "**Taux de commission :** {percent} % des revenus d'abonnement",
   'commission.button': 'Voir le tableau de bord',
   'commission.subject': 'Commission gagnée ! {amount} - {app}',
+  'trialEnding.subject': 'Votre essai gratuit se termine le {date}',
+  'trialEnding.heading': 'Votre essai gratuit touche à sa fin',
+  'trialEnding.body':
+    'Votre essai gratuit PRO de 7 jours se termine le {date}.',
+  'trialEnding.pay':
+    'Pour conserver PRO, payez par virement bancaire ou PromptPay avant cette date. La page de paiement affiche le montant actuel.',
+  'trialEnding.bonus':
+    "Si vous effectuez le virement avant la fin de l'essai, vous obtenez un mois supplémentaire offert.",
+  'trialEnding.notice':
+    'Votre essai gratuit PRO se termine le {date}. Payez par virement bancaire ou PromptPay avant cette date pour conserver PRO.',
+  'renewal.subject': 'Votre accès PRO prend fin le {date}',
+  'renewal.heading': 'Il est temps de renouveler votre accès PRO',
+  'renewal.body':
+    'Votre accès PRO prépayé prend fin le {date}. Il ne se renouvelle pas automatiquement.',
+  'renewal.pay':
+    'Pour continuer, payez par virement bancaire ou PromptPay. La nouvelle période commence à la fin de la période en cours : payer en avance ne vous fait perdre aucun jour.',
+  'renewal.notice':
+    'Votre accès PRO prend fin le {date}. Renouvelez par virement bancaire ou PromptPay ; payer en avance ne fait perdre aucun jour.',
+  'reminder.otherwise':
+    "Si vous ne faites rien, votre compte repasse à l'offre FREE. Rien n'est débité.",
+  'reminder.payLink': 'Ouvrir la page de paiement',
 };

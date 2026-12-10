@@ -240,4 +240,22 @@ export const zh: EmailMessages = {
   'commission.rate': '**佣金比例：** 订阅收入的 {percent}%',
   'commission.button': '查看仪表板',
   'commission.subject': '您获得了佣金！{amount} - {app}',
+  'trialEnding.subject': '您的免费试用将于 {date} 结束',
+  'trialEnding.heading': '您的免费试用即将结束',
+  'trialEnding.body': '您的 7 天 PRO 免费试用将于 {date} 结束。',
+  'trialEnding.pay':
+    '如需继续使用 PRO，请在此之前通过银行转账或 PromptPay 付款。付款页面会显示当前金额。',
+  'trialEnding.bonus': '如果您在试用结束前转账，将额外免费获得一个月。',
+  'trialEnding.notice':
+    '您的 PRO 免费试用将于 {date} 结束。请在此之前通过银行转账或 PromptPay 付款以继续使用 PRO。',
+  'renewal.subject': '您的 PRO 使用权限将于 {date} 到期',
+  'renewal.heading': '是时候续订您的 PRO 权限了',
+  'renewal.body': '您预付的 PRO 使用权限将于 {date} 到期，不会自动续订。',
+  'renewal.pay':
+    '如需继续使用，请通过银行转账或 PromptPay 付款。新周期从当前周期结束时开始，提前付款不会损失任何天数。',
+  'renewal.notice':
+    '您的 PRO 使用权限将于 {date} 到期。请通过银行转账或 PromptPay 续订；提前付款不会损失天数。',
+  'reminder.otherwise':
+    '如果您不进行任何操作，账户将恢复为 FREE 方案，不会扣费。',
+  'reminder.payLink': '打开付款页面',
 };

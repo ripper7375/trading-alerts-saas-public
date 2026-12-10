@@ -36,14 +36,18 @@ import {
   sendPaymentFailedEmail,
   sendPaymentReceiptEmail,
   sendPlanSwitchScheduledEmail,
+  sendPrepaidExpiringReminderEmail,
   sendSubscriptionCanceledEmail,
   sendSubscriptionResumedEmail,
   sendSubscriptionUpgradedEmail,
+  sendTrialEndingReminderEmail,
 } from '../email/subscription-email.util';
 import {
   sendPayoutDetailsChangedEmail,
   sendSubscriptionConfirmationEmail,
 } from '../email/email.util';
+import { buildReminderNotice } from '../email/i18n';
+import { localeFor } from '../email/recipient-locale';
 import { MarketingDbService } from '../marketing/marketing-db.service';
 import { describeDbError, sha256Hex } from '../marketing/marketing.util';
 import { MetaSubscribeCapiService } from '../marketing/meta-subscribe-capi.service';
@@ -83,6 +87,8 @@ const KNOWN_EVENT_TYPES = new Set([
   'COMMISSION_CREDITED',
   'TIER_DOWNGRADED',
   'PAYOUT_DETAILS_CHANGED',
+  'TRIAL_ENDING_REMINDER',
+  'PREPAID_EXPIRING_REMINDER',
 ]);
 
 /**
@@ -237,6 +243,24 @@ function paidStripeInvoiceOf(
   return { invoiceId, amountPaid, currency };
 }
 
+/**
+ * The payment reminders (WP-B4): which one, and the date it is about. The
+ * payload key says what the date is (`endsAt` of a trial, `expiresAt` of a
+ * paid period). `null` for any other event.
+ */
+const REMINDER_EVENTS: Record<
+  string,
+  { kind: 'trial' | 'renewal'; key: 'endsAt' | 'expiresAt' }
+> = {
+  TRIAL_ENDING_REMINDER: { kind: 'trial', key: 'endsAt' },
+  PREPAID_EXPIRING_REMINDER: { kind: 'renewal', key: 'expiresAt' },
+};
+
+interface Reminder {
+  kind: 'trial' | 'renewal';
+  endsAt: Date;
+}
+
 /** money-service's publisher aborts a delivery after 15 s. */
 const SUBSCRIBE_REPORT_BUDGET_MS = 8_000;
 
@@ -388,6 +412,24 @@ export class OutboxConsumerService {
       return { status: 'skipped', reason: 'missing-switch-details' };
     }
 
+    const reminderEvent = REMINDER_EVENTS[event.eventType];
+    let reminder: Reminder | null = null;
+    if (reminderEvent) {
+      const endsAt = dateOf(event.payload, reminderEvent.key);
+      if (endsAt === null) {
+        console.warn(
+          `[Outbox] ${event.eventType} event has no usable date, skipping`,
+          { outboxEventId: event.id }
+        );
+        return { status: 'skipped', reason: 'invalid-payload' };
+      }
+      // A reminder delivered after its date would only be wrong.
+      if (endsAt.getTime() <= Date.now()) {
+        return { status: 'skipped', reason: 'stale-reminder' };
+      }
+      reminder = { kind: reminderEvent.kind, endsAt };
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { id: event.aggregateId },
       select: { email: true, name: true },
@@ -426,7 +468,8 @@ export class OutboxConsumerService {
         name,
         payload,
         priceUsd,
-        payoutNotice
+        payoutNotice,
+        reminder
       );
 
       if (!result.success) {
@@ -444,6 +487,9 @@ export class OutboxConsumerService {
     // retry would send the e-mail a second time.
     if (payoutNotice) {
       await this.recordPayoutAlert(event, payoutNotice);
+    }
+    if (reminder) {
+      await this.recordReminderNotice(event, email, reminder);
     }
 
     if (claim === 'claimed') await this.markDone(event.id);
@@ -529,15 +575,59 @@ export class OutboxConsumerService {
     }
   }
 
+  /**
+   * The in-app side of a payment reminder, in the reader's language. Like the
+   * payout alert it follows the e-mail and never fails the event.
+   */
+  private async recordReminderNotice(
+    event: OutboxEventDto,
+    email: string,
+    reminder: Reminder
+  ): Promise<void> {
+    try {
+      const notice = buildReminderNotice(
+        await localeFor(email, undefined),
+        reminder.kind,
+        reminder.endsAt
+      );
+      await this.prisma.notification.create({
+        data: {
+          userId: event.aggregateId,
+          type: 'SUBSCRIPTION',
+          priority: 'HIGH',
+          ...notice,
+        },
+      });
+    } catch (error) {
+      console.warn('[Outbox] Could not write the reminder notification', {
+        outboxEventId: event.id,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  }
+
   private async dispatch(
     eventType: string,
     email: string,
     name: string,
     payload: Record<string, unknown>,
     priceUsd: number | null,
-    payoutNotice: PayoutNotice | null
+    payoutNotice: PayoutNotice | null,
+    reminder: Reminder | null
   ): Promise<EmailSendResult> {
     switch (eventType) {
+      case 'TRIAL_ENDING_REMINDER':
+      case 'PREPAID_EXPIRING_REMINDER': {
+        // processEvent skipped the event already when the date is unusable.
+        if (reminder === null) {
+          throw new InternalServerErrorException(
+            `${eventType} reached dispatch without a date`
+          );
+        }
+        return reminder.kind === 'trial'
+          ? sendTrialEndingReminderEmail(email, name, reminder.endsAt)
+          : sendPrepaidExpiringReminderEmail(email, name, reminder.endsAt);
+      }
       case 'TIER_UPGRADED': {
         // processEvent skipped the event already when priceUsd is missing.
         if (priceUsd === null) {

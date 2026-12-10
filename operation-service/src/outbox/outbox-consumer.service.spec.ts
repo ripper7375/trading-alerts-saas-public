@@ -14,10 +14,12 @@ import {
   sendCancellationEmail,
   sendPaymentFailedEmail,
   sendPaymentReceiptEmail,
+  sendPrepaidExpiringReminderEmail,
   sendPlanSwitchScheduledEmail,
   sendSubscriptionCanceledEmail,
   sendSubscriptionResumedEmail,
   sendSubscriptionUpgradedEmail,
+  sendTrialEndingReminderEmail,
 } from '../email/subscription-email.util';
 import { OutboxEventDto } from './dto/outbox-event.dto';
 import { OutboxConsumerService } from './outbox-consumer.service';
@@ -35,6 +37,8 @@ jest.mock('../email/subscription-email.util', () => ({
   sendSubscriptionCanceledEmail: jest.fn(),
   sendSubscriptionResumedEmail: jest.fn(),
   sendSubscriptionUpgradedEmail: jest.fn(),
+  sendTrialEndingReminderEmail: jest.fn(),
+  sendPrepaidExpiringReminderEmail: jest.fn(),
 }));
 
 const mockSendSubscriptionConfirmationEmail =
@@ -125,6 +129,7 @@ describe('OutboxConsumerService', () => {
   let service: OutboxConsumerService;
   let findUnique: jest.Mock;
   let createAlert: jest.Mock;
+  let createNotification: jest.Mock;
   let redis: FakeRedis;
   let recordSubscribe: jest.Mock;
   let sendSubscribeCapi: jest.Mock;
@@ -136,9 +141,11 @@ describe('OutboxConsumerService', () => {
     sendSubscribeCapi = jest.fn().mockResolvedValue('SENT');
     findUnique = jest.fn();
     createAlert = jest.fn().mockResolvedValue({ id: 'alert_1' });
+    createNotification = jest.fn().mockResolvedValue({ id: 'note_1' });
     const prisma = {
       user: { findUnique },
       securityAlert: { create: createAlert },
+      notification: { create: createNotification },
     } as unknown as ConstructorParameters<typeof OutboxConsumerService>[0];
     redis = new FakeRedis();
     service = new OutboxConsumerService(
@@ -1098,6 +1105,101 @@ describe('OutboxConsumerService', () => {
     await expect(
       service.processEvent(makeEvent('TIER_DOWNGRADED'))
     ).rejects.toThrow(InternalServerErrorException);
+  });
+
+  describe('payment reminders (WP-B4)', () => {
+    const later = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    const earlier = new Date(Date.now() - 60 * 1000);
+    const cases = [
+      {
+        eventType: 'TRIAL_ENDING_REMINDER',
+        key: 'endsAt',
+        send: sendTrialEndingReminderEmail as jest.Mock,
+        title: 'Your free trial is ending',
+      },
+      {
+        eventType: 'PREPAID_EXPIRING_REMINDER',
+        key: 'expiresAt',
+        send: sendPrepaidExpiringReminderEmail as jest.Mock,
+        title: 'Time to renew your PRO access',
+      },
+    ];
+
+    beforeEach(() => {
+      for (const { send } of cases) send.mockResolvedValue({ success: true });
+    });
+
+    it.each(cases)(
+      '$eventType e-mails the date and leaves an in-app notice',
+      async ({ eventType, key, send, title }) => {
+        const result = await service.processEvent(
+          makeEvent(eventType, { [key]: later.toISOString() })
+        );
+
+        expect(result).toEqual({ status: 'processed' });
+        expect(send).toHaveBeenCalledWith('ada@example.com', 'Ada', later);
+        expect(createNotification).toHaveBeenCalledWith({
+          data: {
+            userId: 'user_1',
+            type: 'SUBSCRIPTION',
+            priority: 'HIGH',
+            title,
+            body: expect.stringContaining(String(later.getUTCFullYear())),
+            link: '/checkout/transfer',
+          },
+        });
+      }
+    );
+
+    it.each(cases)(
+      '$eventType is not sent once its date has passed',
+      async ({ eventType, key, send }) => {
+        const result = await service.processEvent(
+          makeEvent(eventType, { [key]: earlier.toISOString() })
+        );
+
+        expect(result).toEqual({ status: 'skipped', reason: 'stale-reminder' });
+        expect(send).not.toHaveBeenCalled();
+        expect(createNotification).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(cases)(
+      '$eventType without a readable date is skipped, not retried',
+      async ({ eventType, send }) => {
+        const result = await service.processEvent(makeEvent(eventType, {}));
+
+        expect(result).toEqual({
+          status: 'skipped',
+          reason: 'invalid-payload',
+        });
+        expect(send).not.toHaveBeenCalled();
+      }
+    );
+
+    it('is retried, with no notice yet, when the e-mail cannot be sent', async () => {
+      (sendTrialEndingReminderEmail as jest.Mock).mockResolvedValue({
+        success: false,
+        error: 'Resend is down',
+      });
+
+      await expect(
+        service.processEvent(
+          makeEvent('TRIAL_ENDING_REMINDER', { endsAt: later.toISOString() })
+        )
+      ).rejects.toThrow('Resend is down');
+      expect(createNotification).not.toHaveBeenCalled();
+    });
+
+    it('does not fail the event when the notice cannot be written', async () => {
+      createNotification.mockRejectedValue(new Error('database is away'));
+
+      await expect(
+        service.processEvent(
+          makeEvent('TRIAL_ENDING_REMINDER', { endsAt: later.toISOString() })
+        )
+      ).resolves.toEqual({ status: 'processed' });
+    });
   });
 
   describe('at-least-once delivery (Remediation Tier 2 §6.7)', () => {

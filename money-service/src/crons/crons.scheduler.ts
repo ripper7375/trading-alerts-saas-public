@@ -47,6 +47,10 @@ import {
 } from './affiliate.service';
 import { CronLockService } from './cron-lock.service';
 import {
+  PaymentReminderService,
+  PaymentRemindersResult,
+} from './payment-reminder.service';
+import {
   CheckExpiringResult,
   DowngradeExpiredResult,
   ExpireNoCardTrialsResult,
@@ -101,7 +105,8 @@ export class CronsScheduler {
     private readonly wiseReconciliation: WiseReconciliationService,
     private readonly transactionLogger: TransactionLoggerService,
     private readonly cronLock: CronLockService,
-    private readonly processedWebhookEvents: ProcessedWebhookEventService
+    private readonly processedWebhookEvents: ProcessedWebhookEventService,
+    private readonly paymentReminders: PaymentReminderService
   ) {}
 
   /**
@@ -468,6 +473,17 @@ export class CronsScheduler {
   }
 
   /**
+   * Job: send-payment-reminders (WP-B4) — hourly. Day 5 and Day 7 of a
+   * no-card trial, and the renewal of a bank-transfer period. Does nothing
+   * while `TH_TRANSFER_ENABLED` is off. New job, not in `vercel.json`.
+   */
+  async handleSendPaymentReminders(): Promise<PaymentRemindersResult> {
+    const result = await this.paymentReminders.sendPaymentReminders();
+    logger.info(`[CRON] ${result.sent} payment reminders queued`);
+    return result;
+  }
+
+  /**
    * Job: purge-processed-webhook-events — daily, "30 5 * * *". Housekeeping
    * for the ProcessedWebhookEvent claim table (Remediation Tier 2 §6.1): rows
    * older than 90 days are deleted. New job, not in `vercel.json`.
@@ -580,6 +596,13 @@ export class CronsScheduler {
   async scheduledExpireTransferOrders(): Promise<void> {
     await this.runScheduled('expire-transfer-orders', () =>
       this.handleExpireTransferOrders()
+    );
+  }
+
+  @Cron('40 * * * *')
+  async scheduledSendPaymentReminders(): Promise<void> {
+    await this.runScheduled('send-payment-reminders', () =>
+      this.handleSendPaymentReminders()
     );
   }
 

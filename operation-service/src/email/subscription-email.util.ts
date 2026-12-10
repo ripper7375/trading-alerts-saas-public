@@ -24,9 +24,11 @@ import {
   buildPaymentFailedEmail,
   buildPaymentReceiptEmail,
   buildPlanSwitchScheduledEmail,
+  buildPrepaidExpiringReminderEmail,
   buildSubscriptionCanceledEmail,
   buildSubscriptionResumedEmail,
   buildSubscriptionUpgradedEmail,
+  buildTrialEndingReminderEmail,
   DEFAULT_EMAIL_LOCALE,
   type BuiltEmail,
   type EmailLocale,
@@ -487,6 +489,56 @@ export async function sendAffiliateCommissionEmail(
   );
 
   console.log(`[Email] Sending affiliate commission email to ${email}`);
+
+  return sendEmail(email, template.subject, template.html);
+}
+
+/**
+ * Day 5 and Day 7 of a no-card trial (WP-B4)
+ *
+ * @param email - Recipient email address
+ * @param name - User's display name
+ * @param endsAt - When the trial ends
+ * @param locale - Reader's language and formats (the recipient's own by default)
+ * @returns Email result with success status
+ */
+export async function sendTrialEndingReminderEmail(
+  email: string,
+  name: string,
+  endsAt: Date,
+  locale?: EmailLocale
+): Promise<EmailResult> {
+  const template = buildTrialEndingReminderEmail(
+    await localeFor(email, locale),
+    { name, endsAt }
+  );
+
+  console.log(`[Email] Sending trial-ending reminder to ${email}`);
+
+  return sendEmail(email, template.subject, template.html);
+}
+
+/**
+ * 7 and 3 days before a bank-transfer period expires (WP-B4)
+ *
+ * @param email - Recipient email address
+ * @param name - User's display name
+ * @param expiresAt - When the paid period ends
+ * @param locale - Reader's language and formats (the recipient's own by default)
+ * @returns Email result with success status
+ */
+export async function sendPrepaidExpiringReminderEmail(
+  email: string,
+  name: string,
+  expiresAt: Date,
+  locale?: EmailLocale
+): Promise<EmailResult> {
+  const template = buildPrepaidExpiringReminderEmail(
+    await localeFor(email, locale),
+    { name, expiresAt }
+  );
+
+  console.log(`[Email] Sending renewal reminder to ${email}`);
 
   return sendEmail(email, template.subject, template.html);
 }

@@ -1057,3 +1057,101 @@ export function buildAffiliateCommissionEmail(
     documentShell(ctx, ctx.p('commission.heading'), banner.bodyStyle, inner)
   );
 }
+
+// ─── Payment reminders (WP-B4) ──────────────────────────────────────────────
+
+/** Where a reminder sends the reader: the live amount and the payee notice. */
+const TRANSFER_PAGE_PATH = '/checkout/transfer';
+
+function reminderEmail(
+  ctx: EmailContext,
+  name: string | null | undefined,
+  kind: 'trialEnding' | 'renewal',
+  date: string
+): BuiltEmail {
+  const url = appUrl(BANNER_URL_FALLBACK);
+  const subject = ctx.p(`${kind}.subject`, { date });
+  const bonus =
+    kind === 'trialEnding'
+      ? banner.callout(
+          ctx,
+          '#22c55e',
+          `<p style="margin: 0; font-size: 14px;">${ctx.h('trialEnding.bonus')}</p>`,
+          '#f0fdf4'
+        )
+      : '';
+
+  const inner = `${banner.header(
+    'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+    'white',
+    ctx.h(`${kind}.heading`)
+  )}
+
+  ${banner.content(`${banner.p(ctx.h('common.greeting', { name: displayName(ctx, name) }))}
+
+    ${banner.p(ctx.h(`${kind}.body`, { date }))}
+
+    ${banner.p(ctx.h(`${kind}.pay`))}
+
+    ${bonus}
+
+    ${banner.button(
+      `${url}${TRANSFER_PAGE_PATH}`,
+      ctx.h('reminder.payLink'),
+      '#d97706'
+    )}
+
+    ${banner.p(ctx.h('reminder.otherwise'))}
+
+    ${banner.signature(ctx, url)}`)}`;
+
+  return finish(
+    subject,
+    documentShell(ctx, ctx.p(`${kind}.heading`), banner.bodyStyle, inner)
+  );
+}
+
+/** Day 5 and Day 7 of a no-card trial. */
+export function buildTrialEndingReminderEmail(
+  locale: EmailLocale,
+  input: { name: string | null | undefined; endsAt: Date }
+): BuiltEmail {
+  return reminderEmail(
+    createContext(locale),
+    input.name,
+    'trialEnding',
+    formatEmailDateTime(input.endsAt, locale)
+  );
+}
+
+/** 7 and 3 days before a bank-transfer period expires. */
+export function buildPrepaidExpiringReminderEmail(
+  locale: EmailLocale,
+  input: { name: string | null | undefined; expiresAt: Date }
+): BuiltEmail {
+  return reminderEmail(
+    createContext(locale),
+    input.name,
+    'renewal',
+    formatEmailDate(input.expiresAt, locale)
+  );
+}
+
+/** The same reminder as an in-app notification, in the reader's language. */
+export function buildReminderNotice(
+  locale: EmailLocale,
+  kind: 'trial' | 'renewal',
+  endsAt: Date
+): { title: string; body: string; link: string } {
+  const ctx = createContext(locale);
+  const prefix = kind === 'trial' ? 'trialEnding' : 'renewal';
+  const date =
+    kind === 'trial'
+      ? formatEmailDateTime(endsAt, locale)
+      : formatEmailDate(endsAt, locale);
+  return {
+    title: ctx.p(`${prefix}.heading`),
+    body: ctx.p(`${prefix}.notice`, { date }),
+    link: TRANSFER_PAGE_PATH,
+  };
+}

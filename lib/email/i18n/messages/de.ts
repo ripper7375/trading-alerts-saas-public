@@ -281,4 +281,24 @@ export const de: EmailMessages = {
   'commission.rate': '**Provisionssatz:** {percent} % der Abonnementeinnahmen',
   'commission.button': 'Dashboard ansehen',
   'commission.subject': 'Provision verdient! {amount} - {app}',
+  'trialEnding.subject': 'Dein kostenloser Test endet am {date}',
+  'trialEnding.heading': 'Dein kostenloser Test läuft bald ab',
+  'trialEnding.body': 'Dein 7-tägiger kostenloser PRO-Test endet am {date}.',
+  'trialEnding.pay':
+    'Um PRO zu behalten, bezahle vorher per Banküberweisung oder PromptPay. Die Zahlungsseite zeigt den aktuellen Betrag.',
+  'trialEnding.bonus':
+    'Wenn du vor Ende des Tests überweist, bekommst du einen Monat zusätzlich gratis.',
+  'trialEnding.notice':
+    'Dein kostenloser PRO-Test endet am {date}. Bezahle vorher per Banküberweisung oder PromptPay, um PRO zu behalten.',
+  'renewal.subject': 'Dein PRO-Zugang endet am {date}',
+  'renewal.heading': 'Zeit, deinen PRO-Zugang zu verlängern',
+  'renewal.body':
+    'Dein vorausbezahlter PRO-Zugang endet am {date}. Er verlängert sich nicht automatisch.',
+  'renewal.pay':
+    'Um fortzufahren, bezahle per Banküberweisung oder PromptPay. Der neue Zeitraum beginnt, wenn der aktuelle endet, du verlierst also durch frühes Bezahlen keine Tage.',
+  'renewal.notice':
+    'Dein PRO-Zugang endet am {date}. Verlängere per Banküberweisung oder PromptPay; durch frühes Bezahlen verlierst du keine Tage.',
+  'reminder.otherwise':
+    'Wenn du nichts tust, wechselt dein Konto zurück zum FREE-Tarif. Es wird nichts abgebucht.',
+  'reminder.payLink': 'Zahlungsseite öffnen',
 };

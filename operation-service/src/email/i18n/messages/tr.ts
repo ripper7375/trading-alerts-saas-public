@@ -279,4 +279,25 @@ export const tr: EmailMessages = {
   'commission.rate': "**Komisyon Oranı:** abonelik gelirinin %{percent}'i",
   'commission.button': 'Kontrol Panelini Görüntüle',
   'commission.subject': 'Komisyon Kazandınız! {amount} - {app}',
+  'trialEnding.subject': 'Ücretsiz deneme süreniz {date} tarihinde bitiyor',
+  'trialEnding.heading': 'Ücretsiz deneme süreniz bitmek üzere',
+  'trialEnding.body':
+    '7 günlük ücretsiz PRO deneme süreniz {date} tarihinde bitiyor.',
+  'trialEnding.pay':
+    "PRO'yu kullanmaya devam etmek için bu tarihten önce banka havalesi veya PromptPay ile ödeme yapın. Ödeme sayfası güncel tutarı gösterir.",
+  'trialEnding.bonus':
+    'Deneme süreniz bitmeden havale yaparsanız bir ay ücretsiz eklenir.',
+  'trialEnding.notice':
+    "Ücretsiz PRO deneme süreniz {date} tarihinde bitiyor. PRO'yu korumak için bundan önce banka havalesi veya PromptPay ile ödeyin.",
+  'renewal.subject': 'PRO erişiminiz {date} tarihinde sona eriyor',
+  'renewal.heading': 'PRO erişiminizi yenileme zamanı',
+  'renewal.body':
+    'Ön ödemeli PRO erişiminiz {date} tarihinde sona eriyor. Otomatik olarak yenilenmez.',
+  'renewal.pay':
+    'Devam etmek için banka havalesi veya PromptPay ile ödeme yapın. Yeni dönem mevcut dönem bitince başlar; erken ödemekle gün kaybetmezsiniz.',
+  'renewal.notice':
+    'PRO erişiminiz {date} tarihinde sona eriyor. Banka havalesi veya PromptPay ile yenileyin; erken ödemekle gün kaybetmezsiniz.',
+  'reminder.otherwise':
+    'Hiçbir şey yapmazsanız hesabınız FREE plana döner. Herhangi bir ücret alınmaz.',
+  'reminder.payLink': 'Ödeme sayfasını aç',
 };

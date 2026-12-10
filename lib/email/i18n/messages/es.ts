@@ -282,4 +282,24 @@ export const es: EmailMessages = {
     '**Tasa de comisión:** {percent} % de los ingresos por suscripción',
   'commission.button': 'Ver panel',
   'commission.subject': '¡Comisión ganada! {amount} - {app}',
+  'trialEnding.subject': 'Tu prueba gratuita termina el {date}',
+  'trialEnding.heading': 'Tu prueba gratuita está por terminar',
+  'trialEnding.body': 'Tu prueba gratuita de PRO de 7 días termina el {date}.',
+  'trialEnding.pay':
+    'Para conservar PRO, paga por transferencia bancaria o PromptPay antes de esa fecha. La página de pago muestra el importe actual.',
+  'trialEnding.bonus':
+    'Si haces la transferencia antes de que termine la prueba, recibes un mes adicional gratis.',
+  'trialEnding.notice':
+    'Tu prueba gratuita de PRO termina el {date}. Paga por transferencia bancaria o PromptPay antes para conservar PRO.',
+  'renewal.subject': 'Tu acceso PRO termina el {date}',
+  'renewal.heading': 'Es hora de renovar tu acceso PRO',
+  'renewal.body':
+    'Tu acceso PRO prepagado termina el {date}. No se renueva automáticamente.',
+  'renewal.pay':
+    'Para continuar, paga por transferencia bancaria o PromptPay. El nuevo periodo empieza cuando termina el actual, así que pagar antes no te hace perder días.',
+  'renewal.notice':
+    'Tu acceso PRO termina el {date}. Renueva por transferencia bancaria o PromptPay; pagar antes no te hace perder días.',
+  'reminder.otherwise':
+    'Si no haces nada, tu cuenta vuelve al plan FREE. No se cobra nada.',
+  'reminder.payLink': 'Abrir la página de pago',
 };

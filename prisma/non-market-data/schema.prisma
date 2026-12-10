@@ -1972,3 +1972,15 @@ model TransferOrder {
   @@index([status, expiresAt])
   @@index([submittedAt])
 }
+
+/// WP-B4: one row per payment reminder sent. The unique key is what stops a
+/// retried or doubled job sending it again; a new period has a new end date.
+model ReminderSend {
+  id           String   @id @default(cuid())
+  userId       String
+  kind         String // 'TRIAL_DAY5' | 'TRIAL_DAY7' | 'RENEWAL_7' | 'RENEWAL_3'
+  periodEndsAt DateTime // the trial end or prepaid expiry it was about
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, kind, periodEndsAt])
+}
