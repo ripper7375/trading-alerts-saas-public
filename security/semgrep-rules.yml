@@ -35,7 +35,7 @@ rules:
       cwe: 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (SQL Injection)'
       owasp: 'A03:2021 - Injection'
       technology: [prisma, typescript]
-      reviewed_exceptions: 'lib/admin/analytics/regional.ts: one statement that interpolates the output of jurisdictionCaseSql (a CASE expression built from fixed column names). Reviewed 2026-11-22 (three statements then); scripts/security/semgrep-rules.test.mjs fails if that file interpolates anything else.'
+      reviewed_exceptions: 'lib/admin/analytics/regional.ts: three statements that interpolate the output of jurisdictionCaseSql (a CASE expression built from fixed column names). Reviewed 2026-11-22; scripts/security/semgrep-rules.test.mjs fails if that file interpolates anything else.'
     paths:
       exclude:
         - 'lib/admin/analytics/regional.ts'
