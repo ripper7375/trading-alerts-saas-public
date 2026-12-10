@@ -65,6 +65,15 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-10 session-country -->
+
+> **BI dashboards can place FREE users by country (2026-12-10).** Branch `feat/session-country-fill`, stacked on `feat/tax-exclusive-and-threshold-alerts`.
+> **For Davin / counsel:** the privacy page names no country derived from IP, nor its use for regional or tax reporting (`login_history` already stores country, city, region). Account deletion keeps `user_sessions` (IP, user agent, now country) and `login_history` rows: decide whether it should. No migration; no operation-service deploy.
+> **Changed:** `user_sessions.country` (code, `x-vercel-ip-country` only) is written by `startSession()`, `trackSession()`, and by `recordSessionCountry()` from `/api/auth/token-login`, `/api/auth/token-refresh` and the forwarded sessions list, since operation-service never sees the header.
+> **No country:** older rows until refreshed (no backfill), older OAuth sessions until the next sign-in, accounts that never signed in.
+> **Found:** `login_history.country` holds country names for past web logins and could place existing users (not built). Regional counts include deleted accounts.
+> **Verified:** full Jest 757 suites / 24157 tests passed, 67 skipped; `tsc --noEmit` and ESLint on changed files clean. Not checked on a deployment.
+
 <!-- session 2026-12-10 tax-exclusive-threshold-alerts -->
 
 > **Prices exclude tax; VAT threshold alerts (2026-12-10).** Branch `feat/tax-exclusive-and-threshold-alerts`, on top of `feat/phase1-gaps`. Davin's decision: USD 80/120 are tax-exclusive; tax is collected only where registered (never before registration).
@@ -72,12 +81,3 @@ Full historical details of earlier builds live in
 > (2) `/api/cron/tax-threshold` (daily) mails `ADMIN_NOTIFY_EMAIL` at 60/80/95/100% or a first sale where there is no threshold; state in SystemConfig `tax_threshold_alert_state`. Malaysia was missing from the jurisdiction table and is added (RM 500,000), now 18 rows; every dashboard reads that table. Local-currency receipts count as received; USD sales convert at the live rate plus 5%. FREE users still show under Other Countries (no session write records a country).
 > (3) `TaxExcludedNote` on nine price surfaces, 20 languages.
 > **For Davin:** `CRON_SECRET`, `ADMIN_NOTIFY_EMAIL`, `RESEND_API_KEY` on Vercel, then Run the cron once; set the live Stripe price to tax-exclusive before the first sale; counsel to read the note. **The transfer flow cannot add VAT yet:** build it before registering in Thailand. Walkthrough: the private `davintrade-ads-strategy/plans/2026-12-10-merge-and-migration-walkthrough.md`.
-
-<!-- session 2026-12-10 wp-b6-phase1-gaps -->
-
-> **WP-B6 (2026-12-10): the planned items B3/P1 had left out.** Branch `feat/phase1-gaps`, stacked on `feat/th-reminders`. (1) A card checkout (both stacks) expires the account's unpaid transfer order. (2) A slip in review for 12 h queues `TRANSFER_REVIEW_OVERDUE`; operation-service mails `ADMIN_NOTIFY_EMAIL` (new on that service). (3) Daily Vercel cron `/api/cron/slip-retention` deletes slip images 90 days after the decision (D12; hash and record stay). (4) Revenue and regional queries count `BANK_TRANSFER`. (5) Billing, cancel, change-plan and the admin user page treat a transfer plan as prepaid ("Renew now" opens `/checkout/transfer`). (6) Admin user page marks a trial excluded from ad-test counts (D17).
-> **Not built:** `StartTrialNoCard` (the marketing database's `record_event_v1` definition is not in this repository; `TrialGrant.path = 'no_card'` holds the fact meanwhile); an account with no `TrialGrant` cannot be marked excluded.
-> **Also this day:** [PR #575](https://github.com/ripper7375/trading-alerts-saas-public/pull/575) pins Node 24.24.0 (security release) against `main`.
-> **For Davin:** set `ADMIN_NOTIFY_EMAIL` on operation-service; `CRON_SECRET` must exist on Vercel; no new migration. The plan of record for the order of work is the private roadmap in `davintrade-ads-strategy/plans/`.
-> **Stripe test-clock proof (test mode):** four-month trial, charge and renewal work. Found on `main`: the webhook endpoint sends API `2025-11-17.clover` while the handlers read `2024-11-20.acacia`, so `customer.subscription.updated` writes an invalid date in both stacks; and production `money-service` rejects test-mode deliveries with 400 (signature). Fix awaits Davin.
-> **Verified:** see the PR for suite totals.

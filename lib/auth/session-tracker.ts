@@ -16,6 +16,7 @@ import {
   forgetDeviceSession,
 } from '@/lib/auth/user-active';
 import { prisma } from '@/lib/db/prisma';
+import { trustedCountry, type HeaderReader } from '@/lib/trial/trusted-country';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -66,6 +67,8 @@ export interface SessionTrackingData {
   sessionToken: string;
   userAgent: string;
   ipAddress: string;
+  /** From `trustedCountry()`; none leaves a country already on the row as it is. */
+  country?: string | null;
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -163,22 +166,66 @@ function extractVersion(userAgent: string, regex: RegExp): string {
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 /**
- * The `sid` a session cookie carries (CODE-02C), or `null` for a cookie that has none (minted
- * before the sign-in wrote a device row), cannot be decoded, or when there is no secret to decode
- * with. A bad cookie is not an error here: the caller falls back to the cookie value itself.
+ * The user and the `sid` (CODE-02C) a session cookie carries. `sid` is `null` for a cookie that
+ * has none (minted before the sign-in wrote a device row); both are `null` for one that cannot be
+ * decoded, or when there is no secret to decode with. A bad cookie is not an error here.
  */
+async function claimsOfSessionToken(
+  sessionToken: string | undefined
+): Promise<{ userId: string | null; sid: string | null }> {
+  const none = { userId: null, sid: null };
+  const secret = process.env['NEXTAUTH_SECRET'];
+  if (!sessionToken || !secret) return none;
+  const text = (claim: unknown): string | null =>
+    typeof claim === 'string' && claim !== '' ? claim : null;
+  try {
+    const claims = await decode({ token: sessionToken, secret });
+    return { userId: text(claims?.id), sid: text(claims?.sid) };
+  } catch {
+    return none;
+  }
+}
+
+/** The `sid` alone: without one the caller falls back to the cookie value itself. */
 async function sidOfSessionToken(
   sessionToken: string | undefined
 ): Promise<string | null> {
-  const secret = process.env['NEXTAUTH_SECRET'];
-  if (!sessionToken || !secret) return null;
+  return (await claimsOfSessionToken(sessionToken)).sid;
+}
+
+/**
+ * Put the country of this request on the device row a session token names.
+ *
+ * For sessions operation-service mints (password sign-in and token refresh) and lists: it writes
+ * those rows but never sees the platform's country header, which only the monolith receives. The
+ * BI dashboards place a user without a billing record by this column
+ * (`lib/admin/analytics/regional.ts`).
+ *
+ * Country code only. Does nothing without a trusted country or a `sid`, and never fails the
+ * sign-in or refresh it follows.
+ *
+ * @param sessionToken - The access token of the session
+ * @param headers - Headers of the browser's own request
+ */
+export async function recordSessionCountry(
+  sessionToken: string | undefined,
+  headers: HeaderReader
+): Promise<void> {
+  const country = trustedCountry(headers);
+  if (!country) return;
+
   try {
-    const claims = await decode({ token: sessionToken, secret });
-    return typeof claims?.sid === 'string' && claims.sid !== ''
-      ? claims.sid
-      : null;
-  } catch {
-    return null;
+    const { userId, sid } = await claimsOfSessionToken(sessionToken);
+    if (!userId || !sid) return;
+    await prisma.userSession.updateMany({
+      where: { id: sid, userId, isActive: true },
+      data: { country },
+    });
+  } catch (error) {
+    console.error(
+      '[Auth] could not record the session country:',
+      error instanceof Error ? error.message : 'Unknown error'
+    );
   }
 }
 
@@ -194,6 +241,8 @@ async function sidOfSessionToken(
  */
 export async function trackSession(data: SessionTrackingData): Promise<string> {
   const { userId, sessionToken, userAgent, ipAddress } = data;
+  // Spread into each write, so that no country means "keep what the row has".
+  const location = data.country ? { country: data.country } : {};
 
   // Parse user agent
   const parsed = parseUserAgent(userAgent);
@@ -215,6 +264,7 @@ export async function trackSession(data: SessionTrackingData): Promise<string> {
         deviceType: parsed.deviceType,
         lastActiveAt: new Date(),
         expiresAt,
+        ...location,
       },
     });
     return sid;
@@ -235,10 +285,12 @@ export async function trackSession(data: SessionTrackingData): Promise<string> {
       deviceType: parsed.deviceType,
       lastActiveAt: new Date(),
       expiresAt,
+      ...location,
     },
     update: {
       lastActiveAt: new Date(),
       ipAddress, // Update IP in case it changed
+      ...location,
     },
   });
 

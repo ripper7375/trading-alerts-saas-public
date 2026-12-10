@@ -5,6 +5,7 @@ import {
   createOperationApi,
   unwrapOperationApi,
 } from '@/lib/api/generated/operation-api/client';
+import { recordSessionCountry } from '@/lib/auth/session-tracker';
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
 import {
   forwardedRequestContext,
@@ -64,6 +65,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       result.refreshToken,
       tokenCookieOptions(REFRESH_COOKIE_MAX_AGE)
     );
+
+    await recordSessionCountry(result.accessToken, request.headers);
 
     return NextResponse.json({ ok: true });
   } catch (error) {

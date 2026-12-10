@@ -4,13 +4,12 @@
  * threshold surveillance, and all-user/PRO-user market-share donuts.
  *
  * Country resolution (no `User.country` field exists): two-tier priority
- * per user -- most recent `Invoice.taxCountry` (reliable today, covers
- * Stripe-billed PRO users) falling back to most recent `user_sessions
- * .country` (IP-geolocated, but currently never written by any live code
- * path -- `trackSession()` in lib/auth/session-tracker.ts never persists
- * it despite the column existing). Until that's fixed elsewhere, expect
- * FREE-tier-only users (no billing trail) to render mostly under "Other
- * Countries" here -- documented behavior, not a bug in this route.
+ * per user -- most recent `Invoice.taxCountry` (covers Stripe-billed PRO
+ * users) falling back to most recent `user_sessions.country`, the country
+ * the platform reports when a device session is started or refreshed
+ * (lib/auth/user-active.ts, lib/auth/session-tracker.ts). Sessions from
+ * before that was recorded have none, and neither does an account that
+ * never signed in: both render under "Other Countries".
  *
  * Metrics #16 (country revenue) and #17 (VAT/tax surveillance) share one
  * source, `getThresholdSalesByIso()`: Stripe invoices plus bank-transfer

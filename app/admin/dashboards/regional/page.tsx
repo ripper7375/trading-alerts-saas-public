@@ -18,10 +18,9 @@ export const metadata = {
 /**
  * BI Dashboard 3 -- Regional Markets & Multi-Jurisdiction Tax
  * Surveillance. Metrics #13-#19. Country resolution falls back through
- * Invoice.taxCountry -> UserSession.country (the latter is currently
- * unpopulated by any live code path, so FREE-tier-only rankings will
- * mostly show "Other Countries" until that's fixed elsewhere -- see the
- * doc comment on lib/admin/analytics/regional.ts).
+ * Invoice.taxCountry -> UserSession.country (the country of a sign-in or
+ * session refresh; an account with neither shows under "Other Countries" --
+ * see the doc comment on lib/admin/analytics/regional.ts).
  */
 export default async function RegionalPage(): Promise<React.ReactElement> {
   await requireAdminPage();
