@@ -71,6 +71,7 @@ Full historical details of earlier builds live in
 > **Not built:** `StartTrialNoCard` (the marketing database's `record_event_v1` definition is not in this repository; `TrialGrant.path = 'no_card'` holds the fact meanwhile); an account with no `TrialGrant` cannot be marked excluded.
 > **Also this day:** [PR #575](https://github.com/ripper7375/trading-alerts-saas-public/pull/575) pins Node 24.24.0 (security release) against `main`.
 > **For Davin:** set `ADMIN_NOTIFY_EMAIL` on operation-service; `CRON_SECRET` must exist on Vercel; no new migration. The plan of record for the order of work is the private roadmap in `davintrade-ads-strategy/plans/`.
+> **Stripe test-clock proof (test mode):** four-month trial, charge and renewal work. Found on `main`: the webhook endpoint sends API `2025-11-17.clover` while the handlers read `2024-11-20.acacia`, so `customer.subscription.updated` writes an invalid date in both stacks; and production `money-service` rejects test-mode deliveries with 400 (signature). Fix awaits Davin.
 > **Verified:** see the PR for suite totals.
 
 <!-- session 2026-12-10 wp-b4-reminders-copy -->
