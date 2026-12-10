@@ -53,9 +53,20 @@ const UNSUPPORTED: RegExp[] = [
   /Response within 4 hours/i,
 ];
 
+/**
+ * WP-B4: the Thai bank transfer is real, behind `TH_TRANSFER_ENABLED`. A page
+ * may name PromptPay inside that flag's own block and nowhere else, so the
+ * block is cut out before the claims are looked for.
+ */
+const outsideThBlock = (source: string): string =>
+  source.replace(
+    /\{isThTransferEnabled\(\) && \(\s*<>[\s\S]*?<\/>\s*\)\}/g,
+    ''
+  );
+
 describe.each(FILES)('%s (TA-P10)', (file) => {
   it('carries no removed claim', () => {
-    const source = read(file);
+    const source = outsideThBlock(read(file));
     expect(
       UNSUPPORTED.filter((claim) => claim.test(source)).map(String)
     ).toEqual([]);

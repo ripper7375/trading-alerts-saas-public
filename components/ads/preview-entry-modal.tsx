@@ -6,6 +6,8 @@ import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/lib/context/locale-context';
 
+import { useThTrial } from './th-trial-context';
+
 interface PreviewEntryModalProps {
   /** The primary button, `Esc` and `×` all call this: the visitor never loses time to the modal. */
   onStart: () => void;
@@ -21,6 +23,7 @@ export function PreviewEntryModal({
   onStart,
 }: PreviewEntryModalProps): React.JSX.Element {
   const { t } = useLocale();
+  const thTrial = useThTrial();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -67,7 +70,11 @@ export function PreviewEntryModal({
           {t('terminalAds.entry.start')}
         </Button>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {t('terminalAds.entry.small_print')}
+          {t(
+            thTrial
+              ? 'terminalAds.entry.small_print_th'
+              : 'terminalAds.entry.small_print'
+          )}
         </p>
         <button
           type="button"

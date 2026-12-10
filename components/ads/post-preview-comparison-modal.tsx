@@ -23,6 +23,8 @@ import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { cn } from '@/lib/utils';
 
+import { useThTrial } from './th-trial-context';
+
 /** `window.localStorage` itself throws where storage is blocked. */
 function browserStorage(): Storage | null {
   try {
@@ -189,6 +191,7 @@ export function PostPreviewComparisonDialog({
   aiAnalystEnabled?: boolean;
 }): React.JSX.Element {
   const { t, formatCurrency } = useLocale();
+  const thTrial = useThTrial();
   // the admin's SystemConfig PRO price, as charged at checkout
   const {
     regularPrice,
@@ -259,7 +262,11 @@ export function PostPreviewComparisonDialog({
         </div>
 
         <p className="text-xs text-muted-foreground">
-          {t('terminalAds.end.small_print')}
+          {t(
+            thTrial
+              ? 'terminalAds.end.small_print_th'
+              : 'terminalAds.end.small_print'
+          )}
         </p>
 
         <DialogFooter className="gap-2 sm:space-x-0">

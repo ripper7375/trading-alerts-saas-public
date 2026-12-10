@@ -5560,5 +5560,12 @@
   "transfer.error_bad_file": "이 파일은 사용할 수 없습니다. 4MB 이하의 JPEG, PNG 또는 WebP 이미지를 업로드하세요.",
   "transfer.error_no_rate": "지금은 가격을 산출할 수 없습니다. 나중에 다시 시도해 주세요.",
   "transfer.choose_plan": "요금제를 선택하세요",
-  "transfer.start_order": "결제 정보로 계속"
+  "transfer.start_order": "결제 정보로 계속",
+  "terminalAds.entry.small_print_th": "신규 PRO 가입자를 위한 무료 체험입니다. 태국에서는 LINE 계정을 인증하면 카드 없이 시작할 수 있습니다. 카드를 사용하는 경우 체험 종료 전에 취소하면 요금이 청구되지 않습니다.",
+  "terminalAds.end.small_print_th": "신규 PRO 가입자를 위한 7일 무료 체험입니다. 태국에서는 LINE 계정을 인증하면 카드 없이 시작할 수 있습니다. 카드를 사용하는 경우 체험 종료 전에 취소하면 요금이 청구되지 않습니다.",
+  "terminalAds.guide.answer.trial_th": "신규 PRO 가입자는 무료 계정을 만든 후 7일 무료 체험을 시작할 수 있습니다. 태국에서는 LINE 계정 인증으로 카드 없이 시작할 수 있으며, 계속 이용하려면 계좌 이체 또는 PromptPay로 결제하면 됩니다. 카드를 사용하는 경우 7일이 끝나기 전에 취소하면 요금이 청구되지 않습니다.",
+  "Customers in Thailand may instead pay by bank transfer or PromptPay. This is an exception to the paragraph above: it is a one-time prepayment for four months or one year, it does not renew automatically, and it is not processed by Stripe. PRO access is granted after we have checked your payment slip.": "태국 고객은 계좌 이체 또는 PromptPay로도 결제할 수 있습니다. 이는 위 단락의 예외입니다. 4개월 또는 1년분을 한 번에 선결제하는 방식이며, 자동 갱신되지 않고 Stripe를 통해 처리되지 않습니다. PRO 이용 권한은 결제 확인증을 검토한 후 부여됩니다.",
+  "Eligible customers in Thailand may start a 7-day free PRO trial without a payment card after verifying a LINE account. If you do not pay before the trial ends, your account returns to the FREE plan and nothing is charged.": "대상이 되는 태국 고객은 LINE 계정을 인증하면 결제 카드 없이 7일 PRO 무료 체험을 시작할 수 있습니다. 체험이 끝나기 전에 결제하지 않으면 계정은 FREE 요금제로 돌아가며 요금은 청구되지 않습니다.",
+  "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "태국에서 무료 체험을 시작하기 위해 LINE 계정을 인증하면, 당사는 LINE으로부터 계정 식별자를 받아 키를 적용한 해시값만 보관합니다. 이는 LINE 계정당 무료 체험을 한 번만 제공하기 위해서입니다.",
+  "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "계좌 이체 또는 PromptPay로 결제하면 업로드한 결제 확인증을 수집하며, 여기에는 이름과 은행 계좌 정보가 표시될 수 있습니다. 당사는 이를 비공개로 보관하고 결제 확인과 회계 기록에 사용합니다."
 }

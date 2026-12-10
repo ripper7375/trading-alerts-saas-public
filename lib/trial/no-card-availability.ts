@@ -26,16 +26,28 @@ export interface NoCardAvailabilityInput {
   env?: Record<string, string | undefined>;
 }
 
+/**
+ * The part that needs no account: the flag, the visitor's country, the LINE
+ * channel and the HMAC key. The ad texts ask only this, to choose their
+ * wording (WP-B4).
+ */
+export function isNoCardTrialOfferedHere(
+  headers: HeaderReader | null | undefined,
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  if (!isThTransferEnabled(env)) return false;
+  if (!isThailand(headers)) return false;
+  if (lineConfigFrom(env) === null) return false;
+  const key = env['TRIAL_IDENTITY_HMAC_KEY'];
+  return !!key && key.length >= MIN_KEY_LENGTH;
+}
+
 export async function isNoCardTrialAvailable(
   input: NoCardAvailabilityInput
 ): Promise<boolean> {
   const env = input.env ?? process.env;
 
-  if (!isThTransferEnabled(env)) return false;
-  if (!isThailand(input.headers)) return false;
-  if (lineConfigFrom(env) === null) return false;
-  const key = env['TRIAL_IDENTITY_HMAC_KEY'];
-  if (!key || key.length < MIN_KEY_LENGTH) return false;
+  if (!isNoCardTrialOfferedHere(input.headers, env)) return false;
 
   const user = await prisma.user.findUnique({
     where: { id: input.userId },

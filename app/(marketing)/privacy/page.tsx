@@ -3,6 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CookieSettingsTrigger } from '@/components/consent/cookie-settings-trigger';
 import { getServerTranslator } from '@/lib/i18n/server-translator';
+import { isThTransferEnabled } from '@/lib/trial/th-transfer-flag';
 
 const LIST =
   'list-disc space-y-1 ps-5 text-xs text-slate-600 dark:text-slate-400 md:text-sm';
@@ -60,6 +61,20 @@ export default async function PrivacyPage() {
                   'We collect information you provide directly (such as name, email address, password hashes, and billing details processed securely via Stripe (or our authorized payment processors)), as well as technical usage data (IP address, browser type, device identifiers, session timestamps, and workspace interaction events).'
                 )}
               </p>
+              {isThTransferEnabled() && (
+                <>
+                  <p>
+                    {t(
+                      'If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.'
+                    )}
+                  </p>
+                  <p>
+                    {t(
+                      'If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.'
+                    )}
+                  </p>
+                </>
+              )}
             </section>
 
             <section className="space-y-2">

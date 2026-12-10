@@ -1,9 +1,12 @@
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+import { ThTrialProvider } from '@/components/ads/th-trial-context';
 import { LoginTracker } from '@/components/auth/login-tracker';
 import { TokenRefreshProvider } from '@/components/auth/token-refresh-provider';
 import { getSession } from '@/lib/auth/session';
 import { getServerAppearance } from '@/lib/appearance/server-appearance';
+import { isNoCardTrialOfferedHere } from '@/lib/trial/no-card-availability';
 
 interface FreeLayoutProps {
   children: React.ReactNode;
@@ -26,6 +29,8 @@ export default async function FreeLayout({
   }
 
   const appearance = await getServerAppearance();
+  // WP-B4: the post-preview comparison words the trial by country
+  const thTrial = isNoCardTrialOfferedHere(await headers());
 
   return (
     <div
@@ -40,7 +45,7 @@ export default async function FreeLayout({
     >
       <LoginTracker />
       <TokenRefreshProvider />
-      {children}
+      <ThTrialProvider available={thTrial}>{children}</ThTrialProvider>
     </div>
   );
 }

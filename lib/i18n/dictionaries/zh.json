@@ -5560,5 +5560,12 @@
   "transfer.error_bad_file": "无法使用该文件。请上传不超过 4 MB 的 JPEG、PNG 或 WebP 图片。",
   "transfer.error_no_rate": "目前无法报价，请稍后重试。",
   "transfer.choose_plan": "选择您的套餐",
-  "transfer.start_order": "继续查看付款信息"
+  "transfer.start_order": "继续查看付款信息",
+  "terminalAds.entry.small_print_th": "新 PRO 订阅者可免费试用。在泰国，验证 LINE 账户即可无需银行卡开始试用。如使用银行卡，请在试用结束前取消，即不会扣费。",
+  "terminalAds.end.small_print_th": "新 PRO 订阅者可免费试用 7 天。在泰国，验证 LINE 账户即可无需银行卡开始试用。如使用银行卡，请在试用结束前取消，即不会扣费。",
+  "terminalAds.guide.answer.trial_th": "新 PRO 订阅者创建免费账户后可开始 7 天免费试用。在泰国，验证 LINE 账户即可无需银行卡开始试用，如需继续使用，可通过银行转账或 PromptPay 付款。如使用银行卡，请在 7 天结束前取消，即不会扣费。",
+  "Customers in Thailand may instead pay by bank transfer or PromptPay. This is an exception to the paragraph above: it is a one-time prepayment for four months or one year, it does not renew automatically, and it is not processed by Stripe. PRO access is granted after we have checked your payment slip.": "泰国客户也可以通过银行转账或 PromptPay 付款。这是上一段的例外情况：为四个月或一年的一次性预付款，不会自动续订，且不经由 Stripe 处理。我们核对您的付款凭证后开通 PRO 权限。",
+  "Eligible customers in Thailand may start a 7-day free PRO trial without a payment card after verifying a LINE account. If you do not pay before the trial ends, your account returns to the FREE plan and nothing is charged.": "符合条件的泰国客户在验证 LINE 账户后，无需支付卡即可开始 7 天 PRO 免费试用。如果您在试用结束前未付款，账户将恢复为 FREE 方案，不会扣费。",
+  "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "如果您为在泰国开始免费试用而验证 LINE 账户，我们会从 LINE 收到账户标识符，并且只保存其带密钥的哈希值，以便每个 LINE 账户仅获得一次免费试用。",
+  "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "如果您通过银行转账或 PromptPay 付款，我们会收集您上传的付款凭证，其中可能显示您的姓名和银行账户信息。我们将其非公开保存，用于核对付款并保留会计记录。"
 }
