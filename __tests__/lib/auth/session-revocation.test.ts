@@ -633,12 +633,14 @@ describe('startSession', () => {
       userAgent: CHROME_ON_WINDOWS,
       ipAddress: '203.0.113.7',
     });
-    // Exactly these columns: the raw user agent and address, no session token.
+    // Exactly these columns: the raw user agent, address and platform country (none on this
+    // request), no session token.
     expect(mockSessionCreate).toHaveBeenCalledWith({
       data: {
         userId: 'user-1',
         userAgent: CHROME_ON_WINDOWS,
         ipAddress: '203.0.113.7',
+        country: null,
         expiresAt: expect.any(Date),
       },
       select: { id: true },

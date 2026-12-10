@@ -30,6 +30,7 @@ export const ptBR: EmailMessages = {
   'billing.perMonth': '{price}/mês',
   'billing.perYear': '{price}/ano',
   'billing.perThreeDays': '{price}/3 dias',
+  'billing.perFourMonths': '{price}/4 meses',
 
   'security.changePassword': 'Altere sua senha imediatamente',
   'security.secureButton': 'Proteger minha conta',
@@ -283,4 +284,24 @@ export const ptBR: EmailMessages = {
     '**Taxa de comissão:** {percent}% da receita das assinaturas',
   'commission.button': 'Ver painel',
   'commission.subject': 'Comissão recebida! {amount} - {app}',
+  'trialEnding.subject': 'Seu teste grátis termina em {date}',
+  'trialEnding.heading': 'Seu teste grátis está terminando',
+  'trialEnding.body': 'Seu teste PRO grátis de 7 dias termina em {date}.',
+  'trialEnding.pay':
+    'Para manter o PRO, pague por transferência bancária ou PromptPay antes disso. A página de pagamento mostra o valor atual.',
+  'trialEnding.bonus':
+    'Se você transferir antes de o teste terminar, ganha um mês extra grátis.',
+  'trialEnding.notice':
+    'Seu teste PRO grátis termina em {date}. Pague por transferência bancária ou PromptPay antes disso para manter o PRO.',
+  'renewal.subject': 'Seu acesso PRO termina em {date}',
+  'renewal.heading': 'Hora de renovar seu acesso PRO',
+  'renewal.body':
+    'Seu acesso PRO pré-pago termina em {date}. Ele não é renovado automaticamente.',
+  'renewal.pay':
+    'Para continuar, pague por transferência bancária ou PromptPay. O novo período começa quando o atual termina, então pagar antes não faz você perder dias.',
+  'renewal.notice':
+    'Seu acesso PRO termina em {date}. Renove por transferência bancária ou PromptPay; pagar antes não faz você perder dias.',
+  'reminder.otherwise':
+    'Se você não fizer nada, sua conta volta ao plano FREE. Nada é cobrado.',
+  'reminder.payLink': 'Abrir a página de pagamento',
 };

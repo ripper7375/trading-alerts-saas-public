@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 
 import { ACCOUNT_DEACTIVATED_CODE } from '@/lib/account/deletion';
 import { prisma } from '@/lib/db/prisma';
+import { trustedCountry } from '@/lib/trial/trusted-country';
 
 /**
  * The state of the account behind a session token, read on every session after sign-in.
@@ -284,10 +285,11 @@ export function forgetDeviceSession(sid: string): void {
 /** How long a device row is kept after it was written or last tracked (30 days). */
 export const DEVICE_SESSION_ROW_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** User agent and address of the request being served, or `null` outside a request. */
+/** User agent, address and country of the request being served, or `null` outside a request. */
 async function readRequestMeta(): Promise<{
   userAgent: string;
   ipAddress: string;
+  country: string | null;
 } | null> {
   try {
     const requestHeaders = await headers();
@@ -297,6 +299,7 @@ async function readRequestMeta(): Promise<{
         requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ||
         requestHeaders.get('x-real-ip') ||
         'Unknown',
+      country: trustedCountry(requestHeaders),
     };
   } catch {
     return null;
@@ -308,9 +311,10 @@ async function readRequestMeta(): Promise<{
  * callback puts on the token as `sid`. Revoking the row ends the token (see above).
  *
  * The row holds no session token: the cookie rotates and is a credential, the `sid` is not. The
- * device details come from the request being served (the raw user agent and address; the sessions
- * list names the device from them); outside a request, or when it cannot be read, the row is
- * written without them and `trackSession` fills them in when the device lists its sessions.
+ * device details come from the request being served (the raw user agent and address, which the
+ * sessions list names the device from, and the country the platform reports); outside a request,
+ * or when it cannot be read, the row is written without them and `trackSession` fills them in
+ * when the device lists its sessions.
  *
  * Lives here, not in `session-tracker.ts`, because `auth-options.ts` already imports this module:
  * the tracker carries English display strings that the translation-coverage scan of the compulsory
@@ -327,6 +331,7 @@ export async function startSession(userId: string): Promise<string> {
       userId,
       userAgent: meta?.userAgent ?? null,
       ipAddress: meta?.ipAddress ?? null,
+      country: meta?.country ?? null,
       expiresAt: new Date(Date.now() + DEVICE_SESSION_ROW_TTL_MS),
     },
     select: { id: true },

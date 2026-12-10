@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-09
+updated_at: 2026-12-10
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -65,18 +65,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
-<!-- session 2026-12-09 phase1-app-changes-plan -->
+<!-- session 2026-12-10 session-country -->
 
-> **Phase 1 app changes (2026-12-09), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the Phase 0 plan
-> (pricing, payment and notification changes) is APPROVED by Davin; nothing is built. The affiliate program is to be
-> hidden for Phase 1. Private plan, gitignored: `davintrade-ads-strategy/plans/` (dated 2026-12-09).**
-> **Needs from Davin:** land the uncommitted `TA-*` work first (same files); a LINE Developers channel; accountant and
-> lawyer advice before any real transfer payment.
-> **Changed:** a `.gitignore` entry for the private folder (uncommitted). No product code, schema or setting.
-> **Unconfirmed:** the live Stripe subscription count (read blocked by the permission check) and per-key price rows.
+> **BI dashboards can place FREE users by country (2026-12-10).** Branch `feat/session-country-fill`, stacked on `feat/tax-exclusive-and-threshold-alerts`.
+> **For Davin / counsel:** the privacy page names no country derived from IP, nor its use for regional or tax reporting (`login_history` already stores country, city, region). **Decided by Davin (2026-12-10):** account deletion keeps `user_sessions` (IP, user agent, now country), `login_history` and `security_alerts` rows as evidence for fraud and payment disputes. This overrides the hard-delete line in compliance spec 2.1; do not re-open it without new evidence. No migration; no operation-service deploy.
+> **Changed:** `user_sessions.country` (code, `x-vercel-ip-country` only) is written by `startSession()`, `trackSession()`, and by `recordSessionCountry()` from `/api/auth/token-login`, `/api/auth/token-refresh` and the forwarded sessions list, since operation-service never sees the header.
+> **No country:** older rows until refreshed (no backfill), older OAuth sessions until the next sign-in, accounts that never signed in.
+> **Found:** `login_history.country` holds country names for past web logins and could place existing users (not built). Regional user counts now leave out deleted accounts (`User.deletedAt`; sales figures keep their payments); the other admin dashboards still count them.
+> **Verified:** full Jest 757 suites / 24157 tests passed, 67 skipped; `tsc --noEmit` and ESLint on changed files clean. Not checked on a deployment.
 
-<!-- session 2026-12-08 ta-p12-pre-ads-ui-polish -->
+<!-- session 2026-12-10 tax-exclusive-threshold-alerts -->
 
-> **Ad-hoc order TA-P12 + End-modal 45s tweak (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Arabic navbar spacing (`marketing-navbar.tsx:55,85,183` `gap-3`/`gap-6`), fake `3` alerts badge removal (`chat-sidebar.tsx:95,165,295`), and `PREVIEW_REDIRECT_SECONDS = 45` (`lib/ads/preview-clock.ts:23`) are BUILT & REVIEWED_PASS locally, uncommitted. Report: `TA-P12-report.md`.**
-> **Verified:** `TA-P12` `6` suites / `129` tests, then after 45s tweak `17` suites / `537` tests (`__tests__/lib/ads/` + `__tests__/components/ads/`), `eslint` 0, `tsc` 0, `npm run build` 0 (`next-env.d.ts` clean), `check-operating-docs.mjs` PASS (53 files); `localhost:3000` stopped cleanly.
-> **Position at EOD:** All planned local ad-preview & Q3 code work (`TA-P1..P5`, `P7..P12`, `T1..T5`, `L1`, `X1`) is `REVIEWED_PASS` uncommitted; next gates are Gate A #3 (native/counsel review), US LLC + Stripe US (`X2`) + Meta `DavinTrade LLC` portfolio, and staged commit/PR/deploy (`operation-service`, `money-service`, `.app` before `.com`).
+> **Prices exclude tax; VAT threshold alerts (2026-12-10).** Branch `feat/tax-exclusive-and-threshold-alerts`, on top of `feat/phase1-gaps`. Davin's decision: USD 80/120 are tax-exclusive; tax is collected only where registered (never before registration).
+> (1) The Regional threshold gauges now count bank-transfer and dLocal `Payment` rows, not Stripe invoices only (`lib/admin/analytics/threshold-sales.ts`).
+> (2) `/api/cron/tax-threshold` (daily) mails `ADMIN_NOTIFY_EMAIL` at 60/80/95/100% or a first sale where there is no threshold; state in SystemConfig `tax_threshold_alert_state`. Malaysia was missing from the jurisdiction table and is added (RM 500,000), now 18 rows; every dashboard reads that table. Local-currency receipts count as received; USD sales convert at the live rate plus 5%. FREE users still show under Other Countries (no session write records a country).
+> (3) `TaxExcludedNote` on nine price surfaces, 20 languages.
+> **For Davin:** `CRON_SECRET`, `ADMIN_NOTIFY_EMAIL`, `RESEND_API_KEY` on Vercel, then Run the cron once; set the live Stripe price to tax-exclusive before the first sale; counsel to read the note. **The transfer flow cannot add VAT yet:** build it before registering in Thailand. Walkthrough: the private `davintrade-ads-strategy/plans/2026-12-10-merge-and-migration-walkthrough.md`.

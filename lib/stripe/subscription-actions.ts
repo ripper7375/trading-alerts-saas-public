@@ -15,12 +15,35 @@
  * switch to monthly at renewal, and the undo), the DOWNGRADE_PENDING display
  * state, and the checks both stacks share for a change-plan request. S4 added
  * the dLocal side: `renew_now`, the EXPIRING display state (a dLocal plan
- * within three days of `expiresAt`) and `renewsAutomatically`.
+ * within three days of `expiresAt`) and `renewsAutomatically`. WP-P1 made the
+ * prepaid side provider-neutral: a bank-transfer or Skrill plan behaves like a
+ * dLocal one, except that dLocal is closed to new purchases under
+ * PRICING_V2_ENABLED and the others are not.
  *
  * @module lib/stripe/subscription-actions
  */
 
-export type SubscriptionProvider = 'STRIPE' | 'DLOCAL' | null;
+export type SubscriptionProvider =
+  | 'STRIPE'
+  | 'DLOCAL'
+  | 'BANK_TRANSFER'
+  | 'SKRILL'
+  | null;
+
+/**
+ * True for a provider whose plans are prepaid: they end at `expiresAt` and
+ * nothing renews them. Same set as `PREPAID_PROVIDERS` in lib/billing/prepaid.ts
+ * (repeated: this file has no imports).
+ */
+export function isPrepaidSubscriptionProvider(
+  provider: SubscriptionProvider
+): boolean {
+  return (
+    provider === 'DLOCAL' ||
+    provider === 'BANK_TRANSFER' ||
+    provider === 'SKRILL'
+  );
+}
 
 /** The longest cancellation reason the cancel route stores (characters). */
 export const CANCELLATION_REASON_MAX = 500;
@@ -122,8 +145,24 @@ export interface SubscriptionFacts {
    * it; unknown (null or missing) is never EXPIRING.
    */
   expiresAt?: Date | string | null;
+  /**
+   * PRICING_V2_ENABLED (WP-A2): monthly is no longer offered and dLocal is
+   * closed to new purchases, so a yearly plan has no switch to monthly and a
+   * dLocal plan no `renew_now`. Unset, it follows the `PRICING_V2_ENABLED`
+   * environment variable of the service reading it; tests pass it.
+   */
+  pricingV2?: boolean;
   /** The clock; tests pass one. */
   now?: Date;
+}
+
+/** The facts' `pricingV2`, else the environment variable (off when unset). */
+function pricingV2Of(facts: SubscriptionFacts): boolean {
+  if (typeof facts.pricingV2 === 'boolean') return facts.pricingV2;
+  return (
+    typeof process !== 'undefined' &&
+    process.env?.['PRICING_V2_ENABLED'] === 'true'
+  );
 }
 
 /**
@@ -159,13 +198,24 @@ export function renewsAutomatically(
   return facts.provider === 'STRIPE' && facts.cancelAtPeriodEnd !== true;
 }
 
-/** Same precedence the billing page has always used: dLocal, then Stripe. */
+/**
+ * Same precedence the billing page has always used: dLocal, then Stripe. A
+ * bank-transfer or Skrill `billingProvider` (WP-P1) counts only on a row that
+ * holds no Stripe subscription: a live card plan wins.
+ */
 export function providerOf(row: {
   dLocalPaymentId?: string | null;
   stripeSubscriptionId?: string | null;
+  billingProvider?: string | null;
 }): SubscriptionProvider {
   if (row.dLocalPaymentId) return 'DLOCAL';
   if (row.stripeSubscriptionId) return 'STRIPE';
+  if (
+    row.billingProvider === 'BANK_TRANSFER' ||
+    row.billingProvider === 'SKRILL'
+  ) {
+    return row.billingProvider;
+  }
   return null;
 }
 
@@ -220,10 +270,10 @@ export function displayStateOf(
   if (!showsSubscription(facts.tier, facts.status)) return 'FREE';
   if (facts.status === 'PAST_DUE') return 'PAST_DUE';
   if (facts.status === 'UNPAID') return 'UNPAID';
-  // A dLocal plan close to its end (W6). It cannot be cancelled or switched, so
+  // A prepaid plan close to its end (W6). It cannot be cancelled or switched, so
   // nothing below applies to it.
   if (
-    facts.provider === 'DLOCAL' &&
+    isPrepaidSubscriptionProvider(facts.provider ?? null) &&
     facts.status === 'ACTIVE' &&
     isWithinExpiringWindow(facts.expiresAt, facts.now)
   ) {
@@ -271,7 +321,10 @@ export function allowedActionsOf(
   // plan is prepaid and ends at `expiresAt` (D8), and a row with no provider
   // has nothing to cancel. A live dLocal plan can be renewed at any time, not
   // only inside the EXPIRING window; the days left are added (W6, D6).
-  if (facts.provider === 'DLOCAL') {
+  if (isPrepaidSubscriptionProvider(facts.provider)) {
+    // dLocal is closed to new purchases while PRICING_V2_ENABLED is on, and a
+    // renewal is a purchase. Bank transfer and Skrill are not closed by it.
+    if (facts.provider === 'DLOCAL' && pricingV2Of(facts)) return [];
     return facts.status === 'ACTIVE' ? ['renew_now'] : [];
   }
   if (facts.provider !== 'STRIPE') return [];
@@ -283,11 +336,17 @@ export function allowedActionsOf(
   }
 
   const actions: SubscriptionAction[] = ['update_card'];
-  if (facts.planType === 'MONTHLY') {
+  if (facts.planType === 'MONTHLY' || facts.planType === 'FOUR_MONTH') {
     // Also during the free trial (decision E3): the price changes now, the
-    // first charge at the trial end is the yearly price.
+    // first charge at the trial end is the yearly price. A four-month plan moves
+    // up to yearly the same way a monthly one does (WP-A1).
     actions.push('upgrade_to_yearly');
-  } else if (facts.planType === 'YEARLY' && state === 'ACTIVE') {
+  } else if (
+    facts.planType === 'YEARLY' &&
+    state === 'ACTIVE' &&
+    !pricingV2Of(facts)
+  ) {
+    // Monthly is not offered while PRICING_V2_ENABLED is on.
     actions.push('switch_to_monthly');
   }
   actions.push('cancel');
@@ -298,12 +357,21 @@ export function allowedActionsOf(
 // BILLING PERIOD (Manage Subscription S3, workflows W5a and W5b)
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-/** `Subscription.planType` for a Stripe recurring interval, null if neither. */
+/**
+ * `Subscription.planType` for a Stripe recurring price, null if it is not a PRO
+ * cadence: month x 1 is MONTHLY, month x 4 is FOUR_MONTH, year x 1 is YEARLY.
+ * `intervalCount` defaults to 1 so a caller that only has the interval keeps the
+ * old answer. The same table as plan-cadence.ts (a test keeps them in step);
+ * written out here because this file is a byte copy with no imports.
+ */
 export function planTypeForInterval(
-  interval: string | null | undefined
-): 'MONTHLY' | 'YEARLY' | null {
-  if (interval === 'month') return 'MONTHLY';
-  if (interval === 'year') return 'YEARLY';
+  interval: string | null | undefined,
+  intervalCount: number | null | undefined = 1
+): 'MONTHLY' | 'FOUR_MONTH' | 'YEARLY' | null {
+  const count = intervalCount ?? 1;
+  if (interval === 'month' && count === 1) return 'MONTHLY';
+  if (interval === 'month' && count === 4) return 'FOUR_MONTH';
+  if (interval === 'year' && count === 1) return 'YEARLY';
   return null;
 }
 
@@ -327,6 +395,31 @@ export function liveIntervalOf(
   const items = subscription?.items?.data ?? [];
   return items.length === 1
     ? (items[0]?.price?.recurring?.interval ?? null)
+    : null;
+}
+
+/**
+ * The `interval_count` of a Stripe subscription's one PRO item (1 for a monthly
+ * or yearly price, 4 for the four-month price), null when the subscription is
+ * unknown or does not have exactly one item. Read it with `liveIntervalOf`.
+ */
+export function liveIntervalCountOf(
+  subscription:
+    | {
+        items?: {
+          data?: ReadonlyArray<{
+            price?: {
+              recurring?: { interval_count?: number | null } | null;
+            } | null;
+          }>;
+        };
+      }
+    | null
+    | undefined
+): number | null {
+  const items = subscription?.items?.data ?? [];
+  return items.length === 1
+    ? (items[0]?.price?.recurring?.interval_count ?? 1)
     : null;
 }
 

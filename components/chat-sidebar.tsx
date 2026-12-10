@@ -45,6 +45,7 @@ import {
   type ZoomProfileId,
 } from '@/lib/charts/zoom-profiles';
 import { useLocale } from '@/lib/context/locale-context';
+import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { previewLoginHref } from '@/lib/ads/preview-links';
 import { trackPreviewEvent } from '@/lib/tracking/preview-tracking';
 
@@ -101,6 +102,11 @@ export function ChatSidebar({
   const pathname = usePathname();
   const { t, language } = useLocale();
   const { data: session } = useSession();
+  // The portal link is for enrolled affiliates, and for everyone only while the
+  // program is advertised (the program stays usable by link)
+  const { programVisible } = useAffiliateConfig();
+  const showAffiliatePortal =
+    programVisible || session?.user?.isAffiliate === true;
   const currentTier: Tier =
     pathname === '/free'
       ? 'FREE'
@@ -200,11 +206,15 @@ export function ChatSidebar({
       href: '/settings/help',
       icon: HelpCircle,
     },
-    {
-      label: t('nav.affiliate', 'Affiliate Portal'),
-      href: '/affiliate/dashboard',
-      icon: Share2,
-    },
+    ...(showAffiliatePortal
+      ? [
+          {
+            label: t('nav.affiliate', 'Affiliate Portal'),
+            href: '/affiliate/dashboard',
+            icon: Share2,
+          },
+        ]
+      : []),
   ];
 
   return (

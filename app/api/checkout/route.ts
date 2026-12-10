@@ -10,8 +10,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 
-import { getAnnualPriceUsd, getBasePriceUsd } from '@/lib/affiliate/db';
+import { effectiveRate } from '@/lib/affiliate/effective-rate';
+import {
+  getAnnualPriceUsd,
+  getBasePriceUsd,
+  getDiscountPercent,
+  getFourMonthPriceUsd,
+} from '@/lib/affiliate/db';
 import { authOptions } from '@/lib/auth/auth-options';
+import { resolveCheckoutPeriod } from '@/lib/billing/plan-cadence';
+import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import {
   type BillingPeriod,
   buildCheckoutIdempotencyKey,
@@ -103,13 +111,31 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // Parse optional affiliate code and billing period from request body
     let affiliateCode: string | undefined;
-    let billingPeriod: BillingPeriod = 'monthly';
+    let requestedPeriod: unknown;
     try {
       const body = await request.json();
       affiliateCode = body.affiliateCode;
-      if (body.billingPeriod === 'yearly') billingPeriod = 'yearly';
+      requestedPeriod = body.billingPeriod;
     } catch {
       // No body or invalid JSON - that's fine, both are optional
+    }
+
+    // PRICING_V2_ENABLED off: today's rule (yearly, else monthly). On: the
+    // public plans are four-month and yearly only; anything else, including no
+    // period at all, is refused.
+    const billingPeriod: BillingPeriod | null = resolveCheckoutPeriod(
+      requestedPeriod,
+      isPricingV2Enabled()
+    );
+    if (billingPeriod === null) {
+      return NextResponse.json(
+        {
+          error: 'Plan not available',
+          message: 'This plan is not available. Please choose another plan.',
+          code: 'PLAN_NOT_AVAILABLE',
+        },
+        { status: 400 }
+      );
     }
 
     // Look up first: `Subscription.userId` is unique, so a returning row
@@ -185,7 +211,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
       }
 
-      discountPercent = codeRecord.discountPercent;
+      // The code keeps the discount it was issued with, up to the current
+      // SystemConfig discount: at 0 the code is still accepted and attributed,
+      // and the price does not change.
+      discountPercent = effectiveRate(
+        codeRecord.discountPercent,
+        await getDiscountPercent()
+      );
     }
 
     // Build success and cancel URLs
@@ -212,7 +244,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // Stripe amount.
       billingPeriod === 'yearly'
         ? await getAnnualPriceUsd()
-        : await getBasePriceUsd(),
+        : billingPeriod === 'four_month'
+          ? await getFourMonthPriceUsd()
+          : await getBasePriceUsd(),
       billingPeriod,
       eligibleForTrial
     );

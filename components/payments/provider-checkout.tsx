@@ -30,7 +30,10 @@ import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { rememberRenewalPayment } from '@/lib/billing/renew';
 import { useCheckoutRenewal } from './checkout-access';
 import { useCheckoutHref } from './checkout-navigation';
+import { NoCardTrialOffer } from '@/components/trial/no-card-trial';
+import { TransferOffer } from '@/components/transfer/transfer-offer';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // CHECKOUT CONTENT
@@ -49,8 +52,14 @@ export function ProviderCheckout({
     formatDate,
   } = useLocale();
   // PRO and 3-day prices from SystemConfig (admin-editable), as charged.
-  const { regularPrice, threeDayPrice, annualPrice, annualSavingsPercent } =
-    useAffiliateConfig();
+  const {
+    regularPrice,
+    threeDayPrice,
+    annualPrice,
+    annualSavingsPercent,
+    fourMonthPrice = 0,
+    pricingV2 = false,
+  } = useAffiliateConfig();
   const { data: session } = useSession();
   const checkoutHref = useCheckoutHref();
   const searchParams = useSearchParams();
@@ -60,14 +69,27 @@ export function ProviderCheckout({
   if (provider === 'stripe' && renewing) {
     redirect(checkoutHref('/checkout/dlocal'));
   }
+  // dLocal is closed to new purchases while the server flag is on (WP-A3).
+  if (provider === 'dlocal' && pricingV2) {
+    redirect(checkoutHref('/checkout/stripe'));
+  }
 
   // Form state
   const [country, setCountry] = useState<DLocalCountry | null>(null);
   const [planType, setPlanType] = useState<PlanType>('MONTHLY');
-  // Card (Stripe) billing period: monthly or the annual plan
-  const [stripeBilling, setStripeBilling] = useState<'monthly' | 'yearly'>(
-    'monthly'
-  );
+  // Card (Stripe) billing period asked for by the visitor or the link. What is
+  // actually offered follows the server flag, see `billing` below.
+  const [stripeBilling, setStripeBilling] = useState<
+    'monthly' | 'four_month' | 'yearly'
+  >('monthly');
+  // The period in force: 4-month or annual while the server flag is on (a
+  // stale ?billing=monthly link falls to 4-month), monthly or annual otherwise.
+  const billing: 'monthly' | 'four_month' | 'yearly' =
+    stripeBilling === 'yearly'
+      ? 'yearly'
+      : pricingV2
+        ? 'four_month'
+        : 'monthly';
   const [paymentMethod, setPaymentMethod] = useState<string | null>(null);
   const [discountCode, setDiscountCode] = useState('');
   const [discountPercent, setDiscountPercent] = useState<number | null>(null);
@@ -132,6 +154,9 @@ export function ProviderCheckout({
     if (searchParams.get('billing') === 'yearly') {
       setStripeBilling('yearly');
       if (!paramPlan) setPlanType('YEARLY');
+    }
+    if (searchParams.get('billing') === 'four_month') {
+      setStripeBilling('four_month');
     }
 
     // No affiliate discount on a renewal (the code was used at the first
@@ -226,7 +251,7 @@ export function ProviderCheckout({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           affiliateCode: discountCode || undefined,
-          billingPeriod: stripeBilling,
+          billingPeriod: billing,
         }),
       });
 
@@ -314,8 +339,13 @@ export function ProviderCheckout({
                 '/checkout',
                 provider === 'stripe'
                   ? {
-                      billing: stripeBilling,
-                      plan: stripeBilling === 'yearly' ? 'YEARLY' : 'MONTHLY',
+                      billing,
+                      plan:
+                        billing === 'yearly'
+                          ? 'YEARLY'
+                          : billing === 'monthly'
+                            ? 'MONTHLY'
+                            : null,
                       ref: discountCode || null,
                     }
                   : {
@@ -388,22 +418,27 @@ export function ProviderCheckout({
                   role="radiogroup"
                   aria-label={t('checkout.billing_period', 'Billing period')}
                 >
-                  {(['monthly', 'yearly'] as const).map((period) => (
+                  {(pricingV2
+                    ? (['four_month', 'yearly'] as const)
+                    : (['monthly', 'yearly'] as const)
+                  ).map((period) => (
                     <button
                       key={period}
                       type="button"
                       role="radio"
-                      aria-checked={stripeBilling === period}
+                      aria-checked={billing === period}
                       onClick={() => setStripeBilling(period)}
                       className={`rounded-lg border-2 px-3 py-2 text-sm font-semibold transition-all ${
-                        stripeBilling === period
+                        billing === period
                           ? 'border-primary bg-primary/10 text-foreground'
                           : 'border-border text-muted-foreground hover:border-primary/40'
                       }`}
                     >
                       {period === 'monthly'
                         ? t('checkout.monthly', 'Monthly')
-                        : t('checkout.annual', 'Annual')}
+                        : period === 'four_month'
+                          ? t('checkout.four_month', '4-Month')
+                          : t('checkout.annual', 'Annual')}
                       {period === 'yearly' && annualSavingsPercent > 0 && (
                         <span className="ml-1 text-xs font-normal text-emerald-600 dark:text-emerald-400">
                           {t('pricing.save_percent', 'Save {percent}%').replace(
@@ -420,15 +455,22 @@ export function ProviderCheckout({
                 <div className="rounded-lg border border-border bg-muted/30 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-lg font-semibold text-foreground">
-                      {stripeBilling === 'yearly'
+                      {billing === 'yearly'
                         ? t('checkout.pro_annual', 'PRO Annual')
-                        : t('checkout.pro_monthly', 'PRO Monthly')}
+                        : billing === 'four_month'
+                          ? t('checkout.pro_four_month', 'PRO 4-Month')
+                          : t('checkout.pro_monthly', 'PRO Monthly')}
                     </span>
                     <span className="break-words text-xl font-bold text-foreground sm:text-2xl">
-                      {stripeBilling === 'yearly' ? (
+                      {billing === 'yearly' ? (
                         <>
                           {formatCurrency(annualPrice)}/
                           {t('checkout.year_abbr', 'yr')}
+                        </>
+                      ) : billing === 'four_month' ? (
+                        <>
+                          {formatCurrency(fourMonthPrice)}/
+                          {t('checkout.four_month_abbr', '4 mo')}
                         </>
                       ) : (
                         <>
@@ -444,6 +486,7 @@ export function ProviderCheckout({
                       'Full access to all PRO features'
                     )}
                   </p>
+                  <TaxExcludedNote className="mt-1" />
                 </div>
 
                 <FxRateAttribution />
@@ -458,15 +501,19 @@ export function ProviderCheckout({
                       .replace(
                         '{usdPrice}',
                         `${formatChargedAmount(
-                          stripeBilling === 'yearly'
+                          billing === 'yearly'
                             ? annualPrice
-                            : regularPrice,
+                            : billing === 'four_month'
+                              ? fourMonthPrice
+                              : regularPrice,
                           'USD',
                           language
                         )}/${
-                          stripeBilling === 'yearly'
+                          billing === 'yearly'
                             ? t('checkout.year', 'year')
-                            : t('checkout.month', 'month')
+                            : billing === 'four_month'
+                              ? t('checkout.four_months', '4 months')
+                              : t('checkout.month', 'month')
                         }`
                       )
                       .replace('{currency}', displayCurrency)}
@@ -497,6 +544,11 @@ export function ProviderCheckout({
                   <CreditCard className="mr-2 h-5 w-5" />
                   {t('checkout.continue_to_payment', 'Continue to Payment')}
                 </Button>
+
+                {/* WP-B1b: shown only when the server says the Thai no-card trial is open to this visitor */}
+                {!renewing && <NoCardTrialOffer />}
+                {/* WP-B2: bank transfer, only when the server says the visitor may use it */}
+                {!renewing && <TransferOffer />}
               </div>
             </CardContent>
           </Card>

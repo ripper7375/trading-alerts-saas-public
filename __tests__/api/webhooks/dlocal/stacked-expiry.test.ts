@@ -229,7 +229,11 @@ describe('dLocal webhook: a replay adds nothing (the claim)', () => {
 
     expect(tx.payment.updateMany).toHaveBeenCalledWith({
       where: { id: 'payment-r', status: { not: 'COMPLETED' } },
-      data: expect.objectContaining({ status: 'COMPLETED' }),
+      data: expect.objectContaining({
+        status: 'COMPLETED',
+        // WP-P1: the moment the money arrived
+        paidAt: expect.any(Date),
+      }),
     });
     const claim = tx.payment.updateMany.mock.invocationCallOrder[0] as number;
     const write = tx.subscription.update.mock.invocationCallOrder[0] as number;

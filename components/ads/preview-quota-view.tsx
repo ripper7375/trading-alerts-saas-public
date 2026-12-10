@@ -9,6 +9,8 @@ import { previewLoginHref, previewRegisterHref } from '@/lib/ads/preview-links';
 import { useLocale } from '@/lib/context/locale-context';
 import { trackPreviewEvent } from '@/lib/tracking/preview-tracking';
 
+import { useThTrial } from './th-trial-context';
+
 /**
  * The quota screen (plan TA-P3, §5.3.2): a browser that has used its 5-minute preview sees this
  * instead of the workspace. It is the body of `/terminal-ads/preview-used` (which `middleware.ts`
@@ -17,6 +19,7 @@ import { trackPreviewEvent } from '@/lib/tracking/preview-tracking';
  */
 export function PreviewQuotaView(): React.JSX.Element {
   const { t } = useLocale();
+  const thTrial = useThTrial();
   const pathname = usePathname();
   useAllowConsentBannerOnPreview(true);
   const countIntent = (): void =>
@@ -56,7 +59,11 @@ export function PreviewQuotaView(): React.JSX.Element {
           </Link>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {t('terminalAds.end.small_print')}
+          {t(
+            thTrial
+              ? 'terminalAds.end.small_print_th'
+              : 'terminalAds.end.small_print'
+          )}
         </p>
       </section>
     </main>

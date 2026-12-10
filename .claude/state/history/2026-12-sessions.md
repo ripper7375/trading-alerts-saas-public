@@ -10,6 +10,35 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-10 wp-b6-phase1-gaps -->
+
+> **WP-B6 (2026-12-10): the planned items B3/P1 had left out.** Branch `feat/phase1-gaps`, stacked on `feat/th-reminders`. (1) A card checkout (both stacks) expires the account's unpaid transfer order. (2) A slip in review for 12 h queues `TRANSFER_REVIEW_OVERDUE`; operation-service mails `ADMIN_NOTIFY_EMAIL` (new on that service). (3) Daily Vercel cron `/api/cron/slip-retention` deletes slip images 90 days after the decision (D12; hash and record stay). (4) Revenue and regional queries count `BANK_TRANSFER`. (5) Billing, cancel, change-plan and the admin user page treat a transfer plan as prepaid ("Renew now" opens `/checkout/transfer`). (6) Admin user page marks a trial excluded from ad-test counts (D17).
+> **Not built:** `StartTrialNoCard` (the marketing database's `record_event_v1` definition is not in this repository; `TrialGrant.path = 'no_card'` holds the fact meanwhile); an account with no `TrialGrant` cannot be marked excluded.
+> **Also this day:** [PR #575](https://github.com/ripper7375/trading-alerts-saas-public/pull/575) pins Node 24.24.0 (security release) against `main`.
+> **For Davin:** set `ADMIN_NOTIFY_EMAIL` on operation-service; `CRON_SECRET` must exist on Vercel; no new migration. The plan of record for the order of work is the private roadmap in `davintrade-ads-strategy/plans/`.
+> **Stripe test-clock proof (test mode):** four-month trial, charge and renewal work. Found on `main`: the webhook endpoint sends API `2025-11-17.clover` while the handlers read `2024-11-20.acacia`, so `customer.subscription.updated` writes an invalid date in both stacks; and production `money-service` rejects test-mode deliveries with 400 (signature). Fix awaits Davin.
+> **Verified:** see the PR for suite totals.
+
+<!-- session 2026-12-12 wp-b3-transfer-review -->
+
+> **WP-B3 (2026-12-12): transfer review, approval, refund, receipts, expiry.** Branch `feat/th-transfer-review`, stacked on `feat/th-transfer-orders`. `lib/transfer/review.ts` (one transaction each, conditional update): approve needs amount >= order (overpay reported), a unique bank reference, no LIVE card subscription; period = max(now, trial end, prepaid expiry) in calendar months; transfer before trial end = +1 month once per user; writes Payment, Subscription (BANK_TRANSFER), tier, outbox, notification. Reject needs a reason. Refund takes back the months bought and ends access only when none remain; a customer now on a card plan is untouched.
+> Admin: `/admin/payments/transfers` (+ nav), `GET /api/admin/transfers`, `/slip`, `/approve`, `/reject`, `/refund`, `/export` (CSV, formula cells defused). Transfers appear in invoices with a PDF receipt (seller DavinTrade LLC, payee name). Admin e-mail on upload (`ADMIN_NOTIFY_EMAIL`).
+> money-service: hourly `expire-transfer-orders`; the trial expiry job skips a user with a slip in review < 24 h (D11); `TransferOrder` mirrored.
+> **Deviation from the plan:** approval clears a DEAD `stripeSubscriptionId` (plan said Stripe fields untouched): the prepaid crons skip any row holding one, so a lapsed card customer would have stayed PRO for ever.
+> **For Davin:** deploy money-service with the schema applied (`TransferOrder` migration from B2); no new migration. Set `ADMIN_NOTIFY_EMAIL`. Do one full dry run (order, slip, approve, refund) on staging before real money.
+> **Not done on purpose:** reminders and the card-cancel bonus (WP-B4/B5); a 2FA step-up for approvals (admins already need 2FA).
+> **Verified:** see the PR for suite totals; `tsc`, ESLint clean.
+
+<!-- session 2026-12-12 wp-b2-transfer-orders -->
+
+> **WP-B2 (2026-12-12): Thai bank-transfer orders, PromptPay QR, slip upload.** Branch `feat/th-transfer-orders`, stacked on `feat/th-line-trial-routes`. New `TransferOrder` table (every B3 column included, so B3 needs no second migration).
+> `lib/transfer/`: PromptPay payload (CRC-16/CCITT-FALSE vector + independent TLV reader; tags ascending), baht quote (USD SystemConfig price x LIVE rate, rounded up, a fallback table refuses), slip check (JPEG/PNG/WebP by content, <= 4 MB, SHA-256 unique), order service (one open order per user; slip stored in the private R2 bucket BEFORE the order moves to review),
+> customer view (names DavinTrade LLC and the payee name first; QR and bank details only while AWAITING_SLIP). Routes: `GET /api/payments/transfer` ({available}), `POST .../orders`, `GET .../orders/{ref}`, `POST .../orders/{ref}/slip`; all plain 404 to anyone who may not use transfer or does not own the order. Pages `/checkout/transfer` and `/checkout/transfer/{ref}` (pixel-free), a link under the card button.
+> 22 keys x 20 dictionaries. Everything stays off until `TH_TRANSFER_ENABLED=true`.
+> **For Davin:** apply `prisma/migrations/20261212000000_add_transfer_order`; set `TH_TRANSFER_PROMPTPAY_ID`, `TH_TRANSFER_PAYEE_NAME` (+ optional bank trio) on the web app; the R2 bucket needs write access for the existing R2 credentials; **scan the QR with a real banking app before anything else** (no unit test proves a bank accepts it); ask the bank whether a bill-payment QR with Ref1 exists (a personal QR does not carry our reference); accountant and lawyer before the first real payment.
+> **Not done on purpose (WP-B3):** admin queue, approval/reject/refund, receipts, CSV, the admin e-mail on upload, the order-expiry job (an unpaid order already READS as EXPIRED), D11 "pending slip keeps PRO". money-service has no `TransferOrder` mirror yet (monolith-only in B2, as in B1).
+> **Verified:** monolith tests, `tsc`, ESLint clean; see the PR for totals.
+
 <!-- session 2026-12-08 ta-p9-p10-p11-reviewed -->
 
 > **Ad-hoc orders TA-P9, TA-P10 & TA-P11 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Q3 public/workspace product-truth cleanup + operation-service price-alert notification fix BUILT & REVIEWED_PASS locally (uncommitted, not deployed). Reports: `TA-P9`, `TA-P10`, `TA-P11`.**
@@ -212,3 +241,88 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > only; no error log line on the new deployment.
 > **Unconfirmed / found:** no signed-in Production page or candle answer; GitHub rejected the short SHA in the
 > merge command, so the full SHA of the same commit was used; no Railway service redeployed.
+
+<!-- session 2026-12-08 ta-p12-pre-ads-ui-polish -->
+
+> **Ad-hoc order TA-P12 + End-modal 45s tweak (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Arabic navbar spacing (`marketing-navbar.tsx:55,85,183` `gap-3`/`gap-6`), fake `3` alerts badge removal (`chat-sidebar.tsx:95,165,295`), and `PREVIEW_REDIRECT_SECONDS = 45` (`lib/ads/preview-clock.ts:23`) are BUILT & REVIEWED_PASS locally, uncommitted. Report: `TA-P12-report.md`.**
+> **Verified:** `TA-P12` `6` suites / `129` tests, then after 45s tweak `17` suites / `537` tests (`__tests__/lib/ads/` + `__tests__/components/ads/`), `eslint` 0, `tsc` 0, `npm run build` 0 (`next-env.d.ts` clean), `check-operating-docs.mjs` PASS (53 files); `localhost:3000` stopped cleanly.
+> **Position at EOD:** All planned local ad-preview & Q3 code work (`TA-P1..P5`, `P7..P12`, `T1..T5`, `L1`, `X1`) is `REVIEWED_PASS` uncommitted; next gates are Gate A #3 (native/counsel review), US LLC + Stripe US (`X2`) + Meta `DavinTrade LLC` portfolio, and staged commit/PR/deploy (`operation-service`, `money-service`, `.app` before `.com`).
+
+<!-- session 2026-12-09 phase1-app-changes-plan -->
+
+> **Phase 1 app changes (2026-12-09), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the Phase 0 plan
+> (pricing, payment and notification changes) is APPROVED by Davin; nothing is built. The affiliate program is to be
+> hidden for Phase 1. Private plan, gitignored: `davintrade-ads-strategy/plans/` (dated 2026-12-09).**
+> **Needs from Davin:** land the uncommitted `TA-*` work first (same files); a LINE Developers channel; accountant and
+> lawyer advice before any real transfer payment.
+> **WP-0 (landing the `TA-*` work):** pull request 563 is open, branch `feat/terminal-ads-preview-tracking-trial-guard`, six commits, full local checks green,
+> CI running; not merged. The company name and address in the footer and `/privacy` were left out on purpose (uncommitted local change) until the company exists.
+> **WP-AF (affiliate neutral at 0%):** branch `feat/affiliate-neutral-at-zero`, stacked on that pull request. The SystemConfig discount and commission are a ceiling on
+> every code (both stacks); public pages stop advertising the program while both are 0 (it still works by link). Davin sets the two rates himself; until then nothing changes.
+> **Changed:** private-folder entries in `.gitignore`; no schema or setting.
+> **Unconfirmed:** the live Stripe subscription count (read blocked by the permission check) and per-key price rows.
+
+<!-- session 2026-12-09 wp-a1-four-month-money-core -->
+
+> **WP-A1 (2026-12-09): four-month card plan in the money core, no public change.** Branch `feat/four-month-money-core`, stacked on
+> `feat/affiliate-neutral-at-zero`. One cadence table (`lib/billing/plan-cadence.ts`, byte copy `money-service/src/stripe/plan-cadence.ts`);
+> `invoicePlan()` now returns `{planType, months, listPriceUsd}`; webhooks, MRR, commission months (`four_month` = 4), `planTypeForInterval(interval, count)`,
+> e-mail period and the outbox consumer know `FOUR_MONTH`; SystemConfig key `affiliate_four_month_price` is READ (default 80, no row needed, no admin field yet).
+> **Deviation:** no `Invoice` columns added (nothing reads them yet; a column the webhook writes before Davin applies the schema would break the webhook). They come with WP-P1/B.
+> **Verified:** monolith `test:ci` 23,461 passed, `tsc` 0, `eslint` 0, `build` ok; money-service 1,335 and operation-service 1,023 tests, builds ok.
+> **Next:** WP-A2 (checkout, change-plan, dLocal closure, behind `PRICING_V2_ENABLED`, admin field for the key).
+
+<!-- session 2026-12-09 wp-a2-pricing-v2-flag -->
+
+> **WP-A2 (2026-12-09): `PRICING_V2_ENABLED`, default off.** Branch `feat/four-month-checkout`, stacked on `feat/four-month-money-core`. Flag on (set the SAME value on the web app
+> AND money-service): checkout sells `four_month` and `yearly` only (`400 PLAN_NOT_AVAILABLE` otherwise), both `dlocal/create` routes answer `410`, no `renew_now`, no switch to monthly.
+> Flag off = today's behaviour. Admin field and public config carry the four-month price (`/api/config/affiliate` adds `fourMonthPrice`, `publicPlans`).
+> **Not done on purpose:** yearly -> four-month at renewal (schedule) is split out (not needed to sell); the Stripe test-clock run (trial -> charge -> renewal -> receipt -> MRR) needs Davin's test-mode keys.
+> **Verified:** monolith `test:ci` 23,510 passed, `tsc`/`eslint`/`build` clean; money-service 1,350 passed, builds.
+
+<!-- session 2026-12-09 wp-a3-public-surfaces -->
+
+> **WP-A3 (2026-12-09): public pricing surfaces follow the server flag.** Branch `feat/four-month-public-surfaces`, stacked on `feat/four-month-checkout`. One hook answer (`useAffiliateConfig`: `publicPlans`, `fourMonthPrice`, `pricingV2`,
+> flag-aware `annualSavingsPercent` = yearly vs three 4-month periods) feeds `/pricing`, landing, card checkout (4-month/annual, `?billing=four_month`), upgrade nudges, post-preview modal, billing and settings pages;
+> dLocal choice and `/checkout/dlocal` redirect to card checkout while the flag is on. 11 new keys x 20 dictionaries (+ the terms billing sentence, server-side flag). Flag off = unchanged.
+> **For Davin:** the Terms sentence changed (every four months or every year); have counsel read it and decide whether "Last Revised" moves. The change-plan page (yearly -> 4-month at renewal) is untouched on purpose.
+> **Verified:** monolith `test:ci` green after one pinned-key fix, `tsc`/`eslint`/`build` clean.
+
+<!-- session 2026-12-09 wp-p1-prepaid-neutral -->
+
+> **WP-P1 (2026-12-09): provider-neutral prepaid plans.** Branch `feat/prepaid-provider-neutral`, stacked on `feat/four-month-public-surfaces`. New import-free `lib/billing/prepaid.ts` (byte copy in money-service) decides what a prepaid row is:
+> a `dLocalPaymentId` (DLOCAL, as before) or a `billingProvider` of BANK_TRANSFER/SKRILL on a row with NO Stripe subscription. Both crons (reminder, downgrade) and `currentExpiryOf` use it; a live card subscriber is never downgraded.
+> `providerOf`/`allowedActionsOf` know the new providers (bank transfer gets `renew_now`, not closed by the flag); a card checkout now clears every prepaid column on the reused row; dLocal completion stamps `Payment.paidAt`.
+> **For Davin: apply `prisma/migrations/20261210000000_add_prepaid_provider_fields` BEFORE deploying money-service and the monolith** (7 nullable columns; header has the pre-check and rollback). The Executor did not apply it.
+> **Not done on purpose (comes with WP-B):** billing/cancel/change-plan pages and invoice list still branch on `provider === 'DLOCAL'` only; invoices/receipts and revenue SQL for non-dLocal payments; writing `billingProvider` (nothing writes it yet).
+> **Verified:** monolith `test:ci`, money-service 1,351 and operation-service 1,023 passed, `tsc`/`eslint` clean.
+
+<!-- session 2026-12-09 wp-b1a-trial-records -->
+
+> **WP-B1a (2026-12-09): the records and rules behind the single-use trial.** Branch `feat/th-trial-identity`, stacked on `feat/prepaid-provider-neutral`. New `TrialGrant` (one per user, `card`|`no_card`) and `VerifiedIdentity`
+> (keyed HMAC of a LINE subject, unique, no FK so deleting an account cannot erase it). `lib/trial/`: `trustedCountry` (ONLY `x-vercel-ip-country`; `cf-ipcountry` and `x-country-code` are ignored),
+> `hashIdentity`, `startNoCardTrial` (one transaction; refusals roll back; no Subscription row), `isThTransferEnabled`. A card checkout marks the session `trial=1` and both webhooks upsert the grant.
+> money-service gets an hourly `expire-no-card-trials` job (PRO + ACTIVE + past `trialEndDate`, no Subscription row, conditional write). Nothing user-facing yet.
+> **For Davin: apply `prisma/migrations/20261211000000_add_trial_grant_and_identity` BEFORE deploying** (the card webhook now writes `TrialGrant`), and set `TRIAL_IDENTITY_HMAC_KEY` (>= 32 random chars, never rotate) on the web app.
+> **Deviation from D16:** the trial start lives in the monolith, not money-service: eligibility needs a header only the monolith sees and no monolith -> money-service service credential exists. It writes no Subscription or payment. Inventing that credential is an auth change, so it stays for Davin.
+> **Not done on purpose (WP-B1b):** LINE Login routes (needs a LINE Developers channel from Davin), the no-card button and billing state, `StartTrialNoCard` event, pixel-privacy paths for the callback. Not done: nulling `VerifiedIdentity.userId` when the deletion worker runs (privacy decision for Davin).
+> **Verified:** monolith `test:ci`, money-service 1,369 and operation-service 1,023 passed, `tsc` clean in both.
+
+<!-- session 2026-12-10 wp-b1b-line-trial -->
+
+> **WP-B1b (2026-12-10): LINE Login and the no-card trial surfaces.** Branch `feat/th-line-trial-routes`, stacked on `feat/th-trial-identity`. `lib/trial/line-login.ts` (HMAC-signed flow cookie binding state+nonce+user, `openid` scope only,
+> ID token verified by LINE then audience/issuer/expiry/subject/nonce re-checked, errors never carry the secret). Routes: `GET /api/trial/no-card` (`{available}`, never a reason), `POST .../line/start` (plain 404 unless available),
+> `GET .../line/callback` (always redirects to `/settings/billing?trial=started|refused|cancelled|error`, no `code`/`state` in the URL). UI: "No card?" block under the Stripe button (renders only on a server yes),
+> outcome notice and a "trial ends on {date}" banner on the billing page; `GET /api/subscription` adds `trial.endsAt`. 7 keys x 20 dictionaries. `/api/trial` is pixel-free. Everything stays off until `TH_TRANSFER_ENABLED=true`.
+> **For Davin before it can work:** a LINE Developers LINE Login channel; set `LINE_LOGIN_CHANNEL_ID`, `LINE_LOGIN_CHANNEL_SECRET`, `NEXT_PUBLIC_APP_URL`, and register `<APP_URL>/api/trial/no-card/line/callback` as the channel's callback URL. Tested only against a fake LINE: do one real run on staging first.
+> **Not done on purpose:** `StartTrialNoCard` (the marketing-DB function `record_event_v1` was never read and probably rejects unknown names, so adding it blind could break tracking); a Thai-language review of the 7 new strings by a native reader.
+> **Verified:** monolith tests, `tsc`, ESLint clean; see the PR for suite totals.
+
+<!-- session 2026-12-10 wp-b4-reminders-copy -->
+
+> **WP-B4 (2026-12-10): payment reminders, Thai ad wording, legal paragraphs.** Branch `feat/th-reminders`, stacked on `feat/th-transfer-review`. money-service hourly `send-payment-reminders` (`40 * * * *`): Day 5 (72 h left) and Day 7 (24 h left, none under 6 h) of a no-card trial; 7 and 3 days before a BANK_TRANSFER period expires; nothing while a slip is in review. `ReminderSend` (unique user, kind, period end) and the outbox event are written in one transaction.
+> operation-service sends the e-mail in the reader's language, then writes the in-app notice; a reminder past its date is skipped. Links go to `/checkout/transfer` (live amount and payee notice), never a QR image.
+> Copy, all behind `TH_TRANSFER_ENABLED`: ad pages and `/free` comparison word the trial without a card for a visitor in Thailand (decided server-side in the two layouts, no request); `/terms` and `/privacy` add the bank-transfer, no-card trial, LINE and slip paragraphs. The TA-P10 claims guard now ignores only that flag's block.
+> **For Davin:** apply `prisma/migrations/20261213000000_add_reminder_send` (after the three earlier ones); set `TH_TRANSFER_ENABLED` on money-service too; deploy money-service and operation-service. **Counsel must read the new `/terms` and `/privacy` paragraphs** (no refund or slip-retention wording was invented). Real-money transfer test.
+> **Not done:** renewal reminders for old dLocal rows; native read of the new translations.
+> **Verified:** see the PR for suite totals.

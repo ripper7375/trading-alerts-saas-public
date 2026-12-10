@@ -1,14 +1,17 @@
 /**
  * Monthly recurring revenue, weighted by each PRO subscriber's billing
  * interval: a monthly subscriber contributes the monthly price, an annual
- * subscriber the annual price / 12. Both prices come from SystemConfig.
+ * subscriber the annual price / 12, a four-month subscriber the four-month
+ * price / 4. The prices come from SystemConfig.
  *
- *   MRR = monthly PRO users x monthly price + annual PRO users x annual price / 12
+ *   MRR = monthly PRO users x monthly price
+ *       + four-month PRO users x four-month price / 4
+ *       + annual PRO users x annual price / 12
  *   ARR = MRR x 12
  *
  * A PRO user counts as annual when their Subscription row has
- * planType 'YEARLY' (set by both the Stripe webhook and dLocal); every other
- * PRO user counts as monthly. Mirrored in
+ * planType 'YEARLY' (set by both the Stripe webhook and dLocal), as four-month
+ * when it has planType 'FOUR_MONTH'; every other PRO user counts as monthly. Mirrored in
  * money-service/src/admin/admin-mrr.ts.
  *
  * @module lib/admin/analytics/mrr
@@ -16,7 +19,11 @@
 
 import 'server-only';
 
-import { getAnnualPriceUsd, getBasePriceUsd } from '@/lib/affiliate/db';
+import {
+  getAnnualPriceUsd,
+  getBasePriceUsd,
+  getFourMonthPriceUsd,
+} from '@/lib/affiliate/db';
 import { prisma } from '@/lib/db/prisma';
 
 import { round2 } from './date-windows';
@@ -24,8 +31,12 @@ import { round2 } from './date-windows';
 export interface MrrInput {
   monthlyProUsers: number;
   annualProUsers: number;
+  /** PRO users on the four-month plan; none when absent. */
+  fourMonthProUsers?: number;
   monthlyPriceUsd: number;
   annualPriceUsd: number;
+  /** Price of one four-month period; read only when there are such users. */
+  fourMonthPriceUsd?: number;
 }
 
 export interface MrrResult {
@@ -33,50 +44,78 @@ export interface MrrResult {
   arr: number;
   monthlyProUsers: number;
   annualProUsers: number;
+  fourMonthProUsers: number;
   /** The SystemConfig monthly price the MRR was computed at. */
   monthlyPriceUsd: number;
 }
 
 export function computeMrr(input: MrrInput): MrrResult {
+  const fourMonthProUsers = input.fourMonthProUsers ?? 0;
   const mrr =
     input.monthlyProUsers * input.monthlyPriceUsd +
+    (fourMonthProUsers * (input.fourMonthPriceUsd ?? 0)) / 4 +
     (input.annualProUsers * input.annualPriceUsd) / 12;
   return {
     mrr: round2(mrr),
     arr: round2(mrr * 12),
     monthlyProUsers: input.monthlyProUsers,
     annualProUsers: input.annualProUsers,
+    fourMonthProUsers,
     monthlyPriceUsd: input.monthlyPriceUsd,
   };
 }
 
 /**
- * Number of PRO users whose subscription is billed yearly. Subscription has
- * no relation to User, so the yearly subscribers are read first and then
- * matched against PRO users.
+ * Number of PRO users whose subscription row has `planType`. Subscription has
+ * no relation to User, so those subscribers are read first and then matched
+ * against PRO users.
  */
-export async function countAnnualProUsers(): Promise<number> {
-  const yearly = await prisma.subscription.findMany({
-    where: { planType: 'YEARLY' },
+async function countProUsersOnPlan(
+  planType: 'YEARLY' | 'FOUR_MONTH'
+): Promise<number> {
+  const rows = await prisma.subscription.findMany({
+    where: { planType },
     select: { userId: true },
   });
-  if (yearly.length === 0) return 0;
+  if (rows.length === 0) return 0;
   return prisma.user.count({
-    where: { tier: 'PRO', id: { in: yearly.map((s) => s.userId) } },
+    where: { tier: 'PRO', id: { in: rows.map((s) => s.userId) } },
   });
+}
+
+/** Number of PRO users whose subscription is billed yearly. */
+export async function countAnnualProUsers(): Promise<number> {
+  return countProUsersOnPlan('YEARLY');
+}
+
+/** Number of PRO users whose subscription is billed every four months. */
+export async function countFourMonthProUsers(): Promise<number> {
+  return countProUsersOnPlan('FOUR_MONTH');
 }
 
 /** MRR and ARR for `proUsers` PRO users, at the SystemConfig prices. */
 export async function getProMrr(proUsers: number): Promise<MrrResult> {
-  const [annualProUsers, monthlyPriceUsd, annualPriceUsd] = await Promise.all([
-    countAnnualProUsers(),
-    getBasePriceUsd(),
-    getAnnualPriceUsd(),
-  ]);
-  return computeMrr({
-    monthlyProUsers: Math.max(0, proUsers - annualProUsers),
-    annualProUsers: Math.min(annualProUsers, proUsers),
+  const [
+    annualProUsers,
+    fourMonthProUsers,
     monthlyPriceUsd,
     annualPriceUsd,
+    fourMonthPriceUsd,
+  ] = await Promise.all([
+    countAnnualProUsers(),
+    countFourMonthProUsers(),
+    getBasePriceUsd(),
+    getAnnualPriceUsd(),
+    getFourMonthPriceUsd(),
+  ]);
+  const annual = Math.min(annualProUsers, proUsers);
+  const fourMonth = Math.min(fourMonthProUsers, Math.max(0, proUsers - annual));
+  return computeMrr({
+    monthlyProUsers: Math.max(0, proUsers - annual - fourMonth),
+    annualProUsers: annual,
+    fourMonthProUsers: fourMonth,
+    monthlyPriceUsd,
+    annualPriceUsd,
+    fourMonthPriceUsd,
   });
 }

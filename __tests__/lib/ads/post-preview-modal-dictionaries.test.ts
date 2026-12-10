@@ -21,7 +21,11 @@ const en = dictionaries['en-US'] as Record<string, string>;
 const NON_ENGLISH = SUPPORTED_LANGUAGE_CODES.filter(
   (code) => !code.startsWith('en-')
 );
-const PRICE_KEY = 'terminalAds.freeModal.pro_price';
+// the price line: monthly today, every four months while the server flag is on
+const PRICE_KEYS = [
+  'terminalAds.freeModal.pro_price',
+  'terminalAds.freeModal.pro_price_four',
+];
 
 const placeholders = (value: string): string[] =>
   value.match(/\{[A-Za-z_]+\}/g) ?? [];
@@ -63,7 +67,7 @@ describe('terminalAds.freeModal.* in the dictionaries', () => {
       for (const key of FREE_MODAL_DICTIONARY_KEYS) {
         const value = dictionary[key] as string;
         expect(placeholders(value)).toEqual(
-          key === PRICE_KEY ? ['{price}'] : []
+          PRICE_KEYS.includes(key) ? ['{price}'] : []
         );
         expect(value).not.toMatch(/[$€£¥]|(?<![A-Z])USD(?![A-Z])/);
       }

@@ -11,6 +11,8 @@ import { previewLoginHref, previewRegisterHref } from '@/lib/ads/preview-links';
 import { useLocale } from '@/lib/context/locale-context';
 import { trackPreviewEvent } from '@/lib/tracking/preview-tracking';
 
+import { useThTrial } from './th-trial-context';
+
 /**
  * The end modal (plan TA-P3, §5.4): the preview reached 0:00. It cannot be dismissed (no `×`, `Esc`
  * or backdrop close), says what happens next, and 45 seconds later sends the visitor to
@@ -19,6 +21,7 @@ import { trackPreviewEvent } from '@/lib/tracking/preview-tracking';
  */
 export function PreviewEndModal(): React.JSX.Element {
   const { t, language } = useLocale();
+  const thTrial = useThTrial();
   const router = useRouter();
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -93,7 +96,11 @@ export function PreviewEndModal(): React.JSX.Element {
         </div>
 
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {t('terminalAds.end.small_print')}
+          {t(
+            thTrial
+              ? 'terminalAds.end.small_print_th'
+              : 'terminalAds.end.small_print'
+          )}
         </p>
 
         <div className="space-y-3">

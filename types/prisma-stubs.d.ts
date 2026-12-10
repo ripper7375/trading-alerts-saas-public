@@ -514,6 +514,8 @@ declare module '@prisma/client' {
     status: SubscriptionStatus;
     expiresAt: Date | null;
     renewalReminderSent: boolean;
+    billingProvider: string | null;
+    prepaidReference: string | null;
     cancelAtPeriodEnd: boolean;
     cancelRequestedAt: Date | null;
     cancellationReason: string | null;
@@ -592,6 +594,8 @@ declare module '@prisma/client' {
     discountAmount: Decimal | null;
     status: string;
     failureReason: string | null;
+    paidAt: Date | null;
+    refundedAt: Date | null;
     ipAddress: string | null;
     deviceFingerprint: string | null;
     createdAt: Date;

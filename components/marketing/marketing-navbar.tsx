@@ -25,12 +25,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useLocale } from '@/lib/context/locale-context';
+import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { LanguageSelectorModal } from '@/components/marketing/language-selector-modal';
 import { ThemeToggleButton } from '@/components/marketing/theme-toggle-button';
 
 export function MarketingNavbar() {
   const pathname = usePathname();
   const { t } = useLocale();
+  // The program is advertised only while it pays or discounts (it stays usable by link)
+  const { programVisible } = useAffiliateConfig();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [languageModalOpen, setLanguageModalOpen] = useState(false);
 
@@ -38,7 +41,7 @@ export function MarketingNavbar() {
     { href: '/#features', label: t('Features') },
     { href: '/pricing', label: t('Pricing') },
     { href: '/worldgoldmarket', label: t('worldGold.nav') },
-    { href: '/affiliate', label: t('Affiliates') },
+    ...(programVisible ? [{ href: '/affiliate', label: t('Affiliates') }] : []),
     { href: '/econ-news', label: t('EconNews') },
   ];
 

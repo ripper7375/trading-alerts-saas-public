@@ -17,6 +17,7 @@ import {
   ConflictException,
   Controller,
   ForbiddenException,
+  GoneException,
   HttpException,
   InternalServerErrorException,
   NotFoundException,
@@ -35,6 +36,7 @@ import { logger } from '../common/logger.util';
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { isPricingV2Enabled } from '../stripe/pricing-flag';
 import { allowedActionsOf, providerOf } from '../stripe/subscription-actions';
 
 import { convertUSDToLocal } from './currency-converter.service';
@@ -84,6 +86,18 @@ export class DlocalPaymentController {
     @Req() request: AuthenticatedRequest,
     @Body() body: unknown
   ): Promise<Record<string, unknown>> {
+    // dLocal refused DavinTrade and is being retired: with PRICING_V2_ENABLED
+    // on, no plan and no renewal can be bought through it. Mirrors
+    // app/api/payments/dlocal/create/route.ts; answered before any lock, row or
+    // call to dLocal exists.
+    if (isPricingV2Enabled()) {
+      throw new GoneException({
+        error: 'Plan not available',
+        message: 'This payment method is no longer available.',
+        code: 'PLAN_NOT_AVAILABLE',
+      });
+    }
+
     // Set once the PENDING Payment row exists, so the catch below can close it.
     let pendingPaymentId: string | null = null;
 

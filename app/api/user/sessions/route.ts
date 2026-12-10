@@ -14,6 +14,7 @@ import { authOptions } from '@/lib/auth/auth-options';
 import { endAllSessions } from '@/lib/auth/session-version';
 import {
   getUserSessions,
+  recordSessionCountry,
   revokeAllSessions,
   trackSession,
 } from '@/lib/auth/session-tracker';
@@ -22,6 +23,7 @@ import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
+import { trustedCountry } from '@/lib/trial/trusted-country';
 
 /**
  * GET /api/user/sessions
@@ -36,18 +38,20 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    // Get session token from cookies
+    const sessionToken =
+      req.cookies.get('next-auth.session-token')?.value ||
+      req.cookies.get('__Secure-next-auth.session-token')?.value;
+
     if (shouldUseOperationServiceForUserSessions()) {
+      // operation-service refreshes the row but cannot see the country.
+      await recordSessionCountry(sessionToken, req.headers);
       const { status: opStatus, body } = await forwardRequestToOperationService(
         req,
         '/user/sessions'
       );
       return NextResponse.json(body, { status: opStatus });
     }
-
-    // Get session token from cookies
-    const sessionToken =
-      req.cookies.get('next-auth.session-token')?.value ||
-      req.cookies.get('__Secure-next-auth.session-token')?.value;
 
     // Track current session if not already tracked
     if (sessionToken) {
@@ -62,6 +66,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         sessionToken,
         userAgent,
         ipAddress: ip,
+        country: trustedCountry(req.headers),
       });
     }
 

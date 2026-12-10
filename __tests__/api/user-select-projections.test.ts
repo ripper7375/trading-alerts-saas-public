@@ -245,6 +245,7 @@ describe('GET /api/subscription', () => {
       trialStatus: true,
       trialConvertedAt: true,
       trialCancelledAt: true,
+      trialEndDate: true,
       hasUsedFreeTrial: true,
     });
     expect(res.status).toBe(200);
@@ -259,6 +260,7 @@ describe('GET /api/subscription', () => {
         convertedAt: null,
         cancelledAt: null,
         hasUsedFreeTrial: false,
+        endsAt: null,
       },
     });
   });

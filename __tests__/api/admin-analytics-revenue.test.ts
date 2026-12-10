@@ -58,11 +58,12 @@ jest.mock('@/lib/db/prisma', () => ({
   },
 }));
 
-// SystemConfig prices (monthly $29, annual $290)
+// SystemConfig prices (monthly $29, four-month $80, annual $290)
 jest.mock('@/lib/affiliate/db', () => ({
   __esModule: true,
   getBasePriceUsd: jest.fn().mockResolvedValue(29),
   getAnnualPriceUsd: jest.fn().mockResolvedValue(290),
+  getFourMonthPriceUsd: jest.fn().mockResolvedValue(80),
 }));
 
 class MockRequest {
@@ -156,11 +157,12 @@ describe('GET /api/admin/analytics/revenue', () => {
 
   it('weights annual subscribers at the annual price / 12', async () => {
     mockRequireAdmin.mockResolvedValue(undefined);
-    mockSubscriptionFindMany.mockResolvedValue([
-      { userId: 'u1' },
-      { userId: 'u2' },
-      { userId: 'u3' },
-    ]);
+    mockSubscriptionFindMany.mockImplementation(
+      async (args: { where: { planType: string } }) =>
+        args.where.planType === 'YEARLY'
+          ? [{ userId: 'u1' }, { userId: 'u2' }, { userId: 'u3' }]
+          : []
+    );
     // 10 PRO users in total; 3 of them are on the annual plan
     mockUserCount.mockImplementation(
       async (args?: { where?: { id?: unknown } }) => (args?.where?.id ? 3 : 10)
@@ -183,6 +185,35 @@ describe('GET /api/admin/analytics/revenue', () => {
     });
     expect(mockUserCount).toHaveBeenCalledWith({
       where: { tier: 'PRO', id: { in: ['u1', 'u2', 'u3'] } },
+    });
+  });
+
+  it('weights four-month subscribers at the four-month price / 4 (WP-A1)', async () => {
+    mockRequireAdmin.mockResolvedValue(undefined);
+    mockSubscriptionFindMany.mockImplementation(
+      async (args: { where: { planType: string } }) =>
+        args.where.planType === 'FOUR_MONTH'
+          ? [{ userId: 'f1' }, { userId: 'f2' }]
+          : []
+    );
+    // 10 PRO users in total; 2 of them are on the four-month plan
+    mockUserCount.mockImplementation(
+      async (args?: { where?: { id?: unknown } }) => (args?.where?.id ? 2 : 10)
+    );
+    mockQueryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const { GET } = await import('@/app/api/admin/analytics/revenue/route');
+    const request = new MockRequest(
+      'http://localhost/api/admin/analytics/revenue'
+    );
+    const response = await GET(request as unknown as Request);
+    const data = await response.json();
+
+    // 8 x $29 + 2 x $80 / 4 = 232 + 40
+    expect(data.summary.mrr).toBe(272);
+    expect(mockSubscriptionFindMany).toHaveBeenCalledWith({
+      where: { planType: 'FOUR_MONTH' },
+      select: { userId: true },
     });
   });
 

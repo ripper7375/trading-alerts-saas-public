@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import {
+  sendEmail,
   sendPayoutDetailsChangedEmail,
   sendSubscriptionConfirmationEmail,
 } from '../email/email.util';
@@ -14,15 +15,18 @@ import {
   sendCancellationEmail,
   sendPaymentFailedEmail,
   sendPaymentReceiptEmail,
+  sendPrepaidExpiringReminderEmail,
   sendPlanSwitchScheduledEmail,
   sendSubscriptionCanceledEmail,
   sendSubscriptionResumedEmail,
   sendSubscriptionUpgradedEmail,
+  sendTrialEndingReminderEmail,
 } from '../email/subscription-email.util';
 import { OutboxEventDto } from './dto/outbox-event.dto';
 import { OutboxConsumerService } from './outbox-consumer.service';
 
 jest.mock('../email/email.util', () => ({
+  sendEmail: jest.fn(),
   sendSubscriptionConfirmationEmail: jest.fn(),
   sendPayoutDetailsChangedEmail: jest.fn(),
 }));
@@ -35,6 +39,8 @@ jest.mock('../email/subscription-email.util', () => ({
   sendSubscriptionCanceledEmail: jest.fn(),
   sendSubscriptionResumedEmail: jest.fn(),
   sendSubscriptionUpgradedEmail: jest.fn(),
+  sendTrialEndingReminderEmail: jest.fn(),
+  sendPrepaidExpiringReminderEmail: jest.fn(),
 }));
 
 const mockSendSubscriptionConfirmationEmail =
@@ -125,6 +131,7 @@ describe('OutboxConsumerService', () => {
   let service: OutboxConsumerService;
   let findUnique: jest.Mock;
   let createAlert: jest.Mock;
+  let createNotification: jest.Mock;
   let redis: FakeRedis;
   let recordSubscribe: jest.Mock;
   let sendSubscribeCapi: jest.Mock;
@@ -136,9 +143,11 @@ describe('OutboxConsumerService', () => {
     sendSubscribeCapi = jest.fn().mockResolvedValue('SENT');
     findUnique = jest.fn();
     createAlert = jest.fn().mockResolvedValue({ id: 'alert_1' });
+    createNotification = jest.fn().mockResolvedValue({ id: 'note_1' });
     const prisma = {
       user: { findUnique },
       securityAlert: { create: createAlert },
+      notification: { create: createNotification },
     } as unknown as ConstructorParameters<typeof OutboxConsumerService>[0];
     redis = new FakeRedis();
     service = new OutboxConsumerService(
@@ -205,6 +214,24 @@ describe('OutboxConsumerService', () => {
       'PRO',
       'three_day',
       1.99
+    );
+  });
+
+  it('passes a four_month billingPeriod on TIER_UPGRADED through to the confirmation email (WP-A1)', async () => {
+    await service.processEvent(
+      makeEvent('TIER_UPGRADED', {
+        tier: 'PRO',
+        provider: 'STRIPE',
+        billingPeriod: 'four_month',
+        priceUsd: 95,
+      })
+    );
+    expect(mockSendSubscriptionConfirmationEmail).toHaveBeenCalledWith(
+      'ada@example.com',
+      'Ada',
+      'PRO',
+      'four_month',
+      95
     );
   });
 
@@ -633,6 +660,24 @@ describe('OutboxConsumerService', () => {
       'Card declined',
       1.99,
       'three_day'
+    );
+  });
+
+  it('passes a four_month billingPeriod on PAYMENT_FAILED through to the payment failed email (WP-A1)', async () => {
+    await service.processEvent(
+      makeEvent('PAYMENT_FAILED', {
+        provider: 'STRIPE',
+        failureReason: 'Card declined',
+        billingPeriod: 'four_month',
+        priceUsd: 95,
+      })
+    );
+    expect(mockSendPaymentFailedEmail).toHaveBeenCalledWith(
+      'ada@example.com',
+      'Ada',
+      'Card declined',
+      95,
+      'four_month'
     );
   });
 
@@ -1098,6 +1143,167 @@ describe('OutboxConsumerService', () => {
     await expect(
       service.processEvent(makeEvent('TIER_DOWNGRADED'))
     ).rejects.toThrow(InternalServerErrorException);
+  });
+
+  describe('payment reminders (WP-B4)', () => {
+    const later = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    const earlier = new Date(Date.now() - 60 * 1000);
+    const cases = [
+      {
+        eventType: 'TRIAL_ENDING_REMINDER',
+        key: 'endsAt',
+        send: sendTrialEndingReminderEmail as jest.Mock,
+        title: 'Your free trial is ending',
+      },
+      {
+        eventType: 'PREPAID_EXPIRING_REMINDER',
+        key: 'expiresAt',
+        send: sendPrepaidExpiringReminderEmail as jest.Mock,
+        title: 'Time to renew your PRO access',
+      },
+    ];
+
+    beforeEach(() => {
+      for (const { send } of cases) send.mockResolvedValue({ success: true });
+    });
+
+    it.each(cases)(
+      '$eventType e-mails the date and leaves an in-app notice',
+      async ({ eventType, key, send, title }) => {
+        const result = await service.processEvent(
+          makeEvent(eventType, { [key]: later.toISOString() })
+        );
+
+        expect(result).toEqual({ status: 'processed' });
+        expect(send).toHaveBeenCalledWith('ada@example.com', 'Ada', later);
+        expect(createNotification).toHaveBeenCalledWith({
+          data: {
+            userId: 'user_1',
+            type: 'SUBSCRIPTION',
+            priority: 'HIGH',
+            title,
+            body: expect.stringContaining(String(later.getUTCFullYear())),
+            link: '/checkout/transfer',
+          },
+        });
+      }
+    );
+
+    it.each(cases)(
+      '$eventType is not sent once its date has passed',
+      async ({ eventType, key, send }) => {
+        const result = await service.processEvent(
+          makeEvent(eventType, { [key]: earlier.toISOString() })
+        );
+
+        expect(result).toEqual({ status: 'skipped', reason: 'stale-reminder' });
+        expect(send).not.toHaveBeenCalled();
+        expect(createNotification).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(cases)(
+      '$eventType without a readable date is skipped, not retried',
+      async ({ eventType, send }) => {
+        const result = await service.processEvent(makeEvent(eventType, {}));
+
+        expect(result).toEqual({
+          status: 'skipped',
+          reason: 'invalid-payload',
+        });
+        expect(send).not.toHaveBeenCalled();
+      }
+    );
+
+    it('is retried, with no notice yet, when the e-mail cannot be sent', async () => {
+      (sendTrialEndingReminderEmail as jest.Mock).mockResolvedValue({
+        success: false,
+        error: 'Resend is down',
+      });
+
+      await expect(
+        service.processEvent(
+          makeEvent('TRIAL_ENDING_REMINDER', { endsAt: later.toISOString() })
+        )
+      ).rejects.toThrow('Resend is down');
+      expect(createNotification).not.toHaveBeenCalled();
+    });
+
+    it('does not fail the event when the notice cannot be written', async () => {
+      createNotification.mockRejectedValue(new Error('database is away'));
+
+      await expect(
+        service.processEvent(
+          makeEvent('TRIAL_ENDING_REMINDER', { endsAt: later.toISOString() })
+        )
+      ).resolves.toEqual({ status: 'processed' });
+    });
+  });
+
+  describe('TRANSFER_REVIEW_OVERDUE (a paid slip nobody has decided)', () => {
+    const mockSend = sendEmail as jest.Mock;
+    const payload = {
+      reference: 'DT23456789AB',
+      submittedAt: '2026-12-15T01:00:00.000Z',
+    };
+    const saved = process.env['ADMIN_NOTIFY_EMAIL'];
+
+    beforeEach(() => {
+      process.env['ADMIN_NOTIFY_EMAIL'] = 'ops@example.com';
+      mockSend.mockResolvedValue({ success: true });
+    });
+    afterAll(() => {
+      process.env['ADMIN_NOTIFY_EMAIL'] = saved;
+    });
+
+    it('mails the operator the reference and the review page, once', async () => {
+      const event = makeEvent('TRANSFER_REVIEW_OVERDUE', payload, 'ord_1');
+
+      await expect(service.processEvent(event)).resolves.toEqual({
+        status: 'processed',
+      });
+      await expect(service.processEvent(event)).resolves.toEqual({
+        status: 'skipped',
+        reason: 'duplicate',
+      });
+
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      const [to, subject, html] = mockSend.mock.calls[0];
+      expect(to).toBe('ops@example.com');
+      expect(subject).toContain('DT23456789AB');
+      expect(html).toContain('/admin/payments/transfers');
+      // the order id is not a user: nobody is looked up
+      expect(findUnique).not.toHaveBeenCalled();
+    });
+
+    it('says so and does not retry when no operator address is set', async () => {
+      delete process.env['ADMIN_NOTIFY_EMAIL'];
+      await expect(
+        service.processEvent(
+          makeEvent('TRANSFER_REVIEW_OVERDUE', payload, 'ord_1')
+        )
+      ).resolves.toEqual({ status: 'skipped', reason: 'no-admin-address' });
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('skips a reference that is not one', async () => {
+      await expect(
+        service.processEvent(
+          makeEvent('TRANSFER_REVIEW_OVERDUE', { reference: '<b>x</b>' }, 'o')
+        )
+      ).resolves.toEqual({ status: 'skipped', reason: 'invalid-payload' });
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('is retried when the mail is refused', async () => {
+      mockSend.mockResolvedValueOnce({ success: false, error: 'Resend down' });
+      const event = makeEvent('TRANSFER_REVIEW_OVERDUE', payload, 'ord_1');
+
+      await expect(service.processEvent(event)).rejects.toThrow('Resend down');
+      await expect(service.processEvent(event)).resolves.toEqual({
+        status: 'processed',
+      });
+    });
   });
 
   describe('at-least-once delivery (Remediation Tier 2 §6.7)', () => {

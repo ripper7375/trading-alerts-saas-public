@@ -9,6 +9,9 @@
  * @module __tests__/lib/admin/analytics/jurisdictions.test.ts
  */
 
+import { readFileSync, readdirSync } from 'fs';
+import { resolve } from 'path';
+
 import { describe, it, expect } from '@jest/globals';
 
 import {
@@ -62,7 +65,7 @@ describe('resolveJurisdictionIso -- "Other Countries" aggregation correctness', 
 });
 
 describe('jurisdictionCaseSql', () => {
-  it('should generate a CASE WHEN block covering all 17 jurisdictions plus an ELSE OTHERS fallback', () => {
+  it('should generate a CASE WHEN block covering every jurisdiction plus an ELSE OTHERS fallback', () => {
     const sql = jurisdictionCaseSql('"country"');
     expect(sql).toContain('CASE');
     expect(sql).toContain("ELSE 'OTHERS'");
@@ -155,7 +158,32 @@ describe('classifyAlertLevel -- VAT/tax threshold boundary correctness', () => {
     }
   });
 
-  it('should enumerate exactly 17 jurisdictions', () => {
-    expect(JURISDICTIONS).toHaveLength(17);
+  it('should enumerate exactly 18 jurisdictions', () => {
+    expect(JURISDICTIONS).toHaveLength(18);
+  });
+
+  it('is the number the dashboard says it watches, in every language', () => {
+    const dir = resolve(__dirname, '../../../../lib/i18n/dictionaries');
+    for (const file of readdirSync(dir)) {
+      const dictionary = JSON.parse(
+        readFileSync(resolve(dir, file), 'utf8')
+      ) as Record<string, string>;
+      expect([file, dictionary['analytics.regional_subtitle']]).toEqual([
+        file,
+        // The number may be written against a counter word (Korean).
+        expect.stringMatching(
+          new RegExp(`(?<![#\\d])${JURISDICTIONS.length}(?!\\d)`)
+        ),
+      ]);
+    }
+  });
+
+  it('watches Malaysia, one of the two launch markets', () => {
+    expect(JURISDICTIONS.find((j) => j.iso === 'MY')).toMatchObject({
+      countryCodesInGroup: ['MY'],
+      thresholdKind: 'AMOUNT',
+      thresholdCurrency: 'MYR',
+      thresholdLocalAmount: 500_000,
+    });
   });
 });

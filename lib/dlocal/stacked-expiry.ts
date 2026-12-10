@@ -22,20 +22,33 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * The expiry a dLocal subscription row contributes to the next payment: its
- * `expiresAt` while it is an ACTIVE dLocal plan, else null (nothing to stack).
+ * The expiry a prepaid subscription row contributes to the next payment: its
+ * `expiresAt` while it is an ACTIVE prepaid plan, else null (nothing to stack).
+ *
+ * Prepaid is a dLocal payment id, or (WP-P1) a bank-transfer / Skrill
+ * `billingProvider` on a row that holds no Stripe subscription. The rule is
+ * the one in lib/billing/prepaid.ts (`prepaidProviderOf`), repeated here
+ * because this file has no imports.
  */
 export function currentExpiryOf(
   row:
     | {
         status?: string | null;
         dLocalPaymentId?: string | null;
+        billingProvider?: string | null;
+        stripeSubscriptionId?: string | null;
         expiresAt?: Date | string | null;
       }
     | null
     | undefined
 ): Date | null {
-  if (!row || row.status !== 'ACTIVE' || !row.dLocalPaymentId) return null;
+  if (!row || row.status !== 'ACTIVE') return null;
+  const prepaid =
+    Boolean(row.dLocalPaymentId) ||
+    (!row.stripeSubscriptionId &&
+      (row.billingProvider === 'BANK_TRANSFER' ||
+        row.billingProvider === 'SKRILL'));
+  if (!prepaid) return null;
   if (!row.expiresAt) return null;
   const expiresAt = new Date(row.expiresAt);
   return Number.isNaN(expiresAt.getTime()) ? null : expiresAt;

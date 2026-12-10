@@ -96,6 +96,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         stripeSubscriptionId: true,
         stripeCurrentPeriodEnd: true,
         dLocalPaymentId: true,
+        billingProvider: true,
         cancelAtPeriodEnd: true,
       },
     });

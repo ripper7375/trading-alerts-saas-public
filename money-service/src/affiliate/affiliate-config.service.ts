@@ -38,6 +38,7 @@ export class AffiliateConfigService {
               'affiliate_base_price',
               'affiliate_three_day_price',
               'affiliate_annual_price',
+              'affiliate_four_month_price',
             ],
           },
         },
@@ -66,6 +67,9 @@ export class AffiliateConfigService {
         annualPriceUsd: parseFloat(
           configMap['affiliate_annual_price'] || '290'
         ),
+        fourMonthPriceUsd: parseFloat(
+          configMap['affiliate_four_month_price'] || '80'
+        ),
       };
     } catch (error) {
       console.error(
@@ -80,6 +84,7 @@ export class AffiliateConfigService {
         basePriceUsd: AFFILIATE_CONFIG.BASE_PRICE_USD,
         threeDayPriceUsd: 1.99,
         annualPriceUsd: 290,
+        fourMonthPriceUsd: 80,
       };
     }
   }
@@ -130,5 +135,13 @@ export class AffiliateConfigService {
   async getAnnualPriceUsd(): Promise<number> {
     const config = await this.getAffiliateConfigFromDB();
     return config.annualPriceUsd;
+  }
+
+  /**
+   * Get the four-month PRO price from SystemConfig (`affiliate_four_month_price`)
+   */
+  async getFourMonthPriceUsd(): Promise<number> {
+    const config = await this.getAffiliateConfigFromDB();
+    return config.fourMonthPriceUsd;
   }
 }

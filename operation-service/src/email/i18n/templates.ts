@@ -464,12 +464,26 @@ export function buildPayoutDetailsChangedEmail(
 
 // ─── Subscription mail ──────────────────────────────────────────────────────
 
+/** The message that prints a price per billing period; monthly when unknown. */
+function billingPriceKey(
+  period: 'monthly' | 'four_month' | 'yearly' | 'three_day' | undefined
+):
+  | 'billing.perMonth'
+  | 'billing.perFourMonths'
+  | 'billing.perYear'
+  | 'billing.perThreeDays' {
+  if (period === 'yearly') return 'billing.perYear';
+  if (period === 'four_month') return 'billing.perFourMonths';
+  if (period === 'three_day') return 'billing.perThreeDays';
+  return 'billing.perMonth';
+}
+
 export function buildSubscriptionConfirmationEmail(
   locale: EmailLocale,
   input: {
     name: string | null | undefined;
     plan: 'FREE' | 'PRO';
-    billingPeriod: 'monthly' | 'yearly' | 'three_day';
+    billingPeriod: 'monthly' | 'four_month' | 'yearly' | 'three_day';
     /** PRO price per billing period, as charged. */
     priceUsd: number;
   }
@@ -481,14 +495,9 @@ export function buildSubscriptionConfirmationEmail(
 
   const billing =
     plan === 'PRO'
-      ? ctx.p(
-          input.billingPeriod === 'yearly'
-            ? 'billing.perYear'
-            : input.billingPeriod === 'three_day'
-              ? 'billing.perThreeDays'
-              : 'billing.perMonth',
-          { price: formatEmailUsd(input.priceUsd, locale, 0) }
-        )
+      ? ctx.p(billingPriceKey(input.billingPeriod), {
+          price: formatEmailUsd(input.priceUsd, locale, 0),
+        })
       : formatEmailUsd(0, locale, 0);
 
   // The 3-day plan is charged at checkout, so it has no 7-day free trial.
@@ -591,20 +600,15 @@ export function buildPaymentFailedEmail(
     reason: string;
     /** The subscriber's own price per billing period, in USD. */
     price: number;
-    billingPeriod?: 'monthly' | 'yearly' | 'three_day';
+    billingPeriod?: 'monthly' | 'four_month' | 'yearly' | 'three_day';
   }
 ): BuiltEmail {
   const ctx = createContext(locale);
   const name = displayName(ctx, input.name);
   const url = appUrl(BANNER_URL_FALLBACK);
-  const amount = ctx.p(
-    input.billingPeriod === 'yearly'
-      ? 'billing.perYear'
-      : input.billingPeriod === 'three_day'
-        ? 'billing.perThreeDays'
-        : 'billing.perMonth',
-    { price: formatEmailUsd(input.price, locale, 0) }
-  );
+  const amount = ctx.p(billingPriceKey(input.billingPeriod), {
+    price: formatEmailUsd(input.price, locale, 0),
+  });
   const support = textLink(
     `mailto:${SUPPORT_EMAIL}`,
     SUPPORT_EMAIL,
@@ -1052,4 +1056,102 @@ export function buildAffiliateCommissionEmail(
     ctx.p('commission.subject', { amount: earned, app: APP_NAME }),
     documentShell(ctx, ctx.p('commission.heading'), banner.bodyStyle, inner)
   );
+}
+
+// ─── Payment reminders (WP-B4) ──────────────────────────────────────────────
+
+/** Where a reminder sends the reader: the live amount and the payee notice. */
+const TRANSFER_PAGE_PATH = '/checkout/transfer';
+
+function reminderEmail(
+  ctx: EmailContext,
+  name: string | null | undefined,
+  kind: 'trialEnding' | 'renewal',
+  date: string
+): BuiltEmail {
+  const url = appUrl(BANNER_URL_FALLBACK);
+  const subject = ctx.p(`${kind}.subject`, { date });
+  const bonus =
+    kind === 'trialEnding'
+      ? banner.callout(
+          ctx,
+          '#22c55e',
+          `<p style="margin: 0; font-size: 14px;">${ctx.h('trialEnding.bonus')}</p>`,
+          '#f0fdf4'
+        )
+      : '';
+
+  const inner = `${banner.header(
+    'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+    'white',
+    ctx.h(`${kind}.heading`)
+  )}
+
+  ${banner.content(`${banner.p(ctx.h('common.greeting', { name: displayName(ctx, name) }))}
+
+    ${banner.p(ctx.h(`${kind}.body`, { date }))}
+
+    ${banner.p(ctx.h(`${kind}.pay`))}
+
+    ${bonus}
+
+    ${banner.button(
+      `${url}${TRANSFER_PAGE_PATH}`,
+      ctx.h('reminder.payLink'),
+      '#d97706'
+    )}
+
+    ${banner.p(ctx.h('reminder.otherwise'))}
+
+    ${banner.signature(ctx, url)}`)}`;
+
+  return finish(
+    subject,
+    documentShell(ctx, ctx.p(`${kind}.heading`), banner.bodyStyle, inner)
+  );
+}
+
+/** Day 5 and Day 7 of a no-card trial. */
+export function buildTrialEndingReminderEmail(
+  locale: EmailLocale,
+  input: { name: string | null | undefined; endsAt: Date }
+): BuiltEmail {
+  return reminderEmail(
+    createContext(locale),
+    input.name,
+    'trialEnding',
+    formatEmailDateTime(input.endsAt, locale)
+  );
+}
+
+/** 7 and 3 days before a bank-transfer period expires. */
+export function buildPrepaidExpiringReminderEmail(
+  locale: EmailLocale,
+  input: { name: string | null | undefined; expiresAt: Date }
+): BuiltEmail {
+  return reminderEmail(
+    createContext(locale),
+    input.name,
+    'renewal',
+    formatEmailDate(input.expiresAt, locale)
+  );
+}
+
+/** The same reminder as an in-app notification, in the reader's language. */
+export function buildReminderNotice(
+  locale: EmailLocale,
+  kind: 'trial' | 'renewal',
+  endsAt: Date
+): { title: string; body: string; link: string } {
+  const ctx = createContext(locale);
+  const prefix = kind === 'trial' ? 'trialEnding' : 'renewal';
+  const date =
+    kind === 'trial'
+      ? formatEmailDateTime(endsAt, locale)
+      : formatEmailDate(endsAt, locale);
+  return {
+    title: ctx.p(`${prefix}.heading`),
+    body: ctx.p(`${prefix}.notice`, { date }),
+    link: TRANSFER_PAGE_PATH,
+  };
 }

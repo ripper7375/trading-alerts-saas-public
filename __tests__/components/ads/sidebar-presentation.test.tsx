@@ -59,6 +59,12 @@ jest.mock('@/components/chat/demo-source', () => ({
   useDemo: () => null,
 }));
 
+// The affiliate portal link is shown while the program is advertised; the hidden state is
+// covered in __tests__/components/affiliate/affiliate-hidden-surfaces.test.tsx
+jest.mock('@/lib/hooks/useAffiliateConfig', () => ({
+  useAffiliateConfig: () => ({ programVisible: true }),
+}));
+
 const proto = HTMLDialogElement.prototype as unknown as {
   showModal?: () => void;
   close?: () => void;

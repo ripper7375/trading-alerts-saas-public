@@ -22,12 +22,19 @@ import {
 describe('ConversionProcessorService', () => {
   let service: ConversionProcessorService;
   let prismaMock: ReturnType<typeof createPrismaMock>;
-  let affiliateConfigMock: { getBasePriceUsd: jest.Mock };
+  let affiliateConfigMock: {
+    getBasePriceUsd: jest.Mock;
+    getDiscountPercent: jest.Mock;
+    getCommissionPercent: jest.Mock;
+  };
 
   beforeEach(async () => {
     prismaMock = createPrismaMock();
     affiliateConfigMock = {
       getBasePriceUsd: jest.fn().mockResolvedValue(29.0),
+      // SystemConfig percentages: a ceiling on a code's own (20/20 here)
+      getDiscountPercent: jest.fn().mockResolvedValue(20),
+      getCommissionPercent: jest.fn().mockResolvedValue(20),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -537,6 +544,90 @@ describe('ConversionProcessorService', () => {
         code: 'AFF10',
         totalEarnings: 5.8,
         capReached: false,
+      });
+    });
+
+    describe('SystemConfig percentages are a ceiling (the program is neutral at 0)', () => {
+      const issuedAt20 = {
+        id: 'code-1',
+        code: 'AFF10',
+        affiliateProfileId: 'aff-1',
+        discountPercent: 20,
+        commissionPercent: 20,
+        affiliateProfile: { id: 'aff-1', userId: 'affiliate-user-1' },
+      };
+      const credit = () =>
+        service.creditAffiliateCommission({
+          affiliateCodeId: 'code-1',
+          userId: 'user-1',
+          subscriptionId: 'sub_123',
+          grossRevenueUsd: 29,
+          stripeInvoiceId: 'inv-1',
+          interval: 'month',
+        });
+
+      beforeEach(() => {
+        prismaMock.affiliateCode.findUnique.mockResolvedValue(
+          issuedAt20 as never
+        );
+        prismaMock.commission.findMany.mockResolvedValue([]);
+        prismaMock.$transaction.mockImplementation(async (cb: unknown) =>
+          (cb as (tx: unknown) => unknown)(prismaMock)
+        );
+        prismaMock.commission.create.mockResolvedValue({
+          id: 'commission-z',
+        } as never);
+        prismaMock.affiliateProfile.update.mockResolvedValue({
+          totalEarnings: 0,
+        } as never);
+      });
+
+      it('SystemConfig 0/0 and a code issued at 20/20: the row is written with no discount and no commission', async () => {
+        affiliateConfigMock.getDiscountPercent.mockResolvedValue(0);
+        affiliateConfigMock.getCommissionPercent.mockResolvedValue(0);
+
+        const result = await credit();
+
+        expect(prismaMock.commission.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            grossRevenue: 29,
+            discountAmount: 0,
+            netRevenue: 29,
+            commissionAmount: 0,
+          }),
+        });
+        expect(result).toMatchObject({
+          processed: true,
+          commissionAmount: 0,
+        });
+      });
+
+      it('only the commission at 0: the first-cycle discount stays 20%', async () => {
+        affiliateConfigMock.getCommissionPercent.mockResolvedValue(0);
+
+        await credit();
+
+        expect(prismaMock.commission.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            discountAmount: 5.8,
+            commissionAmount: 0,
+          }),
+        });
+      });
+
+      it('SystemConfig 10/10 lowers a code issued at 20/20: $29 -> 10% off -> $26.10 net -> $2.61', async () => {
+        affiliateConfigMock.getDiscountPercent.mockResolvedValue(10);
+        affiliateConfigMock.getCommissionPercent.mockResolvedValue(10);
+
+        await credit();
+
+        expect(prismaMock.commission.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            discountAmount: 2.9,
+            netRevenue: 26.1,
+            commissionAmount: 2.61,
+          }),
+        });
       });
     });
 

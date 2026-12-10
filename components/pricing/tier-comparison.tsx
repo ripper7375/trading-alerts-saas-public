@@ -10,6 +10,7 @@ import { useLocale } from '@/lib/context/locale-context';
 import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { FREE_TIER_CONFIG, PRO_TIER_CONFIG } from '@/lib/tier-config';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 /**
  * Ported from seed-code's tier-comparison.tsx, which hardcoded the PRO price
@@ -45,8 +46,17 @@ export function TierComparison({
     regularPrice: monthlyPrice,
     annualPrice,
     annualSavingsPercent,
+    fourMonthPrice = 0,
+    pricingV2 = false,
   } = useAffiliateConfig();
   const [isAnnual, setIsAnnual] = useState(false);
+  // While the server flag is on the plans are 4-month and annual; the price
+  // shown is the one actually charged for the period (WP-A3).
+  const periodPrice = isAnnual
+    ? annualPrice
+    : pricingV2
+      ? fourMonthPrice
+      : monthlyPrice;
 
   const features = [
     {
@@ -116,7 +126,9 @@ export function TierComparison({
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
-            {t('Monthly Billing')}
+            {pricingV2
+              ? t('pricing.four_month_billing', '4-Month Billing')
+              : t('Monthly Billing')}
           </button>
           <button
             type="button"
@@ -236,13 +248,23 @@ export function TierComparison({
 
             <div className="flex items-baseline gap-1">
               <span className="font-mono text-3xl font-extrabold text-amber-700 dark:text-amber-300">
-                {formatCurrency(isAnnual ? annualPrice / 12 : monthlyPrice)}
+                {formatCurrency(
+                  pricingV2
+                    ? periodPrice
+                    : isAnnual
+                      ? annualPrice / 12
+                      : monthlyPrice
+                )}
               </span>
               <span className="text-xs text-slate-600 dark:text-slate-400">
-                / {t('month')}
+                {pricingV2
+                  ? isAnnual
+                    ? `/ ${t('checkout.year', 'year')}`
+                    : t('pricing.per_four_months', '/ 4 months')
+                  : `/ ${t('month')}`}
               </span>
             </div>
-            {isAnnual && (
+            {isAnnual && !pricingV2 && (
               <p className="-mt-2 text-xs text-slate-600 dark:text-slate-400">
                 {t(
                   'pricing.billed_yearly',
@@ -250,12 +272,21 @@ export function TierComparison({
                 ).replace('{price}', formatCurrency(annualPrice))}
               </p>
             )}
+            <TaxExcludedNote className="text-slate-600 dark:text-slate-400" />
 
             <Button
               asChild
               className="h-10 w-full bg-gradient-to-r from-amber-500 to-amber-600 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/25 hover:from-amber-400 hover:to-amber-500"
             >
-              <Link href={isAnnual ? '/checkout?billing=yearly' : '/checkout'}>
+              <Link
+                href={
+                  isAnnual
+                    ? '/checkout?billing=yearly'
+                    : pricingV2
+                      ? '/checkout?billing=four_month'
+                      : '/checkout'
+                }
+              >
                 {t('Upgrade to PRO Now')}{' '}
                 <ArrowRight className="ml-1.5 h-4 w-4" />
               </Link>
@@ -304,10 +335,12 @@ export function TierComparison({
             .replace('{currency}', currency)
             .replace(
               '{usdPrice}',
-              `${formatChargedAmount(isAnnual ? annualPrice : monthlyPrice, 'USD', language)} / ${
+              `${formatChargedAmount(periodPrice, 'USD', language)} / ${
                 isAnnual
                   ? t('checkout.year', 'year')
-                  : t('checkout.month', 'month')
+                  : pricingV2
+                    ? t('checkout.four_months', '4 months')
+                    : t('checkout.month', 'month')
               }`
             )}
         </p>

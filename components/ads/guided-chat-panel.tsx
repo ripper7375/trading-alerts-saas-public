@@ -39,6 +39,8 @@ import { useLocale } from '@/lib/context/locale-context';
 import { trackPreviewEvent } from '@/lib/tracking/preview-tracking';
 import { cn } from '@/lib/utils';
 
+import { useThTrial } from './th-trial-context';
+
 /** How often the typed text is brought up to date (the amount is computed from elapsed time). */
 const TYPE_TICK_MS = 40;
 /** Same limit as the AI Analyst composer. */
@@ -58,8 +60,12 @@ interface ActiveReply {
   typed: number;
 }
 
-const replyKey = (intent: GuideIntent): string =>
-  intent === 'fallback' ? FALLBACK_KEY : answerKey(intent);
+/** The trial answer has a second wording for where no card is needed (WP-B4). */
+const replyKey = (intent: GuideIntent, thTrial: boolean): string => {
+  if (intent === 'fallback') return FALLBACK_KEY;
+  const key = answerKey(intent);
+  return thTrial && intent === 'trial' ? `${key}_th` : key;
+};
 
 function prefersReducedMotion(): boolean {
   return (
@@ -98,6 +104,7 @@ export function GuidedChatPanel({
   onCollapsePanel,
 }: GuidedChatPanelProps): React.JSX.Element {
   const { t } = useLocale();
+  const thTrial = useThTrial();
   const pathname = usePathname();
   const { running, resumed, liveAi } = useAdsPreviewSignal();
 
@@ -277,11 +284,11 @@ export function GuidedChatPanel({
         asked,
         { id: replyId, role: 'guide', intent },
       ]);
-      startReply(replyId, t(replyKey(intent)));
+      startReply(replyId, t(replyKey(intent, thTrial)));
       // never the question itself: only that one was asked (TA-T4, consented only)
       trackPreviewEvent('PreviewEngaged', { engagement: 'chat' });
     },
-    [changeStage, clearTimers, completeReply, startReply, t]
+    [changeStage, clearTimers, completeReply, startReply, t, thTrial]
   );
 
   const submitText = useCallback((): void => {
@@ -400,7 +407,7 @@ export function GuidedChatPanel({
           if (active?.stage === 'indicator') {
             return <TypingIndicator key={message.id} label={t(TYPING_KEY)} />;
           }
-          const text = t(replyKey(message.intent));
+          const text = t(replyKey(message.intent, thTrial));
           return (
             <GuideBubble key={message.id} testId="guide-reply">
               <p

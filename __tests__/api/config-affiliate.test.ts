@@ -73,6 +73,46 @@ describe('GET /api/config/affiliate', () => {
     expect(typeof body['lastUpdated']).toBe('string');
   });
 
+  describe('four-month price and the public plans (WP-A2)', () => {
+    const saved = process.env['PRICING_V2_ENABLED'];
+    afterEach(() => {
+      if (saved === undefined) delete process.env['PRICING_V2_ENABLED'];
+      else process.env['PRICING_V2_ENABLED'] = saved;
+    });
+
+    it('returns fourMonthPrice = 80 while no row exists, and the stored value when set', async () => {
+      expect((await getBody()).body['fourMonthPrice']).toBe(80);
+
+      seed([{ key: 'affiliate_four_month_price', value: '95' }]);
+      expect((await getBody()).body['fourMonthPrice']).toBe(95);
+    });
+
+    it('flag off: the public plans are monthly and yearly, as today', async () => {
+      delete process.env['PRICING_V2_ENABLED'];
+      expect((await getBody()).body['publicPlans']).toEqual([
+        'monthly',
+        'yearly',
+      ]);
+    });
+
+    it('flag on: the public plans are four_month and yearly', async () => {
+      process.env['PRICING_V2_ENABLED'] = 'true';
+      expect((await getBody()).body['publicPlans']).toEqual([
+        'four_month',
+        'yearly',
+      ]);
+    });
+
+    it('the fallback (database down) also carries both, for the flag as set', async () => {
+      process.env['PRICING_V2_ENABLED'] = 'true';
+      findMany.mockRejectedValue(new Error('db down'));
+      const { body } = await getBody();
+      expect(body['source']).toBe('fallback');
+      expect(body['fourMonthPrice']).toBe(80);
+      expect(body['publicPlans']).toEqual(['four_month', 'yearly']);
+    });
+  });
+
   it('returns the DB minimum when set, and the existing fields are unchanged', async () => {
     seed([
       { key: 'disbursement_minimum_payout_usd', value: '75' },
@@ -110,6 +150,8 @@ describe('GET /api/config/affiliate', () => {
         'discountPercent',
         'lastUpdated',
         'annualPrice',
+        'fourMonthPrice',
+        'publicPlans',
         'minimumPayoutUsd',
         'regularPrice',
         'threeDayPrice',

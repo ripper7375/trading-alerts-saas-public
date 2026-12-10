@@ -13,6 +13,7 @@ import {
   reserve,
   throttleKeys,
 } from '@/lib/auth/auth-throttle';
+import { recordSessionCountry } from '@/lib/auth/session-tracker';
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
 import {
   forwardedRequestContext,
@@ -147,6 +148,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       refreshToken,
       tokenCookieOptions(REFRESH_COOKIE_MAX_AGE)
     );
+
+    // operation-service wrote the device row; only this request carries the country.
+    await recordSessionCountry(accessToken, request.headers);
 
     return NextResponse.json({ user });
   } catch (error) {

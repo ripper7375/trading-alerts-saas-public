@@ -94,6 +94,42 @@ describe('currentExpiryOf (only a live dLocal plan counts)', () => {
     ).toBeNull();
   });
 
+  it.each(['BANK_TRANSFER', 'SKRILL'])(
+    'an ACTIVE %s row with no Stripe subscription gives its expiry (WP-P1)',
+    (billingProvider) => {
+      expect(
+        currentExpiryOf({
+          status: 'ACTIVE',
+          dLocalPaymentId: null,
+          billingProvider,
+          stripeSubscriptionId: null,
+          expiresAt: future,
+        })
+      ).toEqual(future);
+    }
+  );
+
+  it('a bank-transfer marker on a row that holds a Stripe subscription gives nothing', () => {
+    expect(
+      currentExpiryOf({
+        status: 'ACTIVE',
+        billingProvider: 'BANK_TRANSFER',
+        stripeSubscriptionId: 'sub_1',
+        expiresAt: future,
+      })
+    ).toBeNull();
+  });
+
+  it('an unknown billingProvider gives nothing', () => {
+    expect(
+      currentExpiryOf({
+        status: 'ACTIVE',
+        billingProvider: 'STRIPE',
+        expiresAt: future,
+      })
+    ).toBeNull();
+  });
+
   it('a lapsed dLocal row gives nothing', () => {
     expect(
       currentExpiryOf({

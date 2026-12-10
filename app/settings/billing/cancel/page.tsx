@@ -8,6 +8,7 @@ import { AlertTriangle, Check, Loader2, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useUserViewAs } from '@/components/admin/user-view-as/user-view-as-context';
+import { isPrepaidProvider } from '@/lib/billing/prepaid';
 import { useLocale } from '@/lib/context/locale-context';
 import {
   CANCELLATION_REASON_MAX,
@@ -59,7 +60,7 @@ interface SubscriptionData {
   allowedActions?: SubscriptionAction[];
   displayState?: SubscriptionDisplayState;
   subscription: {
-    provider: 'STRIPE' | 'DLOCAL' | null;
+    provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER' | 'SKRILL' | null;
     currentPeriodEnd: string | null;
     expiresAt: string | null;
     trialEnd: string | null;
@@ -240,7 +241,10 @@ export default function CancelSubscriptionPage(): React.ReactElement {
         'billing.cancel_flow.payment_first',
         'Your last payment needs attention first. Pay the open invoice or update your card on the billing page, then you can cancel.'
       );
-    } else if (subscription?.provider === 'DLOCAL' && subscription.expiresAt) {
+    } else if (
+      isPrepaidProvider(subscription?.provider) &&
+      subscription?.expiresAt
+    ) {
       reason = t(
         'billing.cancel_flow.prepaid',
         'Your plan is prepaid and ends on {date}. It does not renew automatically, so there is nothing to cancel.'

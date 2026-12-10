@@ -211,6 +211,7 @@ describe('StripeSubscriptionController', () => {
           stripeSubscriptionId: true,
           stripeCurrentPeriodEnd: true,
           dLocalPaymentId: true,
+          billingProvider: true,
           expiresAt: true,
           cancelAtPeriodEnd: true,
           pendingPlanType: true,
@@ -708,6 +709,7 @@ describe('StripeSubscriptionController', () => {
           stripeCustomerId: true,
           stripeSubscriptionId: true,
           dLocalPaymentId: true,
+          billingProvider: true,
         },
       });
     });

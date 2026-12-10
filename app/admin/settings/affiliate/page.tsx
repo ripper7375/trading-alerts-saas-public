@@ -36,6 +36,7 @@ interface AffiliateSettings {
   basePrice: ConfigValue;
   threeDayPrice: ConfigValue;
   annualPrice: ConfigValue;
+  fourMonthPrice: ConfigValue;
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -62,6 +63,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
   const [basePrice, setBasePrice] = useState<number>(29);
   const [threeDayPrice, setThreeDayPrice] = useState<number>(1.99);
   const [annualPrice, setAnnualPrice] = useState<number>(290);
+  const [fourMonthPrice, setFourMonthPrice] = useState<number>(80);
   const [reason, setReason] = useState<string>('');
 
   // Fetch current settings
@@ -88,6 +90,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
       setBasePrice(data.basePrice.value);
       setThreeDayPrice(data.threeDayPrice.value);
       setAnnualPrice(data.annualPrice.value);
+      setFourMonthPrice(data.fourMonthPrice.value);
     } catch (err) {
       setError(
         err instanceof Error
@@ -122,6 +125,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
           basePrice,
           threeDayPrice,
           annualPrice,
+          fourMonthPrice,
           reason: reason || undefined,
         }),
       });
@@ -207,6 +211,14 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
               </CardTitle>
             </CardHeader>
             <CardContent>
+              {discountPercent === 0 && commissionPercent === 0 && (
+                <p className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">
+                  {t(
+                    'admin.affiliates.neutral_notice',
+                    'Both rates are 0: the affiliate program is hidden from public pages and changes no price or payout. It still works by direct link. Set a rate above 0 to show it again. A code issued earlier never gives more than the rate set here.'
+                  )}
+                </p>
+              )}
               <form onSubmit={handleSave} className="space-y-6">
                 {/* Discount Percent */}
                 <div className="space-y-1">
@@ -234,7 +246,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     )}
                   </p>
                   {settings?.discountPercent.updatedBy && (
-                    <p className="text-muted-foreground/70 text-xs">
+                    <p className="text-xs text-muted-foreground/70">
                       {t(
                         'admin.affiliates.last_updated_by',
                         'Last updated by {who} on {date}'
@@ -274,7 +286,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     )}
                   </p>
                   {settings?.commissionPercent.updatedBy && (
-                    <p className="text-muted-foreground/70 text-xs">
+                    <p className="text-xs text-muted-foreground/70">
                       {t(
                         'admin.affiliates.last_updated_by',
                         'Last updated by {who} on {date}'
@@ -378,6 +390,32 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     {t(
                       'admin.affiliates.annual_price_desc',
                       'PRO price in USD for a year, billed once a year (Stripe and dLocal). Existing annual subscribers keep their price.'
+                    )}
+                  </p>
+                </div>
+
+                {/* Four-month PRO Price */}
+                <div className="space-y-1">
+                  <Label htmlFor="fourMonthPrice">
+                    {t(
+                      'admin.affiliates.four_month_price',
+                      'Four-month PRO Price ($)'
+                    )}
+                  </Label>
+                  <Input
+                    type="number"
+                    id="fourMonthPrice"
+                    min="0"
+                    step="0.01"
+                    value={fourMonthPrice}
+                    onChange={(e) =>
+                      setFourMonthPrice(parseFloat(e.target.value))
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      'admin.affiliates.four_month_price_desc',
+                      'PRO price in USD for four months, billed once every four months. Sold only while the pricing flag is on. Existing subscribers keep their price.'
                     )}
                   </p>
                 </div>

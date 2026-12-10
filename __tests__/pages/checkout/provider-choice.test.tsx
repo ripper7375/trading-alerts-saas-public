@@ -298,7 +298,11 @@ describe('separate provider checkout routes', () => {
     expect(
       screen.queryByRole('button', { name: 'Pay with Local Method' })
     ).not.toBeInTheDocument();
-    expect(mockFetch).not.toHaveBeenCalled();
+    // The only requests are the two offer questions (WP-B1b, WP-B2); dLocal is never asked.
+    expect(mockFetch.mock.calls.map((call) => call[0]).sort()).toEqual([
+      '/api/payments/transfer',
+      '/api/trial/no-card',
+    ]);
   });
 
   it('renders only dLocal checkout and initializes country, annual plan and referral', async () => {

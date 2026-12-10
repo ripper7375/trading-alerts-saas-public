@@ -29,6 +29,7 @@ interface GetResponse {
   basePrice: ConfigValue;
   threeDayPrice: ConfigValue;
   annualPrice: ConfigValue;
+  fourMonthPrice: ConfigValue;
 }
 
 interface PatchRequest {
@@ -38,6 +39,7 @@ interface PatchRequest {
   basePrice?: number;
   threeDayPrice?: number;
   annualPrice?: number;
+  fourMonthPrice?: number;
   reason?: string;
 }
 
@@ -62,6 +64,7 @@ const CONFIG_KEYS = {
   basePrice: 'affiliate_base_price',
   threeDayPrice: 'affiliate_three_day_price',
   annualPrice: 'affiliate_annual_price',
+  fourMonthPrice: 'affiliate_four_month_price',
 } as const;
 
 const DEFAULTS = {
@@ -71,6 +74,7 @@ const DEFAULTS = {
   affiliate_base_price: '29.0',
   affiliate_three_day_price: '1.99',
   affiliate_annual_price: '290.0',
+  affiliate_four_month_price: '80',
 } as const;
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -175,6 +179,16 @@ export async function GET(
           configMap[CONFIG_KEYS.annualPrice]?.updatedAt?.toISOString() ??
           new Date().toISOString(),
       },
+      fourMonthPrice: {
+        value: parseFloat(
+          configMap[CONFIG_KEYS.fourMonthPrice]?.value ??
+            DEFAULTS.affiliate_four_month_price
+        ),
+        updatedBy: configMap[CONFIG_KEYS.fourMonthPrice]?.updatedBy ?? null,
+        updatedAt:
+          configMap[CONFIG_KEYS.fourMonthPrice]?.updatedAt?.toISOString() ??
+          new Date().toISOString(),
+      },
     };
 
     return NextResponse.json(response);
@@ -225,6 +239,7 @@ export async function PATCH(
       basePrice,
       threeDayPrice,
       annualPrice,
+      fourMonthPrice,
       reason,
     } = body;
 
@@ -278,6 +293,15 @@ export async function PATCH(
       if (!(annualPrice > 0)) {
         return NextResponse.json(
           { error: 'Annual price must be positive' },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (fourMonthPrice !== undefined) {
+      if (!(fourMonthPrice > 0)) {
+        return NextResponse.json(
+          { error: 'Four-month price must be positive' },
           { status: 400 }
         );
       }
@@ -366,6 +390,20 @@ export async function PATCH(
       );
       if (change) {
         changes.push({ setting: 'annualPrice', ...change });
+      }
+    }
+
+    // Update four-month PRO price
+    if (fourMonthPrice !== undefined) {
+      const change = await updateConfig(
+        CONFIG_KEYS.fourMonthPrice,
+        fourMonthPrice.toString(),
+        adminId,
+        adminEmail,
+        reason
+      );
+      if (change) {
+        changes.push({ setting: 'fourMonthPrice', ...change });
       }
     }
 
@@ -475,6 +513,8 @@ function getDescription(key: string): string {
       return '3-day trial plan price in USD (dLocal only)';
     case 'affiliate_annual_price':
       return 'Annual PRO subscription price in USD (billed once a year)';
+    case 'affiliate_four_month_price':
+      return 'Four-month PRO subscription price in USD (billed once every four months)';
     default:
       return '';
   }

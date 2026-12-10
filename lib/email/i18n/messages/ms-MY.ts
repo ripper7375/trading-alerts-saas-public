@@ -30,6 +30,7 @@ export const msMY: EmailMessages = {
   'billing.perMonth': '{price}/bulan',
   'billing.perYear': '{price}/tahun',
   'billing.perThreeDays': '{price}/3 hari',
+  'billing.perFourMonths': '{price}/4 bulan',
 
   'security.changePassword': 'Tukar kata laluan anda dengan segera',
   'security.secureButton': 'Lindungi Akaun Saya',
@@ -298,4 +299,24 @@ export const msMY: EmailMessages = {
   'commission.rate': '**Kadar Komisen:** {percent}% daripada hasil langganan',
   'commission.button': 'Lihat Papan Pemuka',
   'commission.subject': 'Komisen Diperoleh! {amount} - {app}',
+  'trialEnding.subject': 'Percubaan percuma anda tamat pada {date}',
+  'trialEnding.heading': 'Percubaan percuma anda hampir tamat',
+  'trialEnding.body': 'Percubaan PRO percuma 7 hari anda tamat pada {date}.',
+  'trialEnding.pay':
+    'Untuk kekal dengan PRO, bayar melalui pindahan bank atau PromptPay sebelum itu. Halaman pembayaran menunjukkan jumlah semasa.',
+  'trialEnding.bonus':
+    'Jika anda membuat pindahan sebelum percubaan tamat, anda mendapat satu bulan tambahan secara percuma.',
+  'trialEnding.notice':
+    'Percubaan PRO percuma anda tamat pada {date}. Bayar melalui pindahan bank atau PromptPay sebelum itu untuk kekal dengan PRO.',
+  'renewal.subject': 'Akses PRO anda tamat pada {date}',
+  'renewal.heading': 'Masa untuk memperbaharui akses PRO anda',
+  'renewal.body':
+    'Akses PRO prabayar anda tamat pada {date}. Ia tidak diperbaharui secara automatik.',
+  'renewal.pay':
+    'Untuk meneruskan, bayar melalui pindahan bank atau PromptPay. Tempoh baharu bermula apabila tempoh ini tamat, jadi anda tidak kehilangan hari dengan membayar awal.',
+  'renewal.notice':
+    'Akses PRO anda tamat pada {date}. Perbaharui melalui pindahan bank atau PromptPay; anda tidak kehilangan hari dengan membayar awal.',
+  'reminder.otherwise':
+    'Jika anda tidak berbuat apa-apa, akaun anda akan kembali ke pelan FREE. Tiada caj dikenakan.',
+  'reminder.payLink': 'Buka halaman pembayaran',
 };

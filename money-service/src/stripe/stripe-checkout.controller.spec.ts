@@ -38,7 +38,10 @@ describe('StripeCheckoutController', () => {
       },
     }) as AuthenticatedRequest;
 
+  let getDiscountPercentMock: jest.Mock;
+
   beforeEach(async () => {
+    getDiscountPercentMock = jest.fn().mockResolvedValue(20);
     prismaMock = createPrismaMock();
     stripeServiceMock = {
       createCheckoutSession: jest.fn(),
@@ -64,6 +67,9 @@ describe('StripeCheckoutController', () => {
             getThreeDayPriceUsd: jest.fn().mockResolvedValue(2.49),
             getCodesPerMonth: jest.fn().mockResolvedValue(12),
             getAnnualPriceUsd: jest.fn().mockResolvedValue(350),
+            getFourMonthPriceUsd: jest.fn().mockResolvedValue(95),
+            // the SystemConfig discount: a ceiling on a code's own discount
+            getDiscountPercent: getDiscountPercentMock,
           },
         },
         {
@@ -239,6 +245,75 @@ describe('StripeCheckoutController', () => {
     );
   });
 
+  describe('PRICING_V2_ENABLED (WP-A2)', () => {
+    const setFlag = (value: string | undefined) => {
+      configServiceMock.get.mockImplementation((key: string) =>
+        key === 'NEXTAUTH_URL'
+          ? 'https://app.example.test'
+          : key === 'PRICING_V2_ENABLED'
+            ? value
+            : undefined
+      );
+    };
+
+    beforeEach(() => {
+      stripeServiceMock.createCheckoutSession.mockResolvedValue({
+        id: 'cs_1',
+        url: 'https://checkout.stripe.com/pay/cs_1',
+      });
+    });
+
+    const charged = () => {
+      const call = stripeServiceMock.createCheckoutSession.mock.calls[0] ?? [];
+      return [call[8], call[9]];
+    };
+
+    it('flag off: no period is monthly; four_month is not honoured', async () => {
+      setFlag(undefined);
+      await controller.createCheckout(makeRequest(), {});
+      expect(charged()).toEqual([35, 'monthly']);
+      stripeServiceMock.createCheckoutSession.mockClear();
+      await controller.createCheckout(makeRequest(), {
+        billingPeriod: 'four_month',
+      });
+      expect(charged()).toEqual([35, 'monthly']);
+    });
+
+    it('flag on: four_month charges the SystemConfig four-month price', async () => {
+      setFlag('true');
+      await controller.createCheckout(makeRequest(), {
+        billingPeriod: 'four_month',
+      });
+      expect(charged()).toEqual([95, 'four_month']);
+      expect(
+        stripeServiceMock.buildCheckoutIdempotencyKey
+      ).toHaveBeenCalledWith('user-1', undefined, 'four_month');
+    });
+
+    it('flag on: yearly charges the annual price', async () => {
+      setFlag('true');
+      await controller.createCheckout(makeRequest(), {
+        billingPeriod: 'yearly',
+      });
+      expect(charged()).toEqual([350, 'yearly']);
+    });
+
+    it.each([
+      [{ billingPeriod: 'monthly' as const }],
+      [{ billingPeriod: 'three_day' as never }],
+      [{}],
+    ])('flag on: %j is refused with 400 PLAN_NOT_AVAILABLE', async (body) => {
+      setFlag('true');
+      await expect(
+        controller.createCheckout(makeRequest(), body)
+      ).rejects.toMatchObject({
+        response: { code: 'PLAN_NOT_AVAILABLE' },
+        status: 400,
+      });
+      expect(stripeServiceMock.createCheckoutSession).not.toHaveBeenCalled();
+    });
+  });
+
   it('applies the discount from a valid affiliate code', async () => {
     prismaMock.affiliateCode.findFirst.mockResolvedValue({
       discountPercent: 15,
@@ -266,6 +341,54 @@ describe('StripeCheckoutController', () => {
       'monthly',
       true
     );
+  });
+
+  describe('SystemConfig discount is a ceiling on the code (the program is neutral at 0)', () => {
+    const checkoutWithCode = async (): Promise<void> => {
+      prismaMock.affiliateCode.findFirst.mockResolvedValue({
+        discountPercent: 20,
+        affiliateProfile: { status: 'ACTIVE' },
+      } as never);
+      stripeServiceMock.createCheckoutSession.mockResolvedValue({
+        id: 'cs_ceiling',
+        url: 'https://checkout.stripe.com/pay/cs_ceiling',
+      });
+      await controller.createCheckout(makeRequest(), {
+        affiliateCode: 'good10',
+      });
+    };
+    const discountPassed = (): unknown =>
+      stripeServiceMock.createCheckoutSession.mock.calls[0]?.[5];
+
+    it('SystemConfig 0 and a code issued at 20: accepted and attributed, at 0%', async () => {
+      getDiscountPercentMock.mockResolvedValue(0);
+
+      await checkoutWithCode();
+
+      expect(discountPassed()).toBe(0);
+      expect(stripeServiceMock.createCheckoutSession.mock.calls[0]?.[4]).toBe(
+        'GOOD10'
+      );
+    });
+
+    it('SystemConfig 10 and a code issued at 20: 10%', async () => {
+      getDiscountPercentMock.mockResolvedValue(10);
+
+      await checkoutWithCode();
+
+      expect(discountPassed()).toBe(10);
+    });
+
+    it('no code: the ceiling is not read', async () => {
+      stripeServiceMock.createCheckoutSession.mockResolvedValue({
+        id: 'cs_plain',
+        url: 'https://checkout.stripe.com/pay/cs_plain',
+      });
+
+      await controller.createCheckout(makeRequest(), undefined);
+
+      expect(getDiscountPercentMock).not.toHaveBeenCalled();
+    });
   });
 
   it('throws 400 AFFILIATE_CODE_FIRST_TIME_ONLY when a returning subscriber submits an affiliate code (recurring-commission follow-up)', async () => {

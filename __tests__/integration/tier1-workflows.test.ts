@@ -32,6 +32,10 @@ jest.mock('@/lib/db/prisma', () => ({
       update: (...args: unknown[]) => mockUserUpdate(...args),
       findUnique: (...args: unknown[]) => mockUserFindUnique(...args),
     },
+    // WP-B6: card checkout closes any unpaid transfer order
+    transferOrder: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
     subscription: {
       findFirst: (...args: unknown[]) => mockSubscriptionFindFirst(...args),
       update: (...args: unknown[]) => mockSubscriptionUpdate(...args),

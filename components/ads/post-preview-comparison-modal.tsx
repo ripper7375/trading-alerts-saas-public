@@ -23,6 +23,9 @@ import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { cn } from '@/lib/utils';
 
+import { useThTrial } from './th-trial-context';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
+
 /** `window.localStorage` itself throws where storage is blocked. */
 function browserStorage(): Storage | null {
   try {
@@ -189,8 +192,13 @@ export function PostPreviewComparisonDialog({
   aiAnalystEnabled?: boolean;
 }): React.JSX.Element {
   const { t, formatCurrency } = useLocale();
+  const thTrial = useThTrial();
   // the admin's SystemConfig PRO price, as charged at checkout
-  const { regularPrice } = useAffiliateConfig();
+  const {
+    regularPrice,
+    fourMonthPrice = 0,
+    pricingV2 = false,
+  } = useAffiliateConfig();
 
   const freeLines: PlanLine[] = [
     { text: t('terminalAds.freeModal.free_charts'), included: true },
@@ -237,17 +245,31 @@ export function PostPreviewComparisonDialog({
           <PlanCard
             name={t('terminalAds.freeModal.pro_name')}
             tag={t('terminalAds.freeModal.pro_tag')}
-            price={fillTemplate(t('terminalAds.freeModal.pro_price'), {
-              price: formatCurrency(regularPrice),
-            })}
+            price={fillTemplate(
+              t(
+                pricingV2
+                  ? 'terminalAds.freeModal.pro_price_four'
+                  : 'terminalAds.freeModal.pro_price'
+              ),
+              {
+                price: formatCurrency(
+                  pricingV2 ? fourMonthPrice : regularPrice
+                ),
+              }
+            )}
             lines={proLines}
             highlighted
           />
         </div>
 
         <p className="text-xs text-muted-foreground">
-          {t('terminalAds.end.small_print')}
+          {t(
+            thTrial
+              ? 'terminalAds.end.small_print_th'
+              : 'terminalAds.end.small_print'
+          )}
         </p>
+        <TaxExcludedNote />
 
         <DialogFooter className="gap-2 sm:space-x-0">
           <Button variant="outline" onClick={onClose}>

@@ -29,6 +29,7 @@ export const ko: EmailMessages = {
   'billing.perMonth': '월 {price}',
   'billing.perYear': '연 {price}',
   'billing.perThreeDays': '3일 {price}',
+  'billing.perFourMonths': '4개월 {price}',
 
   'security.changePassword': '즉시 비밀번호를 변경하세요',
   'security.secureButton': '내 계정 보호하기',
@@ -258,4 +259,24 @@ export const ko: EmailMessages = {
   'commission.rate': '**수수료율:** 구독 수익의 {percent}%',
   'commission.button': '대시보드 보기',
   'commission.subject': '수수료를 받았습니다! {amount} - {app}',
+  'trialEnding.subject': '무료 체험이 {date}에 종료됩니다',
+  'trialEnding.heading': '무료 체험이 곧 종료됩니다',
+  'trialEnding.body': '7일 PRO 무료 체험이 {date}에 종료됩니다.',
+  'trialEnding.pay':
+    'PRO를 계속 이용하려면 그 전에 계좌 이체 또는 PromptPay로 결제하세요. 결제 페이지에서 현재 금액을 확인할 수 있습니다.',
+  'trialEnding.bonus':
+    '체험이 끝나기 전에 이체하면 한 달을 무료로 더 드립니다.',
+  'trialEnding.notice':
+    'PRO 무료 체험이 {date}에 종료됩니다. PRO를 유지하려면 그 전에 계좌 이체 또는 PromptPay로 결제하세요.',
+  'renewal.subject': 'PRO 이용 기간이 {date}에 종료됩니다',
+  'renewal.heading': 'PRO 이용을 갱신할 때입니다',
+  'renewal.body':
+    '선불 PRO 이용 기간이 {date}에 종료됩니다. 자동으로 갱신되지 않습니다.',
+  'renewal.pay':
+    '계속 이용하려면 계좌 이체 또는 PromptPay로 결제하세요. 새 기간은 현재 기간이 끝난 뒤 시작되므로 미리 결제해도 손해 보는 날이 없습니다.',
+  'renewal.notice':
+    'PRO 이용 기간이 {date}에 종료됩니다. 계좌 이체 또는 PromptPay로 갱신하세요. 미리 결제해도 날짜 손해가 없습니다.',
+  'reminder.otherwise':
+    '아무것도 하지 않으면 계정은 FREE 요금제로 돌아갑니다. 요금은 청구되지 않습니다.',
+  'reminder.payLink': '결제 페이지 열기',
 };

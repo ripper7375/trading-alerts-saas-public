@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 
+import { ThTrialProvider } from '@/components/ads/th-trial-context';
 import { getServerAppearance } from '@/lib/appearance/server-appearance';
+import { isNoCardTrialOfferedHere } from '@/lib/trial/no-card-availability';
 
 interface TerminalAdsLayoutProps {
   children: React.ReactNode;
@@ -26,6 +29,8 @@ export default async function TerminalAdsLayout({
   children,
 }: TerminalAdsLayoutProps): Promise<React.ReactElement> {
   const appearance = await getServerAppearance();
+  // WP-B4: which trial wording this visitor reads
+  const thTrial = isNoCardTrialOfferedHere(await headers());
 
   return (
     <div
@@ -38,7 +43,7 @@ export default async function TerminalAdsLayout({
         } as React.CSSProperties
       }
     >
-      {children}
+      <ThTrialProvider available={thTrial}>{children}</ThTrialProvider>
     </div>
   );
 }

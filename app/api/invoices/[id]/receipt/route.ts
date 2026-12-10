@@ -25,6 +25,7 @@ import {
 } from '@/lib/admin/user-view-as';
 import { authOptions } from '@/lib/auth/auth-options';
 import { buildDlocalReceipt } from '@/lib/billing/dlocal-receipt';
+import { buildTransferReceipt } from '@/lib/billing/transfer-receipt';
 import { renderReceiptPdf } from '@/lib/billing/receipt-pdf';
 import { prisma } from '@/lib/db/prisma';
 
@@ -57,7 +58,7 @@ export async function GET(
       where: {
         id,
         userId: subject.userId,
-        provider: 'DLOCAL',
+        provider: { in: ['DLOCAL', 'BANK_TRANSFER'] },
         status: 'COMPLETED',
       },
     });
@@ -71,10 +72,24 @@ export async function GET(
       select: { name: true, email: true },
     });
 
-    const receipt = buildDlocalReceipt(payment, {
+    const customer = {
       name: user?.name ?? null,
       email: user?.email ?? null,
-    });
+    };
+    // A Thai bank transfer names the payee the order was made with (WP-B3).
+    const receipt =
+      payment.provider === 'BANK_TRANSFER'
+        ? buildTransferReceipt(
+            payment,
+            customer,
+            (
+              await prisma.transferOrder.findUnique({
+                where: { reference: payment.providerPaymentId },
+                select: { payeeNameShown: true },
+              })
+            )?.payeeNameShown ?? null
+          )
+        : buildDlocalReceipt(payment, customer);
     const pdf = await renderReceiptPdf(receipt);
 
     return new NextResponse(Buffer.from(pdf), {

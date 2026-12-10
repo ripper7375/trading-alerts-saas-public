@@ -115,6 +115,21 @@ describe('displayStateOf: EXPIRING', () => {
   });
 });
 
+describe('allowedActionsOf: dLocal is closed to new purchases (WP-A2)', () => {
+  it('pricingV2 on: a live dLocal plan has no renew_now, and nothing else to do', () => {
+    expect(allowedActionsOf(dLocal({ pricingV2: true }))).toEqual([]);
+    expect(
+      allowedActionsOf(dLocal({ pricingV2: true, expiresAt: inHours(24) }))
+    ).toEqual([]);
+  });
+
+  it('pricingV2 off: renew_now as before', () => {
+    expect(allowedActionsOf(dLocal({ pricingV2: false }))).toEqual([
+      'renew_now',
+    ]);
+  });
+});
+
 describe('allowedActionsOf: renew_now (W6)', () => {
   it('an ACTIVE dLocal plan can be renewed at any time, with nothing else', () => {
     expect(allowedActionsOf(dLocal({}))).toEqual(['renew_now']);

@@ -93,6 +93,19 @@ describe('StripeService', () => {
         return mockSessionsCreate.mock.calls[0][0] as Record<string, unknown>;
       };
 
+      it('marks the session trial=1 when the trial is attached, so the webhook can record the grant (WP-B1)', async () => {
+        const params = await createSession(true);
+        expect(params['metadata']).toMatchObject({ trial: '1' });
+      });
+
+      it('leaves the marker off when no trial is attached', async () => {
+        for (const eligible of [false, undefined]) {
+          mockSessionsCreate.mockClear();
+          const params = await createSession(eligible);
+          expect(params['metadata']).not.toHaveProperty('trial');
+        }
+      });
+
       it('attaches trial_period_days: 7 when eligibleForTrial is true', async () => {
         const params = await createSession(true);
 
@@ -330,6 +343,41 @@ describe('StripeService', () => {
         },
         quantity: 1,
       });
+    });
+
+    it('bills the four-month plan every 4 months on the same product (WP-A2)', async () => {
+      await expect(
+        service.buildProLineItem('price_pro_123', 95, 'four_month')
+      ).resolves.toEqual({
+        price_data: {
+          currency: 'usd',
+          unit_amount: 9500,
+          product: 'prod_pro',
+          recurring: { interval: 'month', interval_count: 4 },
+        },
+        quantity: 1,
+      });
+    });
+
+    it('refuses a four-month checkout without the SystemConfig price', async () => {
+      await expect(
+        service.buildProLineItem('price_pro_123', undefined, 'four_month')
+      ).rejects.toThrow('four-month checkout needs');
+    });
+
+    it('a four-month attempt has its own idempotency key (WP-A2)', () => {
+      const monthly = service.buildCheckoutIdempotencyKey('u', undefined);
+      const four = service.buildCheckoutIdempotencyKey(
+        'u',
+        undefined,
+        'four_month'
+      );
+      const yearly = service.buildCheckoutIdempotencyKey(
+        'u',
+        undefined,
+        'yearly'
+      );
+      expect(new Set([monthly, four, yearly]).size).toBe(3);
     });
 
     it('refuses an annual checkout without the SystemConfig annual price', async () => {

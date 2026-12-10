@@ -247,7 +247,8 @@ export async function renderReceiptPdf(
   y -= 16;
   text(
     pen,
-    `Paid in ${receipt.amountPaid.currency.toUpperCase()} via dLocal. Prices are set in USD; the conversion is shown below.`,
+    receipt.paidVia?.note ??
+      `Paid in ${receipt.amountPaid.currency.toUpperCase()} via dLocal. Prices are set in USD; the conversion is shown below.`,
     MARGIN,
     y,
     { muted: true }
@@ -311,7 +312,7 @@ export async function renderReceiptPdf(
     y -= 22;
     text(
       pen,
-      `Exchange rate applied by dLocal at the time of payment: 1 USD = ${formatReceiptRate(receipt.exchangeRate)} ${receipt.amountPaid.currency.toUpperCase()}`,
+      `${receipt.paidVia?.rateLabel ?? 'Exchange rate applied by dLocal at the time of payment'}: 1 USD = ${formatReceiptRate(receipt.exchangeRate)} ${receipt.amountPaid.currency.toUpperCase()}`,
       MARGIN,
       y,
       { muted: true }

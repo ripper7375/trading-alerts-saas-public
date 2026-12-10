@@ -169,11 +169,25 @@ describe('lib/stripe/stripe.ts: plan change', () => {
     const sub = (data: unknown[]) =>
       ({ items: { data } }) as unknown as Stripe.Subscription;
 
-    it('returns the one item and its interval', () => {
+    it('returns the one item, its interval and its interval count', () => {
       expect(proItemOf(sub([PRO_MONTHLY_ITEM]))).toEqual({
         id: 'si_1',
         interval: 'month',
+        intervalCount: 1,
       });
+    });
+
+    it('reads the interval count of a four-month item (WP-A1)', () => {
+      expect(
+        proItemOf(
+          sub([
+            {
+              id: 'si_4',
+              price: { recurring: { interval: 'month', interval_count: 4 } },
+            },
+          ])
+        )
+      ).toEqual({ id: 'si_4', interval: 'month', intervalCount: 4 });
     });
 
     it('leaves a subscription alone that has no item or more than one', () => {
@@ -186,6 +200,7 @@ describe('lib/stripe/stripe.ts: plan change', () => {
       expect(proItemOf(sub([{ id: 'si_1', price: {} }]))).toEqual({
         id: 'si_1',
         interval: null,
+        intervalCount: 1,
       });
     });
   });

@@ -5,18 +5,14 @@
  *
  * Revenue scope (explicit product decision, not the spec doc's literal
  * Invoice-only SQL): merges Stripe-billed `Invoice.amountTotal` with
- * completed dLocal `Payment.amountUSD` rows, so "Monthly Sales" reflects
+ * completed dLocal and bank-transfer `Payment.amountUSD` rows, so "Monthly Sales" reflects
  * true total company revenue across both processors rather than
  * understating it by excluding every dLocal-billed country. VAT/tax
- * surveillance (Metric #17, in regional.ts) intentionally stays
- * Invoice-only -- Stripe Tax/OSS is inherently Stripe-specific and dLocal
- * countries handle local tax differently, so that scope split is correct,
- * not an oversight.
+ * surveillance (Metric #17) counts the same sources (threshold-sales.ts).
  *
- * `Payment` has no dedicated completion timestamp (only createdAt/updatedAt)
- * -- `createdAt` is used as the revenue-recognition date for dLocal rows,
- * since dLocal payments are created synchronously at completion time
- * (unlike Stripe's async invoice.payment_succeeded webhook flow).
+ * A sale is dated by `Payment.paidAt` (when the money arrived; a transfer is
+ * approved later than that), falling back to `createdAt` for dLocal rows
+ * written before the column existed.
  *
  * @module lib/admin/analytics/revenue
  */
@@ -147,9 +143,9 @@ async function fetchRevenueAnalytics(
         FROM "Invoice"
         WHERE "paidAt" IS NOT NULL
         UNION ALL
-        SELECT "createdAt" AS txn_date, "amountUSD"::float8 AS amount_usd
+        SELECT COALESCE("paidAt", "createdAt") AS txn_date, "amountUSD"::float8 AS amount_usd
         FROM "Payment"
-        WHERE "provider" = 'DLOCAL' AND "status" = 'COMPLETED'
+        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
       ),
       monthly_sales AS (
         SELECT
@@ -180,9 +176,9 @@ async function fetchRevenueAnalytics(
         FROM "Invoice"
         WHERE "paidAt" IS NOT NULL
         UNION ALL
-        SELECT "createdAt" AS txn_date, "amountUSD"::float8 AS amount_usd
+        SELECT COALESCE("paidAt", "createdAt") AS txn_date, "amountUSD"::float8 AS amount_usd
         FROM "Payment"
-        WHERE "provider" = 'DLOCAL' AND "status" = 'COMPLETED'
+        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
       ),
       quarterly_sales AS (
         SELECT

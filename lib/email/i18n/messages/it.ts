@@ -29,6 +29,7 @@ export const it: EmailMessages = {
   'billing.perMonth': '{price}/mese',
   'billing.perYear': '{price}/anno',
   'billing.perThreeDays': '{price}/3 giorni',
+  'billing.perFourMonths': '{price}/4 mesi',
 
   'security.changePassword': 'Cambia subito la password',
   'security.secureButton': 'Proteggi il mio account',
@@ -285,4 +286,25 @@ export const it: EmailMessages = {
     "**Percentuale di commissione:** {percent}% dei ricavi dell'abbonamento",
   'commission.button': 'Visualizza la dashboard',
   'commission.subject': 'Commissione guadagnata! {amount} - {app}',
+  'trialEnding.subject': 'La tua prova gratuita termina il {date}',
+  'trialEnding.heading': 'La tua prova gratuita sta per terminare',
+  'trialEnding.body':
+    'La tua prova gratuita PRO di 7 giorni termina il {date}.',
+  'trialEnding.pay':
+    "Per mantenere PRO, paga con bonifico bancario o PromptPay prima di allora. La pagina di pagamento mostra l'importo attuale.",
+  'trialEnding.bonus':
+    'Se effettui il bonifico prima della fine della prova, ricevi un mese in più gratis.',
+  'trialEnding.notice':
+    'La tua prova gratuita PRO termina il {date}. Paga con bonifico o PromptPay prima di allora per mantenere PRO.',
+  'renewal.subject': 'Il tuo accesso PRO termina il {date}',
+  'renewal.heading': 'È ora di rinnovare il tuo accesso PRO',
+  'renewal.body':
+    'Il tuo accesso PRO prepagato termina il {date}. Non si rinnova automaticamente.',
+  'renewal.pay':
+    'Per continuare, paga con bonifico bancario o PromptPay. Il nuovo periodo inizia quando finisce quello attuale, quindi pagando in anticipo non perdi giorni.',
+  'renewal.notice':
+    'Il tuo accesso PRO termina il {date}. Rinnova con bonifico o PromptPay; pagando in anticipo non perdi giorni.',
+  'reminder.otherwise':
+    'Se non fai nulla, il tuo account torna al piano FREE. Non viene addebitato nulla.',
+  'reminder.payLink': 'Apri la pagina di pagamento',
 };

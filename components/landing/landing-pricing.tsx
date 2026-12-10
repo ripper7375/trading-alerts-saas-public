@@ -9,6 +9,7 @@ import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { useHydrationSafeCurrency } from '@/lib/hooks/useHydrationSafeCurrency';
 import { PRO_TIER_CONFIG } from '@/lib/tier-config';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 /**
  * Ported from seed-code's landing-pricing.tsx, which hardcoded the PRO price
@@ -33,12 +34,18 @@ export function LandingPricing() {
     annualPrice,
     annualSavingsPercent,
     calculateDiscountedPrice,
+    fourMonthPrice = 0,
+    pricingV2 = false,
   } = useAffiliateConfig();
+  // The plan on sale: four months while the server flag is on (WP-A3).
+  const basePrice = pricingV2 ? fourMonthPrice : regularPrice;
 
-  const discountedPrice = calculateDiscountedPrice(regularPrice);
-  const proPriceDisplay = affiliateCode
+  // A ?ref= link changes the page only while a discount exists
+  const refDiscount = Boolean(affiliateCode) && discountPercent > 0;
+  const discountedPrice = calculateDiscountedPrice(basePrice);
+  const proPriceDisplay = refDiscount
     ? discountedPrice.toFixed(2)
-    : regularPrice.toFixed(2);
+    : basePrice.toFixed(2);
 
   return (
     <section
@@ -63,7 +70,7 @@ export function LandingPricing() {
         </div>
 
         {/* Affiliate discount banner -- only when a ?ref= code is present */}
-        {affiliateCode && (
+        {refDiscount && (
           <div className="mx-auto mb-10 max-w-2xl rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-500/15 via-emerald-500/5 to-slate-100 p-4 text-center dark:from-emerald-500/10 dark:via-[#0d101a] dark:to-[#090b14]">
             <p className="text-sm text-slate-700 dark:text-slate-300">
               <span className="font-bold text-emerald-700 dark:text-emerald-400">
@@ -157,14 +164,16 @@ export function LandingPricing() {
               <div className="mb-6 flex items-baseline space-x-2">
                 {affiliateCode && (
                   <span className="font-mono text-lg text-slate-400 line-through dark:text-slate-600">
-                    {formatCurrency(regularPrice)}
+                    {formatCurrency(basePrice)}
                   </span>
                 )}
                 <span className="font-mono text-4xl font-extrabold text-slate-900 dark:text-white">
                   {formatCurrency(Number(proPriceDisplay))}
                 </span>
                 <span className="text-sm text-slate-500 dark:text-slate-400">
-                  {t('/ month')}
+                  {pricingV2
+                    ? t('pricing.per_four_months', '/ 4 months')
+                    : t('/ month')}
                 </span>
               </div>
               <p className="-mt-4 mb-6 text-xs text-slate-600 dark:text-slate-400">
@@ -178,6 +187,7 @@ export function LandingPricing() {
                   .replace('{price}', formatCurrency(annualPrice))
                   .replace('{percent}', String(annualSavingsPercent))}
               </p>
+              <TaxExcludedNote className="-mt-4 mb-6 text-slate-500 dark:text-slate-400" />
               <p className="mb-6 text-sm text-slate-700 dark:text-slate-300">
                 {t(
                   'Multi-timeframe channel overlay, up to 100 price alerts, and charts without watermark.'

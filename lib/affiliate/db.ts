@@ -57,6 +57,7 @@ export async function getAffiliateConfigFromDB(): Promise<DynamicAffiliateConfig
             'affiliate_base_price',
             'affiliate_three_day_price',
             'affiliate_annual_price',
+            'affiliate_four_month_price',
           ],
         },
       },
@@ -83,6 +84,9 @@ export async function getAffiliateConfigFromDB(): Promise<DynamicAffiliateConfig
         configMap['affiliate_three_day_price'] || '1.99'
       ),
       annualPriceUsd: parseFloat(configMap['affiliate_annual_price'] || '290'),
+      fourMonthPriceUsd: parseFloat(
+        configMap['affiliate_four_month_price'] || '80'
+      ),
     };
   } catch (error) {
     console.error(
@@ -97,6 +101,7 @@ export async function getAffiliateConfigFromDB(): Promise<DynamicAffiliateConfig
       basePriceUsd: AFFILIATE_CONFIG.BASE_PRICE_USD,
       threeDayPriceUsd: 1.99,
       annualPriceUsd: 290,
+      fourMonthPriceUsd: 80,
     };
   }
 }
@@ -167,4 +172,13 @@ export async function getThreeDayPriceUsd(): Promise<number> {
 export async function getAnnualPriceUsd(): Promise<number> {
   const config = await getAffiliateConfigFromDB();
   return config.annualPriceUsd;
+}
+
+/**
+ * Get the four-month PRO price from SystemConfig (`affiliate_four_month_price`)
+ * @returns Current four-month price in USD, billed once every four months
+ */
+export async function getFourMonthPriceUsd(): Promise<number> {
+  const config = await getAffiliateConfigFromDB();
+  return config.fourMonthPriceUsd;
 }

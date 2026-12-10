@@ -1,7 +1,7 @@
 /**
  * BI Dashboard Jurisdiction & VAT/Sales-Tax Threshold Reference Data
  *
- * The 17 "primary statutory jurisdictions" used throughout the DavinTrade
+ * The 18 jurisdictions used throughout the DavinTrade
  * Business Intelligence dashboards (Metrics #13-#19), sourced from
  * `davintrade-dashboard-stack/countries-vat-and-business-dashboard.xlsx`'s
  * "Tax Rules & Thresholds" sheet -- the only place in this codebase (or its
@@ -10,6 +10,11 @@
  * missing SG/HK/TW/KR) -- that file answers "which countries can pay via
  * dLocal", this one answers "which jurisdictions does BI/tax reporting
  * track", and the two lists differ.
+ *
+ * Malaysia was added on 2026-12-10: the workbook lacks it, yet it is a launch
+ * market. Foreign digital service providers register once sales to Malaysian
+ * consumers pass RM 500,000 in 12 months. Its rate is that day's, from the
+ * same source as the rest.
  *
  * Two corrections versus the plan doc's prose (workbook is authoritative):
  * - NG has a real threshold (NGN 25,000,000) -- NOT a zero-threshold,
@@ -139,6 +144,16 @@ export const JURISDICTIONS: JurisdictionConfig[] = [
     thresholdLocalAmount: 1_800_000,
     evaluationPeriod: 'Fiscal/accounting year',
     approxUsdFxRate: 33.11, // live snapshot 2026-08-31, exchangerate-api.com
+  },
+  {
+    iso: 'MY',
+    name: 'Malaysia',
+    countryCodesInGroup: ['MY'],
+    thresholdKind: 'AMOUNT',
+    thresholdCurrency: 'MYR',
+    thresholdLocalAmount: 500_000,
+    evaluationPeriod: 'Rolling 12-month digital service sales to MY consumers',
+    approxUsdFxRate: 4.1347, // live snapshot 2026-12-10, open.er-api.com
   },
   {
     iso: 'SG',
@@ -312,7 +327,7 @@ export function resolveJurisdictionIso(
 
 /**
  * Builds the `CASE WHEN ... END` SQL fragment (spec §2.1) that buckets a
- * country-code column into one of the 17 jurisdiction ISO codes or
+ * country-code column into one of the jurisdiction ISO codes or
  * 'OTHERS'. Returns a plain string for use inside `Prisma.raw()` -- safe
  * because every value here comes from the compile-time JURISDICTIONS
  * table above, never from request input.
@@ -342,7 +357,9 @@ export interface AlertClassification {
  */
 export function classifyAlertLevel(
   cfg: JurisdictionConfig,
-  trailing12mUsd: number
+  trailing12mUsd: number,
+  /** The same sales in the threshold's currency, where already worked out. */
+  localSales: number = trailing12mUsd * cfg.approxUsdFxRate
 ): AlertClassification {
   if (cfg.thresholdKind === 'NONE') {
     return {
@@ -352,7 +369,7 @@ export function classifyAlertLevel(
     };
   }
 
-  const approxLocalSales = trailing12mUsd * cfg.approxUsdFxRate;
+  const approxLocalSales = localSales;
 
   if (cfg.thresholdKind === 'ZERO') {
     return {

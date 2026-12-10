@@ -30,6 +30,7 @@ export const ar: EmailMessages = {
   'billing.perMonth': '{price}/شهريًا',
   'billing.perYear': '{price}/سنويًا',
   'billing.perThreeDays': '{price}/3 أيام',
+  'billing.perFourMonths': '{price}/4 أشهر',
 
   'security.changePassword': 'غيّر كلمة المرور فورًا',
   'security.secureButton': 'تأمين حسابي',
@@ -263,4 +264,24 @@ export const ar: EmailMessages = {
   'commission.rate': '**نسبة العمولة:** {percent}٪ من إيرادات الاشتراك',
   'commission.button': 'عرض لوحة التحكم',
   'commission.subject': 'لقد ربحت عمولة! {amount} - {app}',
+  'trialEnding.subject': 'تنتهي فترتك التجريبية المجانية في {date}',
+  'trialEnding.heading': 'فترتك التجريبية المجانية على وشك الانتهاء',
+  'trialEnding.body': 'تنتهي فترة تجربة PRO المجانية لمدة 7 أيام في {date}.',
+  'trialEnding.pay':
+    'للاحتفاظ بخطة PRO، ادفع بتحويل مصرفي أو عبر PromptPay قبل ذلك الوقت. تعرض صفحة الدفع المبلغ الحالي.',
+  'trialEnding.bonus':
+    'إذا حوّلت المبلغ قبل انتهاء الفترة التجريبية، تحصل على شهر إضافي مجانًا.',
+  'trialEnding.notice':
+    'تنتهي فترة تجربة PRO المجانية في {date}. ادفع بتحويل مصرفي أو عبر PromptPay قبل ذلك للاحتفاظ بخطة PRO.',
+  'renewal.subject': 'ينتهي وصولك إلى PRO في {date}',
+  'renewal.heading': 'حان وقت تجديد وصولك إلى PRO',
+  'renewal.body':
+    'ينتهي وصولك المدفوع مقدمًا إلى PRO في {date}. ولا يتجدد تلقائيًا.',
+  'renewal.pay':
+    'للمتابعة، ادفع بتحويل مصرفي أو عبر PromptPay. تبدأ الفترة الجديدة عند انتهاء الحالية، لذا لن تخسر أي يوم بالدفع المبكر.',
+  'renewal.notice':
+    'ينتهي وصولك إلى PRO في {date}. جدّد بتحويل مصرفي أو عبر PromptPay؛ لن تخسر أي يوم بالدفع المبكر.',
+  'reminder.otherwise':
+    'إذا لم تفعل شيئًا، يعود حسابك إلى خطة FREE. ولن يُخصم منك أي مبلغ.',
+  'reminder.payLink': 'افتح صفحة الدفع',
 };

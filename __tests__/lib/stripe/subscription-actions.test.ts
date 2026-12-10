@@ -15,6 +15,7 @@ import {
   displayStateOf,
   isPaymentProblem,
   providerOf,
+  renewsAutomatically,
   showsSubscription,
   type SubscriptionFacts,
 } from '@/lib/stripe/subscription-actions';
@@ -129,6 +130,84 @@ describe('displayStateOf', () => {
         })
       ).toBe('FREE');
     });
+  });
+});
+
+describe('providerOf with billingProvider (WP-P1)', () => {
+  it.each([
+    [{ billingProvider: 'BANK_TRANSFER' }, 'BANK_TRANSFER'],
+    [{ billingProvider: 'SKRILL', stripeSubscriptionId: null }, 'SKRILL'],
+    // A live card subscription outranks a bank-transfer marker.
+    [
+      { billingProvider: 'BANK_TRANSFER', stripeSubscriptionId: 'sub_1' },
+      'STRIPE',
+    ],
+    // dLocal keeps its precedence over everything.
+    [{ billingProvider: 'BANK_TRANSFER', dLocalPaymentId: 'dl_1' }, 'DLOCAL'],
+    [{ billingProvider: 'garbage' }, null],
+    [{ billingProvider: null, stripeSubscriptionId: 'sub_1' }, 'STRIPE'],
+  ])('%j -> %s', (row, expected) => {
+    expect(providerOf(row)).toBe(expected);
+  });
+});
+
+describe('a bank-transfer plan is a prepaid plan like dLocal (WP-P1)', () => {
+  it('does not renew by itself', () => {
+    expect(renewsAutomatically({ provider: 'BANK_TRANSFER' })).toBe(false);
+    expect(renewsAutomatically({ provider: 'SKRILL' })).toBe(false);
+  });
+
+  it('is EXPIRING within three days of expiresAt, like dLocal', () => {
+    const now = new Date('2026-12-10T00:00:00.000Z');
+    const state = displayStateOf({
+      tier: 'PRO',
+      status: 'ACTIVE',
+      provider: 'BANK_TRANSFER',
+      expiresAt: new Date('2026-12-12T00:00:00.000Z'),
+      now,
+    });
+    expect(state).toBe('EXPIRING');
+  });
+
+  it('is ACTIVE with time to spare', () => {
+    const now = new Date('2026-12-10T00:00:00.000Z');
+    expect(
+      displayStateOf({
+        tier: 'PRO',
+        status: 'ACTIVE',
+        provider: 'BANK_TRANSFER',
+        expiresAt: new Date('2027-03-01T00:00:00.000Z'),
+        now,
+      })
+    ).toBe('ACTIVE');
+  });
+
+  it.each([true, false])(
+    'ACTIVE offers renew_now and nothing else, with PRICING_V2 %s (dLocal closure does not apply)',
+    (pricingV2) => {
+      expect(
+        allowedActionsOf(facts({ provider: 'BANK_TRANSFER', pricingV2 }))
+      ).toEqual(['renew_now']);
+      expect(
+        allowedActionsOf(facts({ provider: 'SKRILL', pricingV2 }))
+      ).toEqual(['renew_now']);
+    }
+  );
+
+  it('has no cancel, no update card, whatever cancelAtPeriodEnd holds', () => {
+    const row = facts({
+      provider: 'BANK_TRANSFER',
+      cancelAtPeriodEnd: true,
+      pricingV2: true,
+    });
+    expect(displayStateOf(row)).toBe('ACTIVE');
+    expect(allowedActionsOf(row)).toEqual(['renew_now']);
+  });
+
+  it('dLocal stays closed while PRICING_V2 is on', () => {
+    expect(
+      allowedActionsOf(facts({ provider: 'DLOCAL', pricingV2: true }))
+    ).toEqual([]);
   });
 });
 

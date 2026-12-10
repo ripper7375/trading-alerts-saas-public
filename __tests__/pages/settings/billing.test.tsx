@@ -46,8 +46,12 @@ function renderBilling(): ReturnType<typeof render> {
   );
 }
 
+let mockPricingV2 = false;
 jest.mock('@/lib/hooks/useAffiliateConfig', () => ({
   useAffiliateConfig: () => ({
+    fourMonthPrice: 95,
+    annualPrice: 205,
+    pricingV2: mockPricingV2,
     config: undefined,
     discountPercent: 20,
     commissionPercent: 20,
@@ -325,6 +329,52 @@ describe('BillingSettingsPage', () => {
     expect(await screen.findByText('$19.99')).toBeInTheDocument();
     expect(screen.queryByText(/VAT/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Reverse charge/)).not.toBeInTheDocument();
+  });
+
+  describe('four-month plan (WP-A3)', () => {
+    afterEach(() => {
+      mockPricingV2 = false;
+    });
+
+    it('shows a four-month subscriber the price they pay and its period, not per month', async () => {
+      mockUseSession.mockReturnValue({ data: { user: { tier: 'PRO' } } });
+      global.fetch = mockFetchImplementation({
+        subscription: {
+          ...proSubscription,
+          subscription: {
+            ...proSubscription.subscription,
+            planType: 'FOUR_MONTH',
+            amountUsd: 80,
+          },
+        },
+      }) as unknown as typeof fetch;
+
+      renderBilling();
+
+      expect(await screen.findByText('PRO TIER')).toBeInTheDocument();
+      expect(screen.getByText('$80.00')).toBeInTheDocument();
+      expect(screen.getByText('/4 months')).toBeInTheDocument();
+      expect(screen.queryByText('/month')).not.toBeInTheDocument();
+    });
+
+    it('with the server flag on, tells a FREE user the four-month price, not a monthly one', async () => {
+      mockPricingV2 = true;
+      mockUseSession.mockReturnValue({ data: { user: { tier: 'FREE' } } });
+      global.fetch = mockFetchImplementation({
+        subscription: freeSubscription,
+      }) as unknown as typeof fetch;
+
+      renderBilling();
+
+      expect(await screen.findByText('FREE TIER')).toBeInTheDocument();
+      expect(
+        screen.getByText(/for just \$95\.00 every 4 months/)
+      ).toBeInTheDocument();
+      // the prompt makes no monthly claim (the Free card's "$0.00 /month" is not a plan)
+      expect(
+        screen.getByText(/for just \$95\.00 every 4 months/).textContent
+      ).not.toMatch(/month(?!s)/);
+    });
   });
 
   it('renders correctly for a FREE user with no subscription or invoices', async () => {

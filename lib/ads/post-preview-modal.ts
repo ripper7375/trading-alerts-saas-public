@@ -31,6 +31,7 @@ export const FREE_MODAL_DICTIONARY_KEYS = [
   'terminalAds.freeModal.pro_name',
   'terminalAds.freeModal.pro_tag',
   'terminalAds.freeModal.pro_price',
+  'terminalAds.freeModal.pro_price_four',
   'terminalAds.freeModal.pro_watermark',
   'terminalAds.freeModal.pro_overlay',
   'terminalAds.freeModal.pro_alerts',
