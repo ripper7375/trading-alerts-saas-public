@@ -145,10 +145,12 @@ search it with `Grep` instead of bulk-reading.
   Repo pins `pnpm@10.34.9` (`packageManager` and every `pnpm/action-setup`), the setting is absent from tracked
   config and from PC1 config/env, and `pnpm-lock.yaml` has no tarball/git deps. **Open:** `pnpm --version` on
   computer 2; read the Vercel and Railway install settings (not opened). Any move to pnpm 12 must be `>= 12.10.0`.
-- **Railway Config as Code cutoff 2027-01-01 (found 2026-11-29) — OPEN (Davin):** `railway.toml` /
-  `railway.json` stop being read. The dashboard builder still says Railpack on all four services (the files
-  override it today). All four have a Dockerfile since 2026-11-29. Before the cutoff, move each service's builder
-  and other file settings to the dashboard or to Infrastructure as Code.
+- **Railway Config as Code cutoff 2027-01-01 (checked 2026-12-10) — nothing has to move (Davin: optional):** read
+  from the live service config and docs.railway.com. Railway uses a `Dockerfile` found in the service's root directory
+  whatever the builder field says (it shows Railpack); healthcheck paths and the worker's `npm run start:worker` are in
+  the dashboard; the files' other values equal the Dockerfile `CMD`, `NODE_ENV` or Railway's defaults. Optional: set
+  builder = Dockerfile in the dashboard, and delete the five `railway.toml` / `railway.json` files with another deploy.
+  After the first deploy past the cutoff, check the build log shows the Dockerfile and the worker still checks alerts.
 - **Credential clean-up leftovers (2026-10-31) — OPEN (Davin):**
   Confirm 7 legacy password strings in `docs/migration/claude-chat-example-conversation.md` were never real;
   enable `secret_scanning_non_provider_patterns`; revoke old Vercel/Railway tokens; resolve Steps 7, 9, 10;
