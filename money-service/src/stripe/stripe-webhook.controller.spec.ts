@@ -19,7 +19,10 @@ describe('StripeWebhookController', () => {
     complete: jest.Mock;
     release: jest.Mock;
   };
-  let stripeServiceMock: { constructEvent: jest.Mock };
+  let stripeServiceMock: {
+    constructEvent: jest.Mock;
+    atPinnedVersion: jest.Mock;
+  };
   let webhookServiceMock: {
     handleCheckoutCompleted: jest.Mock;
     handleSubscriptionUpdated: jest.Mock;
@@ -45,7 +48,10 @@ describe('StripeWebhookController', () => {
   };
 
   beforeEach(async () => {
-    stripeServiceMock = { constructEvent: jest.fn() };
+    stripeServiceMock = {
+      constructEvent: jest.fn(),
+      atPinnedVersion: jest.fn(async (event: unknown) => event),
+    };
     webhookServiceMock = {
       handleCheckoutCompleted: jest.fn().mockResolvedValue(undefined),
       handleSubscriptionUpdated: jest.fn().mockResolvedValue(undefined),
@@ -109,6 +115,39 @@ describe('StripeWebhookController', () => {
     expect(webhookServiceMock.handleCheckoutCompleted).toHaveBeenCalled();
     expect(response.status).toHaveBeenCalledWith(200);
     expect(response.json).toHaveBeenCalledWith({ received: true });
+  });
+
+  it('gives the handler the event in the API version the code reads', async () => {
+    stripeServiceMock.constructEvent.mockReturnValue({
+      type: 'customer.subscription.updated',
+      data: { object: { shape: 'newer' } },
+    } as unknown as Stripe.Event);
+    stripeServiceMock.atPinnedVersion.mockResolvedValue({
+      type: 'customer.subscription.updated',
+      data: { object: { shape: 'ours' } },
+    });
+
+    await controller.handleWebhook(makeRequest('sig'), makeResponse());
+
+    expect(webhookServiceMock.handleSubscriptionUpdated).toHaveBeenCalledWith({
+      shape: 'ours',
+    });
+  });
+
+  it('answers 500 without running a handler when the object cannot be read, so Stripe retries', async () => {
+    stripeServiceMock.constructEvent.mockReturnValue({
+      type: 'customer.subscription.updated',
+      data: { object: {} },
+    } as unknown as Stripe.Event);
+    stripeServiceMock.atPinnedVersion.mockRejectedValue(
+      new Error('Stripe is away')
+    );
+    const response = makeResponse();
+
+    await controller.handleWebhook(makeRequest('sig'), response);
+
+    expect(response.status).toHaveBeenCalledWith(500);
+    expect(webhookServiceMock.handleSubscriptionUpdated).not.toHaveBeenCalled();
   });
 
   it('routes invoice.payment_succeeded to the service', async () => {

@@ -118,12 +118,17 @@ export class StripeWebhookController {
 
       logger.info('[Webhook] Received event', { type: event.type });
 
-      const handle = this.resolveHandler(event);
-      if (!handle) {
+      if (!this.resolveHandler(event)) {
         logger.info('[Webhook] Unhandled event type', { type: event.type });
         response.status(200).json({ received: true });
         return;
       }
+
+      // The endpoint may send a newer API version than the handlers read. A
+      // failure here answers 500, before the event is claimed, so Stripe
+      // delivers it again.
+      const current = await this.stripeService.atPinnedVersion(event);
+      const handle = this.resolveHandler(current)!;
 
       const claim = await this.eventClaims.claim(PROVIDER, event.id);
       if (claim === 'duplicate') {
