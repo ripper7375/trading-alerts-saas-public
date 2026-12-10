@@ -417,10 +417,10 @@ export class OutboxConsumerService {
     if (reminderEvent) {
       const endsAt = dateOf(event.payload, reminderEvent.key);
       if (endsAt === null) {
-        console.warn(
-          `[Outbox] ${event.eventType} event has no usable date, skipping`,
-          { outboxEventId: event.id }
-        );
+        console.warn('[Outbox] Event has no usable date, skipping', {
+          outboxEventId: event.id,
+          eventType: event.eventType,
+        });
         return { status: 'skipped', reason: 'invalid-payload' };
       }
       // A reminder delivered after its date would only be wrong.
