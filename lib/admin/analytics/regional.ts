@@ -11,6 +11,10 @@
  * before that was recorded have none, and neither does an account that
  * never signed in: both render under "Other Countries".
  *
+ * User counts and shares leave out deleted accounts (`User.deletedAt`; the
+ * row stays after a soft delete). Sales figures keep their payments: a sale
+ * still counts toward a registration threshold.
+ *
  * Metrics #16 (country revenue) and #17 (VAT/tax surveillance) share one
  * source, `getThresholdSalesByIso()`: Stripe invoices plus bank-transfer
  * and dLocal payments. A registration threshold counts a country's sales
@@ -115,6 +119,7 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
         FROM "User" u
         LEFT JOIN latest_invoice_country li ON li."userId" = u.id
         LEFT JOIN latest_session_country ls ON ls."userId" = u.id
+        WHERE u."deletedAt" IS NULL
       )
       SELECT
         ${resolvedCountryCase} AS jurisdiction_iso,
