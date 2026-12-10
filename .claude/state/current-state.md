@@ -65,6 +65,14 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-10 tax-exclusive-threshold-alerts -->
+
+> **Prices exclude tax; VAT threshold alerts (2026-12-10).** Branch `feat/tax-exclusive-and-threshold-alerts`, on top of `feat/phase1-gaps`. Davin's decision: USD 80/120 are tax-exclusive; tax is collected only where registered (never before registration).
+> (1) The Regional threshold gauges now count bank-transfer and dLocal `Payment` rows, not Stripe invoices only (`lib/admin/analytics/threshold-sales.ts`).
+> (2) `/api/cron/tax-threshold` (daily) mails `ADMIN_NOTIFY_EMAIL` at 60/80/95/100% or a first sale where there is no threshold; state in SystemConfig `tax_threshold_alert_state`.
+> (3) `TaxExcludedNote` on nine price surfaces, 20 languages.
+> **For Davin:** `CRON_SECRET`, `ADMIN_NOTIFY_EMAIL`, `RESEND_API_KEY` on Vercel, then Run the cron once; set the live Stripe price to tax-exclusive before the first sale; counsel to read the note. **The transfer flow cannot add VAT yet:** build it before registering in Thailand. Walkthrough: the private `davintrade-ads-strategy/plans/2026-12-10-merge-and-migration-walkthrough.md`.
+
 <!-- session 2026-12-10 wp-b6-phase1-gaps -->
 
 > **WP-B6 (2026-12-10): the planned items B3/P1 had left out.** Branch `feat/phase1-gaps`, stacked on `feat/th-reminders`. (1) A card checkout (both stacks) expires the account's unpaid transfer order. (2) A slip in review for 12 h queues `TRANSFER_REVIEW_OVERDUE`; operation-service mails `ADMIN_NOTIFY_EMAIL` (new on that service). (3) Daily Vercel cron `/api/cron/slip-retention` deletes slip images 90 days after the decision (D12; hash and record stay). (4) Revenue and regional queries count `BANK_TRANSFER`. (5) Billing, cancel, change-plan and the admin user page treat a transfer plan as prepaid ("Renew now" opens `/checkout/transfer`). (6) Admin user page marks a trial excluded from ad-test counts (D17).
@@ -72,13 +80,4 @@ Full historical details of earlier builds live in
 > **Also this day:** [PR #575](https://github.com/ripper7375/trading-alerts-saas-public/pull/575) pins Node 24.24.0 (security release) against `main`.
 > **For Davin:** set `ADMIN_NOTIFY_EMAIL` on operation-service; `CRON_SECRET` must exist on Vercel; no new migration. The plan of record for the order of work is the private roadmap in `davintrade-ads-strategy/plans/`.
 > **Stripe test-clock proof (test mode):** four-month trial, charge and renewal work. Found on `main`: the webhook endpoint sends API `2025-11-17.clover` while the handlers read `2024-11-20.acacia`, so `customer.subscription.updated` writes an invalid date in both stacks; and production `money-service` rejects test-mode deliveries with 400 (signature). Fix awaits Davin.
-> **Verified:** see the PR for suite totals.
-
-<!-- session 2026-12-10 wp-b4-reminders-copy -->
-
-> **WP-B4 (2026-12-10): payment reminders, Thai ad wording, legal paragraphs.** Branch `feat/th-reminders`, stacked on `feat/th-transfer-review`. money-service hourly `send-payment-reminders` (`40 * * * *`): Day 5 (72 h left) and Day 7 (24 h left, none under 6 h) of a no-card trial; 7 and 3 days before a BANK_TRANSFER period expires; nothing while a slip is in review. `ReminderSend` (unique user, kind, period end) and the outbox event are written in one transaction.
-> operation-service sends the e-mail in the reader's language, then writes the in-app notice; a reminder past its date is skipped. Links go to `/checkout/transfer` (live amount and payee notice), never a QR image.
-> Copy, all behind `TH_TRANSFER_ENABLED`: ad pages and `/free` comparison word the trial without a card for a visitor in Thailand (decided server-side in the two layouts, no request); `/terms` and `/privacy` add the bank-transfer, no-card trial, LINE and slip paragraphs. The TA-P10 claims guard now ignores only that flag's block.
-> **For Davin:** apply `prisma/migrations/20261213000000_add_reminder_send` (after the three earlier ones); set `TH_TRANSFER_ENABLED` on money-service too; deploy money-service and operation-service. **Counsel must read the new `/terms` and `/privacy` paragraphs** (no refund or slip-retention wording was invented). Real-money transfer test.
-> **Not done:** renewal reminders for old dLocal rows; native read of the new translations.
 > **Verified:** see the PR for suite totals.
