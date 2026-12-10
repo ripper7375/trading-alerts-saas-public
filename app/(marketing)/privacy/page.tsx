@@ -350,6 +350,16 @@ export default async function PrivacyPage() {
                 </a>
                 .
               </p>
+              {/* the data controller; a legal name and postal address, not translated */}
+              <address className="not-italic">
+                {/* the lines keep the page's alignment; only their text runs left to right */}
+                <div className="font-semibold">
+                  <bdi dir="ltr">DavinTrade LLC</bdi>
+                </div>
+                <div>
+                  <bdi dir="ltr">30 N Gould St, Ste R, Sheridan, WY 82801</bdi>
+                </div>
+              </address>
             </section>
           </div>
         </div>

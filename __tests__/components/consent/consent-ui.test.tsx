@@ -266,9 +266,11 @@ describe('ConsentBanner on /terminal-ads', () => {
 describe('Cookie settings dialog', () => {
   const trigger = () => screen.getByTestId('cookie-settings-trigger');
 
-  it('opens from the footer', async () => {
+  it('opens from the footer, which names DavinTrade LLC', async () => {
     withConsent(<MarketingFooter />, { version: 'v1', choice: 'reject' });
 
+    expect(screen.getByText(/DavinTrade LLC/)).toBeInTheDocument();
+    expect(screen.queryByText(/DavinTrade AI, Inc/)).not.toBeInTheDocument();
     expect(modal()).not.toHaveAttribute('open');
 
     expect(trigger()).toHaveTextContent('Cookie settings');
@@ -355,6 +357,8 @@ describe('/privacy', () => {
       'Shared first-party attribution database (davintrade.app & davintrade.com)',
       'purged after 13 months',
       'externalIdHash',
+      'DavinTrade LLC',
+      '30 N Gould St, Ste R, Sheridan, WY 82801',
       'privacy@davintrade.app',
     ]) {
       expect(text).toContain(sentence);

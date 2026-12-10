@@ -41,7 +41,7 @@ export function MarketingFooter() {
               )}
             </p>
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <span>© {new Date().getFullYear()} DavinTrade AI, Inc.</span>
+              <span>© {new Date().getFullYear()} DavinTrade LLC</span>
               <span>•</span>
               <span>{t('All rights reserved.')}</span>
             </div>
