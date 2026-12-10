@@ -168,9 +168,7 @@ describe('TransferOrderPage', () => {
     render(<TransferOrderPage reference="DT23456789AB" />);
 
     const notice = await screen.findByText(
-      t('transfer.seller_notice')
-        .replace('{payee}', 'Payee Name')
-        .replace('DavinTrade LLC', 'DavinTrade LLC')
+      t('transfer.seller_notice').replace('{payee}', 'Payee Name')
     );
     expect(notice).toHaveTextContent(/DavinTrade LLC/);
     const qr = await screen.findByAltText(t('transfer.scan_qr'));
