@@ -10,6 +10,7 @@ import { useLocale } from '@/lib/context/locale-context';
 import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { FREE_TIER_CONFIG, PRO_TIER_CONFIG } from '@/lib/tier-config';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 /**
  * Ported from seed-code's tier-comparison.tsx, which hardcoded the PRO price
@@ -271,6 +272,7 @@ export function TierComparison({
                 ).replace('{price}', formatCurrency(annualPrice))}
               </p>
             )}
+            <TaxExcludedNote className="text-slate-600 dark:text-slate-400" />
 
             <Button
               asChild

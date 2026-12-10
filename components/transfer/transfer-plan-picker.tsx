@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 type Plan = 'FOUR_MONTH' | 'YEARLY';
 
@@ -103,6 +104,7 @@ export function TransferPlanPicker(): React.ReactElement {
           </button>
         ))}
       </div>
+      <TaxExcludedNote />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

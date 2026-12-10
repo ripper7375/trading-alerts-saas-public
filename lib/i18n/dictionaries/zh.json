@@ -5568,5 +5568,6 @@
   "Eligible customers in Thailand may start a 7-day free PRO trial without a payment card after verifying a LINE account. If you do not pay before the trial ends, your account returns to the FREE plan and nothing is charged.": "符合条件的泰国客户在验证 LINE 账户后，无需支付卡即可开始 7 天 PRO 免费试用。如果您在试用结束前未付款，账户将恢复为 FREE 方案，不会扣费。",
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "如果您为在泰国开始免费试用而验证 LINE 账户，我们会从 LINE 收到账户标识符，并且只保存其带密钥的哈希值，以便每个 LINE 账户仅获得一次免费试用。",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "如果您通过银行转账或 PromptPay 付款，我们会收集您上传的付款凭证，其中可能显示您的姓名和银行账户信息。我们将其非公开保存，用于核对付款并保留会计记录。",
-  "billing.paid_via_transfer": "已通过银行转账或 PromptPay 付款"
+  "billing.paid_via_transfer": "已通过银行转账或 PromptPay 付款",
+  "pricing.tax_excluded": "价格不含税。如果我们必须在您所在的国家/地区代收税款，税款将在结账时加收。"
 }

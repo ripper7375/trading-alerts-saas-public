@@ -9,6 +9,7 @@ import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { useHydrationSafeCurrency } from '@/lib/hooks/useHydrationSafeCurrency';
 import { PRO_TIER_CONFIG } from '@/lib/tier-config';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 /**
  * Ported from seed-code's landing-pricing.tsx, which hardcoded the PRO price
@@ -186,6 +187,7 @@ export function LandingPricing() {
                   .replace('{price}', formatCurrency(annualPrice))
                   .replace('{percent}', String(annualSavingsPercent))}
               </p>
+              <TaxExcludedNote className="-mt-4 mb-6 text-slate-500 dark:text-slate-400" />
               <p className="mb-6 text-sm text-slate-700 dark:text-slate-300">
                 {t(
                   'Multi-timeframe channel overlay, up to 100 price alerts, and charts without watermark.'

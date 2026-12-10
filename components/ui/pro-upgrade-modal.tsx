@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Check, Zap, Sparkles } from 'lucide-react';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 interface ProUpgradeModalProps {
   isOpen: boolean;
@@ -110,6 +111,7 @@ export function ProUpgradeModal({
                   : `/ ${t('month')}`}
               </span>
             </span>
+            <TaxExcludedNote className="max-w-[16rem]" />
           </div>
           <div className="flex items-center gap-2">
             <Button

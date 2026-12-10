@@ -33,6 +33,7 @@ import { useCheckoutHref } from './checkout-navigation';
 import { NoCardTrialOffer } from '@/components/trial/no-card-trial';
 import { TransferOffer } from '@/components/transfer/transfer-offer';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // CHECKOUT CONTENT
@@ -485,6 +486,7 @@ export function ProviderCheckout({
                       'Full access to all PRO features'
                     )}
                   </p>
+                  <TaxExcludedNote className="mt-1" />
                 </div>
 
                 <FxRateAttribution />

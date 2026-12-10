@@ -24,6 +24,7 @@ import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { cn } from '@/lib/utils';
 
 import { useThTrial } from './th-trial-context';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 /** `window.localStorage` itself throws where storage is blocked. */
 function browserStorage(): Storage | null {
@@ -268,6 +269,7 @@ export function PostPreviewComparisonDialog({
               : 'terminalAds.end.small_print'
           )}
         </p>
+        <TaxExcludedNote />
 
         <DialogFooter className="gap-2 sm:space-x-0">
           <Button variant="outline" onClick={onClose}>

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { useLocale } from '@/lib/context/locale-context';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 export function UpgradePrompt(): React.ReactElement {
   // Get dynamic PRO price from SystemConfig
@@ -45,6 +46,7 @@ export function UpgradePrompt(): React.ReactElement {
                     'Get the full alert system and advanced chart tools for just {price}/month'
                   ).replace('{price}', formatCurrency(regularPrice))}
             </p>
+            <TaxExcludedNote className="-mt-2 mb-4 text-white/80" />
             <ul className="mb-4 grid grid-cols-1 gap-2 text-sm text-white/80 sm:grid-cols-2">
               <li className="flex items-center gap-2">
                 <span>✓</span>{' '}

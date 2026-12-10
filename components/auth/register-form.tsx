@@ -14,6 +14,7 @@ import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
 import SocialAuthButtons from './social-auth-buttons';
 import { TURNSTILE_FAILED_CODE, useTurnstile } from './turnstile-widget';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 // Enhanced validation schema with password confirmation
 const registrationSchema = z
@@ -484,6 +485,7 @@ export default function RegisterForm(): React.JSX.Element {
                   {t('auth.register.instead_of', '/month instead of')}{' '}
                   {formatCurrency(regularPrice)})
                 </p>
+                <TaxExcludedNote />
                 <span className="mt-1 inline-block rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">
                   🎉 {discountPercent}% {t('DISCOUNT APPLIED')}
                 </span>

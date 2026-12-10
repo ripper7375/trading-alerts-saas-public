@@ -5568,5 +5568,6 @@
   "Eligible customers in Thailand may start a 7-day free PRO trial without a payment card after verifying a LINE account. If you do not pay before the trial ends, your account returns to the FREE plan and nothing is charged.": "يمكن للعملاء المؤهلين في تايلاند بدء فترة تجريبية مجانية لخطة PRO لمدة 7 أيام بدون بطاقة دفع بعد توثيق حساب LINE. وإذا لم تدفع قبل انتهاء الفترة التجريبية، يعود حسابك إلى خطة FREE ولا يُخصم منك أي مبلغ.",
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "إذا وثّقت حساب LINE لبدء الفترة التجريبية المجانية في تايلاند، فإننا نتلقى من LINE معرّف الحساب ونحتفظ فقط بتجزئة مفتاحية له، حتى يحصل كل حساب LINE على فترة تجريبية مجانية واحدة.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "إذا دفعت بتحويل مصرفي أو عبر PromptPay، فإننا نجمع إيصال الدفع الذي ترفعه، وقد يظهر فيه اسمك وتفاصيل حسابك المصرفي. نحفظه بشكل خاص ونستخدمه للتحقق من دفعتك وحفظ السجلات المحاسبية.",
-  "billing.paid_via_transfer": "تم الدفع بتحويل مصرفي أو عبر PromptPay"
+  "billing.paid_via_transfer": "تم الدفع بتحويل مصرفي أو عبر PromptPay",
+  "pricing.tax_excluded": "الأسعار لا تشمل الضرائب. إذا كان يتعين علينا تحصيل ضريبة في بلدك، فستُضاف عند الدفع."
 }

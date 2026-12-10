@@ -5568,5 +5568,6 @@
   "Eligible customers in Thailand may start a 7-day free PRO trial without a payment card after verifying a LINE account. If you do not pay before the trial ends, your account returns to the FREE plan and nothing is charged.": "ลูกค้าในประเทศไทยที่มีสิทธิ์สามารถเริ่มทดลองใช้ PRO ฟรี 7 วันโดยไม่ต้องใช้บัตรชำระเงิน หลังจากยืนยันบัญชี LINE หากคุณไม่ชำระเงินก่อนช่วงทดลองสิ้นสุด บัญชีของคุณจะกลับไปเป็นแพ็กเกจ FREE และจะไม่มีการเรียกเก็บเงิน",
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "หากคุณยืนยันบัญชี LINE เพื่อเริ่มทดลองใช้ฟรีในประเทศไทย เราจะได้รับรหัสระบุบัญชีจาก LINE และเก็บไว้เฉพาะค่าแฮชแบบมีกุญแจของรหัสนั้น เพื่อให้บัญชี LINE หนึ่งบัญชีทดลองใช้ฟรีได้หนึ่งครั้ง",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "หากคุณชำระด้วยการโอนเงินผ่านธนาคารหรือพร้อมเพย์ เราจะเก็บสลิปการชำระเงินที่คุณอัปโหลด ซึ่งอาจแสดงชื่อและข้อมูลบัญชีธนาคารของคุณ เราจัดเก็บเป็นการส่วนตัวและใช้เพื่อตรวจสอบการชำระเงินและเก็บบันทึกทางบัญชี",
-  "billing.paid_via_transfer": "ชำระด้วยการโอนเงินผ่านธนาคารหรือพร้อมเพย์"
+  "billing.paid_via_transfer": "ชำระด้วยการโอนเงินผ่านธนาคารหรือพร้อมเพย์",
+  "pricing.tax_excluded": "ราคายังไม่รวมภาษี หากเรามีหน้าที่เรียกเก็บภาษีในประเทศของคุณ ภาษีจะถูกบวกเพิ่มในขั้นตอนชำระเงิน"
 }

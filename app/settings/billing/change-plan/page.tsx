@@ -17,6 +17,7 @@ import type {
   SubscriptionAction,
   SubscriptionDisplayState,
 } from '@/lib/stripe/subscription-actions';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 /**
  * Change billing period (Manage Subscription S3, workflows W5a and W5b).
@@ -456,6 +457,7 @@ export default function ChangePlanPage(): React.ReactElement {
                 : t('billing.month', 'month')}
             </span>
           </div>
+          <TaxExcludedNote className="mb-2" />
           {which === 'yearly' && yearlySavings > 0 && !pricesLoading && (
             <p className="mb-2 flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
               <Check className="h-4 w-4" aria-hidden="true" />
