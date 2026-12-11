@@ -23,6 +23,7 @@ import { ProcessedWebhookEventService } from '../webhooks/processed-webhook-even
 import { AffiliateCronService } from './affiliate.service';
 import { CronLockService } from './cron-lock.service';
 import { CronsScheduler } from './crons.scheduler';
+import { PaymentReminderService } from './payment-reminder.service';
 import { SubscriptionCronService } from './subscription.service';
 import { WiseReconciliationService } from './wise-reconciliation.service';
 
@@ -32,7 +33,10 @@ describe('CronsScheduler', () => {
   let subscriptionCronMock: {
     checkExpiringSubscriptions: jest.Mock;
     downgradeExpiredSubscriptions: jest.Mock;
+    expireNoCardTrials: jest.Mock;
+    expireTransferOrders: jest.Mock;
   };
+  let paymentRemindersMock: { sendPaymentReminders: jest.Mock };
   let affiliateCronMock: { runMonthlyDistribution: jest.Mock };
   let disbursementProcessorMock: {
     processAutomatedDisbursements: jest.Mock;
@@ -52,6 +56,15 @@ describe('CronsScheduler', () => {
       downgradeExpiredSubscriptions: jest
         .fn()
         .mockResolvedValue({ downgrades: [], processed: 0, errors: [] }),
+      expireNoCardTrials: jest
+        .fn()
+        .mockResolvedValue({ expired: [], processed: 0, errors: [] }),
+      expireTransferOrders: jest.fn().mockResolvedValue({ expired: 0 }),
+    };
+    paymentRemindersMock = {
+      sendPaymentReminders: jest
+        .fn()
+        .mockResolvedValue({ sent: 0, errors: [] }),
     };
     affiliateCronMock = {
       runMonthlyDistribution: jest.fn().mockResolvedValue({
@@ -115,6 +128,7 @@ describe('CronsScheduler', () => {
         },
         { provide: PrismaService, useValue: prismaMock },
         { provide: SubscriptionCronService, useValue: subscriptionCronMock },
+        { provide: PaymentReminderService, useValue: paymentRemindersMock },
         { provide: AffiliateCronService, useValue: affiliateCronMock },
         {
           provide: DisbursementProcessorService,
@@ -269,6 +283,9 @@ describe('CronsScheduler', () => {
         | 'scheduledSendMonthlyReports'
         | 'scheduledSyncRiseWorksAccounts'
         | 'scheduledPurgeProcessedWebhookEvents'
+        | 'scheduledExpireNoCardTrials'
+        | 'scheduledExpireTransferOrders'
+        | 'scheduledSendPaymentReminders'
       >
     > = [
       'scheduledCheckExpiringSubscriptions',
@@ -281,6 +298,9 @@ describe('CronsScheduler', () => {
       'scheduledSendMonthlyReports',
       'scheduledSyncRiseWorksAccounts',
       'scheduledPurgeProcessedWebhookEvents',
+      'scheduledExpireNoCardTrials',
+      'scheduledExpireTransferOrders',
+      'scheduledSendPaymentReminders',
     ];
 
     const underlyingHandlerFor: Record<string, keyof CronsScheduler> = {
@@ -295,6 +315,9 @@ describe('CronsScheduler', () => {
       scheduledSendMonthlyReports: 'handleSendMonthlyReports',
       scheduledSyncRiseWorksAccounts: 'handleSyncRiseWorksAccounts',
       scheduledPurgeProcessedWebhookEvents: 'handlePurgeProcessedWebhookEvents',
+      scheduledExpireNoCardTrials: 'handleExpireNoCardTrials',
+      scheduledExpireTransferOrders: 'handleExpireTransferOrders',
+      scheduledSendPaymentReminders: 'handleSendPaymentReminders',
     };
 
     it.each(scheduledMethods)(
@@ -354,6 +377,18 @@ describe('CronsScheduler', () => {
       expect(
         subscriptionCronMock.checkExpiringSubscriptions
       ).toHaveBeenCalledTimes(1);
+    });
+
+    it('handleExpireNoCardTrials delegates to SubscriptionCronService (WP-B1)', async () => {
+      await scheduler.handleExpireNoCardTrials();
+      expect(subscriptionCronMock.expireNoCardTrials).toHaveBeenCalledTimes(1);
+    });
+
+    it('handleExpireTransferOrders delegates to SubscriptionCronService (WP-B3)', async () => {
+      await scheduler.handleExpireTransferOrders();
+      expect(subscriptionCronMock.expireTransferOrders).toHaveBeenCalledTimes(
+        1
+      );
     });
 
     it('handleDowngradeExpiredSubscriptions delegates to SubscriptionCronService', async () => {
@@ -465,6 +500,21 @@ describe('CronsScheduler', () => {
         'scheduledPurgeProcessedWebhookEvents',
         'handlePurgeProcessedWebhookEvents',
         'purge-processed-webhook-events',
+      ],
+      [
+        'scheduledExpireNoCardTrials',
+        'handleExpireNoCardTrials',
+        'expire-no-card-trials',
+      ],
+      [
+        'scheduledExpireTransferOrders',
+        'handleExpireTransferOrders',
+        'expire-transfer-orders',
+      ],
+      [
+        'scheduledSendPaymentReminders',
+        'handleSendPaymentReminders',
+        'send-payment-reminders',
       ],
     ];
 

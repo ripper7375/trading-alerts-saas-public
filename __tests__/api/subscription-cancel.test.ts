@@ -233,6 +233,7 @@ describe('POST /api/subscription/cancel', () => {
           stripeSubscriptionId: true,
           stripeCurrentPeriodEnd: true,
           dLocalPaymentId: true,
+          billingProvider: true,
           expiresAt: true,
           cancelAtPeriodEnd: true,
           pendingPlanType: true,

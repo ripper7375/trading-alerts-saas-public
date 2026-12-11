@@ -22,7 +22,7 @@ import {
 
 // -- the plan's facts, written out by hand (not derived from the code under test) --------
 
-/** The 19 interface locales and the language each one writes. */
+/** The 20 interface locales and the language each one writes. */
 const FAMILY_OF: Record<string, string> = {
   'en-US': 'en',
   'en-GB': 'en',
@@ -43,6 +43,7 @@ const FAMILY_OF: Record<string, string> = {
   id: 'id',
   th: 'th',
   tr: 'tr',
+  'ms-MY': 'ms',
 };
 
 /** Where a reply to a language goes when the interface is of another language (D1). */
@@ -64,6 +65,7 @@ const FIRST_LOCALE_OF: Record<string, string> = {
   id: 'id',
   th: 'th',
   tr: 'tr',
+  ms: 'ms-MY',
 };
 
 /** The rule of D1 as a table lookup. */
@@ -78,15 +80,15 @@ function expectedReply(detected: unknown, ui: unknown): string {
 }
 
 describe('the locales', () => {
-  it('are the 19 of the language pickers, not a second list', () => {
+  it('are the 20 of the language pickers, not a second list', () => {
     expect([...LOCALES]).toEqual([...SUPPORTED_LANGUAGE_CODES]);
-    expect(LOCALES).toHaveLength(19);
-    expect(SUPPORTED_LANGUAGES).toHaveLength(19);
+    expect(LOCALES).toHaveLength(20);
+    expect(SUPPORTED_LANGUAGES).toHaveLength(20);
     expect([...LOCALES].sort()).toEqual(Object.keys(FAMILY_OF).sort());
   });
 
-  it('are 17 languages: English and Portuguese twice, the two Chinese scripts apart', () => {
-    expect(LANGUAGE_FAMILIES).toHaveLength(17);
+  it('are 18 languages: English and Portuguese twice, the two Chinese scripts apart', () => {
+    expect(LANGUAGE_FAMILIES).toHaveLength(18);
     expect([...LANGUAGE_FAMILIES].sort()).toEqual(
       Object.keys(FIRST_LOCALE_OF).sort()
     );
@@ -186,7 +188,7 @@ describe('the locale of a reply (decision D1)', () => {
     expect(replyLocale(null, '')).toBe('en-US');
   });
 
-  it('gives the table answer for all 19 interfaces against all 17 languages and the three non-languages', () => {
+  it('gives the table answer for all 20 interfaces against all 18 languages and the three non-languages', () => {
     const detected: unknown[] = [
       ...Object.keys(FIRST_LOCALE_OF),
       UNDETERMINED,
@@ -202,10 +204,10 @@ describe('the locale of a reply (decision D1)', () => {
         cases += 1;
       }
     }
-    expect(cases).toBe(19 * 20);
+    expect(cases).toBe(20 * 21);
   });
 
-  it('is always one of the 19 locales', () => {
+  it('is always one of the 20 locales', () => {
     for (const ui of [...LOCALES, 'xx', '', null, undefined]) {
       for (const language of [...LANGUAGE_FAMILIES, 'und', 'ru', null]) {
         expect(LOCALES).toContain(replyLocale(language, ui));

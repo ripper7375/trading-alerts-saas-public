@@ -20,7 +20,7 @@ type Line = Pick<
   price: {
     currency: string;
     unit_amount: number | null;
-    recurring: { interval: 'month' | 'year' } | null;
+    recurring: { interval: 'month' | 'year'; interval_count?: number } | null;
   } | null;
 };
 
@@ -28,6 +28,11 @@ const MONTHLY_PRICE = {
   currency: 'usd',
   unit_amount: 2900,
   recurring: { interval: 'month' as const },
+};
+const FOUR_MONTH_PRICE = {
+  currency: 'usd',
+  unit_amount: 8000,
+  recurring: { interval: 'month' as const, interval_count: 4 },
 };
 const YEARLY_PRICE = {
   currency: 'usd',
@@ -48,6 +53,13 @@ const yearlyLine: Line = {
   proration: false,
   amount: 29000,
   price: YEARLY_PRICE,
+};
+const fourMonthLine: Line = {
+  description: '1 × PRO (at $80.00 / 4 months)',
+  type: 'subscription',
+  proration: false,
+  amount: 8000,
+  price: FOUR_MONTH_PRICE,
 };
 const monthlyLine: Line = {
   description: '1 × PRO (at $29.00 / month)',
@@ -76,21 +88,24 @@ const implementations: Array<[string, typeof invoicePlan]> = [
 describe.each(implementations)('invoicePlan (%s)', (_name, plan) => {
   it('an ordinary monthly invoice is monthly at the monthly price', () => {
     expect(plan(invoiceWith(monthlyLine))).toEqual({
-      yearly: false,
+      planType: 'MONTHLY',
+      months: 1,
       listPriceUsd: 29,
     });
   });
 
   it('an ordinary yearly invoice is yearly at the yearly price', () => {
     expect(plan(invoiceWith(yearlyLine))).toEqual({
-      yearly: true,
+      planType: 'YEARLY',
+      months: 12,
       listPriceUsd: 290,
     });
   });
 
   it('B8: a prorated upgrade invoice is YEARLY at the yearly price when the credit line comes first', () => {
     expect(plan(invoiceWith(creditLine, yearlyLine))).toEqual({
-      yearly: true,
+      planType: 'YEARLY',
+      months: 12,
       listPriceUsd: 290,
     });
   });
@@ -103,18 +118,23 @@ describe.each(implementations)('invoicePlan (%s)', (_name, plan) => {
 
   it('skips a one-off line that has no recurring price', () => {
     expect(plan(invoiceWith(oneOffLine, yearlyLine))).toEqual({
-      yearly: true,
+      planType: 'YEARLY',
+      months: 12,
       listPriceUsd: 290,
     });
   });
 
   it('a downgrade renewal invoice (monthly line after a yearly period) is monthly', () => {
-    expect(plan(invoiceWith(monthlyLine))).toMatchObject({ yearly: false });
+    expect(plan(invoiceWith(monthlyLine))).toMatchObject({
+      planType: 'MONTHLY',
+      months: 1,
+    });
   });
 
   it('falls back to a proration line only when it is the sole recurring line', () => {
     expect(plan(invoiceWith(creditLine))).toEqual({
-      yearly: false,
+      planType: 'MONTHLY',
+      months: 1,
       listPriceUsd: 29,
     });
   });
@@ -122,16 +142,14 @@ describe.each(implementations)('invoicePlan (%s)', (_name, plan) => {
   it('prefers a non-proration line even if it is not typed as a subscription line', () => {
     const untyped: Line = { ...yearlyLine, type: 'invoiceitem' };
     expect(plan(invoiceWith(creditLine, untyped))).toMatchObject({
-      yearly: true,
+      planType: 'YEARLY',
     });
   });
 
-  it('an invoice with no lines is monthly with no known price', () => {
-    expect(plan(invoiceWith())).toEqual({ yearly: false, listPriceUsd: null });
-    expect(plan({} as Stripe.Invoice)).toEqual({
-      yearly: false,
-      listPriceUsd: null,
-    });
+  it('an invoice with no lines has no known plan, one month and no price', () => {
+    const none = { planType: null, months: 1, listPriceUsd: null };
+    expect(plan(invoiceWith())).toEqual(none);
+    expect(plan({} as Stripe.Invoice)).toEqual(none);
   });
 
   it('does not report a list price for a non-USD line', () => {
@@ -140,8 +158,37 @@ describe.each(implementations)('invoicePlan (%s)', (_name, plan) => {
       price: { ...MONTHLY_PRICE, currency: 'eur' },
     };
     expect(plan(invoiceWith(eur))).toEqual({
-      yearly: false,
+      planType: 'MONTHLY',
+      months: 1,
       listPriceUsd: null,
+    });
+  });
+  it('a four-month invoice is FOUR_MONTH, 4 months, at the four-month price', () => {
+    expect(plan(invoiceWith(fourMonthLine))).toEqual({
+      planType: 'FOUR_MONTH',
+      months: 4,
+      listPriceUsd: 80,
+    });
+  });
+
+  it('a four-month line is not mistaken for monthly when a monthly credit comes first', () => {
+    expect(plan(invoiceWith(creditLine, fourMonthLine))).toMatchObject({
+      planType: 'FOUR_MONTH',
+      months: 4,
+    });
+  });
+
+  it('an unknown cadence (every 2 months) is not reported as a PRO plan', () => {
+    const everyTwo: Line = {
+      ...monthlyLine,
+      price: {
+        ...MONTHLY_PRICE,
+        recurring: { interval: 'month' as const, interval_count: 2 },
+      },
+    };
+    expect(plan(invoiceWith(everyTwo))).toMatchObject({
+      planType: null,
+      months: 1,
     });
   });
 });

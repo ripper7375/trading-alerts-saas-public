@@ -30,6 +30,7 @@ export const ur: EmailMessages = {
   'billing.perMonth': '{price}/ماہانہ',
   'billing.perYear': '{price}/سالانہ',
   'billing.perThreeDays': '{price}/3 دن',
+  'billing.perFourMonths': '{price}/4 ماہ',
 
   'security.changePassword': 'فوراً اپنا پاس ورڈ تبدیل کریں',
   'security.secureButton': 'میرا اکاؤنٹ محفوظ کریں',
@@ -175,13 +176,10 @@ export const ur: EmailMessages = {
     '**ملٹی ٹائم فریم ویژولائزیشن** - M15 چارٹس پر M5 اسٹرکچر اوورلے کریں',
   'subscription.pro4':
     '**XAUUSD کی خصوصی بصیرت** - M5/M15 انڈیکیٹر کا مکمل ڈیٹا (تمام 79 کالمز)',
-  'subscription.pro5': '**فی گھنٹہ 300 API درخواستیں**',
-  'subscription.pro6': '**ترجیحی سپورٹ اور ڈیٹا ایکسپورٹ**',
   'subscription.freeHeading': 'آپ کے مفت پلان میں شامل ہے:',
   'subscription.free1': '**XAUUSD (سونا)** - M5 اور M15 چارٹس',
   'subscription.free2':
     '**انڈیکیٹر کا مکمل ڈیٹا** - وہی مارکیٹ ڈیٹا جو Pro میں ہے',
-  'subscription.free3': '**فی گھنٹہ 60 API درخواستیں**',
   'subscription.upgradeLead':
     'الرٹس، لائن الرٹس اور ملٹی ٹائم فریم ویو کے لیے {link}!',
   'subscription.upgradeLink': 'Pro میں اپ گریڈ کریں',
@@ -275,4 +273,24 @@ export const ur: EmailMessages = {
   'commission.rate': '**کمیشن کی شرح:** سبسکرپشن آمدنی کا {percent}%',
   'commission.button': 'ڈیش بورڈ دیکھیں',
   'commission.subject': 'کمیشن مل گیا! {amount} - {app}',
+  'trialEnding.subject': 'آپ کا مفت ٹرائل {date} کو ختم ہوگا',
+  'trialEnding.heading': 'آپ کا مفت ٹرائل ختم ہونے والا ہے',
+  'trialEnding.body': 'آپ کا 7 دن کا مفت PRO ٹرائل {date} کو ختم ہوگا۔',
+  'trialEnding.pay':
+    'PRO جاری رکھنے کے لیے اس سے پہلے بینک ٹرانسفر یا PromptPay سے ادائیگی کریں۔ ادائیگی کے صفحے پر موجودہ رقم دکھائی جاتی ہے۔',
+  'trialEnding.bonus':
+    'اگر آپ ٹرائل ختم ہونے سے پہلے رقم منتقل کریں تو آپ کو ایک اضافی مہینہ مفت ملے گا۔',
+  'trialEnding.notice':
+    'آپ کا مفت PRO ٹرائل {date} کو ختم ہوگا۔ PRO برقرار رکھنے کے لیے اس سے پہلے بینک ٹرانسفر یا PromptPay سے ادائیگی کریں۔',
+  'renewal.subject': 'آپ کی PRO رسائی {date} کو ختم ہوگی',
+  'renewal.heading': 'اپنی PRO رسائی کی تجدید کا وقت',
+  'renewal.body':
+    'آپ کی پری پیڈ PRO رسائی {date} کو ختم ہوگی۔ اس کی خودکار تجدید نہیں ہوتی۔',
+  'renewal.pay':
+    'جاری رکھنے کے لیے بینک ٹرانسفر یا PromptPay سے ادائیگی کریں۔ نئی مدت موجودہ مدت ختم ہونے پر شروع ہوتی ہے، اس لیے پہلے ادائیگی کرنے سے کوئی دن ضائع نہیں ہوتا۔',
+  'renewal.notice':
+    'آپ کی PRO رسائی {date} کو ختم ہوگی۔ بینک ٹرانسفر یا PromptPay سے تجدید کریں؛ پہلے ادائیگی سے کوئی دن ضائع نہیں ہوتا۔',
+  'reminder.otherwise':
+    'اگر آپ کچھ نہ کریں تو آپ کا اکاؤنٹ FREE پلان پر واپس آ جائے گا۔ کوئی رقم وصول نہیں کی جائے گی۔',
+  'reminder.payLink': 'ادائیگی کا صفحہ کھولیں',
 };

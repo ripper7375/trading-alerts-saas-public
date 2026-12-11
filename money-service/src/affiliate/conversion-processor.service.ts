@@ -40,6 +40,7 @@ import {
 } from './affiliate.constants';
 import { AffiliateConfigService } from './affiliate-config.service';
 import { calculateFullBreakdown } from './commission-calculator';
+import { effectiveRate } from './effective-rate';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -372,10 +373,18 @@ export class ConversionProcessorService {
     }
 
     const isFirstCycle = priorCommissions.length === 0;
+    // A code keeps the percentages it was issued with, up to the current
+    // SystemConfig ones: at 0 the program has no effect on any amount.
+    const [configDiscount, configCommission] = await Promise.all([
+      this.affiliateConfigService.getDiscountPercent(),
+      this.affiliateConfigService.getCommissionPercent(),
+    ]);
     const breakdown = calculateFullBreakdown(
       input.grossRevenueUsd,
-      isFirstCycle ? affiliateCode.discountPercent : 0,
-      affiliateCode.commissionPercent
+      isFirstCycle
+        ? effectiveRate(affiliateCode.discountPercent, configDiscount)
+        : 0,
+      effectiveRate(affiliateCode.commissionPercent, configCommission)
     );
 
     const created = await this.prisma

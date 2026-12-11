@@ -29,6 +29,7 @@ export const id: EmailMessages = {
   'billing.perMonth': '{price}/bulan',
   'billing.perYear': '{price}/tahun',
   'billing.perThreeDays': '{price}/3 hari',
+  'billing.perFourMonths': '{price}/4 bulan',
 
   'security.changePassword': 'Segera ubah kata sandi Anda',
   'security.secureButton': 'Amankan akun saya',
@@ -175,13 +176,10 @@ export const id: EmailMessages = {
     '**Visualisasi multi-timeframe** - Tumpuk struktur M5 pada grafik M15',
   'subscription.pro4':
     '**Wawasan eksklusif XAUUSD** - Data indikator M5/M15 lengkap (semua 79 kolom)',
-  'subscription.pro5': '**300 permintaan API per jam**',
-  'subscription.pro6': '**Dukungan prioritas dan ekspor data**',
   'subscription.freeHeading': 'Paket gratis Anda mencakup:',
   'subscription.free1': '**XAUUSD (emas)** - grafik M5 dan M15',
   'subscription.free2':
     '**Data indikator lengkap** - Data pasar yang sama dengan Pro',
-  'subscription.free3': '**60 permintaan API per jam**',
   'subscription.upgradeLead':
     '{link} untuk mendapatkan peringatan, peringatan garis, dan tampilan multi-timeframe!',
   'subscription.upgradeLink': 'Upgrade ke Pro',
@@ -277,4 +275,24 @@ export const id: EmailMessages = {
   'commission.rate': '**Tarif komisi:** {percent}% dari pendapatan langganan',
   'commission.button': 'Lihat Dasbor',
   'commission.subject': 'Komisi diterima! {amount} - {app}',
+  'trialEnding.subject': 'Uji coba gratis Anda berakhir pada {date}',
+  'trialEnding.heading': 'Uji coba gratis Anda akan berakhir',
+  'trialEnding.body': 'Uji coba PRO gratis 7 hari Anda berakhir pada {date}.',
+  'trialEnding.pay':
+    'Untuk tetap memakai PRO, bayar lewat transfer bank atau PromptPay sebelum waktu itu. Halaman pembayaran menampilkan jumlah saat ini.',
+  'trialEnding.bonus':
+    'Jika Anda mentransfer sebelum uji coba berakhir, Anda mendapat tambahan satu bulan gratis.',
+  'trialEnding.notice':
+    'Uji coba PRO gratis Anda berakhir pada {date}. Bayar lewat transfer bank atau PromptPay sebelum itu untuk tetap memakai PRO.',
+  'renewal.subject': 'Akses PRO Anda berakhir pada {date}',
+  'renewal.heading': 'Saatnya memperpanjang akses PRO Anda',
+  'renewal.body':
+    'Akses PRO prabayar Anda berakhir pada {date}. Akses ini tidak diperpanjang otomatis.',
+  'renewal.pay':
+    'Untuk melanjutkan, bayar lewat transfer bank atau PromptPay. Periode baru dimulai saat periode ini berakhir, jadi membayar lebih awal tidak mengurangi hari Anda.',
+  'renewal.notice':
+    'Akses PRO Anda berakhir pada {date}. Perpanjang lewat transfer bank atau PromptPay; membayar lebih awal tidak mengurangi hari Anda.',
+  'reminder.otherwise':
+    'Jika Anda tidak melakukan apa pun, akun Anda kembali ke paket FREE. Tidak ada tagihan.',
+  'reminder.payLink': 'Buka halaman pembayaran',
 };

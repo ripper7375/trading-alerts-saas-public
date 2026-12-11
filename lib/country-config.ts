@@ -206,6 +206,18 @@ export const SUPPORTED_COUNTRIES: Record<string, CountryConfig> = {
     timeFormat: '24h',
     exchangeRate: 5.65,
   },
+  my: {
+    code: 'MY',
+    name: 'Malaysia',
+    flag: '🇲🇾',
+    language: 'ms-MY',
+    currency: 'MYR',
+    symbol: 'RM',
+    timezone: 'Asia/Kuala_Lumpur',
+    dateFormat: 'DMY',
+    timeFormat: '24h',
+    exchangeRate: 4.45,
+  },
 };
 
 export const DEFAULT_COUNTRY: CountryConfig = SUPPORTED_COUNTRIES['gb']!;

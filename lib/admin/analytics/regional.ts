@@ -4,18 +4,21 @@
  * threshold surveillance, and all-user/PRO-user market-share donuts.
  *
  * Country resolution (no `User.country` field exists): two-tier priority
- * per user -- most recent `Invoice.taxCountry` (reliable today, covers
- * Stripe-billed PRO users) falling back to most recent `user_sessions
- * .country` (IP-geolocated, but currently never written by any live code
- * path -- `trackSession()` in lib/auth/session-tracker.ts never persists
- * it despite the column existing). Until that's fixed elsewhere, expect
- * FREE-tier-only users (no billing trail) to render mostly under "Other
- * Countries" here -- documented behavior, not a bug in this route.
+ * per user -- most recent `Invoice.taxCountry` (covers Stripe-billed PRO
+ * users) falling back to most recent `user_sessions.country`, the country
+ * the platform reports when a device session is started or refreshed
+ * (lib/auth/user-active.ts, lib/auth/session-tracker.ts). Sessions from
+ * before that was recorded have none, and neither does an account that
+ * never signed in: both render under "Other Countries".
  *
- * Metric #16 (country revenue) uses the same merged Stripe+dLocal source
- * as revenue.ts. Metric #17 (VAT/tax surveillance) stays Invoice-only via
- * the existing `v_country_trailing_12m_sales` view -- Stripe Tax/OSS is
- * inherently Stripe-specific, so that scope split is intentional.
+ * User counts and shares leave out deleted accounts (`User.deletedAt`; the
+ * row stays after a soft delete). Sales figures keep their payments: a sale
+ * still counts toward a registration threshold.
+ *
+ * Metrics #16 (country revenue) and #17 (VAT/tax surveillance) share one
+ * source, `getThresholdSalesByIso()`: Stripe invoices plus bank-transfer
+ * and dLocal payments. A registration threshold counts a country's sales
+ * however they were paid, so no payment channel may be left out.
  *
  * @module lib/admin/analytics/regional
  */
@@ -34,6 +37,7 @@ import {
   type AlertLevel,
 } from './jurisdictions';
 import { round2 } from './date-windows';
+import { getThresholdSalesByIso } from './threshold-sales';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -86,23 +90,15 @@ interface UserCountRow {
   pro_users: number;
 }
 
-interface RevenueRow {
-  jurisdiction_iso: string;
-  trailing_12m_sales: number | null;
-}
-
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // QUERY
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
   const resolvedCountryCase = jurisdictionCaseSql('resolved_country');
-  const mergedRevenueCase = jurisdictionCaseSql('country');
-  const invoiceOnlyCase = jurisdictionCaseSql('"taxCountry"');
 
-  const [userCountRows, mergedRevenueRows, invoiceOnlyRevenueRows] =
-    await Promise.all([
-      prisma.$queryRawUnsafe<UserCountRow[]>(`
+  const [userCountRows, salesByIso] = await Promise.all([
+    prisma.$queryRawUnsafe<UserCountRow[]>(`
       WITH latest_invoice_country AS (
         SELECT DISTINCT ON ("userId") "userId", "taxCountry" AS country
         FROM "Invoice"
@@ -123,6 +119,7 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
         FROM "User" u
         LEFT JOIN latest_invoice_country li ON li."userId" = u.id
         LEFT JOIN latest_session_country ls ON ls."userId" = u.id
+        WHERE u."deletedAt" IS NULL
       )
       SELECT
         ${resolvedCountryCase} AS jurisdiction_iso,
@@ -132,48 +129,12 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
       FROM user_country
       GROUP BY jurisdiction_iso
     `),
-      prisma.$queryRawUnsafe<RevenueRow[]>(`
-      WITH unified_sales AS (
-        SELECT "taxCountry" AS country, "amountTotal"::float8 AS amount_usd
-        FROM "Invoice"
-        WHERE "paidAt" IS NOT NULL AND "paidAt" >= NOW() - INTERVAL '12 months'
-        UNION ALL
-        SELECT "country", "amountUSD"::float8 AS amount_usd
-        FROM "Payment"
-        WHERE "provider" = 'DLOCAL' AND "status" = 'COMPLETED'
-          AND "createdAt" >= NOW() - INTERVAL '12 months'
-      )
-      SELECT
-        ${mergedRevenueCase} AS jurisdiction_iso,
-        SUM(amount_usd)::float8 AS trailing_12m_sales
-      FROM unified_sales
-      GROUP BY jurisdiction_iso
-    `),
-      prisma.$queryRawUnsafe<RevenueRow[]>(`
-      SELECT
-        ${invoiceOnlyCase} AS jurisdiction_iso,
-        SUM("gross_sales_12m")::float8 AS trailing_12m_sales
-      FROM "v_country_trailing_12m_sales"
-      GROUP BY jurisdiction_iso
-    `),
-    ]);
+    getThresholdSalesByIso(),
+  ]);
 
   const userCountByIso = new Map(
     userCountRows.map((r) => [r.jurisdiction_iso, r])
   );
-  const mergedRevenueByIso = new Map(
-    mergedRevenueRows.map((r) => [
-      r.jurisdiction_iso,
-      r.trailing_12m_sales ?? 0,
-    ])
-  );
-  const invoiceOnlyRevenueByIso = new Map(
-    invoiceOnlyRevenueRows.map((r) => [
-      r.jurisdiction_iso,
-      r.trailing_12m_sales ?? 0,
-    ])
-  );
-
   const allIsoCodes = [...JURISDICTIONS.map((j) => j.iso), OTHERS_ISO];
 
   const rankingRowsUnsorted = allIsoCodes.map((iso) => {
@@ -185,7 +146,7 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
       totalUsers: counts?.total_users ?? 0,
       freeUsers: counts?.free_users ?? 0,
       proUsers: counts?.pro_users ?? 0,
-      trailing12mSalesUsd: round2(mergedRevenueByIso.get(iso) ?? 0),
+      trailing12mSalesUsd: round2(salesByIso.get(iso)?.usd ?? 0),
     };
   });
 
@@ -220,18 +181,18 @@ async function fetchRegionalAnalytics(): Promise<RegionalAnalyticsResponse> {
     .map((r, index) => ({ rank: index + 1, ...r }));
 
   const taxSurveillance = JURISDICTIONS.map((jurisdiction) => {
-    const trailing12mSalesUsd = round2(
-      invoiceOnlyRevenueByIso.get(jurisdiction.iso) ?? 0
-    );
+    const sales = salesByIso.get(jurisdiction.iso);
+    const trailing12mSalesUsd = round2(sales?.usd ?? 0);
     const classification = classifyAlertLevel(
       jurisdiction,
-      trailing12mSalesUsd
+      sales?.usd ?? 0,
+      sales?.local ?? 0
     );
     return {
       countryName: jurisdiction.name,
       isoCode: jurisdiction.iso,
       trailing12mSalesUsd,
-      fxRate: jurisdiction.approxUsdFxRate,
+      fxRate: sales?.rate ?? jurisdiction.approxUsdFxRate,
       approxLocalSales:
         classification.approxLocalSales !== null
           ? round2(classification.approxLocalSales)

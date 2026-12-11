@@ -27,6 +27,7 @@ export const zhTW: EmailMessages = {
   'billing.perMonth': '{price}/月',
   'billing.perYear': '{price}/年',
   'billing.perThreeDays': '{price}/3天',
+  'billing.perFourMonths': '{price}/4個月',
 
   'security.changePassword': '立即變更您的密碼',
   'security.secureButton': '保護我的帳戶',
@@ -154,12 +155,9 @@ export const zhTW: EmailMessages = {
   'subscription.pro3': '**多週期視覺化** - 將 M5 結構疊加到 M15 圖表上',
   'subscription.pro4':
     '**XAUUSD 獨家洞察** - 完整的 M5/M15 指標資料（全部 79 欄）',
-  'subscription.pro5': '**每小時 300 次 API 請求**',
-  'subscription.pro6': '**優先支援與資料匯出**',
   'subscription.freeHeading': '免費方案包含：',
   'subscription.free1': '**XAUUSD（黃金）** - M5 和 M15 圖表',
   'subscription.free2': '**完整指標資料** - 與 Pro 相同的市場資料',
-  'subscription.free3': '**每小時 60 次 API 請求**',
   'subscription.upgradeLead': '{link}，即可使用提醒、線提醒和多週期檢視！',
   'subscription.upgradeLink': '升級到 Pro',
   'subscription.subject': '{plan} 訂閱已確認',
@@ -242,4 +240,22 @@ export const zhTW: EmailMessages = {
   'commission.rate': '**佣金比例：** 訂閱收入的 {percent}%',
   'commission.button': '檢視儀表板',
   'commission.subject': '您獲得了佣金！{amount} - {app}',
+  'trialEnding.subject': '您的免費試用將於 {date} 結束',
+  'trialEnding.heading': '您的免費試用即將結束',
+  'trialEnding.body': '您的 7 天 PRO 免費試用將於 {date} 結束。',
+  'trialEnding.pay':
+    '如要繼續使用 PRO，請在此之前透過銀行轉帳或 PromptPay 付款。付款頁面會顯示目前金額。',
+  'trialEnding.bonus': '如果您在試用結束前轉帳，將額外免費獲得一個月。',
+  'trialEnding.notice':
+    '您的 PRO 免費試用將於 {date} 結束。請在此之前透過銀行轉帳或 PromptPay 付款以繼續使用 PRO。',
+  'renewal.subject': '您的 PRO 使用權限將於 {date} 到期',
+  'renewal.heading': '該續訂您的 PRO 權限了',
+  'renewal.body': '您預付的 PRO 使用權限將於 {date} 到期，不會自動續訂。',
+  'renewal.pay':
+    '如要繼續使用，請透過銀行轉帳或 PromptPay 付款。新週期從目前週期結束時開始，提前付款不會損失任何天數。',
+  'renewal.notice':
+    '您的 PRO 使用權限將於 {date} 到期。請透過銀行轉帳或 PromptPay 續訂；提前付款不會損失天數。',
+  'reminder.otherwise':
+    '如果您不進行任何操作，帳戶將恢復為 FREE 方案，不會扣款。',
+  'reminder.payLink': '開啟付款頁面',
 };

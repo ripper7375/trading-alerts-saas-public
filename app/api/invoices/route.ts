@@ -63,7 +63,7 @@ interface InvoiceItem {
   status: 'paid' | 'open' | 'failed';
   description: string;
   invoicePdfUrl: string | null;
-  provider: 'STRIPE' | 'DLOCAL';
+  provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER';
   planType: string | null;
   hostedInvoiceUrl: string | null; // davintrade-vat-stack: Stripe-hosted invoice page
   taxAmount: number; // davintrade-vat-stack: VAT/GST collected, in `currency`
@@ -132,11 +132,11 @@ export async function GET(
 
     const allInvoices: InvoiceItem[] = [];
 
-    // 1. dLocal payments (completed ones only)
+    // 1. Prepaid payments: dLocal, and Thai bank transfers (WP-B3). Completed only.
     const dLocalPayments = await prisma.payment.findMany({
       where: {
         userId,
-        provider: 'DLOCAL',
+        provider: { in: ['DLOCAL', 'BANK_TRANSFER'] },
         status: 'COMPLETED',
       },
       orderBy: { createdAt: 'desc' },
@@ -149,13 +149,18 @@ export async function GET(
         date: payment.createdAt.toISOString(),
         amount: roundMoney(Number(payment.amount)),
         currency: payment.currency.toUpperCase(),
-        // amountUSD is the gross list price; the charge was net of discount.
-        amountUsd: dLocalChargedUsd(payment),
+        // amountUSD is the gross list price; the charge was net of discount
+        // (a bank transfer has none).
+        amountUsd:
+          payment.provider === 'BANK_TRANSFER'
+            ? roundMoney(Number(payment.amountUSD))
+            : dLocalChargedUsd(payment),
         status: 'paid',
         description: planDescription(payment.planType),
         // dLocal issues no PDF -- we generate a Stripe-style receipt.
         invoicePdfUrl: `/api/invoices/${encodeURIComponent(payment.id)}/receipt${receiptQuery}`,
-        provider: 'DLOCAL',
+        provider:
+          payment.provider === 'BANK_TRANSFER' ? 'BANK_TRANSFER' : 'DLOCAL',
         planType: payment.planType,
         // davintrade-vat-stack Section 1.1: dLocal markets are flat-rate,
         // 0% local tax for MVP -- no per-invoice breakdown to surface.
@@ -208,7 +213,7 @@ export async function GET(
             description: getInvoiceDescription(invoice),
             invoicePdfUrl: invoice.invoice_pdf || taxRecord?.invoicePdf || null,
             provider: 'STRIPE',
-            planType: invoicePlan(invoice).yearly ? 'YEARLY' : 'MONTHLY',
+            planType: invoicePlan(invoice).planType ?? 'MONTHLY',
             hostedInvoiceUrl:
               taxRecord?.hostedInvoiceUrl ?? invoice.hosted_invoice_url ?? null,
             taxAmount: taxRecord ? Number(taxRecord.taxAmount) : 0,

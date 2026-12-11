@@ -229,6 +229,8 @@ model User {
   threeDayPlanUsedAt  DateTime?
 
   trialStatus      TrialStatus @default(NOT_STARTED)
+  trialStartDate   DateTime?
+  trialEndDate     DateTime?
   trialConvertedAt DateTime?
   trialCancelledAt DateTime?
   hasUsedFreeTrial Boolean     @default(false)
@@ -263,6 +265,10 @@ model Subscription {
   status              SubscriptionStatus
   expiresAt           DateTime?
   renewalReminderSent Boolean            @default(false)
+
+  // WP-P1: provider-neutral prepaid plans. Hand-mirrored from the root schema.
+  billingProvider  String?
+  prepaidReference String?
 
   // Manage Subscription S2. Hand-mirrored from the root
   // prisma/non-market-data/schema.prisma (same types and defaults; a test
@@ -312,6 +318,8 @@ model Payment {
 
   status        String // 'PENDING', 'COMPLETED', 'FAILED', 'REFUNDED', 'CANCELLED'
   failureReason String?
+  paidAt        DateTime?
+  refundedAt    DateTime?
 
   ipAddress         String?
   deviceFingerprint String?
@@ -350,6 +358,10 @@ model Invoice {
 
   invoicePdf       String?
   hostedInvoiceUrl String?
+
+  planType   String?
+  refundedAt DateTime?
+  disputedAt DateTime?
 
   paidAt    DateTime?
   createdAt DateTime  @default(now())
@@ -951,4 +963,76 @@ model OutboxEvent {
   @@index([status])
   @@index([aggregateType, aggregateId])
   @@index([createdAt])
+}
+
+/// WP-B1: one row per user who ever started a free trial, by either path. The
+/// single-use rule no longer depends on a Subscription row (a no-card trial has
+/// none). `excluded` ('staff' | 'tester' | 'duplicate') keeps internal accounts
+/// out of the ad-test counts. No relation to User by this schema's convention.
+/// Mirrored from the root prisma/non-market-data/schema.prisma (a test compares them).
+model TrialGrant {
+  id        String    @id @default(cuid())
+  userId    String    @unique
+  path      String // 'card' | 'no_card'
+  startedAt DateTime
+  endsAt    DateTime
+  excluded  String? // 'staff' | 'tester' | 'duplicate'
+  country   String? // the trusted country at the time (admin view only)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([path, endsAt])
+  @@index([startedAt])
+}
+
+/// WP-B3: mirrored from the root prisma/non-market-data/schema.prisma (a test compares them).
+/// The expiry job and the pending-slip grace of the trial job read it.
+model TransferOrder {
+  id        String   @id @default(cuid())
+  reference String   @unique
+  userId    String
+  planType  String // 'FOUR_MONTH' | 'YEARLY'
+  priceUsd  Float // the SystemConfig price when the order was made
+  amountThb Int // whole baht, rounded up (D3)
+  fxRate    Float // THB per USD used
+  fxAsOf    DateTime // when that rate was published
+  expiresAt DateTime // 48 h after creation
+  status    String   @default("AWAITING_SLIP")
+  country   String? // the trusted country when created (admin view only)
+
+  payeeNameShown String
+
+  slipKey       String?
+  slipSha256    String?   @unique
+  slipConsentAt DateTime?
+  submittedAt   DateTime?
+
+  bankReference     String?   @unique
+  amountReceivedThb Int?
+  transferredAt     DateTime?
+  approvedAt        DateTime?
+  approvedBy        String?
+  rejectReason      String?
+  bonusMonths       Int       @default(0)
+  offerId           String?
+  refundedAt        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([status, expiresAt])
+  @@index([submittedAt])
+}
+
+/// WP-B4: one row per payment reminder sent. The unique key is what stops a
+/// retried or doubled job sending it again; a new period has a new end date.
+model ReminderSend {
+  id           String   @id @default(cuid())
+  userId       String
+  kind         String // 'TRIAL_DAY5' | 'TRIAL_DAY7' | 'RENEWAL_7' | 'RENEWAL_3'
+  periodEndsAt DateTime // the trial end or prepaid expiry it was about
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, kind, periodEndsAt])
 }

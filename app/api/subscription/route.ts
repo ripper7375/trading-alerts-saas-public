@@ -26,6 +26,7 @@ import {
   displayStateOf,
   effectivePendingPlan,
   isPaymentProblem,
+  liveIntervalCountOf,
   liveIntervalOf,
   planTypeForInterval,
   providerOf,
@@ -34,6 +35,7 @@ import {
   showsSubscription,
   type SubscriptionAction,
   type SubscriptionDisplayState,
+  type SubscriptionProvider,
 } from '@/lib/stripe/subscription-actions';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -55,7 +57,7 @@ interface SubscriptionResponse {
   subscription: {
     id: string;
     status: string;
-    provider: 'STRIPE' | 'DLOCAL' | null; // NEW: Payment provider
+    provider: SubscriptionProvider; // Payment provider (prepaid ones: DLOCAL, BANK_TRANSFER, SKRILL)
     planType: string | null; // MONTHLY, YEARLY, THREE_DAY
     /** This subscriber's own price per billing period (USD), as charged */
     amountUsd: number | null;
@@ -99,6 +101,8 @@ interface SubscriptionResponse {
     convertedAt: string | null;
     cancelledAt: string | null;
     hasUsedFreeTrial: boolean;
+    /** WP-B1b: when a trial ends (a no-card trial has no Subscription row to say). */
+    endsAt: string | null;
   };
 }
 
@@ -169,6 +173,7 @@ export async function GET(
         trialStatus: true,
         trialConvertedAt: true,
         trialCancelledAt: true,
+        trialEndDate: true,
         hasUsedFreeTrial: true,
       },
     });
@@ -194,6 +199,7 @@ export async function GET(
         stripeSubscriptionId: true,
         stripeCurrentPeriodEnd: true,
         dLocalPaymentId: true,
+        billingProvider: true,
         dLocalPaymentMethod: true,
         dLocalCountry: true,
         cancelAtPeriodEnd: true,
@@ -207,6 +213,7 @@ export async function GET(
       convertedAt: user.trialConvertedAt?.toISOString() || null,
       cancelledAt: user.trialCancelledAt?.toISOString() || null,
       hasUsedFreeTrial: user.hasUsedFreeTrial,
+      endsAt: user.trialEndDate?.toISOString() ?? null,
     };
 
     // No subscription block for a FREE user, unless a failed payment is
@@ -304,7 +311,10 @@ export async function GET(
       ? liveIntervalOf(stripeSubscription)
       : null;
     const planType =
-      planTypeForInterval(liveInterval) ?? userSubscription.planType;
+      planTypeForInterval(
+        liveInterval,
+        liveIntervalCountOf(stripeSubscription)
+      ) ?? userSubscription.planType;
     const pendingPlan = effectivePendingPlan(
       userSubscription,
       stripeSubscription

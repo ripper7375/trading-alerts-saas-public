@@ -151,7 +151,7 @@ class ChatSocketManager {
   ): ChatMessage {
     const lower = userText.toLowerCase();
     let replyText =
-      "Hello! I am Davin AI Support Specialist. I'm here to assist you with DavinTrade SaaS features, terminal configurations, and account billing.";
+      'Hello! This is DavinTrade Support. Ask about features, your account or billing.';
 
     if (
       lower.includes('product info') ||
@@ -159,7 +159,7 @@ class ChatSocketManager {
       lower.includes('terminal')
     ) {
       replyText =
-        'DavinTrade SaaS offers a 4-Panel AI Analyst Workbench with real-time TradingView lightweight charts, dual AI model confluence scoring, and sub-500ms server-side price breach alerts across Forex, Commodities, and Crypto.';
+        'DavinTrade shows XAUUSD charts on M5 and M15, with price alerts for PRO members.';
     } else if (
       lower.includes('technical support') ||
       lower.includes('alert') ||
@@ -167,7 +167,7 @@ class ChatSocketManager {
       lower.includes('help')
     ) {
       replyText =
-        'Our technical support team monitors server-side price breach rules evaluated every 500ms. If you experience latency or chart sync issues, try refreshing your session or configuring custom line alerts in the Alert Rules Manager.';
+        'Our server checks price alerts and marks triggered ones on your Alerts page. If a chart looks out of date, refresh the page.';
     } else if (
       lower.includes('pro subscription') ||
       lower.includes('pro') ||
@@ -175,7 +175,7 @@ class ChatSocketManager {
       lower.includes('tier')
     ) {
       replyText =
-        'The PRO Tier unlocks the full 4-panel resizable workbench, unlimited 500ms line alerts, dual AI model confluence validation, and multi-currency local checkout (GBP £, INR ₹, VND ₫, THB ฿, etc.).';
+        'PRO adds the multi-timeframe overlay and up to 100 price alerts. See the Pricing page.';
     } else if (
       lower.includes('billing') ||
       lower.includes('invoice') ||
@@ -183,7 +183,7 @@ class ChatSocketManager {
       lower.includes('card')
     ) {
       replyText =
-        'Billing is processed securely via Stripe & dLocal emerging market gateways. You can view, download, or update payment preferences in Settings -> Billing & Invoices.';
+        'Payments are processed by Stripe. You can view invoices and update payment details in Settings -> Billing & Invoices.';
     } else if (lower.includes('how can i help you today')) {
       replyText =
         'Welcome to DavinTrade Support Centre! You can ask me about Product Info, Technical Support, PRO Subscriptions, or Billing details.';

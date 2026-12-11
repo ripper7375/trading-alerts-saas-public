@@ -85,6 +85,32 @@ describe("operation-service e-mail is written in the reader's language", () => {
     expect(prompt).not.toContain('$290');
   });
 
+  it('claims no API request limit, because none is enforced', () => {
+    for (const plan of ['PRO', 'FREE'] as const) {
+      expect(
+        getSubscriptionConfirmationEmail('Ada', plan, 'monthly', 35)
+      ).not.toMatch(/\bAPI/);
+    }
+    expect(getUpgradePromptEmail('Ada', 'alert_limit', 35)).not.toMatch(
+      /\bAPI/
+    );
+  });
+
+  it('claims no priority support or data export, because neither is built', () => {
+    for (const language of ['en-US', 'th'] as const) {
+      const html = getSubscriptionConfirmationEmail(
+        'Ada',
+        'PRO',
+        'monthly',
+        35,
+        { language }
+      );
+      expect(html).not.toMatch(/priority support|data export/i);
+      expect(html).not.toMatch(/การสนับสนุนแบบเร่งด่วน|การส่งออกข้อมูล/);
+      expect(html.match(/<li\b/g)).toHaveLength(4);
+    }
+  });
+
   it("builds the billing templates in the reader's language, with a text part", () => {
     const de = { language: 'de' as const };
     const failed = getPaymentFailedEmailTemplate(

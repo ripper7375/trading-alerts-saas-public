@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-12-02
+updated_at: 2026-12-08
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -25,6 +25,13 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
+- **VAT on PromptPay (2026-12-10) — OPEN (Davin):** bank-transfer orders cannot add VAT. Build it before
+  registering for Thai VAT (the TH threshold alert e-mail says so). Prices are tax-exclusive; never collect
+  tax in a country before registering there.
+- **Terminal ads TA-T5 release (2026-12-08) — OPEN (Davin):** built locally, uncommitted. Order: migrate
+  `<MARKETING_DB>`; deploy `operation-service` + worker; then `money-service`. Needs
+  `OUTBOX_PUBLISHER_ENABLED=true`, `MARKETING_DB_INGEST_URL` (both operation services) and the Meta variables.
+  F-1 live test (`website` kept) waits for the DavinTrade LLC Meta portfolio, Pixel, token. Checklist: `TA-T5-report.md` §6.
 - **dLocal retirement order (2026-11-23) — OPEN (Davin + Advisor):** dLocal declined a production
   account, so integration is sandbox-only and DavinTrade has not launched. Void: real dLocal webhooks,
   sandbox runs, dLocal half of B.4 / 415 watch. Needs retirement order: post-dLocal payment method for
@@ -71,6 +78,20 @@ search it with `Grep` instead of bulk-reading.
   **Also open:** website-copy order and content review (`03`/`04`); after D2/dLocal retirement update the
   "money charged is USD (Stripe/dLocal)" rule in `.claude/rules/i18n-compliance.md` and the dLocal text in
   README/ARCHITECTURE. Money and auth steps escalate to Davin (non-negotiable 5).
+- **Skrill payment channel design (2026-12-07) — PRE-DRAFT, nothing executed (Davin + Advisor):** architecture in the
+  gitignored folder `davintrade-skrill-payment/` (plain text, syncs by Syncthing; `01` EN, `02` TH; English wins;
+  `03`/`04` = merchant-eligibility inquiry to Skrill, DRAFT, not sent: Davin fills `[CONFIRM]` blanks and sends `03`;
+  `00` = Davin's own step-by-step checklist in Thai, read it first when resuming this work).
+  Davin, 2026-12-07: order execution and copy trading (`mt5-execution-stack/`, `davintrade-copytrade-service/`) will be
+  a spin-off business on davinx.app that reads DavinTrade's analysis through an API, never DavinTrade features. The
+  inquiry discloses it, and davinx.app payments must never run through DavinTrade's merchant accounts. Proposal: Phase 1 = prepaid periods through Skrill Quick
+  Checkout (reuse dLocal's stacked expiry, `renew_now`, reminder and downgrade crons after a provider-neutral refactor),
+  code in `money-service` only (no monolith twin), additive schema (`skrill*` columns, `SkrillStatusEvent`,
+  `Commission.providerPaymentId`); Phase 2 = Skrill Recurring Billing after sandbox proof. **Gates:** Skrill's FAQ says
+  it accepts no new US merchants, so the Wyoming LLC cannot be the Skrill merchant (D-S2: non-US seller of record);
+  Skrill's written OK for the category; static egress IP for MQI/refunds. Decisions D-S1..D-S11 in section 11 of the
+  design (D-S1 prepaid vs "stays a subscription", D-S2, D-S3, D-S6, D-S7, D-S11 are money/legal sign-offs). The dLocal
+  retirement order must keep the prepaid machinery (design section 13).
 
 ## Security, CI & Governance
 
@@ -114,10 +135,25 @@ search it with `Grep` instead of bulk-reading.
   `24.22.3` on Vercel and chat VPS; optional `zstd` refusal decision; draining seconds on the other three
   services (no variable, Railway default `0`, read 2026-11-30). Steps:
   [railway-services-deploy](../../docs/runbooks/railway-services-deploy.md).
-- **Railway Config as Code cutoff 2027-01-01 (found 2026-11-29) — OPEN (Davin):** `railway.toml` /
-  `railway.json` stop being read. The dashboard builder still says Railpack on all four services (the files
-  override it today). All four have a Dockerfile since 2026-11-29. Before the cutoff, move each service's builder
-  and other file settings to the dashboard or to Infrastructure as Code.
+- **Node.js security release of 2026-12-09 (advance notice read 2026-12-03) — WATCH (Davin):**
+  nodejs.org announces new `26.x`, `24.x` and `22.x` "on or shortly after" 2026-12-09, highest severity HIGH on each
+  line. No CVE IDs, patched versions or affected components yet (page updated 2026-12-02; [notice](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)).
+  After release: read the post, check CVEs (`gh api advisories`, NVD), raise the tag and digest in the three
+  `*/Dockerfile` (`money-service`, `operation-service`, `railway-gateway`; money/deploy gates apply, ask Davin),
+  rebuild the chat stack image (`node:22-alpine`, unpinned; `docs/runbooks/contabo-chat-stack.md`), read the live
+  patch on Vercel, and upgrade the dev machine. New patch floor to record in `infrastructure.md`.
+- **pnpm CVE-2026-145650 news check (2026-12-08) — NOT AFFECTED, 2 reads open (Davin):** path traversal via a
+  dependency's `version` string in pnpm `12.0.0`–`12.9.x`, only with `enable-global-virtual-store=true` on a fresh or
+  resolving install; CVSS 10.0 (CNA), fixed in `12.10.0` ([GHSA-385w-h9pq-mg7q](https://github.com/advisories/GHSA-385w-h9pq-mg7q)).
+  Repo pins `pnpm@10.34.9` (`packageManager` and every `pnpm/action-setup`), the setting is absent from tracked
+  config and from PC1 config/env, and `pnpm-lock.yaml` has no tarball/git deps. **Open:** `pnpm --version` on
+  computer 2; read the Vercel and Railway install settings (not opened). Any move to pnpm 12 must be `>= 12.10.0`.
+- **Railway Config as Code cutoff 2027-01-01 (checked 2026-12-10) — nothing has to move (Davin: optional):** read
+  from the live service config and docs.railway.com. Railway uses a `Dockerfile` found in the service's root directory
+  whatever the builder field says (it shows Railpack); healthcheck paths and the worker's `npm run start:worker` are in
+  the dashboard; the files' other values equal the Dockerfile `CMD`, `NODE_ENV` or Railway's defaults. Optional: set
+  builder = Dockerfile in the dashboard, and delete the five `railway.toml` / `railway.json` files with another deploy.
+  After the first deploy past the cutoff, check the build log shows the Dockerfile and the worker still checks alerts.
 - **Credential clean-up leftovers (2026-10-31) — OPEN (Davin):**
   Confirm 7 legacy password strings in `docs/migration/claude-chat-example-conversation.md` were never real;
   enable `secret_scanning_non_provider_patterns`; revoke old Vercel/Railway tokens; resolve Steps 7, 9, 10;

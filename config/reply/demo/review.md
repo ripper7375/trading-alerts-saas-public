@@ -8,8 +8,8 @@
 
 **How to approve.** Edit `config/reply/demo/approval.json`: set `status` to `APPROVED`, `approved_by` and `approved_on`. It holds the hash of the 19 recordings as they were read.
 
-- Source: STAND_IN run `standin-6dbff6a5865c`, fingerprint `6dbff6a5865cbdba`, scenario M01, trader DAY_TRADER
-- Content hash: `c92b22688ab66fb0cc03df28351542f1a4206f51fedabe0943f8ae8035a4fa08`
+- Source: STAND_IN run `standin-266340e9caeb`, fingerprint `266340e9caeb6c5b`, scenario M01, trader DAY_TRADER
+- Content hash: `a5ea50c3d206c26ef64913e95ec7ee818f338391c03199ad081bb0628046029d`
 
 | Locale | Direction | Headline | First line under "alignment" | First "what would change" line |
 | --- | --- | --- | --- | --- |
@@ -32,6 +32,7 @@
 | id | LONG | Harga di dekat 4.378,31, di dalam kisaran hari ini dari 4.368,30 hingga 4.388,97 | MCD1 · MCD1_DOWN_UPPER_BREAKOUT | Penutupan di luar 4.350,42 membatalkan skenario untuk Z1 |
 | th | LONG | ราคาอยู่ใกล้ 4,378.31 ภายในช่วงราคาของวันตั้งแต่ 4,368.30 ถึง 4,388.97 | MCD1 · MCD1_DOWN_UPPER_BREAKOUT | การปิดเกินกว่า 4,350.42 ทำให้สถานการณ์ของ Z1 ถูกยกเลิก |
 | tr | LONG | Fiyat 4.378,31 civarında, günün 4.368,30 ile 4.388,97 aralığında | MCD1 · MCD1_DOWN_UPPER_BREAKOUT | 4.350,42 ötesinde bir kapanış Z1 senaryosunu iptal eder |
+| ms-MY | LONG | Harga berhampiran 4,378.31, dalam julat hari ini daripada 4,368.30 hingga 4,388.97 | MCD1 · MCD1_DOWN_UPPER_BREAKOUT | Penutupan di luar paras 4,350.42 membatalkan senario untuk Z1 |
 
 ## What this sheet does not cover
 

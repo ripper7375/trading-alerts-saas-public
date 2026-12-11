@@ -15,6 +15,8 @@
  * @module app/api/payments/dlocal/validate-discount/route
  */
 
+import { getDiscountPercent } from '@/lib/affiliate/db';
+import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth/auth-options';
@@ -132,9 +134,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       });
     }
 
-    // Use the discount snapshotted on the code at distribution time
-    // (kept in sync with SystemConfig; matches commission calculation)
-    const discountPercent = affiliateCode.discountPercent;
+    // The code's own discount, up to the current SystemConfig discount (the
+    // same ceiling checkout applies), so the screen never promises more than
+    // the charge gives.
+    const discountPercent = effectiveRate(
+      affiliateCode.discountPercent,
+      await getDiscountPercent()
+    );
 
     logger.info('Discount code validated successfully', {
       code: normalizedCode,

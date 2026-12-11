@@ -115,7 +115,7 @@ export class RealtimeGateway
   deliver(msg: AlertFiredMessage): void {
     const room = `user:${msg.userId}`;
     this.server.to(room).emit('notification', msg.notification);
-    this.server.to(room).emit('alert_fired', msg.marker);
+    if (msg.marker) this.server.to(room).emit('alert_fired', msg.marker);
   }
 
   async handleConnection(client: Socket): Promise<void> {

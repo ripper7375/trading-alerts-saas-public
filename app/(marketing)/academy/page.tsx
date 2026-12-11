@@ -7,6 +7,7 @@ import {
   PlayCircle,
 } from 'lucide-react';
 
+import { AffiliateProgramGate } from '@/components/affiliate/affiliate-program-gate';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -30,7 +31,7 @@ export async function generateMetadata(): Promise<{
       'DavinTrade Academy | Learn to Trade & Master the Platform',
     description:
       dict['academy.meta_description'] ??
-      'Free video tutorials on trading fundamentals, risk management, market analysis, and how to get the most out of the DavinTrade AI platform.',
+      'Video lessons on trading basics, risk management and using DavinTrade appear here when published.',
   };
 }
 
@@ -97,7 +98,7 @@ export default async function AcademyPage({
 
           <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400 md:text-lg">
             {dict['academy.hero_subtitle'] ??
-              "Free video lessons on trading fundamentals and risk management, plus hands-on walkthroughs of DavinTrade's AI pattern recognition, alerts, and fractal analytics -- everything you need to trade with confidence."}
+              'Video lessons on trading basics, risk management and using DavinTrade appear here when published.'}
           </p>
 
           {/* Category filter pills */}
@@ -196,7 +197,7 @@ export default async function AcademyPage({
           </h2>
           <p className="text-slate-600 dark:text-slate-400">
             {dict['academy.cta_subtitle'] ??
-              "Upgrade to PRO for full AI pattern recognition and real-time alerts, or turn what you've learned into recurring income by introducing other traders to DavinTrade."}
+              'Upgrade to PRO for price alerts and the multi-timeframe overlay, or introduce other traders to DavinTrade as an affiliate.'}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <Button
@@ -208,17 +209,19 @@ export default async function AcademyPage({
                 <ArrowRight className="ml-1.5 h-4 w-4" />
               </Link>
             </Button>
-            <Button
-              asChild
-              variant="outline"
-              className="border-slate-300 bg-white px-6 py-5 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <Link href="/affiliate/register">
-                <Sparkles className="mr-2 h-4 w-4 text-amber-600 dark:text-amber-400" />
-                {dict['analytics.join_affiliate_program'] ??
-                  'Join Affiliate Program'}
-              </Link>
-            </Button>
+            <AffiliateProgramGate>
+              <Button
+                asChild
+                variant="outline"
+                className="border-slate-300 bg-white px-6 py-5 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <Link href="/affiliate/register">
+                  <Sparkles className="mr-2 h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  {dict['analytics.join_affiliate_program'] ??
+                    'Join Affiliate Program'}
+                </Link>
+              </Button>
+            </AffiliateProgramGate>
           </div>
         </div>
       </section>

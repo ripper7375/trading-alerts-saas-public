@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { usePresentation } from '@/components/workspace/presentation-context';
 import type { UpcomingEconomicEvent } from '@/lib/economic-events/queries';
 import {
   startVisiblePolling,
@@ -28,6 +29,8 @@ const REFRESH_MS = 5 * 60 * 1000;
  */
 export function useUpcomingEvents(): UpcomingEconomicEvent[] {
   const [events, setEvents] = useState<UpcomingEconomicEvent[]>([]);
+  // presentation mode (`/terminal-ads`): the snapshot answers, never the network
+  const marketFetch = usePresentation()?.fetchMarket;
 
   useEffect(() => {
     // `startVisiblePolling` aborts the request on unmount so it cannot resolve
@@ -36,7 +39,10 @@ export function useUpcomingEvents(): UpcomingEconomicEvent[] {
     // and skips the tick while the tab is hidden or a request is still open.
     const load = async ({ signal, isStopped }: PollRequest) => {
       try {
-        const res = await fetch('/api/market/economic-events', { signal });
+        const res = await (marketFetch ?? fetch)(
+          '/api/market/economic-events',
+          { signal }
+        );
         const data: { events?: UpcomingEconomicEvent[] } = res.ok
           ? await res.json()
           : {};
@@ -49,7 +55,7 @@ export function useUpcomingEvents(): UpcomingEconomicEvent[] {
     };
 
     return startVisiblePolling(load, REFRESH_MS);
-  }, []);
+  }, [marketFetch]);
 
   return events;
 }

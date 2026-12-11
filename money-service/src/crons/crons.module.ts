@@ -36,6 +36,7 @@ import { CronLockService } from './cron-lock.service';
 import { CronSecretGuard } from './cron-secret.guard';
 import { CronTriggerController } from './cron-trigger.controller';
 import { CronsScheduler } from './crons.scheduler';
+import { PaymentReminderService } from './payment-reminder.service';
 import { SubscriptionCronService } from './subscription.service';
 import { WiseReconciliationService } from './wise-reconciliation.service';
 
@@ -54,6 +55,8 @@ import { WiseReconciliationService } from './wise-reconciliation.service';
     AffiliateConfigService,
     CodeGeneratorService,
     SubscriptionCronService,
+    // WP-B4 -- trial and renewal reminders
+    PaymentReminderService,
     AffiliateCronService,
     // Session 4A-8, Step 2 (F14) -- SubscriptionCronService's downgrade
     // path now writes an OutboxEvent atomically with the tier change.

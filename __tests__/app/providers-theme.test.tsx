@@ -16,6 +16,8 @@ jest.mock('next-auth/react', () => ({
   SessionProvider: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   ),
+  // read by the site-wide tracker (TA-T3)
+  useSession: () => ({ data: null, status: 'unauthenticated' }),
 }));
 
 jest.mock('@/app/actions/appearance', () => ({

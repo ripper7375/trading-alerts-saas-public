@@ -47,8 +47,13 @@ import {
 } from './affiliate.service';
 import { CronLockService } from './cron-lock.service';
 import {
+  PaymentReminderService,
+  PaymentRemindersResult,
+} from './payment-reminder.service';
+import {
   CheckExpiringResult,
   DowngradeExpiredResult,
+  ExpireNoCardTrialsResult,
   SubscriptionCronService,
 } from './subscription.service';
 import {
@@ -100,7 +105,8 @@ export class CronsScheduler {
     private readonly wiseReconciliation: WiseReconciliationService,
     private readonly transactionLogger: TransactionLoggerService,
     private readonly cronLock: CronLockService,
-    private readonly processedWebhookEvents: ProcessedWebhookEventService
+    private readonly processedWebhookEvents: ProcessedWebhookEventService,
+    private readonly paymentReminders: PaymentReminderService
   ) {}
 
   /**
@@ -445,6 +451,39 @@ export class CronsScheduler {
   }
 
   /**
+   * Job: expire-no-card-trials (WP-B1) — hourly. Returns an expired, unpaid
+   * no-card trial to FREE. New job, not in `vercel.json`.
+   */
+  async handleExpireNoCardTrials(): Promise<ExpireNoCardTrialsResult> {
+    const result = await this.subscriptionCron.expireNoCardTrials();
+    logger.info(
+      `[CRON] ${result.expired.length} of ${result.processed} no-card trials returned to FREE`
+    );
+    return result;
+  }
+
+  /**
+   * Job: expire-transfer-orders (WP-B3) — hourly. Marks unpaid bank-transfer
+   * orders past 48 hours as EXPIRED. New job, not in `vercel.json`.
+   */
+  async handleExpireTransferOrders(): Promise<{ expired: number }> {
+    const result = await this.subscriptionCron.expireTransferOrders();
+    logger.info(`[CRON] ${result.expired} unpaid transfer orders expired`);
+    return result;
+  }
+
+  /**
+   * Job: send-payment-reminders (WP-B4) — hourly. Day 5 and Day 7 of a
+   * no-card trial, and the renewal of a bank-transfer period. Does nothing
+   * while `TH_TRANSFER_ENABLED` is off. New job, not in `vercel.json`.
+   */
+  async handleSendPaymentReminders(): Promise<PaymentRemindersResult> {
+    const result = await this.paymentReminders.sendPaymentReminders();
+    logger.info(`[CRON] ${result.sent} payment reminders queued`);
+    return result;
+  }
+
+  /**
    * Job: purge-processed-webhook-events — daily, "30 5 * * *". Housekeeping
    * for the ProcessedWebhookEvent claim table (Remediation Tier 2 §6.1): rows
    * older than 90 days are deleted. New job, not in `vercel.json`.
@@ -543,6 +582,27 @@ export class CronsScheduler {
   async scheduledSyncRiseWorksAccounts(): Promise<void> {
     await this.runScheduled('sync-riseworks-accounts', () =>
       this.handleSyncRiseWorksAccounts()
+    );
+  }
+
+  @Cron('10 * * * *')
+  async scheduledExpireNoCardTrials(): Promise<void> {
+    await this.runScheduled('expire-no-card-trials', () =>
+      this.handleExpireNoCardTrials()
+    );
+  }
+
+  @Cron('20 * * * *')
+  async scheduledExpireTransferOrders(): Promise<void> {
+    await this.runScheduled('expire-transfer-orders', () =>
+      this.handleExpireTransferOrders()
+    );
+  }
+
+  @Cron('40 * * * *')
+  async scheduledSendPaymentReminders(): Promise<void> {
+    await this.runScheduled('send-payment-reminders', () =>
+      this.handleSendPaymentReminders()
     );
   }
 

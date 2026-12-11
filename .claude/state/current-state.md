@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-02
+updated_at: 2026-12-10
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -65,30 +65,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
-<!-- session 2026-12-01 zoom-h1h4-gate-g-c -->
+<!-- session 2026-12-10 session-country -->
 
-> **Ad-hoc session (2026-12-01), branch `docs/zoom-h1-h4-phase-b-c` (from `cbee4ab6`): ZOOM-H1H4 Gate G-C is PASSED
-> and the Phase B and C records go to `main` by a documentation-only pull request. Phase D is BLOCKED by `D7`. Details
-> in section 12 of the [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
-> **Needs from Davin:** approve the merge of that pull request. Phase D needs all of: the Thai Windows VPS collector
-> resumed, SQL 3 showing a live `M15` bar opened less than 30 minutes before, and your explicit yes.
-> **Changed & verified:** documents only (handoff and `.claude/state/`); no product code, Vercel, database or dashboard
-> change. Davin, signed in on `www.davintrade.app`: no Zoom menu, `M15 - M5` as before. `origin/main` was still
-> `cbee4ab6` after a fetch.
-> **Unconfirmed / found:** the Executor saw no signed-in Production page or candle answer; Production candle freshness
-> was not measured (SQL 3 not run).
+> **BI dashboards can place FREE users by country (2026-12-10).** Branch `feat/session-country-fill`, stacked on `feat/tax-exclusive-and-threshold-alerts`.
+> **For Davin / counsel:** the privacy page names no country derived from IP, nor its use for regional or tax reporting (`login_history` already stores country, city, region). **Decided by Davin (2026-12-10):** account deletion keeps `user_sessions` (IP, user agent, now country), `login_history` and `security_alerts` rows as evidence for fraud and payment disputes. This overrides the hard-delete line in compliance spec 2.1; do not re-open it without new evidence. No migration; no operation-service deploy.
+> **Changed:** `user_sessions.country` (code, `x-vercel-ip-country` only) is written by `startSession()`, `trackSession()`, and by `recordSessionCountry()` from `/api/auth/token-login`, `/api/auth/token-refresh` and the forwarded sessions list, since operation-service never sees the header.
+> **No country:** older rows until refreshed (no backfill), older OAuth sessions until the next sign-in, accounts that never signed in.
+> **Found:** `login_history.country` holds country names for past web logins and could place existing users (not built). Regional user counts now leave out deleted accounts (`User.deletedAt`; sales figures keep their payments); the other admin dashboards still count them.
+> **Verified:** full Jest 757 suites / 24157 tests passed, 67 skipped; `tsc --noEmit` and ESLint on changed files clean. Not checked on a deployment.
 
-<!-- session 2026-12-01 zoom-h1h4-phase-c -->
+<!-- session 2026-12-10 tax-exclusive-threshold-alerts -->
 
-> **Ad-hoc session (2026-12-01), ZOOM-H1H4 Phase C: [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557) is merged to `main`
-> (`cbee4ab6`) and Production is verified signed out; Gate G-C waits for Davin. Details in section 12 of the
-> [handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
-> **Needs from Davin:** check Production signed in (no Zoom menu, `M15 - M5` as before) and accept Gate G-C; say how
-> the Phase B and C documents get committed (still uncommitted in the worktree). Phase D needs live candles (`D7`)
-> and its own yes.
-> **Changed & verified:** the merge, then documents. `main` checks: 26 success, 1 expected failure (migration
-> `20261114000000` is not on Production; left so). Vercel `dpl_3MWPiM9TmM8WfNaHE1FyPza93tfd` Ready; signed out `/`
-> 200, `/free` and `/terminal` 307, `H1` candles 401, `/dev/workspace` 404; `CHART_ZOOM_ENABLED` set for Preview
-> only; no error log line on the new deployment.
-> **Unconfirmed / found:** no signed-in Production page or candle answer; GitHub rejected the short SHA in the
-> merge command, so the full SHA of the same commit was used; no Railway service redeployed.
+> **Prices exclude tax; VAT threshold alerts (2026-12-10).** Branch `feat/tax-exclusive-and-threshold-alerts`, on top of `feat/phase1-gaps`. Davin's decision: USD 80/120 are tax-exclusive; tax is collected only where registered (never before registration).
+> (1) The Regional threshold gauges now count bank-transfer and dLocal `Payment` rows, not Stripe invoices only (`lib/admin/analytics/threshold-sales.ts`).
+> (2) `/api/cron/tax-threshold` (daily) mails `ADMIN_NOTIFY_EMAIL` at 60/80/95/100% or a first sale where there is no threshold; state in SystemConfig `tax_threshold_alert_state`. Malaysia was missing from the jurisdiction table and is added (RM 500,000), now 18 rows; every dashboard reads that table. Local-currency receipts count as received; USD sales convert at the live rate plus 5%. FREE users still show under Other Countries (no session write records a country).
+> (3) `TaxExcludedNote` on nine price surfaces, 20 languages.
+> **For Davin:** `CRON_SECRET`, `ADMIN_NOTIFY_EMAIL`, `RESEND_API_KEY` on Vercel, then Run the cron once; set the live Stripe price to tax-exclusive before the first sale; counsel to read the note. **The transfer flow cannot add VAT yet:** build it before registering in Thailand. Walkthrough: the private `davintrade-ads-strategy/plans/2026-12-10-merge-and-migration-walkthrough.md`.

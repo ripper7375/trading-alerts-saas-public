@@ -38,7 +38,7 @@ export default function SettingsPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
 
   const tier = (session?.user?.tier || 'FREE') as Tier;
-  const { regularPrice } = useAffiliateConfig();
+  const { regularPrice, pricingV2 = false } = useAffiliateConfig();
 
   useEffect(() => {
     let cancelled = false;
@@ -96,7 +96,7 @@ export default function SettingsPage(): React.ReactElement {
       <Card
         className={
           tier === 'PRO'
-            ? 'border-primary/40 bg-primary/5 border-2'
+            ? 'border-2 border-primary/40 bg-primary/5'
             : 'border-2 border-border'
         }
       >
@@ -123,7 +123,11 @@ export default function SettingsPage(): React.ReactElement {
               <div className="mt-1 text-muted-foreground">
                 {tier === 'FREE'
                   ? t('settings.free_forever', 'Free Forever')
-                  : `${formatCurrency(regularPrice)}/${t('checkout.month', 'month')}`}
+                  : pricingV2
+                    ? // The price of the plan the subscriber bought is on the
+                      // billing page; no monthly figure is claimed here.
+                      null
+                    : `${formatCurrency(regularPrice)}/${t('checkout.month', 'month')}`}
               </div>
             </div>
 
@@ -164,7 +168,7 @@ export default function SettingsPage(): React.ReactElement {
               </span>
             </div>
 
-            <div className="flex items-center justify-between border-b border-border py-2">
+            <div className="flex items-center justify-between py-2">
               <span className="text-muted-foreground">
                 {t('settings.indicators', 'Indicators')}
               </span>
@@ -172,23 +176,12 @@ export default function SettingsPage(): React.ReactElement {
                 {t('settings.all_included', 'All included')}
               </span>
             </div>
-
-            <div className="flex items-center justify-between py-2">
-              <span className="text-muted-foreground">
-                {t('settings.api_rate_limit', 'API Rate Limit')}
-              </span>
-              <span className="font-medium text-foreground">
-                {tier === 'FREE'
-                  ? t('settings.rate_60', '60/hour')
-                  : t('settings.rate_300', '300/hour')}
-              </span>
-            </div>
           </div>
 
           {/* Upgrade Prompt for FREE users (non-affiliate) */}
           {tier === 'FREE' &&
             (session?.user as { role?: string })?.role !== 'AFFILIATE' && (
-              <div className="border-primary/20 bg-primary/5 mt-6 rounded-lg border p-4">
+              <div className="mt-6 rounded-lg border border-primary/20 bg-primary/5 p-4">
                 <h3 className="mb-2 font-semibold text-foreground">
                   {t('settings.unlock_more', 'Unlock More with Pro')}
                 </h3>
@@ -222,12 +215,6 @@ export default function SettingsPage(): React.ReactElement {
                       'settings.full_alert_system',
                       'Full alert & notification system'
                     )}
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="text-emerald-600 dark:text-emerald-400">
-                      ✓
-                    </span>
-                    {t('settings.rate_limit_5x', '5x API rate limit')}
                   </li>
                 </ul>
                 <Link href="/pricing">

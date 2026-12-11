@@ -33,6 +33,8 @@ interface UseRealtimeSocketOptions {
   onNotification?: (notification: RealtimeNotification) => void;
   /** Called when a line-touch alert fires (chart marker). */
   onAlertFired?: (marker: AlertFiredMarker) => void;
+  /** Connect at all; `false` opens no socket and asks for no token (default `true`). */
+  enabled?: boolean;
 }
 
 interface UseRealtimeSocketReturn {
@@ -67,6 +69,7 @@ export function useRealtimeSocket(
   options: UseRealtimeSocketOptions = {}
 ): UseRealtimeSocketReturn {
   const { status } = useSession();
+  const enabled = options.enabled ?? true;
   const [isConnected, setIsConnected] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
@@ -79,7 +82,7 @@ export function useRealtimeSocket(
   onAlertFiredRef.current = options.onAlertFired;
 
   useEffect(() => {
-    if (status !== 'authenticated') return;
+    if (!enabled || status !== 'authenticated') return;
 
     let cancelled = false;
 
@@ -129,7 +132,7 @@ export function useRealtimeSocket(
       setIsConnected(false);
       setIsAuthenticated(false);
     };
-  }, [status]);
+  }, [status, enabled]);
 
   return { isConnected, isAuthenticated };
 }

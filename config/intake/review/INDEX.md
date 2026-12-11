@@ -2,7 +2,7 @@
 
 *Written by `python scripts/intake/glossary_tool.py record`; `check` compares it with a fresh run. Do not edit it.*
 
-Glossary version `1.0.0-draft`: 20 review areas. Each has `review.md` (what to read) and `approval.json` (the sign-off) in its folder. `python scripts/intake/glossary_tool.py list` shows which areas are approved.
+Glossary version `1.0.0-draft`: 21 review areas. Each has `review.md` (what to read) and `approval.json` (the sign-off) in its folder. `python scripts/intake/glossary_tool.py list` shows which areas are approved.
 
 | Area | Content hash | What |
 | --- | --- | --- |
@@ -26,3 +26,4 @@ Glossary version `1.0.0-draft`: 20 review areas. Each has `review.md` (what to r
 | id | `e2f53cbe6473` | Indonesian: 73 forms, 28 texts |
 | th | `9dc3a22328ee` | Thai: 73 forms, 28 texts |
 | tr | `4b7a1b01f1b5` | Turkish: 73 forms, 28 texts |
+| ms-MY | `955105d507a5` | Malay (Malaysia): 73 forms, 28 texts |

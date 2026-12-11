@@ -85,6 +85,9 @@ jest.mock('@/lib/db/prisma', () => ({
       findUnique: (...args: unknown[]) =>
         mockAffiliateProfileFindUnique(...args),
     },
+    trialGrant: {
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
   },
 }));
 

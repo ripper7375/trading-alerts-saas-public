@@ -42,6 +42,7 @@ import id from '@/config/reply/demo/id.json';
 import it from '@/config/reply/demo/it.json';
 import ja from '@/config/reply/demo/ja.json';
 import ko from '@/config/reply/demo/ko.json';
+import msMY from '@/config/reply/demo/ms-MY.json';
 import ptBR from '@/config/reply/demo/pt-BR.json';
 import pt from '@/config/reply/demo/pt.json';
 import th from '@/config/reply/demo/th.json';
@@ -90,6 +91,7 @@ const FILES: Readonly<Record<string, DemoFile>> = {
   id: id as unknown as DemoFile,
   th: th as unknown as DemoFile,
   tr: tr as unknown as DemoFile,
+  'ms-MY': msMY as unknown as DemoFile,
 };
 
 /** The locale shown when the trader's own has no recording. */

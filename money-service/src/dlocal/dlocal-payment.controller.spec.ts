@@ -118,6 +118,46 @@ describe('DlocalPaymentController', () => {
     controller = moduleRef.get(DlocalPaymentController);
   });
 
+  describe('PRICING_V2_ENABLED closes dLocal to new purchases (WP-A2)', () => {
+    const saved = process.env['PRICING_V2_ENABLED'];
+    afterEach(() => {
+      if (saved === undefined) delete process.env['PRICING_V2_ENABLED'];
+      else process.env['PRICING_V2_ENABLED'] = saved;
+    });
+
+    it.each([
+      [{ ...validBody }],
+      [{ ...validBody, planType: 'YEARLY' }],
+      [{ ...validBody, planType: 'THREE_DAY' }],
+      [{ ...validBody, renew: true }],
+      [{}],
+    ])(
+      'flag on: %j answers 410 PLAN_NOT_AVAILABLE and creates nothing',
+      async (body) => {
+        process.env['PRICING_V2_ENABLED'] = 'true';
+
+        await expect(
+          controller.create(makeRequest(), body)
+        ).rejects.toMatchObject({
+          status: 410,
+          response: { code: 'PLAN_NOT_AVAILABLE' },
+        });
+        expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+        expect(prismaMock.payment.create).not.toHaveBeenCalled();
+        expect(createPayment).not.toHaveBeenCalled();
+      }
+    );
+
+    it('flag off: the controller runs as before', async () => {
+      delete process.env['PRICING_V2_ENABLED'];
+      await expect(
+        controller.create(makeRequest(), validBody)
+      ).resolves.toEqual(
+        expect.objectContaining({ paymentId: 'dlocal-pay-1' })
+      );
+    });
+  });
+
   it('creates a payment and returns the dLocal redirect details', async () => {
     const result = await controller.create(makeRequest(), validBody);
 

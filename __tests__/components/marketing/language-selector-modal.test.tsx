@@ -75,6 +75,15 @@ describe('LanguageSelectorModal', () => {
     ).toBe('fr');
   });
 
+  it('offers Malay as the 20th language (TA-L1)', () => {
+    expect(SUPPORTED_LANGUAGES).toHaveLength(20);
+    expect(SUPPORTED_LANGUAGES.at(-1)).toEqual({
+      code: 'ms-MY',
+      name: 'Malay (Bahasa Melayu)',
+      flag: '🇲🇾',
+    });
+  });
+
   it('marks the active language as pressed', () => {
     localStorage.setItem(
       LOCALE_STORAGE_KEY,

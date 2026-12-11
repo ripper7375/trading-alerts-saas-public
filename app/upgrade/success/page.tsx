@@ -10,6 +10,9 @@
  * GET /api/subscription, since Stripe's webhook can take a moment to land
  * and a query param alone can't be trusted.
  *
+ * Once PRO shows, a consented visitor's page asks POST /api/tracking/trial,
+ * which decides on the server whether this is a trial (order TA-T4).
+ *
  * @module app/upgrade/success/page
  */
 
@@ -24,7 +27,6 @@ import {
   RefreshCw,
   Bell,
   LineChart,
-  Zap,
   BellRing,
 } from 'lucide-react';
 
@@ -32,6 +34,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Translated, useLocale } from '@/lib/context/locale-context';
+import { useConsent } from '@/components/consent/consent-provider';
+import {
+  hasBrowserConsent,
+  isReportableAddress,
+} from '@/lib/tracking/browser-gate';
+import { buildTrackingContext } from '@/lib/tracking/events';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // CONSTANTS
@@ -63,13 +71,6 @@ const UNLOCKED_FEATURES: Array<{
     defaultDetail: 'Draw a line, get alerted when price touches it',
   },
   {
-    icon: Zap,
-    nameKey: 'upgrade.feature.priority_updates',
-    defaultName: 'Priority Chart Updates',
-    detailKey: 'upgrade.feature.priority_updates_detail',
-    defaultDetail: '30s refresh rate, 300 API requests/hour',
-  },
-  {
     icon: BellRing,
     nameKey: 'alerts.in_app_notifications',
     defaultName: 'In-App Alert Notifications',
@@ -82,6 +83,32 @@ interface SubscriptionState {
   tier: 'FREE' | 'PRO';
   provider: 'STRIPE' | 'DLOCAL' | null;
   planType: string | null;
+}
+
+/**
+ * Asks the server to record a trial, and repeats on the Pixel only what it says
+ * it recorded, under the same id. Silent: the page never depends on it.
+ */
+async function reportStartTrial(): Promise<void> {
+  try {
+    const res = await fetch('/api/tracking/trial', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildTrackingContext()),
+      cache: 'no-store',
+      keepalive: true,
+    });
+    if (res.status !== 200) return;
+    const data: { tracked?: boolean; eventId?: string } = await res.json();
+    if (!data.tracked || !data.eventId) return;
+    // asked again: Reject or a navigation may have come while the server answered
+    if (!hasBrowserConsent() || !isReportableAddress()) return;
+    const { fbq } = window as Window & { fbq?: (...args: unknown[]) => void };
+    // no value or currency: a free trial is not revenue
+    fbq?.('track', 'StartTrial', {}, { eventID: data.eventId });
+  } catch {
+    // tracking only
+  }
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -100,6 +127,18 @@ function UpgradeSuccessContent(): React.ReactElement {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { isMarketingAllowed } = useConsent();
+  const trialReportedRef = useRef(false);
+  const tier = subscription?.tier;
+
+  // `isMarketingAllowed` is here so that an Accept given on this page counts too
+  useEffect(() => {
+    if (tier !== 'PRO' || trialReportedRef.current || !hasBrowserConsent()) {
+      return;
+    }
+    trialReportedRef.current = true;
+    void reportStartTrial();
+  }, [tier, isMarketingAllowed]);
 
   const fetchSubscription = useCallback(async (): Promise<void> => {
     try {

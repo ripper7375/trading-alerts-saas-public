@@ -123,7 +123,7 @@ export function TickerTape({
   if (!mounted) {
     return (
       <div
-        className={`border-border/40 bg-muted/20 h-[46px] w-full animate-pulse border-y ${className}`}
+        className={`h-[46px] w-full animate-pulse border-y border-border/40 bg-muted/20 ${className}`}
         aria-hidden="true"
       />
     );
@@ -154,7 +154,6 @@ export function TickerTape({
   const sharedIframeProps = {
     title: 'ticker tape TradingView widget',
     scrolling: 'no',
-    allowTransparency: true,
     frameBorder: 0,
     className: 'absolute inset-0 h-full w-full transition-opacity duration-200',
     style: {
@@ -171,7 +170,7 @@ export function TickerTape({
   // finish loading.
   return (
     <div
-      className={`tradingview-widget-container border-border/40 relative w-full border-y bg-background ${className}`}
+      className={`tradingview-widget-container relative w-full border-y border-border/40 bg-background ${className}`}
       style={{ width: '100%', height: TICKER_TAPE_HEIGHT }}
     >
       <iframe

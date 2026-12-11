@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { Bot, MessageSquareText } from 'lucide-react';
 import type { ImperativePanelGroupHandle } from 'react-resizable-panels';
 
@@ -10,6 +9,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable';
+import { GuidedChatPanel } from '@/components/ads/guided-chat-panel';
 import { ChatSidebar } from '@/components/chat-sidebar';
 import ChatPanel from '@/components/chat-panel';
 import { ChatWorkspace } from '@/components/chat/chat-workspace';
@@ -19,8 +19,9 @@ import {
   DEFAULT_ZOOM_PROFILE_ID,
   getZoomProfile,
 } from '@/lib/charts/zoom-profiles';
-import { Translated, useLocale } from '@/lib/context/locale-context';
+import { useLocale } from '@/lib/context/locale-context';
 import type { Tier } from '@/lib/tier-config';
+import { cn } from '@/lib/utils';
 
 import { CollapsedPanelRail } from './collapsed-panel-rail';
 import {
@@ -34,31 +35,14 @@ import {
   isPanelCollapsed,
   type CollapsiblePanelIndex,
 } from './panel-layout';
-
-/** Panel C before the charts can be drawn. */
-function ChartsLoading(): React.JSX.Element {
-  return (
-    <div className="flex h-full items-center justify-center rounded-lg bg-card">
-      <div className="text-center">
-        <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
-        <p className="text-sm text-muted-foreground">
-          <Translated k="charts.loading_chart" fallback="Loading chart..." />
-        </p>
-      </div>
-    </div>
-  );
-}
-
-const MtfStackedCharts = dynamic(
-  () =>
-    import('@/components/charts/mtf-stacked-charts').then(
-      (m) => m.MtfStackedCharts
-    ),
-  {
-    ssr: false,
-    loading: () => <ChartsLoading />,
-  }
-);
+import {
+  PresentationProvider,
+  fetchNothing,
+  type PresentationValue,
+} from './presentation-context';
+import { MobileWorkspaceBody } from './mobile-presentation-layout';
+import { useBelowMd } from './use-below-md';
+import { ChartsLoading, MtfStackedCharts } from './workspace-charts';
 
 interface TradingWorkspaceProps {
   tier: Tier;
@@ -86,11 +70,32 @@ interface TradingWorkspaceProps {
    */
   zoomEnabled?: boolean;
   /**
+   * Whether the AI Analyst is on for everybody (`replyAvailability() === 'live'`). Off, a Free
+   * trader's Panel B says live questions are not available yet instead of offering them with PRO.
+   */
+  aiAnalystEnabled?: boolean;
+  /**
    * Replaces the network for the chat only (the development preview `/dev/workspace` and the tests):
    * the chat's reads and posts, the thread list and the trade setup launcher all go through it. Never
    * given by a page.
    */
   chatFetchImpl?: typeof fetch;
+  /**
+   * The signed-out ad route (`/terminal-ads`, plan TA-P1): the workspace shows the PRO visuals over a
+   * snapshot and reads nothing protected. The charts, the news banner and the containment strip take
+   * their data from `presentationFetch`, the chat is switched off and cut off from the network, the
+   * M5 overlay starts on and drawings stay in memory. Off when omitted: `/terminal` and `/free` never
+   * pass it and behave as before.
+   */
+  presentationMode?: boolean;
+  /** The snapshot's answer to the market GET requests; read only with `presentationMode`. */
+  presentationFetch?: typeof fetch;
+  /**
+   * With `presentationMode`: below 768 px the workspace is the `Chart over Chat` stack with a
+   * bottom tab bar (plan TA-P2) instead of the 4-panel group. At 768 px and wider the 4-panel
+   * layout is unchanged. Off when omitted: `/terminal` and `/free` never pass it.
+   */
+  mobilePresentationLayout?: boolean;
 }
 
 type CollapsedState = Record<CollapsiblePanelIndex, boolean>;
@@ -121,25 +126,75 @@ type CollapsedState = Record<CollapsiblePanelIndex, boolean>;
 export function TradingWorkspace(
   props: TradingWorkspaceProps
 ): React.JSX.Element {
-  return (
+  const presentationMode = props.presentationMode ?? false;
+  const presentationFetch = props.presentationFetch;
+  const presentation = useMemo<PresentationValue | null>(
+    () =>
+      presentationMode
+        ? { fetchMarket: presentationFetch ?? fetchNothing }
+        : null,
+    [presentationMode, presentationFetch]
+  );
+
+  const workspace = (
     <ChatWorkspace
       tier={props.tier === 'PRO' ? 'PRO' : 'FREE'}
-      replyEnabled={props.replyEnabled ?? false}
-      {...(props.chatFetchImpl === undefined
-        ? {}
-        : { fetchImpl: props.chatFetchImpl })}
+      // a presentation has no chat: switched off, and cut off from the network as well
+      replyEnabled={presentationMode ? false : (props.replyEnabled ?? false)}
+      {...(presentationMode
+        ? { fetchImpl: fetchNothing }
+        : props.chatFetchImpl === undefined
+          ? {}
+          : { fetchImpl: props.chatFetchImpl })}
     >
       <WorkspaceBody {...props} />
     </ChatWorkspace>
   );
+
+  return presentation === null ? (
+    workspace
+  ) : (
+    <PresentationProvider value={presentation}>
+      {workspace}
+    </PresentationProvider>
+  );
 }
 
-function WorkspaceBody({
+function WorkspaceBody(props: TradingWorkspaceProps): React.JSX.Element {
+  const belowMd = useBelowMd();
+  if (!props.mobilePresentationLayout) {
+    return <DesktopWorkspaceBody {...props} />;
+  }
+  // The width is unknown while the server renders and while the client hydrates: a neutral
+  // placeholder, so neither layout is hydrated by guess and the heavy panels mount once.
+  if (belowMd === null) {
+    return (
+      <div className="h-dvh w-full bg-background">
+        <ChartsLoading />
+      </div>
+    );
+  }
+  return belowMd ? (
+    <MobileWorkspaceBody
+      tier={props.tier}
+      presentationMode={props.presentationMode ?? false}
+      onOpenUpgradeModal={props.onOpenUpgradeModal}
+      instantPromptsEnabled={props.instantPromptsEnabled ?? false}
+      replyEnabled={props.replyEnabled ?? false}
+    />
+  ) : (
+    <DesktopWorkspaceBody {...props} />
+  );
+}
+
+function DesktopWorkspaceBody({
   tier,
   onOpenUpgradeModal,
   instantPromptsEnabled = false,
   replyEnabled = false,
   zoomEnabled = false,
+  aiAnalystEnabled = false,
+  presentationMode = false,
 }: TradingWorkspaceProps): React.JSX.Element {
   const { t } = useLocale();
 
@@ -326,8 +381,21 @@ function WorkspaceBody({
   const chartConstraint = constraints[CHART];
 
   return (
-    <div className="flex h-screen w-full select-none overflow-hidden bg-background">
-      <div ref={containerRef} className="flex h-screen flex-1 overflow-hidden">
+    <div
+      className={cn(
+        'flex h-screen w-full select-none overflow-hidden bg-background',
+        // `/terminal-ads`: a free strip for the countdown badge at the middle top (TA-P7), which
+        // would otherwise sit on the drawing toolbar
+        presentationMode && 'md:pt-16'
+      )}
+    >
+      <div
+        ref={containerRef}
+        className={cn(
+          'flex flex-1 overflow-hidden',
+          presentationMode ? 'h-full md:border-t md:border-border' : 'h-screen'
+        )}
+      >
         <ResizablePanelGroup
           ref={groupRef}
           direction="horizontal"
@@ -341,6 +409,7 @@ function WorkspaceBody({
               isCollapsed={collapsed[SIDEBAR]}
               onToggleCollapse={() => togglePanel(SIDEBAR)}
               tier={tier}
+              presentationMode={presentationMode}
               {...(zoomEnabled
                 ? {
                     zoomProfileId: zoomProfileId ?? DEFAULT_ZOOM_PROFILE_ID,
@@ -365,7 +434,27 @@ function WorkspaceBody({
           />
 
           <ResizablePanel id="panel-b-chat" {...collapsiblePanelProps(ANALYST)}>
-            {collapsed[ANALYST] ? (
+            {presentationMode ? (
+              // `/terminal-ads`: the guided chat (plan TA-P4). It stays mounted behind the rail, so
+              // collapsing the panel does not discard the conversation or type the welcome again.
+              <>
+                {collapsed[ANALYST] ? (
+                  <CollapsedPanelRail
+                    side="left"
+                    icon={Bot}
+                    label={t('AI Analyst')}
+                    actionLabel={t('Show AI Analyst')}
+                    accent="amber"
+                    onExpand={() => togglePanel(ANALYST)}
+                  />
+                ) : null}
+                <div className={collapsed[ANALYST] ? 'hidden' : 'h-full'}>
+                  <GuidedChatPanel
+                    onCollapsePanel={() => togglePanel(ANALYST)}
+                  />
+                </div>
+              </>
+            ) : collapsed[ANALYST] ? (
               <CollapsedPanelRail
                 side="left"
                 icon={Bot}
@@ -379,6 +468,7 @@ function WorkspaceBody({
                 tier={tier}
                 onCollapsePanel={() => togglePanel(ANALYST)}
                 onOpenUpgradeModal={onOpenUpgradeModal}
+                aiAnalystEnabled={aiAnalystEnabled}
                 pendingPrompt={pendingPrompt}
                 onClearPendingPrompt={() => setPendingPrompt(null)}
               />

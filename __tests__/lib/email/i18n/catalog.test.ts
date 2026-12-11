@@ -46,10 +46,11 @@ const IDENTICAL_TO_ENGLISH_OK: Partial<Record<EmailLanguage, string[]>> = {
   fr: ['value.device.mobile', 'receipt.description', 'receipt.date'],
   id: ['label.browser', 'value.device.desktop', 'value.device.tablet'],
   tr: ['value.device.tablet'],
+  'ms-MY': ['value.device.tablet'],
 };
 
 describe('e-mail catalogs', () => {
-  it('cover exactly the 19 locales of the app, in the same order', () => {
+  it('cover exactly the 20 locales of the app, in the same order', () => {
     expect([...EMAIL_LANGUAGES]).toEqual(
       SUPPORTED_LANGUAGES.map((language) => language.code)
     );

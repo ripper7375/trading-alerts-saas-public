@@ -2,17 +2,17 @@
 """Review tables and approvals for the trading glossary and the fixed texts (build step 6, part 3).
 
 The glossary (`config/intake/glossary.v1.json`, contract `glossary/1`) and the `intake.*`
-texts of the 19 dictionaries (`lib/i18n/dictionaries/`: the replies to refusals, the two
+texts of the 20 dictionaries (`lib/i18n/dictionaries/`: the replies to refusals, the two
 instant prompts and the reason texts) are DRAFTS until a person who reads the language has
 read them. This tool makes that reading possible and records it. It follows the pattern of
 `scripts/engine4/worked_examples.py`.
 
-There are 20 REVIEW AREAS, one folder each under `config/intake/review/`:
+There are 21 REVIEW AREAS, one folder each under `config/intake/review/`:
 
   terms/       the English term list: id, English term, definition, the sensors or domains
                that explain it, whether it is never translated, other English wordings.
                Davin approves it; what it says reaches every other part of Stack D.
-  <locale>/    one per locale (en-US, en-GB, es, ..., tr): how each term is written in that
+  <locale>/    one per locale (en-US, en-GB, es, ..., ms-MY): how each term is written in that
                language (the canonical form and the accepted variants) and the translation
                of every `intake.*` text (and, for the six locales part 3 translated, the
                four "Ask AI about" labels). A native reader approves it.
@@ -25,7 +25,7 @@ and four files in each folder:
                  content as it was reviewed, so any later change to that content shows up as
                  "changed after approval" and `record` puts the area back to PENDING.
 
-and `config/intake/review/INDEX.md`, the table of the 20 areas.
+and `config/intake/review/INDEX.md`, the table of the 21 areas.
 
 STATUS OF THE FORMS. Every form in the glossary carries `status: draft | approved`. It is
 DERIVED: `record` writes `approved` for every form of a locale whose area is APPROVED and still
@@ -76,17 +76,17 @@ APPROVED = "APPROVED"
 FORM_DRAFT = "draft"
 FORM_APPROVED = "approved"
 
-# The 19 interface locales, in the order of `lib/i18n/languages.ts`.
+# The 20 interface locales, in the order of `lib/i18n/languages.ts`.
 LOCALES = (
     "en-US", "en-GB", "es", "de", "pt", "pt-BR", "it", "ja", "ar", "fr",
-    "ko", "zh", "zh-TW", "ur", "hi", "vi", "id", "th", "tr",
+    "ko", "zh", "zh-TW", "ur", "hi", "vi", "id", "th", "tr", "ms-MY",
 )
 LOCALE_NAMES = {
     "en-US": "English (US)", "en-GB": "English (UK)", "es": "Spanish", "de": "German",
     "pt": "Portuguese (Portugal)", "pt-BR": "Portuguese (Brazil)", "it": "Italian",
     "ja": "Japanese", "ar": "Arabic", "fr": "French", "ko": "Korean",
     "zh": "Chinese (Simplified)", "zh-TW": "Chinese (Traditional)", "ur": "Urdu",
-    "hi": "Hindi", "vi": "Vietnamese", "id": "Indonesian", "th": "Thai", "tr": "Turkish",
+    "hi": "Hindi", "vi": "Vietnamese", "id": "Indonesian", "th": "Thai", "tr": "Turkish", "ms-MY": "Malay (Malaysia)",
 }
 TERMS_AREA = "terms"
 AREAS = (TERMS_AREA,) + LOCALES

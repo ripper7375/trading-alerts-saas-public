@@ -291,12 +291,61 @@ describe('GET /api/subscription -- scheduled cancellation (S2, W3/W4)', () => {
         stripeSubscriptionId: true,
         stripeCurrentPeriodEnd: true,
         dLocalPaymentId: true,
+        billingProvider: true,
         dLocalPaymentMethod: true,
         dLocalCountry: true,
         cancelAtPeriodEnd: true,
         pendingPlanType: true,
         pendingPlanEffectiveAt: true,
       },
+    });
+  });
+
+  describe('a no-card trial: PRO with no Subscription row (WP-B1b)', () => {
+    const ENDS_AT = new Date('2026-12-18T10:00:00.000Z');
+
+    it('returns the end of the trial, and no subscription block', async () => {
+      mockUserFindUnique.mockResolvedValue({
+        tier: 'PRO',
+        trialStatus: 'ACTIVE',
+        trialConvertedAt: null,
+        trialCancelledAt: null,
+        hasUsedFreeTrial: true,
+        trialEndDate: ENDS_AT,
+      });
+      mockSubscriptionFindUnique.mockResolvedValue(null);
+
+      const { status, body } = await get();
+
+      expect(status).toBe(200);
+      expect(body.tier).toBe('PRO');
+      expect(body.subscription).toBeNull();
+      expect(body.trial).toMatchObject({
+        status: 'ACTIVE',
+        endsAt: ENDS_AT.toISOString(),
+      });
+    });
+
+    it('endsAt is null when there is no trial end date', async () => {
+      mockUserFindUnique.mockResolvedValue({ tier: 'FREE', ...TRIAL_FIELDS });
+      mockSubscriptionFindUnique.mockResolvedValue(null);
+
+      const { body } = await get();
+
+      expect(body.trial.endsAt).toBeNull();
+    });
+
+    it('reads trialEndDate in the explicit user select', async () => {
+      mockUserFindUnique.mockResolvedValue({ tier: 'FREE', ...TRIAL_FIELDS });
+      mockSubscriptionFindUnique.mockResolvedValue(null);
+
+      await get();
+
+      expect(mockUserFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({ trialEndDate: true }),
+        })
+      );
     });
   });
 

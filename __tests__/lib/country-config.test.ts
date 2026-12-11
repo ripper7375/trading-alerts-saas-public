@@ -65,3 +65,20 @@ describe('formatCurrencyAmount', () => {
     ).toBe('$29.00');
   });
 });
+
+describe('Malaysia (TA-L1)', () => {
+  it('shows MYR as an approximate conversion of the USD price', () => {
+    expect(SUPPORTED_COUNTRIES['my']).toMatchObject({
+      code: 'MY',
+      language: 'ms-MY',
+      currency: 'MYR',
+      symbol: 'RM',
+      timezone: 'Asia/Kuala_Lumpur',
+    });
+    expect(isSupportedCurrency('MYR')).toBe(true);
+    expect(exchangeRateForCurrency('MYR')).toBe(4.45);
+    expect(
+      formatCurrencyAmount(29, { currency: 'MYR', language: 'ms-MY' })
+    ).toMatch(/^RM\s?129\.05$/);
+  });
+});

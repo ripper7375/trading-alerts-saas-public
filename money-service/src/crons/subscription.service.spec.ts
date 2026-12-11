@@ -130,7 +130,13 @@ describe('SubscriptionCronService', () => {
       expect(prismaMock.subscription.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            dLocalPaymentId: { not: null },
+            OR: [
+              { dLocalPaymentId: { not: null } },
+              {
+                billingProvider: { in: ['BANK_TRANSFER', 'SKRILL'] },
+                stripeSubscriptionId: null,
+              },
+            ],
           }),
         })
       );
@@ -520,7 +526,13 @@ describe('SubscriptionCronService', () => {
       expect(prismaMock.subscription.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            dLocalPaymentId: { not: null },
+            OR: [
+              { dLocalPaymentId: { not: null } },
+              {
+                billingProvider: { in: ['BANK_TRANSFER', 'SKRILL'] },
+                stripeSubscriptionId: null,
+              },
+            ],
           }),
         })
       );
@@ -677,6 +689,198 @@ describe('SubscriptionCronService', () => {
       await expect(service.downgradeExpiredSubscriptions()).rejects.toThrow(
         'Database connection failed'
       );
+    });
+  });
+
+  describe('expireNoCardTrials (WP-B1)', () => {
+    const NOW = new Date('2026-12-20T10:00:00.000Z');
+    const trialUser = (id: string) => ({
+      id,
+      email: `${id}@test.com`,
+      name: id,
+    });
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+      prismaMock.subscription.findUnique.mockResolvedValue(null);
+      prismaMock.user.updateMany.mockResolvedValue({ count: 1 } as never);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('selects PRO users whose no-card trial ended and who never paid', async () => {
+      prismaMock.user.findMany.mockResolvedValue([] as never);
+
+      await service.expireNoCardTrials();
+
+      expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tier: 'PRO',
+            trialStatus: 'ACTIVE',
+            trialEndDate: { lt: NOW },
+          },
+        })
+      );
+    });
+
+    it('returns an expired, unpaid trial to FREE, with a notification and an outbox event', async () => {
+      prismaMock.user.findMany.mockResolvedValue([trialUser('u1')] as never);
+
+      const result = await service.expireNoCardTrials();
+
+      expect(result).toMatchObject({ processed: 1, errors: [] });
+      expect(result.expired.map((e) => e.userId)).toEqual(['u1']);
+      expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'u1', tier: 'PRO', trialStatus: 'ACTIVE' },
+        data: { tier: 'FREE', trialStatus: 'EXPIRED' },
+      });
+      expect(prismaMock.notification.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: 'u1',
+          type: 'SUBSCRIPTION',
+        }),
+      });
+      expect(outboxServiceMock.recordInTransaction).toHaveBeenCalledWith(
+        prismaMock,
+        expect.objectContaining({
+          aggregateId: 'u1',
+          eventType: 'TIER_DOWNGRADED',
+          payload: expect.objectContaining({
+            tier: 'FREE',
+            reason: 'TRIAL_EXPIRED',
+          }),
+        })
+      );
+    });
+
+    it('leaves a user who has a Subscription row alone (a paid or card trial)', async () => {
+      prismaMock.user.findMany.mockResolvedValue([trialUser('u1')] as never);
+      prismaMock.subscription.findUnique.mockResolvedValue({
+        id: 'sub-1',
+      } as never);
+
+      const result = await service.expireNoCardTrials();
+
+      expect(result.expired).toEqual([]);
+      expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+      expect(prismaMock.notification.create).not.toHaveBeenCalled();
+    });
+
+    it('is idempotent: a user another run already returned to FREE is skipped quietly', async () => {
+      prismaMock.user.findMany.mockResolvedValue([trialUser('u1')] as never);
+      prismaMock.user.updateMany.mockResolvedValue({ count: 0 } as never);
+
+      const result = await service.expireNoCardTrials();
+
+      expect(result.expired).toEqual([]);
+      expect(result.errors).toEqual([]);
+      expect(prismaMock.notification.create).not.toHaveBeenCalled();
+      expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+    });
+
+    it('a dry run writes nothing', async () => {
+      prismaMock.user.findMany.mockResolvedValue([trialUser('u1')] as never);
+
+      const result = await service.expireNoCardTrials({ dryRun: true });
+
+      expect(result.expired.map((e) => e.userId)).toEqual(['u1']);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('one failing user does not stop the others', async () => {
+      prismaMock.user.findMany.mockResolvedValue([
+        trialUser('bad'),
+        trialUser('good'),
+      ] as never);
+      prismaMock.user.updateMany
+        .mockRejectedValueOnce(new Error('write failed'))
+        .mockResolvedValueOnce({ count: 1 } as never);
+
+      const result = await service.expireNoCardTrials();
+
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors[0]).toContain('bad');
+      expect(result.expired.map((e) => e.userId)).toEqual(['good']);
+    });
+
+    it('throws when the query itself fails', async () => {
+      prismaMock.user.findMany.mockRejectedValue(new Error('db down'));
+      await expect(service.expireNoCardTrials()).rejects.toThrow('db down');
+    });
+  });
+
+  describe('expireTransferOrders (WP-B3)', () => {
+    const NOW = new Date('2026-12-20T10:00:00.000Z');
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('marks unpaid orders past their 48 hours as EXPIRED, and only those', async () => {
+      prismaMock.transferOrder.updateMany.mockResolvedValue({
+        count: 3,
+      } as never);
+
+      const result = await service.expireTransferOrders();
+
+      expect(result).toEqual({ expired: 3 });
+      expect(prismaMock.transferOrder.updateMany).toHaveBeenCalledWith({
+        where: { status: 'AWAITING_SLIP', expiresAt: { lt: NOW } },
+        data: { status: 'EXPIRED' },
+      });
+    });
+
+    it('lets a database failure through', async () => {
+      prismaMock.transferOrder.updateMany.mockRejectedValue(
+        new Error('db down')
+      );
+      await expect(service.expireTransferOrders()).rejects.toThrow('db down');
+    });
+  });
+
+  describe('expireNoCardTrials: a slip in review keeps PRO (D11)', () => {
+    const NOW = new Date('2026-12-20T10:00:00.000Z');
+    const user = { id: 'u1', email: 'u1@test.com', name: 'u1' };
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+      prismaMock.user.findMany.mockResolvedValue([user] as never);
+      prismaMock.subscription.findUnique.mockResolvedValue(null);
+      prismaMock.user.updateMany.mockResolvedValue({ count: 1 } as never);
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('skips a user whose slip was submitted less than 24 hours ago', async () => {
+      prismaMock.transferOrder.findFirst.mockResolvedValue({
+        id: 'o1',
+      } as never);
+
+      const result = await service.expireNoCardTrials();
+
+      expect(result.expired).toEqual([]);
+      expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+      expect(prismaMock.transferOrder.findFirst).toHaveBeenCalledWith({
+        where: {
+          userId: 'u1',
+          status: 'PENDING_REVIEW',
+          submittedAt: { gt: new Date('2026-12-19T10:00:00.000Z') },
+        },
+        select: { id: true },
+      });
+    });
+
+    it('ends the trial when there is no fresh slip in review', async () => {
+      prismaMock.transferOrder.findFirst.mockResolvedValue(null);
+      const result = await service.expireNoCardTrials();
+      expect(result.expired.map((e) => e.userId)).toEqual(['u1']);
     });
   });
 });

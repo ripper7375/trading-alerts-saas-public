@@ -27,6 +27,8 @@ describe('CronTriggerController', () => {
       handleSendMonthlyReports: jest.fn().mockResolvedValue({ ok: 7 }),
       handleSyncRiseWorksAccounts: jest.fn().mockResolvedValue({ ok: 8 }),
       handleApproveMaturedCommissions: jest.fn().mockResolvedValue({ ok: 9 }),
+      handleExpireNoCardTrials: jest.fn().mockResolvedValue({ ok: 10 }),
+      handleExpireTransferOrders: jest.fn().mockResolvedValue({ ok: 11 }),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -84,6 +86,17 @@ describe('CronTriggerController', () => {
     expect(
       schedulerMock.handleProcessPendingDisbursements
     ).not.toHaveBeenCalled();
+  });
+
+  it('expireNoCardTrials calls the scheduler (WP-B1)', async () => {
+    await expect(controller.expireNoCardTrials()).resolves.toEqual({ ok: 10 });
+    expect(schedulerMock.handleExpireNoCardTrials).toHaveBeenCalledTimes(1);
+  });
+
+  it('expireTransferOrders calls the scheduler (WP-B3)', async () => {
+    await expect(controller.expireTransferOrders()).resolves.toEqual({
+      ok: 11,
+    });
   });
 
   it('syncRiseWorksAccounts calls the scheduler', async () => {

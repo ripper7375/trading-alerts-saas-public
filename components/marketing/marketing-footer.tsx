@@ -2,13 +2,18 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { CookieSettingsTrigger } from '@/components/consent/cookie-settings-trigger';
 import { useLocale } from '@/lib/context/locale-context';
+import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
 export function MarketingFooter() {
   const { t } = useLocale();
+  // The program is advertised only while it pays or discounts (it stays usable by link)
+  const { programVisible } = useAffiliateConfig();
 
   return (
-    <footer className="border-t border-border bg-background text-muted-foreground">
+    // while the consent banner is a bottom sheet, the page can still scroll past it (TA-T2)
+    <footer className="border-t border-border bg-background pb-[var(--consent-banner-inset,0px)] text-muted-foreground md:pb-0">
       <div className="container mx-auto px-4 py-12 md:px-6">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
           {/* Brand Col */}
@@ -32,11 +37,11 @@ export function MarketingFooter() {
             </Link>
             <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
               {t(
-                'Next-generation conversational AI trading intelligence for Gold (XAUUSD) fractal analytics and precision algorithmic execution.'
+                'Charts and price alerts for Gold (XAUUSD) on M5 and M15. DavinTrade places no orders.'
               )}
             </p>
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <span>© {new Date().getFullYear()} DavinTrade AI, Inc.</span>
+              <span>© {new Date().getFullYear()} DavinTrade LLC</span>
               <span>•</span>
               <span>{t('All rights reserved.')}</span>
             </div>
@@ -53,7 +58,7 @@ export function MarketingFooter() {
                   href="/terminal"
                   className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
                 >
-                  {t('AI Workbench')}
+                  {t('PRO Terminal')}
                 </Link>
               </li>
               <li>
@@ -121,14 +126,16 @@ export function MarketingFooter() {
                   {t('Help & Support')}
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/affiliate"
-                  className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
-                >
-                  {t('Affiliate Program')}
-                </Link>
-              </li>
+              {programVisible && (
+                <li>
+                  <Link
+                    href="/affiliate"
+                    className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
+                  >
+                    {t('Affiliate Program')}
+                  </Link>
+                </li>
+              )}
               <li>
                 <Link
                   href="/about"
@@ -185,6 +192,9 @@ export function MarketingFooter() {
                 >
                   {t('About DavinTrade')}
                 </Link>
+              </li>
+              <li>
+                <CookieSettingsTrigger className="text-start transition-colors hover:text-amber-600 dark:hover:text-amber-400" />
               </li>
             </ul>
           </div>

@@ -185,6 +185,18 @@ describe('Stripe Client Functions', () => {
       expect(keyNoCode).not.toBe(keyWithCode);
     });
 
+    it('a four-month attempt has its own key, distinct from monthly and yearly (WP-A2)', async () => {
+      const { buildCheckoutIdempotencyKey } = await import(
+        '@/lib/stripe/stripe'
+      );
+      const monthly = buildCheckoutIdempotencyKey('u', undefined, 'monthly');
+      const four = buildCheckoutIdempotencyKey('u', undefined, 'four_month');
+      const yearly = buildCheckoutIdempotencyKey('u', undefined, 'yearly');
+      expect(new Set([monthly, four, yearly]).size).toBe(3);
+      // monthly keys are unchanged
+      expect(monthly).toBe(buildCheckoutIdempotencyKey('u', undefined));
+    });
+
     it('changes once the idempotency window elapses', async () => {
       const { buildCheckoutIdempotencyKey, CHECKOUT_IDEMPOTENCY_WINDOW_MS } =
         await import('@/lib/stripe/stripe');
@@ -266,26 +278,81 @@ describe('Stripe Client Functions', () => {
       );
     });
 
-    it('should include 7-day trial period', async () => {
-      jest.resetModules();
-      mockCheckoutSessionsCreate.mockResolvedValue({ id: 'cs_test_789' });
+    describe('single-use 7-day trial (TA-X1 / D12)', () => {
+      const callWith = async (
+        eligibleForTrial?: boolean
+      ): Promise<Record<string, unknown>> => {
+        jest.resetModules();
+        mockCheckoutSessionsCreate.mockClear();
+        mockCheckoutSessionsCreate.mockResolvedValue({ id: 'cs_test_789' });
 
-      const { createCheckoutSession } = await import('@/lib/stripe/stripe');
+        const { createCheckoutSession } = await import('@/lib/stripe/stripe');
 
-      await createCheckoutSession(
-        'user-123',
-        'user@example.com',
-        'https://example.com/success',
-        'https://example.com/cancel'
-      );
+        await createCheckoutSession(
+          'user-123',
+          'user@example.com',
+          'https://example.com/success',
+          'https://example.com/cancel',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          'monthly',
+          ...(eligibleForTrial === undefined ? [] : [eligibleForTrial])
+        );
 
-      expect(mockCheckoutSessionsCreate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          subscription_data: expect.objectContaining({
-            trial_period_days: 7,
-          }),
-        })
-      );
+        return mockCheckoutSessionsCreate.mock.calls[0][0] as Record<
+          string,
+          unknown
+        >;
+      };
+
+      it('attaches trial_period_days: 7 when eligibleForTrial is true', async () => {
+        const params = await callWith(true);
+
+        expect(params['subscription_data']).toEqual(
+          expect.objectContaining({ trial_period_days: 7 })
+        );
+      });
+
+      it('marks the session trial=1 when the trial is attached, so the webhook can record the grant (WP-B1)', async () => {
+        const params = await callWith(true);
+        expect(params['metadata']).toMatchObject({ trial: '1' });
+      });
+
+      it('leaves the marker off when no trial is attached', async () => {
+        for (const eligible of [false, undefined]) {
+          const params = await callWith(eligible);
+          expect(params['metadata']).not.toHaveProperty('trial');
+        }
+      });
+
+      it('omits trial_period_days when eligibleForTrial is false', async () => {
+        const params = await callWith(false);
+        const subscriptionData = params['subscription_data'] as Record<
+          string,
+          unknown
+        >;
+
+        expect(subscriptionData).not.toHaveProperty('trial_period_days');
+        // Everything else on the session is preserved.
+        expect(subscriptionData['metadata']).toEqual({
+          userId: 'user-123',
+          tier: 'PRO',
+          billingPeriod: 'monthly',
+        });
+        expect(params['tax_id_collection']).toEqual({ enabled: true });
+        expect(params['mode']).toBe('subscription');
+      });
+
+      it('fails closed: grants no trial when the flag is not passed', async () => {
+        const params = await callWith(undefined);
+
+        expect(params['subscription_data']).not.toHaveProperty(
+          'trial_period_days'
+        );
+      });
     });
 
     it('should allow promotion codes', async () => {
@@ -515,7 +582,7 @@ describe('Stripe Client Functions', () => {
       };
       const checkout = async (
         unitAmountUsd?: number,
-        billingPeriod?: 'monthly' | 'yearly'
+        billingPeriod?: 'monthly' | 'four_month' | 'yearly'
       ) => {
         const { createCheckoutSession } = await import('@/lib/stripe/stripe');
         await createCheckoutSession(
@@ -650,6 +717,44 @@ describe('Stripe Client Functions', () => {
         expect(params.metadata['billingPeriod']).toBe('yearly');
         expect(params.subscription_data.metadata['billingPeriod']).toBe(
           'yearly'
+        );
+      });
+
+      it('bills the four-month plan every 4 months on the same product (WP-A2)', async () => {
+        expect(await checkout(95, 'four_month')).toEqual([
+          {
+            price_data: {
+              currency: 'usd',
+              unit_amount: 9500,
+              product: 'prod_pro',
+              recurring: { interval: 'month', interval_count: 4 },
+              tax_behavior: 'exclusive',
+            },
+            quantity: 1,
+          },
+        ]);
+        const params = mockCheckoutSessionsCreate.mock.calls.at(-1)?.[0] as {
+          metadata: Record<string, string>;
+          subscription_data: { metadata: Record<string, string> };
+        };
+        expect(params.metadata['billingPeriod']).toBe('four_month');
+        expect(params.subscription_data.metadata['billingPeriod']).toBe(
+          'four_month'
+        );
+      });
+
+      it('never reuses the monthly Stripe Price for a four-month amount that happens to match', async () => {
+        mockPricesRetrieve.mockResolvedValue({
+          ...stripePrice,
+          unit_amount: 9500,
+        });
+        const [line] = await checkout(95, 'four_month');
+        expect(line).toHaveProperty('price_data');
+      });
+
+      it('refuses a four-month checkout without the SystemConfig price', async () => {
+        await expect(checkout(undefined, 'four_month')).rejects.toThrow(
+          'four-month checkout needs'
         );
       });
 

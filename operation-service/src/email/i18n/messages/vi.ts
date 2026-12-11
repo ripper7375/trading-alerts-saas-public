@@ -29,6 +29,7 @@ export const vi: EmailMessages = {
   'billing.perMonth': '{price}/tháng',
   'billing.perYear': '{price}/năm',
   'billing.perThreeDays': '{price}/3 ngày',
+  'billing.perFourMonths': '{price}/4 tháng',
 
   'security.changePassword': 'Đổi mật khẩu của bạn ngay lập tức',
   'security.secureButton': 'Bảo vệ tài khoản của tôi',
@@ -175,13 +176,10 @@ export const vi: EmailMessages = {
     '**Hiển thị đa khung thời gian** - Phủ cấu trúc M5 lên biểu đồ M15',
   'subscription.pro4':
     '**Thông tin độc quyền về XAUUSD** - Dữ liệu chỉ báo M5/M15 đầy đủ (cả 79 cột)',
-  'subscription.pro5': '**300 yêu cầu API mỗi giờ**',
-  'subscription.pro6': '**Hỗ trợ ưu tiên và xuất dữ liệu**',
   'subscription.freeHeading': 'Gói miễn phí của bạn bao gồm:',
   'subscription.free1': '**XAUUSD (vàng)** - biểu đồ M5 và M15',
   'subscription.free2':
     '**Dữ liệu chỉ báo đầy đủ** - Cùng dữ liệu thị trường như gói Pro',
-  'subscription.free3': '**60 yêu cầu API mỗi giờ**',
   'subscription.upgradeLead':
     '{link} để có cảnh báo, cảnh báo đường vẽ và chế độ xem đa khung thời gian!',
   'subscription.upgradeLink': 'Nâng cấp lên Pro',
@@ -276,4 +274,25 @@ export const vi: EmailMessages = {
   'commission.rate': '**Tỷ lệ hoa hồng:** {percent}% doanh thu gói đăng ký',
   'commission.button': 'Xem bảng điều khiển',
   'commission.subject': 'Bạn đã nhận được hoa hồng! {amount} - {app}',
+  'trialEnding.subject': 'Bản dùng thử miễn phí của bạn kết thúc vào {date}',
+  'trialEnding.heading': 'Bản dùng thử miễn phí của bạn sắp kết thúc',
+  'trialEnding.body':
+    'Bản dùng thử PRO miễn phí 7 ngày của bạn kết thúc vào {date}.',
+  'trialEnding.pay':
+    'Để tiếp tục dùng PRO, hãy thanh toán bằng chuyển khoản ngân hàng hoặc PromptPay trước thời điểm đó. Trang thanh toán hiển thị số tiền hiện tại.',
+  'trialEnding.bonus':
+    'Nếu bạn chuyển khoản trước khi bản dùng thử kết thúc, bạn được tặng thêm một tháng miễn phí.',
+  'trialEnding.notice':
+    'Bản dùng thử PRO miễn phí của bạn kết thúc vào {date}. Hãy thanh toán bằng chuyển khoản hoặc PromptPay trước thời điểm đó để giữ PRO.',
+  'renewal.subject': 'Quyền truy cập PRO của bạn kết thúc vào {date}',
+  'renewal.heading': 'Đã đến lúc gia hạn quyền truy cập PRO',
+  'renewal.body':
+    'Quyền truy cập PRO trả trước của bạn kết thúc vào {date}. Gói này không tự động gia hạn.',
+  'renewal.pay':
+    'Để tiếp tục, hãy thanh toán bằng chuyển khoản ngân hàng hoặc PromptPay. Kỳ mới bắt đầu khi kỳ hiện tại kết thúc, nên thanh toán sớm không làm bạn mất ngày nào.',
+  'renewal.notice':
+    'Quyền truy cập PRO của bạn kết thúc vào {date}. Gia hạn bằng chuyển khoản hoặc PromptPay; thanh toán sớm không làm mất ngày nào.',
+  'reminder.otherwise':
+    'Nếu bạn không làm gì, tài khoản sẽ trở về gói FREE. Bạn không bị tính phí.',
+  'reminder.payLink': 'Mở trang thanh toán',
 };

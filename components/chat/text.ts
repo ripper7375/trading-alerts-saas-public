@@ -238,9 +238,14 @@ export const CHAT_TEXT = {
   'chat.demo.label': 'Recorded example, data as of {time}',
   'chat.demo.body':
     'This is a recorded conversation, not live data. Upgrade to PRO to ask your own questions.',
+  // the two `_planned` lines are shown while the analyst is not on for everybody (TA-P9)
+  'chat.demo.body_planned':
+    'This is a recorded conversation, not live data. Asking your own questions is not available yet.',
   'chat.demo.empty': 'The recorded example is not available yet.',
   'chat.free.title': 'Read-only (Free tier)',
   'chat.free.body': 'Upgrade to PRO to ask the AI Analyst your own questions.',
+  'chat.free.body_planned':
+    'Live AI Analyst questions are not available yet. PRO adds more chart tools and alerts.',
 } as const;
 
 export type ChatKey = keyof typeof CHAT_TEXT;
@@ -259,6 +264,7 @@ export const DRAFT_TEXT_KEYS: readonly ChatKey[] = [
   'chat.flagged.note',
   'chat.demo.label',
   'chat.demo.body',
+  'chat.demo.body_planned',
   'chat.fixed.reason.DATA_STALE',
   'chat.fixed.reason.WORDING_FAILED',
   'chat.fixed.reason.SCHEMA_FAILED',

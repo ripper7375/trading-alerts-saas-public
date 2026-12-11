@@ -39,7 +39,8 @@ export interface AlertNotification {
 export interface AlertFiredMessage {
   userId: string;
   notification: AlertNotification;
-  marker: AlertFiredMarker;
+  /** Only line alerts have a point on the chart to mark. */
+  marker?: AlertFiredMarker;
 }
 
 export function buildAlertFiredMessage(
@@ -74,12 +75,7 @@ export function buildAlertFiredMessage(
 export function parseAlertFired(raw: string): AlertFiredMessage | null {
   try {
     const obj = JSON.parse(raw) as Partial<AlertFiredMessage>;
-    if (
-      !obj ||
-      typeof obj.userId !== 'string' ||
-      !obj.notification ||
-      !obj.marker
-    ) {
+    if (!obj || typeof obj.userId !== 'string' || !obj.notification) {
       return null;
     }
     return obj as AlertFiredMessage;
@@ -106,5 +102,16 @@ export class NotifyBridgeService {
   async publish(fire: FireEvent, createdAtIso: string): Promise<void> {
     const msg = buildAlertFiredMessage(fire, createdAtIso);
     await publishAlertFired(this.redisService.getClient(), msg);
+  }
+
+  /** A fire with no chart marker (price alerts). */
+  async publishNotification(
+    userId: string,
+    notification: AlertNotification
+  ): Promise<void> {
+    await publishAlertFired(this.redisService.getClient(), {
+      userId,
+      notification,
+    });
   }
 }

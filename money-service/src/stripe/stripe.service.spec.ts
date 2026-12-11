@@ -70,7 +70,78 @@ describe('StripeService', () => {
   });
 
   describe('createCheckoutSession', () => {
-    it('creates a session with the PRO price and 7-day trial, no idempotency key', async () => {
+    describe('single-use 7-day trial (TA-X1 / D12)', () => {
+      const createSession = async (
+        eligibleForTrial?: boolean
+      ): Promise<Record<string, unknown>> => {
+        mockSessionsCreate.mockResolvedValue({ id: 'cs_trial' });
+
+        await service.createCheckoutSession(
+          'user-1',
+          'user@example.com',
+          'https://app/success',
+          'https://app/cancel',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          'monthly',
+          ...(eligibleForTrial === undefined ? [] : [eligibleForTrial])
+        );
+
+        return mockSessionsCreate.mock.calls[0][0] as Record<string, unknown>;
+      };
+
+      it('marks the session trial=1 when the trial is attached, so the webhook can record the grant (WP-B1)', async () => {
+        const params = await createSession(true);
+        expect(params['metadata']).toMatchObject({ trial: '1' });
+      });
+
+      it('leaves the marker off when no trial is attached', async () => {
+        for (const eligible of [false, undefined]) {
+          mockSessionsCreate.mockClear();
+          const params = await createSession(eligible);
+          expect(params['metadata']).not.toHaveProperty('trial');
+        }
+      });
+
+      it('attaches trial_period_days: 7 when eligibleForTrial is true', async () => {
+        const params = await createSession(true);
+
+        expect(params['subscription_data']).toEqual(
+          expect.objectContaining({ trial_period_days: 7 })
+        );
+      });
+
+      it('omits trial_period_days when eligibleForTrial is false', async () => {
+        const params = await createSession(false);
+        const subscriptionData = params['subscription_data'] as Record<
+          string,
+          unknown
+        >;
+
+        expect(subscriptionData).not.toHaveProperty('trial_period_days');
+        // Everything else on the session is preserved.
+        expect(subscriptionData['metadata']).toEqual({
+          userId: 'user-1',
+          tier: 'PRO',
+          billingPeriod: 'monthly',
+        });
+        expect(params['tax_id_collection']).toEqual({ enabled: true });
+        expect(params['mode']).toBe('subscription');
+      });
+
+      it('fails closed: grants no trial when the flag is not passed', async () => {
+        const params = await createSession(undefined);
+
+        expect(params['subscription_data']).not.toHaveProperty(
+          'trial_period_days'
+        );
+      });
+    });
+
+    it('creates a session with the PRO price, no trial by default and no idempotency key', async () => {
       mockSessionsCreate.mockResolvedValue({
         id: 'cs_123',
         url: 'https://checkout.stripe.com/pay/cs_123',
@@ -272,6 +343,41 @@ describe('StripeService', () => {
         },
         quantity: 1,
       });
+    });
+
+    it('bills the four-month plan every 4 months on the same product (WP-A2)', async () => {
+      await expect(
+        service.buildProLineItem('price_pro_123', 95, 'four_month')
+      ).resolves.toEqual({
+        price_data: {
+          currency: 'usd',
+          unit_amount: 9500,
+          product: 'prod_pro',
+          recurring: { interval: 'month', interval_count: 4 },
+        },
+        quantity: 1,
+      });
+    });
+
+    it('refuses a four-month checkout without the SystemConfig price', async () => {
+      await expect(
+        service.buildProLineItem('price_pro_123', undefined, 'four_month')
+      ).rejects.toThrow('four-month checkout needs');
+    });
+
+    it('a four-month attempt has its own idempotency key (WP-A2)', () => {
+      const monthly = service.buildCheckoutIdempotencyKey('u', undefined);
+      const four = service.buildCheckoutIdempotencyKey(
+        'u',
+        undefined,
+        'four_month'
+      );
+      const yearly = service.buildCheckoutIdempotencyKey(
+        'u',
+        undefined,
+        'yearly'
+      );
+      expect(new Set([monthly, four, yearly]).size).toBe(3);
     });
 
     it('refuses an annual checkout without the SystemConfig annual price', async () => {

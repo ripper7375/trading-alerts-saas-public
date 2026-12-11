@@ -98,7 +98,8 @@
         "vi",
         "id",
         "th",
-        "tr"
+        "tr",
+        "ms-MY"
       ]
     },
     "language": {
@@ -120,6 +121,7 @@
         "id",
         "th",
         "tr",
+        "ms",
         "und"
       ]
     },

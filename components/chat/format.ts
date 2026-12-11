@@ -38,6 +38,7 @@ export const NUMBER_STYLES: Readonly<Record<string, Style>> = {
   it: COMMA,
   ja: POINT,
   ko: POINT,
+  'ms-MY': POINT,
   pt: COMMA,
   'pt-BR': COMMA,
   th: POINT,

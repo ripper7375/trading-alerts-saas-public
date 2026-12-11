@@ -113,9 +113,9 @@ describe('the labelled question set', () => {
     );
   });
 
-  it('covers all 19 locales: the base is English and 18 files translate it', () => {
-    expect(LOCALES).toHaveLength(19);
-    expect(TRANSLATED_LOCALES).toHaveLength(18);
+  it('covers all 20 locales: the base is English and 19 files translate it', () => {
+    expect(LOCALES).toHaveLength(20);
+    expect(TRANSLATED_LOCALES).toHaveLength(19);
     expect(Object.keys(context.locales).sort()).toEqual(
       [...TRANSLATED_LOCALES].sort()
     );
@@ -217,7 +217,7 @@ describe('the recorded run', () => {
     expect(run.manifest.routing_version).toBe(ROUTING_VERSION);
   });
 
-  it('covers the 19 locales in the order of the app, with the model id and the cost written next to it', () => {
+  it('covers the 20 locales in the order of the app, with the model id and the cost written next to it', () => {
     expect(run.manifest.locales).toEqual([...LOCALES]);
     expect(Object.keys(run.locales)).toEqual([...LOCALES]);
     expect(['LIVE', 'STAND_IN']).toContain(run.manifest.provenance);
@@ -324,7 +324,7 @@ describe('the replay', () => {
 describe('the quality bars', () => {
   const reports: LocaleReport[] = reportOf(run.locales, context);
 
-  it('measures all 19 locales', () => {
+  it('measures all 20 locales', () => {
     expect(reports.map((r) => r.locale)).toEqual([...LOCALES]);
     for (const r of reports) {
       expect(r.intent_match.total).toBe(40);
@@ -493,7 +493,7 @@ describe('the gate fails (4.11 item 7)', () => {
     it('is refused when the prompt version changes', () => {
       expect(
         messages(
-          stalenessOf(run, { ...context, promptVersion: 'understand-2' })
+          stalenessOf(run, { ...context, promptVersion: 'understand-3' })
         )
       ).toEqual(['STALE_PROMPT_VERSION']);
     });

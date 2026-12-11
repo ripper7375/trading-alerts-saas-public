@@ -45,6 +45,7 @@ export const SUPPORTED_COUNTRY_CODES = [
   'FR',
   'KR',
   'BR',
+  'MY',
 ] as const;
 
 export const updatePreferencesSchema = z.object({

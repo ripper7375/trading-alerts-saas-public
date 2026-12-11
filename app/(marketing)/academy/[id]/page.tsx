@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { after } from 'next/server';
 import { ArrowRight, Eye, Sparkles } from 'lucide-react';
 
+import { AffiliateProgramGate } from '@/components/affiliate/affiliate-program-gate';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -143,7 +144,7 @@ export default async function TutorialDetailPage({
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
                   {dict['academy.sidebar_cta_subtitle'] ??
-                    'Get full AI pattern recognition and real-time alerts with DavinTrade PRO.'}
+                    'Get price alerts and the multi-timeframe overlay with DavinTrade PRO.'}
                 </p>
                 <Button
                   asChild
@@ -154,13 +155,15 @@ export default async function TutorialDetailPage({
                     <ArrowRight className="ml-1.5 h-4 w-4" />
                   </Link>
                 </Button>
-                <Button asChild variant="outline" className="w-full">
-                  <Link href="/affiliate/register">
-                    <Sparkles className="mr-1.5 h-4 w-4 text-amber-600 dark:text-amber-400" />
-                    {dict['analytics.join_affiliate_program'] ??
-                      'Join Affiliate Program'}
-                  </Link>
-                </Button>
+                <AffiliateProgramGate>
+                  <Button asChild variant="outline" className="w-full">
+                    <Link href="/affiliate/register">
+                      <Sparkles className="mr-1.5 h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      {dict['analytics.join_affiliate_program'] ??
+                        'Join Affiliate Program'}
+                    </Link>
+                  </Button>
+                </AffiliateProgramGate>
               </CardContent>
             </Card>
 

@@ -30,6 +30,7 @@ export const pt: EmailMessages = {
   'billing.perMonth': '{price}/mês',
   'billing.perYear': '{price}/ano',
   'billing.perThreeDays': '{price}/3 dias',
+  'billing.perFourMonths': '{price}/4 meses',
 
   'security.changePassword': 'Altere a sua palavra-passe imediatamente',
   'security.secureButton': 'Proteger a minha conta',
@@ -184,13 +185,10 @@ export const pt: EmailMessages = {
     '**Visualização multi-timeframe** - Sobreponha a estrutura de M5 nos gráficos de M15',
   'subscription.pro4':
     '**Informação exclusiva de XAUUSD** - Dados completos dos indicadores M5/M15 (todas as 79 colunas)',
-  'subscription.pro5': '**300 pedidos de API por hora**',
-  'subscription.pro6': '**Suporte prioritário e exportação de dados**',
   'subscription.freeHeading': 'O seu plano gratuito inclui:',
   'subscription.free1': '**XAUUSD (ouro)** - gráficos M5 e M15',
   'subscription.free2':
     '**Dados completos dos indicadores** - Os mesmos dados de mercado do Pro',
-  'subscription.free3': '**60 pedidos de API por hora**',
   'subscription.upgradeLead':
     '{link} para ter alertas, alertas de linhas e vista multi-timeframe!',
   'subscription.upgradeLink': 'Passe para o Pro',
@@ -286,4 +284,26 @@ export const pt: EmailMessages = {
     '**Taxa de comissão:** {percent} % das receitas da subscrição',
   'commission.button': 'Ver painel',
   'commission.subject': 'Comissão ganha! {amount} - {app}',
+  'trialEnding.subject':
+    'O seu período experimental gratuito termina em {date}',
+  'trialEnding.heading': 'O seu período experimental gratuito está a terminar',
+  'trialEnding.body':
+    'O seu período experimental PRO gratuito de 7 dias termina em {date}.',
+  'trialEnding.pay':
+    'Para manter o PRO, pague por transferência bancária ou PromptPay antes dessa data. A página de pagamento mostra o montante atual.',
+  'trialEnding.bonus':
+    'Se transferir antes de o período experimental terminar, recebe um mês extra grátis.',
+  'trialEnding.notice':
+    'O seu período experimental PRO gratuito termina em {date}. Pague por transferência bancária ou PromptPay antes disso para manter o PRO.',
+  'renewal.subject': 'O seu acesso PRO termina em {date}',
+  'renewal.heading': 'Está na altura de renovar o seu acesso PRO',
+  'renewal.body':
+    'O seu acesso PRO pré-pago termina em {date}. Não é renovado automaticamente.',
+  'renewal.pay':
+    'Para continuar, pague por transferência bancária ou PromptPay. O novo período começa quando o atual terminar, por isso pagar antecipadamente não lhe faz perder dias.',
+  'renewal.notice':
+    'O seu acesso PRO termina em {date}. Renove por transferência bancária ou PromptPay; pagar antecipadamente não faz perder dias.',
+  'reminder.otherwise':
+    'Se não fizer nada, a sua conta regressa ao plano FREE. Nada é cobrado.',
+  'reminder.payLink': 'Abrir a página de pagamento',
 };

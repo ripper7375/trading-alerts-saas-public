@@ -19,16 +19,21 @@ import {
 } from '@/components/ui/dialog';
 import { useCheckoutRenewal } from './checkout-access';
 import { useCheckoutHref } from './checkout-navigation';
+import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
 export function PaymentProviderChoice(): React.ReactElement {
   const { t } = useLocale();
   const checkoutHref = useCheckoutHref();
   const { renewing } = useCheckoutRenewal();
+  // dLocal is closed to new purchases while the server flag is on (WP-A3):
+  // there is nothing to choose, so go straight to card checkout.
+  const { pricingV2 = false } = useAffiliateConfig();
   const [open, setOpen] = useState(true);
   const reopenButton = useRef<HTMLButtonElement>(null);
   // A dLocal subscriber renewing early (S4, W6) has one way to pay: dLocal. A
   // Stripe purchase would start a second subscription. The query (plan,
   // country, the renew marker) travels along.
+  if (pricingV2) redirect(checkoutHref('/checkout/stripe'));
   if (renewing) redirect(checkoutHref('/checkout/dlocal'));
   return (
     <main className="min-h-screen bg-muted/30 py-8">

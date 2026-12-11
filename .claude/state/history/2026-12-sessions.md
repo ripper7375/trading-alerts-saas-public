@@ -1,0 +1,328 @@
+---
+type: Concept/SessionHistory
+status: archived
+period: 2026-12-01..2026-12-31
+source: .claude/state/current-state.md (rotated entries)
+tags: [history, sessions, 2026-12]
+---
+
+# Session history — December 2026
+
+Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
+
+<!-- session 2026-12-10 wp-b6-phase1-gaps -->
+
+> **WP-B6 (2026-12-10): the planned items B3/P1 had left out.** Branch `feat/phase1-gaps`, stacked on `feat/th-reminders`. (1) A card checkout (both stacks) expires the account's unpaid transfer order. (2) A slip in review for 12 h queues `TRANSFER_REVIEW_OVERDUE`; operation-service mails `ADMIN_NOTIFY_EMAIL` (new on that service). (3) Daily Vercel cron `/api/cron/slip-retention` deletes slip images 90 days after the decision (D12; hash and record stay). (4) Revenue and regional queries count `BANK_TRANSFER`. (5) Billing, cancel, change-plan and the admin user page treat a transfer plan as prepaid ("Renew now" opens `/checkout/transfer`). (6) Admin user page marks a trial excluded from ad-test counts (D17).
+> **Not built:** `StartTrialNoCard` (the marketing database's `record_event_v1` definition is not in this repository; `TrialGrant.path = 'no_card'` holds the fact meanwhile); an account with no `TrialGrant` cannot be marked excluded.
+> **Also this day:** [PR #575](https://github.com/ripper7375/trading-alerts-saas-public/pull/575) pins Node 24.24.0 (security release) against `main`.
+> **For Davin:** set `ADMIN_NOTIFY_EMAIL` on operation-service; `CRON_SECRET` must exist on Vercel; no new migration. The plan of record for the order of work is the private roadmap in `davintrade-ads-strategy/plans/`.
+> **Stripe test-clock proof (test mode):** four-month trial, charge and renewal work. Found on `main`: the webhook endpoint sends API `2025-11-17.clover` while the handlers read `2024-11-20.acacia`, so `customer.subscription.updated` writes an invalid date in both stacks; and production `money-service` rejects test-mode deliveries with 400 (signature). Fix awaits Davin.
+> **Verified:** see the PR for suite totals.
+
+<!-- session 2026-12-12 wp-b3-transfer-review -->
+
+> **WP-B3 (2026-12-12): transfer review, approval, refund, receipts, expiry.** Branch `feat/th-transfer-review`, stacked on `feat/th-transfer-orders`. `lib/transfer/review.ts` (one transaction each, conditional update): approve needs amount >= order (overpay reported), a unique bank reference, no LIVE card subscription; period = max(now, trial end, prepaid expiry) in calendar months; transfer before trial end = +1 month once per user; writes Payment, Subscription (BANK_TRANSFER), tier, outbox, notification. Reject needs a reason. Refund takes back the months bought and ends access only when none remain; a customer now on a card plan is untouched.
+> Admin: `/admin/payments/transfers` (+ nav), `GET /api/admin/transfers`, `/slip`, `/approve`, `/reject`, `/refund`, `/export` (CSV, formula cells defused). Transfers appear in invoices with a PDF receipt (seller DavinTrade LLC, payee name). Admin e-mail on upload (`ADMIN_NOTIFY_EMAIL`).
+> money-service: hourly `expire-transfer-orders`; the trial expiry job skips a user with a slip in review < 24 h (D11); `TransferOrder` mirrored.
+> **Deviation from the plan:** approval clears a DEAD `stripeSubscriptionId` (plan said Stripe fields untouched): the prepaid crons skip any row holding one, so a lapsed card customer would have stayed PRO for ever.
+> **For Davin:** deploy money-service with the schema applied (`TransferOrder` migration from B2); no new migration. Set `ADMIN_NOTIFY_EMAIL`. Do one full dry run (order, slip, approve, refund) on staging before real money.
+> **Not done on purpose:** reminders and the card-cancel bonus (WP-B4/B5); a 2FA step-up for approvals (admins already need 2FA).
+> **Verified:** see the PR for suite totals; `tsc`, ESLint clean.
+
+<!-- session 2026-12-12 wp-b2-transfer-orders -->
+
+> **WP-B2 (2026-12-12): Thai bank-transfer orders, PromptPay QR, slip upload.** Branch `feat/th-transfer-orders`, stacked on `feat/th-line-trial-routes`. New `TransferOrder` table (every B3 column included, so B3 needs no second migration).
+> `lib/transfer/`: PromptPay payload (CRC-16/CCITT-FALSE vector + independent TLV reader; tags ascending), baht quote (USD SystemConfig price x LIVE rate, rounded up, a fallback table refuses), slip check (JPEG/PNG/WebP by content, <= 4 MB, SHA-256 unique), order service (one open order per user; slip stored in the private R2 bucket BEFORE the order moves to review),
+> customer view (names DavinTrade LLC and the payee name first; QR and bank details only while AWAITING_SLIP). Routes: `GET /api/payments/transfer` ({available}), `POST .../orders`, `GET .../orders/{ref}`, `POST .../orders/{ref}/slip`; all plain 404 to anyone who may not use transfer or does not own the order. Pages `/checkout/transfer` and `/checkout/transfer/{ref}` (pixel-free), a link under the card button.
+> 22 keys x 20 dictionaries. Everything stays off until `TH_TRANSFER_ENABLED=true`.
+> **For Davin:** apply `prisma/migrations/20261212000000_add_transfer_order`; set `TH_TRANSFER_PROMPTPAY_ID`, `TH_TRANSFER_PAYEE_NAME` (+ optional bank trio) on the web app; the R2 bucket needs write access for the existing R2 credentials; **scan the QR with a real banking app before anything else** (no unit test proves a bank accepts it); ask the bank whether a bill-payment QR with Ref1 exists (a personal QR does not carry our reference); accountant and lawyer before the first real payment.
+> **Not done on purpose (WP-B3):** admin queue, approval/reject/refund, receipts, CSV, the admin e-mail on upload, the order-expiry job (an unpaid order already READS as EXPIRED), D11 "pending slip keeps PRO". money-service has no `TransferOrder` mirror yet (monolith-only in B2, as in B1).
+> **Verified:** monolith tests, `tsc`, ESLint clean; see the PR for totals.
+
+<!-- session 2026-12-08 ta-p9-p10-p11-reviewed -->
+
+> **Ad-hoc orders TA-P9, TA-P10 & TA-P11 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Q3 public/workspace product-truth cleanup + operation-service price-alert notification fix BUILT & REVIEWED_PASS locally (uncommitted, not deployed). Reports: `TA-P9`, `TA-P10`, `TA-P11`.**
+> **Verified:** TA-P9 (`21` suites / `573` tests + `tsc`), TA-P10 (`19` suites / `449` tests + `tsc`), TA-P11 (`4` specs / `75` tests + `tsc` + 20/20 throwaway-Postgres race proof), and Antigravity offline browser verification on `127.0.0.1:3111` (`/`, `/about`, `/blog`, `/docs`, `/help`, `/pricing`, `/privacy` at `1440x900`, `390x844`, and `ar` RTL).
+> **Open / before deploy:** Do not ship `DavinTrade LLC` footer/`/privacy` strings before US LLC formation; counsel review on `/terms`, `/disclaimer`, `/privacy` (Gate A #3); deploy TA-P11 from clean `origin/main` worktree; minor follow-ups (`marketing-navbar.tsx:85` `ar` `space-x-6` zero-gap, `chat-sidebar.tsx:95` hard-coded `unreadAlertsCount = 3`, `notification-list.tsx:362` Undo, empty `/xaux-vs-usdx` hero link).
+
+<!-- session 2026-12-08 ta-p8-free-comparison-modal -->
+
+> **Ad-hoc order TA-P8 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): a once-per-browser
+> Free-vs-PRO comparison on `/free` for `/terminal-ads` visitors is BUILT locally, uncommitted. Report:
+> `TA-P8-report.md`.**
+> **Needs from Davin:** Antigravity review. D-1..D-4 (unsupported claims dropped or gated) accepted 2026-12-08.
+> **Changed & verified:** `tsc` 0, lint 0 errors, full Jest 0 (700 suites, 23,162), build 0; browser at 1440x900 in `th`,
+> `en` (light, dark) and `ar`, with a made-up local session and the data stores off.
+> **Unconfirmed / found:** stale claims remain in `alerts.upgrade_hero_desc`, `ProUpgradeModal` and the guide's plans
+> answer (F-1, F-2); `/privacy` does not name the new `localStorage` key (F-3).
+
+<!-- session 2026-12-08 ta-p7-preview-polish -->
+
+> **Ad-hoc order TA-P7 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): `/terminal-ads`
+> preview polish (7-day PRO trial fallback, streamed answers, periodic `WARNING:` balloon, middle-top countdown) is BUILT
+> locally, uncommitted. Report: `TA-P7-report.md`.**
+> **Needs from Davin:** nothing blocking. Antigravity reviewed TA-P7 PASS and Davin kept the 64 px strip in
+> `trading-workspace.tsx` (D-1). Gate A #3 tracks the trial CTA destination (F-1), native review (F-2), German tone (F-3).
+> **Changed & verified:** `tsc` 0, lint 0 errors, `test:ci` 0 (696 suites, 23,039), build 0, operating docs pass; browser at
+> 1440x900 in `en`, `th` and Arabic (`/ae/`).
+> **Unconfirmed / found:** `/ar/` is not a route; 18 translations are unreviewed drafts; no screen reader, Safari or Firefox.
+
+<!-- session 2026-12-08 ta-t5-subscribe-cascade -->
+
+> **Ad-hoc order TA-T5 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): server-side
+> `Subscribe` CAPI, the account-deletion cascade and `StartTrial` without a value are BUILT locally, uncommitted. Report:
+> `TA-T5-report.md`.**
+> **Needs from Davin:** F-1 live Meta test (`website` kept) once the DavinTrade LLC Pixel/token exist; Antigravity review; counsel
+> on per-browser withdrawal (F-4); the release checklist in report §6.
+> **Changed & verified:** `.app`, `davintrade-dot-com/web` (gitignored), `money-service`, `operation-service`. `tsc` 0, lint 0 errors, `test:ci` 0 (696 suites, 22,988), build 0,
+> web 321 (local PostgreSQL 18), `operation-service` 1,004, `money-service` 1,319; local end-to-end passed.
+> **Unconfirmed / found:** Meta, Neon, Railway and Stripe. A failed `Subscribe` send is never retried (F-2).
+
+<!-- session 2026-12-08 ta-t4-preview-events -->
+
+> **Ad-hoc order TA-T4 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): preview events,
+> `HighIntentVisitor` and server-verified `StartTrial` (read-only on billing) are BUILT locally, uncommitted. Report:
+> `TA-T4-report.md`.**
+> **Needs from Davin:** Antigravity review; whether `StartTrial` should carry the plan price as `value` (F-3); counsel on
+> `/privacy` (F-2); the TA-T1 production steps and the Meta secrets.
+> **Changed & verified:** `tsc` 0, lint 0 errors, `test:ci` 0 (696 suites, 22,988 tests; 3 suites skipped), local build 0,
+> SQL replay on PGlite, browser: nothing before consent or after Reject; one id for Pixel and server after Accept.
+> **Unconfirmed / found:** Meta Test Events, Neon rows and `StartTrial` with a real Stripe test trial in a browser.
+
+<!-- session 2026-12-07 ta-t3-tracking -->
+
+> **Ad-hoc order TA-T3 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the consented Meta Pixel,
+> `/api/tracking/event` and `/identify`, server CAPI and the retry cron are BUILT locally, uncommitted. Report:
+> `TA-T3-report.md`.**
+> **Needs from Davin:** Antigravity review; the TA-T1 production steps; Pixel ID, CAPI token and `MARKETING_DB_INGEST_URL`
+> on Vercel; counsel to confirm `/privacy` covers page views (consented `PageView` added 2026-12-08, your decision).
+> **Changed & verified:** `tsc` 0, lint 0 errors, `test:ci` 0 (693 suites, 22,913 tests; 3 suites skipped), local build 0,
+> browser: nothing from Meta before consent, after Reject or on token pages. TA-T4 must widen the client event list.
+> **Unconfirmed / found:** Meta Test Events, Neon rows and the Vercel cron wait for the secrets.
+
+<!-- session 2026-12-07 q3-email-pro6-removal -->
+
+> **Ad-hoc Q3 cleanup (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the unbuilt "Priority
+> Support & Data Export" PRO line (`subscription.pro6`) is removed from the subscription confirmation e-mail in both mirrors,
+> uncommitted. Nothing was committed, pushed or deployed.**
+> **Needs from Davin:** review, then your yes to commit; the e-mail changes only after a deploy.
+> **Changed & verified:** `templates.ts` and 18 `messages/*.ts` in `lib/email/i18n/` and `operation-service/src/email/i18n/`
+> (`en-GB` never held the key), plus negative truth tests in `templates.test.ts` and `email-localized.spec.ts`. Root `tsc` 0,
+> lint 0 errors (5 warnings), `test:ci` 0 (679 suites, 22,573 tests; 3 suites skipped), `operation-service` `src/email` 59/59
+> and its `tsc` 0, prettier clean with `--end-of-line auto`.
+> **Unconfirmed / found:** the local `operation-service` Prisma client was stale (no `sessionVersion`); regenerated.
+
+<!-- session 2026-12-07 ta-t1-marketing-ingest -->
+
+> **Ad-hoc order TA-T1 / `.com` M1.5a (2026-12-07): the marketing schema, 4 `SECURITY DEFINER` ingestion functions and the
+> `app_ingest` role are BUILT in `davintrade-dot-com/web/` (private repo, ignored here) and verified on the Neon `dev`
+> branch only. Nothing was committed, pushed or deployed. Report:
+> `TA-T1-report.md`.**
+> **Needs from Davin:** Antigravity review; commit `web/` from the machine that has its `.git`; apply the migration to
+> production Neon; set the `app_ingest` password; add `MARKETING_DB_INGEST_URL` to `.app` on Vercel.
+> **Changed & verified:** `web/` type-check, lint, format 0; 296 tests with the 44 contract tests (252 without them);
+> no schema drift; parent `tsc` 0 and no `web/` file in this repo's `git status`. No `davintrade.app` code changed.
+> **Unconfirmed / found:** `pnpm build` fails in this machine's copy of `web/` (no `.git`, Tailwind over-scans; a copy with
+> `.git` builds); one new audit finding in the Prisma CLI chain (`effect`, high).
+
+<!-- session 2026-12-07 ta-p5-explore-sheets -->
+
+> **Ad-hoc order TA-P5 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the sidebar of
+> `/terminal-ads` is BUILT locally and uncommitted (Dashboard, Alerts, Notifications open preview sheets; Guest + Sign in
+> footer; no protected link; no support-chat socket on the ad routes, which closes TA-P4 F-1). Nothing was committed, pushed
+> or deployed. Report: `TA-P5-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; before Gate A, replace the dashboard screenshot or fix
+> its source: `API Usage 42/60` and `Chart Views 156` are hardcoded in `app/dashboard/page.tsx`.
+> **Changed & verified:** `components/ads/explore-sheet.tsx`, `public/ads/terminal/`, `chat-sidebar.tsx`,
+> `mobile-presentation-layout.tsx`, `chat-context.tsx`, 11 keys in 19 dictionaries. `tsc` 0, lint 0 errors, `test:ci` 0
+> (678 suites, 22,508 tests), i18n and prettier clean. Browser (1440x900, 390x844 en and ar): sheets load, zero
+> `/api/chat/token`, `wss://` or 4xx on the ad route.
+> **Unconfirmed / found:** also hid the two `/pro/` links the order did not name; real phones and in-app browsers untested.
+
+<!-- session 2026-12-07 ta-p4-guided-chat -->
+
+> **Ad-hoc order TA-P4 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the guided chat on
+> `/terminal-ads` is BUILT locally and uncommitted (800 ms typing indicator, auto-typed welcome, 4 chips, free-text matcher over
+> 6 curated answers, fallback + Create free account link; `TERMINAL_ADS_LIVE_AI` flag present and always false). Zero network
+> calls from the chat. Nothing was committed, pushed or deployed. Report:
+> `TA-P4-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; native and counsel review of the 28 new `terminalAds.guide.*`
+> keys in 17 languages (including the keyword lists) before Gate A.
+> **Changed & verified:** `lib/ads/live-ai-flag.ts`, `lib/ads/guided-chat.ts`, `components/ads/guided-chat-panel.tsx`,
+> `preview-signal.ts`, `PreviewLifecycle`, `TradingWorkspace` and `MobileWorkspaceBody` (guide replaces `ChatPanel` in
+> `presentationMode`), `app/terminal-ads/page.tsx`, 19 dictionaries, one line in the `lib/reply` importer allow-list test.
+> `tsc` 0, lint 0 errors, `test:ci` 0 (673 suites, 22,434 tests), i18n tests and script 0, prettier clean. Browser (1440x900,
+> 390x844 en and ar): welcome visible without scrolling (`scrollHeight` 844), zero requests and zero 4xx from the chat.
+> **Unconfirmed / found:** the page itself still opens `GET /api/chat/token` and a failing `wss://chat-api...` socket from
+> `lib/socket-client.ts` (not the chat; report F-1); the browser run caught and fixed a page-scroll bug (hidden text escaping the thread).
+
+<!-- session 2026-12-07 ta-p3-preview-lifecycle -->
+
+> **Ad-hoc order TA-P3 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the 5-minute preview on
+> `/terminal-ads` is BUILT locally and uncommitted (entry modal, countdown chip, 1-minute toast, end modal, `/login` banner,
+> quota page, `dt_tads_used` cookie + middleware rewrite, `localStorage` fallback). Nothing was committed, pushed or
+> deployed. Report: `TA-P3-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; counsel and native review of the 28 new
+> `terminalAds.*` keys (17 languages) before Gate A.
+> **Changed & verified:** `lib/ads/preview-*.ts`, `components/ads/*`, `app/api/ads/preview/used`, `app/terminal-ads/preview-used`,
+> `middleware.ts` (`/terminal-ads` branch only), login banner, Support Centre hidden on the ad routes, 28 keys in all 19
+> dictionaries. `tsc` 0, lint 0 errors, `test:ci` 0 (667 suites, 22,239 tests), i18n tests and script 0, prettier clean.
+> Browser (1440x900, 390x844 en and ar): full loop, quota rewrite (URL unchanged), `/th` prefix, `localStorage` fallback, zero 4xx.
+> **Unconfirmed / found:** chip sits at 46 px on >= 768 px to clear Panel D's header button; `middleware.ts` is deprecated in
+> Next 16 (`proxy.ts`); a cold dev start can 500 once (stale Turbopack), a reload fixes it.
+
+<!-- session 2026-12-07 ta-x1-trial-eligibility -->
+
+> **Ad-hoc money order TA-X1 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the 7-day trial is now
+> single-use on BOTH checkout paths and BUILT locally, uncommitted. Nothing was committed, pushed or deployed; no Stripe,
+> Prisma or env change. Report: `TA-X1-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit (money change; deploy is a separate decision).
+> **Changed & verified:** `createCheckoutSession` takes `eligibleForTrial` (default `false`) in `lib/stripe/stripe.ts` and
+> `money-service/.../stripe.service.ts`; the route and controller derive it (`!hasUsedFreeTrial`, monolith also
+> `!hasUsedStripeTrial`, no prior Subscription row, user found). Monolith `tsc` 0, lint 0 errors, `test:ci` 0 (662 suites,
+> 22,163 tests), prettier clean; money-service (scratch copy) `tsc` 0, Jest 82 suites / 1,319 tests, `nest build` 0.
+> Mutation check caught in both paths.
+> **Unconfirmed / found:** `hasUsedStripeTrial` is absent from money-service's schema and never set `true` anywhere; money-service
+> has no lint script; its checks need a scratch copy (no `node_modules` here).
+
+<!-- session 2026-12-07 ta-p2-terminal-ads-mobile -->
+
+> **Ad-hoc order TA-P2 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): `/terminal-ads` below 768 px
+> is BUILT locally and uncommitted (`Chart over Chat` + `Chart + AI` / `Market context` / `Menu` tab bar); desktop is
+> unchanged. Nothing was committed, pushed or deployed. Report:
+> `TA-P2-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; decide what the Support Centre button does on this route
+> (report F-2); say when P3 (countdown chip, modals) may start.
+> **Changed & verified:** opt-in `mobilePresentationLayout` on `TradingWorkspace`; new `components/workspace/mobile-*.tsx`,
+> `use-below-md.ts`, `workspace-charts.tsx`; `MtfStackedCharts` `layout='upper-only'`; 6 `terminalAds.mobile.*` keys in all 19
+> dictionaries. `tsc` 0, lint 0, `test:ci` 0 (661 suites, 22,154 tests), i18n tests and script 0, prettier clean. Browser
+> signed out: 390x844 en and ar (chart 52svh + chat visible, no scroll, tabs, Menu sheet, zero 4xx), 1440x900 4 panels as before.
+> **Unconfirmed / found:** the global Support Centre button was lifted above the tab bar (one class in `floating-chat-trigger.tsx`);
+> a dev-server locale flake showed English once in ar (existing, also on `/pricing`).
+
+<!-- session 2026-12-07 ta-p1-terminal-ads-desktop -->
+
+> **Ad-hoc order TA-P1 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the signed-out desktop
+> route `/terminal-ads` is BUILT locally and uncommitted; nothing was committed, pushed or deployed. Report:
+> `TA-P1-report.md`.**
+> **Needs from Davin:** Antigravity review, then your yes to commit; decide the real XAUUSD export that replaces the
+> generated snapshot before Gate A (report F-1); say when P2 (mobile) may start.
+> **Changed & verified:** new `app/terminal-ads/`, `lib/ads/`, `components/workspace/presentation-context.tsx`; additive
+> `presentationMode` plumbing in the workspace, charts, market hooks and sidebar (off by default). `tsc` 0, lint 0,
+> `test:ci` 0 (660 suites passed, 22,141 tests), the two i18n tests and the coverage script 0, prettier clean. Browser
+> 1440x900 signed out: HTTP 200, `noindex`, zero 4xx responses, PRO charts with M5 overlay; `/terminal` and `/free` still 307.
+> **Unconfirmed / found:** prices are seed-generated (F-1); chart event lines may sit off screen (F-2); a first-load
+> hydration warning appeared once when cookie and `localStorage` languages differed (F-3, existing mechanism).
+
+<!-- session 2026-12-01 zoom-h1h4-gate-g-c -->
+
+> **Ad-hoc session (2026-12-01), branch `docs/zoom-h1-h4-phase-b-c` (from `cbee4ab6`): ZOOM-H1H4 Gate G-C is PASSED
+> and the Phase B and C records go to `main` by a documentation-only pull request. Phase D is BLOCKED by `D7`. Details
+> in section 12 of the [handoff](../../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
+> **Needs from Davin:** approve the merge of that pull request. Phase D needs all of: the Thai Windows VPS collector
+> resumed, SQL 3 showing a live `M15` bar opened less than 30 minutes before, and your explicit yes.
+> **Changed & verified:** documents only (handoff and `.claude/state/`); no product code, Vercel, database or dashboard
+> change. Davin, signed in on `www.davintrade.app`: no Zoom menu, `M15 - M5` as before. `origin/main` was still
+> `cbee4ab6` after a fetch.
+> **Unconfirmed / found:** the Executor saw no signed-in Production page or candle answer; Production candle freshness
+> was not measured (SQL 3 not run).
+
+<!-- session 2026-12-01 zoom-h1h4-phase-c -->
+
+> **Ad-hoc session (2026-12-01), ZOOM-H1H4 Phase C: [PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557) is merged to `main`
+> (`cbee4ab6`) and Production is verified signed out; Gate G-C waits for Davin. Details in section 12 of the
+> [handoff](../../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md).**
+> **Needs from Davin:** check Production signed in (no Zoom menu, `M15 - M5` as before) and accept Gate G-C; say how
+> the Phase B and C documents get committed (still uncommitted in the worktree). Phase D needs live candles (`D7`)
+> and its own yes.
+> **Changed & verified:** the merge, then documents. `main` checks: 26 success, 1 expected failure (migration
+> `20261114000000` is not on Production; left so). Vercel `dpl_3MWPiM9TmM8WfNaHE1FyPza93tfd` Ready; signed out `/`
+> 200, `/free` and `/terminal` 307, `H1` candles 401, `/dev/workspace` 404; `CHART_ZOOM_ENABLED` set for Preview
+> only; no error log line on the new deployment.
+> **Unconfirmed / found:** no signed-in Production page or candle answer; GitHub rejected the short SHA in the
+> merge command, so the full SHA of the same commit was used; no Railway service redeployed.
+
+<!-- session 2026-12-08 ta-p12-pre-ads-ui-polish -->
+
+> **Ad-hoc order TA-P12 + End-modal 45s tweak (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): Arabic navbar spacing (`marketing-navbar.tsx:55,85,183` `gap-3`/`gap-6`), fake `3` alerts badge removal (`chat-sidebar.tsx:95,165,295`), and `PREVIEW_REDIRECT_SECONDS = 45` (`lib/ads/preview-clock.ts:23`) are BUILT & REVIEWED_PASS locally, uncommitted. Report: `TA-P12-report.md`.**
+> **Verified:** `TA-P12` `6` suites / `129` tests, then after 45s tweak `17` suites / `537` tests (`__tests__/lib/ads/` + `__tests__/components/ads/`), `eslint` 0, `tsc` 0, `npm run build` 0 (`next-env.d.ts` clean), `check-operating-docs.mjs` PASS (53 files); `localhost:3000` stopped cleanly.
+> **Position at EOD:** All planned local ad-preview & Q3 code work (`TA-P1..P5`, `P7..P12`, `T1..T5`, `L1`, `X1`) is `REVIEWED_PASS` uncommitted; next gates are Gate A #3 (native/counsel review), US LLC + Stripe US (`X2`) + Meta `DavinTrade LLC` portfolio, and staged commit/PR/deploy (`operation-service`, `money-service`, `.app` before `.com`).
+
+<!-- session 2026-12-09 phase1-app-changes-plan -->
+
+> **Phase 1 app changes (2026-12-09), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the Phase 0 plan
+> (pricing, payment and notification changes) is APPROVED by Davin; nothing is built. The affiliate program is to be
+> hidden for Phase 1. Private plan, gitignored: `davintrade-ads-strategy/plans/` (dated 2026-12-09).**
+> **Needs from Davin:** land the uncommitted `TA-*` work first (same files); a LINE Developers channel; accountant and
+> lawyer advice before any real transfer payment.
+> **WP-0 (landing the `TA-*` work):** pull request 563 is open, branch `feat/terminal-ads-preview-tracking-trial-guard`, six commits, full local checks green,
+> CI running; not merged. The company name and address in the footer and `/privacy` were left out on purpose (uncommitted local change) until the company exists.
+> **WP-AF (affiliate neutral at 0%):** branch `feat/affiliate-neutral-at-zero`, stacked on that pull request. The SystemConfig discount and commission are a ceiling on
+> every code (both stacks); public pages stop advertising the program while both are 0 (it still works by link). Davin sets the two rates himself; until then nothing changes.
+> **Changed:** private-folder entries in `.gitignore`; no schema or setting.
+> **Unconfirmed:** the live Stripe subscription count (read blocked by the permission check) and per-key price rows.
+
+<!-- session 2026-12-09 wp-a1-four-month-money-core -->
+
+> **WP-A1 (2026-12-09): four-month card plan in the money core, no public change.** Branch `feat/four-month-money-core`, stacked on
+> `feat/affiliate-neutral-at-zero`. One cadence table (`lib/billing/plan-cadence.ts`, byte copy `money-service/src/stripe/plan-cadence.ts`);
+> `invoicePlan()` now returns `{planType, months, listPriceUsd}`; webhooks, MRR, commission months (`four_month` = 4), `planTypeForInterval(interval, count)`,
+> e-mail period and the outbox consumer know `FOUR_MONTH`; SystemConfig key `affiliate_four_month_price` is READ (default 80, no row needed, no admin field yet).
+> **Deviation:** no `Invoice` columns added (nothing reads them yet; a column the webhook writes before Davin applies the schema would break the webhook). They come with WP-P1/B.
+> **Verified:** monolith `test:ci` 23,461 passed, `tsc` 0, `eslint` 0, `build` ok; money-service 1,335 and operation-service 1,023 tests, builds ok.
+> **Next:** WP-A2 (checkout, change-plan, dLocal closure, behind `PRICING_V2_ENABLED`, admin field for the key).
+
+<!-- session 2026-12-09 wp-a2-pricing-v2-flag -->
+
+> **WP-A2 (2026-12-09): `PRICING_V2_ENABLED`, default off.** Branch `feat/four-month-checkout`, stacked on `feat/four-month-money-core`. Flag on (set the SAME value on the web app
+> AND money-service): checkout sells `four_month` and `yearly` only (`400 PLAN_NOT_AVAILABLE` otherwise), both `dlocal/create` routes answer `410`, no `renew_now`, no switch to monthly.
+> Flag off = today's behaviour. Admin field and public config carry the four-month price (`/api/config/affiliate` adds `fourMonthPrice`, `publicPlans`).
+> **Not done on purpose:** yearly -> four-month at renewal (schedule) is split out (not needed to sell); the Stripe test-clock run (trial -> charge -> renewal -> receipt -> MRR) needs Davin's test-mode keys.
+> **Verified:** monolith `test:ci` 23,510 passed, `tsc`/`eslint`/`build` clean; money-service 1,350 passed, builds.
+
+<!-- session 2026-12-09 wp-a3-public-surfaces -->
+
+> **WP-A3 (2026-12-09): public pricing surfaces follow the server flag.** Branch `feat/four-month-public-surfaces`, stacked on `feat/four-month-checkout`. One hook answer (`useAffiliateConfig`: `publicPlans`, `fourMonthPrice`, `pricingV2`,
+> flag-aware `annualSavingsPercent` = yearly vs three 4-month periods) feeds `/pricing`, landing, card checkout (4-month/annual, `?billing=four_month`), upgrade nudges, post-preview modal, billing and settings pages;
+> dLocal choice and `/checkout/dlocal` redirect to card checkout while the flag is on. 11 new keys x 20 dictionaries (+ the terms billing sentence, server-side flag). Flag off = unchanged.
+> **For Davin:** the Terms sentence changed (every four months or every year); have counsel read it and decide whether "Last Revised" moves. The change-plan page (yearly -> 4-month at renewal) is untouched on purpose.
+> **Verified:** monolith `test:ci` green after one pinned-key fix, `tsc`/`eslint`/`build` clean.
+
+<!-- session 2026-12-09 wp-p1-prepaid-neutral -->
+
+> **WP-P1 (2026-12-09): provider-neutral prepaid plans.** Branch `feat/prepaid-provider-neutral`, stacked on `feat/four-month-public-surfaces`. New import-free `lib/billing/prepaid.ts` (byte copy in money-service) decides what a prepaid row is:
+> a `dLocalPaymentId` (DLOCAL, as before) or a `billingProvider` of BANK_TRANSFER/SKRILL on a row with NO Stripe subscription. Both crons (reminder, downgrade) and `currentExpiryOf` use it; a live card subscriber is never downgraded.
+> `providerOf`/`allowedActionsOf` know the new providers (bank transfer gets `renew_now`, not closed by the flag); a card checkout now clears every prepaid column on the reused row; dLocal completion stamps `Payment.paidAt`.
+> **For Davin: apply `prisma/migrations/20261210000000_add_prepaid_provider_fields` BEFORE deploying money-service and the monolith** (7 nullable columns; header has the pre-check and rollback). The Executor did not apply it.
+> **Not done on purpose (comes with WP-B):** billing/cancel/change-plan pages and invoice list still branch on `provider === 'DLOCAL'` only; invoices/receipts and revenue SQL for non-dLocal payments; writing `billingProvider` (nothing writes it yet).
+> **Verified:** monolith `test:ci`, money-service 1,351 and operation-service 1,023 passed, `tsc`/`eslint` clean.
+
+<!-- session 2026-12-09 wp-b1a-trial-records -->
+
+> **WP-B1a (2026-12-09): the records and rules behind the single-use trial.** Branch `feat/th-trial-identity`, stacked on `feat/prepaid-provider-neutral`. New `TrialGrant` (one per user, `card`|`no_card`) and `VerifiedIdentity`
+> (keyed HMAC of a LINE subject, unique, no FK so deleting an account cannot erase it). `lib/trial/`: `trustedCountry` (ONLY `x-vercel-ip-country`; `cf-ipcountry` and `x-country-code` are ignored),
+> `hashIdentity`, `startNoCardTrial` (one transaction; refusals roll back; no Subscription row), `isThTransferEnabled`. A card checkout marks the session `trial=1` and both webhooks upsert the grant.
+> money-service gets an hourly `expire-no-card-trials` job (PRO + ACTIVE + past `trialEndDate`, no Subscription row, conditional write). Nothing user-facing yet.
+> **For Davin: apply `prisma/migrations/20261211000000_add_trial_grant_and_identity` BEFORE deploying** (the card webhook now writes `TrialGrant`), and set `TRIAL_IDENTITY_HMAC_KEY` (>= 32 random chars, never rotate) on the web app.
+> **Deviation from D16:** the trial start lives in the monolith, not money-service: eligibility needs a header only the monolith sees and no monolith -> money-service service credential exists. It writes no Subscription or payment. Inventing that credential is an auth change, so it stays for Davin.
+> **Not done on purpose (WP-B1b):** LINE Login routes (needs a LINE Developers channel from Davin), the no-card button and billing state, `StartTrialNoCard` event, pixel-privacy paths for the callback. Not done: nulling `VerifiedIdentity.userId` when the deletion worker runs (privacy decision for Davin).
+> **Verified:** monolith `test:ci`, money-service 1,369 and operation-service 1,023 passed, `tsc` clean in both.
+
+<!-- session 2026-12-10 wp-b1b-line-trial -->
+
+> **WP-B1b (2026-12-10): LINE Login and the no-card trial surfaces.** Branch `feat/th-line-trial-routes`, stacked on `feat/th-trial-identity`. `lib/trial/line-login.ts` (HMAC-signed flow cookie binding state+nonce+user, `openid` scope only,
+> ID token verified by LINE then audience/issuer/expiry/subject/nonce re-checked, errors never carry the secret). Routes: `GET /api/trial/no-card` (`{available}`, never a reason), `POST .../line/start` (plain 404 unless available),
+> `GET .../line/callback` (always redirects to `/settings/billing?trial=started|refused|cancelled|error`, no `code`/`state` in the URL). UI: "No card?" block under the Stripe button (renders only on a server yes),
+> outcome notice and a "trial ends on {date}" banner on the billing page; `GET /api/subscription` adds `trial.endsAt`. 7 keys x 20 dictionaries. `/api/trial` is pixel-free. Everything stays off until `TH_TRANSFER_ENABLED=true`.
+> **For Davin before it can work:** a LINE Developers LINE Login channel; set `LINE_LOGIN_CHANNEL_ID`, `LINE_LOGIN_CHANNEL_SECRET`, `NEXT_PUBLIC_APP_URL`, and register `<APP_URL>/api/trial/no-card/line/callback` as the channel's callback URL. Tested only against a fake LINE: do one real run on staging first.
+> **Not done on purpose:** `StartTrialNoCard` (the marketing-DB function `record_event_v1` was never read and probably rejects unknown names, so adding it blind could break tracking); a Thai-language review of the 7 new strings by a native reader.
+> **Verified:** monolith tests, `tsc`, ESLint clean; see the PR for suite totals.
+
+<!-- session 2026-12-10 wp-b4-reminders-copy -->
+
+> **WP-B4 (2026-12-10): payment reminders, Thai ad wording, legal paragraphs.** Branch `feat/th-reminders`, stacked on `feat/th-transfer-review`. money-service hourly `send-payment-reminders` (`40 * * * *`): Day 5 (72 h left) and Day 7 (24 h left, none under 6 h) of a no-card trial; 7 and 3 days before a BANK_TRANSFER period expires; nothing while a slip is in review. `ReminderSend` (unique user, kind, period end) and the outbox event are written in one transaction.
+> operation-service sends the e-mail in the reader's language, then writes the in-app notice; a reminder past its date is skipped. Links go to `/checkout/transfer` (live amount and payee notice), never a QR image.
+> Copy, all behind `TH_TRANSFER_ENABLED`: ad pages and `/free` comparison word the trial without a card for a visitor in Thailand (decided server-side in the two layouts, no request); `/terms` and `/privacy` add the bank-transfer, no-card trial, LINE and slip paragraphs. The TA-P10 claims guard now ignores only that flag's block.
+> **For Davin:** apply `prisma/migrations/20261213000000_add_reminder_send` (after the three earlier ones); set `TH_TRANSFER_ENABLED` on money-service too; deploy money-service and operation-service. **Counsel must read the new `/terms` and `/privacy` paragraphs** (no refund or slip-retention wording was invented). Real-money transfer test.
+> **Not done:** renewal reminders for old dLocal rows; native read of the new translations.
+> **Verified:** see the PR for suite totals.

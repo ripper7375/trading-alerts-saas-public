@@ -214,6 +214,59 @@ describe.each([...EMAIL_LANGUAGES])('%s', (language) => {
   });
 });
 
+describe('the confirmation e-mail claims no API request limit', () => {
+  // No request is counted per hour. Every locale writes "API" in Latin letters,
+  // so its absence covers all 19 translations of the old line.
+  it.each([...EMAIL_LANGUAGES])('for either plan, in %s', (language) => {
+    for (const name of ['subscriptionPro', 'subscriptionFree']) {
+      const email = (BUILDERS[name] as (l: EmailLocale) => BuiltEmail)({
+        language,
+      });
+      expect(email.html).not.toMatch(/\bAPI/);
+      expect(email.text).not.toMatch(/\bAPI/);
+    }
+  });
+});
+
+describe('the confirmation e-mail claims no priority support or data export', () => {
+  // Neither is built (Decision Q3). Each translation is matched in its own
+  // words: the English phrases alone would pass on the Thai mail either way.
+  const banned: [EmailLanguage, RegExp[]][] = [
+    ['en-US', [/priority support/i, /data export/i]],
+    [
+      'th',
+      [
+        /priority support/i,
+        /data export/i,
+        /การสนับสนุนแบบเร่งด่วน/,
+        /การส่งออกข้อมูล/,
+      ],
+    ],
+  ];
+
+  it.each(banned)('in %s', (language, claims) => {
+    for (const name of ['subscriptionPro', 'subscriptionProThreeDay']) {
+      const email = (BUILDERS[name] as (l: EmailLocale) => BuiltEmail)({
+        language,
+      });
+      for (const claim of claims) {
+        expect(email.html).not.toMatch(claim);
+        expect(email.text).not.toMatch(claim);
+      }
+    }
+  });
+
+  it.each([...EMAIL_LANGUAGES])(
+    'and lists exactly the four built PRO features in %s',
+    (language) => {
+      const { html } = (
+        BUILDERS['subscriptionPro'] as (l: EmailLocale) => BuiltEmail
+      )({ language });
+      expect(html.match(/<li\b/g)).toHaveLength(4);
+    }
+  );
+});
+
 describe('the payment-failed button (Manage Subscription B4)', () => {
   // It used to open /settings?tab=billing, which the settings hub ignores: the
   // reader landed on the hub, one more click from the page that holds

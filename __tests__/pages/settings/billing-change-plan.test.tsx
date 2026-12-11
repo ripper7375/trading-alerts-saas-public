@@ -1141,6 +1141,11 @@ describe('/settings/billing/change-plan', () => {
         /Your plan is prepaid\. You choose the billing period each time you renew it\./,
       ],
       [
+        'a bank-transfer plan',
+        subscriptionBody({ provider: 'BANK_TRANSFER', allowedActions: [] }),
+        /Your plan is prepaid\. You choose the billing period each time you renew it\./,
+      ],
+      [
         'nothing to change',
         subscriptionBody({ allowedActions: ['update_card', 'cancel'] }),
         /do not have a PRO subscription whose billing period can be changed/,

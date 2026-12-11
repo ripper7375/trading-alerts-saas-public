@@ -30,6 +30,7 @@ export const tr: EmailMessages = {
   'billing.perMonth': '{price}/ay',
   'billing.perYear': '{price}/yıl',
   'billing.perThreeDays': '{price}/3 gün',
+  'billing.perFourMonths': '{price}/4 ay',
 
   'security.changePassword': 'Parolanızı hemen değiştirin',
   'security.secureButton': 'Hesabımı Güvene Al',
@@ -179,13 +180,10 @@ export const tr: EmailMessages = {
     '**Çoklu Zaman Dilimi Görselleştirmesi** - M5 yapısını M15 grafiklerinin üzerine bindirin',
   'subscription.pro4':
     '**Özel XAUUSD Analizleri** - Tam M5/M15 gösterge verileri (79 sütunun tamamı)',
-  'subscription.pro5': '**Saatte 300 API İsteği**',
-  'subscription.pro6': '**Öncelikli Destek ve Veri Dışa Aktarma**',
   'subscription.freeHeading': 'Ücretsiz Planınız Şunları İçerir:',
   'subscription.free1': '**XAUUSD (Altın)** - M5 ve M15 grafikleri',
   'subscription.free2':
     '**Tam Gösterge Verileri** - Pro ile aynı piyasa verileri',
-  'subscription.free3': '**Saatte 60 API İsteği**',
   'subscription.upgradeLead':
     'Uyarılar, çizgi uyarıları ve çoklu zaman dilimi görünümü için {link}!',
   'subscription.upgradeLink': "Pro'ya geçin",
@@ -281,4 +279,25 @@ export const tr: EmailMessages = {
   'commission.rate': "**Komisyon Oranı:** abonelik gelirinin %{percent}'i",
   'commission.button': 'Kontrol Panelini Görüntüle',
   'commission.subject': 'Komisyon Kazandınız! {amount} - {app}',
+  'trialEnding.subject': 'Ücretsiz deneme süreniz {date} tarihinde bitiyor',
+  'trialEnding.heading': 'Ücretsiz deneme süreniz bitmek üzere',
+  'trialEnding.body':
+    '7 günlük ücretsiz PRO deneme süreniz {date} tarihinde bitiyor.',
+  'trialEnding.pay':
+    "PRO'yu kullanmaya devam etmek için bu tarihten önce banka havalesi veya PromptPay ile ödeme yapın. Ödeme sayfası güncel tutarı gösterir.",
+  'trialEnding.bonus':
+    'Deneme süreniz bitmeden havale yaparsanız bir ay ücretsiz eklenir.',
+  'trialEnding.notice':
+    "Ücretsiz PRO deneme süreniz {date} tarihinde bitiyor. PRO'yu korumak için bundan önce banka havalesi veya PromptPay ile ödeyin.",
+  'renewal.subject': 'PRO erişiminiz {date} tarihinde sona eriyor',
+  'renewal.heading': 'PRO erişiminizi yenileme zamanı',
+  'renewal.body':
+    'Ön ödemeli PRO erişiminiz {date} tarihinde sona eriyor. Otomatik olarak yenilenmez.',
+  'renewal.pay':
+    'Devam etmek için banka havalesi veya PromptPay ile ödeme yapın. Yeni dönem mevcut dönem bitince başlar; erken ödemekle gün kaybetmezsiniz.',
+  'renewal.notice':
+    'PRO erişiminiz {date} tarihinde sona eriyor. Banka havalesi veya PromptPay ile yenileyin; erken ödemekle gün kaybetmezsiniz.',
+  'reminder.otherwise':
+    'Hiçbir şey yapmazsanız hesabınız FREE plana döner. Herhangi bir ücret alınmaz.',
+  'reminder.payLink': 'Ödeme sayfasını aç',
 };

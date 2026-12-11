@@ -15,6 +15,7 @@ import { useOhlcvFeed } from '@/hooks/use-ohlcv-feed';
 import { updateHoldingView } from '@/lib/charts/hold-chart-view';
 import { useLocale } from '@/lib/context/locale-context';
 import { useChartAppearance } from '@/components/providers/appearance-provider';
+import { usePresentation } from '@/components/workspace/presentation-context';
 
 import { DrawingLayer } from './drawing/DrawingLayer';
 import { useEventMarkers } from './drawing/useEventMarkers';
@@ -171,7 +172,9 @@ export function TradingChart({
   // equal-distance channel on the M15 chart (v2.29 design). Only offered
   // on M15 (overlaying M5 structure onto its own chart adds nothing).
   const { data: session } = useSession();
-  const isPro = session?.user?.tier === 'PRO';
+  // presentation mode (`/terminal-ads`) shows the PRO workspace to a signed-out visitor
+  const presentation = usePresentation() !== null;
+  const isPro = presentation || session?.user?.tier === 'PRO';
 
   // Vertical lines at upcoming high-impact economic-event times. Gated on
   // isPro purely to skip a request the API route would 403 anyway -- not a

@@ -16,6 +16,11 @@
  * unresolvable recipient) returns a 'skipped' status instead -- retrying
  * those would just spam the dead-letter queue with unrecoverable rows
  * forever.
+ *
+ * TA-T5: a paid Stripe invoice is also reported as `Subscribe` to
+ * `<MARKETING_DB>` and Meta, for consented accounts only. It runs after the
+ * receipt is sent and the event is marked done, and can never fail the event:
+ * a 5xx there would send the receipt again.
  */
 
 import {
@@ -31,14 +36,22 @@ import {
   sendPaymentFailedEmail,
   sendPaymentReceiptEmail,
   sendPlanSwitchScheduledEmail,
+  sendPrepaidExpiringReminderEmail,
   sendSubscriptionCanceledEmail,
   sendSubscriptionResumedEmail,
   sendSubscriptionUpgradedEmail,
+  sendTrialEndingReminderEmail,
 } from '../email/subscription-email.util';
 import {
+  sendEmail,
   sendPayoutDetailsChangedEmail,
   sendSubscriptionConfirmationEmail,
 } from '../email/email.util';
+import { buildReminderNotice } from '../email/i18n';
+import { localeFor } from '../email/recipient-locale';
+import { MarketingDbService } from '../marketing/marketing-db.service';
+import { describeDbError, sha256Hex } from '../marketing/marketing.util';
+import { MetaSubscribeCapiService } from '../marketing/meta-subscribe-capi.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 
@@ -75,6 +88,9 @@ const KNOWN_EVENT_TYPES = new Set([
   'COMMISSION_CREDITED',
   'TIER_DOWNGRADED',
   'PAYOUT_DETAILS_CHANGED',
+  'TRIAL_ENDING_REMINDER',
+  'PREPAID_EXPIRING_REMINDER',
+  'TRANSFER_REVIEW_OVERDUE',
 ]);
 
 /**
@@ -199,11 +215,92 @@ function switchDetailsOf(payload: Record<string, unknown>): {
   return { effectiveAt, monthlyPriceUsd };
 }
 
+interface PaidInvoice {
+  invoiceId: string;
+  amountPaid: number;
+  currency: string;
+}
+
+/**
+ * The Stripe invoice a PAYMENT_SUCCEEDED event describes, or `null` when there
+ * is nothing to report: another provider, nothing paid, or an event from before
+ * money-service sent `invoiceId` and `currency`. A missing figure is never
+ * guessed.
+ */
+function paidStripeInvoiceOf(
+  payload: Record<string, unknown>
+): PaidInvoice | null {
+  const invoiceId = payload['invoiceId'];
+  const currency = payload['currency'];
+  const amountPaid = usdOf(payload, 'amountPaidUsd', false);
+  if (
+    payload['provider'] !== 'STRIPE' ||
+    typeof invoiceId !== 'string' ||
+    invoiceId === '' ||
+    typeof currency !== 'string' ||
+    amountPaid === null
+  ) {
+    return null;
+  }
+  return { invoiceId, amountPaid, currency };
+}
+
+/**
+ * The payment reminders (WP-B4): which one, and the date it is about. The
+ * payload key says what the date is (`endsAt` of a trial, `expiresAt` of a
+ * paid period). `null` for any other event.
+ */
+const REMINDER_EVENTS: Record<
+  string,
+  { kind: 'trial' | 'renewal'; key: 'endsAt' | 'expiresAt' }
+> = {
+  TRIAL_ENDING_REMINDER: { kind: 'trial', key: 'endsAt' },
+  PREPAID_EXPIRING_REMINDER: { kind: 'renewal', key: 'expiresAt' },
+};
+
+interface Reminder {
+  kind: 'trial' | 'renewal';
+  endsAt: Date;
+}
+
+/** `DT` + ten characters, as the web app makes them (order-reference.ts). */
+const ORDER_REFERENCE = /^DT[2-9A-HJKMNP-Z]{10}$/;
+
+/** money-service's publisher aborts a delivery after 15 s. */
+const SUBSCRIBE_REPORT_BUDGET_MS = 8_000;
+
+/** Waits for `work`, which must not reject, for at most `ms`; it then runs on. */
+async function withinBudget(work: Promise<void>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    work,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
+/**
+ * The billing period an e-mail names, from an outbox payload: monthly when the
+ * payload has none (an event from before money-service sent one) or one this
+ * service does not know.
+ */
+function billingPeriodOf(
+  value: unknown
+): 'monthly' | 'four_month' | 'yearly' | 'three_day' {
+  return value === 'yearly' || value === 'four_month' || value === 'three_day'
+    ? value
+    : 'monthly';
+}
+
 @Injectable()
 export class OutboxConsumerService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService
+    private readonly redis: RedisService,
+    private readonly marketingDb: MarketingDbService,
+    private readonly subscribeCapi: MetaSubscribeCapiService
   ) {}
 
   private claimKey(eventId: string): string {
@@ -261,19 +358,24 @@ export class OutboxConsumerService {
       // Forward-compatible: money-service may ship a new eventType before
       // this consumer knows about it. Never 500/retry-storm for that --
       // a future release adds the case, not a retry.
-      console.warn(
-        `[Outbox] Unrecognized eventType '${event.eventType}', skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Unrecognized eventType, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'unrecognized-event-type' };
+    }
+
+    // For the operator, not for a user: `aggregateId` is an order.
+    if (event.eventType === 'TRANSFER_REVIEW_OVERDUE') {
+      return this.alertOverdueReview(event);
     }
 
     const priceUsd = priceUsdOf(event.payload);
     if (PRICED_EVENT_TYPES.has(event.eventType) && priceUsd === null) {
-      console.warn(
-        `[Outbox] ${event.eventType} event has no usable priceUsd, skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Event has no usable priceUsd, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'missing-price' };
     }
 
@@ -281,8 +383,8 @@ export class OutboxConsumerService {
     const payoutNotice = isPayoutEvent ? payoutNoticeOf(event.payload) : null;
     if (isPayoutEvent && payoutNotice === null) {
       console.warn(
-        `[Outbox] ${event.eventType} event has no usable dates or hold length, skipping`,
-        { outboxEventId: event.id }
+        '[Outbox] Event has no usable dates or hold length, skipping',
+        { outboxEventId: event.id, eventType: event.eventType }
       );
       return { status: 'skipped', reason: 'invalid-payload' };
     }
@@ -291,10 +393,10 @@ export class OutboxConsumerService {
       event.eventType === 'SUBSCRIPTION_RESUMED' &&
       renewsAtOf(event.payload) === null
     ) {
-      console.warn(
-        `[Outbox] ${event.eventType} event has no usable renewsAt, skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Event has no usable renewsAt, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'missing-renews-at' };
     }
 
@@ -302,10 +404,10 @@ export class OutboxConsumerService {
       event.eventType === 'SUBSCRIPTION_UPGRADED' &&
       upgradeDetailsOf(event.payload) === null
     ) {
-      console.warn(
-        `[Outbox] ${event.eventType} event has no usable details, skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Event has no usable details, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'missing-upgrade-details' };
     }
 
@@ -313,11 +415,29 @@ export class OutboxConsumerService {
       event.eventType === 'SUBSCRIPTION_DOWNGRADE_SCHEDULED' &&
       switchDetailsOf(event.payload) === null
     ) {
-      console.warn(
-        `[Outbox] ${event.eventType} event has no usable details, skipping`,
-        { outboxEventId: event.id }
-      );
+      console.warn('[Outbox] Event has no usable details, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
       return { status: 'skipped', reason: 'missing-switch-details' };
+    }
+
+    const reminderEvent = REMINDER_EVENTS[event.eventType];
+    let reminder: Reminder | null = null;
+    if (reminderEvent) {
+      const endsAt = dateOf(event.payload, reminderEvent.key);
+      if (endsAt === null) {
+        console.warn('[Outbox] Event has no usable date, skipping', {
+          outboxEventId: event.id,
+          eventType: event.eventType,
+        });
+        return { status: 'skipped', reason: 'invalid-payload' };
+      }
+      // A reminder delivered after its date would only be wrong.
+      if (endsAt.getTime() <= Date.now()) {
+        return { status: 'skipped', reason: 'stale-reminder' };
+      }
+      reminder = { kind: reminderEvent.kind, endsAt };
     }
 
     const user = await this.prisma.user.findUnique({
@@ -358,7 +478,8 @@ export class OutboxConsumerService {
         name,
         payload,
         priceUsd,
-        payoutNotice
+        payoutNotice,
+        reminder
       );
 
       if (!result.success) {
@@ -377,9 +498,62 @@ export class OutboxConsumerService {
     if (payoutNotice) {
       await this.recordPayoutAlert(event, payoutNotice);
     }
+    if (reminder) {
+      await this.recordReminderNotice(event, email, reminder);
+    }
 
     if (claim === 'claimed') await this.markDone(event.id);
+
+    const paidInvoice =
+      event.eventType === 'PAYMENT_SUCCEEDED'
+        ? paidStripeInvoiceOf(payload)
+        : null;
+    if (paidInvoice) {
+      await withinBudget(
+        this.reportSubscribe(event, email, paidInvoice),
+        SUBSCRIBE_REPORT_BUDGET_MS
+      );
+    }
     return { status: 'processed' };
+  }
+
+  /**
+   * The database decides whether this is a consented first paid invoice; only
+   * then does Meta hear of it. `<MARKETING_DB>` receives hashes, never the user
+   * id, the address or the invoice id. Never rejects.
+   */
+  private async reportSubscribe(
+    event: OutboxEventDto,
+    email: string,
+    invoice: PaidInvoice
+  ): Promise<void> {
+    try {
+      const externalIdHash = sha256Hex(event.aggregateId);
+      const eventId = `Subscribe:${sha256Hex(invoice.invoiceId)}`;
+      const result = await this.marketingDb.recordSubscribe({
+        externalIdHash,
+        eventId,
+        valueUsd: invoice.amountPaid,
+        currency: invoice.currency,
+      });
+      if (!result?.capiDue) return;
+      await this.subscribeCapi.sendSubscribeCapi({
+        eventId,
+        externalIdHash,
+        email,
+        amountPaid: invoice.amountPaid,
+        currency: invoice.currency,
+        sourceDomain: result.sourceDomain,
+        countryCode: result.countryCode,
+        fbp: result.fbp,
+        fbc: result.fbc,
+      });
+    } catch (error) {
+      console.warn('[Outbox] Subscribe tracking failed', {
+        outboxEventId: event.id,
+        error: describeDbError(error),
+      });
+    }
   }
 
   /**
@@ -411,15 +585,110 @@ export class OutboxConsumerService {
     }
   }
 
+  /**
+   * A slip has waited 12 hours: the customer has paid and a no-card trial keeps
+   * PRO for only 24. Mailed to `ADMIN_NOTIFY_EMAIL`, in English, with the order
+   * reference and no personal data.
+   */
+  private async alertOverdueReview(
+    event: OutboxEventDto
+  ): Promise<OutboxProcessResult> {
+    const reference = event.payload['reference'];
+    if (typeof reference !== 'string' || !ORDER_REFERENCE.test(reference)) {
+      return { status: 'skipped', reason: 'invalid-payload' };
+    }
+    const to = process.env['ADMIN_NOTIFY_EMAIL']?.trim();
+    if (!to) {
+      console.warn(
+        '[Outbox] A slip is overdue and ADMIN_NOTIFY_EMAIL is not set',
+        { outboxEventId: event.id, reference }
+      );
+      return { status: 'skipped', reason: 'no-admin-address' };
+    }
+
+    const claim = await this.claim(event.id);
+    if (claim === 'done') return { status: 'skipped', reason: 'duplicate' };
+    if (claim === 'in-flight') {
+      throw new ServiceUnavailableException(
+        'Outbox event is already being delivered'
+      );
+    }
+
+    const base = (process.env['NEXTAUTH_URL'] ?? '').replace(/\/+$/, '');
+    try {
+      const result = await sendEmail(
+        to,
+        `Transfer slip still waiting after 12 hours: ${reference}`,
+        `<p>The payment slip for order <strong>${reference}</strong> has not been decided.</p>` +
+          '<p>The customer has paid. A trial keeps PRO for 24 hours after the slip was sent.</p>' +
+          `<p><a href="${base}/admin/payments/transfers">Review it</a></p>`
+      );
+      if (!result.success) {
+        throw new InternalServerErrorException(
+          result.error ?? 'Email send failed'
+        );
+      }
+    } catch (error) {
+      if (claim === 'claimed') await this.release(event.id);
+      throw error;
+    }
+    if (claim === 'claimed') await this.markDone(event.id);
+    return { status: 'processed' };
+  }
+
+  /**
+   * The in-app side of a payment reminder, in the reader's language. Like the
+   * payout alert it follows the e-mail and never fails the event.
+   */
+  private async recordReminderNotice(
+    event: OutboxEventDto,
+    email: string,
+    reminder: Reminder
+  ): Promise<void> {
+    try {
+      const notice = buildReminderNotice(
+        await localeFor(email, undefined),
+        reminder.kind,
+        reminder.endsAt
+      );
+      await this.prisma.notification.create({
+        data: {
+          userId: event.aggregateId,
+          type: 'SUBSCRIPTION',
+          priority: 'HIGH',
+          ...notice,
+        },
+      });
+    } catch (error) {
+      console.warn('[Outbox] Could not write the reminder notification', {
+        outboxEventId: event.id,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  }
+
   private async dispatch(
     eventType: string,
     email: string,
     name: string,
     payload: Record<string, unknown>,
     priceUsd: number | null,
-    payoutNotice: PayoutNotice | null
+    payoutNotice: PayoutNotice | null,
+    reminder: Reminder | null
   ): Promise<EmailSendResult> {
     switch (eventType) {
+      case 'TRIAL_ENDING_REMINDER':
+      case 'PREPAID_EXPIRING_REMINDER': {
+        // processEvent skipped the event already when the date is unusable.
+        if (reminder === null) {
+          throw new InternalServerErrorException(
+            `${eventType} reached dispatch without a date`
+          );
+        }
+        return reminder.kind === 'trial'
+          ? sendTrialEndingReminderEmail(email, name, reminder.endsAt)
+          : sendPrepaidExpiringReminderEmail(email, name, reminder.endsAt);
+      }
       case 'TIER_UPGRADED': {
         // processEvent skipped the event already when priceUsd is missing.
         if (priceUsd === null) {
@@ -429,12 +698,7 @@ export class OutboxConsumerService {
         }
         // An event without a billingPeriod (one from before money-service
         // sent it) is shown as monthly rather than rejected.
-        const billingPeriod =
-          payload['billingPeriod'] === 'yearly'
-            ? 'yearly'
-            : payload['billingPeriod'] === 'three_day'
-              ? 'three_day'
-              : 'monthly';
+        const billingPeriod = billingPeriodOf(payload['billingPeriod']);
         return sendSubscriptionConfirmationEmail(
           email,
           name,
@@ -523,12 +787,7 @@ export class OutboxConsumerService {
           typeof payload['failureReason'] === 'string'
             ? (payload['failureReason'] as string)
             : 'Payment method declined';
-        const billingPeriod =
-          payload['billingPeriod'] === 'yearly'
-            ? 'yearly'
-            : payload['billingPeriod'] === 'three_day'
-              ? 'three_day'
-              : 'monthly';
+        const billingPeriod = billingPeriodOf(payload['billingPeriod']);
         return sendPaymentFailedEmail(
           email,
           name,

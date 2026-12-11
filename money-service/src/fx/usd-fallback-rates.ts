@@ -26,6 +26,7 @@ export const FALLBACK_USD_RATES: Readonly<Record<string, number>> = {
   AED: 3.67,
   KRW: 1350,
   BRL: 5.65,
+  MYR: 4.45,
 };
 
 export const FX_SUPPORTED_CURRENCIES = [
@@ -44,6 +45,7 @@ export const FX_SUPPORTED_CURRENCIES = [
   'AED',
   'KRW',
   'BRL',
+  'MYR',
 ] as const;
 
 export type FxRateProvider = 'currencybeacon' | 'frankfurter' | 'fixed';

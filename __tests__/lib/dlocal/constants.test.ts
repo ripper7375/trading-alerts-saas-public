@@ -177,7 +177,7 @@ describe('dLocal Constants', () => {
       expect(Object.keys(COUNTRY_NAMES)).toHaveLength(10);
     });
 
-    it('every dLocal country name has a non-empty translation in all 19 dictionaries', () => {
+    it('every dLocal country name has a non-empty translation in all 20 dictionaries', () => {
       const fs = require('fs');
 
       const path = require('path');
@@ -185,7 +185,7 @@ describe('dLocal Constants', () => {
       const files = fs
         .readdirSync(dictDir)
         .filter((f: string) => f.endsWith('.json'));
-      expect(files).toHaveLength(19);
+      expect(files).toHaveLength(20);
 
       for (const file of files) {
         const dict = JSON.parse(

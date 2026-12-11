@@ -13,6 +13,9 @@ import { createHash } from 'crypto';
 
 import Stripe from 'stripe';
 
+import { cadenceForPeriod, PLAN_CADENCES } from '@/lib/billing/plan-cadence';
+import { TRIAL_CONFIG } from '@/lib/tier-config';
+
 import { invoicePlan, planLineOf } from './invoice-plan';
 import { STRIPE_API_VERSION } from './pinned-event';
 
@@ -102,8 +105,11 @@ export function resetProPriceCache(): void {
   proPriceCache = null;
 }
 
-/** PRO billing period: monthly (`affiliate_base_price`) or yearly (`affiliate_annual_price`). */
-export type BillingPeriod = 'monthly' | 'yearly';
+/**
+ * PRO billing period: monthly (`affiliate_base_price`), four-month
+ * (`affiliate_four_month_price`) or yearly (`affiliate_annual_price`).
+ */
+export type BillingPeriod = 'monthly' | 'four_month' | 'yearly';
 
 /**
  * The PRO line item for a checkout session, charging `unitAmountUsd` (the
@@ -120,10 +126,16 @@ export async function buildProLineItem(
   unitAmountUsd: number | undefined,
   billingPeriod: BillingPeriod = 'monthly'
 ): Promise<Stripe.Checkout.SessionCreateParams.LineItem> {
-  const interval = billingPeriod === 'yearly' ? 'year' : 'month';
+  const cadence = cadenceForPeriod(billingPeriod) ?? PLAN_CADENCES[0]!;
+  const { interval, intervalCount } = cadence;
   if (unitAmountUsd === undefined) {
     if (billingPeriod === 'yearly') {
       throw new Error('An annual checkout needs the SystemConfig annual price');
+    }
+    if (billingPeriod === 'four_month') {
+      throw new Error(
+        'A four-month checkout needs the SystemConfig four-month price'
+      );
     }
     return { price: priceId, quantity: 1 };
   }
@@ -136,7 +148,7 @@ export async function buildProLineItem(
     base.currency === 'usd' &&
     base.unit_amount === unitAmount &&
     (base.recurring?.interval ?? 'month') === interval &&
-    (base.recurring?.interval_count ?? 1) === 1
+    (base.recurring?.interval_count ?? 1) === intervalCount
   ) {
     return { price: priceId, quantity: 1 };
   }
@@ -150,7 +162,7 @@ export async function buildProLineItem(
       unit_amount: unitAmount,
       product:
         typeof base.product === 'string' ? base.product : base.product.id,
-      recurring: { interval, interval_count: 1 },
+      recurring: { interval, interval_count: intervalCount },
       ...(taxBehavior && { tax_behavior: taxBehavior }),
     },
     quantity: 1,
@@ -175,7 +187,7 @@ export const CHECKOUT_IDEMPOTENCY_WINDOW_MS = 60_000;
  * so the caller (app/api/checkout/route.ts) can derive it before calling
  * `createCheckoutSession`. A yearly attempt gets its own key, so switching
  * from monthly to yearly within the window is not answered with the monthly
- * session (monthly keys are unchanged).
+ * session (monthly keys are unchanged); a four-month attempt has its own too.
  */
 export function buildCheckoutIdempotencyKey(
   userId: string,
@@ -183,7 +195,12 @@ export function buildCheckoutIdempotencyKey(
   billingPeriod: BillingPeriod = 'monthly'
 ): string {
   const windowBucket = Math.floor(Date.now() / CHECKOUT_IDEMPOTENCY_WINDOW_MS);
-  const period = billingPeriod === 'yearly' ? ':yearly' : '';
+  const period =
+    billingPeriod === 'yearly'
+      ? ':yearly'
+      : billingPeriod === 'four_month'
+        ? ':four_month'
+        : '';
   return createHash('sha256')
     .update(
       `checkout:${userId}:${affiliateCode ?? 'none'}:${windowBucket}${period}`
@@ -227,6 +244,11 @@ export function buildCheckoutIdempotencyKey(
  *   Omitted (monthly only): the Stripe Price's own amount.
  * @param billingPeriod - 'monthly' (default) or 'yearly'; recorded in the
  *   session and subscription metadata, which the webhook reads.
+ * @param eligibleForTrial - Whether to attach the single-use 7-day free
+ *   trial (TA-X1 / D12). Fail-closed: defaults to `false`, so a caller that
+ *   has not checked the user's trial history never grants a trial. The
+ *   caller must resolve it from the DB (`hasUsedFreeTrial`,
+ *   `hasUsedStripeTrial`, prior Subscription row).
  * @returns Stripe Checkout Session
  */
 export async function createCheckoutSession(
@@ -239,7 +261,8 @@ export async function createCheckoutSession(
   idempotencyKey?: string,
   existingStripeCustomerId?: string,
   unitAmountUsd?: number,
-  billingPeriod: BillingPeriod = 'monthly'
+  billingPeriod: BillingPeriod = 'monthly',
+  eligibleForTrial: boolean = false
 ): Promise<Stripe.Checkout.Session> {
   if (!STRIPE_PRO_PRICE_ID) {
     throw new Error('STRIPE_PRO_PRICE_ID environment variable is not set');
@@ -262,6 +285,9 @@ export async function createCheckoutSession(
       tier: 'PRO',
       billingPeriod,
       ...(affiliateCode && { affiliateCode }),
+      // WP-B1: tells the webhook a trial was attached, so it can record the
+      // TrialGrant (`checkout.session.completed` carries no trial fields).
+      ...(eligibleForTrial && { trial: '1' }),
     },
     subscription_data: {
       metadata: {
@@ -270,7 +296,12 @@ export async function createCheckoutSession(
         billingPeriod,
         ...(affiliateCode && { affiliateCode }),
       },
-      trial_period_days: 7, // 7-day free trial
+      // Single-use 7-day trial (TA-X1 / D12): attached ONLY when the caller
+      // has resolved eligibility from the database. Omitted otherwise, so
+      // Stripe charges immediately on checkout.
+      ...(eligibleForTrial && {
+        trial_period_days: TRIAL_CONFIG.DURATION_DAYS,
+      }),
     },
     // Multi-jurisdiction tax automation (davintrade-vat-stack, Section 3.1):
     // Stripe Tax calculates VAT/GST from the customer's IP, billing
@@ -438,11 +469,15 @@ export function proPriceFields(
  */
 export function proItemOf(
   subscription: Stripe.Subscription
-): { id: string; interval: string | null } | null {
+): { id: string; interval: string | null; intervalCount: number } | null {
   const items = subscription.items?.data ?? [];
   const item = items.length === 1 ? items[0] : undefined;
   if (!item) return null;
-  return { id: item.id, interval: item.price?.recurring?.interval ?? null };
+  return {
+    id: item.id,
+    interval: item.price?.recurring?.interval ?? null,
+    intervalCount: item.price?.recurring?.interval_count ?? 1,
+  };
 }
 
 export interface YearlyUpgradePreview {
@@ -640,7 +675,7 @@ export function isScheduleAlreadyReleased(error: unknown): boolean {
 /**
  * How many months of subscription lifetime each of a subscription's invoices
  * covers (E4): 12 for an invoice whose plan line is yearly (the prorated upgrade
- * invoice included), 1 for a monthly one. Keyed by Stripe invoice id; one list
+ * invoice included), 4 for a four-month one, 1 for a monthly one. Keyed by Stripe invoice id; one list
  * call, the most recent 100 invoices.
  */
 export async function getInvoiceMonthsById(
@@ -652,7 +687,7 @@ export async function getInvoiceMonthsById(
   });
   const months: Record<string, number> = {};
   for (const invoice of invoices.data) {
-    if (invoice.id) months[invoice.id] = invoicePlan(invoice).yearly ? 12 : 1;
+    if (invoice.id) months[invoice.id] = invoicePlan(invoice).months;
   }
   return months;
 }

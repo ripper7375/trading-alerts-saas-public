@@ -119,12 +119,12 @@ class TestTheSet:
         # one noisy question for each intent: the noise is spread, not piled on one kind of question
         assert {q["expected_intent"] for q in questions if q["slice"] == "noisy"} == set(L.INTENTS)
 
-    def test_the_nineteen_locales_are_those_of_the_app(self):
+    def test_the_twenty_locales_are_those_of_the_app(self):
         source = (REPO / "lib" / "i18n" / "languages.ts").read_text(encoding="utf-8")
         in_app = tuple(re.findall(r"code:\s*'([A-Za-z-]+)'", source))
         assert in_app == L.LOCALES, "the labelled set covers exactly the locales of lib/i18n/languages.ts, in its order"
-        assert len(L.LOCALES) == 19 and L.ENGLISH == L.LOCALES[0]
-        assert len(L.TRANSLATED) == 18
+        assert len(L.LOCALES) == 20 and L.ENGLISH == L.LOCALES[0]
+        assert len(L.TRANSLATED) == 19
 
     def test_every_locale_has_a_file_with_the_same_forty_ids_and_no_labels_of_its_own(self, the_set):
         assert set(the_set.locales) == set(L.TRANSLATED)

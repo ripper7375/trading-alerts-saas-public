@@ -30,7 +30,7 @@ export function AlertsProUpgrade(): React.JSX.Element {
         <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">
           {t(
             'alerts.upgrade_hero_desc',
-            'Never miss a move on Gold. PRO members get the full alert and notification system for XAUUSD on M5 and M15 — up to 100 alerts, delivered by email, push, and SMS.'
+            'PRO members can set up to 100 active price alerts for XAUUSD on M5 and M15, and see in the app which ones have triggered.'
           )}
         </p>
       </div>
@@ -76,7 +76,7 @@ export function AlertsProUpgrade(): React.JSX.Element {
       </div>
 
       {/* What you keep on FREE */}
-      <div className="bg-muted/40 rounded-xl p-6">
+      <div className="rounded-xl bg-muted/40 p-6">
         <p className="mb-3 text-sm font-medium text-foreground">
           {t('alerts.free_includes_title', 'Your FREE plan already includes:')}
         </p>

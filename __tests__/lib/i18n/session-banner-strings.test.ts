@@ -31,8 +31,8 @@ const translatedFiles = fs
   .sort();
 
 describe('market session banner labels', () => {
-  it('finds the 17 non-English dictionaries', () => {
-    expect(translatedFiles).toHaveLength(17);
+  it('finds the 18 non-English dictionaries', () => {
+    expect(translatedFiles).toHaveLength(18);
   });
 
   it.each(KEYS)('"%s" is translated in all of them', (key) => {

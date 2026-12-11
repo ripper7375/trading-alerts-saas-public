@@ -29,6 +29,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useUserViewAs } from '@/components/admin/user-view-as/user-view-as-context';
 import { InvoiceList, type Invoice } from '@/components/billing/invoice-list';
+import {
+  NoCardTrialBanner,
+  TrialOutcomeNotice,
+} from '@/components/trial/no-card-trial';
+import { isPrepaidProvider } from '@/lib/billing/prepaid';
 import { withViewAsQuery } from '@/lib/admin/user-view-as-paths';
 import { formatChargedAmount } from '@/lib/billing/invoice-amounts';
 import { renewCheckoutHref } from '@/lib/billing/renew';
@@ -98,7 +103,7 @@ interface SubscriptionData {
   subscription: {
     id: string;
     status: string;
-    provider: 'STRIPE' | 'DLOCAL' | null;
+    provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER' | 'SKRILL' | null;
     planType: string | null;
     /** The subscriber's own price per billing period (USD), as charged */
     amountUsd?: number | null;
@@ -129,6 +134,8 @@ interface SubscriptionData {
     convertedAt: string | null;
     cancelledAt: string | null;
     hasUsedFreeTrial: boolean;
+    /** When a trial ends; a no-card trial has no Subscription row to say (WP-B1b). */
+    endsAt?: string | null;
   };
 }
 
@@ -191,7 +198,12 @@ export default function BillingSettingsPage(): React.ReactElement {
     ? viewAs.role
     : (session?.user as { role?: string } | undefined)?.role;
   const tierConfig = TIER_CONFIG[userTier] ?? TIER_CONFIG.FREE;
-  const { regularPrice, annualPrice } = useAffiliateConfig();
+  const {
+    regularPrice,
+    annualPrice,
+    fourMonthPrice = 0,
+    pricingV2 = false,
+  } = useAffiliateConfig();
 
   const displayState: SubscriptionDisplayState =
     subscriptionData?.displayState ?? 'FREE';
@@ -437,8 +449,14 @@ export default function BillingSettingsPage(): React.ReactElement {
   // The subscriber's own plan: its period and the price it was bought at
   // (existing subscribers keep theirs), else today's SystemConfig price.
   const isYearlyPlan = subscription?.planType === 'YEARLY';
+  const isFourMonthPlan = subscription?.planType === 'FOUR_MONTH';
   const planPriceUsd =
-    subscription?.amountUsd ?? (isYearlyPlan ? annualPrice : regularPrice);
+    subscription?.amountUsd ??
+    (isYearlyPlan
+      ? annualPrice
+      : isFourMonthPlan
+        ? fourMonthPrice
+        : regularPrice);
   // When a cancellation is scheduled: the date PRO ends (the end of the paid
   // period, or of the trial). The server sends Stripe's own date.
   const periodEndText = subscription?.currentPeriodEnd
@@ -450,17 +468,18 @@ export default function BillingSettingsPage(): React.ReactElement {
     subscription?.currentPeriodEnd ??
     null;
   const pendingText = pendingEffectiveAt ? formatDate(pendingEffectiveAt) : '';
-  // A dLocal plan is prepaid (D8): no cancel, it just ends. Shown with the date.
+  // A prepaid plan (dLocal, bank transfer) has no cancel (D8): it just ends.
   const prepaidEndsOn =
-    userTier === 'PRO' && subscription?.provider === 'DLOCAL'
-      ? (subscription.expiresAt ?? null)
+    userTier === 'PRO' && isPrepaidProvider(subscription?.provider)
+      ? (subscription?.expiresAt ?? null)
       : null;
   const inTrial = trial?.status === 'ACTIVE' && Boolean(subscription?.trialEnd);
-  // W6: where "Renew now" goes, and the date the dLocal plan ends.
-  const renewHref = renewCheckoutHref(
-    subscription?.planType,
-    subscription?.dLocalCountry
-  );
+  // W6: where "Renew now" goes, and the date the prepaid plan ends. A transfer
+  // is renewed with another transfer.
+  const renewHref =
+    subscription?.provider === 'BANK_TRANSFER'
+      ? '/checkout/transfer'
+      : renewCheckoutHref(subscription?.planType, subscription?.dLocalCountry);
   const expiresText = subscription?.expiresAt
     ? formatDate(subscription.expiresAt)
     : '';
@@ -470,6 +489,13 @@ export default function BillingSettingsPage(): React.ReactElement {
       <h2 className="mb-6 text-2xl font-bold text-foreground">
         {t('billing.title', 'Billing & Subscription')}
       </h2>
+
+      {/* The LINE callback's outcome (WP-B1b): ?trial=started|refused|cancelled|error */}
+      <TrialOutcomeNotice />
+      {userTier === 'PRO' &&
+        !subscription &&
+        trial?.status === 'ACTIVE' &&
+        trial.endsAt && <NoCardTrialBanner endsAt={trial.endsAt} />}
 
       {userRole === 'AFFILIATE' && (
         <div className="mb-6 rounded-lg border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-900 dark:bg-indigo-900/20">
@@ -892,7 +918,9 @@ export default function BillingSettingsPage(): React.ReactElement {
               /
               {userTier === 'PRO' && isYearlyPlan
                 ? t('billing.year', 'year')
-                : t('billing.month', 'month')}
+                : userTier === 'PRO' && isFourMonthPlan
+                  ? t('checkout.four_months', '4 months')
+                  : t('billing.month', 'month')}
             </span>
           </div>
           {userTier === 'PRO' && displayCurrency !== 'USD' && (
@@ -1149,6 +1177,13 @@ export default function BillingSettingsPage(): React.ReactElement {
                       </p>
                     )}
                   </div>
+                ) : subscription.provider === 'BANK_TRANSFER' ? (
+                  <p className="font-semibold text-foreground">
+                    {t(
+                      'billing.paid_via_transfer',
+                      'Paid by bank transfer or PromptPay'
+                    )}
+                  </p>
                 ) : subscription.paymentMethod ? (
                   <div className="flex items-center gap-4">
                     <div className="flex h-8 w-12 items-center justify-center rounded bg-muted">
@@ -1284,10 +1319,15 @@ export default function BillingSettingsPage(): React.ReactElement {
                   {t('billing.unlock_more_with_pro', 'Unlock More with PRO')}
                 </h3>
                 <p className="mb-4 opacity-90">
-                  {t(
-                    'billing.upgrade_prompt',
-                    'Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price}/month.'
-                  ).replace('{price}', formatCurrency(regularPrice))}
+                  {pricingV2
+                    ? t(
+                        'billing.upgrade_prompt_four',
+                        'Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price} every 4 months.'
+                      ).replace('{price}', formatCurrency(fourMonthPrice))
+                    : t(
+                        'billing.upgrade_prompt',
+                        'Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price}/month.'
+                      ).replace('{price}', formatCurrency(regularPrice))}
                 </p>
                 <Link href="/pricing">
                   <Button className="bg-white font-semibold text-zinc-900 hover:bg-white/90">

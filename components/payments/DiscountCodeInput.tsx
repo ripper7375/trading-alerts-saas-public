@@ -17,6 +17,7 @@ import { Check, X, Loader2 } from 'lucide-react';
 import type { PlanType } from '@/types/dlocal';
 import { cn } from '@/lib/utils';
 import { useLocale } from '@/lib/context/locale-context';
+import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -51,8 +52,10 @@ export function DiscountCodeInput({
   planType,
   disabled = false,
   onValidationChange,
-}: DiscountCodeInputProps): React.ReactElement {
+}: DiscountCodeInputProps): React.ReactElement | null {
   const { t } = useLocale();
+  // No code field while the program is hidden: a code would change nothing
+  const { programVisible } = useAffiliateConfig();
   const [validating, setValidating] = useState(false);
   const [validation, setValidation] = useState<ValidationResult | null>(null);
 
@@ -115,6 +118,8 @@ export function DiscountCodeInput({
       validateCode(value);
     }
   };
+
+  if (!programVisible) return null;
 
   // 3-Day plan doesn't support discount codes
   if (planType === 'THREE_DAY') {

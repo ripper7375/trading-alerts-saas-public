@@ -43,6 +43,7 @@ export const SUPPORTED_COUNTRY_CODES = [
   'FR',
   'KR',
   'BR',
+  'MY',
 ] as const;
 
 export type SupportedCountryCode = (typeof SUPPORTED_COUNTRY_CODES)[number];

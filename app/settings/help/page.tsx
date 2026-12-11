@@ -84,10 +84,10 @@ const quickLinks = [
 const faqs = [
   {
     questionKey: 'settings.help.faq_alerts_q',
-    question: 'How do server-side price & line alerts work?',
+    question: 'How do price alerts work?',
     answerKey: 'settings.help.faq_alerts_a',
     answer:
-      'Alerts evaluate 24/7 on our server-side engine. PRO subscribers get 100 active alert rules evaluated every 500ms against live XAUUSD tick data. You can set threshold rules or draw custom lines on the chart canvas that fire push & email notifications upon price breach.',
+      'PRO subscribers can set up to 100 active price alerts on XAUUSD M5 and M15. Our server checks them and marks triggered alerts on your Alerts page.',
   },
   {
     questionKey: 'settings.help.faq_tiers_q',
@@ -155,7 +155,7 @@ export default function HelpPage(): React.ReactElement {
         </div>
 
         {/* Support Banner */}
-        <div className="border-primary/40 from-primary/15 via-primary/10 flex flex-col items-center justify-between gap-3 rounded-xl border bg-gradient-to-r to-transparent p-4 sm:flex-row">
+        <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-primary/40 bg-gradient-to-r from-primary/15 via-primary/10 to-transparent p-4 sm:flex-row">
           <div className="flex items-center space-x-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
               <Headphones className="h-5 w-5" />
@@ -190,9 +190,9 @@ export default function HelpPage(): React.ReactElement {
               <a
                 key={idx}
                 href={item.href}
-                className="hover:border-primary/40 bg-muted/40 flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5 transition-all hover:bg-accent"
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/40 p-3.5 transition-all hover:border-primary/40 hover:bg-accent"
               >
-                <div className="border-primary/30 bg-primary/15 shrink-0 rounded-lg border p-2 text-primary">
+                <div className="shrink-0 rounded-lg border border-primary/30 bg-primary/15 p-2 text-primary">
                   <Icon className="h-4 w-4" />
                 </div>
                 <div>
@@ -220,7 +220,7 @@ export default function HelpPage(): React.ReactElement {
             {faqs.map((faq, idx) => (
               <div
                 key={idx}
-                className="bg-muted/40 overflow-hidden rounded-xl border border-border"
+                className="overflow-hidden rounded-xl border border-border bg-muted/40"
               >
                 <button
                   type="button"
@@ -305,7 +305,7 @@ export default function HelpPage(): React.ReactElement {
                     'Describe your issue or question in detail...',
                     'Describe your issue or question in detail...'
                   )}
-                  className="focus:border-primary/60 bg-muted/40 w-full rounded-xl border border-border p-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  className="w-full rounded-xl border border-border bg-muted/40 p-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:outline-none"
                 />
               </div>
 

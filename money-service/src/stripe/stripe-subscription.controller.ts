@@ -79,6 +79,7 @@ const SUBSCRIPTION_SELECT = {
   stripeSubscriptionId: true,
   stripeCurrentPeriodEnd: true,
   dLocalPaymentId: true,
+  billingProvider: true,
   expiresAt: true,
   cancelAtPeriodEnd: true,
   pendingPlanType: true,
@@ -94,6 +95,7 @@ const PLAN_CHANGE_SELECT = {
   stripeSubscriptionId: true,
   stripeCurrentPeriodEnd: true,
   dLocalPaymentId: true,
+  billingProvider: true,
   cancelAtPeriodEnd: true,
   pendingPlanType: true,
   pendingPlanEffectiveAt: true,
@@ -208,7 +210,7 @@ export class StripeSubscriptionController {
       });
     }
 
-    const livePlanType = planTypeForInterval(item.interval);
+    const livePlanType = planTypeForInterval(item.interval, item.intervalCount);
     const liveScheduleId = scheduleIdOf(live.schedule);
     const pending = effectivePendingPlan(row, {
       hasSchedule: liveScheduleId !== null,
@@ -312,6 +314,7 @@ export class StripeSubscriptionController {
           stripeCustomerId: true,
           stripeSubscriptionId: true,
           dLocalPaymentId: true,
+          billingProvider: true,
         },
       });
 

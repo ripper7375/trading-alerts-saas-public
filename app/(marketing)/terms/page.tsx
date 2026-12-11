@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { Scale, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import { getServerTranslator } from '@/lib/i18n/server-translator';
+import { isThTransferEnabled } from '@/lib/trial/th-transfer-flag';
 
 export default async function TermsPage() {
   const t = await getServerTranslator();
@@ -49,10 +51,7 @@ export default async function TermsPage() {
                 <li>
                   {t('Real-time XAUUSD price charts with fractal analysis')}
                 </li>
-                <li>{t('Conversational AI market analysis via Davin AI')}</li>
-                <li>
-                  {t('Custom price and line-touch alert notifications (PRO)')}
-                </li>
+                <li>{t('Custom price alerts (PRO)')}</li>
                 <li>
                   {t('Multi-timeframe visualization and drawing tools (PRO)')}
                 </li>
@@ -86,10 +85,28 @@ export default async function TermsPage() {
                 4. {t('Subscription Fees & Billing Cycles')}
               </h2>
               <p>
-                {t(
-                  'PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely through accredited payment partners including dLocal and Stripe.'
-                )}
+                {isPricingV2Enabled()
+                  ? t(
+                      'PRO subscriptions are billed in advance on a recurring basis, every four months or every year depending on the plan you choose. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.'
+                    )
+                  : t(
+                      'PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.'
+                    )}
               </p>
+              {isThTransferEnabled() && (
+                <>
+                  <p>
+                    {t(
+                      'Customers in Thailand may instead pay by bank transfer or PromptPay. This is an exception to the paragraph above: it is a one-time prepayment for four months or one year, it does not renew automatically, and it is not processed by Stripe. PRO access is granted after we have checked your payment slip.'
+                    )}
+                  </p>
+                  <p>
+                    {t(
+                      'Eligible customers in Thailand may start a 7-day free PRO trial without a payment card after verifying a LINE account. If you do not pay before the trial ends, your account returns to the FREE plan and nothing is charged.'
+                    )}
+                  </p>
+                </>
+              )}
             </section>
 
             <section className="space-y-2">

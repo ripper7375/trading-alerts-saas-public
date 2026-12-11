@@ -61,7 +61,6 @@ jest.mock('@/components/calendar/economic-calendar-widget', () => ({
   },
 }));
 
-import BlogPage from '@/app/(marketing)/blog/page';
 import DocsPage from '@/app/(marketing)/docs/page';
 import PublicHelpPage from '@/app/(marketing)/help/page';
 import EconNewsPage from '@/app/(marketing)/econ-news/page';
@@ -98,59 +97,6 @@ function inApp(ui: React.ReactElement): React.ReactElement {
   );
 }
 
-describe('/blog', () => {
-  it('shows every post, then only the category picked, then every post again', async () => {
-    const user = userEvent.setup();
-    render(inApp(await BlogPage()));
-
-    const riskTitle = /Asymmetric Risk-to-Reward/;
-    const fractalTitle = /Decoding Gold Fractal Geometry/;
-    const aiTitle = /Conversational Quantitative Copilots/;
-    for (const title of [fractalTitle, aiTitle, riskTitle]) {
-      expect(screen.getByText(title)).toBeInTheDocument();
-    }
-
-    await user.click(screen.getByRole('button', { name: 'Risk Management' }));
-    expect(screen.getByText(riskTitle)).toBeInTheDocument();
-    expect(screen.queryByText(fractalTitle)).toBeNull();
-    expect(screen.queryByText(aiTitle)).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'All' }));
-    for (const title of [fractalTitle, aiTitle, riskTitle]) {
-      expect(screen.getByText(title)).toBeInTheDocument();
-    }
-  });
-
-  it('writes the dates in the visitor’s format, on the server', async () => {
-    render(inApp(await BlogPage()));
-    expect(screen.getByText('14/08/2026')).toBeInTheDocument();
-    expect(screen.getByText('04/08/2026')).toBeInTheDocument();
-  });
-
-  it('names the categories in the request language but filters on the same ones', async () => {
-    mockRequest = preferencesFor('de');
-    const user = userEvent.setup();
-    render(inApp(await BlogPage()));
-
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: german('Trading Intelligence Blog'),
-      })
-    ).toBeInTheDocument();
-    // The pill says "Risikomanagement"; the post is filed under "Risk Management".
-    await user.click(
-      screen.getByRole('button', { name: german('Risk Management') })
-    );
-    const titles = screen
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent);
-    // One post card (its title is an h3) and the newsletter's h3.
-    expect(titles).toHaveLength(2);
-    expect(titles.join(' ')).toMatch(/Asymmetrisch|Asymmetric/);
-  });
-});
-
 describe('/docs', () => {
   it('opens the first two sections and leaves the rest closed', async () => {
     render(inApp(await DocsPage()));
@@ -166,13 +112,13 @@ describe('/docs', () => {
 
     expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(2);
     await user.type(
-      screen.getByPlaceholderText('Search topics, signals, webhooks...'),
+      screen.getByPlaceholderText('Search topics, charts, alerts...'),
       'alert'
     );
     expect(screen.getByText('4. Real-Time Alert Engine')).toBeInTheDocument();
     expect(screen.queryByText('1. Getting Started & Setup')).toBeNull();
     expect(
-      screen.queryByText('5. Subscriptions, Invoicing & dLocal/Stripe Billing')
+      screen.queryByText('5. Subscriptions, Invoicing & Billing')
     ).toBeNull();
   });
 
@@ -197,7 +143,7 @@ describe('/docs', () => {
       screen.getByText(german('1. Getting Started & Setup'))
     ).toBeInTheDocument();
     expect(
-      screen.getByPlaceholderText(german('Search topics, signals, webhooks...'))
+      screen.getByPlaceholderText(german('Search topics, charts, alerts...'))
     ).toBeInTheDocument();
   });
 });

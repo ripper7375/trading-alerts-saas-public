@@ -116,4 +116,21 @@ describe('SettingsPage overview', () => {
       expect(screen.getByText('PRO feature')).toBeInTheDocument();
     });
   });
+
+  // No request is counted per hour, so neither plan may be told about a limit.
+  it.each([
+    ['FREE', 'PRO feature'],
+    ['PRO', '0 / 100'],
+  ])('states no API rate limit to a %s user', async (tier, loadedText) => {
+    mockUseSession.mockReturnValue({ data: { user: { tier } } });
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: async () => ({ alerts: [] }),
+    });
+
+    render(<SettingsPage />);
+    await screen.findByText(loadedText);
+
+    expect(document.body.textContent).not.toMatch(/rate limit|\/hour/i);
+  });
 });

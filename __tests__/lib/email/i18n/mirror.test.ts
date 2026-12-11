@@ -38,7 +38,7 @@ describe('operation-service e-mail i18n mirror', () => {
     expect(sourceFiles).toContain('catalog.ts');
     expect(sourceFiles).toContain('templates.ts');
     expect(sourceFiles.filter((f) => f.startsWith('messages/'))).toHaveLength(
-      19
+      20
     );
   });
 

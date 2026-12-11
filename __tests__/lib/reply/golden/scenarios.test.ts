@@ -52,7 +52,7 @@ describe('the shipped scenario set', () => {
     );
   });
 
-  it('holds the 16 stored golden cycles, each for BOTH trader types, FRESH, in all 19 locales', () => {
+  it('holds the 16 stored golden cycles, each for BOTH trader types, FRESH, in all 20 locales', () => {
     const cycles = SCENARIO_SET.scenarios.filter((s) => s.family === 'CYCLE');
     expect(cycles.map((s) => s.cycle)).toEqual(
       Array.from({ length: 16 }, (_, i) => String(i + 1).padStart(2, '0'))
@@ -80,7 +80,7 @@ describe('the shipped scenario set', () => {
     expect(SCENARIO_SET.scenarios.some((s) => s.overlay.retuning)).toBe(true);
   });
 
-  it('has the four planted failures, the listed phrase in all 19 locales', () => {
+  it('has the four planted failures, the listed phrase in all 20 locales', () => {
     const planted = SCENARIO_SET.scenarios.filter(
       (s) => s.family === 'PLANTED'
     );
@@ -95,7 +95,7 @@ describe('the shipped scenario set', () => {
     expect(planted.every((s) => s.source === 'FIXTURE')).toBe(true);
   });
 
-  it('has the Free tier demo scenario in all 19 locales, written by the model under test', () => {
+  it('has the Free tier demo scenario in all 20 locales, written by the model under test', () => {
     const demo = SCENARIO_SET.scenarios.filter((s) => s.family === 'DEMO');
     expect(demo.map((s) => s.id)).toEqual(['M01']);
     expect(demo[0]!.locales).toBe('ALL');
@@ -220,10 +220,10 @@ describe('cells', () => {
       new Set(one.map((c) => `${c.scenario}.${c.trader}.${c.locale}.${c.pass}`))
         .size
     ).toBe(one.length);
-    expect(one).toHaveLength(680);
+    expect(one).toHaveLength(715);
   });
 
-  it('count toward a language score only when a model writes a clean reply in all 19 locales', () => {
+  it('count toward a language score only when a model writes a clean reply in all 20 locales', () => {
     const scored = SCENARIO_SET.scenarios.filter(isScored).map((s) => s.id);
     expect(scored).toEqual([
       ...Array.from(

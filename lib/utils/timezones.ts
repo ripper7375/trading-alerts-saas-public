@@ -120,6 +120,7 @@ const CURATED_TIMEZONES: string[] = [
   'Asia/Bangkok',
   'Asia/Jakarta',
   'Asia/Ho_Chi_Minh',
+  'Asia/Kuala_Lumpur',
   'Asia/Singapore',
   'Asia/Hong_Kong',
   'Asia/Shanghai',

@@ -32,6 +32,7 @@ import {
   getThreeDayPriceUsd,
 } from '@/lib/affiliate/db';
 import { authOptions } from '@/lib/auth/auth-options';
+import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import {
   createPayment,
   acquireCreatePaymentLock,
@@ -82,6 +83,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // dLocal refused DavinTrade and is being retired: with PRICING_V2_ENABLED
+    // on, no plan and no renewal can be bought through it. Answered before
+    // anything is read or created; webhooks, history and receipts are untouched.
+    if (isPricingV2Enabled()) {
+      return NextResponse.json(
+        {
+          error: 'Plan not available',
+          message: 'This payment method is no longer available.',
+          code: 'PLAN_NOT_AVAILABLE',
+        },
+        { status: 410 }
+      );
     }
 
     // Session 4A-10a: money-service's DlocalPaymentController (Session 4A-9

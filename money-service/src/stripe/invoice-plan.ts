@@ -1,5 +1,5 @@
 /**
- * Billing interval and list price of a paid Stripe invoice, read from the
+ * Billing cadence and list price of a paid Stripe invoice, read from the
  * invoice's own subscription line instead of inferred from the amount paid.
  *
  * The PRO price is admin-editable (SystemConfig `affiliate_base_price`), so a
@@ -9,9 +9,17 @@
 
 import type Stripe from 'stripe';
 
+import { cadenceForRecurring, type CardPlanType } from './plan-cadence';
+
 export interface InvoicePlan {
-  /** The subscription line bills per year. */
-  yearly: boolean;
+  /**
+   * The PRO cadence the subscription line bills, null when the line is not one
+   * (no recurring line, or a cadence PRO does not sell). A caller that gets null
+   * keeps the plan type it already has instead of guessing one.
+   */
+  planType: CardPlanType | null;
+  /** Months of PRO the invoice covers (1 for monthly or unknown, 4, 12). */
+  months: number;
   /** List price per period in USD (before discounts and tax), when known. */
   listPriceUsd: number | null;
 }
@@ -42,10 +50,19 @@ export function planLineOf(
 export function invoicePlan(invoice: Stripe.Invoice): InvoicePlan {
   const line = planLineOf(invoice);
   const price = line?.price ?? null;
-  const yearly = price?.recurring?.interval === 'year';
+  const cadence = price?.recurring
+    ? cadenceForRecurring(
+        price.recurring.interval,
+        price.recurring.interval_count
+      )
+    : null;
   const listPriceUsd =
     price && price.currency === 'usd' && typeof price.unit_amount === 'number'
       ? price.unit_amount / 100
       : null;
-  return { yearly, listPriceUsd };
+  return {
+    planType: cadence?.planType ?? null,
+    months: cadence?.months ?? 1,
+    listPriceUsd,
+  };
 }

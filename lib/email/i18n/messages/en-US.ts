@@ -1,5 +1,5 @@
 /**
- * The English source of every e-mail text. All 19 locales are typed against
+ * The English source of every e-mail text. All 20 locales are typed against
  * this object (`EmailMessages`), so a key missing from any of them fails
  * `tsc`. Text only: no HTML. Markup is limited to `**bold**` and `{placeholder}`;
  * the renderer escapes both the placeholders and the text itself.
@@ -36,6 +36,7 @@ export const enUS = {
   'billing.perMonth': '{price}/month',
   'billing.perYear': '{price}/year',
   'billing.perThreeDays': '{price}/3 days',
+  'billing.perFourMonths': '{price}/4 months',
 
   'security.changePassword': 'Change your password immediately',
   'security.secureButton': 'Secure My Account',
@@ -187,12 +188,9 @@ export const enUS = {
     '**Multi-Timeframe Visualization** - Overlay M5 structure on M15 charts',
   'subscription.pro4':
     '**Exclusive XAUUSD Insights** - Full M5/M15 indicator data (all 79 columns)',
-  'subscription.pro5': '**300 API Requests/Hour**',
-  'subscription.pro6': '**Priority Support & Data Export**',
   'subscription.freeHeading': 'Your Free Plan Includes:',
   'subscription.free1': '**XAUUSD (Gold)** - M5 and M15 charts',
   'subscription.free2': '**Full Indicator Data** - Same market data as Pro',
-  'subscription.free3': '**60 API Requests/Hour**',
   'subscription.upgradeLead':
     '{link} for alerts, line alerts, and multi-timeframe view!',
   'subscription.upgradeLink': 'Upgrade to Pro',
@@ -291,6 +289,28 @@ export const enUS = {
   'commission.rate': '**Commission Rate:** {percent}% of subscription revenue',
   'commission.button': 'View Dashboard',
   'commission.subject': 'Commission Earned! {amount} - {app}',
+  // ── Payment reminders (WP-B4) ──
+
+  'trialEnding.subject': 'Your free trial ends on {date}',
+  'trialEnding.heading': 'Your free trial is ending',
+  'trialEnding.body': 'Your 7-day free PRO trial ends on {date}.',
+  'trialEnding.pay':
+    'To keep PRO, pay by bank transfer or PromptPay before then. The payment page shows the current amount.',
+  'trialEnding.bonus':
+    'If you transfer before your trial ends, you get one extra month free.',
+  'trialEnding.notice':
+    'Your free PRO trial ends on {date}. Pay by bank transfer or PromptPay before then to keep PRO.',
+  'renewal.subject': 'Your PRO access ends on {date}',
+  'renewal.heading': 'Time to renew your PRO access',
+  'renewal.body':
+    'Your prepaid PRO access ends on {date}. It does not renew automatically.',
+  'renewal.pay':
+    'To continue, pay by bank transfer or PromptPay. The new period starts when this one ends, so you lose no days by paying early.',
+  'renewal.notice':
+    'Your PRO access ends on {date}. Renew by bank transfer or PromptPay; you lose no days by paying early.',
+  'reminder.otherwise':
+    'If you do nothing, your account returns to the FREE plan. Nothing is charged.',
+  'reminder.payLink': 'Open the payment page',
 } as const;
 
 export type EmailMessageKey = keyof typeof enUS;

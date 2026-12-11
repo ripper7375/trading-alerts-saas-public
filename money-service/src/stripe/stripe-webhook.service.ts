@@ -24,6 +24,7 @@ import type { Prisma } from '@prisma/client';
 import type Stripe from 'stripe';
 
 import { AffiliateConfigService } from '../affiliate/affiliate-config.service';
+import type { CommissionBillingInterval } from '../affiliate/affiliate.constants';
 import { ConversionProcessorService } from '../affiliate/conversion-processor.service';
 import { logger } from '../common/logger.util';
 import { isUniqueConstraintError } from '../common/prisma-errors.util';
@@ -31,7 +32,14 @@ import { OutboxService } from '../outbox/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { invoicePlan } from './invoice-plan';
-import { StripeService } from './stripe.service';
+import {
+  addCalendarMonths,
+  cadenceForPeriod,
+  cadenceForPlanType,
+  type PlanCadence,
+} from './plan-cadence';
+import { clearedPrepaidFields } from './prepaid';
+import { StripeService, TRIAL_PERIOD_DAYS } from './stripe.service';
 import { scheduleIdOf } from './subscription-actions';
 import { tierForStripeStatus } from './tier-rule';
 
@@ -42,6 +50,33 @@ type SubscriptionStatusValue =
   | 'PAST_DUE'
   | 'UNPAID'
   | 'TRIALING';
+
+/**
+ * When the period just paid ends: a year out, four calendar months out, or 30
+ * days for monthly (and for anything unknown). The renewal webhooks that follow
+ * overwrite it with Stripe's own `current_period_end`. Mirrors
+ * lib/stripe/webhook-handlers.ts.
+ */
+function nextBillingDateFor(cadence: PlanCadence | null): Date {
+  const now = new Date();
+  if (cadence?.months === 12) {
+    now.setFullYear(now.getFullYear() + 1);
+    return now;
+  }
+  if (cadence && cadence.months > 1) {
+    return addCalendarMonths(now, cadence.months);
+  }
+  now.setDate(now.getDate() + 30);
+  return now;
+}
+
+/** The commission interval of an invoice that covers `months` months of PRO. */
+function commissionIntervalForMonths(
+  months: number
+): CommissionBillingInterval {
+  if (months >= 12) return 'year';
+  return months === 4 ? 'four_month' : 'month';
+}
 
 @Injectable()
 export class StripeWebhookService {
@@ -87,22 +122,23 @@ export class StripeWebhookService {
     }
 
     try {
-      const billingPeriod =
-        session.metadata?.['billingPeriod'] === 'yearly' ? 'yearly' : 'monthly';
+      const metadataPeriod = session.metadata?.['billingPeriod'];
+      const billingPeriod: 'monthly' | 'four_month' | 'yearly' =
+        metadataPeriod === 'yearly' || metadataPeriod === 'four_month'
+          ? metadataPeriod
+          : 'monthly';
       // The PRO price checkout charged: the admin's SystemConfig price.
       const amountUsd =
         billingPeriod === 'yearly'
           ? await this.affiliateConfig.getAnnualPriceUsd()
-          : await this.affiliateConfig.getBasePriceUsd();
+          : billingPeriod === 'four_month'
+            ? await this.affiliateConfig.getFourMonthPriceUsd()
+            : await this.affiliateConfig.getBasePriceUsd();
 
-      const nextBillingDate = new Date();
-      if (billingPeriod === 'yearly') {
-        nextBillingDate.setFullYear(nextBillingDate.getFullYear() + 1);
-      } else {
-        nextBillingDate.setDate(nextBillingDate.getDate() + 30);
-      }
+      const cadence = cadenceForPeriod(billingPeriod);
+      const nextBillingDate = nextBillingDateFor(cadence);
 
-      const planType = billingPeriod === 'yearly' ? 'YEARLY' : 'MONTHLY';
+      const planType = cadence?.planType ?? 'MONTHLY';
 
       // Reserve the affiliate code (if any) BEFORE writing the subscription
       // so its id can be stamped in the same write -- and so a stale id
@@ -177,6 +213,10 @@ export class StripeWebhookService {
             pendingPlanType: null,
             pendingPlanEffectiveAt: null,
             stripeScheduleId: null,
+            // ...and is no longer a prepaid plan (WP-P1): a bank-transfer or
+            // dLocal marker left on the row would have the daily prepaid cron
+            // downgrade a paying card subscriber.
+            ...clearedPrepaidFields(),
           },
           create: {
             userId,
@@ -190,6 +230,33 @@ export class StripeWebhookService {
             affiliateCodeId: reservedAffiliateCodeId,
           },
         });
+
+        // A card plan now exists, so an unpaid bank-transfer order must not be
+        // paid as well. One already in review stays for the admin, whose
+        // approval refuses a live card subscription.
+        await tx.transferOrder.updateMany({
+          where: { userId, status: 'AWAITING_SLIP' },
+          data: { status: 'EXPIRED' },
+        });
+
+        // WP-B1: a checkout that attached the 7-day trial records the grant.
+        // The upsert's empty `update` means a replayed webhook never moves the
+        // dates.
+        if (session.metadata?.['trial'] === '1') {
+          const startedAt = new Date();
+          await tx.trialGrant.upsert({
+            where: { userId },
+            create: {
+              userId,
+              path: 'card',
+              startedAt,
+              endsAt: new Date(
+                startedAt.getTime() + TRIAL_PERIOD_DAYS * 24 * 60 * 60 * 1000
+              ),
+            },
+            update: {},
+          });
+        }
 
         await this.outboxService.recordInTransaction(tx, {
           aggregateType: 'User',
@@ -249,8 +316,12 @@ export class StripeWebhookService {
       // in the same transaction; the schedule, which stays attached through
       // phase 2 and makes Stripe refuse `cancel_at_period_end`, is released
       // afterwards. Mirrors lib/stripe/webhook-handlers.ts.
+      // Monthly means one month: a four-month item also bills per 'month'
+      // (with an interval_count of 4) and must not end a pending switch.
+      const recurring = subscription.items?.data?.[0]?.price?.recurring;
       const billsMonthly =
-        subscription.items?.data?.[0]?.price?.recurring?.interval === 'month';
+        recurring?.interval === 'month' &&
+        (recurring.interval_count ?? 1) === 1;
       const switchTookEffect =
         dbSubscription.pendingPlanType === 'MONTHLY' && billsMonthly;
 
@@ -427,12 +498,18 @@ export class StripeWebhookService {
       // This subscriber's own price and period (existing subscribers keep
       // theirs), as lib/stripe/webhook-handlers.ts passes to the e-mail.
       const billingPeriod =
-        dbSubscription.planType === 'YEARLY' ? 'yearly' : 'monthly';
+        dbSubscription.planType === 'YEARLY'
+          ? 'yearly'
+          : dbSubscription.planType === 'FOUR_MONTH'
+            ? 'four_month'
+            : 'monthly';
       const priceUsd =
         Number(dbSubscription.amountUsd) ||
         (billingPeriod === 'yearly'
           ? await this.affiliateConfig.getAnnualPriceUsd()
-          : await this.affiliateConfig.getBasePriceUsd());
+          : billingPeriod === 'four_month'
+            ? await this.affiliateConfig.getFourMonthPriceUsd()
+            : await this.affiliateConfig.getBasePriceUsd());
 
       await this.prisma.$transaction(async (tx) => {
         await tx.subscription.update({
@@ -496,14 +573,16 @@ export class StripeWebhookService {
       // Billing period and list price from the invoice's own price line (not
       // from the amount paid: the PRO price is admin-editable)
       const amountPaid = invoice.amount_paid || 0;
-      const { yearly: isYearly, listPriceUsd } = invoicePlan(invoice);
+      const {
+        planType: invoicePlanType,
+        months,
+        listPriceUsd,
+      } = invoicePlan(invoice);
+      // An invoice line that is not a PRO cadence leaves the stored plan as it
+      // is (monthly for a row that never had one) instead of guessing.
+      const planType = invoicePlanType ?? dbSubscription.planType ?? 'MONTHLY';
 
-      const nextBillingDate = new Date();
-      if (isYearly) {
-        nextBillingDate.setFullYear(nextBillingDate.getFullYear() + 1);
-      } else {
-        nextBillingDate.setDate(nextBillingDate.getDate() + 30);
-      }
+      const nextBillingDate = nextBillingDateFor(cadenceForPlanType(planType));
 
       const taxRecord = this.extractInvoiceTaxRecord(invoice);
 
@@ -515,7 +594,7 @@ export class StripeWebhookService {
             stripeCurrentPeriodEnd: nextBillingDate,
             expiresAt: nextBillingDate,
             renewalReminderSent: false,
-            planType: isYearly ? 'YEARLY' : 'MONTHLY',
+            planType,
             ...(listPriceUsd !== null && { amountUsd: listPriceUsd }),
           },
         });
@@ -558,6 +637,10 @@ export class StripeWebhookService {
             provider: 'STRIPE',
             amountPaidUsd: amountPaid / 100,
             nextBillingDate: nextBillingDate.toISOString(),
+            // Additive (TA-T5): operation-service reports a consented first
+            // paid invoice. The receipt e-mail reads only the fields above.
+            invoiceId: invoice.id,
+            currency: taxRecord.currency,
           },
         });
       });
@@ -578,7 +661,7 @@ export class StripeWebhookService {
               subscriptionId: dbSubscription.stripeSubscriptionId,
               grossRevenueUsd: amountPaid / 100,
               stripeInvoiceId: invoice.id,
-              interval: isYearly ? 'year' : 'month',
+              interval: commissionIntervalForMonths(months),
               // E4: months of lifetime covered, not invoices. Stripe is asked
               // only when an earlier commission exists; an invoice it cannot
               // resolve counts as the plan the row had before this invoice
@@ -588,7 +671,7 @@ export class StripeWebhookService {
                   dbSubscription.stripeSubscriptionId as string
                 ),
               fallbackPriorMonths:
-                dbSubscription.planType === 'YEARLY' ? 12 : 1,
+                cadenceForPlanType(dbSubscription.planType)?.months ?? 1,
             });
 
           if (conversion.processed) {

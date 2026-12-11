@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-12-01
+updated_at: 2026-12-09
 tags: [history, index]
 ---
 
@@ -16,6 +16,7 @@ before commit of the OKF refactor).
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [project-position-archive-2026-10-11.md](./project-position-archive-2026-10-11.md)     | Verbatim `## Where the project stands` history moved out of `current-state.md` (2026-09-26..2026-11-25)                                             |
 | [waiting-on-details-archive-2026-11-25.md](./waiting-on-details-archive-2026-11-25.md) | Verbatim long-form blocker entries moved out of `waiting-on.md` on 2026-11-25                                                                       |
+| [2026-12-sessions.md](./2026-12-sessions.md)                                           | Ad-hoc sessions from 2026-12-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-11-sessions.md](./2026-11-sessions.md)                                           | Ad-hoc sessions from 2026-11-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-10-sessions.md](./2026-10-sessions.md)                                           | Ad-hoc sessions from 2026-10-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-09-sessions.md](./2026-09-sessions.md)                                           | Ad-hoc sessions 2026-09-01 → 2026-09-30 (minus the 2 in current-state), plus the two standing notices (webhook-cutover instruction, Vultr VPS fact) |
@@ -23,6 +24,25 @@ before commit of the OKF refactor).
 | [resolved-waiting-on.md](./resolved-waiting-on.md)                                     | Waiting-on items marked RESOLVED                                                                                                                    |
 | `docs/migration-orders/history/sessions-archive.md`                                    | Older numbered sessions (up to 14-1), archived by the pre-OKF protocol                                                                              |
 | `docs/migration-orders/*.migration-order.md`                                           | Canonical record of each numbered session                                                                                                           |
+
+## December 2026 — [2026-12-sessions.md](./2026-12-sessions.md)
+
+| Orig. lines | Entry                                                                                                                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-08 ta-p9-p10-p11-reviewed: product-truth cleanup and price-alert notification fix, reviewed, uncommitted                                                                                         |
+| ad-hoc      | 2026-12-08 ta-p8-free-comparison-modal: once-per-browser Free-vs-PRO comparison on `/free`, built locally, uncommitted                                                                                   |
+| —           | Ad-hoc order TA-P7 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): `/terminal-ads` preview polish (7-day PRO trial fallback, streamed answers, periodic `WARNING:` balloon... |
+| —           | Ad-hoc order TA-T5 (2026-12-08), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): server-side `Subscribe` CAPI, the account-deletion cascade and `StartTrial` without a value are BUILT l... |
+| ad-hoc      | 2026-12-08 ta-t4-preview-events: preview events and server-verified `StartTrial`, built locally, uncommitted                                                                                             |
+| ad-hoc      | 2026-12-07 ta-t3-tracking: consented Meta Pixel, tracking routes, server CAPI and retry cron, built locally, uncommitted                                                                                 |
+| —           | Ad-hoc Q3 cleanup (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the unbuilt "Priority Support & Data Export" PRO line (`subscription.pro6`) is removed from the subscrip... |
+| ad-hoc      | 2026-12-07 ta-t1-marketing-ingest: marketing schema, 4 ingestion functions and `app_ingest`, Neon `dev` only                                                                                             |
+| ad-hoc      | 2026-12-07 ta-p5-explore-sheets: `/terminal-ads` sidebar preview sheets, built locally, uncommitted                                                                                                      |
+| —           | Ad-hoc order TA-P4 (2026-12-07), branch `docs/waiting-on-node-dec-2026-release` (`ef8ada86`): the guided chat on `/terminal-ads` is BUILT locally and uncommitted (800 ms typing indicator, auto-type... |
+| ad-hoc      | 2026-12-07 ta-p3-preview-lifecycle: the 5-minute `/terminal-ads` preview (modals, countdown, quota page, cookie), built locally, uncommitted                                                             |
+| ad-hoc      | 2026-12-07 ta-x1-trial-eligibility: 7-day trial single-use on both checkout paths, built locally, uncommitted                                                                                            |
+| ad-hoc      | 2026-12-01 zoom-h1h4-gate-g-c: Gate G-C PASSED, Phase B and C records go to `main` by a documentation-only PR; Phase D BLOCKED by `D7`                                                                   |
+| ad-hoc      | 2026-12-01 zoom-h1h4-phase-c: PR #557 merged to `main`, Production verified signed out, Gate G-C waits for Davin                                                                                         |
 
 ## November 2026 — [2026-11-sessions.md](./2026-11-sessions.md)
 

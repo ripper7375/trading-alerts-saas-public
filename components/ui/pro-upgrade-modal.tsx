@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Check, Zap, Sparkles } from 'lucide-react';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 interface ProUpgradeModalProps {
   isOpen: boolean;
@@ -39,11 +40,15 @@ export function ProUpgradeModal({
 }: ProUpgradeModalProps): React.JSX.Element {
   const { t, formatCurrency } = useLocale();
   // The admin's SystemConfig PRO price, as charged at checkout.
-  const { regularPrice } = useAffiliateConfig();
+  const {
+    regularPrice,
+    fourMonthPrice = 0,
+    pricingV2 = false,
+  } = useAffiliateConfig();
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-card/95 border-amber-500/30 backdrop-blur-xl sm:max-w-[480px]">
+      <DialogContent className="border-amber-500/30 bg-card/95 backdrop-blur-xl sm:max-w-[480px]">
         <DialogHeader className="space-y-3">
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500 ring-1 ring-amber-500/20">
@@ -63,12 +68,12 @@ export function ProUpgradeModal({
           </div>
           <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
             {t(
-              'Upgrade your account to unlock multi-timeframe channel overlays, 100 active price alerts, and priority updates for XAUUSD.'
+              'Upgrade your account to unlock the multi-timeframe channel overlay and up to 100 active price alerts for XAUUSD.'
             )}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="border-border/50 bg-muted/30 my-2 space-y-2.5 rounded-xl border p-3.5 text-xs">
+        <div className="my-2 space-y-2.5 rounded-xl border border-border/50 bg-muted/30 p-3.5 text-xs">
           <div className="flex items-center gap-2 font-medium text-foreground">
             <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>
@@ -84,7 +89,12 @@ export function ProUpgradeModal({
           </div>
           <div className="flex items-center gap-2 font-medium text-foreground">
             <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>{t('Priority real-time market data updates.')}</span>
+            <span>
+              {t(
+                'terminalAds.freeModal.pro_watermark',
+                'Everything in Free — without any chart watermark'
+              )}
+            </span>
           </div>
         </div>
 
@@ -94,11 +104,14 @@ export function ProUpgradeModal({
               {t('7-Day Free Trial')}
             </span>
             <span className="text-lg font-extrabold text-amber-700 dark:text-amber-400">
-              {formatCurrency(regularPrice)}{' '}
+              {formatCurrency(pricingV2 ? fourMonthPrice : regularPrice)}{' '}
               <span className="text-xs font-normal text-muted-foreground">
-                / {t('month')}
+                {pricingV2
+                  ? t('pricing.per_four_months', '/ 4 months')
+                  : `/ ${t('month')}`}
               </span>
             </span>
+            <TaxExcludedNote className="max-w-[16rem]" />
           </div>
           <div className="flex items-center gap-2">
             <Button

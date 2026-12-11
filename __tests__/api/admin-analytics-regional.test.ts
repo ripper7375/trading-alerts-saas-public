@@ -47,6 +47,12 @@ jest.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,
 }));
 
+jest.mock('@/lib/fx/usd-rates', () => ({
+  __esModule: true,
+  // No live rate: the gauges use each country's fixed one.
+  getUsdRateTable: () => Promise.resolve(null),
+}));
+
 const mockQueryRawUnsafe = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
@@ -108,16 +114,22 @@ describe('GET /api/admin/analytics/regional', () => {
           pro_users: 0,
         },
       ])
+      // One sales figure per country, from every payment channel, for both
+      // the ranking (#16) and the threshold gauge (#17). GB's is chosen to
+      // land inside the LEVEL_1_WARN band at its FX rate (jurisdictions.ts).
       .mockResolvedValueOnce([
-        { jurisdiction_iso: 'GB', trailing_12m_sales: 142500 },
-        { jurisdiction_iso: 'TH', trailing_12m_sales: 68400 },
-      ])
-      // Deliberately smaller than the #16 merged figure above -- #17 is
-      // Invoice-only (Stripe Tax/OSS scope), so it's a subset of #16's
-      // Stripe+dLocal total, not the same number. Chosen to land inside
-      // the LEVEL_1_WARN band at the live GB FX rate (jurisdictions.ts).
-      .mockResolvedValueOnce([
-        { jurisdiction_iso: 'GB', trailing_12m_sales: 75000 },
+        {
+          country: 'GB',
+          currency: 'USD',
+          amount_usd: 75000,
+          amount_local: null,
+        },
+        {
+          country: 'TH',
+          currency: 'USD',
+          amount_usd: 68400,
+          amount_local: null,
+        },
       ]);
 
     const { GET } = await import('@/app/api/admin/analytics/regional/route');
@@ -125,8 +137,8 @@ describe('GET /api/admin/analytics/regional', () => {
     const data = await response.json();
 
     expect(response.status).toBe(200);
-    // 17 jurisdictions + OTHERS, every one present even with zero data.
-    expect(data.countryRankings).toHaveLength(18);
+    // 18 jurisdictions + OTHERS, every one present even with zero data.
+    expect(data.countryRankings).toHaveLength(19);
 
     const othersRow = data.countryRankings.find(
       (r: { isoCode: string }) => r.isoCode === 'OTHERS'
@@ -150,30 +162,30 @@ describe('GET /api/admin/analytics/regional', () => {
     );
     const gbFxRate = getJurisdiction('GB')!.approxUsdFxRate;
     expect(gbTax.utilizationPct).toBeCloseTo(
-      ((75000 * gbFxRate) / 90000) * 100,
+      ((75000 * gbFxRate * 1.05) / 90000) * 100,
       1
     );
     expect(gbTax.alertLevel).toBe('LEVEL_1_WARN');
+    expect(gbTax.trailing12mSalesUsd).toBe(
+      data.countryRankings[gbIndex].trailing12mSalesUsd
+    );
   });
 
   it('should return an all-zero, non-crashing response on an empty database', async () => {
     mockRequireAdmin.mockResolvedValue(undefined);
-    mockQueryRawUnsafe
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
+    mockQueryRawUnsafe.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
     const { GET } = await import('@/app/api/admin/analytics/regional/route');
     const response = await GET();
     const data = await response.json();
 
     expect(response.status).toBe(200);
-    expect(data.countryRankings).toHaveLength(18);
+    expect(data.countryRankings).toHaveLength(19);
     expect(
       data.countryRankings.every(
         (r: { totalUsers: number }) => r.totalUsers === 0
       )
     ).toBe(true);
-    expect(data.donutMarketShare.allUsers).toHaveLength(18);
+    expect(data.donutMarketShare.allUsers).toHaveLength(19);
   });
 });

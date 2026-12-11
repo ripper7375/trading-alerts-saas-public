@@ -10,6 +10,7 @@ import { useLocale } from '@/lib/context/locale-context';
 import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { FREE_TIER_CONFIG, PRO_TIER_CONFIG } from '@/lib/tier-config';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 /**
  * Ported from seed-code's tier-comparison.tsx, which hardcoded the PRO price
@@ -23,11 +24,12 @@ import { FREE_TIER_CONFIG, PRO_TIER_CONFIG } from '@/lib/tier-config';
  * This version keeps seed-code's visual design but binds price to the
  * admin's SystemConfig price (useAffiliateConfig().regularPrice, the amount
  * checkout charges) via useLocale().formatCurrency, and lists what the tiers
- * have today (alerts, rate limit, drawing-engine line alerts, multi-timeframe
+ * have today (alerts, drawing-engine line alerts, multi-timeframe
  * visualization, in-app notifications). Data export, priority support, the
- * Market Comments feed and e-mail/push alerts are not built, so they are not
- * listed (M1.0, decision Q3). The AI Analyst lines appear only when the server
- * says the analyst is on for everybody (`aiAnalystEnabled`).
+ * Market Comments feed and e-mail/push alerts are not built, and no hourly API
+ * limit is enforced, so they are not listed (M1.0, decision Q3). The AI Analyst
+ * lines appear only when the server says the analyst is on for everybody
+ * (`aiAnalystEnabled`).
  *
  * Monthly / Annual toggle: both are real plans (annual added 2026-09-26),
  * priced from SystemConfig (`affiliate_base_price`, `affiliate_annual_price`)
@@ -44,8 +46,17 @@ export function TierComparison({
     regularPrice: monthlyPrice,
     annualPrice,
     annualSavingsPercent,
+    fourMonthPrice = 0,
+    pricingV2 = false,
   } = useAffiliateConfig();
   const [isAnnual, setIsAnnual] = useState(false);
+  // While the server flag is on the plans are 4-month and annual; the price
+  // shown is the one actually charged for the period (WP-A3).
+  const periodPrice = isAnnual
+    ? annualPrice
+    : pricingV2
+      ? fourMonthPrice
+      : monthlyPrice;
 
   const features = [
     {
@@ -87,11 +98,6 @@ export function TierComparison({
       free: false,
       pro: true,
     },
-    {
-      name: t('API Rate Limit'),
-      free: `${FREE_TIER_CONFIG.rateLimit}/${t('hour')}`,
-      pro: `${PRO_TIER_CONFIG.rateLimit}/${t('hour')}`,
-    },
   ];
 
   return (
@@ -120,7 +126,9 @@ export function TierComparison({
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
-            {t('Monthly Billing')}
+            {pricingV2
+              ? t('pricing.four_month_billing', '4-Month Billing')
+              : t('Monthly Billing')}
           </button>
           <button
             type="button"
@@ -157,7 +165,7 @@ export function TierComparison({
                   {t('FREE Tier')}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  {t('Full XAUUSD data access, read-only alerts')}
+                  {t('Full XAUUSD M5 and M15 data access')}
                 </p>
               </div>
               <Badge
@@ -194,10 +202,6 @@ export function TierComparison({
               <li className="flex items-center gap-2">
                 <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />{' '}
                 {t('Full XAUUSD M5/M15 Data & Indicator Access')}
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />{' '}
-                {`${FREE_TIER_CONFIG.rateLimit} ${t('Requests/Hour')}`}
               </li>
               {aiAnalystEnabled && (
                 <li className="flex items-center gap-2 text-slate-400 dark:text-slate-500">
@@ -244,13 +248,23 @@ export function TierComparison({
 
             <div className="flex items-baseline gap-1">
               <span className="font-mono text-3xl font-extrabold text-amber-700 dark:text-amber-300">
-                {formatCurrency(isAnnual ? annualPrice / 12 : monthlyPrice)}
+                {formatCurrency(
+                  pricingV2
+                    ? periodPrice
+                    : isAnnual
+                      ? annualPrice / 12
+                      : monthlyPrice
+                )}
               </span>
               <span className="text-xs text-slate-600 dark:text-slate-400">
-                / {t('month')}
+                {pricingV2
+                  ? isAnnual
+                    ? `/ ${t('checkout.year', 'year')}`
+                    : t('pricing.per_four_months', '/ 4 months')
+                  : `/ ${t('month')}`}
               </span>
             </div>
-            {isAnnual && (
+            {isAnnual && !pricingV2 && (
               <p className="-mt-2 text-xs text-slate-600 dark:text-slate-400">
                 {t(
                   'pricing.billed_yearly',
@@ -258,12 +272,21 @@ export function TierComparison({
                 ).replace('{price}', formatCurrency(annualPrice))}
               </p>
             )}
+            <TaxExcludedNote className="text-slate-600 dark:text-slate-400" />
 
             <Button
               asChild
               className="h-10 w-full bg-gradient-to-r from-amber-500 to-amber-600 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/25 hover:from-amber-400 hover:to-amber-500"
             >
-              <Link href={isAnnual ? '/checkout?billing=yearly' : '/checkout'}>
+              <Link
+                href={
+                  isAnnual
+                    ? '/checkout?billing=yearly'
+                    : pricingV2
+                      ? '/checkout?billing=four_month'
+                      : '/checkout'
+                }
+              >
                 {t('Upgrade to PRO Now')}{' '}
                 <ArrowRight className="ml-1.5 h-4 w-4" />
               </Link>
@@ -297,10 +320,6 @@ export function TierComparison({
                 <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />{' '}
                 {t('alerts.in_app_notifications', 'In-App Alert Notifications')}
               </li>
-              <li className="flex items-center gap-2">
-                <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />{' '}
-                {`${PRO_TIER_CONFIG.rateLimit} ${t('Requests/Hour')}`}
-              </li>
             </ul>
           </div>
         </div>
@@ -311,15 +330,17 @@ export function TierComparison({
         <p className="mx-auto max-w-3xl text-center text-xs text-slate-600 dark:text-slate-400">
           {t(
             'pricing.approx_note',
-            'Prices in {currency} are approximate: converted from USD at a recent market rate. Card payments are charged in USD ({usdPrice}), and your bank converts them at its own rate. Local payment methods show the exact amount in your currency at checkout.'
+            'Prices in {currency} are approximate: converted from USD at a recent market rate. Card payments are charged in USD ({usdPrice}), and your bank converts them at its own rate.'
           )
             .replace('{currency}', currency)
             .replace(
               '{usdPrice}',
-              `${formatChargedAmount(isAnnual ? annualPrice : monthlyPrice, 'USD', language)} / ${
+              `${formatChargedAmount(periodPrice, 'USD', language)} / ${
                 isAnnual
                   ? t('checkout.year', 'year')
-                  : t('checkout.month', 'month')
+                  : pricingV2
+                    ? t('checkout.four_months', '4 months')
+                    : t('checkout.month', 'month')
               }`
             )}
         </p>

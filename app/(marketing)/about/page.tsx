@@ -1,12 +1,5 @@
 import Link from 'next/link';
-import {
-  Target,
-  Zap,
-  ShieldCheck,
-  LineChart,
-  Brain,
-  Sparkles,
-} from 'lucide-react';
+import { Target, Zap, ShieldCheck, LineChart, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -21,28 +14,21 @@ export default async function AboutPage() {
       icon: Target,
       title: t('Focus Over Feature-Bloat'),
       description: t(
-        'One primary asset, engineered with absolute mathematical depth. XAUUSD across M5 and M15 with full fractal analysis and quantitative harmonic models, instead of shallow alerts across hundreds of noisy symbols.'
+        'One primary asset: XAUUSD on M5 and M15, with fractal markers and channel models.'
       ),
     },
     {
       icon: Zap,
-      title: t('Signal, Not Noise'),
+      title: t('Alerts You Define'),
       description: t(
-        'Real-time automated validation filters every tick. Alerts trigger only when multi-timeframe fractal alignment, momentum exhaustion, and institutional volume thresholds are strictly satisfied.'
-      ),
-    },
-    {
-      icon: Brain,
-      title: t('Conversational Quantitative AI'),
-      description: t(
-        'Ask Davin AI anything about current market structure, support/resistance clustering, macroeconomic calendar risks, or strategy setups in natural language 24/7.'
+        'A price alert triggers when XAUUSD reaches the level you set.'
       ),
     },
     {
       icon: ShieldCheck,
-      title: t('Total Transparency & Speed'),
+      title: t('Clear Limits'),
       description: t(
-        'Sub-millisecond MT5 execution pipes, zero black-box promises, clear risk-to-reward metrics, and verified public performance telemetry.'
+        'DavinTrade is an analysis tool. It places no orders, gives no financial advice and promises no result.'
       ),
     },
   ];
@@ -58,15 +44,15 @@ export default async function AboutPage() {
           </Badge>
 
           <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-5xl md:text-6xl">
-            {t('Precision Gold Analytics Powered by')}{' '}
+            {t('Precision Gold Analytics for')}{' '}
             <span className="bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 bg-clip-text text-transparent dark:from-amber-400 dark:via-amber-200 dark:to-yellow-500">
-              {t('Conversational AI')}
+              XAUUSD
             </span>
           </h1>
 
           <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400 md:text-lg">
             {t(
-              'We built DavinTrade because retail traders deserve the same quantitative rigor, real-time fractal signal precision, and sub-second execution telemetry that institutional desks use every day.'
+              'We built DavinTrade so retail traders can study gold with mathematical models, charts and price alerts in one place.'
             )}
           </p>
 
@@ -103,7 +89,7 @@ export default async function AboutPage() {
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-3">
           {values.map((v, idx) => {
             const Icon = v.icon;
             return (
@@ -158,46 +144,6 @@ export default async function AboutPage() {
             </a>
           </div>
           <FxRateAttribution />
-        </div>
-      </section>
-
-      {/* Global Infrastructure Stats */}
-      <section className="border-t border-slate-200 bg-slate-100/70 px-4 py-16 dark:border-slate-800/80 dark:bg-[#070910] md:px-6">
-        <div className="container mx-auto max-w-5xl">
-          <div className="grid grid-cols-2 gap-6 text-center md:grid-cols-4">
-            <div className="space-y-1">
-              <div className="font-mono text-3xl font-extrabold text-amber-600 dark:text-amber-400 md:text-4xl">
-                &lt; 50ms
-              </div>
-              <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                {t('Tick Processing Latency')}
-              </div>
-            </div>
-            <div className="space-y-1">
-              <div className="font-mono text-3xl font-extrabold text-amber-600 dark:text-amber-400 md:text-4xl">
-                99.98%
-              </div>
-              <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                {t('Platform Uptime')}
-              </div>
-            </div>
-            <div className="space-y-1">
-              <div className="font-mono text-3xl font-extrabold text-amber-600 dark:text-amber-400 md:text-4xl">
-                24/7
-              </div>
-              <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                {t('AI Copilot Availability')}
-              </div>
-            </div>
-            <div className="space-y-1">
-              <div className="font-mono text-3xl font-extrabold text-amber-600 dark:text-amber-400 md:text-4xl">
-                100%
-              </div>
-              <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                {t('Rule-Based Logic')}
-              </div>
-            </div>
-          </div>
         </div>
       </section>
     </div>

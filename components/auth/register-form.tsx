@@ -14,6 +14,7 @@ import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
 import SocialAuthButtons from './social-auth-buttons';
 import { TURNSTILE_FAILED_CODE, useTurnstile } from './turnstile-widget';
+import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
 // Enhanced validation schema with password confirmation
 const registrationSchema = z
@@ -50,8 +51,12 @@ export default function RegisterForm(): React.JSX.Element {
   const turnstile = useTurnstile();
 
   // Get dynamic affiliate config from SystemConfig
-  const { discountPercent, regularPrice, calculateDiscountedPrice } =
-    useAffiliateConfig();
+  const {
+    discountPercent,
+    regularPrice,
+    calculateDiscountedPrice,
+    programVisible,
+  } = useAffiliateConfig();
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -102,13 +107,14 @@ export default function RegisterForm(): React.JSX.Element {
   // Pre-fill referral code from URL
   useEffect(() => {
     const refCode = searchParams.get('ref');
-    if (refCode) {
+    // a code is read from the link only while the program is advertised
+    if (refCode && programVisible) {
       const upperCode = refCode.toUpperCase();
       setReferralCode(upperCode);
       setValue('referralCode', upperCode, { shouldValidate: true });
       verifyCode(upperCode);
     }
-  }, [searchParams, setValue]);
+  }, [searchParams, setValue, programVisible]);
 
   // Verify referral code
   const verifyCode = async (code: string): Promise<void> => {
@@ -410,86 +416,89 @@ export default function RegisterForm(): React.JSX.Element {
           )}
         </div>
 
-        {/* Referral Code */}
-        <div className="space-y-1.5">
-          <label
-            htmlFor="referralCode"
-            className="text-xs font-semibold text-slate-700 dark:text-slate-300"
-          >
-            {t('Referral Code (Optional)')}
-          </label>
-          <p className="text-[11px] text-amber-600 dark:text-amber-400">
-            {t('Have an affiliate code? Get')} {discountPercent}%{' '}
-            {t('off this month!')}
-          </p>
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <input
-                id="referralCode"
-                type="text"
-                placeholder="REF-ABC123XYZ"
-                value={referralCode}
-                onChange={(e) => {
-                  const upper = e.target.value.toUpperCase();
-                  setReferralCode(upper);
-                  setValue('referralCode', upper, { shouldValidate: true });
-                  if (isCodeValid || codeError) {
-                    setIsCodeValid(false);
-                    setCodeError('');
-                    setVerifiedCode(null);
-                  }
-                }}
-                className={`dark:border-slate-750 h-10 w-full rounded-xl border bg-white px-3 pr-9 text-xs text-slate-900 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-amber-500 dark:bg-[#06080e] dark:text-slate-100 ${
-                  isCodeValid
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
-                    : codeError
-                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/20'
-                      : 'border-slate-200'
-                }`}
-                maxLength={20}
-              />
-              {isCodeValid && (
-                <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600" />
-              )}
-              {codeError && (
-                <X className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-rose-600" />
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => verifyCode(referralCode)}
-              disabled={referralCode.length < 6 || isVerifying}
-              className="dark:border-slate-750 h-10 rounded-xl border border-slate-200 bg-slate-100 px-4 text-xs font-semibold text-slate-800 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        {/* Referral Code (only while the program is advertised) */}
+        {programVisible && (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="referralCode"
+              className="text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
-              {isVerifying ? (
-                <Loader2 className="inline h-3.5 w-3.5 animate-spin" />
-              ) : (
-                t('Verify')
-              )}
-            </button>
-          </div>
-          {isCodeValid && (
-            <>
-              <p className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
-                <Check className="h-3.5 w-3.5 flex-shrink-0" />
-                {t('Valid code! You’ll get')} {discountPercent}%{' '}
-                {t('auth.register.off_pro', 'off PRO')} (
-                {formatCurrency(calculateDiscountedPrice(regularPrice))}
-                {t('auth.register.instead_of', '/month instead of')}{' '}
-                {formatCurrency(regularPrice)})
-              </p>
-              <span className="mt-1 inline-block rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">
-                🎉 {discountPercent}% {t('DISCOUNT APPLIED')}
-              </span>
-            </>
-          )}
-          {codeError && (
-            <p className="flex items-center gap-1 text-xs text-rose-600">
-              <X className="h-3.5 w-3.5" />
-              {codeError}
+              {t('Referral Code (Optional)')}
+            </label>
+            <p className="text-[11px] text-amber-600 dark:text-amber-400">
+              {t('Have an affiliate code? Get')} {discountPercent}%{' '}
+              {t('off this month!')}
             </p>
-          )}
-        </div>
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <input
+                  id="referralCode"
+                  type="text"
+                  placeholder="REF-ABC123XYZ"
+                  value={referralCode}
+                  onChange={(e) => {
+                    const upper = e.target.value.toUpperCase();
+                    setReferralCode(upper);
+                    setValue('referralCode', upper, { shouldValidate: true });
+                    if (isCodeValid || codeError) {
+                      setIsCodeValid(false);
+                      setCodeError('');
+                      setVerifiedCode(null);
+                    }
+                  }}
+                  className={`dark:border-slate-750 h-10 w-full rounded-xl border bg-white px-3 pr-9 text-xs text-slate-900 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-amber-500 dark:bg-[#06080e] dark:text-slate-100 ${
+                    isCodeValid
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20'
+                      : codeError
+                        ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/20'
+                        : 'border-slate-200'
+                  }`}
+                  maxLength={20}
+                />
+                {isCodeValid && (
+                  <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600" />
+                )}
+                {codeError && (
+                  <X className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-rose-600" />
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => verifyCode(referralCode)}
+                disabled={referralCode.length < 6 || isVerifying}
+                className="dark:border-slate-750 h-10 rounded-xl border border-slate-200 bg-slate-100 px-4 text-xs font-semibold text-slate-800 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                {isVerifying ? (
+                  <Loader2 className="inline h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  t('Verify')
+                )}
+              </button>
+            </div>
+            {isCodeValid && (
+              <>
+                <p className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+                  <Check className="h-3.5 w-3.5 flex-shrink-0" />
+                  {t('Valid code! You’ll get')} {discountPercent}%{' '}
+                  {t('auth.register.off_pro', 'off PRO')} (
+                  {formatCurrency(calculateDiscountedPrice(regularPrice))}
+                  {t('auth.register.instead_of', '/month instead of')}{' '}
+                  {formatCurrency(regularPrice)})
+                </p>
+                <TaxExcludedNote />
+                <span className="mt-1 inline-block rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">
+                  🎉 {discountPercent}% {t('DISCOUNT APPLIED')}
+                </span>
+              </>
+            )}
+            {codeError && (
+              <p className="flex items-center gap-1 text-xs text-rose-600">
+                <X className="h-3.5 w-3.5" />
+                {codeError}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Terms Checkbox */}
         <div className="flex items-start gap-2.5">
@@ -588,13 +597,17 @@ export default function RegisterForm(): React.JSX.Element {
           >
             {t('Forgot password?')}
           </Link>
-          <span className="text-slate-400 dark:text-slate-600">—</span>
-          <Link
-            href="/affiliate/register"
-            className="text-[11px] text-amber-600 hover:underline dark:text-amber-400"
-          >
-            {t("Don't have a referral code? Join our Affiliate Program")}
-          </Link>
+          {programVisible && (
+            <>
+              <span className="text-slate-400 dark:text-slate-600">—</span>
+              <Link
+                href="/affiliate/register"
+                className="text-[11px] text-amber-600 hover:underline dark:text-amber-400"
+              >
+                {t("Don't have a referral code? Join our Affiliate Program")}
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -24,16 +24,19 @@ import {
 import { ConfigService } from '@nestjs/config';
 
 import { AffiliateConfigService } from '../affiliate/affiliate-config.service';
+import { effectiveRate } from '../affiliate/effective-rate';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 import { PrismaService } from '../prisma/prisma.service';
 
+import { resolveCheckoutPeriod } from './plan-cadence';
+import { isPricingV2Enabled } from './pricing-flag';
 import { type BillingPeriod, StripeService } from './stripe.service';
 
 interface CheckoutRequestBody {
   affiliateCode?: string;
-  /** 'yearly' for the annual plan; anything else is monthly */
+  /** 'yearly', 'four_month' (flag on) or monthly; see resolveCheckoutPeriod */
   billingPeriod?: string;
 }
 
@@ -65,8 +68,23 @@ export class StripeCheckoutController {
       }
 
       const affiliateCode = body?.affiliateCode;
-      const billingPeriod: BillingPeriod =
-        body?.billingPeriod === 'yearly' ? 'yearly' : 'monthly';
+      // PRICING_V2_ENABLED off: today's rule (yearly, else monthly). On: the
+      // public plans are four-month and yearly only -- mirrors
+      // app/api/checkout/route.ts.
+      const billingPeriod: BillingPeriod | null = resolveCheckoutPeriod(
+        body?.billingPeriod,
+        isPricingV2Enabled({
+          PRICING_V2_ENABLED:
+            this.configService.get<string>('PRICING_V2_ENABLED'),
+        })
+      );
+      if (billingPeriod === null) {
+        throw new BadRequestException({
+          error: 'Plan not available',
+          message: 'This plan is not available. Please choose another plan.',
+          code: 'PLAN_NOT_AVAILABLE',
+        });
+      }
 
       // Reuse an existing Stripe customer (e.g. re-subscribing after a
       // prior cancellation) so checkout can attach `customer_update` --
@@ -77,6 +95,21 @@ export class StripeCheckoutController {
         where: { userId },
         select: { stripeCustomerId: true },
       });
+
+      // TA-X1 / D12: the 7-day free trial is single-use -- mirrors
+      // app/api/checkout/route.ts. Eligible only when the account has never
+      // used a trial (`hasUsedFreeTrial`) and has no Subscription row.
+      // Fail-closed: a missing user row means no trial. (money-service's
+      // User model has no `hasUsedStripeTrial` column; nothing ever sets it
+      // to true in the monolith either, so it adds no signal.)
+      const trialHistory = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { hasUsedFreeTrial: true },
+      });
+      const eligibleForTrial =
+        !!trialHistory &&
+        !trialHistory.hasUsedFreeTrial &&
+        !existingSubscription;
 
       // Recurring-commission follow-up: the one-time welcome discount (and
       // the commission it unlocks for the referring affiliate) is a
@@ -115,7 +148,13 @@ export class StripeCheckoutController {
           });
         }
 
-        discountPercent = codeRecord.discountPercent;
+        // The code keeps the discount it was issued with, up to the current
+        // SystemConfig discount: at 0 the code is still accepted and
+        // attributed, and the price does not change.
+        discountPercent = effectiveRate(
+          codeRecord.discountPercent,
+          await this.affiliateConfig.getDiscountPercent()
+        );
       }
 
       // Remediation Tier 2 §6.5: no localhost fallback. These URLs are where
@@ -155,8 +194,11 @@ export class StripeCheckoutController {
         // The admin's PRO price (SystemConfig), not a fixed Stripe amount.
         billingPeriod === 'yearly'
           ? await this.affiliateConfig.getAnnualPriceUsd()
-          : await this.affiliateConfig.getBasePriceUsd(),
-        billingPeriod
+          : billingPeriod === 'four_month'
+            ? await this.affiliateConfig.getFourMonthPriceUsd()
+            : await this.affiliateConfig.getBasePriceUsd(),
+        billingPeriod,
+        eligibleForTrial
       );
 
       return {

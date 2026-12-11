@@ -24,6 +24,11 @@ import { logger } from '../common/logger.util';
 
 import { atPinnedVersion, STRIPE_API_VERSION } from './pinned-event';
 import { invoicePlan, planLineOf } from './invoice-plan';
+import {
+  cadenceForPeriod,
+  PLAN_CADENCES,
+  type PlanPeriod,
+} from './plan-cadence';
 
 /** What identifies the new price on a subscription item or a schedule phase. */
 export type ProPriceFields =
@@ -77,11 +82,15 @@ export function isStripeCardError(error: unknown): boolean {
  */
 export function proItemOf(
   subscription: Stripe.Subscription
-): { id: string; interval: string | null } | null {
+): { id: string; interval: string | null; intervalCount: number } | null {
   const items = subscription.items?.data ?? [];
   const item = items.length === 1 ? items[0] : undefined;
   if (!item) return null;
-  return { id: item.id, interval: item.price?.recurring?.interval ?? null };
+  return {
+    id: item.id,
+    interval: item.price?.recurring?.interval ?? null,
+    intervalCount: item.price?.recurring?.interval_count ?? 1,
+  };
 }
 
 /**
@@ -92,8 +101,15 @@ export function proItemOf(
  */
 export const CHECKOUT_IDEMPOTENCY_WINDOW_MS = 60_000;
 
+/**
+ * Length of the single-use free trial (TA-X1 / D12). Mirrors the monolith's
+ * `TRIAL_CONFIG.DURATION_DAYS` (lib/tier-config); money-service cannot import
+ * the monolith, so the value is repeated here.
+ */
+export const TRIAL_PERIOD_DAYS = 7;
+
 /** PRO billing period: monthly (`affiliate_base_price`) or yearly (`affiliate_annual_price`). */
-export type BillingPeriod = 'monthly' | 'yearly';
+export type BillingPeriod = PlanPeriod;
 
 @Injectable()
 export class StripeService {
@@ -160,11 +176,17 @@ export class StripeService {
     unitAmountUsd: number | undefined,
     billingPeriod: BillingPeriod = 'monthly'
   ): Promise<Stripe.Checkout.SessionCreateParams.LineItem> {
-    const interval = billingPeriod === 'yearly' ? 'year' : 'month';
+    const cadence = cadenceForPeriod(billingPeriod) ?? PLAN_CADENCES[0]!;
+    const { interval, intervalCount } = cadence;
     if (unitAmountUsd === undefined) {
       if (billingPeriod === 'yearly') {
         throw new Error(
           'An annual checkout needs the SystemConfig annual price'
+        );
+      }
+      if (billingPeriod === 'four_month') {
+        throw new Error(
+          'A four-month checkout needs the SystemConfig four-month price'
         );
       }
       return { price: priceId, quantity: 1 };
@@ -178,7 +200,7 @@ export class StripeService {
       base.currency === 'usd' &&
       base.unit_amount === unitAmount &&
       (base.recurring?.interval ?? 'month') === interval &&
-      (base.recurring?.interval_count ?? 1) === 1
+      (base.recurring?.interval_count ?? 1) === intervalCount
     ) {
       return { price: priceId, quantity: 1 };
     }
@@ -192,7 +214,7 @@ export class StripeService {
         unit_amount: unitAmount,
         product:
           typeof base.product === 'string' ? base.product : base.product.id,
-        recurring: { interval, interval_count: 1 },
+        recurring: { interval, interval_count: intervalCount },
         ...(taxBehavior && { tax_behavior: taxBehavior }),
       },
       quantity: 1,
@@ -212,7 +234,12 @@ export class StripeService {
     const windowBucket = Math.floor(
       Date.now() / CHECKOUT_IDEMPOTENCY_WINDOW_MS
     );
-    const period = billingPeriod === 'yearly' ? ':yearly' : '';
+    const period =
+      billingPeriod === 'yearly'
+        ? ':yearly'
+        : billingPeriod === 'four_month'
+          ? ':four_month'
+          : '';
     return createHash('sha256')
       .update(
         `checkout:${userId}:${affiliateCode ?? 'none'}:${windowBucket}${period}`
@@ -237,6 +264,10 @@ export class StripeService {
    *   yearly). Omitted (monthly only): the Stripe Price's own amount.
    * @param billingPeriod - 'monthly' (default) or 'yearly'; recorded in the
    *   session and subscription metadata, which the webhook reads.
+   * @param eligibleForTrial - Whether to attach the single-use 7-day free
+   *   trial (TA-X1 / D12). Fail-closed: defaults to `false`, so a caller
+   *   that has not checked the user's trial history never grants a trial.
+   *   Mirrors lib/stripe/stripe.ts.
    */
   async createCheckoutSession(
     userId: string,
@@ -248,7 +279,8 @@ export class StripeService {
     idempotencyKey?: string,
     existingStripeCustomerId?: string,
     unitAmountUsd?: number,
-    billingPeriod: BillingPeriod = 'monthly'
+    billingPeriod: BillingPeriod = 'monthly',
+    eligibleForTrial: boolean = false
   ): Promise<Stripe.Checkout.Session> {
     const priceId = this.proTierPriceId;
     if (!priceId) {
@@ -272,6 +304,9 @@ export class StripeService {
         tier: 'PRO',
         billingPeriod,
         ...(affiliateCode && { affiliateCode }),
+        // WP-B1: tells the webhook a trial was attached, so it can record the
+        // TrialGrant (`checkout.session.completed` carries no trial fields).
+        ...(eligibleForTrial && { trial: '1' }),
       },
       subscription_data: {
         metadata: {
@@ -280,7 +315,10 @@ export class StripeService {
           billingPeriod,
           ...(affiliateCode && { affiliateCode }),
         },
-        trial_period_days: 7,
+        // Single-use 7-day trial (TA-X1 / D12): attached ONLY when the
+        // caller has resolved eligibility from the database. Omitted
+        // otherwise, so Stripe charges immediately on checkout.
+        ...(eligibleForTrial && { trial_period_days: TRIAL_PERIOD_DAYS }),
       },
       // Multi-jurisdiction tax automation (davintrade-vat-stack, Section 3.1).
       // Enabled when STRIPE_TAX_ENABLED=true (e.g. UK Ltd entity with Stripe Tax).
@@ -562,7 +600,8 @@ export class StripeService {
   /**
    * How many months of subscription lifetime each of a subscription's invoices
    * covers (E4): 12 for a yearly plan line (the prorated upgrade invoice
-   * included), 1 for a monthly one. Keyed by Stripe invoice id; one list call.
+   * included), 4 for a four-month one, 1 for a monthly one. Keyed by Stripe
+   * invoice id; one list call.
    */
   async getInvoiceMonthsById(
     subscriptionId: string
@@ -573,7 +612,7 @@ export class StripeService {
     });
     const months: Record<string, number> = {};
     for (const invoice of invoices.data) {
-      if (invoice.id) months[invoice.id] = invoicePlan(invoice).yearly ? 12 : 1;
+      if (invoice.id) months[invoice.id] = invoicePlan(invoice).months;
     }
     return months;
   }
