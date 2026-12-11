@@ -207,8 +207,8 @@ export function TierComparison({
   return (
     <div className="mx-auto max-w-5xl select-none space-y-8">
       <div className="flex flex-col items-center space-y-3 text-center">
-        <Badge className="border-amber-500/40 bg-amber-500/10 px-3 py-1 font-mono text-xs text-amber-700 dark:text-amber-300">
-          ⚡ {t('ONE SYMBOL, FULL DATA ACCESS, PRO UNLOCKS ALERTS & MORE')}
+        <Badge className="max-w-full whitespace-normal border-amber-500/40 bg-amber-500/10 px-3 py-1 text-center font-mono text-xs text-amber-700 dark:text-amber-300">
+          ⚡{t('ONE SYMBOL, FULL DATA ACCESS, PRO UNLOCKS ALERTS & MORE')}
         </Badge>
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
           {t('Flexible Pricing Built for Quantitative Traders')}
