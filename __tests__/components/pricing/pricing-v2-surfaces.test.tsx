@@ -22,6 +22,8 @@ let mockPathname = '/checkout';
 let mockSearchParams = new URLSearchParams();
 const mockRedirect = jest.fn();
 const mockFetch = jest.fn();
+/** Units of the viewer's currency per USD; 1 unless a test changes it. */
+let mockRate = 1;
 
 jest.mock('next/navigation', () => ({
   usePathname: () => mockPathname,
@@ -38,7 +40,7 @@ jest.mock('next-auth/react', () => ({
 jest.mock('@/lib/context/locale-context', () => ({
   useLocale: () => ({
     t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key,
-    formatCurrency: (usd: number) => `$${usd.toFixed(2)}`,
+    formatCurrency: (usd: number) => `$${(usd * mockRate).toFixed(2)}`,
     formatDate: (v: string) => v,
     currency: 'USD',
     language: 'en-US',
@@ -47,7 +49,8 @@ jest.mock('@/lib/context/locale-context', () => ({
     dictionary[k] ?? fallback ?? k,
 }));
 jest.mock('@/lib/hooks/useHydrationSafeCurrency', () => ({
-  useHydrationSafeCurrency: () => (usd: number) => `$${usd.toFixed(2)}`,
+  useHydrationSafeCurrency: () => (usd: number) =>
+    `$${(usd * mockRate).toFixed(2)}`,
 }));
 jest.mock('@/components/payments/fx-rate-attribution', () => ({
   FxRateAttribution: () => null,
@@ -112,6 +115,7 @@ function postedPeriod(): string {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRate = 1;
   mockPathname = '/checkout/stripe';
   mockSearchParams = new URLSearchParams();
   global.fetch = mockFetch;
@@ -164,6 +168,19 @@ describe('landing pricing', () => {
     expectThreeCards();
     expect(screen.queryByText(/POPULAR PRO TIER/)).toBeNull();
     expectNoMonthlyOffer(container);
+  });
+});
+
+describe('average price per month', () => {
+  it.each([
+    ['/pricing', () => <TierComparison />],
+    ['the home page', () => <LandingPricing />],
+  ])("is in the viewer's currency on %s", (_name, surface) => {
+    mockRate = 2;
+    render(surface());
+
+    expect(screen.getByText('Average $47.50 per month')).toBeInTheDocument();
+    expect(screen.getByText('Average $34.17 per month')).toBeInTheDocument();
   });
 });
 

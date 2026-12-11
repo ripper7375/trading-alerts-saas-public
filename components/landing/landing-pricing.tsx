@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Check, Sparkles, Zap, ArrowRight } from 'lucide-react';
-import { formatChargedAmount } from '@/lib/billing/invoice-amounts';
 import { useLocale } from '@/lib/context/locale-context';
 import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
@@ -86,7 +85,7 @@ function PlanCard({
   href: string;
   savePercent?: number;
 }): React.ReactElement {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const formatCurrency = useHydrationSafeCurrency();
   const featured = savePercent > 0;
 
@@ -120,17 +119,14 @@ function PlanCard({
             {period}
           </span>
         </div>
-        {/* Charged in USD, so the average is in USD too. Not shown beside a
-            discounted first payment, where an average would mislead. */}
+        {/* Not shown beside a discounted first payment, where an average
+            would mislead. */}
         {listPrice === undefined && (
           <p className="-mt-4 mb-6 text-sm font-bold text-slate-900 dark:text-white">
             {t(
               'pricing.average_per_month',
               'Average {price} per month'
-            ).replace(
-              '{price}',
-              formatChargedAmount(price / months, 'USD', language)
-            )}
+            ).replace('{price}', formatCurrency(price / months))}
           </p>
         )}
         <TaxExcludedNote className="-mt-4 mb-6 text-slate-500 dark:text-slate-400" />

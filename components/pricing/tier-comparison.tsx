@@ -124,7 +124,7 @@ function PlanCard({
   savePercent?: number;
   aiAnalystEnabled: boolean;
 }): React.ReactElement {
-  const { t, formatCurrency, language } = useLocale();
+  const { t, formatCurrency } = useLocale();
   const featured = savePercent > 0;
 
   return (
@@ -150,11 +150,10 @@ function PlanCard({
             {period}
           </span>
         </div>
-        {/* Charged in USD, so the average is in USD too */}
         <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
           {t('pricing.average_per_month', 'Average {price} per month').replace(
             '{price}',
-            formatChargedAmount(price / months, 'USD', language)
+            formatCurrency(price / months)
           )}
         </p>
         <TaxExcludedNote className="text-slate-600 dark:text-slate-400" />
