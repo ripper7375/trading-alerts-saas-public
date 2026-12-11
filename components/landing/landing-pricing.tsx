@@ -49,7 +49,7 @@ function ProList(): React.ReactElement {
 function PromoBadge({ percent }: { percent: number }): React.ReactElement {
   const { t } = useLocale();
   return (
-    <div className="absolute inset-x-4 -top-8 flex flex-col items-center rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-3 py-1.5 text-center text-white shadow-lg shadow-red-600/40 ring-2 ring-white dark:ring-[#06070a]">
+    <div className="absolute left-1/2 top-0 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 translate-y-[calc(1.25rem-100%)] flex-col items-center rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-3 py-1.5 text-center text-white shadow-lg shadow-red-600/40 ring-2 ring-white dark:ring-[#06070a]">
       <span className="text-2xl font-extrabold leading-tight">
         {t('pricing.save_percent', 'Save {percent}%').replace(
           '{percent}',
