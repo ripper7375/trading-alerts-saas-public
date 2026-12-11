@@ -21,6 +21,8 @@ country before DavinTrade is registered there.
 ## The owner's plan (2026-12-11)
 
 - Davin forms DavinTrade LLC himself, without a formation agent. This is in progress and will take a while.
+- He expects to use Northwest Registered Agent as the registered agent. The address on the privacy page is the
+  one he expects to get from them; confirm it against their paperwork once engaged.
 - Payments then move to a Stripe US account **before ads start**, so route A below is the intended one.
 - Before ads: confirm the company is registered, and that the legal name and address shown on the site
   (footer, privacy page) match the registration.
