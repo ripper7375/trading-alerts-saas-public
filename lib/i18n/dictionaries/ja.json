@@ -5524,6 +5524,7 @@
   "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO サブスクリプションは、毎月または毎年の自動更新ベースで前払い請求されます。更新日前に /settings/billing からいつでも解約できます。すべてのお支払いは、決済パートナーのStripeを通じて安全に処理されます。",
   "pricing.four_month_billing": "4か月ごとの請求",
   "pricing.per_four_months": "/ 4か月",
+  "pricing.choose_plan": "{plan} を選ぶ",
   "checkout.four_month": "4か月",
   "checkout.pro_four_month": "PRO 4か月",
   "checkout.four_month_abbr": "4か月",

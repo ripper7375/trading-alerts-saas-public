@@ -5524,6 +5524,7 @@
   "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "การสมัครสมาชิก PRO จะเรียกเก็บเงินล่วงหน้าเป็นรายเดือนหรือรายปีอย่างต่อเนื่อง คุณสามารถยกเลิกได้ตลอดเวลาผ่าน /settings/billing ก่อนถึงวันที่ต่ออายุ การชำระเงินทั้งหมดดำเนินการอย่างปลอดภัยโดย Stripe ซึ่งเป็นพันธมิตรการชำระเงินของเรา",
   "pricing.four_month_billing": "เรียกเก็บทุก 4 เดือน",
   "pricing.per_four_months": "/ 4 เดือน",
+  "pricing.choose_plan": "เลือก {plan}",
   "checkout.four_month": "4 เดือน",
   "checkout.pro_four_month": "PRO 4 เดือน",
   "checkout.four_month_abbr": "4 ด.",

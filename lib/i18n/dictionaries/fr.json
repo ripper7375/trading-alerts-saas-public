@@ -5524,6 +5524,7 @@
   "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Les abonnements PRO sont facturés à l'avance sur une base mensuelle ou annuelle récurrente. Vous pouvez annuler à tout moment via /settings/billing avant la date de renouvellement. Tous les paiements sont traités de manière sécurisée par notre partenaire de paiement, Stripe.",
   "pricing.four_month_billing": "Facturation tous les 4 mois",
   "pricing.per_four_months": "/ 4 mois",
+  "pricing.choose_plan": "Choisir {plan}",
   "checkout.four_month": "4 mois",
   "checkout.pro_four_month": "PRO 4 mois",
   "checkout.four_month_abbr": "4 mois",

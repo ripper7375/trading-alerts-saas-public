@@ -5524,6 +5524,7 @@
   "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO سبسکرپشنز کا بل پہلے سے ماہانہ یا سالانہ بنیادوں پر لیا جاتا ہے۔ آپ تجدید کی تاریخ سے پہلے /settings/billing کے ذریعے کسی بھی وقت منسوخ کر سکتے ہیں۔ تمام ادائیگیاں ہمارے ادائیگی پارٹنر Stripe کے ذریعے محفوظ طریقے سے پروسیس کی جاتی ہیں۔",
   "pricing.four_month_billing": "ہر 4 ماہ بلنگ",
   "pricing.per_four_months": "/ 4 ماہ",
+  "pricing.choose_plan": "{plan} منتخب کریں",
   "checkout.four_month": "4 ماہ",
   "checkout.pro_four_month": "PRO 4 ماہ",
   "checkout.four_month_abbr": "4 ماہ",

@@ -5524,6 +5524,7 @@
   "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Các gói đăng ký PRO được lập hóa đơn trả trước theo định kỳ hằng tháng hoặc hằng năm. Bạn có thể hủy bất kỳ lúc nào qua /settings/billing trước ngày gia hạn. Mọi khoản thanh toán được đối tác thanh toán Stripe của chúng tôi xử lý an toàn.",
   "pricing.four_month_billing": "Thanh toán 4 tháng một lần",
   "pricing.per_four_months": "/ 4 tháng",
+  "pricing.choose_plan": "Chọn {plan}",
   "checkout.four_month": "4 tháng",
   "checkout.pro_four_month": "PRO 4 tháng",
   "checkout.four_month_abbr": "4 th",

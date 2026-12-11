@@ -5524,6 +5524,7 @@
   "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "Langganan PRO ditagih di muka secara berulang setiap bulan atau tahun. Anda dapat membatalkan kapan saja melalui /settings/billing sebelum tanggal perpanjangan. Semua pembayaran diproses dengan aman oleh mitra pembayaran kami, Stripe.",
   "pricing.four_month_billing": "Penagihan 4 Bulanan",
   "pricing.per_four_months": "/ 4 bulan",
+  "pricing.choose_plan": "Pilih {plan}",
   "checkout.four_month": "4 Bulan",
   "checkout.pro_four_month": "PRO 4 Bulan",
   "checkout.four_month_abbr": "4 bln",

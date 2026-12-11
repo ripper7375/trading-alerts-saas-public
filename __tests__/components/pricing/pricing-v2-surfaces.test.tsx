@@ -112,39 +112,42 @@ beforeEach(() => {
   });
 });
 
+/** FREE, four months and annual: one card each, nothing to switch. */
+function expectThreeCards(): void {
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.getByText('$95.00')).toBeInTheDocument();
+  expect(screen.getByText('/ 4 months')).toBeInTheDocument();
+  expect(screen.getByText('$205.00')).toBeInTheDocument();
+  expect(screen.getByText('/ year')).toBeInTheDocument();
+  expect(screen.getByText('Save 28%')).toBeInTheDocument();
+  expect(
+    screen.getByRole('link', { name: /Choose PRO 4-Month/ })
+  ).toHaveAttribute('href', '/checkout?billing=four_month');
+  expect(
+    screen.getByRole('link', { name: /Choose PRO Annual/ })
+  ).toHaveAttribute('href', '/checkout?billing=yearly');
+}
+
 describe('/pricing (TierComparison)', () => {
-  it('toggles 4-month and annual, never monthly, and links to the matching checkout', () => {
+  it('shows free, 4-month and annual side by side, never monthly', () => {
     const { container } = render(<TierComparison />);
 
+    expectThreeCards();
     expect(
-      screen.getByRole('radio', { name: /4-Month Billing/ })
-    ).toBeChecked();
-    expect(screen.queryByRole('radio', { name: /Monthly Billing/ })).toBeNull();
-    expect(screen.getByText('$95.00')).toBeInTheDocument();
-    expect(screen.getByText(/\/ 4 months/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: /Upgrade to PRO Now/ })
-    ).toHaveAttribute('href', '/checkout?billing=four_month');
-    expectNoMonthlyClaim(container);
-
-    fireEvent.click(screen.getByRole('radio', { name: /Annual Billing/ }));
-    expect(screen.getByText('$205.00')).toBeInTheDocument();
-    expect(screen.getByText('Save 28%')).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: /Upgrade to PRO Now/ })
-    ).toHaveAttribute('href', '/checkout?billing=yearly');
+      screen.getByRole('link', { name: /Get Started Free/ })
+    ).toBeVisible();
+    // no card claims a popularity nobody has measured
+    expect(screen.queryByText(/MOST POPULAR/)).toBeNull();
     expectNoMonthlyClaim(container);
   });
 });
 
 describe('landing pricing', () => {
-  it('prices PRO every 4 months with the yearly alternative', () => {
+  it('shows free, 4-month and annual side by side', () => {
     const { container } = render(<LandingPricing />);
-    expect(screen.getByText('$95.00')).toBeInTheDocument();
-    expect(screen.getByText('/ 4 months')).toBeInTheDocument();
-    expect(
-      screen.getByText('or $205.00 per year (save 28%)')
-    ).toBeInTheDocument();
+
+    expectThreeCards();
+    expect(screen.queryByText(/POPULAR PRO TIER/)).toBeNull();
     expectNoMonthlyClaim(container);
   });
 });

@@ -5524,6 +5524,7 @@
   "PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.": "PRO 訂閱採用按月或按年定期預付款形式計費。您可以在續訂日期之前隨時透過 /settings/billing 取消訂閱。所有付款均由我們的支付合作夥伴 Stripe 安全處理。",
   "pricing.four_month_billing": "每4個月計費",
   "pricing.per_four_months": "/ 4個月",
+  "pricing.choose_plan": "選擇 {plan}",
   "checkout.four_month": "4個月",
   "checkout.pro_four_month": "PRO 4個月",
   "checkout.four_month_abbr": "4個月",
