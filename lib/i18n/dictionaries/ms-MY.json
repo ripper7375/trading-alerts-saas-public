@@ -5364,6 +5364,7 @@
   "This account has been deactivated or is scheduled for deletion.": "Akaun ini telah dinyahaktifkan atau dijadualkan untuk dipadam.",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "Jika anda tersilap meminta untuk memadamnya, gunakan pautan pembatalan dalam e-mel anda dalam masa 24 jam atau hubungi sokongan.",
   "auth.turnstile.failed": "Semakan keselamatan gagal. Sila cuba lagi.",
+  "auth.register.disposable_email": "Sila gunakan alamat e-mel kekal. Perkhidmatan e-mel sementara tidak diterima.",
   "auth.turnstile.unavailable": "Semakan keselamatan tidak dapat dimuatkan. Muat semula halaman dan cuba lagi.",
   "billing.change_plan.error.generic": "Kami tidak dapat menukar pelan anda. Tiada apa-apa dicaj. Sila cuba lagi.",
   "billing.change_plan.error.payment_failed": "Kad anda tidak dicaj dan anda masih menggunakan pelan bulanan. Kemas kini kad anda atau cuba kad lain.",

@@ -21,10 +21,12 @@ import {
   reserve,
   throttleKeys,
 } from './auth-throttle.util';
+import { isDisposableEmail } from './disposable-email';
 import {
   AccountDeactivatedError,
   AccountExistsError,
   AuthError,
+  DisposableEmailError,
   EmailNotVerifiedError,
   ExpiredTokenError,
   InvalidCredentialsError,
@@ -132,6 +134,12 @@ export class AuthService {
     password: string,
     name?: string
   ): Promise<RegisterResult> {
+    // Before anything is looked up or written: a throwaway address is how one
+    // person gets a free trial again and again.
+    if (isDisposableEmail(email)) {
+      throw new DisposableEmailError();
+    }
+
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
       select: ID_ONLY_SELECT,

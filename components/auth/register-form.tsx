@@ -189,6 +189,14 @@ export default function RegisterForm(): React.JSX.Element {
         setError(t('An account with this email already exists.'));
       } else if (response.status === 503) {
         setError(t('Database connection error. Please try again later.'));
+      } else if (responseData?.error === 'DISPOSABLE_EMAIL') {
+        // A temporary-mail address: the account is refused (operation-service).
+        setError(
+          t(
+            'auth.register.disposable_email',
+            'Please use a permanent email address. Temporary email services are not accepted.'
+          )
+        );
       } else if (responseData?.error === TURNSTILE_FAILED_CODE) {
         setError(
           t('auth.turnstile.failed', 'Security check failed. Please try again.')

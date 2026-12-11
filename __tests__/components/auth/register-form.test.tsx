@@ -181,6 +181,30 @@ describe('RegisterForm', () => {
     );
   });
 
+  it('asks for a permanent address when a temporary-mail one is refused', async () => {
+    mockIsAuthBridgeEnabled.mockReturnValue(true);
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        error: 'DISPOSABLE_EMAIL',
+        message: 'Please use a permanent e-mail address.',
+      }),
+    });
+
+    render(withLocale(<RegisterForm />));
+    await fillAndSubmit();
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(/use a permanent email address/i)
+      ).toBeInTheDocument()
+    );
+    // the code is never shown as it is
+    expect(screen.queryByText('DISPOSABLE_EMAIL')).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   // Session 6-12 a11y audit: both password-visibility toggles were
   // icon-only with no accessible name.
   it('exposes accessibly-named password and confirm-password visibility toggles', () => {

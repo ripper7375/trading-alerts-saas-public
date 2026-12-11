@@ -5364,6 +5364,7 @@
   "This account has been deactivated or is scheduled for deletion.": "Akun ini telah dinonaktifkan atau dijadwalkan untuk dihapus.",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "Jika Anda meminta penghapusan karena tidak sengaja, gunakan tautan pembatalan di email Anda dalam 24 jam atau hubungi dukungan.",
   "auth.turnstile.failed": "Pemeriksaan keamanan gagal. Silakan coba lagi.",
+  "auth.register.disposable_email": "Gunakan alamat email permanen. Layanan email sementara tidak diterima.",
   "auth.turnstile.unavailable": "Pemeriksaan keamanan tidak dapat dimuat. Muat ulang halaman lalu coba lagi.",
   "billing.change_plan.error.generic": "Kami tidak dapat mengubah paket Anda. Tidak ada yang ditagih. Silakan coba lagi.",
   "billing.change_plan.error.payment_failed": "Kartu Anda tidak ditagih dan Anda masih berada di paket bulanan. Perbarui kartu Anda atau coba kartu lain.",

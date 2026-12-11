@@ -5364,6 +5364,7 @@
   "This account has been deactivated or is scheduled for deletion.": "Ce compte a été désactivé ou est programmé pour suppression.",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "Si vous avez demandé sa suppression par erreur, utilisez le lien d'annulation de votre e-mail dans les 24 heures ou contactez le support.",
   "auth.turnstile.failed": "La vérification de sécurité a échoué. Veuillez réessayer.",
+  "auth.register.disposable_email": "Veuillez utiliser une adresse e-mail permanente. Les services d’e-mail temporaire ne sont pas acceptés.",
   "auth.turnstile.unavailable": "La vérification de sécurité n'a pas pu être chargée. Rechargez la page et réessayez.",
   "billing.change_plan.error.generic": "Nous n'avons pas pu modifier votre forfait. Rien n'a été débité. Veuillez réessayer.",
   "billing.change_plan.error.payment_failed": "Votre carte n'a pas été débitée et vous restez sur le forfait mensuel. Mettez à jour votre carte ou essayez-en une autre.",

@@ -5364,6 +5364,7 @@
   "This account has been deactivated or is scheduled for deletion.": "Bu hesap devre dışı bırakıldı veya silinmek üzere planlandı.",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "Silme talebini yanlışlıkla yaptıysanız, 24 saat içinde e-postanızdaki iptal bağlantısını kullanın veya destekle iletişime geçin.",
   "auth.turnstile.failed": "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin.",
+  "auth.register.disposable_email": "Lütfen kalıcı bir e-posta adresi kullanın. Geçici e-posta hizmetleri kabul edilmez.",
   "auth.turnstile.unavailable": "Güvenlik doğrulaması yüklenemedi. Sayfayı yeniden yükleyin ve tekrar deneyin.",
   "billing.change_plan.error.generic": "Planınızı değiştiremedik. Hiçbir tutar tahsil edilmedi. Lütfen tekrar deneyin.",
   "billing.change_plan.error.payment_failed": "Kartınızdan tahsilat yapılmadı ve aylık planda kalmaya devam ediyorsunuz. Kartınızı güncelleyin veya başka bir kart deneyin.",

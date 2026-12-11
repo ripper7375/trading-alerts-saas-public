@@ -61,6 +61,18 @@ export class AccountExistsError extends AuthError {
   }
 }
 
+/**
+ * The address is at a temporary-mail service (see disposable-email.ts). A 400, so
+ * the form can say what to do: use a permanent address.
+ */
+export class DisposableEmailError extends AuthError {
+  constructor(
+    message: string = 'Please use a permanent e-mail address. Temporary e-mail services are not accepted.'
+  ) {
+    super(message, 'DISPOSABLE_EMAIL', 400);
+  }
+}
+
 export class OAuthError extends AuthError {
   public readonly provider: string;
 

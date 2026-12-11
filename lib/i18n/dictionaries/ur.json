@@ -5364,6 +5364,7 @@
   "This account has been deactivated or is scheduled for deletion.": "یہ اکاؤنٹ غیر فعال کر دیا گیا ہے یا حذف کے لیے طے ہے۔",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "اگر آپ نے غلطی سے حذف کی درخواست کی تھی تو 24 گھنٹوں کے اندر اپنی ای میل میں موجود منسوخی کا لنک استعمال کریں یا سپورٹ سے رابطہ کریں۔",
   "auth.turnstile.failed": "سیکیورٹی چیک ناکام ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
+  "auth.register.disposable_email": "براہ کرم مستقل ای میل ایڈریس استعمال کریں۔ عارضی ای میل سروسز قبول نہیں کی جاتیں۔",
   "auth.turnstile.unavailable": "سیکیورٹی چیک لوڈ نہیں ہو سکا۔ صفحہ دوبارہ لوڈ کریں اور دوبارہ کوشش کریں۔",
   "billing.change_plan.error.generic": "ہم آپ کا پلان تبدیل نہیں کر سکے۔ کچھ وصول نہیں کیا گیا۔ براہ کرم دوبارہ کوشش کریں۔",
   "billing.change_plan.error.payment_failed": "آپ کے کارڈ سے کچھ وصول نہیں کیا گیا اور آپ ماہانہ پلان پر ہی ہیں۔ اپنا کارڈ اپ ڈیٹ کریں یا کوئی اور کارڈ آزمائیں۔",

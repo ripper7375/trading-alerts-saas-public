@@ -5364,6 +5364,7 @@
   "This account has been deactivated or is scheduled for deletion.": "บัญชีนี้ถูกปิดใช้งานหรือถูกกำหนดให้ลบ",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "หากคุณขอลบโดยไม่ได้ตั้งใจ โปรดใช้ลิงก์ยกเลิกในอีเมลของคุณภายใน 24 ชั่วโมง หรือติดต่อฝ่ายสนับสนุน",
   "auth.turnstile.failed": "การตรวจสอบความปลอดภัยไม่สำเร็จ โปรดลองอีกครั้ง",
+  "auth.register.disposable_email": "โปรดใช้อีเมลถาวร ไม่รับอีเมลชั่วคราว",
   "auth.turnstile.unavailable": "ไม่สามารถโหลดการตรวจสอบความปลอดภัยได้ โปรดรีโหลดหน้าและลองอีกครั้ง",
   "billing.change_plan.error.generic": "เราไม่สามารถเปลี่ยนแผนของคุณได้ ไม่มีการเรียกเก็บเงิน กรุณาลองอีกครั้ง",
   "billing.change_plan.error.payment_failed": "ไม่มีการเรียกเก็บเงินจากบัตรของคุณ และคุณยังคงอยู่ในแผนรายเดือน โปรดอัปเดตบัตรหรือลองใช้บัตรใบอื่น",

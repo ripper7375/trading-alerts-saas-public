@@ -132,6 +132,14 @@ jest.mock('@/lib/stripe/stripe', () => ({
     mockReleaseSchedule(...args),
 }));
 
+// One free trial per card: its own tests are in card-trial-guard.test.ts.
+const mockEnforceOneTrialPerCard = jest.fn();
+jest.mock('@/lib/stripe/card-trial-guard', () => ({
+  __esModule: true,
+  enforceOneTrialPerCard: (...args: unknown[]) =>
+    mockEnforceOneTrialPerCard(...args),
+}));
+
 import { addCalendarMonths } from '@/lib/billing/plan-cadence';
 import {
   handleCheckoutCompleted,
@@ -148,6 +156,10 @@ describe('Stripe Webhook Handlers', () => {
     jest.clearAllMocks();
     mockGetInvoiceMonthsById.mockResolvedValue({});
     mockReleaseSchedule.mockResolvedValue('released');
+    mockEnforceOneTrialPerCard.mockResolvedValue({
+      trialStands: true,
+      decision: { outcome: 'FIRST_USE' },
+    });
   });
 
   describe('handleCheckoutCompleted', () => {
@@ -293,6 +305,63 @@ describe('Stripe Webhook Handlers', () => {
       );
       // A replay must not move an existing grant.
       expect(arg.update).toEqual({});
+    });
+
+    it('asks the card check about the account, the subscription and the customer', async () => {
+      mockUserUpdate.mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'Test User',
+      });
+      mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+
+      await handleCheckoutCompleted({
+        ...mockSession,
+        metadata: { ...mockSession.metadata, trial: '1' },
+      } as unknown as Stripe.Checkout.Session);
+
+      expect(mockEnforceOneTrialPerCard).toHaveBeenCalledWith({
+        userId: 'user-123',
+        subscriptionId: 'sub_test_123',
+        customerId: 'cus_test_123',
+      });
+    });
+
+    it("keeps a repeated card's grant as a duplicate that began and ended together", async () => {
+      mockUserUpdate.mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'Test User',
+      });
+      mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+      mockEnforceOneTrialPerCard.mockResolvedValue({
+        trialStands: false,
+        decision: { outcome: 'REUSED', previousUserId: 'user-9' },
+      });
+
+      await handleCheckoutCompleted({
+        ...mockSession,
+        metadata: { ...mockSession.metadata, trial: '1' },
+      } as unknown as Stripe.Checkout.Session);
+
+      const arg = mockTrialGrantUpsert.mock.calls[0][0] as {
+        create: { startedAt: Date; endsAt: Date; excluded?: string };
+      };
+      expect(arg.create.excluded).toBe('duplicate');
+      expect(arg.create.endsAt.getTime()).toBe(arg.create.startedAt.getTime());
+    });
+
+    it('does not run the card check for a session without the trial marker', async () => {
+      mockUserUpdate.mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'Test User',
+      });
+      mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+
+      await handleCheckoutCompleted(mockSession);
+
+      expect(mockEnforceOneTrialPerCard).not.toHaveBeenCalled();
     });
 
     it('records no TrialGrant for a session without the marker', async () => {
