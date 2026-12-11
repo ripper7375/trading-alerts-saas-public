@@ -532,13 +532,13 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                   <li>
                     {t(
                       'admin.affiliates.note_effect_immediately',
-                      'Changes take effect immediately for new code distributions'
+                      'A rate change takes effect immediately, for new codes and for codes already issued'
                     )}
                   </li>
                   <li>
                     {t(
                       'admin.affiliates.note_existing_codes',
-                      'Existing codes retain their original discount/commission rates'
+                      'A code already issued gives no more than the rate set here, and never more than its own rate'
                     )}
                   </li>
                   <li>
