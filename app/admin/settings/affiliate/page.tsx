@@ -321,6 +321,12 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                       'Number of codes distributed to each affiliate monthly'
                     )}
                   </p>
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    {t(
+                      'admin.affiliates.codes_per_month_limit',
+                      'Allowed values: 1 to 100. Do not enter 0, or nothing on this form will be saved.'
+                    )}
+                  </p>
                 </div>
 
                 {/* Base Price */}

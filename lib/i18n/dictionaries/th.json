@@ -2971,6 +2971,7 @@
   "admin.affiliates.codes_expiring_7days": "โค้ดที่จะหมดอายุในอีก 7 วันข้างหน้า",
   "admin.affiliates.codes_per_month": "จำนวนโค้ดต่อเดือน",
   "admin.affiliates.codes_per_month_desc": "จำนวนโค้ดที่แจกจ่ายให้พันธมิตรแต่ละรายต่อเดือน",
+  "admin.affiliates.codes_per_month_limit": "ระบบรับเฉพาะค่า 1–100 ห้ามใส่ 0 มิฉะนั้นจะบันทึกไม่ได้ทั้งฟอร์ม",
   "admin.affiliates.codes_used_distributed": "โค้ดที่ใช้แล้ว / ที่แจกจ่าย",
   "admin.affiliates.commission_breakdown": "รายละเอียดค่าคอมมิชชั่น",
   "admin.affiliates.commissions": "ค่าคอมมิชชั่น",

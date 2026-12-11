@@ -2295,6 +2295,7 @@
   "admin.affiliates.codes_expiring_7days": "codes expiring in the next 7 days",
   "admin.affiliates.codes_per_month": "Codes Per Month",
   "admin.affiliates.codes_per_month_desc": "Number of codes distributed to each affiliate monthly",
+  "admin.affiliates.codes_per_month_limit": "Nilai yang diizinkan: 1 sampai 100. Jangan masukkan 0, atau tidak ada isi formulir ini yang disimpan.",
   "admin.affiliates.codes_used_distributed": "Codes Used / Distributed",
   "admin.affiliates.commission_breakdown": "Commission Breakdown",
   "admin.affiliates.commissions": "Commissions",

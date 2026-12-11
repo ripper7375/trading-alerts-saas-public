@@ -2144,6 +2144,7 @@
   "admin.affiliates.codes_expiring_7days": "codes expiring in the next 7 days",
   "admin.affiliates.codes_per_month": "Codes Per Month",
   "admin.affiliates.codes_per_month_desc": "Number of codes distributed to each affiliate monthly",
+  "admin.affiliates.codes_per_month_limit": "Allowed values: 1 to 100. Do not enter 0, or nothing on this form will be saved.",
   "admin.affiliates.codes_used_distributed": "Codes Used / Distributed",
   "admin.affiliates.commission_breakdown": "Commission Breakdown",
   "admin.affiliates.commissions": "Commissions",

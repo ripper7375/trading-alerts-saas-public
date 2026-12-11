@@ -2295,6 +2295,7 @@
   "admin.affiliates.codes_expiring_7days": "codes expiring in the next 7 days",
   "admin.affiliates.codes_per_month": "Codes Per Month",
   "admin.affiliates.codes_per_month_desc": "Number of codes distributed to each affiliate monthly",
+  "admin.affiliates.codes_per_month_limit": "İzin verilen değerler: 1 ile 100 arası. 0 girmeyin, aksi halde bu formdaki hiçbir şey kaydedilmez.",
   "admin.affiliates.codes_used_distributed": "Codes Used / Distributed",
   "admin.affiliates.commission_breakdown": "Commission Breakdown",
   "admin.affiliates.commissions": "Commissions",

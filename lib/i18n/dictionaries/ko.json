@@ -270,6 +270,7 @@
   "admin.affiliates.codes_expiring_7days": "7일 이내 만료되는 코드",
   "admin.affiliates.codes_per_month": "월별 코드 수",
   "admin.affiliates.codes_per_month_desc": "매월 각 제휴사에게 배포되는 코드 수",
+  "admin.affiliates.codes_per_month_limit": "허용 값: 1~100. 0을 입력하지 마세요. 입력하면 이 양식의 어떤 항목도 저장되지 않습니다.",
   "admin.affiliates.codes_used_distributed": "사용된/배포된 코드",
   "admin.affiliates.commission_breakdown": "커미션 세부내역",
   "admin.affiliates.commissions": "커미션",

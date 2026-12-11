@@ -270,6 +270,7 @@
   "admin.affiliates.codes_expiring_7days": "codes expirant dans les 7 prochains jours",
   "admin.affiliates.codes_per_month": "Codes par mois",
   "admin.affiliates.codes_per_month_desc": "Nombre de codes distribués à chaque affilié mensuellement",
+  "admin.affiliates.codes_per_month_limit": "Valeurs autorisées : de 1 à 100. Ne saisissez pas 0, sinon rien dans ce formulaire ne sera enregistré.",
   "admin.affiliates.codes_used_distributed": "Codes utilisés / distribués",
   "admin.affiliates.commission_breakdown": "Répartition des commissions",
   "admin.affiliates.commissions": "Commissions",

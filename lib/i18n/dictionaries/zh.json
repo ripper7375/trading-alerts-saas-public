@@ -270,6 +270,7 @@
   "admin.affiliates.codes_expiring_7days": "未来7天内到期的代码",
   "admin.affiliates.codes_per_month": "每月代码数",
   "admin.affiliates.codes_per_month_desc": "每月分发给每位联盟成员的代码数量",
+  "admin.affiliates.codes_per_month_limit": "允许的值：1 到 100。请勿输入 0，否则此表单中的任何内容都不会保存。",
   "admin.affiliates.codes_used_distributed": "已使用/已分发代码",
   "admin.affiliates.commission_breakdown": "佣金明细",
   "admin.affiliates.commissions": "佣金",

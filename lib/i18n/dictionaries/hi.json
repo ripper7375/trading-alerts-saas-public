@@ -2295,6 +2295,7 @@
   "admin.affiliates.codes_expiring_7days": "codes expiring in the next 7 days",
   "admin.affiliates.codes_per_month": "Codes Per Month",
   "admin.affiliates.codes_per_month_desc": "Number of codes distributed to each affiliate monthly",
+  "admin.affiliates.codes_per_month_limit": "अनुमत मान: 1 से 100 तक। 0 दर्ज न करें, अन्यथा इस फ़ॉर्म का कुछ भी सहेजा नहीं जाएगा।",
   "admin.affiliates.codes_used_distributed": "Codes Used / Distributed",
   "admin.affiliates.commission_breakdown": "Commission Breakdown",
   "admin.affiliates.commissions": "Commissions",
