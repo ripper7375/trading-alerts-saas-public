@@ -92,6 +92,15 @@ function expectNoMonthlyClaim(container: HTMLElement): void {
   expect(container.textContent ?? '').not.toMatch(MONTHLY_CLAIM);
 }
 
+/** The cards' averages are not a monthly offer; check everything else. */
+function expectNoMonthlyOffer(container: HTMLElement): void {
+  const rest = (container.textContent ?? '').replace(
+    /Average \$[\d.]+ per month/g,
+    ''
+  );
+  expect(rest).not.toMatch(MONTHLY_CLAIM);
+}
+
 function postedPeriod(): string {
   // Not calls[0]: the no-card trial question (WP-B1b) is asked first.
   const call = mockFetch.mock.calls.find(
@@ -120,6 +129,12 @@ function expectThreeCards(): void {
   expect(screen.getByText('$205.00')).toBeInTheDocument();
   expect(screen.getByText('/ year')).toBeInTheDocument();
   expect(screen.getByText('Save 28%')).toBeInTheDocument();
+  // 95 over four months and 205 over twelve, from the live prices
+  expect(screen.getByText('Average $23.75 per month')).toBeInTheDocument();
+  expect(screen.getByText('Average $17.08 per month')).toBeInTheDocument();
+  // one promotion, on the card that saves money
+  expect(screen.getAllByText('Best value')).toHaveLength(1);
+  expect(screen.getAllByText('Limited-time offer')).toHaveLength(1);
   expect(
     screen.getByRole('link', { name: /Choose PRO 4-Month/ })
   ).toHaveAttribute('href', '/checkout?billing=four_month');
@@ -138,7 +153,7 @@ describe('/pricing (TierComparison)', () => {
     ).toBeVisible();
     // no card claims a popularity nobody has measured
     expect(screen.queryByText(/MOST POPULAR/)).toBeNull();
-    expectNoMonthlyClaim(container);
+    expectNoMonthlyOffer(container);
   });
 });
 
@@ -148,7 +163,7 @@ describe('landing pricing', () => {
 
     expectThreeCards();
     expect(screen.queryByText(/POPULAR PRO TIER/)).toBeNull();
-    expectNoMonthlyClaim(container);
+    expectNoMonthlyOffer(container);
   });
 });
 

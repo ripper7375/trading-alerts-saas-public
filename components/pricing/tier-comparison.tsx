@@ -79,6 +79,29 @@ function ProHighlights({
 }
 
 /**
+ * The promotion on the card that saves money: the saving worked out from the
+ * live prices, straddling the top of the card.
+ */
+function PromoBadge({ percent }: { percent: number }): React.ReactElement {
+  const { t } = useLocale();
+  return (
+    <div className="absolute inset-x-3 -top-8 flex flex-col items-center rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-3 py-1.5 text-center text-white shadow-lg shadow-red-600/40 ring-2 ring-white dark:ring-[#080a10]">
+      <span className="text-xl font-extrabold leading-tight">
+        {t('pricing.save_percent', 'Save {percent}%').replace(
+          '{percent}',
+          String(percent)
+        )}
+      </span>
+      <span className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs font-bold">
+        <span>{t('pricing.best_value', 'Best value')}</span>
+        <span aria-hidden="true">•</span>
+        <span>{t('pricing.limited_time_offer', 'Limited-time offer')}</span>
+      </span>
+    </div>
+  );
+}
+
+/**
  * One paid plan as its own card (WP-A3 follow-up): while four-month and annual
  * are on sale, each has its price and its own button, so nothing has to be
  * switched before choosing.
@@ -86,6 +109,7 @@ function ProHighlights({
 function PlanCard({
   title,
   price,
+  months,
   period,
   href,
   savePercent = 0,
@@ -93,28 +117,25 @@ function PlanCard({
 }: {
   title: string;
   price: number;
+  /** Months one payment covers, for the average shown under the price. */
+  months: number;
   period: string;
   href: string;
   savePercent?: number;
   aiAnalystEnabled: boolean;
 }): React.ReactElement {
-  const { t, formatCurrency } = useLocale();
+  const { t, formatCurrency, language } = useLocale();
   const featured = savePercent > 0;
 
   return (
     <div
-      className={`relative flex flex-col justify-between gap-6 rounded-2xl border-2 bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-slate-100 p-6 shadow-2xl dark:from-[#0e121e] dark:to-[#080a10] ${
-        featured ? 'border-amber-500' : 'border-amber-500/40'
+      className={`relative flex flex-col justify-between gap-6 rounded-2xl border-2 bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-slate-100 p-6 pt-8 shadow-2xl dark:from-[#0e121e] dark:to-[#080a10] ${
+        featured
+          ? 'border-red-500 ring-4 ring-red-500/20 max-lg:mt-4'
+          : 'border-amber-500/40'
       }`}
     >
-      {featured && (
-        <div className="absolute -top-3 right-6 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-950 shadow-md">
-          {t('pricing.save_percent', 'Save {percent}%').replace(
-            '{percent}',
-            String(savePercent)
-          )}
-        </div>
-      )}
+      {featured && <PromoBadge percent={savePercent} />}
 
       <div className="space-y-4">
         <h3 className="flex items-center gap-1.5 text-lg font-extrabold text-amber-700 dark:text-amber-300">
@@ -129,6 +150,13 @@ function PlanCard({
             {period}
           </span>
         </div>
+        {/* Charged in USD, so the average is in USD too */}
+        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+          {t('pricing.average_per_month', 'Average {price} per month').replace(
+            '{price}',
+            formatChargedAmount(price / months, 'USD', language)
+          )}
+        </p>
         <TaxExcludedNote className="text-slate-600 dark:text-slate-400" />
         <Button
           asChild
@@ -262,7 +290,7 @@ export function TierComparison({
       {/* Pricing Cards Grid */}
       <div
         className={`grid grid-cols-1 gap-6 ${
-          pricingV2 ? 'lg:grid-cols-3' : 'md:grid-cols-2'
+          pricingV2 ? 'lg:grid-cols-3 lg:pt-3' : 'md:grid-cols-2'
         }`}
       >
         {/* FREE Tier Card */}
@@ -335,6 +363,7 @@ export function TierComparison({
             <PlanCard
               title={t('checkout.pro_four_month', 'PRO 4-Month')}
               price={fourMonthPrice}
+              months={4}
               period={t('pricing.per_four_months', '/ 4 months')}
               href="/checkout?billing=four_month"
               aiAnalystEnabled={aiAnalystEnabled}
@@ -342,6 +371,7 @@ export function TierComparison({
             <PlanCard
               title={t('checkout.pro_annual', 'PRO Annual')}
               price={annualPrice}
+              months={12}
               period={`/ ${t('checkout.year', 'year')}`}
               href="/checkout?billing=yearly"
               savePercent={annualSavingsPercent}

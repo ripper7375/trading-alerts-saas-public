@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Check, Sparkles, Zap, ArrowRight } from 'lucide-react';
+import { formatChargedAmount } from '@/lib/billing/invoice-amounts';
 import { useLocale } from '@/lib/context/locale-context';
 import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
@@ -42,11 +43,35 @@ function ProList(): React.ReactElement {
   );
 }
 
+/**
+ * The promotion on the card that saves money: the saving worked out from the
+ * live prices, straddling the top of the card.
+ */
+function PromoBadge({ percent }: { percent: number }): React.ReactElement {
+  const { t } = useLocale();
+  return (
+    <div className="absolute inset-x-4 -top-8 flex flex-col items-center rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-3 py-1.5 text-center text-white shadow-lg shadow-red-600/40 ring-2 ring-white dark:ring-[#06070a]">
+      <span className="text-2xl font-extrabold leading-tight">
+        {t('pricing.save_percent', 'Save {percent}%').replace(
+          '{percent}',
+          String(percent)
+        )}
+      </span>
+      <span className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs font-bold">
+        <span>{t('pricing.best_value', 'Best value')}</span>
+        <span aria-hidden="true">•</span>
+        <span>{t('pricing.limited_time_offer', 'Limited-time offer')}</span>
+      </span>
+    </div>
+  );
+}
+
 /** One paid plan as its own card, while four months and annual are on sale. */
 function PlanCard({
   title,
   price,
   listPrice,
+  months,
   period,
   href,
   savePercent = 0,
@@ -55,28 +80,25 @@ function PlanCard({
   price: number;
   /** The price before an affiliate discount, struck through when given. */
   listPrice?: number;
+  /** Months one payment covers, for the average shown under the price. */
+  months: number;
   period: string;
   href: string;
   savePercent?: number;
 }): React.ReactElement {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const formatCurrency = useHydrationSafeCurrency();
   const featured = savePercent > 0;
 
   return (
     <div
-      className={`relative flex flex-col justify-between rounded-2xl border-2 bg-gradient-to-b from-amber-50 to-white p-8 shadow-2xl shadow-amber-500/10 dark:from-[#131826] dark:to-[#0c0f18] ${
-        featured ? 'border-amber-500' : 'border-amber-500/40'
+      className={`relative flex flex-col justify-between rounded-2xl border-2 bg-gradient-to-b from-amber-50 to-white p-8 pt-10 shadow-2xl shadow-amber-500/10 dark:from-[#131826] dark:to-[#0c0f18] ${
+        featured
+          ? 'border-red-500 ring-4 ring-red-500/20 max-lg:mt-4'
+          : 'border-amber-500/40'
       }`}
     >
-      {featured && (
-        <div className="absolute -top-3.5 right-8 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-950 shadow-md">
-          {t('pricing.save_percent', 'Save {percent}%').replace(
-            '{percent}',
-            String(savePercent)
-          )}
-        </div>
-      )}
+      {featured && <PromoBadge percent={savePercent} />}
 
       <div>
         <div className="mb-4 flex items-center justify-between">
@@ -98,6 +120,19 @@ function PlanCard({
             {period}
           </span>
         </div>
+        {/* Charged in USD, so the average is in USD too. Not shown beside a
+            discounted first payment, where an average would mislead. */}
+        {listPrice === undefined && (
+          <p className="-mt-4 mb-6 text-sm font-bold text-slate-900 dark:text-white">
+            {t(
+              'pricing.average_per_month',
+              'Average {price} per month'
+            ).replace(
+              '{price}',
+              formatChargedAmount(price / months, 'USD', language)
+            )}
+          </p>
+        )}
         <TaxExcludedNote className="-mt-4 mb-6 text-slate-500 dark:text-slate-400" />
         <ProList />
       </div>
@@ -260,6 +295,7 @@ export function LandingPricing() {
                 title={t('checkout.pro_four_month', 'PRO 4-Month')}
                 price={Number(proPriceDisplay)}
                 listPrice={refDiscount ? basePrice : undefined}
+                months={4}
                 period={t('pricing.per_four_months', '/ 4 months')}
                 href="/checkout?billing=four_month"
               />
@@ -271,6 +307,7 @@ export function LandingPricing() {
                     : annualPrice
                 }
                 listPrice={refDiscount ? annualPrice : undefined}
+                months={12}
                 period={`/ ${t('checkout.year', 'year')}`}
                 href="/checkout?billing=yearly"
                 savePercent={annualSavingsPercent}
