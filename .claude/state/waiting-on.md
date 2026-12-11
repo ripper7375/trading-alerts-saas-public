@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-12-08
+updated_at: 2026-12-11
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -25,9 +25,9 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
-- **VAT on PromptPay (2026-12-10) — OPEN (Davin):** bank-transfer orders cannot add VAT. Build it before
-  registering for Thai VAT (the TH threshold alert e-mail says so). Prices are tax-exclusive; never collect
-  tax in a country before registering there.
+- **VAT collection (2026-12-11) — OPEN (Davin):** before registering anywhere, follow
+  [stripe-tax-activation.md](../../docs/runbooks/stripe-tax-activation.md). The Thai Stripe account cannot use
+  Stripe Tax and PromptPay orders have no VAT line, so do not set `STRIPE_TAX_ENABLED`.
 - **Terminal ads TA-T5 release (2026-12-08) — OPEN (Davin):** built locally, uncommitted. Order: migrate
   `<MARKETING_DB>`; deploy `operation-service` + worker; then `money-service`. Needs
   `OUTBOX_PUBLISHER_ENABLED=true`, `MARKETING_DB_INGEST_URL` (both operation services) and the Meta variables.
@@ -38,6 +38,7 @@ search it with `Grep` instead of bulk-reading.
   10 countries, 3-day trial / Renew-now fate, `DLOCAL_*` env vars, sandbox webhook, wording/OpenAPI.
   Re-derive footprint with `git grep -il dlocal`. The "post-dLocal payment method" decision is proposed in
   the Stripe US migration order below.
+- **Owner's plan (2026-12-11):** form DavinTrade LLC himself, then move to Stripe US **before ads** (order below).
 - **Stripe US migration order (2026-12-02) — PRE-DRAFT, not CONFIRMED, nothing executed (Davin + Advisor):**
   Why: the Thai Stripe account settles in THB only (no multi-currency settlement in TH), so our USD prices are
   not eligible for Adaptive Pricing, and Stripe Tax is off for it. A Wyoming LLC would open a Stripe US account
