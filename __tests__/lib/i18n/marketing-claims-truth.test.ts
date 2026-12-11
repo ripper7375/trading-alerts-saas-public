@@ -288,7 +288,7 @@ const REWRITTEN: Record<string, string> = {
   'academy.sidebar_cta_subtitle':
     'Get price alerts and the multi-timeframe overlay with DavinTrade PRO.',
   'pricing.approx_note':
-    'Prices in {currency} are approximate: converted from USD at a recent market rate. Card payments are charged in USD ({usdPrice}), and your bank converts them at its own rate.',
+    'Prices in {currency} are approximate: converted from USD at a recent market rate. **Card payments are charged in USD ({usdPrice})**, and your bank converts them at its own rate.',
 };
 
 const placeholders = (text: string): string[] =>

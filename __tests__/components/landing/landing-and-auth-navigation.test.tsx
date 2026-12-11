@@ -149,6 +149,23 @@ describe('Landing and Auth Navigation (Items 1 & 2)', () => {
     });
   });
 
+  describe('LandingHero View Pricing button', () => {
+    it.each([
+      ['signed out', null, 'unauthenticated'],
+      ['a FREE trader', { user: { tier: 'FREE' } }, 'authenticated'],
+    ])(
+      'goes to the /pricing page, not an anchor on the home page (%s)',
+      (_who, data, status) => {
+        mockUseSession.mockReturnValue({ data, status });
+
+        renderWithLocale(<LandingHero />);
+
+        const button = screen.getByRole('button', { name: /View Pricing/i });
+        expect(button.closest('a')).toHaveAttribute('href', '/pricing');
+      }
+    );
+  });
+
   describe('LandingHero XAUX vs USDX Comparison chart button', () => {
     it('links to the public /xaux-vs-usdx comparison page', () => {
       mockUseSession.mockReturnValue({

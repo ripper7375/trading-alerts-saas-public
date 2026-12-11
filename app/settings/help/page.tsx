@@ -69,7 +69,9 @@ const quickLinks = [
     title: '24/7 Email Support',
     descKey: 'settings.help.email_support_24_7_desc',
     desc: 'Get assistance via email (sub-2 hour PRO SLA)',
-    href: 'mailto:support@davintrade.app',
+    // The message form below: it delivers to support@davintrade.app itself, so
+    // it works without a mail app on the trader's device.
+    href: '#contact-support',
   },
   {
     icon: Bug,
@@ -117,20 +119,29 @@ export default function HelpPage(): React.ReactElement {
   const [expandedFAQ, setExpandedFAQ] = useState<number | null>(0);
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
-  const [sent, setSent] = useState(false);
+  const [sendState, setSendState] = useState<
+    'idle' | 'sending' | 'sent' | 'failed'
+  >('idle');
 
-  const handleSubmit = (e: React.FormEvent): void => {
+  /** Delivered by the server to support@davintrade.app, answered to the trader's account e-mail. */
+  const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
-    if (!subject || !message) return;
+    if (!subject || !message.trim() || sendState === 'sending') return;
 
-    const mailBody = encodeURIComponent(message);
-    const mailSubject = encodeURIComponent(`[${subject}] Support Request`);
-    window.location.href = `mailto:support@davintrade.app?subject=${mailSubject}&body=${mailBody}`;
-
-    setSent(true);
-    setSubject('');
-    setMessage('');
-    setTimeout(() => setSent(false), 4000);
+    setSendState('sending');
+    try {
+      const response = await fetch('/api/support/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: subject, message }),
+      });
+      if (!response.ok) throw new Error('not delivered');
+      setSendState('sent');
+      setSubject('');
+      setMessage('');
+    } catch {
+      setSendState('failed');
+    }
   };
 
   return (
@@ -176,7 +187,7 @@ export default function HelpPage(): React.ReactElement {
             </div>
           </div>
           <Button asChild className="h-9 shrink-0 text-xs font-extrabold">
-            <a href="mailto:support@davintrade.app">
+            <a href="#contact-support">
               {t('settings.help.email_support_button', 'Email Support')}
             </a>
           </Button>
@@ -198,7 +209,9 @@ export default function HelpPage(): React.ReactElement {
                 <div>
                   <h4 className="flex items-center gap-1 text-xs font-bold text-foreground">
                     {t(item.titleKey, item.title)}{' '}
-                    <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                    {item.href !== '#contact-support' && (
+                      <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                    )}
                   </h4>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {t(item.descKey, item.desc)}
@@ -248,17 +261,20 @@ export default function HelpPage(): React.ReactElement {
 
         <Separator />
 
-        {/* Contact Support Form -- real mailto compose, not a fake API call */}
-        <div className="space-y-3">
+        {/* Contact Support Form -- delivered to support@davintrade.app by POST /api/support/contact */}
+        <div id="contact-support" className="scroll-mt-6 space-y-3">
           <Label className="text-xs font-semibold text-muted-foreground">
             {t('settings.help.contact_support', 'Contact Support')}
           </Label>
-          {sent ? (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+          {sendState === 'sent' ? (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+            >
               <Check className="h-4 w-4" />{' '}
               {t(
-                'settings.help.opening_email_client',
-                'Opening your email client to send this to support@davintrade.app...'
+                'settings.help.sent_ok',
+                'Your message has been sent to our support team. We will reply by email.'
               )}
             </div>
           ) : (
@@ -309,12 +325,28 @@ export default function HelpPage(): React.ReactElement {
                 />
               </div>
 
+              {sendState === 'failed' && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs font-bold text-rose-700 dark:text-rose-300"
+                >
+                  {t(
+                    'settings.help.send_failed',
+                    'We could not send your message. Please try again, or email support@davintrade.app.'
+                  )}
+                </p>
+              )}
+
               <Button
                 type="submit"
-                disabled={!subject || !message.trim()}
+                disabled={
+                  !subject || !message.trim() || sendState === 'sending'
+                }
                 className="h-9 text-xs font-extrabold"
               >
-                {t('settings.help.send_via_email', 'Send via Email')}
+                {sendState === 'sending'
+                  ? t('settings.help.sending', 'Sending...')
+                  : t('settings.help.send_via_email', 'Send via Email')}
               </Button>
             </form>
           )}

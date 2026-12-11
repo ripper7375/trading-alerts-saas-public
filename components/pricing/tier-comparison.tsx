@@ -11,6 +11,9 @@ import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { FREE_TIER_CONFIG, PRO_TIER_CONFIG } from '@/lib/tier-config';
 import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
+import { MarkedText } from '@/components/pricing/marked-text';
+import { TrialBadge, TrialFootnote } from '@/components/pricing/trial-footnote';
+import { useTrialOffer, type TrialOffer } from '@/lib/hooks/useTrialOffer';
 
 /**
  * Ported from seed-code's tier-comparison.tsx, which hardcoded the PRO price
@@ -114,6 +117,7 @@ function PlanCard({
   href,
   savePercent = 0,
   aiAnalystEnabled,
+  trialOffer,
 }: {
   title: string;
   price: number;
@@ -123,6 +127,8 @@ function PlanCard({
   href: string;
   savePercent?: number;
   aiAnalystEnabled: boolean;
+  /** Whether this visitor is told about the 7-day free trial under the button. */
+  trialOffer: TrialOffer;
 }): React.ReactElement {
   const { t, formatCurrency } = useLocale();
   const featured = savePercent > 0;
@@ -166,6 +172,7 @@ function PlanCard({
             <ArrowRight className="ml-1.5 h-4 w-4" />
           </Link>
         </Button>
+        <TrialBadge offer={trialOffer} />
       </div>
 
       <ProHighlights aiAnalystEnabled={aiAnalystEnabled} />
@@ -187,6 +194,7 @@ export function TierComparison({
     pricingV2 = false,
   } = useAffiliateConfig();
   const [isAnnual, setIsAnnual] = useState(false);
+  const trialOffer = useTrialOffer();
   const periodPrice = isAnnual ? annualPrice : monthlyPrice;
 
   const features = [
@@ -366,6 +374,7 @@ export function TierComparison({
               period={t('pricing.per_four_months', '/ 4 months')}
               href="/checkout?billing=four_month"
               aiAnalystEnabled={aiAnalystEnabled}
+              trialOffer={trialOffer}
             />
             <PlanCard
               title={t('checkout.pro_annual', 'PRO Annual')}
@@ -375,6 +384,7 @@ export function TierComparison({
               href="/checkout?billing=yearly"
               savePercent={annualSavingsPercent}
               aiAnalystEnabled={aiAnalystEnabled}
+              trialOffer={trialOffer}
             />
           </>
         ) : (
@@ -438,36 +448,50 @@ export function TierComparison({
         )}
       </div>
 
-      {/* Local prices are an approximation of the USD charge */}
+      {/* How to cancel the free trial without a charge, and when it ends */}
+      {pricingV2 && <TrialFootnote offer={trialOffer} />}
+
+      {/* Local prices are an approximation of the USD charge; what the card is
+          charged is stressed in red so no one reads the local figure as the charge */}
       {currency && currency !== 'USD' && (
         <p className="mx-auto max-w-3xl text-center text-xs text-slate-600 dark:text-slate-400">
-          {t(
-            'pricing.approx_note',
-            'Prices in {currency} are approximate: converted from USD at a recent market rate. Card payments are charged in USD ({usdPrice}), and your bank converts them at its own rate.'
-          )
-            .replace('{currency}', currency)
-            .replace(
-              '{usdPrice}',
-              (pricingV2
-                ? [
-                    [fourMonthPrice, t('checkout.four_months', '4 months')],
-                    [annualPrice, t('checkout.year', 'year')],
-                  ]
-                : [
-                    [
-                      periodPrice,
-                      isAnnual
-                        ? t('checkout.year', 'year')
-                        : t('checkout.month', 'month'),
-                    ],
-                  ]
-              )
-                .map(
-                  ([usd, per]) =>
-                    `${formatChargedAmount(usd as number, 'USD', language)} / ${per}`
+          <MarkedText
+            text={t(
+              'pricing.approx_note',
+              'Prices in {currency} are approximate: converted from USD at a recent market rate. **Card payments are charged in USD ({usdPrice})**, and your bank converts them at its own rate.'
+            )
+              .replace('{currency}', currency)
+              .replace(
+                '{usdPrice}',
+                (pricingV2
+                  ? [
+                      [fourMonthPrice, t('checkout.four_months', '4 months')],
+                      [annualPrice, t('checkout.year', 'year')],
+                    ]
+                  : [
+                      [
+                        periodPrice,
+                        isAnnual
+                          ? t('checkout.year', 'year')
+                          : t('checkout.month', 'month'),
+                      ],
+                    ]
                 )
-                .join(', ')
+                  .map(
+                    ([usd, per]) =>
+                      `${formatChargedAmount(usd as number, 'USD', language)} / ${per}`
+                  )
+                  .join(', ')
+              )}
+            render={(part) => (
+              <strong
+                data-testid="card-charge-note"
+                className="font-extrabold text-red-600 dark:text-red-400"
+              >
+                {part}
+              </strong>
             )}
+          />
         </p>
       )}
 

@@ -114,12 +114,15 @@ const EMAIL_CONFIG = {
  * @param to - Recipient email address
  * @param subject - Email subject
  * @param html - HTML content
+ * @param options - `replyTo`: where a reply goes, instead of the configured one
+ *   (a message from a trader to support is answered to the trader)
  * @returns Promise resolving to send result
  */
 export async function sendEmail(
   to: string,
   subject: string,
-  html: string
+  html: string,
+  options: { replyTo?: string } = {}
 ): Promise<{
   success: boolean;
   messageId?: string;
@@ -146,7 +149,7 @@ export async function sendEmail(
       to,
       subject,
       html,
-      reply_to: EMAIL_CONFIG.replyTo,
+      reply_to: options.replyTo ?? EMAIL_CONFIG.replyTo,
     });
 
     if (result.error) {

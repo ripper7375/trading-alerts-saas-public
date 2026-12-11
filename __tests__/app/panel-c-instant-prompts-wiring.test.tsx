@@ -18,10 +18,12 @@ jest.mock('@/lib/auth/auth-options', () => ({ authOptions: {} }));
 jest.mock('@/lib/i18n/server-metadata', () => ({
   localizedMetadata: jest.fn(),
 }));
+const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({
   redirect: jest.fn((to: string) => {
     throw new Error(`NEXT_REDIRECT:${to}`);
   }),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 jest.mock('@/components/workspace/trading-workspace', () => ({
@@ -41,22 +43,6 @@ jest.mock('@/components/workspace/trading-workspace', () => ({
       data-reply={String(props.replyEnabled)}
       data-upgrade={String(typeof props.onOpenUpgradeModal === 'function')}
       onClick={props.onOpenUpgradeModal}
-    />
-  ),
-}));
-
-jest.mock('@/components/ui/pro-upgrade-modal', () => ({
-  ProUpgradeModal: ({
-    isOpen,
-    featureName,
-  }: {
-    isOpen: boolean;
-    featureName?: string;
-  }) => (
-    <div
-      data-testid="upgrade-modal"
-      data-open={String(isOpen)}
-      data-feature={featureName}
     />
   ),
 }));
@@ -228,29 +214,17 @@ describe('the workspace shells hand the flag to the shared workspace', () => {
     );
   });
 
-  it('/free: FREE, the flag as given, and a press can open the upgrade modal', () => {
+  it('/free: FREE, the flag as given, and an upgrade press goes straight to /pricing (no modal)', () => {
     render(<FreeWorkspace instantPromptsEnabled />);
     const workspace = screen.getByTestId('workspace');
     expect(workspace).toHaveAttribute('data-tier', 'FREE');
     expect(workspace).toHaveAttribute('data-instant', 'true');
     expect(workspace).toHaveAttribute('data-upgrade', 'true');
-    expect(screen.getByTestId('upgrade-modal')).toHaveAttribute(
-      'data-open',
-      'false'
-    );
+    expect(mockPush).not.toHaveBeenCalled();
     fireEvent.click(workspace);
-    expect(screen.getByTestId('upgrade-modal')).toHaveAttribute(
-      'data-open',
-      'true'
-    );
-  });
-
-  it('/free: the upgrade modal names only what PRO has today (TA-P9)', () => {
-    render(<FreeWorkspace />);
-    expect(screen.getByTestId('upgrade-modal')).toHaveAttribute(
-      'data-feature',
-      'PRO chart tools and alerts'
-    );
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/pricing');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('/free: the workspace is told whether the AI Analyst is live (TA-P9)', () => {
