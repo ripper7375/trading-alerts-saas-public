@@ -22,6 +22,8 @@ let mockPathname = '/checkout';
 let mockSearchParams = new URLSearchParams();
 const mockRedirect = jest.fn();
 const mockFetch = jest.fn();
+/** Units of the viewer's currency per USD; 1 unless a test changes it. */
+let mockRate = 1;
 
 jest.mock('next/navigation', () => ({
   usePathname: () => mockPathname,
@@ -38,7 +40,7 @@ jest.mock('next-auth/react', () => ({
 jest.mock('@/lib/context/locale-context', () => ({
   useLocale: () => ({
     t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key,
-    formatCurrency: (usd: number) => `$${usd.toFixed(2)}`,
+    formatCurrency: (usd: number) => `$${(usd * mockRate).toFixed(2)}`,
     formatDate: (v: string) => v,
     currency: 'USD',
     language: 'en-US',
@@ -47,7 +49,8 @@ jest.mock('@/lib/context/locale-context', () => ({
     dictionary[k] ?? fallback ?? k,
 }));
 jest.mock('@/lib/hooks/useHydrationSafeCurrency', () => ({
-  useHydrationSafeCurrency: () => (usd: number) => `$${usd.toFixed(2)}`,
+  useHydrationSafeCurrency: () => (usd: number) =>
+    `$${(usd * mockRate).toFixed(2)}`,
 }));
 jest.mock('@/components/payments/fx-rate-attribution', () => ({
   FxRateAttribution: () => null,
@@ -92,6 +95,15 @@ function expectNoMonthlyClaim(container: HTMLElement): void {
   expect(container.textContent ?? '').not.toMatch(MONTHLY_CLAIM);
 }
 
+/** The cards' averages are not a monthly offer; check everything else. */
+function expectNoMonthlyOffer(container: HTMLElement): void {
+  const rest = (container.textContent ?? '').replace(
+    /Average \$[\d.]+ per month/g,
+    ''
+  );
+  expect(rest).not.toMatch(MONTHLY_CLAIM);
+}
+
 function postedPeriod(): string {
   // Not calls[0]: the no-card trial question (WP-B1b) is asked first.
   const call = mockFetch.mock.calls.find(
@@ -103,6 +115,7 @@ function postedPeriod(): string {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRate = 1;
   mockPathname = '/checkout/stripe';
   mockSearchParams = new URLSearchParams();
   global.fetch = mockFetch;
@@ -112,40 +125,62 @@ beforeEach(() => {
   });
 });
 
+/** FREE, four months and annual: one card each, nothing to switch. */
+function expectThreeCards(): void {
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.getByText('$95.00')).toBeInTheDocument();
+  expect(screen.getByText('/ 4 months')).toBeInTheDocument();
+  expect(screen.getByText('$205.00')).toBeInTheDocument();
+  expect(screen.getByText('/ year')).toBeInTheDocument();
+  expect(screen.getByText('Save 28%')).toBeInTheDocument();
+  // 95 over four months and 205 over twelve, from the live prices
+  expect(screen.getByText('Average $23.75 per month')).toBeInTheDocument();
+  expect(screen.getByText('Average $17.08 per month')).toBeInTheDocument();
+  // one promotion, on the card that saves money
+  expect(screen.getAllByText('Best value')).toHaveLength(1);
+  expect(screen.getAllByText('Limited-time offer')).toHaveLength(1);
+  expect(
+    screen.getByRole('link', { name: /Choose PRO 4-Month/ })
+  ).toHaveAttribute('href', '/checkout?billing=four_month');
+  expect(
+    screen.getByRole('link', { name: /Choose PRO Annual/ })
+  ).toHaveAttribute('href', '/checkout?billing=yearly');
+}
+
 describe('/pricing (TierComparison)', () => {
-  it('toggles 4-month and annual, never monthly, and links to the matching checkout', () => {
+  it('shows free, 4-month and annual side by side, never monthly', () => {
     const { container } = render(<TierComparison />);
 
+    expectThreeCards();
     expect(
-      screen.getByRole('radio', { name: /4-Month Billing/ })
-    ).toBeChecked();
-    expect(screen.queryByRole('radio', { name: /Monthly Billing/ })).toBeNull();
-    expect(screen.getByText('$95.00')).toBeInTheDocument();
-    expect(screen.getByText(/\/ 4 months/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: /Upgrade to PRO Now/ })
-    ).toHaveAttribute('href', '/checkout?billing=four_month');
-    expectNoMonthlyClaim(container);
-
-    fireEvent.click(screen.getByRole('radio', { name: /Annual Billing/ }));
-    expect(screen.getByText('$205.00')).toBeInTheDocument();
-    expect(screen.getByText('Save 28%')).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: /Upgrade to PRO Now/ })
-    ).toHaveAttribute('href', '/checkout?billing=yearly');
-    expectNoMonthlyClaim(container);
+      screen.getByRole('link', { name: /Get Started Free/ })
+    ).toBeVisible();
+    // no card claims a popularity nobody has measured
+    expect(screen.queryByText(/MOST POPULAR/)).toBeNull();
+    expectNoMonthlyOffer(container);
   });
 });
 
 describe('landing pricing', () => {
-  it('prices PRO every 4 months with the yearly alternative', () => {
+  it('shows free, 4-month and annual side by side', () => {
     const { container } = render(<LandingPricing />);
-    expect(screen.getByText('$95.00')).toBeInTheDocument();
-    expect(screen.getByText('/ 4 months')).toBeInTheDocument();
-    expect(
-      screen.getByText('or $205.00 per year (save 28%)')
-    ).toBeInTheDocument();
-    expectNoMonthlyClaim(container);
+
+    expectThreeCards();
+    expect(screen.queryByText(/POPULAR PRO TIER/)).toBeNull();
+    expectNoMonthlyOffer(container);
+  });
+});
+
+describe('average price per month', () => {
+  it.each([
+    ['/pricing', () => <TierComparison />],
+    ['the home page', () => <LandingPricing />],
+  ])("is in the viewer's currency on %s", (_name, surface) => {
+    mockRate = 2;
+    render(surface());
+
+    expect(screen.getByText('Average $47.50 per month')).toBeInTheDocument();
+    expect(screen.getByText('Average $34.17 per month')).toBeInTheDocument();
   });
 });
 

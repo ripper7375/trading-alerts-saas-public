@@ -11,6 +11,138 @@ import { useHydrationSafeCurrency } from '@/lib/hooks/useHydrationSafeCurrency';
 import { PRO_TIER_CONFIG } from '@/lib/tier-config';
 import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
 
+/** What PRO adds, listed on every paid card. */
+function ProList(): React.ReactElement {
+  const { t } = useLocale();
+  return (
+    <ul className="mb-8 space-y-3 text-sm text-slate-800 dark:text-slate-200">
+      <li className="flex items-center space-x-3">
+        <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <span className="font-bold">{t('M5-on-M15 Channel Overlay')}</span>
+      </li>
+      <li className="flex items-center space-x-3">
+        <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <span>
+          {t(
+            'terminalAds.freeModal.pro_watermark',
+            'Everything in Free — without any chart watermark'
+          )}
+        </span>
+      </li>
+      <li className="flex items-center space-x-3">
+        <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <span>
+          {t(
+            'pricing.landing_price_alerts',
+            'Up to {count} Price Breach Alerts'
+          ).replace('{count}', String(PRO_TIER_CONFIG.maxAlerts))}
+        </span>
+      </li>
+    </ul>
+  );
+}
+
+/**
+ * The promotion on the card that saves money: the saving worked out from the
+ * live prices, straddling the top of the card.
+ */
+function PromoBadge({ percent }: { percent: number }): React.ReactElement {
+  const { t } = useLocale();
+  return (
+    <div className="absolute left-1/2 top-0 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 translate-y-[calc(1.25rem-100%)] flex-col items-center rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-3 py-1.5 text-center text-white shadow-lg shadow-red-600/40 ring-2 ring-white dark:ring-[#06070a]">
+      <span className="text-2xl font-extrabold leading-tight">
+        {t('pricing.save_percent', 'Save {percent}%').replace(
+          '{percent}',
+          String(percent)
+        )}
+      </span>
+      <span className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs font-bold">
+        <span>{t('pricing.best_value', 'Best value')}</span>
+        <span aria-hidden="true">•</span>
+        <span>{t('pricing.limited_time_offer', 'Limited-time offer')}</span>
+      </span>
+    </div>
+  );
+}
+
+/** One paid plan as its own card, while four months and annual are on sale. */
+function PlanCard({
+  title,
+  price,
+  listPrice,
+  months,
+  period,
+  href,
+  savePercent = 0,
+}: {
+  title: string;
+  price: number;
+  /** The price before an affiliate discount, struck through when given. */
+  listPrice?: number;
+  /** Months one payment covers, for the average shown under the price. */
+  months: number;
+  period: string;
+  href: string;
+  savePercent?: number;
+}): React.ReactElement {
+  const { t } = useLocale();
+  const formatCurrency = useHydrationSafeCurrency();
+  const featured = savePercent > 0;
+
+  return (
+    <div
+      className={`relative flex flex-col justify-between rounded-2xl border-2 bg-gradient-to-b from-amber-50 to-white p-8 pt-10 shadow-2xl shadow-amber-500/10 dark:from-[#131826] dark:to-[#0c0f18] ${
+        featured
+          ? 'border-red-500 ring-4 ring-red-500/20 max-lg:mt-4'
+          : 'border-amber-500/40'
+      }`}
+    >
+      {featured && <PromoBadge percent={savePercent} />}
+
+      <div>
+        <div className="mb-4 flex items-center justify-between">
+          <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+            <Sparkles className="h-3.5 w-3.5" />
+            {title}
+          </span>
+        </div>
+        <div className="mb-6 flex items-baseline space-x-2">
+          {listPrice !== undefined && (
+            <span className="font-mono text-lg text-slate-400 line-through dark:text-slate-600">
+              {formatCurrency(listPrice)}
+            </span>
+          )}
+          <span className="font-mono text-4xl font-extrabold text-slate-900 dark:text-white">
+            {formatCurrency(price)}
+          </span>
+          <span className="text-sm text-slate-500 dark:text-slate-400">
+            {period}
+          </span>
+        </div>
+        {/* Not shown beside a discounted first payment, where an average
+            would mislead. */}
+        {listPrice === undefined && (
+          <p className="-mt-4 mb-6 text-sm font-bold text-slate-900 dark:text-white">
+            {t(
+              'pricing.average_per_month',
+              'Average {price} per month'
+            ).replace('{price}', formatCurrency(price / months))}
+          </p>
+        )}
+        <TaxExcludedNote className="-mt-4 mb-6 text-slate-500 dark:text-slate-400" />
+        <ProList />
+      </div>
+
+      <Link href={href}>
+        <Button className="h-11 w-full bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 font-extrabold text-slate-950 shadow-lg shadow-amber-500/25 hover:from-amber-400 hover:to-amber-500">
+          {t('pricing.choose_plan', 'Choose {plan}').replace('{plan}', title)}
+          <ArrowRight className="ml-1.5 h-4 w-4" />
+        </Button>
+      </Link>
+    </div>
+  );
+}
+
 /**
  * Ported from seed-code's landing-pricing.tsx, which hardcoded the PRO price
  * ($49/month) with no live-data binding at all. The main repo's prior landing
@@ -89,7 +221,11 @@ export function LandingPricing() {
         )}
 
         {/* Pricing Cards Grid */}
-        <div className="mx-auto grid max-w-4xl grid-cols-1 gap-8 md:grid-cols-2">
+        <div
+          className={`mx-auto grid grid-cols-1 gap-8 ${
+            pricingV2 ? 'max-w-6xl lg:grid-cols-3' : 'max-w-4xl md:grid-cols-2'
+          }`}
+        >
           {/* FREE Tier Card */}
           <div className="relative flex flex-col justify-between rounded-2xl border border-slate-200 bg-white/80 p-8 shadow-xl backdrop-blur-md dark:border-slate-800 dark:bg-[#0c101a]/80">
             <div>
@@ -148,87 +284,86 @@ export function LandingPricing() {
             </Link>
           </div>
 
-          {/* PRO Tier Card */}
-          <div className="relative flex flex-col justify-between rounded-2xl border-2 border-amber-500/60 bg-gradient-to-b from-amber-50 to-white p-8 shadow-2xl shadow-amber-500/10 dark:from-[#131826] dark:to-[#0c0f18]">
-            <div className="absolute -top-3.5 right-8 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-950 shadow-md">
-              {t('POPULAR PRO TIER')}
-            </div>
-
-            <div>
-              <div className="mb-4 flex items-center justify-between">
-                <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {t('PRO QUANTITATIVE SUITE')}
-                </span>
+          {/* PRO: one card for monthly; four months and annual each have one */}
+          {pricingV2 ? (
+            <>
+              <PlanCard
+                title={t('checkout.pro_four_month', 'PRO 4-Month')}
+                price={Number(proPriceDisplay)}
+                listPrice={refDiscount ? basePrice : undefined}
+                months={4}
+                period={t('pricing.per_four_months', '/ 4 months')}
+                href="/checkout?billing=four_month"
+              />
+              <PlanCard
+                title={t('checkout.pro_annual', 'PRO Annual')}
+                price={
+                  refDiscount
+                    ? calculateDiscountedPrice(annualPrice)
+                    : annualPrice
+                }
+                listPrice={refDiscount ? annualPrice : undefined}
+                months={12}
+                period={`/ ${t('checkout.year', 'year')}`}
+                href="/checkout?billing=yearly"
+                savePercent={annualSavingsPercent}
+              />
+            </>
+          ) : (
+            <div className="relative flex flex-col justify-between rounded-2xl border-2 border-amber-500/60 bg-gradient-to-b from-amber-50 to-white p-8 shadow-2xl shadow-amber-500/10 dark:from-[#131826] dark:to-[#0c0f18]">
+              <div className="absolute -top-3.5 right-8 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-950 shadow-md">
+                {t('POPULAR PRO TIER')}
               </div>
-              <div className="mb-6 flex items-baseline space-x-2">
-                {affiliateCode && (
-                  <span className="font-mono text-lg text-slate-400 line-through dark:text-slate-600">
-                    {formatCurrency(basePrice)}
+
+              <div>
+                <div className="mb-4 flex items-center justify-between">
+                  <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {t('PRO QUANTITATIVE SUITE')}
                   </span>
-                )}
-                <span className="font-mono text-4xl font-extrabold text-slate-900 dark:text-white">
-                  {formatCurrency(Number(proPriceDisplay))}
-                </span>
-                <span className="text-sm text-slate-500 dark:text-slate-400">
-                  {pricingV2
-                    ? t('pricing.per_four_months', '/ 4 months')
-                    : t('/ month')}
-                </span>
+                </div>
+                <div className="mb-6 flex items-baseline space-x-2">
+                  {affiliateCode && (
+                    <span className="font-mono text-lg text-slate-400 line-through dark:text-slate-600">
+                      {formatCurrency(basePrice)}
+                    </span>
+                  )}
+                  <span className="font-mono text-4xl font-extrabold text-slate-900 dark:text-white">
+                    {formatCurrency(Number(proPriceDisplay))}
+                  </span>
+                  <span className="text-sm text-slate-500 dark:text-slate-400">
+                    {t('/ month')}
+                  </span>
+                </div>
+                <p className="-mt-4 mb-6 text-xs text-slate-600 dark:text-slate-400">
+                  {(annualSavingsPercent > 0
+                    ? t(
+                        'pricing.or_annual_save',
+                        'or {price} per year (save {percent}%)'
+                      )
+                    : t('pricing.or_annual', 'or {price} per year')
+                  )
+                    .replace('{price}', formatCurrency(annualPrice))
+                    .replace('{percent}', String(annualSavingsPercent))}
+                </p>
+                <TaxExcludedNote className="-mt-4 mb-6 text-slate-500 dark:text-slate-400" />
+                <p className="mb-6 text-sm text-slate-700 dark:text-slate-300">
+                  {t(
+                    'Multi-timeframe channel overlay, up to 100 price alerts, and charts without watermark.'
+                  )}
+                </p>
+
+                <ProList />
               </div>
-              <p className="-mt-4 mb-6 text-xs text-slate-600 dark:text-slate-400">
-                {(annualSavingsPercent > 0
-                  ? t(
-                      'pricing.or_annual_save',
-                      'or {price} per year (save {percent}%)'
-                    )
-                  : t('pricing.or_annual', 'or {price} per year')
-                )
-                  .replace('{price}', formatCurrency(annualPrice))
-                  .replace('{percent}', String(annualSavingsPercent))}
-              </p>
-              <TaxExcludedNote className="-mt-4 mb-6 text-slate-500 dark:text-slate-400" />
-              <p className="mb-6 text-sm text-slate-700 dark:text-slate-300">
-                {t(
-                  'Multi-timeframe channel overlay, up to 100 price alerts, and charts without watermark.'
-                )}
-              </p>
 
-              <ul className="mb-8 space-y-3 text-sm text-slate-800 dark:text-slate-200">
-                <li className="flex items-center space-x-3">
-                  <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <span className="font-bold">
-                    {t('M5-on-M15 Channel Overlay')}
-                  </span>
-                </li>
-                <li className="flex items-center space-x-3">
-                  <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <span>
-                    {t(
-                      'terminalAds.freeModal.pro_watermark',
-                      'Everything in Free — without any chart watermark'
-                    )}
-                  </span>
-                </li>
-                <li className="flex items-center space-x-3">
-                  <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <span>
-                    {t(
-                      'pricing.landing_price_alerts',
-                      'Up to {count} Price Breach Alerts'
-                    ).replace('{count}', String(PRO_TIER_CONFIG.maxAlerts))}
-                  </span>
-                </li>
-              </ul>
+              <Link href="/checkout">
+                <Button className="h-11 w-full bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 font-extrabold text-slate-950 shadow-lg shadow-amber-500/25 hover:from-amber-400 hover:to-amber-500">
+                  {t('Upgrade to PRO Access')}
+                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Button>
+              </Link>
             </div>
-
-            <Link href="/checkout">
-              <Button className="h-11 w-full bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 font-extrabold text-slate-950 shadow-lg shadow-amber-500/25 hover:from-amber-400 hover:to-amber-500">
-                {t('Upgrade to PRO Access')}
-                <ArrowRight className="ml-1.5 h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
+          )}
         </div>
         <FxRateAttribution className="mt-5 text-center" />
       </div>
