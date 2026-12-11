@@ -18,6 +18,13 @@ country before DavinTrade is registered there.
   account without Stripe Tax is expected to refuse it. This has not been tested.
 - Bank-transfer (PromptPay) orders have no VAT line at all. It has to be built before registering in Thailand.
 
+## The owner's plan (2026-12-11)
+
+- Davin forms DavinTrade LLC himself, without a formation agent. This is in progress and will take a while.
+- Payments then move to a Stripe US account **before ads start**, so route A below is the intended one.
+- Before ads: confirm the company is registered, and that the legal name and address shown on the site
+  (footer, privacy page) match the registration.
+
 ## When to start
 
 The daily job `/api/cron/tax-threshold` e-mails `ADMIN_NOTIFY_EMAIL` when a country passes 60, 80, 95 or 100

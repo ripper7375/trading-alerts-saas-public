@@ -38,6 +38,7 @@ search it with `Grep` instead of bulk-reading.
   10 countries, 3-day trial / Renew-now fate, `DLOCAL_*` env vars, sandbox webhook, wording/OpenAPI.
   Re-derive footprint with `git grep -il dlocal`. The "post-dLocal payment method" decision is proposed in
   the Stripe US migration order below.
+- **Owner's plan (2026-12-11):** form DavinTrade LLC himself, then move to Stripe US **before ads** (order below).
 - **Stripe US migration order (2026-12-02) — PRE-DRAFT, not CONFIRMED, nothing executed (Davin + Advisor):**
   Why: the Thai Stripe account settles in THB only (no multi-currency settlement in TH), so our USD prices are
   not eligible for Adaptive Pricing, and Stripe Tax is off for it. A Wyoming LLC would open a Stripe US account
