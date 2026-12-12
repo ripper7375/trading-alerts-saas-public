@@ -31,6 +31,14 @@ interface Batch {
 interface Overview {
   enabled: boolean;
   priceUsd: number;
+  mode: 'MANUAL' | 'AUTO';
+  auto: {
+    days: number[];
+    validDays: number;
+    minValidDays: number;
+    maxValidDays: number;
+    nextRun: string;
+  };
   validDays: { default: number; min: number; max: number };
   maxRecipients: number;
   batches: Batch[];
@@ -55,6 +63,8 @@ export default function AdminPrivateOffersPage(): React.ReactElement {
     null
   );
 
+  const [mode, setMode] = useState<'MANUAL' | 'AUTO'>('MANUAL');
+  const [autoDays, setAutoDays] = useState('7');
   const [price, setPrice] = useState('20');
   const [reason, setReason] = useState('');
   const [segment, setSegment] = useState<Segment>('TRIAL_CANCELLED');
@@ -71,6 +81,8 @@ export default function AdminPrivateOffersPage(): React.ReactElement {
       const data = (await response.json()) as Overview;
       setOverview(data);
       setPrice(String(data.priceUsd));
+      setMode(data.mode);
+      setAutoDays(String(data.auto.validDays));
       setValidDays(String(data.validDays.default));
     } catch (error) {
       setMessage({
@@ -109,6 +121,35 @@ export default function AdminPrivateOffersPage(): React.ReactElement {
       setMessage({
         ok: true,
         text: 'Price saved. It applies to offers sent from now on.',
+      });
+      await load();
+    } catch (error) {
+      setMessage({
+        ok: false,
+        text: error instanceof Error ? error.message : 'Failed to save',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveMode = async (event: React.FormEvent): Promise<void> => {
+    event.preventDefault();
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch('/api/admin/private-offers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode, autoValidDays: Number(autoDays) }),
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      setMessage({
+        ok: true,
+        text:
+          mode === 'AUTO'
+            ? 'Automatic sending is on. The next run is shown above.'
+            : 'Manual sending is on. Nothing is sent unless you press send.',
       });
       await load();
     } catch (error) {
@@ -182,6 +223,10 @@ export default function AdminPrivateOffersPage(): React.ReactElement {
     }
   };
 
+  // While the schedule sends, the by-hand send to the "cancelled the trial" group is off.
+  const autoBlocksSend =
+    overview?.mode === 'AUTO' && segment === 'TRIAL_CANCELLED';
+
   if (loading) return <p className="p-6">Loading…</p>;
 
   return (
@@ -218,6 +263,77 @@ export default function AdminPrivateOffersPage(): React.ReactElement {
           {message.text}
         </div>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>How the offer is sent</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={saveMode} className="space-y-3">
+            <fieldset className="space-y-2">
+              <legend className="sr-only">Send mode</legend>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="mode"
+                  className="mt-1"
+                  checked={mode === 'MANUAL'}
+                  onChange={() => setMode('MANUAL')}
+                />
+                <span>
+                  <strong>Manual.</strong> Nothing is sent unless you press send
+                  below.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="mode"
+                  className="mt-1"
+                  checked={mode === 'AUTO'}
+                  onChange={() => setMode('AUTO')}
+                />
+                <span>
+                  <strong>Automatic.</strong> On the{' '}
+                  {overview?.auto.days.join(' and ')} of every month at 12:00
+                  Thailand time the system sends the offer to everyone who
+                  cancelled the 7-day trial in time and has never been sent an
+                  offer. Nobody is offered twice automatically.
+                </span>
+              </label>
+            </fieldset>
+            <div className="max-w-xs space-y-1">
+              <Label htmlFor="auto-days">
+                Automatic offer valid for (days)
+              </Label>
+              <Input
+                id="auto-days"
+                type="number"
+                min={overview?.auto.minValidDays ?? 1}
+                max={overview?.auto.maxValidDays ?? 14}
+                value={autoDays}
+                onChange={(e) => setAutoDays(e.target.value)}
+              />
+            </div>
+            <p className="text-sm" data-testid="mode-status">
+              {overview?.mode === 'AUTO' ? (
+                <>
+                  Automatic sending is <strong>on</strong>. Next run:{' '}
+                  {new Date(overview.auto.nextRun).toLocaleString()}.
+                </>
+              ) : (
+                <>
+                  Manual sending is <strong>on</strong>; the schedule sends
+                  nothing.
+                </>
+              )}
+            </p>
+            <Button type="submit" disabled={busy}>
+              Save sending mode
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -332,12 +448,23 @@ export default function AdminPrivateOffersPage(): React.ReactElement {
               <Button
                 type="button"
                 onClick={() => void send()}
-                disabled={busy || !overview?.enabled}
+                disabled={busy || !overview?.enabled || autoBlocksSend}
               >
                 Send to {preview.count} user(s)
               </Button>
             )}
           </div>
+
+          {autoBlocksSend && (
+            <p
+              role="status"
+              className="rounded-md border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900"
+            >
+              Automatic sending is on, so this group is sent to by the schedule.
+              You can still preview it. To send by hand, switch to manual above,
+              or send to named accounts.
+            </p>
+          )}
 
           {preview && (
             <div
@@ -396,7 +523,11 @@ export default function AdminPrivateOffersPage(): React.ReactElement {
                     <td>{batch.active}</td>
                     <td>{batch.redeemed}</td>
                     <td>{batch.expired}</td>
-                    <td className="max-w-[8rem] truncate">{batch.createdBy}</td>
+                    <td className="max-w-[8rem] truncate">
+                      {batch.createdBy === 'auto'
+                        ? 'Automatic'
+                        : batch.createdBy}
+                    </td>
                   </tr>
                 ))}
               </tbody>

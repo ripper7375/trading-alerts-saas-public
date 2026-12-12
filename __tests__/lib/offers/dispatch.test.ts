@@ -47,7 +47,9 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 
 import {
+  AUTO_SENDER,
   clampValidDays,
+  dispatchAutoOffers,
   dispatchOffers,
   findRecipients,
   listBatches,
@@ -265,5 +267,105 @@ describe('listBatches', () => {
         createdBy: 'admin-1',
       },
     ]);
+  });
+});
+
+describe('dispatchAutoOffers (the 2nd and the 17th)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockOfferUpdateMany.mockResolvedValue({ count: 0 });
+    // the price key, then the automatic validity key
+    mockConfigFindUnique.mockImplementation(
+      async ({ where }: { where: { key: string } }) =>
+        where.key === 'private_monthly_offer_price'
+          ? { value: '20.00' }
+          : where.key === 'private_offer_auto_valid_days'
+            ? { value: '5' }
+            : null
+    );
+    mockOfferCreateMany.mockImplementation(
+      async ({ data }: { data: unknown[] }) => ({ count: data.length })
+    );
+    mockOfferFindMany.mockResolvedValue([]); // nobody was ever sent an offer
+  });
+
+  it('sends to everyone who cancelled in time and was never offered, as "auto", for the automatic validity', async () => {
+    givenCancelledTrials(['u1', 'u2']);
+
+    const result = await dispatchAutoOffers(NOW);
+
+    expect(result).toMatchObject({ status: 'SENT', sent: 2, priceUsd: 20 });
+    const args = mockOfferCreateMany.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>[];
+    };
+    expect(args.data.map((row) => row['userId'])).toEqual(['u1', 'u2']);
+    for (const row of args.data) {
+      expect(row).toMatchObject({
+        createdBy: AUTO_SENDER,
+        status: 'ACTIVE',
+        priceUsd: 20,
+        expiresAt: new Date(NOW.getTime() + 5 * DAY), // the configured 5 days
+      });
+    }
+  });
+
+  it('never offers twice: someone who already had an offer, lapsed or not, is left alone', async () => {
+    givenCancelledTrials(['u1', 'u2', 'u3']);
+    mockOfferFindMany.mockResolvedValue([{ userId: 'u2' }]);
+
+    const result = await dispatchAutoOffers(NOW);
+
+    expect(result).toMatchObject({ status: 'SENT', sent: 2 });
+    const args = mockOfferCreateMany.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>[];
+    };
+    expect(args.data.map((row) => row['userId'])).toEqual(['u1', 'u3']);
+    // asks about every candidate, any status
+    expect(mockOfferFindMany.mock.calls[0]?.[0]).toMatchObject({
+      where: { userId: { in: ['u1', 'u2', 'u3'] } },
+    });
+  });
+
+  it('sends nothing when nobody is eligible', async () => {
+    givenCancelledTrials([]);
+    await expect(dispatchAutoOffers(NOW)).resolves.toEqual({
+      status: 'NOBODY',
+    });
+    expect(mockOfferCreateMany).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when everyone eligible was offered before (a repeated run is harmless)', async () => {
+    givenCancelledTrials(['u1']);
+    mockOfferFindMany.mockResolvedValue([{ userId: 'u1' }]);
+    await expect(dispatchAutoOffers(NOW)).resolves.toEqual({
+      status: 'NOBODY',
+    });
+    expect(mockOfferCreateMany).not.toHaveBeenCalled();
+  });
+
+  it('a big backlog goes out in batches: the first MAX recipients now, the rest next run', async () => {
+    const ids = Array.from(
+      { length: MAX_RECIPIENTS_PER_SEND + 30 },
+      (_, i) => `u${i}`
+    );
+    givenCancelledTrials(ids);
+
+    const result = await dispatchAutoOffers(NOW);
+
+    expect(result).toMatchObject({
+      status: 'SENT',
+      sent: MAX_RECIPIENTS_PER_SEND,
+    });
+    const args = mockOfferCreateMany.mock.calls[0]?.[0] as { data: unknown[] };
+    expect(args.data).toHaveLength(MAX_RECIPIENTS_PER_SEND);
+  });
+
+  it('marks stale offers EXPIRED first, so the one-ACTIVE index never blocks the run', async () => {
+    givenCancelledTrials(['u1']);
+    await dispatchAutoOffers(NOW);
+    expect(mockOfferUpdateMany).toHaveBeenCalledWith({
+      where: { status: 'ACTIVE', expiresAt: { lte: NOW } },
+      data: { status: 'EXPIRED' },
+    });
   });
 });
