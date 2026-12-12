@@ -3,6 +3,10 @@
 import { useRouter } from 'next/navigation';
 
 import { PostPreviewComparisonGate } from '@/components/ads/post-preview-comparison-modal';
+import {
+  type BannerOffer,
+  PrivateOfferBanner,
+} from '@/components/offers/private-offer-banner';
 import { TradingWorkspace } from '@/components/workspace/trading-workspace';
 
 /**
@@ -41,6 +45,10 @@ import { TradingWorkspace } from '@/components/workspace/trading-workspace';
  * `aiAnalystEnabled` is the server's `replyAvailability() === 'live'`, the
  * same rule `/pricing` uses to name the analyst; it also decides whether Panel B may say that PRO
  * lets a trader ask the analyst (TA-P9).
+ *
+ * `privateOffer` is the private one-month offer this account holds, found on the server in
+ * app/free/page.tsx (null for nearly everyone). It puts a "Privilege offer" bar across the top;
+ * the workspace below keeps the rest of the screen.
  */
 export function FreeWorkspace({
   instantPromptsEnabled = false,
@@ -48,25 +56,42 @@ export function FreeWorkspace({
   zoomEnabled = false,
   isFreeTier = true,
   aiAnalystEnabled = false,
+  privateOffer = null,
 }: {
   instantPromptsEnabled?: boolean;
   replyEnabled?: boolean;
   zoomEnabled?: boolean;
   isFreeTier?: boolean;
   aiAnalystEnabled?: boolean;
+  privateOffer?: BannerOffer | null;
 }): React.JSX.Element {
   const router = useRouter();
 
+  const workspace = (
+    <TradingWorkspace
+      tier="FREE"
+      onOpenUpgradeModal={() => router.push('/pricing')}
+      instantPromptsEnabled={instantPromptsEnabled}
+      replyEnabled={replyEnabled}
+      zoomEnabled={zoomEnabled}
+      aiAnalystEnabled={aiAnalystEnabled}
+    />
+  );
+
   return (
     <>
-      <TradingWorkspace
-        tier="FREE"
-        onOpenUpgradeModal={() => router.push('/pricing')}
-        instantPromptsEnabled={instantPromptsEnabled}
-        replyEnabled={replyEnabled}
-        zoomEnabled={zoomEnabled}
-        aiAnalystEnabled={aiAnalystEnabled}
-      />
+      {privateOffer ? (
+        // The workspace is exactly one screen high; with the bar above it, it
+        // takes the height that is left instead, so nothing scrolls.
+        <div className="flex h-screen flex-col">
+          <PrivateOfferBanner offer={privateOffer} />
+          <div className="min-h-0 flex-1 [&>div]:h-full [&_.h-screen]:h-full">
+            {workspace}
+          </div>
+        </div>
+      ) : (
+        workspace
+      )}
       <PostPreviewComparisonGate
         isFreeTier={isFreeTier}
         aiAnalystEnabled={aiAnalystEnabled}
