@@ -9,7 +9,6 @@ import { requireAdminPage } from '@/lib/auth/session';
 import { getServerLocalePreferences } from '@/lib/i18n/server-locale';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { formatCurrencyAmount } from '@/lib/country-config';
-import { getDisplayUsdRates } from '@/lib/fx/usd-rates';
 
 export const metadata = { title: 'Revenue & Growth | DavinTrade Admin' };
 
@@ -29,18 +28,15 @@ export default async function RevenuePage({
   const params = await searchParams;
   const timeframe = (params.timeframe as RevenueTimeframe) || '6M';
   // independent reads, issued together; the guard above stays awaited first
-  const [data, prefs, { rates: usdRates }] = await Promise.all([
+  const [data, prefs] = await Promise.all([
     getRevenueAnalytics(timeframe),
     getServerLocalePreferences(),
-    getDisplayUsdRates(),
   ]);
   const dict = getDictionary(prefs.language);
   const usd = (amount: number): string =>
-    formatCurrencyAmount(amount, {
-      currency: prefs.currency,
-      language: prefs.language,
-      rates: usdRates, // live rate, same table dLocal uses
-    });
+    // Sales and prices are kept and charged in USD, and the layout badge says "USD ($)": the
+    // business figures stay in USD whatever display currency the viewer's own settings use.
+    formatCurrencyAmount(amount, { currency: 'USD', language: 'en-US' });
   const newLabel = dict['analytics.new_badge'] ?? 'New';
 
   const TIMEFRAME_OPTIONS = [

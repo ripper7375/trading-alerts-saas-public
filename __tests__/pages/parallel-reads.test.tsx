@@ -96,18 +96,18 @@ const flush = (): Promise<void> =>
 const NO_PARAMS = Promise.resolve({});
 
 const ADMIN_PAGES: [string, () => Promise<unknown>, string[]][] = [
-  ['executive', () => ExecutivePage(), ['analytics', 'locale', 'rates']],
+  ['executive', () => ExecutivePage(), ['analytics', 'locale']],
   [
     'revenue',
     () => RevenuePage({ searchParams: NO_PARAMS }),
-    ['analytics', 'locale', 'rates'],
+    ['analytics', 'locale'],
   ],
   [
     'affiliates',
     () => AffiliatesPage({ searchParams: NO_PARAMS }),
-    ['analytics', 'locale', 'rates'],
+    ['analytics', 'locale'],
   ],
-  ['regional', () => RegionalPage(), ['analytics', 'locale', 'rates']],
+  ['regional', () => RegionalPage(), ['analytics', 'locale']],
   ['users', () => UsersPage(), ['analytics', 'language']],
   [
     'user detail',
