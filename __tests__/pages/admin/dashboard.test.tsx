@@ -12,7 +12,7 @@
 import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
-import AdminDashboardPage from '@/app/admin/page';
+import AdminDashboardPage from '@/app/admin/dashboards/page';
 import { LocaleProvider } from '@/lib/context/locale-context';
 import { LOCALE_STORAGE_KEY } from '@/lib/i18n/locale-resolver';
 

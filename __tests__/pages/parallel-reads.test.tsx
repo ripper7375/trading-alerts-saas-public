@@ -82,11 +82,11 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/',
 }));
 
-import AffiliatesPage from '@/app/admin/dashboards/affiliates/page';
-import ExecutivePage from '@/app/admin/dashboards/executive/page';
-import RegionalPage from '@/app/admin/dashboards/regional/page';
-import RevenuePage from '@/app/admin/dashboards/revenue/page';
-import UsersPage from '@/app/admin/dashboards/users/page';
+import AffiliatesPage from '@/app/admin/business-intelligence/affiliates/page';
+import ExecutivePage from '@/app/admin/business-intelligence/page';
+import RegionalPage from '@/app/admin/business-intelligence/regional/page';
+import RevenuePage from '@/app/admin/business-intelligence/revenue/page';
+import UsersPage from '@/app/admin/business-intelligence/users/page';
 import AdminUserDetailPage from '@/app/admin/users/[id]/page';
 import AffiliatePayoutsPage from '@/app/affiliate/dashboard/payouts/page';
 
@@ -96,18 +96,18 @@ const flush = (): Promise<void> =>
 const NO_PARAMS = Promise.resolve({});
 
 const ADMIN_PAGES: [string, () => Promise<unknown>, string[]][] = [
-  ['executive', () => ExecutivePage(), ['analytics', 'locale', 'rates']],
+  ['executive', () => ExecutivePage(), ['analytics', 'locale']],
   [
     'revenue',
     () => RevenuePage({ searchParams: NO_PARAMS }),
-    ['analytics', 'locale', 'rates'],
+    ['analytics', 'locale'],
   ],
   [
     'affiliates',
     () => AffiliatesPage({ searchParams: NO_PARAMS }),
-    ['analytics', 'locale', 'rates'],
+    ['analytics', 'locale'],
   ],
-  ['regional', () => RegionalPage(), ['analytics', 'locale', 'rates']],
+  ['regional', () => RegionalPage(), ['analytics', 'locale']],
   ['users', () => UsersPage(), ['analytics', 'language']],
   [
     'user detail',

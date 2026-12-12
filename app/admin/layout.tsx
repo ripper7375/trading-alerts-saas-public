@@ -37,14 +37,14 @@ const adminNavItems: AdminNavItem[] = [
     icon: '📊',
     labelKey: 'nav.admin.dashboard',
     fallback: 'Dashboard',
-    href: '/admin',
+    href: '/admin/dashboards',
   },
   {
     id: 'bi-dashboards',
     icon: '📈',
     labelKey: 'nav.admin.bi_dashboards',
     fallback: 'Business Intelligence',
-    href: '/admin/dashboards/executive',
+    href: '/admin/business-intelligence',
   },
   {
     id: 'users',

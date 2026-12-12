@@ -15,7 +15,7 @@ import {
 } from '@/lib/i18n/locale-resolver';
 
 jest.mock('next/navigation', () => ({
-  usePathname: () => '/admin/dashboards/regional',
+  usePathname: () => '/admin/business-intelligence/regional',
 }));
 
 // recharts warns that jsdom gives its ResponsiveContainer no size; not the point here.

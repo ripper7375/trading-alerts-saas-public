@@ -22,8 +22,8 @@ jest.mock('@/lib/context/locale-context', () => ({
   }),
 }));
 
-import AdminDashboardsError from '@/app/admin/dashboards/error';
-import AdminDashboardsLoading from '@/app/admin/dashboards/loading';
+import AdminDashboardsError from '@/app/admin/business-intelligence/error';
+import AdminDashboardsLoading from '@/app/admin/business-intelligence/loading';
 import AffiliateDashboardError from '@/app/affiliate/dashboard/error';
 import AffiliateDashboardLoading from '@/app/affiliate/dashboard/loading';
 import FreeError from '@/app/free/error';
@@ -50,8 +50,8 @@ interface Segment {
 
 const SEGMENTS: Segment[] = [
   {
-    name: 'admin/dashboards',
-    dir: 'app/admin/dashboards',
+    name: 'admin/business-intelligence',
+    dir: 'app/admin/business-intelligence',
     Error: AdminDashboardsError,
     Loading: AdminDashboardsLoading,
     homeLink: false,
