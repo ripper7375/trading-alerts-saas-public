@@ -103,6 +103,12 @@ interface SubscriptionResponse {
     hasUsedFreeTrial: boolean;
     /** WP-B1b: when a trial ends (a no-card trial has no Subscription row to say). */
     endsAt: string | null;
+    /**
+     * Whether a card checkout started now would carry the single-use 7-day
+     * trial: the account never used a trial and never subscribed. The same rule
+     * as POST /api/checkout, so the pricing page promises only what checkout does.
+     */
+    eligibleForCardTrial: boolean;
   };
 }
 
@@ -175,6 +181,7 @@ export async function GET(
         trialCancelledAt: true,
         trialEndDate: true,
         hasUsedFreeTrial: true,
+        hasUsedStripeTrial: true,
       },
     });
 
@@ -214,6 +221,8 @@ export async function GET(
       cancelledAt: user.trialCancelledAt?.toISOString() || null,
       hasUsedFreeTrial: user.hasUsedFreeTrial,
       endsAt: user.trialEndDate?.toISOString() ?? null,
+      eligibleForCardTrial:
+        !user.hasUsedFreeTrial && !user.hasUsedStripeTrial && !userSubscription,
     };
 
     // No subscription block for a FREE user, unless a failed payment is

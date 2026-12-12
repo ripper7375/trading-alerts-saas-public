@@ -85,7 +85,7 @@ export function LandingHero() {
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </Link>
-              <Link href="#pricing">
+              <Link href="/pricing">
                 <button className="inline-flex h-11 items-center justify-center rounded-lg border-2 border-slate-300 bg-white px-6 font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800">
                   {t('View Pricing')}
                 </button>

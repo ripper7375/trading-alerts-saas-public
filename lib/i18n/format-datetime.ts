@@ -85,3 +85,25 @@ export function formatDateTimeInZone(
   if (!toDate(value)) return '--';
   return `${formatDateInZone(value, prefs)} ${formatTimeInZone(value, prefs, options)}`;
 }
+
+/**
+ * The offset of `timeZone` at `value`: `GMT+7`, `GMT-5`, `GMT+5:30`, or `GMT+0`
+ * at zero. Empty when the zone or the date is unusable.
+ */
+export function gmtOffsetLabel(value: DateInput, timeZone: string): string {
+  const date = toDate(value);
+  if (!date) return '';
+  try {
+    const part = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'shortOffset',
+    })
+      .formatToParts(date)
+      .find((p) => p.type === 'timeZoneName');
+    const label = part?.value ?? '';
+    // ICU writes zero as `GMT` or `GMT+0` depending on its version: one spelling.
+    return label === 'GMT' ? 'GMT+0' : label;
+  } catch {
+    return '';
+  }
+}

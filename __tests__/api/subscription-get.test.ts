@@ -301,6 +301,62 @@ describe('GET /api/subscription -- scheduled cancellation (S2, W3/W4)', () => {
     });
   });
 
+  describe('eligibleForCardTrial: what the pricing page may promise', () => {
+    const fresh = {
+      tier: 'FREE',
+      trialStatus: 'NONE',
+      trialConvertedAt: null,
+      trialCancelledAt: null,
+      trialEndDate: null,
+      hasUsedFreeTrial: false,
+      hasUsedStripeTrial: false,
+    };
+
+    it('is true for an account that never used a trial and never subscribed', async () => {
+      mockUserFindUnique.mockResolvedValue(fresh);
+      mockSubscriptionFindUnique.mockResolvedValue(null);
+      const { body } = await get();
+      expect(body.trial.eligibleForCardTrial).toBe(true);
+    });
+
+    it.each([
+      ['used the free trial', { hasUsedFreeTrial: true }],
+      ['used the card trial', { hasUsedStripeTrial: true }],
+    ])('is false for an account that %s', async (_name, used) => {
+      mockUserFindUnique.mockResolvedValue({ ...fresh, ...used });
+      mockSubscriptionFindUnique.mockResolvedValue(null);
+      const { body } = await get();
+      expect(body.trial.eligibleForCardTrial).toBe(false);
+    });
+
+    it('is false once a Subscription row exists, whatever its state (checkout gives no second trial)', async () => {
+      mockUserFindUnique.mockResolvedValue(fresh);
+      mockSubscriptionFindUnique.mockResolvedValue(stripeRow('CANCELED'));
+      const { body } = await get();
+      expect(body.trial.eligibleForCardTrial).toBe(false);
+    });
+
+    it('is false for an active subscriber, on the answer that carries the subscription block', async () => {
+      mockUserFindUnique.mockResolvedValue({ ...fresh, tier: 'PRO' });
+      mockSubscriptionFindUnique.mockResolvedValue(stripeRow('ACTIVE'));
+      mockGetSubscription.mockResolvedValue(null);
+      const { body } = await get();
+      expect(body.subscription).not.toBeNull();
+      expect(body.trial.eligibleForCardTrial).toBe(false);
+    });
+
+    it('reads hasUsedStripeTrial in the explicit user select', async () => {
+      mockUserFindUnique.mockResolvedValue(fresh);
+      mockSubscriptionFindUnique.mockResolvedValue(null);
+      await get();
+      expect(mockUserFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({ hasUsedStripeTrial: true }),
+        })
+      );
+    });
+  });
+
   describe('a no-card trial: PRO with no Subscription row (WP-B1b)', () => {
     const ENDS_AT = new Date('2026-12-18T10:00:00.000Z');
 

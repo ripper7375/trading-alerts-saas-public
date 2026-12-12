@@ -45,13 +45,9 @@ jest.mock('@/components/workspace/trading-workspace', () => ({
   ),
 }));
 
-jest.mock('@/components/ui/pro-upgrade-modal', () => ({
-  ProUpgradeModal: (props: { isOpen: boolean; onClose: () => void }) =>
-    props.isOpen ? (
-      <button type="button" onClick={props.onClose}>
-        close upgrade modal
-      </button>
-    ) : null,
+const mockPush = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
 }));
 
 const en = enUS as Record<string, string>;
@@ -325,14 +321,12 @@ describe('what it says', () => {
 });
 
 describe('on /free', () => {
-  it('waits for the upgrade modal to close', () => {
+  it('sends an upgrade press straight to /pricing, with no upgrade modal in between', () => {
+    mockPush.mockClear();
     render(<FreeWorkspace />);
     fireEvent.click(screen.getByText('PRO-gated control'));
-    advance(10 * POST_PREVIEW_MODAL_DELAY_MS);
-    expect(dialog()).toBeNull();
-    fireEvent.click(screen.getByText('close upgrade modal'));
-    advance(POST_PREVIEW_MODAL_DELAY_MS);
-    expect(dialog()).not.toBeNull();
+    expect(mockPush).toHaveBeenCalledWith('/pricing');
+    expect(screen.queryByText('close upgrade modal')).toBeNull();
   });
 
   it('passes the tier and the analyst flag on', () => {

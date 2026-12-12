@@ -228,13 +228,14 @@ beforeEach(() => {
 });
 
 describe('GET /api/subscription', () => {
-  it('reads only the tier and trial columns and answers as before', async () => {
+  it('reads only the tier and trial columns and answers as before, plus whether the card trial is on offer', async () => {
     mockUserFindUnique.mockResolvedValue({
       tier: 'FREE',
       trialStatus: 'NOT_STARTED',
       trialConvertedAt: null,
       trialCancelledAt: null,
       hasUsedFreeTrial: false,
+      hasUsedStripeTrial: false,
     });
     mockSubscriptionFindUnique.mockResolvedValue(null);
 
@@ -247,6 +248,7 @@ describe('GET /api/subscription', () => {
       trialCancelledAt: true,
       trialEndDate: true,
       hasUsedFreeTrial: true,
+      hasUsedStripeTrial: true,
     });
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({
@@ -261,6 +263,7 @@ describe('GET /api/subscription', () => {
         cancelledAt: null,
         hasUsedFreeTrial: false,
         endsAt: null,
+        eligibleForCardTrial: true,
       },
     });
   });
