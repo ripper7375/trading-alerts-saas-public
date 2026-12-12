@@ -251,6 +251,35 @@ describe('computePayingMrr', () => {
     });
   });
 
+  describe('a card subscription whose period ended long ago is stale', () => {
+    it.each([
+      [
+        'six days past its period end (a late webhook or a retried payment)',
+        6 * DAY,
+        20,
+      ],
+      ['eight days past its period end', 8 * DAY, 0],
+      ['months past its period end (a test-mode leftover)', 90 * DAY, 0],
+    ])('%s', async (_label, pastMs, expected) => {
+      const { db } = fakeDb([
+        sub('a', 'MONTHLY', 20, {
+          expiresAt: new Date(NOW.getTime() - pastMs),
+        }),
+      ]);
+      expect((await computePayingMrr(db, NOW)).mrr).toBe(expected);
+    });
+
+    it('still counts a card subscription with no period end recorded, and one that renews in the future', async () => {
+      const { db } = fakeDb([
+        sub('none', 'MONTHLY', 20, { expiresAt: null }),
+        sub('future', 'MONTHLY', 20, {
+          expiresAt: new Date(NOW.getTime() + 20 * DAY),
+        }),
+      ]);
+      expect((await computePayingMrr(db, NOW)).mrr).toBe(40);
+    });
+  });
+
   describe('who is left out', () => {
     it('an account no longer on the PRO tier, or not an ordinary user (the user query decides)', async () => {
       const { db } = fakeDb(
