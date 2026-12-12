@@ -101,9 +101,9 @@ export async function GET(): Promise<
     const freePercentage = totalUsers > 0 ? (freeUsers / totalUsers) * 100 : 0;
     const proPercentage = totalUsers > 0 ? (proUsers / totalUsers) * 100 : 0;
 
-    // Calculate revenue: each PRO user at their billing interval's
-    // SystemConfig price (monthly price, or annual price / 12)
-    const { mrr, arr, monthlyPriceUsd } = await getProMrr(proUsers);
+    // Calculate revenue: what the paying subscribers pay (a trial pays
+    // nothing yet)
+    const { mrr, arr, monthlyPriceUsd } = await getProMrr();
 
     // Calculate conversion rate
     const conversionRate = totalUsers > 0 ? (proUsers / totalUsers) * 100 : 0;
