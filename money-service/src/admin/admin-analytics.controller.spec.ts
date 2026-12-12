@@ -80,6 +80,7 @@ describe('AdminAnalyticsController', () => {
     expiresAt: null,
     billingProvider: null,
     dLocalPaymentId: null,
+    stripeSubscriptionId: 'sub_test',
   });
 
   /** The subscribers the MRR reads: all of them PRO accounts of ordinary users. */

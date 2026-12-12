@@ -77,6 +77,7 @@ function subscribers(rows: Sub[]): void {
       expiresAt: null,
       billingProvider: null,
       dLocalPaymentId: null,
+      stripeSubscriptionId: 'sub_test',
       ...row,
     }))
   );
