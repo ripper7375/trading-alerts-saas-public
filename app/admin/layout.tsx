@@ -117,6 +117,13 @@ const adminNavItems: AdminNavItem[] = [
     href: '/admin/settings/affiliate',
   },
   {
+    id: 'private-offers',
+    icon: '🎁',
+    labelKey: 'nav.admin.private_offers',
+    fallback: 'Private Offers',
+    href: '/admin/private-offers',
+  },
+  {
     id: 'system-terminals',
     icon: '🖥️',
     labelKey: 'nav.admin.system_terminals',

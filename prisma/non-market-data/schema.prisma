@@ -1914,6 +1914,30 @@ model TrialGrant {
   @@index([startedAt])
 }
 
+/// Private offer: a one-month PRO plan at a price only this user may buy
+/// (the admin sets it in SystemConfig `private_monthly_offer_price`; the price is
+/// copied here when the offer is sent, so a later change never reprices it).
+/// `status`: ACTIVE | REDEEMED | EXPIRED | REVOKED. A user has at most one ACTIVE
+/// and one REDEEMED offer (partial unique indexes in the migration; Prisma cannot
+/// express them). No relation to User by this schema's convention.
+/// Mirrored in money-service/prisma/schema.prisma (a test compares them).
+model PrivateOffer {
+  id              String    @id @default(cuid())
+  userId          String
+  batchId         String // one admin send; groups the history
+  priceUsd        Decimal   @db.Decimal(10, 2)
+  status          String    @default("ACTIVE")
+  expiresAt       DateTime
+  redeemedAt      DateTime?
+  stripeSessionId String?
+  createdBy       String // the admin's user id
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([userId, status])
+  @@index([batchId])
+}
+
 /// WP-B1: a verified external identity (LINE) behind a no-card trial. Only a
 /// keyed HMAC of the provider's subject is stored, never the subject itself. It
 /// is unique, so one LINE account cannot start a second trial on another
