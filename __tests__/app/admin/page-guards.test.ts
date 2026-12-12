@@ -16,11 +16,11 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 const ADMIN_RSC_PAGES = [
-  'app/admin/dashboards/affiliates/page.tsx',
-  'app/admin/dashboards/executive/page.tsx',
-  'app/admin/dashboards/regional/page.tsx',
-  'app/admin/dashboards/revenue/page.tsx',
-  'app/admin/dashboards/users/page.tsx',
+  'app/admin/business-intelligence/affiliates/page.tsx',
+  'app/admin/business-intelligence/page.tsx',
+  'app/admin/business-intelligence/regional/page.tsx',
+  'app/admin/business-intelligence/revenue/page.tsx',
+  'app/admin/business-intelligence/users/page.tsx',
   'app/admin/system/config-history/page.tsx',
   'app/admin/system/outbox/page.tsx',
   'app/admin/users/[id]/page.tsx',

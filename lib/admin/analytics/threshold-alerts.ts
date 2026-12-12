@@ -145,7 +145,7 @@ function buildMail(
       `dollar sales are converted with a margin, so a warning comes early. ` +
       `The United States figure is a country total; its thresholds apply per state. ` +
       `Confirm with your accountant.</p>` +
-      `<p><a href="${base}/admin/dashboards/regional">Open the regional dashboard</a></p>`,
+      `<p><a href="${base}/admin/business-intelligence/regional">Open the regional dashboard</a></p>`,
   };
 }
 

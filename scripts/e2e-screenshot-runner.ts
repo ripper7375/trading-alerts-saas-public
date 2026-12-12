@@ -361,7 +361,7 @@ async function runAllTests() {
     'Business Intelligence Dashboard & VAT Threshold',
     '01-business-intelligence',
     'Admin BI Dashboard 5 - Executive Command Center',
-    '/admin/dashboards/executive',
+    '/admin/business-intelligence',
     'Admin',
     '04-bi-dashboard-executive.png'
   );
@@ -371,7 +371,7 @@ async function runAllTests() {
     'Business Intelligence Dashboard & VAT Threshold',
     '01-business-intelligence',
     'Admin BI Dashboard 1 - Revenue & Growth (Stripe + dLocal)',
-    '/admin/dashboards/revenue',
+    '/admin/business-intelligence/revenue',
     'Admin',
     '05-bi-dashboard-revenue.png'
   );
@@ -381,7 +381,7 @@ async function runAllTests() {
     'Business Intelligence Dashboard & VAT Threshold',
     '01-business-intelligence',
     'Admin BI Dashboard 2 - Customer Base & Funnel',
-    '/admin/dashboards/users',
+    '/admin/business-intelligence/users',
     'Admin',
     '06-bi-dashboard-users.png'
   );
@@ -391,7 +391,7 @@ async function runAllTests() {
     'Business Intelligence Dashboard & VAT Threshold',
     '01-business-intelligence',
     'Admin BI Dashboard 3 - Regional & Tax Surveillance (17 Jurisdictions)',
-    '/admin/dashboards/regional',
+    '/admin/business-intelligence/regional',
     'Admin',
     '07-bi-dashboard-regional.png'
   );
@@ -401,7 +401,7 @@ async function runAllTests() {
     'Business Intelligence Dashboard & VAT Threshold',
     '01-business-intelligence',
     'Admin BI Dashboard 4 - Affiliate Partner Network (Masked IDs)',
-    '/admin/dashboards/affiliates',
+    '/admin/business-intelligence/affiliates',
     'Admin',
     '08-bi-dashboard-affiliates.png'
   );
@@ -410,8 +410,8 @@ async function runAllTests() {
     adminContext,
     'Business Intelligence Dashboard & VAT Threshold',
     '01-business-intelligence',
-    'Admin BI Dashboards Root Redirect (/admin/dashboards -> /executive)',
-    '/admin/dashboards',
+    'Admin BI old URL redirect (/admin/dashboards/executive -> /admin/business-intelligence)',
+    '/admin/dashboards/executive',
     'Admin',
     '09-bi-dashboard-redirect-executive.png'
   );

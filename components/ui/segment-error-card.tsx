@@ -17,7 +17,7 @@ export interface SegmentErrorCardProps {
    * failure again.
    */
   retry: () => void;
-  /** Where it happened, for the log line (`admin/dashboards`). */
+  /** Where it happened, for the log line (`admin/business-intelligence`). */
   segment: string;
   /**
    * A link home, for the full-screen workspaces whose layout has no chrome of
@@ -55,9 +55,9 @@ export function SegmentErrorCard({
       data-slot="segment-error"
       className="flex min-h-[50vh] items-center justify-center px-4 py-8"
     >
-      <Card className="border-destructive/30 w-full max-w-md text-center">
+      <Card className="w-full max-w-md border-destructive/30 text-center">
         <CardContent className="flex flex-col items-center p-8">
-          <div className="border-destructive/40 bg-destructive/10 mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border text-destructive">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-destructive/40 bg-destructive/10 text-destructive">
             <AlertOctagon className="h-7 w-7" aria-hidden="true" />
           </div>
 

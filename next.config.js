@@ -189,6 +189,19 @@ const nextConfig = {
         destination: '/login',
         permanent: true,
       },
+      // The Business Intelligence pages moved from /admin/dashboards/* to
+      // /admin/business-intelligence (/admin/dashboards is now the admin home).
+      // Bookmarks and the threshold-alert e-mails sent before the move still land.
+      {
+        source: '/admin/dashboards/executive',
+        destination: '/admin/business-intelligence',
+        permanent: true,
+      },
+      {
+        source: '/admin/dashboards/:page(revenue|users|regional|affiliates)',
+        destination: '/admin/business-intelligence/:page',
+        permanent: true,
+      },
     ];
   },
 

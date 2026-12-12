@@ -273,7 +273,7 @@ async function fetchRevenueAnalytics(
 /**
  * Cached BI revenue analytics getter -- shared by the API route
  * (`app/api/admin/analytics/revenue/route.ts`) and the Server Component
- * page (`app/admin/dashboards/revenue/page.tsx`), so both hit the same
+ * page (`app/admin/business-intelligence/revenue/page.tsx`), so both hit the same
  * cache entry and can never disagree.
  */
 export const getRevenueAnalytics = unstable_cache(

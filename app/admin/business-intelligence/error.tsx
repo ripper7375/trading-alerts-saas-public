@@ -15,6 +15,10 @@ export default function AdminDashboardsError({
   retry: () => void;
 }): React.ReactElement {
   return (
-    <SegmentErrorCard error={error} retry={retry} segment="admin/dashboards" />
+    <SegmentErrorCard
+      error={error}
+      retry={retry}
+      segment="admin/business-intelligence"
+    />
   );
 }

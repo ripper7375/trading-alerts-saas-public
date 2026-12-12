@@ -8,35 +8,35 @@ import { useLocale } from '@/lib/context/locale-context';
 
 const TABS = [
   {
-    href: '/admin/dashboards/revenue',
+    href: '/admin/business-intelligence/revenue',
     icon: '📊',
     labelKey: 'analytics.tab.revenue',
     label: 'Sales & Revenue Velocity',
     badge: 'Metrics #8-#11',
   },
   {
-    href: '/admin/dashboards/users',
+    href: '/admin/business-intelligence/users',
     icon: '👥',
     labelKey: 'analytics.tab.users',
     label: 'Customer Funnel & 6M Trajectory',
     badge: 'Metrics #1-#7, #12',
   },
   {
-    href: '/admin/dashboards/regional',
+    href: '/admin/business-intelligence/regional',
     icon: '🌍',
     labelKey: 'analytics.tab.regional',
     label: 'Regional & Tax Surveillance',
     badge: 'Metrics #13-#19',
   },
   {
-    href: '/admin/dashboards/affiliates',
+    href: '/admin/business-intelligence/affiliates',
     icon: '🤝',
     labelKey: 'analytics.tab.affiliates',
     label: 'Affiliate Partner Network',
     badge: 'Metrics #20-#25',
   },
   {
-    href: '/admin/dashboards/executive',
+    href: '/admin/business-intelligence',
     icon: '⚡',
     labelKey: 'analytics.tab.executive',
     label: 'Executive Command Center',
