@@ -84,12 +84,10 @@ export class AdminAnalyticsController {
         totalUsers > 0 ? (freeUsers / totalUsers) * 100 : 0;
       const proPercentage = totalUsers > 0 ? (proUsers / totalUsers) * 100 : 0;
 
-      // Each PRO user at their billing interval's SystemConfig price
-      // (monthly price, or annual price / 12)
+      // What the paying subscribers pay (a trial pays nothing yet)
       const { mrr, arr, monthlyPriceUsd } = await getProMrr(
         this.prisma,
-        this.affiliateConfig,
-        proUsers
+        this.affiliateConfig
       );
 
       const conversionRate = totalUsers > 0 ? (proUsers / totalUsers) * 100 : 0;
