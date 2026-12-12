@@ -59,6 +59,8 @@ const PROTECTED_PREFIXES = [
   // puts the check at the edge as well.
   '/terminal',
   '/free',
+  // The private monthly offer page: the owner's offer, found by id.
+  '/offers/',
   // The PRO pages (/pro/currency-index and /pro/currency-index/compare).
   // Their layout already requires a session, but a layout cannot see the
   // requested path, so it redirected to a bare /login and the visitor lost

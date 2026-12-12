@@ -229,7 +229,8 @@ export class StripeService {
   buildCheckoutIdempotencyKey(
     userId: string,
     affiliateCode: string | undefined,
-    billingPeriod: BillingPeriod = 'monthly'
+    billingPeriod: BillingPeriod = 'monthly',
+    offerId?: string
   ): string {
     const windowBucket = Math.floor(
       Date.now() / CHECKOUT_IDEMPOTENCY_WINDOW_MS
@@ -242,7 +243,7 @@ export class StripeService {
           : '';
     return createHash('sha256')
       .update(
-        `checkout:${userId}:${affiliateCode ?? 'none'}:${windowBucket}${period}`
+        `checkout:${userId}:${affiliateCode ?? 'none'}:${windowBucket}${period}${offerId ? `:offer:${offerId}` : ''}`
       )
       .digest('hex');
   }
@@ -280,7 +281,8 @@ export class StripeService {
     existingStripeCustomerId?: string,
     unitAmountUsd?: number,
     billingPeriod: BillingPeriod = 'monthly',
-    eligibleForTrial: boolean = false
+    eligibleForTrial: boolean = false,
+    offerId?: string
   ): Promise<Stripe.Checkout.Session> {
     const priceId = this.proTierPriceId;
     if (!priceId) {
@@ -304,6 +306,7 @@ export class StripeService {
         tier: 'PRO',
         billingPeriod,
         ...(affiliateCode && { affiliateCode }),
+        ...(offerId && { offerId }),
         // WP-B1: tells the webhook a trial was attached, so it can record the
         // TrialGrant (`checkout.session.completed` carries no trial fields).
         ...(eligibleForTrial && { trial: '1' }),
@@ -314,6 +317,7 @@ export class StripeService {
           tier: 'PRO',
           billingPeriod,
           ...(affiliateCode && { affiliateCode }),
+          ...(offerId && { offerId }),
         },
         // Single-use 7-day trial (TA-X1 / D12): attached ONLY when the
         // caller has resolved eligibility from the database. Omitted
@@ -349,7 +353,8 @@ export class StripeService {
           : undefined
       );
       sessionParams.discounts = [{ coupon: coupon.id }];
-    } else {
+    } else if (!offerId) {
+      // A private offer is never stacked with a promotion code.
       sessionParams.allow_promotion_codes = true;
     }
 

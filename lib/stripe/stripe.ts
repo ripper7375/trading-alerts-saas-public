@@ -192,7 +192,8 @@ export const CHECKOUT_IDEMPOTENCY_WINDOW_MS = 60_000;
 export function buildCheckoutIdempotencyKey(
   userId: string,
   affiliateCode: string | undefined,
-  billingPeriod: BillingPeriod = 'monthly'
+  billingPeriod: BillingPeriod = 'monthly',
+  offerId?: string
 ): string {
   const windowBucket = Math.floor(Date.now() / CHECKOUT_IDEMPOTENCY_WINDOW_MS);
   const period =
@@ -203,7 +204,7 @@ export function buildCheckoutIdempotencyKey(
         : '';
   return createHash('sha256')
     .update(
-      `checkout:${userId}:${affiliateCode ?? 'none'}:${windowBucket}${period}`
+      `checkout:${userId}:${affiliateCode ?? 'none'}:${windowBucket}${period}${offerId ? `:offer:${offerId}` : ''}`
     )
     .digest('hex');
 }
@@ -249,6 +250,11 @@ export function buildCheckoutIdempotencyKey(
  *   has not checked the user's trial history never grants a trial. The
  *   caller must resolve it from the DB (`hasUsedFreeTrial`,
  *   `hasUsedStripeTrial`, prior Subscription row).
+ * @param offerId - The private monthly offer this checkout redeems. It is
+ *   recorded in the session and subscription metadata (the webhook marks the
+ *   offer redeemed from it) and turns promotion codes off, so an offer is never
+ *   stacked with a coupon. The caller has already validated the offer and passes
+ *   its price as `unitAmountUsd`, with no trial and no affiliate code.
  * @returns Stripe Checkout Session
  */
 export async function createCheckoutSession(
@@ -262,7 +268,8 @@ export async function createCheckoutSession(
   existingStripeCustomerId?: string,
   unitAmountUsd?: number,
   billingPeriod: BillingPeriod = 'monthly',
-  eligibleForTrial: boolean = false
+  eligibleForTrial: boolean = false,
+  offerId?: string
 ): Promise<Stripe.Checkout.Session> {
   if (!STRIPE_PRO_PRICE_ID) {
     throw new Error('STRIPE_PRO_PRICE_ID environment variable is not set');
@@ -285,6 +292,7 @@ export async function createCheckoutSession(
       tier: 'PRO',
       billingPeriod,
       ...(affiliateCode && { affiliateCode }),
+      ...(offerId && { offerId }),
       // WP-B1: tells the webhook a trial was attached, so it can record the
       // TrialGrant (`checkout.session.completed` carries no trial fields).
       ...(eligibleForTrial && { trial: '1' }),
@@ -295,6 +303,7 @@ export async function createCheckoutSession(
         tier: 'PRO',
         billingPeriod,
         ...(affiliateCode && { affiliateCode }),
+        ...(offerId && { offerId }),
       },
       // Single-use 7-day trial (TA-X1 / D12): attached ONLY when the caller
       // has resolved eligibility from the database. Omitted otherwise, so
@@ -337,7 +346,7 @@ export async function createCheckoutSession(
         : undefined
     );
     sessionParams.discounts = [{ coupon: coupon.id }];
-  } else {
+  } else if (!offerId) {
     sessionParams.allow_promotion_codes = true; // Allow Stripe coupon codes
   }
 

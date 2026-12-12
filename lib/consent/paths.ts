@@ -32,6 +32,8 @@ const PIXEL_FREE_ROOTS = [
   '/api/trial',
   // WP-B2: the transfer order page carries an order reference (a payment identifier) in its path.
   '/checkout/transfer',
+  // The private offer page carries the offer's id (a one-person link) in its path.
+  '/offers',
 ];
 
 /** Query parameters of this app that carry a secret, an account or a payment. */

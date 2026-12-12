@@ -129,9 +129,21 @@ export async function handleCheckoutCompleted(
       metadataPeriod === 'yearly' || metadataPeriod === 'four_month'
         ? metadataPeriod
         : 'monthly';
+    // A private monthly offer (checkout metadata `offerId`) was bought at the
+    // price copied onto the offer when it was sent, not at the public monthly
+    // price. Only an offer of THIS user counts; anything else is ignored and
+    // the session is treated as an ordinary purchase.
+    const offerId = session.metadata?.['offerId'];
+    const offer = offerId
+      ? await prisma.privateOffer.findFirst({
+          where: { id: offerId, userId },
+          select: { id: true, priceUsd: true },
+        })
+      : null;
     // The PRO price checkout charged: the admin's SystemConfig price.
-    const amountUsd =
-      billingPeriod === 'yearly'
+    const amountUsd = offer
+      ? Number(offer.priceUsd)
+      : billingPeriod === 'yearly'
         ? await getAnnualPriceUsd()
         : billingPeriod === 'four_month'
           ? await getFourMonthPriceUsd()
@@ -207,6 +219,21 @@ export async function handleCheckoutCompleted(
         affiliateCodeId: reservedAffiliateCode?.id ?? null,
       },
     });
+
+    // The offer is spent only now, when Stripe confirms the checkout: a customer
+    // who abandons the payment page keeps it. An offer that expired while the
+    // customer was paying is still honoured (the price was locked at checkout).
+    // Replaying the webhook finds no ACTIVE or EXPIRED row and changes nothing.
+    if (offer) {
+      await prisma.privateOffer.updateMany({
+        where: { id: offer.id, userId, status: { in: ['ACTIVE', 'EXPIRED'] } },
+        data: {
+          status: 'REDEEMED',
+          redeemedAt: new Date(),
+          stripeSessionId: session.id,
+        },
+      });
+    }
 
     // A card plan now exists, so an unpaid bank-transfer order must not be paid
     // as well. One already in review stays for the admin, whose approval
