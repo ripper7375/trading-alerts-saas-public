@@ -49,10 +49,9 @@ export default async function UsersPage(): Promise<React.ReactElement> {
         <KpiSummaryCard
           label={dict['analytics.pro_paid_users'] ?? 'PRO Paid Users'}
           metricBadge="Metric #5 & #6"
-          value={data.summary.proUsers.toLocaleString()}
-          deltaPct={data.summary.momGrowth.proUsersPct}
-          deltaLabel="MoM"
-          comparisonSubtext={`${data.summary.proPercentage.toFixed(1)}% ${dict['analytics.of_base'] ?? 'of base'}`}
+          value={data.summary.payingProUsers.toLocaleString()}
+          deltaPct={null}
+          comparisonSubtext={`+${data.summary.trialingProUsers.toLocaleString()} ${dict['analytics.pro_on_trial'] ?? 'on a free trial'} · ${data.summary.proPercentage.toFixed(1)}% ${dict['analytics.of_base'] ?? 'of base'} ${dict['analytics.on_pro_tier'] ?? 'on the PRO tier'}`}
           accentClassName="text-primary"
         />
         <KpiSummaryCard
@@ -87,7 +86,7 @@ export default async function UsersPage(): Promise<React.ReactElement> {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 font-mono text-xs">
-            <div className="bg-muted/30 rounded-xl border border-border p-3">
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
               <div className="flex justify-between font-bold">
                 <span>
                   {dict['analytics.funnel.registered'] ??
@@ -98,7 +97,7 @@ export default async function UsersPage(): Promise<React.ReactElement> {
                 </span>
               </div>
             </div>
-            <div className="bg-muted/30 rounded-xl border border-border p-3">
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
               <div className="flex justify-between font-bold">
                 <span>
                   {dict['analytics.funnel.trial_starts'] ??
@@ -109,7 +108,7 @@ export default async function UsersPage(): Promise<React.ReactElement> {
                 </span>
               </div>
             </div>
-            <div className="bg-muted/30 rounded-xl border border-border p-3">
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
               <div className="flex justify-between font-bold">
                 <span>
                   {dict['analytics.funnel.paid_conversions'] ??
@@ -120,7 +119,7 @@ export default async function UsersPage(): Promise<React.ReactElement> {
                 </span>
               </div>
             </div>
-            <div className="bg-muted/30 rounded-xl border border-border p-3">
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
               <div className="flex justify-between font-bold">
                 <span>
                   {dict['analytics.funnel.retained_60d'] ??
