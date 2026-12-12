@@ -47,6 +47,7 @@ import {
   type PlanCadence,
 } from '@/lib/billing/plan-cadence';
 import { clearedPrepaidFields } from '@/lib/billing/prepaid';
+import { enforceOneTrialPerCard } from '@/lib/stripe/card-trial-guard';
 import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { invoicePlan } from '@/lib/stripe/invoice-plan';
 import { scheduleIdOf } from '@/lib/stripe/subscription-actions';
@@ -217,18 +218,29 @@ export async function handleCheckoutCompleted(
 
     // WP-B1: a checkout that attached the 7-day trial records the grant. The
     // upsert's empty `update` means a replayed webhook never moves the dates.
+    // One free trial per card: a card that already had a trial on another
+    // account has this one ended now (the first payment is taken at once), and
+    // the grant is kept as a `duplicate` that began and ended together.
     if (session.metadata?.['trial'] === '1') {
       const startedAt = new Date();
+      const card = await enforceOneTrialPerCard({
+        userId,
+        subscriptionId,
+        customerId,
+      });
       await prisma.trialGrant.upsert({
         where: { userId },
         create: {
           userId,
           path: 'card',
           startedAt,
-          endsAt: new Date(
-            startedAt.getTime() +
-              TRIAL_CONFIG.DURATION_DAYS * 24 * 60 * 60 * 1000
-          ),
+          endsAt: card.trialStands
+            ? new Date(
+                startedAt.getTime() +
+                  TRIAL_CONFIG.DURATION_DAYS * 24 * 60 * 60 * 1000
+              )
+            : startedAt,
+          ...(card.trialStands ? {} : { excluded: 'duplicate' }),
         },
         update: {},
       });

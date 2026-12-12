@@ -5367,6 +5367,7 @@
   "This account has been deactivated or is scheduled for deletion.": "此账户已停用或已安排删除。",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "如果您是误提交了删除请求，请在 24 小时内使用邮件中的取消链接，或联系客服支持。",
   "auth.turnstile.failed": "安全验证失败，请重试。",
+  "auth.register.disposable_email": "请使用长期有效的电子邮件地址，不接受临时电子邮件服务。",
   "auth.turnstile.unavailable": "无法加载安全验证，请刷新页面后重试。",
   "billing.change_plan.error.generic": "无法更改您的套餐。未产生任何扣款。请重试。",
   "billing.change_plan.error.payment_failed": "您的银行卡未被扣款，您仍使用按月套餐。请更新银行卡或换一张卡。",

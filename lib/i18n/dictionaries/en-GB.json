@@ -5367,6 +5367,7 @@
   "This account has been deactivated or is scheduled for deletion.": "This account has been deactivated or is scheduled for deletion.",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.",
   "auth.turnstile.failed": "Security check failed. Please try again.",
+  "auth.register.disposable_email": "Please use a permanent email address. Temporary email services are not accepted.",
   "auth.turnstile.unavailable": "The security check could not be loaded. Reload the page and try again.",
   "billing.change_plan.error.generic": "We could not change your plan. Nothing was charged. Please try again.",
   "billing.change_plan.error.payment_failed": "Your card was not charged and you are still on the monthly plan. Update your card or try another one.",

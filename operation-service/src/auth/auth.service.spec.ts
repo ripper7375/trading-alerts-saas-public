@@ -25,6 +25,7 @@ import { AuthService } from './auth.service';
 import {
   AccountDeactivatedError,
   AccountExistsError,
+  DisposableEmailError,
   EmailNotVerifiedError,
   ExpiredTokenError,
   InvalidCredentialsError,
@@ -222,6 +223,18 @@ describe('AuthService', () => {
   });
 
   describe('register', () => {
+    it('rejects a temporary-mail address before looking anything up or writing (DISPOSABLE_EMAIL, 400)', async () => {
+      const attempt = service.register('abuser@Mailinator.com', 'Sup3r$ecret');
+      await expect(attempt).rejects.toThrow(DisposableEmailError);
+      await expect(attempt).rejects.toMatchObject({
+        code: 'DISPOSABLE_EMAIL',
+        statusCode: 400,
+      });
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(sendVerificationEmail).not.toHaveBeenCalled();
+    });
+
     it('rejects a duplicate email (AccountExistsError, matches app/api/auth/register behavior)', async () => {
       prisma.user.findUnique.mockResolvedValue(makeUser());
       await expect(

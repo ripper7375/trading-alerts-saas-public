@@ -5367,6 +5367,7 @@
   "This account has been deactivated or is scheduled for deletion.": "Esta conta foi desativada ou está agendada para eliminação.",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "Se pediu a eliminação por engano, utilize a ligação de cancelamento no seu e-mail no prazo de 24 horas ou contacte o suporte.",
   "auth.turnstile.failed": "A verificação de segurança falhou. Tente novamente.",
+  "auth.register.disposable_email": "Utilize um endereço de e-mail permanente. Os serviços de e-mail temporário não são aceites.",
   "auth.turnstile.unavailable": "Não foi possível carregar a verificação de segurança. Recarregue a página e tente novamente.",
   "billing.change_plan.error.generic": "Não foi possível alterar o seu plano. Não foi cobrado nada. Tente novamente.",
   "billing.change_plan.error.payment_failed": "O seu cartão não foi cobrado e continua no plano mensal. Atualize o cartão ou experimente outro.",

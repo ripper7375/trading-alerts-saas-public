@@ -5367,6 +5367,7 @@
   "This account has been deactivated or is scheduled for deletion.": "このアカウントは無効化されたか、削除が予定されています。",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "誤って削除を申請した場合は、24時間以内にメールのキャンセルリンクを使用するか、サポートにお問い合わせください。",
   "auth.turnstile.failed": "セキュリティチェックに失敗しました。もう一度お試しください。",
+  "auth.register.disposable_email": "恒久的なメールアドレスをご利用ください。使い捨てメールサービスは利用できません。",
   "auth.turnstile.unavailable": "セキュリティチェックを読み込めませんでした。ページを再読み込みして、もう一度お試しください。",
   "billing.change_plan.error.generic": "プランを変更できませんでした。請求は行われていません。もう一度お試しください。",
   "billing.change_plan.error.payment_failed": "カードへの請求は行われておらず、月額プランのままです。カードを更新するか、別のカードをお試しください。",

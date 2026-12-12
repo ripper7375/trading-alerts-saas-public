@@ -5367,6 +5367,7 @@
   "This account has been deactivated or is scheduled for deletion.": "Tài khoản này đã bị vô hiệu hóa hoặc đang được lên lịch xóa.",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "Nếu bạn yêu cầu xóa do nhầm lẫn, hãy dùng liên kết hủy trong email của bạn trong vòng 24 giờ hoặc liên hệ bộ phận hỗ trợ.",
   "auth.turnstile.failed": "Kiểm tra bảo mật không thành công. Vui lòng thử lại.",
+  "auth.register.disposable_email": "Vui lòng dùng địa chỉ email cố định. Dịch vụ email tạm thời không được chấp nhận.",
   "auth.turnstile.unavailable": "Không thể tải bước kiểm tra bảo mật. Hãy tải lại trang và thử lại.",
   "billing.change_plan.error.generic": "Chúng tôi không thể thay đổi gói của bạn. Chưa có khoản nào bị thu. Vui lòng thử lại.",
   "billing.change_plan.error.payment_failed": "Thẻ của bạn chưa bị thu tiền và bạn vẫn ở gói theo tháng. Hãy cập nhật thẻ hoặc thử thẻ khác.",

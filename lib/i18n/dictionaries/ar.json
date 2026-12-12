@@ -5367,6 +5367,7 @@
   "This account has been deactivated or is scheduled for deletion.": "تم إلغاء تفعيل هذا الحساب أو أنه مجدول للحذف.",
   "If you asked to delete it by mistake, use the cancellation link in your email within 24 hours or contact support.": "إذا طلبت حذفه عن طريق الخطأ، فاستخدم رابط الإلغاء في بريدك الإلكتروني خلال 24 ساعة أو تواصل مع الدعم.",
   "auth.turnstile.failed": "فشل التحقق الأمني. يرجى المحاولة مرة أخرى.",
+  "auth.register.disposable_email": "يُرجى استخدام عنوان بريد إلكتروني دائم. خدمات البريد المؤقت غير مقبولة.",
   "auth.turnstile.unavailable": "تعذّر تحميل التحقق الأمني. أعد تحميل الصفحة وحاول مرة أخرى.",
   "billing.change_plan.error.generic": "تعذّر تغيير خطتك. لم يتم تحصيل أي مبلغ. يُرجى المحاولة مرة أخرى.",
   "billing.change_plan.error.payment_failed": "لم يتم تحصيل أي مبلغ من بطاقتك وما زلت على الخطة الشهرية. حدّث بطاقتك أو جرّب بطاقة أخرى.",
