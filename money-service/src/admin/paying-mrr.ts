@@ -11,6 +11,10 @@
  *  - A subscription row is only revenue when a payment system stands behind it: a Stripe
  *    subscription, a dLocal payment or a prepaid provider. A row with none of them was made by hand
  *    or by a seed script (test accounts), took no payment and is left out.
+ *  - A card plan renews itself and every renewal moves `expiresAt` to the next period end (the invoice
+ *    and subscription webhooks both write it). A row still ACTIVE whose period ended more than a week
+ *    ago was never renewed or closed: its webhooks stopped (test-mode leftovers, a lost event), so it
+ *    is not paying. Production showed three such rows with Stripe ids, months past their period.
  *  - A subscriber's price is the one stored on the subscription (`amountUsd`, the list price of the
  *    period they bought: the card webhook sets it from each paid invoice and a transfer approval
  *    from the order), not today's public price. A private-offer subscriber pays the offer's
@@ -34,6 +38,12 @@ export const PLAN_MONTHS: Readonly<Record<string, number>> = {
 
 /** Subscription states that are, or will shortly again be, paying. A trial is TRIALING. */
 const COUNTED_STATUSES = ['ACTIVE', 'PAST_DUE', 'TRIALING'];
+
+/**
+ * How long past its period end a card subscription may still count: a renewal webhook that is late,
+ * or a failed payment Stripe is still retrying, must not drop a real subscriber from MRR.
+ */
+const STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Trial-record marks that keep an account out of the business figures. */
 const EXCLUDED_MARKS = ['staff', 'tester'];
@@ -153,6 +163,14 @@ export async function computePayingMrr(
       !sub.stripeSubscriptionId &&
       !sub.dLocalPaymentId &&
       !sub.billingProvider
+    ) {
+      continue;
+    }
+
+    // Its period ended long ago and nothing renewed or closed it: stale (see the header).
+    if (
+      sub.expiresAt &&
+      sub.expiresAt.getTime() + STALE_AFTER_MS <= now.getTime()
     ) {
       continue;
     }
