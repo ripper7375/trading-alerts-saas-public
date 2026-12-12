@@ -233,6 +233,7 @@ describe('GET /api/admin/analytics/users', () => {
           expiresAt: null,
           billingProvider: null,
           dLocalPaymentId: null,
+          stripeSubscriptionId: 'sub_test',
         },
         // still inside the free week
         {
@@ -243,6 +244,7 @@ describe('GET /api/admin/analytics/users', () => {
           expiresAt: null,
           billingProvider: null,
           dLocalPaymentId: null,
+          stripeSubscriptionId: 'sub_test',
         },
       ]);
       mockUserFindMany.mockResolvedValue([{ id: 'paid' }, { id: 'trial' }]);

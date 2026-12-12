@@ -35,6 +35,7 @@ function sub(
     expiresAt: null,
     billingProvider: null,
     dLocalPaymentId: null,
+    stripeSubscriptionId: 'sub_test',
     ...extra,
   };
 }
@@ -188,6 +189,33 @@ describe('computePayingMrr', () => {
         mrr: 20,
         payingUsers: 1,
       });
+    });
+  });
+
+  describe('a subscription needs a payment system behind it', () => {
+    it('leaves out a row with no Stripe subscription, no dLocal payment and no prepaid provider (a test or hand-made account)', async () => {
+      const { db } = fakeDb([
+        sub('hand-made', 'MONTHLY', 20, { stripeSubscriptionId: null }),
+        sub('card', 'MONTHLY', 20),
+      ]);
+      expect(await computePayingMrr(db, NOW)).toMatchObject({
+        mrr: 20,
+        payingUsers: 1,
+      });
+    });
+
+    it.each([
+      ['a dLocal payment', { dLocalPaymentId: 'D-1' }],
+      ['a bank-transfer plan', { billingProvider: 'BANK_TRANSFER' }],
+    ])('still counts a plan paid through %s', async (_label, marker) => {
+      const { db } = fakeDb([
+        sub('a', 'MONTHLY', 20, {
+          stripeSubscriptionId: null,
+          expiresAt: new Date(NOW.getTime() + DAY),
+          ...marker,
+        }),
+      ]);
+      expect((await computePayingMrr(db, NOW)).mrr).toBe(20);
     });
   });
 

@@ -35,6 +35,7 @@ describe('getProMrr (MRR from the paying subscribers)', () => {
     expiresAt: null,
     billingProvider: null,
     dLocalPaymentId: null,
+    stripeSubscriptionId: 'sub_test',
   });
 
   it('is what the paying subscribers pay: monthly, four-month / 4 and annual / 12', async () => {

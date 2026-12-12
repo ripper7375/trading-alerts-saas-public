@@ -8,6 +8,9 @@
  *    person who only tried the product. Here only a subscription that is paying counts: ACTIVE or
  *    PAST_DUE (still PRO while Stripe retries), not in the trial window, and, for a prepaid plan
  *    (bank transfer, dLocal), not past its expiry. A no-card trial has no subscription at all.
+ *  - A subscription row is only revenue when a payment system stands behind it: a Stripe
+ *    subscription, a dLocal payment or a prepaid provider. A row with none of them was made by hand
+ *    or by a seed script (test accounts), took no payment and is left out.
  *  - A subscriber's price is the one stored on the subscription (`amountUsd`, the list price of the
  *    period they bought: the card webhook sets it from each paid invoice and a transfer approval
  *    from the order), not today's public price. A private-offer subscriber pays the offer's
@@ -43,6 +46,7 @@ export interface PayingSubscriptionRow {
   expiresAt: Date | null;
   billingProvider: string | null;
   dLocalPaymentId: string | null;
+  stripeSubscriptionId: string | null;
 }
 
 export interface PayingTrialRow {
@@ -117,6 +121,7 @@ export async function computePayingMrr(
       expiresAt: true,
       billingProvider: true,
       dLocalPaymentId: true,
+      stripeSubscriptionId: true,
     },
   });
   if (subscriptions.length === 0) return empty;
@@ -142,6 +147,15 @@ export async function computePayingMrr(
     if (!proUsers.has(sub.userId)) continue;
     const grant = grantOf.get(sub.userId);
     if (grant?.excluded && EXCLUDED_MARKS.includes(grant.excluded)) continue;
+
+    // No payment system behind the row: nobody paid for it (see the header).
+    if (
+      !sub.stripeSubscriptionId &&
+      !sub.dLocalPaymentId &&
+      !sub.billingProvider
+    ) {
+      continue;
+    }
 
     // The checkout marks the subscription ACTIVE before Stripe reports the trial, so the trial
     // record's window counts as well as the TRIALING status.
