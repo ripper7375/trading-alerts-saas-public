@@ -13,7 +13,7 @@ import { randomUUID } from 'crypto';
 
 import { prisma } from '@/lib/db/prisma';
 
-import { getOfferPriceUsd } from './offer-config';
+import { getAutoValidDays, getOfferPriceUsd } from './offer-config';
 import {
   canBeSentOffer,
   DEFAULT_OFFER_VALID_DAYS,
@@ -129,23 +129,76 @@ export async function dispatchOffers(
     );
   }
 
-  const priceUsd = await getOfferPriceUsd();
-  const expiresAt = new Date(
-    now.getTime() + clampValidDays(input.validDays) * 24 * 60 * 60 * 1000
+  return createOffers(
+    recipients,
+    input.adminId,
+    clampValidDays(input.validDays),
+    now
   );
+}
+
+/** One insert: the price is copied from SystemConfig onto each offer, and a repeat creates none. */
+async function createOffers(
+  userIds: string[],
+  createdBy: string,
+  validDays: number,
+  now: Date
+): Promise<DispatchResult> {
+  const priceUsd = await getOfferPriceUsd();
+  const expiresAt = new Date(now.getTime() + validDays * 24 * 60 * 60 * 1000);
   const batchId = randomUUID();
   const created = await prisma.privateOffer.createMany({
-    data: recipients.map((userId) => ({
+    data: userIds.map((userId) => ({
       userId,
       batchId,
       priceUsd,
       status: 'ACTIVE',
       expiresAt,
-      createdBy: input.adminId,
+      createdBy,
     })),
     skipDuplicates: true,
   });
   return { batchId, sent: created.count, priceUsd, expiresAt };
+}
+
+/** Recorded as the sender of every automatic send, in place of an admin's id. */
+export const AUTO_SENDER = 'auto';
+
+export type AutoDispatchResult =
+  | { status: 'NOBODY' }
+  | ({ status: 'SENT' } & DispatchResult);
+
+/**
+ * The automatic send (the 2nd and the 17th): everyone who cancelled the trial in time and has
+ * never been sent an offer. Nobody is offered twice automatically: someone who let an offer
+ * lapse is left alone (an admin can still send again by hand). A run that finds more than
+ * MAX_RECIPIENTS_PER_SEND people sends the first of them and leaves the rest for the next run.
+ * A repeated run (a retry, a second scheduler hit) finds nobody new, so it sends nothing.
+ */
+export async function dispatchAutoOffers(
+  now: Date = new Date()
+): Promise<AutoDispatchResult> {
+  await expireStaleOffers(now);
+  const candidates = await findRecipients({ segment: 'TRIAL_CANCELLED' }, now);
+  if (candidates.length === 0) return { status: 'NOBODY' };
+
+  const earlier = await prisma.privateOffer.findMany({
+    where: { userId: { in: candidates } },
+    select: { userId: true },
+  });
+  const alreadyOffered = new Set(earlier.map((offer) => offer.userId));
+  const recipients = candidates
+    .filter((userId) => !alreadyOffered.has(userId))
+    .slice(0, MAX_RECIPIENTS_PER_SEND);
+  if (recipients.length === 0) return { status: 'NOBODY' };
+
+  const result = await createOffers(
+    recipients,
+    AUTO_SENDER,
+    await getAutoValidDays(),
+    now
+  );
+  return { status: 'SENT', ...result };
 }
 
 export interface BatchSummary {
