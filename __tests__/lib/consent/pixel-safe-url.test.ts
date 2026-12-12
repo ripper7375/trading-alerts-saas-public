@@ -36,6 +36,9 @@ it.each([
   // WP-B2: an order reference is a payment identifier.
   ['/checkout/transfer/DT23456789AB', ''],
   ['/th/checkout/transfer', ''],
+  // The private offer page carries the offer id in its path.
+  ['/offers/clx9offerid0001', ''],
+  ['/th/offers/clx9offerid0001', ''],
   ['/th/api/trial/no-card/line/callback', ''],
   ['/login', '?token=abc'],
   ['/register', '?email=jane%40example.com'],

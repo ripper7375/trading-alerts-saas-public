@@ -31,6 +31,29 @@ import {
   forwardWriteRequestToMoneyService,
   MoneyServiceError,
 } from '@/lib/money-service/write-routes';
+import { isPrivateOfferEnabled } from '@/lib/offers/offer-flag';
+import {
+  findValidOffer,
+  type OfferDb,
+  type ValidOffer,
+} from '@/lib/offers/offer-rules';
+
+/** The trailing `offerId` argument of the checkout helpers: present only for an offer. */
+function offerArgument(offer: ValidOffer | null): [string] | [] {
+  return offer ? [offer.id] : [];
+}
+
+/** One answer for every way an offer can be unusable, so it cannot be probed. */
+function offerNotAvailable(): NextResponse {
+  return NextResponse.json(
+    {
+      error: 'Offer not available',
+      message: 'This offer is not available.',
+      code: 'OFFER_NOT_AVAILABLE',
+    },
+    { status: 400 }
+  );
+}
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // POST /api/checkout
@@ -112,10 +135,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Parse optional affiliate code and billing period from request body
     let affiliateCode: string | undefined;
     let requestedPeriod: unknown;
+    let requestedOfferId: unknown;
     try {
       const body = await request.json();
       affiliateCode = body.affiliateCode;
       requestedPeriod = body.billingPeriod;
+      requestedOfferId = body.offerId;
     } catch {
       // No body or invalid JSON - that's fine, both are optional
     }
@@ -123,10 +148,30 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // PRICING_V2_ENABLED off: today's rule (yearly, else monthly). On: the
     // public plans are four-month and yearly only; anything else, including no
     // period at all, is refused.
-    const billingPeriod: BillingPeriod | null = resolveCheckoutPeriod(
-      requestedPeriod,
-      isPricingV2Enabled()
-    );
+    // A private monthly offer is a different purchase: monthly, at the offer's
+    // own price, with no trial, no affiliate code and no promotion code. The
+    // server finds the offer for THIS user; anything else is refused.
+    let offer: ValidOffer | null = null;
+    if (requestedOfferId !== undefined && requestedOfferId !== null) {
+      if (
+        !isPrivateOfferEnabled() ||
+        typeof requestedOfferId !== 'string' ||
+        affiliateCode
+      ) {
+        return offerNotAvailable();
+      }
+      offer = await findValidOffer(
+        prisma as unknown as OfferDb,
+        userId,
+        requestedOfferId,
+        new Date()
+      );
+      if (!offer) return offerNotAvailable();
+    }
+
+    const billingPeriod: BillingPeriod | null = offer
+      ? 'monthly'
+      : resolveCheckoutPeriod(requestedPeriod, isPricingV2Enabled());
     if (billingPeriod === null) {
       return NextResponse.json(
         {
@@ -157,6 +202,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       select: { hasUsedFreeTrial: true, hasUsedStripeTrial: true },
     });
     const eligibleForTrial =
+      !offer &&
       !!trialHistory &&
       !trialHistory.hasUsedFreeTrial &&
       !trialHistory.hasUsedStripeTrial &&
@@ -229,7 +275,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const idempotencyKey = buildCheckoutIdempotencyKey(
       userId,
       normalizedAffiliateCode,
-      billingPeriod
+      billingPeriod,
+      // only an offer adds an argument, so a public checkout is called as before
+      ...offerArgument(offer)
     );
     const checkoutSession = await createCheckoutSession(
       userId,
@@ -242,13 +290,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       existingSubscription?.stripeCustomerId || undefined,
       // The admin's PRO price for the period (SystemConfig), not a fixed
       // Stripe amount.
-      billingPeriod === 'yearly'
-        ? await getAnnualPriceUsd()
-        : billingPeriod === 'four_month'
-          ? await getFourMonthPriceUsd()
-          : await getBasePriceUsd(),
+      offer
+        ? offer.priceUsd
+        : billingPeriod === 'yearly'
+          ? await getAnnualPriceUsd()
+          : billingPeriod === 'four_month'
+            ? await getFourMonthPriceUsd()
+            : await getBasePriceUsd(),
       billingPeriod,
-      eligibleForTrial
+      eligibleForTrial,
+      ...offerArgument(offer)
     );
 
     // Return session details

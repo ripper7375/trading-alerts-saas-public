@@ -30,6 +30,8 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 import { PrismaService } from '../prisma/prisma.service';
 
+import { isPrivateOfferEnabled } from './offer-flag';
+import { findValidOffer, type OfferDb, type ValidOffer } from './offer-rules';
 import { resolveCheckoutPeriod } from './plan-cadence';
 import { isPricingV2Enabled } from './pricing-flag';
 import { type BillingPeriod, StripeService } from './stripe.service';
@@ -38,6 +40,8 @@ interface CheckoutRequestBody {
   affiliateCode?: string;
   /** 'yearly', 'four_month' (flag on) or monthly; see resolveCheckoutPeriod */
   billingPeriod?: string;
+  /** A private monthly offer to redeem; see findValidOffer. */
+  offerId?: unknown;
 }
 
 @Controller('stripe/checkout')
@@ -49,6 +53,14 @@ export class StripeCheckoutController {
     private readonly configService: ConfigService,
     private readonly affiliateConfig: AffiliateConfigService
   ) {}
+
+  private offerNotAvailable(): BadRequestException {
+    return new BadRequestException({
+      error: 'Offer not available',
+      message: 'This offer is not available.',
+      code: 'OFFER_NOT_AVAILABLE',
+    });
+  }
 
   @Post()
   @UseInterceptors(IdempotencyInterceptor)
@@ -68,16 +80,45 @@ export class StripeCheckoutController {
       }
 
       const affiliateCode = body?.affiliateCode;
+
+      // A private monthly offer is a different purchase: monthly, at the offer's
+      // own price, with no trial, no affiliate code and no promotion code. The
+      // server finds the offer for THIS user; every way it can be unusable gets
+      // the same answer -- mirrors app/api/checkout/route.ts.
+      let offer: ValidOffer | null = null;
+      if (body?.offerId !== undefined && body.offerId !== null) {
+        if (
+          !isPrivateOfferEnabled({
+            PRIVATE_OFFER_ENABLED: this.configService.get<string>(
+              'PRIVATE_OFFER_ENABLED'
+            ),
+          }) ||
+          typeof body.offerId !== 'string' ||
+          affiliateCode
+        ) {
+          throw this.offerNotAvailable();
+        }
+        offer = await findValidOffer(
+          this.prisma as unknown as OfferDb,
+          userId,
+          body.offerId,
+          new Date()
+        );
+        if (!offer) throw this.offerNotAvailable();
+      }
+
       // PRICING_V2_ENABLED off: today's rule (yearly, else monthly). On: the
       // public plans are four-month and yearly only -- mirrors
       // app/api/checkout/route.ts.
-      const billingPeriod: BillingPeriod | null = resolveCheckoutPeriod(
-        body?.billingPeriod,
-        isPricingV2Enabled({
-          PRICING_V2_ENABLED:
-            this.configService.get<string>('PRICING_V2_ENABLED'),
-        })
-      );
+      const billingPeriod: BillingPeriod | null = offer
+        ? 'monthly'
+        : resolveCheckoutPeriod(
+            body?.billingPeriod,
+            isPricingV2Enabled({
+              PRICING_V2_ENABLED:
+                this.configService.get<string>('PRICING_V2_ENABLED'),
+            })
+          );
       if (billingPeriod === null) {
         throw new BadRequestException({
           error: 'Plan not available',
@@ -107,6 +148,7 @@ export class StripeCheckoutController {
         select: { hasUsedFreeTrial: true },
       });
       const eligibleForTrial =
+        !offer &&
         !!trialHistory &&
         !trialHistory.hasUsedFreeTrial &&
         !existingSubscription;
@@ -179,7 +221,9 @@ export class StripeCheckoutController {
       const idempotencyKey = this.stripeService.buildCheckoutIdempotencyKey(
         userId,
         normalizedAffiliateCode,
-        billingPeriod
+        billingPeriod,
+        // only an offer adds an argument, so a public checkout is called as before
+        ...(offer ? [offer.id] : [])
       );
 
       const checkoutSession = await this.stripeService.createCheckoutSession(
@@ -192,13 +236,16 @@ export class StripeCheckoutController {
         idempotencyKey,
         existingSubscription?.stripeCustomerId || undefined,
         // The admin's PRO price (SystemConfig), not a fixed Stripe amount.
-        billingPeriod === 'yearly'
-          ? await this.affiliateConfig.getAnnualPriceUsd()
-          : billingPeriod === 'four_month'
-            ? await this.affiliateConfig.getFourMonthPriceUsd()
-            : await this.affiliateConfig.getBasePriceUsd(),
+        offer
+          ? offer.priceUsd
+          : billingPeriod === 'yearly'
+            ? await this.affiliateConfig.getAnnualPriceUsd()
+            : billingPeriod === 'four_month'
+              ? await this.affiliateConfig.getFourMonthPriceUsd()
+              : await this.affiliateConfig.getBasePriceUsd(),
         billingPeriod,
-        eligibleForTrial
+        eligibleForTrial,
+        ...(offer ? [offer.id] : [])
       );
 
       return {

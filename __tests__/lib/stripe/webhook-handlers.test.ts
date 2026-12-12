@@ -25,6 +25,8 @@ const mockCommissionUpdateMany = jest.fn();
 const mockAffiliateProfileUpdate = jest.fn();
 const mockTransaction = jest.fn();
 const mockTransferOrderUpdateMany = jest.fn();
+const mockPrivateOfferFindFirst = jest.fn();
+const mockPrivateOfferUpdateMany = jest.fn();
 
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
@@ -38,6 +40,10 @@ jest.mock('@/lib/db/prisma', () => ({
     },
     transferOrder: {
       updateMany: (...args: unknown[]) => mockTransferOrderUpdateMany(...args),
+    },
+    privateOffer: {
+      findFirst: (...args: unknown[]) => mockPrivateOfferFindFirst(...args),
+      updateMany: (...args: unknown[]) => mockPrivateOfferUpdateMany(...args),
     },
     subscription: {
       findFirst: (...args: unknown[]) => mockSubscriptionFindFirst(...args),
@@ -199,6 +205,96 @@ describe('Stripe Webhook Handlers', () => {
         'yearly',
         350
       );
+    });
+
+    describe('a private monthly offer (metadata offerId)', () => {
+      const offerSession = {
+        ...mockSession,
+        metadata: {
+          userId: 'user-123',
+          billingPeriod: 'monthly',
+          offerId: 'offer-1',
+        },
+      } as unknown as Stripe.Checkout.Session;
+
+      beforeEach(() => {
+        mockUserUpdate.mockResolvedValue({
+          id: 'user-123',
+          email: 'user@example.com',
+          name: 'Test User',
+        });
+        mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+        mockSendSubscriptionConfirmationEmail.mockResolvedValue(undefined);
+        mockPrivateOfferFindFirst.mockResolvedValue({
+          id: 'offer-1',
+          priceUsd: '20.00',
+        });
+      });
+
+      it("records the offer's own price as a MONTHLY plan, not the public monthly price", async () => {
+        await handleCheckoutCompleted(offerSession);
+
+        expect(mockPrivateOfferFindFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'offer-1', userId: 'user-123' },
+          })
+        );
+        expect(mockSubscriptionUpsert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            create: expect.objectContaining({
+              amountUsd: 20,
+              planType: 'MONTHLY',
+            }),
+          })
+        );
+        expect(mockSendSubscriptionConfirmationEmail).toHaveBeenCalledWith(
+          'user@example.com',
+          'Test User',
+          'PRO',
+          'monthly',
+          20
+        );
+      });
+
+      it('marks the offer redeemed only now, for its owner, with the Stripe session', async () => {
+        await handleCheckoutCompleted(offerSession);
+
+        expect(mockPrivateOfferUpdateMany).toHaveBeenCalledWith({
+          where: {
+            id: 'offer-1',
+            userId: 'user-123',
+            status: { in: ['ACTIVE', 'EXPIRED'] },
+          },
+          data: expect.objectContaining({
+            status: 'REDEEMED',
+            stripeSessionId: 'cs_test_123',
+            redeemedAt: expect.any(Date),
+          }),
+        });
+      });
+
+      it("ignores an offerId that is not this user's: an ordinary monthly purchase, nothing redeemed", async () => {
+        mockPrivateOfferFindFirst.mockResolvedValue(null);
+
+        await handleCheckoutCompleted(offerSession);
+
+        expect(mockPrivateOfferUpdateMany).not.toHaveBeenCalled();
+        expect(mockSubscriptionUpsert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            create: expect.objectContaining({ amountUsd: 35 }),
+          })
+        );
+      });
+
+      it('never touches an offer for an ordinary checkout', async () => {
+        await handleCheckoutCompleted({
+          ...mockSession,
+          metadata: { userId: 'user-123', billingPeriod: 'yearly' },
+        } as unknown as Stripe.Checkout.Session);
+
+        expect(mockPrivateOfferFindFirst).not.toHaveBeenCalled();
+        expect(mockPrivateOfferUpdateMany).not.toHaveBeenCalled();
+      });
     });
 
     it('records the SystemConfig four-month price and plan type for a four-month checkout (WP-A1)', async () => {
