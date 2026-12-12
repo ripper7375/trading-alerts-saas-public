@@ -29,9 +29,9 @@ import { getProMrr } from './mrr';
 // CONSTANTS
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-// MRR weights each PRO user by billing interval (monthly price, or annual
-// price / 12) at the SystemConfig prices -- see ./mrr, shared with the
-// `/api/admin/analytics` root endpoint.
+// MRR is what the paying subscribers pay, each at their own price and billing
+// interval (a free trial pays nothing) -- see ./mrr and ./paying-mrr, shared with
+// the `/api/admin/analytics` root endpoint.
 
 export type RevenueTimeframe = '6M' | '12M' | 'YTD' | 'ALL';
 
@@ -136,7 +136,7 @@ async function fetchRevenueAnalytics(
   const monthlyDataWindow = monthsBack + 12;
   const quarterlyDataWindow = quartersBack + 4;
 
-  const [monthlyRows, quarterlyRows, proUsers] = await Promise.all([
+  const [monthlyRows, quarterlyRows] = await Promise.all([
     prisma.$queryRaw<MonthlyRow[]>`
       WITH unified_sales AS (
         SELECT "paidAt" AS txn_date, "amountTotal"::float8 AS amount_usd
@@ -201,7 +201,6 @@ async function fetchRevenueAnalytics(
       WHERE curr.quarter_date >= DATE_TRUNC('quarter', NOW()) - (INTERVAL '3 months' * ${quartersBack - 1})
       ORDER BY curr.quarter_date DESC
     `,
-    prisma.user.count({ where: { tier: 'PRO' } }),
   ]);
 
   const monthlyTrailing = monthlyRows.map((row) => {
@@ -248,8 +247,9 @@ async function fetchRevenueAnalytics(
   const currentMonth = monthlyTrailing[0] ?? null;
   const currentQuarter = quarterlyTrailing[0] ?? null;
   const currentMonthSales = currentMonth?.revenueUsd ?? 0;
-  const { mrr, arr } = await getProMrr(proUsers);
-  const arppu = proUsers > 0 ? round2(currentMonthSales / proUsers) : 0;
+  // ARPPU is per paying subscriber: PRO accounts on a free trial have paid nothing.
+  const { mrr, arr, payingUsers } = await getProMrr();
+  const arppu = payingUsers > 0 ? round2(currentMonthSales / payingUsers) : 0;
 
   return {
     summary: {

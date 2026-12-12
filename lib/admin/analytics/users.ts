@@ -3,12 +3,24 @@
  * Trajectory. Metrics #1-#6 (user/tier counts + MoM growth), #7 (Overall
  * Conversion Rate + 6M history), #12 (True Churn Rate + 6M history).
  *
- * True-churn definition note: only `Subscription.status = 'CANCELED'`
- * (one L, per the live enum -- SubscriptionStatus has no double-L variant)
- * with an in-month `updatedAt` counts as churn. This correctly excludes
- * trial expirations, which never had an ACTIVE paid Subscription row to
- * cancel from in the first place -- so "true churn" (paid -> cancelled)
- * is naturally distinct from trial drop-off without extra filtering.
+ * True-churn definition note: a `Subscription.status = 'CANCELED'` (one L, per
+ * the live enum) with an in-month `updatedAt` counts as churn ONLY when the
+ * subscriber had paid money before. A card trial that was cancelled, or lapsed,
+ * without a payment has a Subscription row too (the checkout writes it at the
+ * start of the trial), so the paid-before test is what keeps trial drop-off out
+ * of the rate, and out of its base. "Paid" is a card invoice above zero or a
+ * completed transfer or dLocal payment.
+ *
+ * Funnel definitions: a trial start is a real `TrialGrant` (card or no-card, not
+ * a duplicate-card trial that ended at once) in the month; a conversion is the
+ * month of a user's FIRST payment, a trial or not, so a card trial counts when
+ * its first invoice is paid and not when the checkout is completed. Staff (any
+ * role but USER) and accounts marked staff or tester on their trial record are
+ * left out of the funnel, the churn and the retention.
+ *
+ * The PRO share (`conversionRate`) is the share of accounts on the PRO TIER, which
+ * includes people on a free trial; `payingProUsers` and `trialingProUsers` split
+ * the current PRO count into those who pay and those who do not yet.
  *
  * The trailing window is fixed at 6 months (not timeframe-selectable) --
  * the "+6M History" is baked into Metrics #7/#12's own definitions, and
@@ -22,6 +34,7 @@ import 'server-only';
 import { unstable_cache } from 'next/cache';
 
 import { prisma } from '@/lib/db/prisma';
+import { computePayingMrr, type PayingMrrDb } from './paying-mrr';
 import { monthLabel, growthPct, round2 } from './date-windows';
 
 const TRAILING_MONTHS = 6;
@@ -34,7 +47,12 @@ export interface UsersAnalyticsResponse {
   summary: {
     totalUsers: number;
     freeUsers: number;
+    /** Accounts on the PRO tier: paying subscribers AND people still on a free trial. */
     proUsers: number;
+    /** PRO accounts that pay (see paying-mrr.ts). */
+    payingProUsers: number;
+    /** PRO accounts on a free trial: no revenue yet. */
+    trialingProUsers: number;
     freePercentage: number;
     proPercentage: number;
     conversionRate: number;
@@ -82,7 +100,7 @@ interface MonthlySeriesRow {
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 async function fetchUsersAnalytics(): Promise<UsersAnalyticsResponse> {
-  const [rows, retainedAfter60Days] = await Promise.all([
+  const [rows, retainedRows, paying] = await Promise.all([
     prisma.$queryRaw<MonthlySeriesRow[]>`
       WITH monthly_series AS (
         SELECT generate_series(
@@ -90,6 +108,30 @@ async function fetchUsersAnalytics(): Promise<UsersAnalyticsResponse> {
           DATE_TRUNC('month', NOW()),
           INTERVAL '1 month'
         ) AS month_start
+      ),
+      -- Ordinary users: staff (any role but USER) and accounts marked staff or
+      -- tester on their trial record stay out of the funnel and the churn.
+      ordinary AS (
+        SELECT u.id FROM "User" u
+        LEFT JOIN "TrialGrant" g ON g."userId" = u.id
+        WHERE u.role = 'USER'
+          AND (g.excluded IS NULL OR g.excluded NOT IN ('staff', 'tester'))
+      ),
+      -- Real money only: a paid card invoice above zero ($0 trial invoices do not
+      -- count) and a completed transfer or dLocal payment, the same sources as revenue.
+      paid_events AS (
+        SELECT "userId", "paidAt" AS paid_at FROM "Invoice"
+        WHERE "paidAt" IS NOT NULL AND "amountTotal" > 0
+        UNION ALL
+        SELECT "userId", COALESCE("paidAt", "createdAt") AS paid_at FROM "Payment"
+        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
+          AND "amountUSD" > 0
+      ),
+      first_paid AS (
+        SELECT pe."userId", MIN(pe.paid_at) AS first_paid_at
+        FROM paid_events pe
+        JOIN ordinary o ON o.id = pe."userId"
+        GROUP BY pe."userId"
       )
       SELECT
         ms.month_start,
@@ -99,17 +141,23 @@ async function fetchUsersAnalytics(): Promise<UsersAnalyticsResponse> {
           WHERE u."createdAt" < (ms.month_start + INTERVAL '1 month') AND u.tier = 'FREE') AS free_users,
         (SELECT COUNT(u.id)::int FROM "User" u
           WHERE u."createdAt" < (ms.month_start + INTERVAL '1 month') AND u.tier = 'PRO') AS pro_users,
-        (SELECT COUNT(u.id)::int FROM "User" u
-          WHERE u."trialStartDate" >= ms.month_start
-            AND u."trialStartDate" < (ms.month_start + INTERVAL '1 month')) AS trial_starts,
-        (SELECT COUNT(u.id)::int FROM "User" u
-          WHERE u."trialConvertedAt" >= ms.month_start
-            AND u."trialConvertedAt" < (ms.month_start + INTERVAL '1 month')) AS new_conversions,
+        (SELECT COUNT(g.id)::int FROM "TrialGrant" g
+          JOIN ordinary o ON o.id = g."userId"
+          WHERE g.excluded IS NULL
+            AND g."startedAt" >= ms.month_start
+            AND g."startedAt" < (ms.month_start + INTERVAL '1 month')) AS trial_starts,
+        (SELECT COUNT(fp."userId")::int FROM first_paid fp
+          WHERE fp.first_paid_at >= ms.month_start
+            AND fp.first_paid_at < (ms.month_start + INTERVAL '1 month')) AS new_conversions,
         (SELECT COUNT(s.id)::int FROM "Subscription" s
+          JOIN first_paid fp ON fp."userId" = s."userId"
           WHERE s."createdAt" < ms.month_start
+            AND fp.first_paid_at < ms.month_start
             AND (s."status" = 'ACTIVE' OR s."updatedAt" >= ms.month_start)) AS active_start_subs,
         (SELECT COUNT(s.id)::int FROM "Subscription" s
+          JOIN first_paid fp ON fp."userId" = s."userId"
           WHERE s."status" = 'CANCELED'
+            AND fp.first_paid_at < (ms.month_start + INTERVAL '1 month')
             AND s."updatedAt" >= ms.month_start
             AND s."updatedAt" < (ms.month_start + INTERVAL '1 month')) AS churned_subs
       FROM monthly_series ms
@@ -118,15 +166,33 @@ async function fetchUsersAnalytics(): Promise<UsersAnalyticsResponse> {
     // Retained-after-60-days cohort: PRO users whose trial converted more
     // than 60 days ago and are still PRO today (a simple point-in-time
     // retention proxy -- no dedicated retention-cohort table exists).
-    prisma.user.count({
-      where: {
-        tier: 'PRO',
-        trialConvertedAt: {
-          lte: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000),
-        },
-      },
-    }),
+    // Still PRO 60 days or more after the first real payment.
+    prisma.$queryRaw<{ retained: number }[]>`
+      WITH ordinary AS (
+        SELECT u.id FROM "User" u
+        LEFT JOIN "TrialGrant" g ON g."userId" = u.id
+        WHERE u.role = 'USER' AND u.tier = 'PRO'
+          AND (g.excluded IS NULL OR g.excluded NOT IN ('staff', 'tester'))
+      ),
+      paid_events AS (
+        SELECT "userId", "paidAt" AS paid_at FROM "Invoice"
+        WHERE "paidAt" IS NOT NULL AND "amountTotal" > 0
+        UNION ALL
+        SELECT "userId", COALESCE("paidAt", "createdAt") AS paid_at FROM "Payment"
+        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
+          AND "amountUSD" > 0
+      )
+      SELECT COUNT(*)::int AS retained FROM (
+        SELECT pe."userId" FROM paid_events pe
+        JOIN ordinary o ON o.id = pe."userId"
+        GROUP BY pe."userId"
+        HAVING MIN(pe.paid_at) <= NOW() - INTERVAL '60 days'
+      ) kept
+    `,
+    computePayingMrr(prisma as unknown as PayingMrrDb),
   ]);
+
+  const retainedAfter60Days = retainedRows[0]?.retained ?? 0;
 
   const historicalTrajectory = rows.map((row) => {
     const totalUsersAtEnd = row.total_users_at_end ?? 0;
@@ -167,6 +233,8 @@ async function fetchUsersAnalytics(): Promise<UsersAnalyticsResponse> {
       totalUsers,
       freeUsers,
       proUsers,
+      payingProUsers: paying.payingUsers,
+      trialingProUsers: paying.trialingUsers,
       freePercentage:
         totalUsers > 0 ? round2((freeUsers / totalUsers) * 100) : 0,
       proPercentage: totalUsers > 0 ? round2((proUsers / totalUsers) * 100) : 0,

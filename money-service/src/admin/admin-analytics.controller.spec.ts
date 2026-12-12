@@ -67,8 +67,34 @@ describe('AdminAnalyticsController', () => {
     }
   });
 
+  const paying = (
+    userId: string,
+    planType: string,
+    amountUsd: number,
+    status = 'ACTIVE'
+  ) => ({
+    userId,
+    planType,
+    amountUsd,
+    status,
+    expiresAt: null,
+    billingProvider: null,
+    dLocalPaymentId: null,
+  });
+
+  /** The subscribers the MRR reads: all of them PRO accounts of ordinary users. */
+  function givenSubscribers(rows: ReturnType<typeof paying>[]): void {
+    prismaMock.subscription.findMany.mockResolvedValue(rows as never);
+    prismaMock.user.findMany.mockResolvedValue(
+      rows.map((row) => ({ id: row.userId })) as never
+    );
+    prismaMock.trialGrant.findMany.mockResolvedValue([]);
+  }
+
   it('computes MRR/ARR and percentages for an admin caller', async () => {
-    prismaMock.subscription.findMany.mockResolvedValue([]); // no annual plans
+    givenSubscribers(
+      Array.from({ length: 10 }, (_, i) => paying(`u${i}`, 'MONTHLY', 35))
+    );
     prismaMock.user.count
       .mockResolvedValueOnce(100) // totalUsers
       .mockResolvedValueOnce(80) // freeUsers
@@ -84,73 +110,39 @@ describe('AdminAnalyticsController', () => {
       freePercentage: 80,
       proPercentage: 20,
     });
-    // 20 PRO users x the SystemConfig price (mocked 35, not the $29 default)
-    expect(result.revenue.mrr).toBe(700);
-    expect(result.revenue.arr).toBe(8400); // 700 * 12
+    // 10 paying subscribers x $35 each; the other 10 PRO accounts pay nothing yet
+    expect(result.revenue.mrr).toBe(350);
+    expect(result.revenue.arr).toBe(4200); // 350 * 12
     expect(result.growth.newUsersThisMonth).toBe(5);
     expect(result.growth.churnedThisMonth).toBe(0);
     expect(result.revenue.pricePerUser).toBe(35);
   });
 
-  it('weights annual subscribers at the annual price / 12', async () => {
-    prismaMock.subscription.findMany.mockImplementation(((args: {
-      where: { planType: string };
-    }) =>
-      Promise.resolve(
-        args.where.planType === 'YEARLY'
-          ? [
-              { userId: 'y1' },
-              { userId: 'y2' },
-              { userId: 'y3' },
-              { userId: 'y4' },
-            ]
-          : []
-      )) as never);
-    prismaMock.user.count
-      .mockResolvedValueOnce(100) // totalUsers
-      .mockResolvedValueOnce(80) // freeUsers
-      .mockResolvedValueOnce(20) // proUsers
-      .mockResolvedValueOnce(4) // PRO users on the annual plan
-      .mockResolvedValueOnce(5); // newUsersThisMonth
+  it('weights each plan by its months and prices each subscriber at what they pay', async () => {
+    givenSubscribers([
+      ...Array.from({ length: 5 }, (_, i) => paying(`m${i}`, 'MONTHLY', 35)),
+      paying('offer', 'MONTHLY', 20), // a private-offer subscriber
+      ...Array.from({ length: 2 }, (_, i) => paying(`f${i}`, 'FOUR_MONTH', 95)),
+      ...Array.from({ length: 3 }, (_, i) => paying(`y${i}`, 'YEARLY', 350)),
+    ]);
+    prismaMock.user.count.mockResolvedValue(0);
 
     const result = await controller.getAnalytics(requestWithRole('ADMIN'));
 
-    expect(prismaMock.subscription.findMany).toHaveBeenCalledWith({
-      where: { planType: 'YEARLY' },
-      select: { userId: true },
-    });
-    expect(prismaMock.user.count).toHaveBeenCalledWith({
-      where: { tier: 'PRO', id: { in: ['y1', 'y2', 'y3', 'y4'] } },
-    });
-    // 16 monthly x $35 + 4 annual x $350 / 12 = 560 + 116.666...
-    expect(result.revenue.mrr).toBe(676.67);
-    expect(result.revenue.arr).toBe(8120); // unrounded MRR x 12
-    expect(result.growth.newUsersThisMonth).toBe(5);
+    // 5 x 35 + 20 + 2 x 95 / 4 + 3 x 350 / 12 = 175 + 20 + 47.5 + 87.5
+    expect(result.revenue.mrr).toBe(330);
+    expect(result.revenue.arr).toBe(3960);
   });
 
-  it('weights four-month subscribers at the four-month price / 4 (WP-A1)', async () => {
-    prismaMock.subscription.findMany.mockImplementation(((args: {
-      where: { planType: string };
-    }) =>
-      Promise.resolve(
-        args.where.planType === 'FOUR_MONTH'
-          ? [{ userId: 'f1' }, { userId: 'f2' }]
-          : []
-      )) as never);
-    prismaMock.user.count
-      .mockResolvedValueOnce(100) // totalUsers
-      .mockResolvedValueOnce(80) // freeUsers
-      .mockResolvedValueOnce(20) // proUsers
-      .mockResolvedValueOnce(2) // PRO users on the four-month plan
-      .mockResolvedValueOnce(5); // newUsersThisMonth
+  it('a free trial pays nothing: it is not in MRR', async () => {
+    givenSubscribers([
+      paying('paid', 'FOUR_MONTH', 95),
+      paying('trial', 'FOUR_MONTH', 95, 'TRIALING'),
+    ]);
+    prismaMock.user.count.mockResolvedValue(0);
 
     const result = await controller.getAnalytics(requestWithRole('ADMIN'));
 
-    expect(prismaMock.subscription.findMany).toHaveBeenCalledWith({
-      where: { planType: 'FOUR_MONTH' },
-      select: { userId: true },
-    });
-    // 18 monthly x $35 + 2 four-month x $95 / 4 = 630 + 47.5
-    expect(result.revenue.mrr).toBe(677.5);
+    expect(result.revenue.mrr).toBe(23.75); // one four-month plan: 95 / 4
   });
 });

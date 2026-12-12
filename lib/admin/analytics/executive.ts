@@ -190,11 +190,11 @@ async function fetchExecutiveAnalytics(): Promise<ExecutiveAnalyticsResponse> {
       momTrend: fmtPct(users.summary.momGrowth.totalUsersPct),
       yoyBenchmark: 'N/A',
       ragStatus: ragForGrowth(users.summary.momGrowth.totalUsersPct),
-      notes: `${users.summary.proUsers.toLocaleString()} PRO / ${users.summary.freeUsers.toLocaleString()} FREE`,
+      notes: `${users.summary.payingProUsers.toLocaleString()} paying + ${users.summary.trialingProUsers.toLocaleString()} on a free trial / ${users.summary.freeUsers.toLocaleString()} FREE`,
     },
     {
       pillar: 'Customer Base',
-      keyMetric: 'Paid Conversion Rate (PRO %)',
+      keyMetric: 'PRO Share of Users (incl. free trials, %)',
       currentValue: `${users.summary.conversionRate}%`,
       priorValue: previousMonthUsers
         ? `${previousMonthUsers.conversionRatePct}%`
@@ -233,7 +233,7 @@ async function fetchExecutiveAnalytics(): Promise<ExecutiveAnalyticsResponse> {
         : 'N/A',
       yoyBenchmark: 'N/A',
       ragStatus: ragForChurn(users.summary.trueChurnRate),
-      notes: 'Excludes un-converted trial expirations',
+      notes: 'Paid subscribers who cancelled; trial drop-off is not churn',
     },
     {
       pillar: 'Regional & Tax',
