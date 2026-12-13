@@ -209,6 +209,8 @@ export const ptBR: EmailMessages = {
   'paymentFailed.reason': '**Motivo:** {reason}',
   'paymentFailed.action':
     '**Atualize sua forma de pagamento em até 3 dias** para manter o acesso PRO.',
+  'paymentFailed.monthlyAtRisk':
+    'Mantenha seu plano mensal: pague a fatura em aberto ou atualize seu cartão. Se o plano for cancelado, talvez você não consiga voltar à cobrança mensal.',
   'paymentFailed.button': 'Atualizar forma de pagamento',
   'paymentFailed.downgrade':
     'Se não for resolvido, sua conta será rebaixada para o nível FREE.',

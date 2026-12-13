@@ -65,6 +65,7 @@ export function getCancellationEmailTemplate(
  * @param price - The subscriber's price per billing period (USD)
  * @param billingPeriod - 'monthly', 'four_month', 'yearly' or 'three_day'
  * @param locale - Reader's language and formats (English when omitted)
+ * @param monthlyAtRisk - Add the warning that monthly billing may not come back
  * @returns Email template with subject, HTML, and text content
  */
 export function getPaymentFailedEmailTemplate(
@@ -72,13 +73,15 @@ export function getPaymentFailedEmailTemplate(
   reason: string,
   price: number,
   billingPeriod: 'monthly' | 'four_month' | 'yearly' | 'three_day' = 'monthly',
-  locale: EmailLocale = DEFAULT_EMAIL_LOCALE
+  locale: EmailLocale = DEFAULT_EMAIL_LOCALE,
+  monthlyAtRisk = false
 ): EmailTemplate {
   return buildPaymentFailedEmail(locale, {
     name,
     reason,
     price,
     billingPeriod,
+    monthlyAtRisk,
   });
 }
 
@@ -275,6 +278,7 @@ export async function sendCancellationEmail(
  * @param price - The subscriber's own price per billing period (USD)
  * @param billingPeriod - The subscriber's billing period
  * @param locale - Reader's language and formats (the recipient's own by default)
+ * @param monthlyAtRisk - Add the warning that monthly billing may not come back
  * @returns Email result with success status
  */
 export async function sendPaymentFailedEmail(
@@ -283,14 +287,16 @@ export async function sendPaymentFailedEmail(
   reason: string,
   price: number,
   billingPeriod: 'monthly' | 'four_month' | 'yearly' | 'three_day' = 'monthly',
-  locale?: EmailLocale
+  locale?: EmailLocale,
+  monthlyAtRisk = false
 ): Promise<EmailResult> {
   const template = getPaymentFailedEmailTemplate(
     name,
     reason,
     price,
     billingPeriod,
-    await localeFor(email, locale)
+    await localeFor(email, locale),
+    monthlyAtRisk
   );
 
   console.log(`[Email] Sending payment failed email to ${email}`);

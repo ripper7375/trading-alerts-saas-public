@@ -201,6 +201,8 @@ export const id: EmailMessages = {
   'paymentFailed.reason': '**Alasan:** {reason}',
   'paymentFailed.action':
     '**Mohon perbarui metode pembayaran Anda dalam 3 hari** agar akses PRO Anda tetap aktif.',
+  'paymentFailed.monthlyAtRisk':
+    'Pertahankan paket bulanan Anda: bayar faktur yang tertunda atau perbarui kartu Anda. Jika paket dibatalkan, Anda mungkin tidak dapat kembali ke tagihan bulanan.',
   'paymentFailed.button': 'Perbarui metode pembayaran',
   'paymentFailed.downgrade':
     'Jika tidak diselesaikan, akun Anda akan diturunkan ke tingkat FREE.',

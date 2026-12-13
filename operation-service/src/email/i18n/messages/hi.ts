@@ -195,6 +195,8 @@ export const hi: EmailMessages = {
   'paymentFailed.reason': '**कारण:** {reason}',
   'paymentFailed.action':
     'अपनी PRO पहुँच बनाए रखने के लिए **कृपया 3 दिनों के भीतर अपनी भुगतान विधि अपडेट करें।**',
+  'paymentFailed.monthlyAtRisk':
+    'अपना मासिक प्लान बनाए रखें: बकाया इनवॉइस चुकाएँ या अपना कार्ड अपडेट करें। प्लान रद्द हो गया तो हो सकता है कि आप मासिक बिलिंग पर वापस न आ सकें।',
   'paymentFailed.button': 'भुगतान विधि अपडेट करें',
   'paymentFailed.downgrade':
     'यदि समस्या हल नहीं हुई, तो आपका खाता FREE स्तर पर आ जाएगा।',

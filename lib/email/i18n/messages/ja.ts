@@ -199,6 +199,8 @@ export const ja: EmailMessages = {
   'paymentFailed.reason': '**理由：** {reason}',
   'paymentFailed.action':
     'PROのご利用を続けるには、**3日以内にお支払い方法を更新してください。**',
+  'paymentFailed.monthlyAtRisk':
+    '月払いプランを維持するには、未払いの請求書をお支払いいただくか、カードを更新してください。プランが解約されると、月払いに戻れなくなる場合があります。',
   'paymentFailed.button': 'お支払い方法を更新',
   'paymentFailed.downgrade':
     '解決されない場合、アカウントはFREEプランに変更されます。',

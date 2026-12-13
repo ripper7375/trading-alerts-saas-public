@@ -214,6 +214,8 @@ export const enUS = {
   'paymentFailed.reason': '**Reason:** {reason}',
   'paymentFailed.action':
     '**Please update your payment method within 3 days** to keep your PRO access.',
+  'paymentFailed.monthlyAtRisk':
+    'Keep your monthly plan: pay the open invoice or update your card. If the plan is cancelled, you may not be able to return to monthly billing.',
   'paymentFailed.button': 'Update Payment Method',
   'paymentFailed.downgrade':
     'If not resolved, your account will be downgraded to the FREE tier.',

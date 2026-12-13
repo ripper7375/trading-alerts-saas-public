@@ -193,6 +193,8 @@ export const ar: EmailMessages = {
   'paymentFailed.reason': '**السبب:** {reason}',
   'paymentFailed.action':
     '**يُرجى تحديث وسيلة الدفع خلال 3 أيام** للحفاظ على وصولك إلى PRO.',
+  'paymentFailed.monthlyAtRisk':
+    'حافظ على خطتك الشهرية: ادفع الفاتورة المستحقة أو حدّث بطاقتك. إذا أُلغيت الخطة، فقد لا تتمكن من العودة إلى الفوترة الشهرية.',
   'paymentFailed.button': 'تحديث وسيلة الدفع',
   'paymentFailed.downgrade':
     'إذا لم تُحَل المشكلة، فسيتم تحويل حسابك إلى مستوى FREE.',

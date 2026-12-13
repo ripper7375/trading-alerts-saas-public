@@ -1267,6 +1267,59 @@ describe('Stripe Webhook Handlers', () => {
       });
     });
 
+    describe('a monthly plan that is no longer on sale', () => {
+      const original = process.env['PRICING_V2_ENABLED'];
+
+      afterEach(() => {
+        if (original === undefined) delete process.env['PRICING_V2_ENABLED'];
+        else process.env['PRICING_V2_ENABLED'] = original;
+      });
+
+      async function monthlyAtRisk(
+        flag: string | undefined,
+        row: Record<string, unknown>
+      ): Promise<unknown> {
+        if (flag === undefined) delete process.env['PRICING_V2_ENABLED'];
+        else process.env['PRICING_V2_ENABLED'] = flag;
+        mockSubscriptionFindFirst.mockResolvedValue({
+          ...mockDbSubscription,
+          ...row,
+        });
+        mockSubscriptionUpdate.mockResolvedValue({ id: 'sub-db-123' });
+        mockSendPaymentFailedEmail.mockResolvedValue(undefined);
+
+        await handleInvoiceFailed(mockInvoice);
+
+        return mockSendPaymentFailedEmail.mock.calls[0]?.[6];
+      }
+
+      it('warns a monthly Stripe subscriber', async () => {
+        expect(await monthlyAtRisk('true', { planType: 'MONTHLY' })).toBe(true);
+      });
+
+      it('does not warn while monthly is still sold', async () => {
+        expect(await monthlyAtRisk(undefined, { planType: 'MONTHLY' })).toBe(
+          false
+        );
+      });
+
+      it.each(['YEARLY', 'FOUR_MONTH'])(
+        'does not warn a %s subscriber',
+        async (planType) => {
+          expect(await monthlyAtRisk('true', { planType })).toBe(false);
+        }
+      );
+
+      it('does not warn when the row has no Stripe subscription', async () => {
+        expect(
+          await monthlyAtRisk('true', {
+            planType: 'MONTHLY',
+            stripeSubscriptionId: null,
+          })
+        ).toBe(false);
+      });
+    });
+
     it('quotes an annual subscriber the annual price and period', async () => {
       mockSubscriptionFindFirst.mockResolvedValue({
         ...mockDbSubscription,
@@ -1282,7 +1335,9 @@ describe('Stripe Webhook Handlers', () => {
         'Test User',
         'Card declined',
         350,
-        'yearly'
+        'yearly',
+        undefined,
+        false
       );
     });
 
@@ -1301,7 +1356,9 @@ describe('Stripe Webhook Handlers', () => {
         'Test User',
         'Card declined',
         95,
-        'four_month'
+        'four_month',
+        undefined,
+        false
       );
     });
 
@@ -1324,7 +1381,9 @@ describe('Stripe Webhook Handlers', () => {
         'Test User',
         'Card declined',
         35,
-        'monthly'
+        'monthly',
+        undefined,
+        false
       );
     });
 
@@ -1345,7 +1404,9 @@ describe('Stripe Webhook Handlers', () => {
         'Test User',
         'Payment method declined',
         35,
-        'monthly'
+        'monthly',
+        undefined,
+        false
       );
     });
 
@@ -1365,7 +1426,9 @@ describe('Stripe Webhook Handlers', () => {
         'User',
         'Card declined',
         35,
-        'monthly'
+        'monthly',
+        undefined,
+        false
       );
     });
 

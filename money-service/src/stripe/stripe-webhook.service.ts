@@ -40,7 +40,8 @@ import {
 } from './plan-cadence';
 import { clearedPrepaidFields } from './prepaid';
 import { StripeService, TRIAL_PERIOD_DAYS } from './stripe.service';
-import { scheduleIdOf } from './subscription-actions';
+import { isPricingV2Enabled } from './pricing-flag';
+import { providerOf, scheduleIdOf } from './subscription-actions';
 import { tierForStripeStatus } from './tier-rule';
 
 type SubscriptionStatusValue =
@@ -526,6 +527,12 @@ export class StripeWebhookService {
             failureReason,
             billingPeriod,
             priceUsd,
+            // A monthly plan that is no longer on sale, so operation-service's
+            // e-mail warns that it may not come back (the billing page's rule)
+            monthlyAtRisk:
+              dbSubscription.planType === 'MONTHLY' &&
+              providerOf(dbSubscription) === 'STRIPE' &&
+              isPricingV2Enabled(),
           },
         });
       });
