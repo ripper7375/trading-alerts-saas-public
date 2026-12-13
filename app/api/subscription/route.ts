@@ -37,6 +37,7 @@ import {
   type SubscriptionDisplayState,
   type SubscriptionProvider,
 } from '@/lib/stripe/subscription-actions';
+import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -85,6 +86,11 @@ interface SubscriptionResponse {
      * for a Stripe subscription whose renewal failed (PAST_DUE or UNPAID).
      */
     openInvoiceUrl: string | null;
+    /**
+     * A monthly Stripe plan while monthly is not on public sale: once it ends it
+     * may not be possible to take it up again, so the cancel page says so first.
+     */
+    monthlyNotOnSale: boolean;
     /**
      * A switch to monthly billing waiting for the renewal date (W5b), else
      * null. `effectiveAt` is that date.
@@ -384,6 +390,10 @@ export async function GET(
         dLocalPaymentMethod: userSubscription.dLocalPaymentMethod,
         dLocalCountry: userSubscription.dLocalCountry,
         openInvoiceUrl,
+        monthlyNotOnSale:
+          provider === 'STRIPE' &&
+          planType === 'MONTHLY' &&
+          isPricingV2Enabled(),
         pendingPlanChange: pendingPlan
           ? {
               planType: pendingPlan.planType,

@@ -123,6 +123,8 @@ interface SubscriptionData {
     dLocalCountry: string | null;
     /** Stripe's hosted page for the open invoice ("Pay now"). */
     openInvoiceUrl?: string | null;
+    /** Monthly, and monthly is not sold to the public any more. */
+    monthlyNotOnSale?: boolean;
     /** A switch to monthly billing waiting for the renewal date (W5b). */
     pendingPlanChange?: {
       planType: 'MONTHLY';
@@ -575,6 +577,14 @@ export default function BillingSettingsPage(): React.ReactElement {
                       'Your PRO access continues while we retry the charge, but it ends if the payment is not completed. Pay the invoice now or update your card.'
                     )}
               </p>
+              {subscription?.monthlyNotOnSale && (
+                <p className="mt-2 text-sm font-medium text-foreground">
+                  {t(
+                    'billing.banner.monthly_at_risk',
+                    'Keep your monthly plan: pay the open invoice or update your card. If the plan is cancelled, you may not be able to return to monthly billing.'
+                  )}
+                </p>
+              )}
               {(can('pay_now') || can('update_card')) && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {can('pay_now') && subscription?.openInvoiceUrl && (

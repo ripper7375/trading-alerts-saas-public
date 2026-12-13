@@ -634,3 +634,36 @@ describe('CancelSubscriptionPage', () => {
     }
   );
 });
+
+describe('CancelSubscriptionPage: a monthly plan that is no longer on sale', () => {
+  const warning = /you may not be able to return to a monthly plan/;
+  const monthly = {
+    ...active,
+    subscription: { ...active.subscription, monthlyNotOnSale: true },
+  };
+
+  it('warns on the first step and again on the confirmation step', async () => {
+    const user = userEvent.setup();
+    global.fetch = mockFetch({
+      subscription: monthly,
+    }) as unknown as typeof fetch;
+
+    renderPage();
+
+    expect(await screen.findByText(warning)).toBeInTheDocument();
+    await toStep(user, 3);
+    expect(
+      screen.getByRole('button', { name: 'Confirm Cancellation' })
+    ).toBeInTheDocument();
+    expect(screen.getByText(warning)).toBeInTheDocument();
+  });
+
+  it('says nothing about it for any other plan', async () => {
+    global.fetch = mockFetch() as unknown as typeof fetch;
+
+    renderPage();
+
+    await screen.findByRole('button', { name: 'Continue' });
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+  });
+});

@@ -1265,3 +1265,44 @@ describe('/settings/billing/change-plan', () => {
     });
   });
 });
+
+describe('ChangePlanPage -- leaving a monthly plan that is no longer on sale', () => {
+  const warning = /you may not be able to switch back to monthly/;
+  const atRisk = {
+    ...monthlySub,
+    subscription: {
+      ...(monthlySub['subscription'] as Record<string, unknown>),
+      monthlyNotOnSale: true,
+    },
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    localStorage.setItem(LOCALE_STORAGE_KEY, JSON.stringify(US_PREFERENCES));
+    mockUseSession.mockReturnValue({ data: { user: { tier: 'PRO' } } });
+  });
+
+  async function openUpgrade(subscription: unknown): Promise<void> {
+    global.fetch = mockFetch({
+      subscription: [subscription],
+    }) as unknown as typeof fetch;
+    const user = userEvent.setup();
+    renderChangePlan();
+    await user.click(
+      await screen.findByRole('button', { name: 'Upgrade to yearly' })
+    );
+    await screen.findByTestId('amount-due');
+  }
+
+  it('warns inside the upgrade panel, before the confirm button', async () => {
+    await openUpgrade(atRisk);
+
+    expect(screen.getByTestId('upgrade-panel')).toHaveTextContent(warning);
+  });
+
+  it('says nothing about it while monthly is still sold', async () => {
+    await openUpgrade(monthlySub);
+
+    expect(screen.getByTestId('upgrade-panel')).not.toHaveTextContent(warning);
+  });
+});

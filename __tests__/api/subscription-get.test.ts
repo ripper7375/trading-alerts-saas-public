@@ -885,3 +885,38 @@ describe('GET /api/subscription -- dLocal renewal (S4, W6, B10)', () => {
     expect(body.allowedActions).not.toContain('renew_now');
   });
 });
+
+describe('GET /api/subscription -- a monthly plan that is no longer on sale', () => {
+  const original = process.env['PRICING_V2_ENABLED'];
+
+  afterEach(() => {
+    if (original === undefined) delete process.env['PRICING_V2_ENABLED'];
+    else process.env['PRICING_V2_ENABLED'] = original;
+  });
+
+  async function monthlyNotOnSale(
+    flag: string | undefined,
+    planType: string
+  ): Promise<unknown> {
+    if (flag === undefined) delete process.env['PRICING_V2_ENABLED'];
+    else process.env['PRICING_V2_ENABLED'] = flag;
+    mockUserFindUnique.mockResolvedValue({ tier: 'PRO', ...TRIAL_FIELDS });
+    mockSubscriptionFindUnique.mockResolvedValue({
+      ...stripeRow('ACTIVE'),
+      planType,
+    });
+    return (await get()).body.subscription.monthlyNotOnSale;
+  }
+
+  it('says so for a monthly subscriber while monthly is not sold to the public', async () => {
+    expect(await monthlyNotOnSale('true', 'MONTHLY')).toBe(true);
+  });
+
+  it('does not say so while the public can still buy monthly', async () => {
+    expect(await monthlyNotOnSale(undefined, 'MONTHLY')).toBe(false);
+  });
+
+  it('does not say so for a yearly subscriber', async () => {
+    expect(await monthlyNotOnSale('true', 'YEARLY')).toBe(false);
+  });
+});

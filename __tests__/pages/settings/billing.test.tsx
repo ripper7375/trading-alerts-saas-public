@@ -1361,3 +1361,44 @@ describe('BillingSettingsPage -- Manage Subscription S2', () => {
     }
   );
 });
+
+describe('BillingSettingsPage -- a monthly plan that could not be taken up again', () => {
+  const warning = /If the plan is cancelled, you may not be able to return/;
+  const atRisk = (base: typeof pastDueSubscription) => ({
+    ...base,
+    subscription: { ...base.subscription, monthlyNotOnSale: true },
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    localStorage.setItem(LOCALE_STORAGE_KEY, JSON.stringify(US_PREFERENCES));
+  });
+
+  it.each([
+    ['PAST_DUE', pastDueSubscription, 'PRO'],
+    ['UNPAID', unpaidSubscription, 'FREE'],
+  ] as const)(
+    'says in the %s banner that the monthly plan is at risk',
+    async (_state, subscription, tier) => {
+      mockUseSession.mockReturnValue({ data: { user: { tier } } });
+      global.fetch = mockFetchImplementation({
+        subscription: atRisk(subscription),
+      }) as unknown as typeof fetch;
+
+      renderBilling();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(warning);
+    }
+  );
+
+  it('says nothing about it for any other plan', async () => {
+    mockUseSession.mockReturnValue({ data: { user: { tier: 'PRO' } } });
+    global.fetch = mockFetchImplementation({
+      subscription: pastDueSubscription,
+    }) as unknown as typeof fetch;
+
+    renderBilling();
+
+    expect(await screen.findByRole('alert')).not.toHaveTextContent(warning);
+  });
+});
