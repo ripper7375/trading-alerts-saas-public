@@ -3,6 +3,8 @@ import 'server-only';
 import { PrismaClient } from '.prisma/market-client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
+import { createDatabasePool } from '@/lib/db/pool';
+
 /**
  * Prisma Client Singleton for the market-data schema (MarketDataV6 only).
  *
@@ -19,7 +21,9 @@ import { PrismaPg } from '@prisma/adapter-pg';
  * non-market models.
  *
  * Same adapter/pooling pattern as lib/db/prisma.ts — see that file's header
- * for the DIRECT_URL vs DATABASE_URL and `rejectUnauthorized` rationale.
+ * for DIRECT_URL vs DATABASE_URL, and lib/db/pool.ts for the pool. This
+ * singleton has its own pool, so an instance that uses both can hold up to
+ * 2 x max connections.
  */
 
 const globalForMarketPrisma = globalThis as unknown as {
@@ -31,16 +35,7 @@ const globalForMarketPrisma = globalThis as unknown as {
  * (which re-evaluates this module) does not construct a new adapter each time.
  */
 function createMarketPrismaClient(): PrismaClient {
-  const adapter = new PrismaPg({
-    connectionString: process.env['DATABASE_URL'],
-    ssl: { rejectUnauthorized: false },
-    // Pool bounds (Next.js remediation T1-d): the same as lib/db/prisma.ts,
-    // which explains them. This singleton has its own pool, so an instance
-    // that uses both can hold up to 2 x max connections.
-    connectionTimeoutMillis: 5_000,
-    idleTimeoutMillis: 30_000,
-    max: 5,
-  });
+  const adapter = new PrismaPg(createDatabasePool());
 
   return new PrismaClient({
     adapter,
