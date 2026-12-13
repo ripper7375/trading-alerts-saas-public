@@ -64,6 +64,8 @@ interface SubscriptionData {
     currentPeriodEnd: string | null;
     expiresAt: string | null;
     trialEnd: string | null;
+    /** Monthly, and monthly is not sold to the public any more. */
+    monthlyNotOnSale?: boolean;
   } | null;
   trial: { status: string };
 }
@@ -319,6 +321,24 @@ export default function CancelSubscriptionPage(): React.ReactElement {
           />
         ))}
       </ol>
+
+      {subscription?.monthlyNotOnSale && (
+        <div
+          className="mb-6 flex items-start gap-3 rounded-md border border-amber-500 bg-amber-50 p-4 text-sm text-slate-900 dark:bg-amber-950 dark:text-amber-50"
+          data-testid="cancel-monthly-warning"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-5 w-5 shrink-0 text-amber-600"
+            aria-hidden="true"
+          />
+          <p>
+            {t(
+              'billing.cancel_flow.monthly_warning',
+              'Monthly billing is not offered to the general public. After the period you have paid for ends, you may not be able to return to a monthly plan: to get PRO again you would choose a plan billed every 4 months or every year. Until it ends, you can still resume and keep your monthly plan.'
+            )}
+          </p>
+        </div>
+      )}
 
       <Card className="mb-6 border-2 border-border">
         <CardContent className="p-6">

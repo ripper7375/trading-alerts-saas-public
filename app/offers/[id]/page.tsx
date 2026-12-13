@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { OfferView } from '@/components/offers/offer-view';
 import { getSession } from '@/lib/auth/session';
+import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import { prisma } from '@/lib/db/prisma';
 import { isPrivateOfferEnabled } from '@/lib/offers/offer-flag';
 import { findValidOffer, type OfferDb } from '@/lib/offers/offer-rules';
@@ -53,5 +54,5 @@ export default async function OfferPage({
     }
   }
 
-  return <OfferView offer={offer} />;
+  return <OfferView offer={offer} monthlyIsPrivate={isPricingV2Enabled()} />;
 }

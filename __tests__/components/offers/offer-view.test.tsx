@@ -56,8 +56,34 @@ describe('OfferView', () => {
     });
   });
 
+  it('warns, before the button, that cancelling can lose the monthly plan', () => {
+    render(<OfferView offer={offer} monthlyIsPrivate />);
+
+    const notice = screen.getByTestId('offer-monthly-notice');
+    expect(notice.textContent).toContain('not offered to the general public');
+    expect(notice.textContent).toContain(
+      'you may not be able to return to monthly billing'
+    );
+    expect(notice.textContent).toContain('every 4 months or every year');
+    expect(notice.textContent).toContain(
+      'before the period you have paid for ends'
+    );
+    expect(notice.textContent).toContain('Switching from monthly to yearly');
+    expect(notice.textContent).toContain('If a monthly payment fails');
+    expect(
+      notice.compareDocumentPosition(screen.getByRole('button')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('does not claim the monthly plan is private while the public can buy it', () => {
+    render(<OfferView offer={offer} monthlyIsPrivate={false} />);
+
+    expect(screen.queryByTestId('offer-monthly-notice')).toBeNull();
+  });
+
   it('states the price, the renewal terms and the expiry before any payment', () => {
-    render(<OfferView offer={offer} />);
+    render(<OfferView offer={offer} monthlyIsPrivate />);
 
     expect(screen.getByTestId('offer-price')).toHaveTextContent(
       'US$20 a month'
@@ -75,7 +101,7 @@ describe('OfferView', () => {
   });
 
   it('shows the local approximation only when the viewer’s currency is not USD', () => {
-    const { rerender } = render(<OfferView offer={offer} />);
+    const { rerender } = render(<OfferView offer={offer} monthlyIsPrivate />);
     expect(screen.queryByText(/THB/)).toBeNull();
     mockCurrency = 'THB';
     rerender(<OfferView offer={{ ...offer }} />);
@@ -87,7 +113,7 @@ describe('OfferView', () => {
       ok: true,
       json: async () => ({ url: 'https://checkout.stripe.com/pay/cs_1' }),
     });
-    render(<OfferView offer={offer} />);
+    render(<OfferView offer={offer} monthlyIsPrivate />);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Subscribe for US$20 a month' })
@@ -110,7 +136,7 @@ describe('OfferView', () => {
       ok: false,
       json: async () => ({ code: 'OFFER_NOT_AVAILABLE' }),
     });
-    render(<OfferView offer={offer} />);
+    render(<OfferView offer={offer} monthlyIsPrivate />);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Subscribe for US$20 a month' })
@@ -123,7 +149,7 @@ describe('OfferView', () => {
   });
 
   it('says only "not available" when the server found no offer for this account', () => {
-    render(<OfferView offer={null} />);
+    render(<OfferView offer={null} monthlyIsPrivate />);
 
     expect(screen.getByTestId('offer-unavailable')).toHaveTextContent(
       'not available'

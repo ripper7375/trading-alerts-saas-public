@@ -64,6 +64,8 @@ interface SubscriptionData {
     planType: string | null;
     currentPeriodEnd: string | null;
     expiresAt: string | null;
+    /** Monthly, and monthly is not sold to the public any more. */
+    monthlyNotOnSale?: boolean;
     pendingPlanChange?: {
       planType: 'MONTHLY';
       effectiveAt: string | null;
@@ -630,6 +632,21 @@ export default function ChangePlanPage(): React.ReactElement {
                 'You are charged in US dollars. Your bank converts the amount at its own exchange rate.'
               )}
             </p>
+
+            {subscription?.monthlyNotOnSale && (
+              <div className="mb-4 flex items-start gap-3 rounded-md border border-amber-500 bg-amber-50 p-4 text-sm text-slate-900 dark:bg-amber-950 dark:text-amber-50">
+                <AlertTriangle
+                  className="mt-0.5 h-5 w-5 shrink-0 text-amber-600"
+                  aria-hidden="true"
+                />
+                <p>
+                  {t(
+                    'billing.change_plan.upgrade.monthly_warning',
+                    'Monthly billing is not offered to the general public. Once you switch to yearly, you may not be able to switch back to monthly.'
+                  )}
+                </p>
+              </div>
+            )}
 
             {notice && (
               <p role="status" className="mb-4 text-sm text-foreground">
