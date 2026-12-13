@@ -3,6 +3,8 @@ import 'server-only';
 import { PrismaClient } from '.prisma/non-market-client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
+import { createDatabasePool } from '@/lib/db/pool';
+
 /**
  * Prisma Client Singleton for Next.js Application
  *
@@ -25,9 +27,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
  * Prisma 7 requires a driver adapter for every PrismaClient instantiation —
  * DATABASE_URL here is the pooled (PgBouncer) connection string per
  * LESSONS-LEARNED.md L3; migrations/CLI use DIRECT_URL via prisma.config.ts
- * instead. `rejectUnauthorized: false` preserves the pre-v7 Rust engine's
- * permissive cert handling — v7's node-pg driver validates certs by default,
- * which would otherwise change behavior against Railway's proxy TLS setup.
+ * instead. The pool itself (its bounds, TLS and how it survives the platform
+ * suspending an instance) is lib/db/pool.ts.
  */
 
 const globalForPrisma = globalThis as unknown as {
@@ -39,19 +40,7 @@ const globalForPrisma = globalThis as unknown as {
  * (which re-evaluates this module) does not construct a new adapter each time.
  */
 function createPrismaClient(): PrismaClient {
-  const adapter = new PrismaPg({
-    connectionString: process.env['DATABASE_URL'],
-    ssl: { rejectUnauthorized: false },
-    // Pool bounds (Next.js remediation T1-d). Each serverless instance builds its
-    // own pool behind PgBouncer, so a small `max` keeps the fleet's total
-    // connections down; `connectionTimeoutMillis` makes a request that cannot get
-    // a connection fail after 5 s instead of queueing until the function is
-    // killed; `idleTimeoutMillis` returns idle connections after 30 s. The
-    // sibling singleton in lib/db/market-prisma.ts uses the same numbers.
-    connectionTimeoutMillis: 5_000,
-    idleTimeoutMillis: 30_000,
-    max: 5,
-  });
+  const adapter = new PrismaPg(createDatabasePool());
 
   return new PrismaClient({
     adapter,

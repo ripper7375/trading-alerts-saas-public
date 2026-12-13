@@ -3,8 +3,9 @@
  *
  * The pg pool bounds of both Prisma singletons (Next.js remediation T1-d).
  *
- * `@prisma/adapter-pg` and both generated clients are replaced by factories:
- * what is tested is what this code asks of them. The adapter is built only
+ * `@prisma/adapter-pg`, `pg`, `@vercel/functions` and both generated clients are
+ * replaced by factories: what is tested is what this code asks of them (that the
+ * real adapter accepts the pool is pool-lifecycle.test.ts). The adapter is built only
  * when no client is cached on globalThis, so a dev hot reload does not make a
  * new one.
  */
@@ -12,6 +13,16 @@
 const mockAdapterConfigs: Array<Record<string, unknown>> = [];
 const mockClientOptions: Array<Record<string, unknown>> = [];
 
+jest.mock('pg', () => ({
+  __esModule: true,
+  Pool: function MockPool(this: unknown, config: Record<string, unknown>) {
+    return { ...config };
+  },
+}));
+jest.mock('@vercel/functions', () => ({
+  __esModule: true,
+  attachDatabasePool: jest.fn(),
+}));
 jest.mock('@prisma/adapter-pg', () => ({
   __esModule: true,
   PrismaPg: function MockPrismaPg(config: Record<string, unknown>) {
@@ -57,7 +68,7 @@ afterEach(() => {
 
 const POOL = {
   connectionTimeoutMillis: 5_000,
-  idleTimeoutMillis: 30_000,
+  idleTimeoutMillis: 5_000,
   max: 5,
 };
 
@@ -69,7 +80,7 @@ describe.each([
     'marketPrisma',
   ],
 ] as const)('%s', (_name, load, exportName) => {
-  it('bounds the pool: 5 s to get a connection, 30 s idle, at most 5', async () => {
+  it('bounds the pool: 5 s to get a connection, 5 s idle, at most 5', async () => {
     await load();
 
     expect(mockAdapterConfigs).toHaveLength(1);
