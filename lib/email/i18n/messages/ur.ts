@@ -201,6 +201,8 @@ export const ur: EmailMessages = {
   'paymentFailed.reason': '**وجہ:** {reason}',
   'paymentFailed.action':
     'اپنی PRO رسائی برقرار رکھنے کے لیے **براہِ کرم 3 دن کے اندر اپنا ادائیگی کا طریقہ اپ ڈیٹ کریں۔**',
+  'paymentFailed.monthlyAtRisk':
+    'اپنا ماہانہ پلان برقرار رکھیں: بقایا انوائس ادا کریں یا کارڈ اپ ڈیٹ کریں۔ پلان منسوخ ہو گیا تو ممکن ہے آپ ماہانہ بلنگ پر واپس نہ آ سکیں۔',
   'paymentFailed.button': 'ادائیگی کا طریقہ اپ ڈیٹ کریں',
   'paymentFailed.downgrade':
     'اگر مسئلہ حل نہ ہوا تو آپ کا اکاؤنٹ FREE درجے پر آ جائے گا۔',

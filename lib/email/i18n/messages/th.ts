@@ -200,6 +200,8 @@ export const th: EmailMessages = {
   'paymentFailed.reason': '**สาเหตุ:** {reason}',
   'paymentFailed.action':
     '**โปรดอัปเดตวิธีการชำระเงินภายใน 3 วัน** เพื่อรักษาสิทธิ์ PRO ของคุณ',
+  'paymentFailed.monthlyAtRisk':
+    'รักษาแผนรายเดือนของคุณไว้: กรุณาชำระใบแจ้งหนี้ที่ค้างอยู่ หรืออัปเดตบัตร หากแผนถูกยกเลิก คุณอาจจะกลับมาใช้แผนตัดเงินรายเดือนไม่ได้อีก',
   'paymentFailed.button': 'อัปเดตวิธีการชำระเงิน',
   'paymentFailed.downgrade':
     'หากไม่ได้รับการแก้ไข บัญชีของคุณจะถูกปรับเป็นระดับ FREE',

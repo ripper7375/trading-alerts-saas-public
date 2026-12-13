@@ -50,7 +50,8 @@ import { clearedPrepaidFields } from '@/lib/billing/prepaid';
 import { enforceOneTrialPerCard } from '@/lib/stripe/card-trial-guard';
 import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { invoicePlan } from '@/lib/stripe/invoice-plan';
-import { scheduleIdOf } from '@/lib/stripe/subscription-actions';
+import { providerOf, scheduleIdOf } from '@/lib/stripe/subscription-actions';
+import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import { tierForStripeStatus } from '@/lib/stripe/tier-rule';
 import { TRIAL_CONFIG } from '@/lib/tier-config';
 
@@ -542,7 +543,12 @@ export async function handleInvoiceFailed(
           ? 'yearly'
           : dbSubscription.planType === 'FOUR_MONTH'
             ? 'four_month'
-            : 'monthly'
+            : 'monthly',
+        undefined,
+        // A monthly plan that is no longer on sale: the billing page's rule
+        dbSubscription.planType === 'MONTHLY' &&
+          providerOf(dbSubscription) === 'STRIPE' &&
+          isPricingV2Enabled()
       );
     }
 

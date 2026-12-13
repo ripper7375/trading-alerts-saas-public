@@ -201,6 +201,8 @@ export const vi: EmailMessages = {
   'paymentFailed.reason': '**Lý do:** {reason}',
   'paymentFailed.action':
     '**Vui lòng cập nhật phương thức thanh toán trong vòng 3 ngày** để giữ quyền truy cập PRO.',
+  'paymentFailed.monthlyAtRisk':
+    'Hãy giữ gói hàng tháng của bạn: thanh toán hóa đơn đang chờ hoặc cập nhật thẻ. Nếu gói bị hủy, bạn có thể không quay lại được thanh toán hàng tháng.',
   'paymentFailed.button': 'Cập nhật phương thức thanh toán',
   'paymentFailed.downgrade':
     'Nếu không được giải quyết, tài khoản của bạn sẽ bị hạ xuống cấp độ FREE.',

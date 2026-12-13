@@ -641,7 +641,9 @@ describe('OutboxConsumerService', () => {
       'Ada',
       'Card declined',
       350,
-      'yearly'
+      'yearly',
+      undefined,
+      false
     );
   });
 
@@ -659,7 +661,9 @@ describe('OutboxConsumerService', () => {
       'Ada',
       'Card declined',
       1.99,
-      'three_day'
+      'three_day',
+      undefined,
+      false
     );
   });
 
@@ -677,7 +681,9 @@ describe('OutboxConsumerService', () => {
       'Ada',
       'Card declined',
       95,
-      'four_month'
+      'four_month',
+      undefined,
+      false
     );
   });
 
@@ -694,7 +700,30 @@ describe('OutboxConsumerService', () => {
       'Ada',
       'Card declined',
       35,
-      'monthly'
+      'monthly',
+      undefined,
+      false
+    );
+  });
+
+  it('asks for the monthly-plan warning when money-service marks the event', async () => {
+    await service.processEvent(
+      makeEvent('PAYMENT_FAILED', {
+        provider: 'STRIPE',
+        failureReason: 'Card declined',
+        billingPeriod: 'monthly',
+        priceUsd: 35,
+        monthlyAtRisk: true,
+      })
+    );
+    expect(mockSendPaymentFailedEmail).toHaveBeenCalledWith(
+      'ada@example.com',
+      'Ada',
+      'Card declined',
+      35,
+      'monthly',
+      undefined,
+      true
     );
   });
 

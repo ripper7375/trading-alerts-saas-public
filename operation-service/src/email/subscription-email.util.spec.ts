@@ -80,6 +80,22 @@ describe('subscription-email.util', () => {
       expect(template.html).toContain('$49/month');
     });
 
+    it('warns that monthly billing may not come back only when asked to', async () => {
+      const warning = 'you may not be able to return to monthly billing';
+      const args = ['Ada', 'Card declined', 35, 'monthly'] as const;
+
+      expect(getPaymentFailedEmailTemplate(...args).text).not.toContain(
+        warning
+      );
+      await sendPaymentFailedEmail(
+        'ada@example.com',
+        ...args,
+        { language: 'en-US' },
+        true
+      );
+      expect(mockSendEmail.mock.calls[0]?.[2]).toContain(warning);
+    });
+
     it('prints a yearly subscriber price per year', () => {
       const template = getPaymentFailedEmailTemplate(
         'Ada',

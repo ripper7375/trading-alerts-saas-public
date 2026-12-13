@@ -210,6 +210,8 @@ export const fr: EmailMessages = {
   'paymentFailed.reason': '**Motif :** {reason}',
   'paymentFailed.action':
     '**Veuillez mettre à jour votre moyen de paiement sous 3 jours** pour conserver votre accès PRO.',
+  'paymentFailed.monthlyAtRisk':
+    'Conservez votre formule mensuelle : réglez la facture en attente ou mettez à jour votre carte. Si la formule est résiliée, vous risquez de ne plus pouvoir revenir à la facturation mensuelle.',
   'paymentFailed.button': 'Mettre à jour le moyen de paiement',
   'paymentFailed.downgrade':
     "Si le problème n'est pas résolu, votre compte repassera au niveau FREE.",

@@ -793,7 +793,9 @@ export class OutboxConsumerService {
           name,
           reason,
           priceUsd,
-          billingPeriod
+          billingPeriod,
+          undefined,
+          payload['monthlyAtRisk'] === true
         );
       }
       case 'PAYMENT_SUCCEEDED': {

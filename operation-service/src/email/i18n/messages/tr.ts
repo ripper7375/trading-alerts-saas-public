@@ -204,6 +204,8 @@ export const tr: EmailMessages = {
   'paymentFailed.reason': '**Neden:** {reason}',
   'paymentFailed.action':
     'PRO erişiminizi korumak için **lütfen 3 gün içinde ödeme yönteminizi güncelleyin.**',
+  'paymentFailed.monthlyAtRisk':
+    'Aylık planınızı koruyun: açık faturayı ödeyin veya kartınızı güncelleyin. Plan iptal edilirse aylık ödemeye geri dönemeyebilirsiniz.',
   'paymentFailed.button': 'Ödeme Yöntemini Güncelle',
   'paymentFailed.downgrade':
     'Sorun çözülmezse hesabınız FREE seviyesine düşürülecektir.',

@@ -189,6 +189,8 @@ export const ko: EmailMessages = {
   'paymentFailed.reason': '**사유:** {reason}',
   'paymentFailed.action':
     'PRO 이용을 유지하려면 **3일 이내에 결제 수단을 업데이트해 주세요.**',
+  'paymentFailed.monthlyAtRisk':
+    '월간 요금제를 유지하려면 미납 청구서를 결제하거나 카드를 업데이트하세요. 요금제가 해지되면 월간 결제로 돌아오지 못할 수 있습니다.',
   'paymentFailed.button': '결제 수단 업데이트',
   'paymentFailed.downgrade': '해결되지 않으면 계정이 FREE 등급으로 변경됩니다.',
   'paymentFailed.subject': '결제 실패 - 조치가 필요합니다',

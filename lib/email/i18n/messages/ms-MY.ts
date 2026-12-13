@@ -220,6 +220,8 @@ export const msMY: EmailMessages = {
   'paymentFailed.reason': '**Sebab:** {reason}',
   'paymentFailed.action':
     '**Sila kemas kini kaedah pembayaran anda dalam masa 3 hari** untuk mengekalkan akses PRO anda.',
+  'paymentFailed.monthlyAtRisk':
+    'Kekalkan pelan bulanan anda: bayar invois tertunggak atau kemas kini kad anda. Jika pelan dibatalkan, anda mungkin tidak dapat kembali kepada bil bulanan.',
   'paymentFailed.button': 'Kemas Kini Kaedah Pembayaran',
   'paymentFailed.downgrade':
     'Jika tidak diselesaikan, akaun anda akan diturunkan taraf ke peringkat FREE.',

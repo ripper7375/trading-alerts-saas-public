@@ -825,9 +825,61 @@ describe('StripeWebhookService', () => {
             failureReason: 'card_declined',
             billingPeriod: 'monthly',
             priceUsd: 29,
+            monthlyAtRisk: false,
           },
         })
       );
+    });
+
+    describe('a monthly plan that is no longer on sale', () => {
+      const original = process.env['PRICING_V2_ENABLED'];
+
+      afterEach(() => {
+        if (original === undefined) delete process.env['PRICING_V2_ENABLED'];
+        else process.env['PRICING_V2_ENABLED'] = original;
+      });
+
+      async function monthlyAtRisk(
+        flag: string | undefined,
+        row: Record<string, unknown>
+      ): Promise<unknown> {
+        if (flag === undefined) delete process.env['PRICING_V2_ENABLED'];
+        else process.env['PRICING_V2_ENABLED'] = flag;
+        prismaMock.subscription.findFirst.mockResolvedValue({
+          id: 'sub-row-1',
+          userId: 'user-1',
+          planType: 'MONTHLY',
+          amountUsd: 29,
+          stripeSubscriptionId: 'sub_123',
+          ...row,
+        } as never);
+
+        await service.handleInvoiceFailed(failedInvoice);
+
+        return outboxServiceMock.recordInTransaction.mock.calls[0]?.[1].payload
+          .monthlyAtRisk;
+      }
+
+      it('marks a monthly Stripe subscriber', async () => {
+        expect(await monthlyAtRisk('true', {})).toBe(true);
+      });
+
+      it('does not mark one while monthly is still sold', async () => {
+        expect(await monthlyAtRisk(undefined, {})).toBe(false);
+      });
+
+      it.each(['YEARLY', 'FOUR_MONTH'])(
+        'does not mark a %s subscriber',
+        async (planType) => {
+          expect(await monthlyAtRisk('true', { planType })).toBe(false);
+        }
+      );
+
+      it('does not mark a row with no Stripe subscription', async () => {
+        expect(
+          await monthlyAtRisk('true', { stripeSubscriptionId: null })
+        ).toBe(false);
+      });
     });
 
     it('reports a four-month subscriber as four_month, at the amount stored on the subscription (WP-A1)', async () => {

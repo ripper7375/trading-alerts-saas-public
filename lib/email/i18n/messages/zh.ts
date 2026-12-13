@@ -175,6 +175,8 @@ export const zh: EmailMessages = {
   'paymentFailed.body': '我们无法处理您的 {app} PRO（{amount}）付款。',
   'paymentFailed.reason': '**原因：** {reason}',
   'paymentFailed.action': '**请在 3 天内更新您的付款方式**，以保留 PRO 权限。',
+  'paymentFailed.monthlyAtRisk':
+    '请保住您的月付方案：支付未结账单或更新银行卡。方案一旦被取消，您可能无法再恢复按月扣款。',
   'paymentFailed.button': '更新付款方式',
   'paymentFailed.downgrade': '如果问题未能解决，您的账户将被降级为 FREE 等级。',
   'paymentFailed.subject': '付款失败 - 需要您的操作',

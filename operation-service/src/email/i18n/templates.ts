@@ -601,6 +601,8 @@ export function buildPaymentFailedEmail(
     /** The subscriber's own price per billing period, in USD. */
     price: number;
     billingPeriod?: 'monthly' | 'four_month' | 'yearly' | 'three_day';
+    /** A monthly Stripe plan while monthly is not on public sale. */
+    monthlyAtRisk?: boolean;
   }
 ): BuiltEmail {
   const ctx = createContext(locale);
@@ -631,6 +633,8 @@ export function buildPaymentFailedEmail(
     )}
 
     ${banner.p(ctx.h('paymentFailed.action'))}
+
+    ${input.monthlyAtRisk ? banner.p(ctx.h('paymentFailed.monthlyAtRisk')) : ''}
 
     ${banner.button(
       `${url}/settings/billing`,

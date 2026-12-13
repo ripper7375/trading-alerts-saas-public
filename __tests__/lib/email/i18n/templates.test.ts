@@ -13,6 +13,7 @@ import {
   type EmailLanguage,
   type EmailLocale,
 } from '@/lib/email/i18n/languages';
+import { EMAIL_CATALOGS } from '@/lib/email/i18n/catalog';
 import {
   buildAccountDeletionEmail,
   buildAffiliateCommissionEmail,
@@ -943,5 +944,37 @@ describe('the plain-text part', () => {
     expect(text).not.toContain('&amp;');
     const receipt = BUILDERS['paymentReceipt']!({ language: 'en-US' }).text;
     expect(receipt).toContain('Amount $35.00');
+  });
+});
+
+describe('payment failed: a monthly plan that is no longer on sale', () => {
+  const english =
+    'Keep your monthly plan: pay the open invoice or update your card. If the plan is cancelled, you may not be able to return to monthly billing.';
+  const build = (language: EmailLanguage, monthlyAtRisk?: boolean) =>
+    buildPaymentFailedEmail(
+      { language },
+      {
+        name: 'Ada',
+        reason: 'Your card was declined.',
+        price: 35,
+        billingPeriod: 'monthly',
+        monthlyAtRisk,
+      }
+    );
+
+  it('words it in English as the billing page does', () => {
+    expect(build('en-US', true).text).toContain(english);
+    expect(build('en-US', true).html).toContain(english);
+  });
+
+  it.each(EMAIL_LANGUAGES)('says it in %s', (language) => {
+    const sentence = EMAIL_CATALOGS[language]['paymentFailed.monthlyAtRisk'];
+    expect(sentence).toBeTruthy();
+    if (!language.startsWith('en')) expect(sentence).not.toBe(english);
+    expect(build(language, true).text).toContain(sentence);
+  });
+
+  it.each([false, undefined])('says nothing when the flag is %s', (flag) => {
+    expect(build('en-US', flag).text).not.toContain('monthly billing');
   });
 });
