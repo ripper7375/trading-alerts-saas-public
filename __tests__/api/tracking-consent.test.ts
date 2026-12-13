@@ -5,7 +5,7 @@
  * TA-T2: POST /api/tracking/consent records the visitor's choice in two cookies: `dt_consent` (the
  * choice and policy version) and, only after Accept, the HttpOnly visitor token `dt_vt`. It is
  * body-capped, version-checked, rate-limited per client address, fails open without Redis, and is
- * under the central CSRF check of `middleware.ts`. What TA-T3 records besides is in
+ * under the central CSRF check of `proxy.ts`. What TA-T3 records besides is in
  * `tracking-consent-attribution.test.ts`.
  */
 jest.mock('next/server', () => ({
@@ -34,7 +34,7 @@ import {
   CONSENT_RATE_LIMIT,
   MAX_CONSENT_BODY_BYTES,
 } from '@/app/api/tracking/consent/route';
-import { middleware } from '@/middleware';
+import { proxy } from '@/proxy';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const URL_ = 'http://localhost:3000/api/tracking/consent';
@@ -237,8 +237,8 @@ describe('POST /api/tracking/consent', () => {
 });
 
 describe('the central CSRF check covers /api/tracking/consent', () => {
-  function viaMiddleware(origin: string): Promise<Response> {
-    return middleware(
+  function viaProxy(origin: string): Promise<Response> {
+    return proxy(
       post(
         { choice: 'accept', version: 'v1' },
         { origin, host: 'localhost:3000' }
@@ -251,11 +251,11 @@ describe('the central CSRF check covers /api/tracking/consent', () => {
     'https://localhost.evil.example:3000',
     'null',
   ])('refuses the origin %s with 403', async (origin) => {
-    expect((await viaMiddleware(origin)).status).toBe(403);
+    expect((await viaProxy(origin)).status).toBe(403);
   });
 
   it('refuses a cross-site request that has no Origin', async () => {
-    const response = await middleware(
+    const response = await proxy(
       post(
         { choice: 'accept', version: 'v1' },
         { 'sec-fetch-site': 'cross-site', host: 'localhost:3000' }
@@ -265,6 +265,6 @@ describe('the central CSRF check covers /api/tracking/consent', () => {
   });
 
   it('lets the site itself through', async () => {
-    expect((await viaMiddleware('http://localhost:3000')).status).toBe(200);
+    expect((await viaProxy('http://localhost:3000')).status).toBe(200);
   });
 });

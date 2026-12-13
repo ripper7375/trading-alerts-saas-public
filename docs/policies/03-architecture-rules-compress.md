@@ -258,18 +258,18 @@ export async function GET(req: Request, { params }) {
 
 | Location              | Auth Check      | Tier Check      | Example               |
 | --------------------- | --------------- | --------------- | --------------------- |
-| **middleware.ts**     | ✅ (redirect)   | ❌              | Protect /dashboard/\* |
+| **proxy.ts**          | ✅ (redirect)   | ❌              | Protect /dashboard/\* |
 | **API routes**        | ✅ (401)        | ✅ (403)        | All /api/\*           |
 | **Server Components** | ✅ (redirect)   | ✅ (UI)         | Dashboard pages       |
 | **Client Components** | ❌ (useSession) | ✅ (disable UI) | Forms                 |
 
-**Middleware Example:**
+**Proxy Example:**
 
 ```typescript
-// middleware.ts
+// proxy.ts
 import { getToken } from 'next-auth/jwt';
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const token = await getToken({ req: request });
   if (request.nextUrl.pathname.startsWith('/dashboard') && !token) {
     return NextResponse.redirect(new URL('/login', request.url));
@@ -657,7 +657,7 @@ describe('POST /api/alerts', () => {
 ```
 VERCEL (Next.js)
   ├─ Serverless functions (app/api/*)
-  ├─ Edge middleware
+  ├─ Node.js proxy
   └─ Env: NEXTAUTH_SECRET, DATABASE_URL, FLASK_MT5_URL, STRIPE_SECRET_KEY
 
 RAILWAY PostgreSQL

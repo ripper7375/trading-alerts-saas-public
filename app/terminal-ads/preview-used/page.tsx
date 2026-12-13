@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * `/terminal-ads/preview-used` (plan TA-P3, §5.3.2): the quota page. `middleware.ts` rewrites
+ * `/terminal-ads/preview-used` (plan TA-P3, §5.3.2): the quota page. `proxy.ts` rewrites
  * `/terminal-ads` and `/<cc>/terminal-ads` here (the URL does not change) once the preview is used.
  * Opening it directly is harmless: it only shows this page. It reads no session and sets nothing.
  */

@@ -20,7 +20,7 @@ import { useLocale } from '@/lib/context/locale-context';
  * the URL), but the FILE lives outside app/(dashboard)/ on purpose — that
  * group's own layout.tsx does a server-side `getServerSession` + `redirect`
  * on every page it wraps, which would send a logged-out visitor to /login
- * before this page ever rendered, regardless of middleware.ts's own
+ * before this page ever rendered, regardless of proxy.ts's own
  * exact-pathname allow-list for this route (which only stops the earlier,
  * edge-level redirect — the layout-level one is a separate check). Both
  * layers had to be addressed for this page to actually be public.

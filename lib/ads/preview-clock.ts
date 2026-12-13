@@ -4,10 +4,10 @@
  * A visitor gets one 5-minute preview per browser. The 5 minutes are counted in VISIBLE time only
  * (`document.visibilityState === 'visible'`), so switching to another app or locking the phone does
  * not use the preview up. The state lives in `localStorage` (`dt_tads_preview_v1`) and holds no
- * identifier; a server cookie (`dt_tads_used`) backs the "used up" state (see `middleware.ts`).
+ * identifier; a server cookie (`dt_tads_used`) backs the "used up" state (see `proxy.ts`).
  *
  * Everything here is pure (the clock takes its `now` function), so it is unit-tested without a
- * browser. It imports nothing, so `middleware.ts` and a route handler can share the constants.
+ * browser. It imports nothing, so `proxy.ts` and a route handler can share the constants.
  */
 
 /** The preview budget: 5 minutes of visible time. */
@@ -25,14 +25,14 @@ export const PREVIEW_REDIRECT_SECONDS = 45;
 /** `localStorage` key: `{ startedAt, visibleMs, endedAt }`. */
 export const PREVIEW_STORAGE_KEY = 'dt_tads_preview_v1';
 
-/** The "preview used" cookie: set by `POST /api/ads/preview/used`, read by `middleware.ts`. */
+/** The "preview used" cookie: set by `POST /api/ads/preview/used`, read by `proxy.ts`. */
 export const USED_COOKIE_NAME = 'dt_tads_used';
 export const USED_COOKIE_VALUE = '1';
 /** 365 days (decision D16). */
 export const USED_COOKIE_MAX_AGE_SECONDS = 31_536_000;
 
 export const PREVIEW_USED_ENDPOINT = '/api/ads/preview/used';
-/** The quota page; `middleware.ts` rewrites `/terminal-ads` to it for a visitor whose preview is used. */
+/** The quota page; `proxy.ts` rewrites `/terminal-ads` to it for a visitor whose preview is used. */
 export const PREVIEW_USED_PATH = '/terminal-ads/preview-used';
 
 /** Where the end modal and the quota page send the visitor (the country prefix is added by the caller). */

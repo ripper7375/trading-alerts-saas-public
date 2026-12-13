@@ -2,11 +2,11 @@
  * POST /api/ads/preview/used
  *
  * Called by the `/terminal-ads` page when a visitor's 5-minute preview reaches 0:00 (plan TA-P3,
- * §5.3.2, decision D16). It sets one cookie, `dt_tads_used=1` for 365 days, which `middleware.ts`
+ * §5.3.2, decision D16). It sets one cookie, `dt_tads_used=1` for 365 days, which `proxy.ts`
  * reads to show the quota page instead of a second preview.
  *
  * The cookie holds no identifier and nothing is stored: no body in, no body out. The route is a
- * same-origin browser call, so it stays under the central CSRF check in `middleware.ts`
+ * same-origin browser call, so it stays under the central CSRF check in `proxy.ts`
  * (`validateOrigin()`); it is deliberately NOT in `CSRF_EXEMPT_API_PREFIXES`. It is rate-limited per
  * client address. It must not import `lib/i18n/get-dictionary.ts` or any dictionary (a route
  * handler that reached them cost 62 MB of `.next`, see `.claude/rules/i18n-compliance.md`).

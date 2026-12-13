@@ -1,7 +1,7 @@
 /**
  * Post-sign-in return address, taken from a `?callbackUrl=` query parameter.
  *
- * middleware.ts (and a few pages) send a signed-out visitor to
+ * proxy.ts (and a few pages) send a signed-out visitor to
  * `/login?callbackUrl=<where they were going>`. Until 2026-09-13 the login
  * form ignored that parameter and always went to /dashboard. Honouring it
  * means trusting a value anyone can put in a link, which is a textbook open

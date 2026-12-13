@@ -1,5 +1,5 @@
 /**
- * middleware.ts tests (Session 3-3) — the guard on the (dashboard) route
+ * proxy.ts tests (Session 3-3) — the guard on the (dashboard) route
  * group's page paths. getToken() itself is mocked; these tests only cover
  * this file's own branching (redirect / pass-through / fail-open).
  *
@@ -22,7 +22,7 @@ import type { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
-import { middleware } from '@/middleware';
+import { proxy } from '@/proxy';
 
 function makeRequest(
   pathname: string,
@@ -42,7 +42,7 @@ function makeRequest(
   } as unknown as NextRequest;
 }
 
-describe('middleware', () => {
+describe('proxy', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -50,7 +50,7 @@ describe('middleware', () => {
   it('redirects to /login with a callbackUrl when no token is present', async () => {
     (getToken as jest.Mock).mockResolvedValueOnce(null);
 
-    const response = await middleware(makeRequest('/dashboard'));
+    const response = await proxy(makeRequest('/dashboard'));
 
     expect(response.status).toBe(307);
     const location = response.headers.get('location');
@@ -64,7 +64,7 @@ describe('middleware', () => {
       email: 'a@b.com',
     });
 
-    const response = await middleware(makeRequest('/alerts'));
+    const response = await proxy(makeRequest('/alerts'));
 
     // NextResponse.next() carries no Location header and is not a redirect.
     expect(response.headers.get('location')).toBeNull();
@@ -75,7 +75,7 @@ describe('middleware', () => {
     async (path) => {
       (getToken as jest.Mock).mockResolvedValueOnce(null);
 
-      const response = await middleware(makeRequest(path));
+      const response = await proxy(makeRequest(path));
 
       expect(response.status).toBe(307);
       const location = response.headers.get('location');
@@ -87,7 +87,7 @@ describe('middleware', () => {
   it.each(['/pricing', '/products', '/promo'])(
     'does not gate %s just because it starts with the letters "pro"',
     async (path) => {
-      const response = await middleware(makeRequest(path));
+      const response = await proxy(makeRequest(path));
 
       expect(getToken).not.toHaveBeenCalled();
       expect(response.headers.get('location')).toBeNull();
@@ -102,7 +102,7 @@ describe('middleware', () => {
         role: 'ADMIN',
       });
 
-      const response = await middleware(makeRequest(path));
+      const response = await proxy(makeRequest(path));
 
       expect(response.headers.get('location')).toBeNull();
     }
@@ -116,7 +116,7 @@ describe('middleware', () => {
         role: 'ADMIN',
       });
 
-      const response = await middleware(makeRequest(path));
+      const response = await proxy(makeRequest(path));
 
       expect(response.status).toBe(307);
       expect(response.headers.get('location')).toContain('/admin');
@@ -136,7 +136,7 @@ describe('middleware', () => {
       async (path) => {
         (getToken as jest.Mock).mockResolvedValueOnce(null);
 
-        const response = await middleware(makeRequest(path));
+        const response = await proxy(makeRequest(path));
 
         expect(response.status).toBe(307);
         const location = response.headers.get('location');
@@ -150,7 +150,7 @@ describe('middleware', () => {
       async (path) => {
         (getToken as jest.Mock).mockResolvedValueOnce({ id: 'user-1' });
 
-        const response = await middleware(makeRequest(path));
+        const response = await proxy(makeRequest(path));
 
         expect(getToken).toHaveBeenCalledTimes(1);
         expect(response.headers.get('location')).toBeNull();
@@ -173,7 +173,7 @@ describe('middleware', () => {
     ])(
       'does not gate %s, a sibling that only shares the letters',
       async (path) => {
-        const response = await middleware(makeRequest(path));
+        const response = await proxy(makeRequest(path));
 
         expect(getToken).not.toHaveBeenCalled();
         expect(response.headers.get('location')).toBeNull();
@@ -196,14 +196,14 @@ describe('middleware', () => {
     ])('still gates %s', async (path) => {
       (getToken as jest.Mock).mockResolvedValueOnce(null);
 
-      const response = await middleware(makeRequest(path));
+      const response = await proxy(makeRequest(path));
 
       expect(getToken).toHaveBeenCalledTimes(1);
       expect(response.status).toBe(307);
     });
 
     it('does not gate /pro itself (the trailing-slash prefix means "children only")', async () => {
-      const response = await middleware(makeRequest('/pro'));
+      const response = await proxy(makeRequest('/pro'));
 
       expect(getToken).not.toHaveBeenCalled();
       expect(response.headers.get('location')).toBeNull();
@@ -213,7 +213,7 @@ describe('middleware', () => {
   it('fails open (passes the request through) if getToken throws', async () => {
     (getToken as jest.Mock).mockRejectedValueOnce(new Error('decode blew up'));
 
-    const response = await middleware(makeRequest('/settings/profile'));
+    const response = await proxy(makeRequest('/settings/profile'));
 
     expect(response.headers.get('location')).toBeNull();
   });
@@ -247,9 +247,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
   });
 
   it('refuses a cross-origin POST to /api/alerts with 403 and the same body as csrfErrorResponse()', async () => {
-    const response = await middleware(
-      post('/api/alerts', { origin: EVIL_ORIGIN })
-    );
+    const response = await proxy(post('/api/alerts', { origin: EVIL_ORIGIN }));
 
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual(await csrfErrorResponse().json());
@@ -257,15 +255,13 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
   });
 
   it('passes a same-origin POST to /api/alerts through', async () => {
-    const response = await middleware(
-      post('/api/alerts', { origin: OWN_ORIGIN })
-    );
+    const response = await proxy(post('/api/alerts', { origin: OWN_ORIGIN }));
 
     expect(passedThrough(response)).toBe(true);
   });
 
   it('passes the apex/www counterpart of this host, as lib/csrf.ts does', async () => {
-    const response = await middleware(
+    const response = await proxy(
       post('/api/alerts', { origin: `https://www.${OWN_HOST}` })
     );
 
@@ -279,7 +275,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
     'null',
     'not a url',
   ])('refuses the look-alike or unparsable Origin %s', async (origin) => {
-    const response = await middleware(post('/api/alerts', { origin }));
+    const response = await proxy(post('/api/alerts', { origin }));
 
     expect(await refusedAsCsrf(response)).toBe(true);
   });
@@ -287,7 +283,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
   it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
     'refuses a cross-origin %s',
     async (method) => {
-      const response = await middleware(
+      const response = await proxy(
         makeRequest('/api/alerts/abc', {
           method,
           headers: { host: OWN_HOST, origin: EVIL_ORIGIN },
@@ -301,7 +297,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
   it.each(['GET', 'HEAD', 'OPTIONS'])(
     'does not check a %s, even with a cross-origin Origin',
     async (method) => {
-      const response = await middleware(
+      const response = await proxy(
         makeRequest('/api/alerts', {
           method,
           headers: { host: OWN_HOST, origin: EVIL_ORIGIN },
@@ -316,7 +312,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
   it('calls validateOrigin with the request itself', async () => {
     const request = post('/api/alerts', { origin: OWN_ORIGIN });
 
-    await middleware(request);
+    await proxy(request);
 
     expect(validateOrigin).toHaveBeenCalledTimes(1);
     expect(validateOrigin).toHaveBeenCalledWith(request);
@@ -326,7 +322,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
     it.each(['cross-site', 'same-site'])(
       'refuses Sec-Fetch-Site: %s',
       async (site) => {
-        const response = await middleware(
+        const response = await proxy(
           post('/api/alerts', { 'sec-fetch-site': site })
         );
 
@@ -341,7 +337,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
     ])(
       'passes %j (same-origin, a typed address, or a non-browser client)',
       async (headers) => {
-        const response = await middleware(post('/api/alerts', headers));
+        const response = await proxy(post('/api/alerts', headers));
 
         expect(passedThrough(response)).toBe(true);
       }
@@ -356,9 +352,9 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
       '/api/cron/check-expiring-subscriptions',
       '/api/cron/world-gold',
     ])('%s, with no Origin and with a foreign one', async (path) => {
-      const withoutOrigin = await middleware(post(path));
-      const foreign = await middleware(post(path, { origin: EVIL_ORIGIN }));
-      const crossSite = await middleware(
+      const withoutOrigin = await proxy(post(path));
+      const foreign = await proxy(post(path, { origin: EVIL_ORIGIN }));
+      const crossSite = await proxy(
         post(path, { 'sec-fetch-site': 'cross-site' })
       );
 
@@ -369,7 +365,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
     });
 
     it('a webhook path with a trailing slash is exempt too', async () => {
-      const response = await middleware(
+      const response = await proxy(
         post('/api/webhooks/stripe/', { origin: EVIL_ORIGIN })
       );
 
@@ -391,7 +387,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
       '/api/auth/callback/credentials',
       '/api/auth/signout',
     ])('%s is NOT exempt', async (path) => {
-      const response = await middleware(post(path, { origin: EVIL_ORIGIN }));
+      const response = await proxy(post(path, { origin: EVIL_ORIGIN }));
 
       expect(await refusedAsCsrf(response)).toBe(true);
     });
@@ -407,7 +403,7 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
       ['a malformed escape', '/api/alerts/%E0%A4%A'],
       ['a malformed escape outside /api', '/%E0%A4%A'],
     ])('%s: %s', async (_label, path) => {
-      const response = await middleware(post(path, { origin: EVIL_ORIGIN }));
+      const response = await proxy(post(path, { origin: EVIL_ORIGIN }));
 
       expect(await refusedAsCsrf(response)).toBe(true);
     });
@@ -420,14 +416,14 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
     ])(
       'an encoded or doubled path never reaches an exemption: %s',
       async (path) => {
-        const response = await middleware(post(path, { origin: EVIL_ORIGIN }));
+        const response = await proxy(post(path, { origin: EVIL_ORIGIN }));
 
         expect(await refusedAsCsrf(response)).toBe(true);
       }
     );
 
     it('a country-prefixed same-origin POST is rewritten as before', async () => {
-      const response = await middleware(
+      const response = await proxy(
         post('/th/api/alerts', { origin: OWN_ORIGIN })
       );
 
@@ -441,16 +437,14 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
   it('does not check a POST that is not aimed at /api/** (a Server Action posts to its page)', async () => {
     (getToken as jest.Mock).mockResolvedValueOnce({ id: 'user-1' });
 
-    const response = await middleware(
-      post('/dashboard', { origin: EVIL_ORIGIN })
-    );
+    const response = await proxy(post('/dashboard', { origin: EVIL_ORIGIN }));
 
     expect(validateOrigin).not.toHaveBeenCalled();
     expect(response.headers.get('location')).toBeNull();
   });
 
   it('refuses before the auth gate: no token is read for a refused request', async () => {
-    await middleware(post('/api/alerts', { origin: EVIL_ORIGIN }));
+    await proxy(post('/api/alerts', { origin: EVIL_ORIGIN }));
 
     expect(getToken).not.toHaveBeenCalled();
   });
@@ -459,16 +453,14 @@ describe('central CSRF check on state-changing /api/** requests (T1-f)', () => {
     (validateOrigin as jest.Mock).mockRejectedValueOnce(new Error('boom'));
 
     await expect(
-      middleware(post('/api/alerts', { origin: OWN_ORIGIN }))
+      proxy(post('/api/alerts', { origin: OWN_ORIGIN }))
     ).rejects.toThrow('boom');
   });
 
   it('a token decode error does not open the check (the check runs first; the catch only wraps the auth gate)', async () => {
     (getToken as jest.Mock).mockRejectedValue(new Error('decode blew up'));
 
-    const refused = await middleware(
-      post('/api/alerts', { origin: EVIL_ORIGIN })
-    );
+    const refused = await proxy(post('/api/alerts', { origin: EVIL_ORIGIN }));
 
     expect(await refusedAsCsrf(refused)).toBe(true);
     (getToken as jest.Mock).mockReset();

@@ -2117,11 +2117,11 @@ model Account {
 // NO Session model (using JWT sessions)
 ```
 
-**Protected Routes (Middleware):**
+**Protected Routes (Proxy):**
 
 ```typescript
-// middleware.ts
-export async function middleware(request: NextRequest) {
+// proxy.ts
+export async function proxy(request: NextRequest) {
   const token = await getToken({ req: request });
 
   if (request.nextUrl.pathname.startsWith('/dashboard')) {
@@ -2176,11 +2176,11 @@ export async function middleware(request: NextRequest) {
 - **Different permissions:** Affiliates can ONLY access `/api/affiliate/*` routes
 - **Approval required:** Affiliates must be approved by admin before login works
 
-**Middleware Protection:**
+**Proxy Protection:**
 
 ```typescript
-// middleware.ts
-export async function middleware(request: NextRequest) {
+// proxy.ts
+export async function proxy(request: NextRequest) {
   // User dashboard routes (NextAuth)
   if (request.nextUrl.pathname.startsWith('/dashboard')) {
     const session = await getServerSession();
@@ -2417,7 +2417,7 @@ Both indicators include advanced optimizations:
 │                  VERCEL (Next.js)                         │
 │  - Auto-deploy from GitHub main branch                   │
 │  - Serverless functions for API routes                   │
-│  - Edge runtime for middleware                           │
+│  - Node.js runtime for proxy                             │
 │  - Environment variables: NEXTAUTH_SECRET, DATABASE_URL  │
 └──────────┬───────────────────────────┬─────────────────────┘
            │                        │

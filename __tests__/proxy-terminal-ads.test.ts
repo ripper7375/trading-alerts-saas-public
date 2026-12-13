@@ -1,5 +1,5 @@
 /**
- * TA-P3: the `/terminal-ads` branch of middleware.ts (plan §5.3.2 and §9 item 3). getToken() is
+ * TA-P3: the `/terminal-ads` branch of proxy.ts (plan §5.3.2 and §9 item 3). getToken() is
  * mocked (a session is a truthy token); validateOrigin() runs for real.
  */
 jest.mock('next-auth/jwt', () => ({
@@ -9,7 +9,7 @@ jest.mock('next-auth/jwt', () => ({
 import type { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 
-import { middleware } from '@/middleware';
+import { proxy } from '@/proxy';
 
 function makeRequest(
   pathname: string,
@@ -39,7 +39,7 @@ function makeRequest(
 
 const USED = { dt_tads_used: '1' };
 
-describe('middleware: /terminal-ads', () => {
+describe('proxy: /terminal-ads', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (getToken as jest.Mock).mockResolvedValue(null);
@@ -48,7 +48,7 @@ describe('middleware: /terminal-ads', () => {
   it.each(['/terminal-ads', '/th/terminal-ads'])(
     'serves %s as before for a signed-out visitor without the used cookie (no redirect, no rewrite to the quota page)',
     async (path) => {
-      const response = await middleware(makeRequest(path));
+      const response = await proxy(makeRequest(path));
 
       expect(response.headers.get('location')).toBeNull();
       const rewrite = response.headers.get('x-middleware-rewrite');
@@ -62,7 +62,7 @@ describe('middleware: /terminal-ads', () => {
   ])(
     'rewrites %s to the quota page when dt_tads_used=1 (status 200, URL unchanged)',
     async (path, target) => {
-      const response = await middleware(makeRequest(path, { cookies: USED }));
+      const response = await proxy(makeRequest(path, { cookies: USED }));
 
       expect(response.status).toBe(200);
       expect(response.headers.get('location')).toBeNull();
@@ -73,7 +73,7 @@ describe('middleware: /terminal-ads', () => {
   );
 
   it('keeps the query (utm_*) on the rewrite and the country header for the language', async () => {
-    const response = await middleware(
+    const response = await proxy(
       makeRequest('/th/terminal-ads', {
         cookies: USED,
         search: '?utm_source=facebook',
@@ -91,7 +91,7 @@ describe('middleware: /terminal-ads', () => {
   });
 
   it('only the exact value "1" counts', async () => {
-    const response = await middleware(
+    const response = await proxy(
       makeRequest('/terminal-ads', { cookies: { dt_tads_used: '0' } })
     );
     expect(response.headers.get('x-middleware-rewrite') ?? '').not.toContain(
@@ -104,7 +104,7 @@ describe('middleware: /terminal-ads', () => {
     async (path) => {
       (getToken as jest.Mock).mockResolvedValue({ id: 'user-1' });
 
-      const response = await middleware(makeRequest(path, { cookies: USED }));
+      const response = await proxy(makeRequest(path, { cookies: USED }));
 
       expect(response.status).toBe(307);
       expect(response.headers.get('location')).toBe(
@@ -116,7 +116,7 @@ describe('middleware: /terminal-ads', () => {
   it('does not treat a bare session cookie as a session: an invalid one (getToken null) gets the quota page, no bounce loop', async () => {
     (getToken as jest.Mock).mockResolvedValue(null);
 
-    const response = await middleware(
+    const response = await proxy(
       makeRequest('/terminal-ads', {
         cookies: { ...USED, 'next-auth.session-token': 'expired-or-forged' },
       })
@@ -134,10 +134,10 @@ describe('middleware: /terminal-ads', () => {
       .mockImplementation(() => undefined);
     (getToken as jest.Mock).mockRejectedValue(new Error('bad jwe'));
 
-    const withCookie = await middleware(
+    const withCookie = await proxy(
       makeRequest('/terminal-ads', { cookies: USED })
     );
-    const without = await middleware(makeRequest('/terminal-ads'));
+    const without = await proxy(makeRequest('/terminal-ads'));
 
     expect(withCookie.headers.get('x-middleware-rewrite')).toContain(
       'preview-used'
@@ -150,7 +150,7 @@ describe('middleware: /terminal-ads', () => {
   });
 
   it('leaves the quota page itself and other children alone (no rewrite loop)', async () => {
-    const response = await middleware(
+    const response = await proxy(
       makeRequest('/terminal-ads/preview-used', { cookies: USED })
     );
 
@@ -163,7 +163,7 @@ describe('middleware: /terminal-ads', () => {
 
   it('keeps /terminal and /free protected: signed out is still sent to /login with callbackUrl', async () => {
     for (const path of ['/terminal', '/free']) {
-      const response = await middleware(makeRequest(path, { cookies: USED }));
+      const response = await proxy(makeRequest(path, { cookies: USED }));
       expect(response.status).toBe(307);
       expect(response.headers.get('location')).toContain(
         `/login?callbackUrl=${encodeURIComponent(path)}`
@@ -172,14 +172,14 @@ describe('middleware: /terminal-ads', () => {
   });
 });
 
-describe('middleware: POST /api/ads/preview/used stays under the CSRF origin check', () => {
+describe('proxy: POST /api/ads/preview/used stays under the CSRF origin check', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (getToken as jest.Mock).mockResolvedValue(null);
   });
 
   it('refuses a cross-site POST with 403', async () => {
-    const response = await middleware(
+    const response = await proxy(
       makeRequest('/api/ads/preview/used', {
         method: 'POST',
         headers: { origin: 'https://evil.example', host: 'localhost:3000' },
@@ -190,7 +190,7 @@ describe('middleware: POST /api/ads/preview/used stays under the CSRF origin che
   });
 
   it('lets a same-origin POST through', async () => {
-    const response = await middleware(
+    const response = await proxy(
       makeRequest('/api/ads/preview/used', {
         method: 'POST',
         headers: { origin: 'http://localhost:3000', host: 'localhost:3000' },

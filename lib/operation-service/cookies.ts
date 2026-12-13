@@ -8,8 +8,8 @@
 // was the non-production value only; the real per-environment name/attributes
 // are reproduced here from the live auth-options.ts config, not the shorthand.
 //
-// No Node-only APIs here — this module is imported by middleware.ts, which
-// runs on the Edge runtime.
+// No Node-only APIs here — this module is imported by proxy.ts (it ran on the
+// Edge runtime as middleware.ts; a proxy runs on Node.js), so keep it free of Node-only APIs.
 
 const isProduction = process.env.NODE_ENV === 'production';
 

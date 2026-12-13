@@ -16,7 +16,7 @@ import {
 } from '@/lib/i18n/locale-resolver';
 import { isSupportedLanguage } from '@/lib/i18n/languages';
 
-// Session 3-3's "middleware guard" candidate step — the first middleware.ts
+// Session 3-3's "middleware guard" candidate step — the first proxy.ts
 // this repo has ever had (every matched request passes through it, hence
 // the conservative matcher below and the fail-open catch). Additive, not a
 // cutover: getToken() reads the SAME cookie app/(dashboard)/layout.tsx
@@ -175,11 +175,11 @@ function targetsApi(pathname: string): boolean {
   }
 }
 
-export async function middleware(request: NextRequest): Promise<NextResponse> {
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname: originalPathname } = request.nextUrl;
 
   // Session 9-1: country-prefix locale rewrite (ported from codebase 2's
-  // middleware.ts), run first so the auth gate below evaluates the TARGET
+  // proxy.ts), run first so the auth gate below evaluates the TARGET
   // path (e.g. '/th/dashboard' -> '/dashboard'), not the prefixed one.
   const segments = originalPathname.split('/').filter(Boolean);
   const firstSegment = segments[0]?.toLowerCase();
@@ -283,7 +283,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     } catch (error) {
       // Fail OPEN, not closed: per-page session checks remain authoritative backstop.
       console.error(
-        '[middleware] token decode failed, allowing request through:',
+        '[proxy] token decode failed, allowing request through:',
         error
       );
     }
@@ -326,7 +326,7 @@ async function handleTerminalAdsLanding(
     // Same stance as the auth gate: a decode error is not a reason to break the page. The visitor
     // is treated as signed out (and still hits the quota check below).
     console.error(
-      '[middleware] token decode failed on /terminal-ads, treating as signed out:',
+      '[proxy] token decode failed on /terminal-ads, treating as signed out:',
       error
     );
   }

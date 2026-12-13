@@ -80,7 +80,7 @@ export const getServerLocalePreferences = cache(
  * other Server Component that runs ahead of the client `LocaleProvider`).
  *
  * Mirrors `app/layout.tsx`'s own resolution exactly (country-prefix header
- * set by `middleware.ts`, falling back to the persisted cookie, falling back
+ * set by `proxy.ts`, falling back to the persisted cookie, falling back
  * to the app default) so a page's `<title>`/`<meta description>` always
  * agrees with the language its body actually renders in.
  *

@@ -432,10 +432,10 @@ export function hasAnyPermission(
 }
 ```
 
-#### Middleware for Route Protection
+#### Proxy for Route Protection
 
 ```typescript
-// middleware.ts (Next.js Edge Middleware)
+// proxy.ts (Next.js Proxy, formerly Middleware)
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
@@ -453,7 +453,7 @@ const adminRoutes = ['/admin'];
 
 const affiliateRoutes = ['/affiliate'];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Get session token
@@ -525,7 +525,7 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-// Configure which routes use middleware
+// Configure which routes use the proxy
 export const config = {
   matcher: [
     /*

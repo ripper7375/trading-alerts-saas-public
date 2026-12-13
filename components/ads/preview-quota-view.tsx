@@ -13,7 +13,7 @@ import { useThTrial } from './th-trial-context';
 
 /**
  * The quota screen (plan TA-P3, §5.3.2): a browser that has used its 5-minute preview sees this
- * instead of the workspace. It is the body of `/terminal-ads/preview-used` (which `middleware.ts`
+ * instead of the workspace. It is the body of `/terminal-ads/preview-used` (which `proxy.ts`
  * rewrites `/terminal-ads` to) and the full-page fallback when only `localStorage` remembers the
  * used preview. The visitor chooses: there is no automatic redirect here.
  */

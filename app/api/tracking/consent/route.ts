@@ -12,7 +12,7 @@
  * sets the withdrawal key (so no queued Conversions API retry is sent) and records the withdrawal;
  * without one nothing is stored. A database or Redis failure never fails the choice.
  *
- * It is a same-origin browser call, so it stays under the central CSRF check in `middleware.ts`
+ * It is a same-origin browser call, so it stays under the central CSRF check in `proxy.ts`
  * (`validateOrigin()`); it must NOT be added to `CSRF_EXEMPT_API_PREFIXES`. It is rate-limited per
  * client address and its body is capped. It must not import `lib/i18n/get-dictionary.ts` or any
  * dictionary (see `.claude/rules/i18n-compliance.md`).
