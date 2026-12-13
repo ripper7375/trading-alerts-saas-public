@@ -46,7 +46,7 @@ export const hi: EmailMessages = {
   'welcome.step1': 'M5 या M15 पर XAUUSD चार्ट खोलें',
   'welcome.step2': 'चैनल और स्ट्रक्चर ओवरले देखें',
   'welcome.step3': 'अपनी सूचना प्राथमिकताएँ अपने अनुसार सेट करें',
-  'welcome.button': 'डैशबोर्ड पर जाएँ',
+  'welcome.button': 'वर्कबेंच पर जाएँ',
   'welcome.subject': 'Trading Alerts में आपका स्वागत है!',
 
   'affiliateWelcome.title': 'एफ़िलिएट प्रोग्राम में आपका स्वागत है',

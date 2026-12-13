@@ -46,7 +46,7 @@ export const id: EmailMessages = {
   'welcome.step1': 'Buka grafik XAUUSD di M5 atau M15',
   'welcome.step2': 'Jelajahi overlay kanal dan struktur',
   'welcome.step3': 'Sesuaikan preferensi notifikasi Anda',
-  'welcome.button': 'Buka Dasbor',
+  'welcome.button': 'Ke Workbench',
   'welcome.subject': 'Selamat datang di Trading Alerts!',
 
   'affiliateWelcome.title': 'Selamat datang di Program Afiliasi',

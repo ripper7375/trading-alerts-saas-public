@@ -252,7 +252,8 @@ function TwoFactorVerificationContent(): React.JSX.Element {
   if (!token) {
     if (session?.user) {
       const userRole = (session.user as { role?: string }).role;
-      const dashboardHref = userRole === 'ADMIN' ? '/admin' : '/dashboard';
+      // /terminal serves PRO and sends FREE on to /free.
+      const dashboardHref = userRole === 'ADMIN' ? '/admin' : '/terminal';
 
       return (
         <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xl dark:border-slate-800/80 dark:bg-[#0b0e17]">
@@ -276,7 +277,9 @@ function TwoFactorVerificationContent(): React.JSX.Element {
                 className="flex items-center justify-center gap-2"
               >
                 <LayoutDashboard className="h-4 w-4" />
-                {t('Go to Dashboard')}
+                {userRole === 'ADMIN'
+                  ? t('Go to Dashboard')
+                  : t('auth.login.go_to_workbench', 'Go to Workbench')}
               </Link>
             </Button>
             <Button

@@ -85,7 +85,7 @@ describe('the return page after a renewal', () => {
     const link = await screen.findByRole('link', { name: 'Back to billing' });
     expect(link).toHaveAttribute('href', '/settings/billing?done=renewed');
     expect(
-      screen.getByRole('link', { name: 'Go to Dashboard' })
+      screen.getByRole('link', { name: 'Go to Workbench' })
     ).toBeInTheDocument();
   });
 

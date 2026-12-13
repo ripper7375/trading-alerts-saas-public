@@ -30,7 +30,7 @@ describe('Email Service', () => {
 
       expect(html).toContain('Welcome to Trading Alerts');
       expect(html).toContain('John Doe');
-      expect(html).toContain('Go to Dashboard');
+      expect(html).toContain('Go to Workbench');
     });
 
     it('should include proper HTML structure', () => {

@@ -47,7 +47,7 @@ export const tr: EmailMessages = {
   'welcome.step1': 'M5 veya M15 üzerinde XAUUSD grafiğini açın',
   'welcome.step2': 'Kanal ve yapı katmanlarını keşfedin',
   'welcome.step3': 'Bildirim tercihlerinizi özelleştirin',
-  'welcome.button': 'Kontrol Paneline Git',
+  'welcome.button': 'Çalışma Alanına Git',
   'welcome.subject': "Trading Alerts'e hoş geldiniz!",
 
   'affiliateWelcome.title': 'Ortaklık Programına Hoş Geldiniz',

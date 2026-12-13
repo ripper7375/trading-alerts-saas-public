@@ -54,7 +54,7 @@ export const enUS = {
   'welcome.step1': 'Open the XAUUSD chart on M5 or M15',
   'welcome.step2': 'Explore channel and structure overlays',
   'welcome.step3': 'Customize your notification preferences',
-  'welcome.button': 'Go to Dashboard',
+  'welcome.button': 'Go to Workbench',
   'welcome.subject': 'Welcome to Trading Alerts!',
 
   // ── Affiliate welcome ─────────────────────────────────────────────────────

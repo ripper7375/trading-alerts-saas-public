@@ -46,7 +46,7 @@ export const de: EmailMessages = {
   'welcome.step1': 'Öffnen Sie den XAUUSD-Chart auf M5 oder M15',
   'welcome.step2': 'Entdecken Sie die Kanal- und Struktur-Overlays',
   'welcome.step3': 'Passen Sie Ihre Benachrichtigungseinstellungen an',
-  'welcome.button': 'Zum Dashboard',
+  'welcome.button': 'Zur Workbench',
   'welcome.subject': 'Willkommen bei Trading Alerts!',
 
   'affiliateWelcome.title': 'Willkommen im Partnerprogramm',

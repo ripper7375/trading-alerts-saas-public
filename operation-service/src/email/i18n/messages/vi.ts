@@ -46,7 +46,7 @@ export const vi: EmailMessages = {
   'welcome.step1': 'Mở biểu đồ XAUUSD trên M5 hoặc M15',
   'welcome.step2': 'Khám phá các lớp phủ kênh giá và cấu trúc',
   'welcome.step3': 'Tùy chỉnh tùy chọn thông báo của bạn',
-  'welcome.button': 'Đến bảng điều khiển',
+  'welcome.button': 'Đến bàn làm việc',
   'welcome.subject': 'Chào mừng bạn đến với Trading Alerts!',
 
   'affiliateWelcome.title': 'Chào mừng bạn đến với chương trình liên kết',

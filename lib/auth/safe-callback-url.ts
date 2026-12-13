@@ -19,7 +19,15 @@
  * @module lib/auth/safe-callback-url
  */
 
-export const DEFAULT_POST_LOGIN_PATH = '/dashboard';
+/**
+ * Where a sign-in lands when there is no callbackUrl: the workbench.
+ *
+ * `/terminal` serves a PRO session and sends a FREE one on to `/free`
+ * (app/terminal/page.tsx), so this one path puts each plan on its own
+ * workspace on the server, from the session's own tier -- no client-side tier
+ * lookup, and it works the same for the password, 2FA and Google/X sign-ins.
+ */
+export const DEFAULT_POST_LOGIN_PATH = '/terminal';
 
 const AUTH_PAGES = ['/login', '/register', '/verify-2fa'];
 const PROBE_ORIGIN = 'https://callback.invalid';

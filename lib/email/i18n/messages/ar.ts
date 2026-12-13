@@ -47,7 +47,7 @@ export const ar: EmailMessages = {
   'welcome.step1': 'افتح مخطط XAUUSD على الإطار M5 أو M15',
   'welcome.step2': 'استكشف طبقات القنوات والهيكل',
   'welcome.step3': 'خصّص تفضيلات الإشعارات الخاصة بك',
-  'welcome.button': 'الانتقال إلى لوحة التحكم',
+  'welcome.button': 'الانتقال إلى منصة العمل',
   'welcome.subject': 'مرحبًا بك في Trading Alerts!',
 
   'affiliateWelcome.title': 'مرحبًا بك في برنامج الشراكة',

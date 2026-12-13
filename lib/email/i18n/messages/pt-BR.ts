@@ -48,7 +48,7 @@ export const ptBR: EmailMessages = {
   'welcome.step1': 'Abra o gráfico de XAUUSD em M5 ou M15',
   'welcome.step2': 'Explore as sobreposições de canais e de estrutura',
   'welcome.step3': 'Personalize suas preferências de notificação',
-  'welcome.button': 'Ir para o painel',
+  'welcome.button': 'Ir para a bancada',
   'welcome.subject': 'Boas-vindas ao Trading Alerts!',
 
   'affiliateWelcome.title': 'Boas-vindas ao programa de afiliados',

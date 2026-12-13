@@ -43,7 +43,7 @@ export const zhTW: EmailMessages = {
   'welcome.step1': '在 M5 或 M15 週期開啟 XAUUSD 圖表',
   'welcome.step2': '探索通道和結構疊加',
   'welcome.step3': '自訂您的通知偏好設定',
-  'welcome.button': '前往儀表板',
+  'welcome.button': '前往工作台',
   'welcome.subject': '歡迎使用 Trading Alerts！',
 
   'affiliateWelcome.title': '歡迎加入聯盟計畫',
