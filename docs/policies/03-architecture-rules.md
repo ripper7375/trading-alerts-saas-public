@@ -154,7 +154,7 @@ The application is divided into 5 layers, each with specific responsibilities:
 ┌─────────────────────────────────────────┐
 │  2. API LAYER (app/api)                 │  ← HTTP endpoints
 │     - Route handlers (route.ts)         │  ← Request validation
-│     - Middleware (middleware.ts)        │  ← Authentication
+│     - Proxy (proxy.ts)                  │  ← Authentication
 └─────────────────┬───────────────────────┘
                   │ calls
                   ▼
@@ -584,20 +584,20 @@ export async function GET(
 
 | Location              | Auth Check                  | Tier Check               | Example                      |
 | --------------------- | --------------------------- | ------------------------ | ---------------------------- |
-| **middleware.ts**     | ✅ Yes (redirect to /login) | ❌ No                    | Protect /dashboard/\* routes |
+| **proxy.ts**          | ✅ Yes (redirect to /login) | ❌ No                    | Protect /dashboard/\* routes |
 | **API routes**        | ✅ Yes (return 401)         | ✅ Yes (return 403)      | All /api/\* endpoints        |
 | **Server Components** | ✅ Yes (redirect to /login) | ✅ Yes (show upgrade UI) | Dashboard pages              |
 | **Client Components** | ❌ No (use useSession)      | ✅ Yes (disable UI)      | Forms, buttons               |
 
-**Example: Middleware**
+**Example: Proxy**
 
 ```typescript
-// middleware.ts
+// proxy.ts
 import { getToken } from 'next-auth/jwt';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const token = await getToken({ req: request });
 
   // Protect /dashboard routes
@@ -1383,7 +1383,7 @@ describe('POST /api/alerts', () => {
 │              VERCEL (Next.js Frontend)              │
 │  - Auto-deployment from GitHub main branch         │
 │  - Serverless functions (app/api/*)                │
-│  - Edge runtime for middleware                     │
+│  - Node.js runtime for proxy                       │
 │  - Environment: NEXTAUTH_SECRET, DATABASE_URL      │
 └─────────────────────┬──────────────────────────────┘
                       │

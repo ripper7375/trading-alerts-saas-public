@@ -66,7 +66,7 @@ related_docs:
   `du -sm --exclude=.next/cache .next/`: good under 200 MB, acceptable under 250, warning under 275, critical
   up to 300, panic above 300 (the only status that fails). The thresholds sit in both files; keep them in
   step. `.next/cache` (288 to 306 MB) is printed, not gated, and moves by about 100 MB with a Next.js upgrade
-  alone. A route handler or `middleware.ts` must not reach `lib/i18n/dictionaries`: each route group would get
+  alone. A route handler or `proxy.ts` must not reach `lib/i18n/dictionaries`: each route group would get
   its own 7.8 MB copy (62 MB with source maps); the guard is
   `__tests__/lib/i18n/route-handlers-and-dictionaries.test.ts`. Story: the 2026-11-23 session entry in
   [current-state](../state/current-state.md), [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537)

@@ -5,14 +5,14 @@ paths:
   - 'components/**/*.tsx'
   - 'lib/consent/**'
   - 'lib/tracking/**'
-  - 'middleware.ts'
+  - 'proxy.ts'
 type: Concept/StandingRules
 authority: binding
 source: 'TA-T3 (2026-12-08) — Meta Pixel & referrer URL hygiene'
 tags: [tracking, privacy, security, pixel, routes]
 ---
 
-<!-- `paths:` makes Claude Code auto-load this rule whenever routes, UI components, middleware, or consent/tracking files are edited. -->
+<!-- `paths:` makes Claude Code auto-load this rule whenever routes, UI components, the proxy, or consent/tracking files are edited. -->
 
 # Pixel-free routes & sensitive URL parameters
 

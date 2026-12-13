@@ -11,13 +11,13 @@ related_docs:
 
 ## Monolith (repo root, pnpm workspace)
 
-| Check           | Command                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------- |
-| Types           | `npx tsc --noEmit` (or `npm run type-check`, which regenerates both Prisma clients first)               |
-| Lint            | `npm run lint` (ESLint over `app components lib src hooks types middleware.ts`) or `npx eslint <files>` |
-| Tests (CI mode) | `npm run test:ci`                                                                                       |
-| Build           | `npm run build`                                                                                         |
-| Everything      | `npm run validate` (types, lint, format, policies)                                                      |
+| Check           | Command                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| Types           | `npx tsc --noEmit` (or `npm run type-check`, which regenerates both Prisma clients first)          |
+| Lint            | `npm run lint` (ESLint over `app components lib src hooks types proxy.ts`) or `npx eslint <files>` |
+| Tests (CI mode) | `npm run test:ci`                                                                                  |
+| Build           | `npm run build`                                                                                    |
+| Everything      | `npm run validate` (types, lint, format, policies)                                                 |
 
 Last known baseline: **251 suites / 3213 tests** (2026-09-26 round 5). A change in the count
 should be explained by the tests you added.
