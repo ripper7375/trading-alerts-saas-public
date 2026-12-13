@@ -809,7 +809,7 @@ describe('who imports them', () => {
       'types',
       'pages',
       'config',
-      'middleware.ts',
+      'proxy.ts',
     ];
     const found: string[] = [];
     let scanned = 0;

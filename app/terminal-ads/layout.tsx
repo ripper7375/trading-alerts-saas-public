@@ -22,7 +22,7 @@ export const metadata: Metadata = {
  *
  * It sets the same appearance context and nothing else: no session is read here, no login redirect,
  * no `<LoginTracker />` and no `<TokenRefreshProvider />` (a visitor has no session to track or
- * refresh). The route is public in `middleware.ts` because `/terminal-ads` is not under the
+ * refresh). The route is public in `proxy.ts` because `/terminal-ads` is not under the
  * `/terminal` prefix (the match is segment-bounded).
  */
 export default async function TerminalAdsLayout({

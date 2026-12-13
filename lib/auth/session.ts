@@ -412,7 +412,7 @@ export async function requireAdmin(): Promise<Session> {
 /**
  * Page-level admin guard for Server Component pages under app/admin/**.
  *
- * `app/admin/layout.tsx` and `middleware.ts` already check the role, but in
+ * `app/admin/layout.tsx` and `proxy.ts` already check the role, but in
  * the App Router a layout and its page render in parallel and a client
  * navigation can fetch the page's RSC payload on its own, so a page that
  * reads data must not rely on the layout alone. Call

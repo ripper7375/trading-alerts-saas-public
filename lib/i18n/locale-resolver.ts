@@ -13,7 +13,7 @@ import { isSupportedLanguage } from '@/lib/i18n/languages';
  * This module is deliberately free of both `next/headers` and browser globals so
  * the exact same resolution runs in three places that must agree byte-for-byte:
  *
- *   1. `middleware.ts`      — reads the `/th/...` URL prefix
+ *   1. `proxy.ts`     — reads the `/th/...` URL prefix
  *   2. `app/layout.tsx`     — server render (SSR HTML)
  *   3. `locale-context.tsx` — client hydration (first React render)
  *
@@ -72,7 +72,7 @@ export const IP_TIMEZONE_HEADERS = ['x-vercel-ip-timezone', 'cf-timezone'];
 export const LOCALE_STORAGE_KEY = 'davin_locale_preferences';
 
 /**
- * Set by `middleware.ts` on the rewritten request so the server render can see
+ * Set by `proxy.ts` on the rewritten request so the server render can see
  * the country prefix. The rewrite strips `/th` from the pathname before the
  * layout runs, so without this header SSR has no way to know the URL asked for
  * Thai and would fall back to the cookie (or English) and then flip on hydrate.

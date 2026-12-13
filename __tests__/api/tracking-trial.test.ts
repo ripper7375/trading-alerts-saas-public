@@ -52,7 +52,7 @@ import { NextRequest } from 'next/server';
 import { POST, TRIAL_RATE_LIMIT } from '@/app/api/tracking/trial/route';
 import { requireAuth } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
-import { middleware } from '@/middleware';
+import { proxy } from '@/proxy';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getSubscription } from '@/lib/stripe/stripe';
 import { sendAndMarkCapi } from '@/lib/tracking/server/capi';
@@ -178,7 +178,7 @@ describe('before billing is read', () => {
   });
 
   it('is under the central CSRF check', async () => {
-    const response = await middleware(
+    const response = await proxy(
       post(BODY, { origin: 'https://evil.example', host: 'localhost:3000' })
     );
 

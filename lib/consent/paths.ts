@@ -1,6 +1,6 @@
 /**
  * Which paths change how the consent banner behaves (order TA-T2) and where the Pixel may report
- * (TA-T3). Pure; a country prefix (`/th/...`) is ignored, as `middleware.ts` ignores it.
+ * (TA-T3). Pure; a country prefix (`/th/...`) is ignored, as `proxy.ts` ignores it.
  */
 import { isSupportedCountryPrefix } from '@/lib/i18n/locale-resolver';
 

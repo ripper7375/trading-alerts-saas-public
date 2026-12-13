@@ -15,7 +15,7 @@ import { getServerTranslator } from '@/lib/i18n/server-translator';
  * Public "XAUX vs USDX Comparison chart" page, linked from the landing-page
  * Hero widget. Both free and PRO users (and anonymous visitors) can reach
  * this page -- it sits under the (marketing) route group, which
- * middleware.ts's PROTECTED_PREFIXES never covers, same as /econ-news and
+ * proxy.ts's PROTECTED_PREFIXES never covers, same as /econ-news and
  * /academy.
  *
  * A Server Component: the heading and the index definitions are rendered on

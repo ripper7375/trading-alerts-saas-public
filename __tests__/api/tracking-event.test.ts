@@ -36,7 +36,7 @@ import { NextRequest } from 'next/server';
 
 import { EVENT_RATE_LIMIT, POST } from '@/app/api/tracking/event/route';
 import { getSession } from '@/lib/auth/session';
-import { middleware } from '@/middleware';
+import { proxy } from '@/proxy';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { sendAndMarkCapi } from '@/lib/tracking/server/capi';
 import { recordEvent } from '@/lib/tracking/server/marketing-db';
@@ -346,7 +346,7 @@ describe('what a browser may not do', () => {
   });
 
   it('is under the central CSRF check', async () => {
-    const response = await middleware(
+    const response = await proxy(
       post(BODY, { origin: 'https://evil.example', host: 'localhost:3000' })
     );
 

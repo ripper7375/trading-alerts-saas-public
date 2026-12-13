@@ -177,9 +177,9 @@ function routeHandlers(): string[] {
     }
   };
   visit(join(ROOT, 'app'));
-  // the middleware is its own bundle that runs for every request
-  const middleware = join(ROOT, 'middleware.ts');
-  if (existsSync(middleware)) found.push(middleware);
+  // the proxy is its own bundle that runs for every request
+  const proxyFile = join(ROOT, 'proxy.ts');
+  if (existsSync(proxyFile)) found.push(proxyFile);
   return found;
 }
 
@@ -191,7 +191,7 @@ const isDictionary = (file: string): boolean =>
 describe('route handlers and the dictionaries', () => {
   it('no route handler reaches lib/i18n/dictionaries, directly or through a module it imports', () => {
     const entries = routeHandlers();
-    // the scan found the app's handlers (153 on 2026-11-23), and its middleware
+    // the scan found the app's handlers (153 on 2026-11-23), and its proxy
     expect(entries.length).toBeGreaterThan(100);
     const graph = buildGraph(entries);
     const offenders = entries.flatMap((entry) => {

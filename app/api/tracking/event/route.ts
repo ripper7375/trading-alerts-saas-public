@@ -12,7 +12,7 @@
  * - When the database says this event made the visitor high-intent (once per session), the server
  *   also sends `HighIntentVisitor` under the database's id (order TA-T4). The Pixel never does.
  * - The identity comes from the server session only. Nothing is echoed back.
- * - Under the central CSRF check (`middleware.ts`), rate-limited, body-capped. Imports no
+ * - Under the central CSRF check (`proxy.ts`), rate-limited, body-capped. Imports no
  *   dictionary.
  *
  * @module app/api/tracking/event/route

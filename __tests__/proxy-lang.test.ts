@@ -1,7 +1,7 @@
 /** @jest-environment node */
 /**
  * The one-shot `?lang=` setter (Q1, M1.0). davintrade.com links to unprefixed
- * URLs for languages that have no country prefix; the middleware writes the
+ * URLs for languages that have no country prefix; the proxy writes the
  * language cookie once and redirects to the same URL without the parameter.
  * Real NextRequest objects, so cookies and query strings behave as deployed.
  */
@@ -12,12 +12,12 @@ jest.mock('next-auth/jwt', () => ({
 import { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 
-import { middleware } from '@/middleware';
+import { proxy } from '@/proxy';
 
 const ORIGIN = 'https://davintrade.app';
 
-function run(path: string, method = 'GET'): ReturnType<typeof middleware> {
-  return middleware(new NextRequest(`${ORIGIN}${path}`, { method }));
+function run(path: string, method = 'GET'): ReturnType<typeof proxy> {
+  return proxy(new NextRequest(`${ORIGIN}${path}`, { method }));
 }
 
 beforeEach(() => {
