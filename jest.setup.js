@@ -7,6 +7,27 @@ import { TextEncoder, TextDecoder } from 'util';
 global.TextEncoder = TextEncoder;
 global.TextDecoder = TextDecoder;
 
+// jsdom has no window.matchMedia. The default theme is 'system', which asks it
+// whether the device prefers dark; this answers 'no' (a light device) so a test
+// that sets no theme renders light, as it did when the default was 'light'. A
+// test that needs dark or a change event installs its own stub.
+if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: (query) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
 // Polyfill Web Streams API for jsdom environment
 // Required by undici and other packages that use Web Streams
 // Note: stream/web is available in Node.js 16.5+ but not exposed to jsdom by default

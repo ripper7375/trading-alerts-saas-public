@@ -89,11 +89,13 @@ describe('security headers: production', () => {
       'https://chat-api.davintrade.app',
       'wss://chat-api.davintrade.app',
       'https://*.vercel-analytics.com',
-      'https://ipapi.co',
       'https://*.tradingview.com',
     ]) {
       expect(connect).toContain(origin);
     }
+    // The visitor's country comes from the edge's GeoIP header, so the page
+    // never sends their IP address to a third-party lookup service.
+    expect(connect).not.toContain('https://ipapi.co');
     expect(directive(csp, 'frame-src')).toContain('https://js.stripe.com');
     expect(directive(csp, 'frame-src')).toContain(
       'https://www.tradingview-widget.com'

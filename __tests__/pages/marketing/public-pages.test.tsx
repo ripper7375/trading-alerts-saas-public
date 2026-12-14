@@ -90,16 +90,17 @@ jest.mock('@/lib/hooks/useAffiliateConfig', () => ({
  * Session 9-1) call useLocale() -- needs a LocaleProvider ancestor, same
  * pattern __tests__/pages/phase-6-exit.test.tsx established for NotFound.
  *
- * LocaleProvider's first-visit branch calls the REAL global.fetch()
- * (jest.setup.js wires a genuine undici fetch, not a mock) to
- * https://ipapi.co/json/ for geo-detection when no cookie/localStorage
- * preference exists -- which it never does in a clean jsdom test. Left
- * un-mocked, this fires a real network request that's still in flight when
- * the test file's jsdom window tears down, crashing the worker process on
- * teardown (LESSONS-LEARNED.md L40). Reject it by default; the Status page
- * describe block below overrides global.fetch per-test for its own real
- * checks (realtime health) and restores nothing extra since its own
- * beforeEach already fully replaces the reference.
+ * LocaleProvider no longer looks the visitor up itself: the server guesses a
+ * first visit's language and region from the request headers (GeoIP country,
+ * Accept-Language), so the provider makes no network call of its own. The
+ * global.fetch below is still a REAL one (jest.setup.js wires a genuine
+ * undici fetch, not a mock), and a request left in flight when the test
+ * file's jsdom window tears down can crash the worker on teardown
+ * (LESSONS-LEARNED.md L40). So it is rejected by default, as a guard for
+ * anything else a page fetches; the Status page describe block below
+ * overrides global.fetch per-test for its own real checks (realtime health)
+ * and restores nothing extra since its own beforeEach already fully replaces
+ * the reference.
  */
 const originalFetch = global.fetch;
 beforeAll(() => {

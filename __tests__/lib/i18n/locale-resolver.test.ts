@@ -15,12 +15,14 @@ import {
 } from '@/lib/i18n/locale-resolver';
 
 describe('resolvePreferences', () => {
-  it('defaults to the UK when nothing is known', () => {
+  it('defaults to American English and US dollars when nothing is known', () => {
     expect(resolvePreferences({})).toMatchObject({
-      countryCode: 'GB',
-      language: 'en-GB',
-      currency: 'GBP',
-      timezone: 'Europe/London',
+      countryCode: 'US',
+      language: 'en-US',
+      currency: 'USD',
+      timezone: 'America/New_York',
+      dateFormat: 'MDY',
+      timeFormat: '12h',
       timezoneSetByUser: false,
     });
   });
@@ -93,9 +95,9 @@ describe('resolvePreferences', () => {
     (language) => {
       expect(resolvePreferences({ cookieLanguage: language })).toMatchObject({
         language,
-        countryCode: 'GB',
+        countryCode: 'US',
         currency: 'USD',
-        dateFormat: 'DMY',
+        dateFormat: 'MDY',
       });
       // The user's own currency still wins.
       expect(
@@ -143,8 +145,8 @@ describe('resolvePreferences', () => {
     'ignores an unknown language cookie (%j)',
     (cookieLanguage) => {
       expect(resolvePreferences({ cookieLanguage })).toMatchObject({
-        language: 'en-GB',
-        countryCode: 'GB',
+        language: 'en-US',
+        countryCode: 'US',
       });
     }
   );
@@ -179,5 +181,114 @@ describe('preferenceCookieStrings', () => {
       timezoneSetByUser: false,
     });
     expect(cookie(cookies, 'davintrade-timezone')).toMatch(/=;.*max-age=0/);
+  });
+});
+
+describe('resolvePreferences: a first visit (nothing chosen yet)', () => {
+  it('reads the region from the IP country and the language from the IP country when the browser sends none', () => {
+    expect(resolvePreferences({ geoCountry: 'TH' })).toMatchObject({
+      countryCode: 'TH',
+      language: 'th',
+      currency: 'THB',
+      timezone: 'Asia/Bangkok',
+      dateFormat: 'DMY',
+      timeFormat: '24h',
+    });
+  });
+
+  it('shows a Spanish visitor Spanish, not the German of the largest euro market', () => {
+    expect(resolvePreferences({ geoCountry: 'ES' })).toMatchObject({
+      language: 'es',
+      currency: 'EUR',
+      timezone: 'Europe/Madrid',
+    });
+  });
+
+  it("puts the browser's language ahead of the IP country's", () => {
+    // A Thai resident whose browser is in English: English text, baht.
+    expect(
+      resolvePreferences({
+        geoCountry: 'TH',
+        acceptLanguage: 'en-GB,en;q=0.9,th;q=0.8',
+      })
+    ).toMatchObject({
+      language: 'en-GB',
+      currency: 'THB',
+      timezone: 'Asia/Bangkok',
+      dateFormat: 'DMY',
+      timeFormat: '24h',
+    });
+  });
+
+  it("takes the date and time format from the browser's own locale", () => {
+    expect(
+      resolvePreferences({ geoCountry: 'TH', acceptLanguage: 'en-US' })
+    ).toMatchObject({
+      language: 'en-US',
+      currency: 'THB',
+      dateFormat: 'MDY',
+      timeFormat: '12h',
+    });
+  });
+
+  it("falls back to the IP country's language when the browser's are all unsupported", () => {
+    expect(
+      resolvePreferences({ geoCountry: 'JP', acceptLanguage: 'nl, ru' })
+    ).toMatchObject({ language: 'ja', currency: 'JPY' });
+  });
+
+  it('shows a visitor from an unsupported country US dollars and American English', () => {
+    expect(
+      resolvePreferences({ geoCountry: 'SG', acceptLanguage: undefined })
+    ).toMatchObject({ language: 'en-US', currency: 'USD', countryCode: 'US' });
+    expect(resolvePreferences({ geoCountry: 'XX' })).toMatchObject({
+      language: 'en-US',
+      currency: 'USD',
+    });
+  });
+
+  it('keeps the IP-detected timezone over the country default', () => {
+    expect(
+      resolvePreferences({
+        geoCountry: 'TH',
+        detectedTimezone: 'Asia/Phnom_Penh',
+      })
+    ).toMatchObject({ timezone: 'Asia/Phnom_Penh', timezoneSetByUser: false });
+  });
+
+  it("never overrides a visitor's own saved language with the request", () => {
+    expect(
+      resolvePreferences({
+        cookieLanguage: 'ja',
+        geoCountry: 'TH',
+        acceptLanguage: 'en-US',
+      })
+    ).toMatchObject({ language: 'ja', currency: 'JPY' });
+  });
+
+  it('never overrides a URL country prefix with the request', () => {
+    expect(
+      resolvePreferences({
+        countryPrefix: 'br',
+        geoCountry: 'TH',
+        acceptLanguage: 'en-US',
+      })
+    ).toMatchObject({ language: 'pt-BR', currency: 'BRL' });
+  });
+
+  it("still lets the visitor's own currency and formats cookies refine the guess", () => {
+    expect(
+      resolvePreferences({
+        geoCountry: 'TH',
+        acceptLanguage: 'th',
+        cookieCurrency: 'USD',
+        cookieFormats: 'YMD.12h',
+      })
+    ).toMatchObject({
+      language: 'th',
+      currency: 'USD',
+      dateFormat: 'YMD',
+      timeFormat: '12h',
+    });
   });
 });

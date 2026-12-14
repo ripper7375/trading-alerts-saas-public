@@ -53,10 +53,50 @@ describe('resolveLocaleFromCountryHeader', () => {
     ).toBeDefined();
   });
 
-  it('does not change other Eurozone / existing bundles', () => {
+  it('gives each Eurozone member its own language where the app has one', () => {
     expect(resolveLocaleFromCountryHeader('DE')?.language).toBe('de');
-    expect(resolveLocaleFromCountryHeader('ES')?.language).toBe('de');
-    expect(resolveLocaleFromCountryHeader('PT')?.language).toBe('de');
+    expect(resolveLocaleFromCountryHeader('AT')?.language).toBe('de');
+    expect(resolveLocaleFromCountryHeader('ES')).toMatchObject({
+      language: 'es',
+      timezone: 'Europe/Madrid',
+      currency: 'EUR',
+    });
+    expect(resolveLocaleFromCountryHeader('PT')).toMatchObject({
+      language: 'pt',
+      timezone: 'Europe/Lisbon',
+      currency: 'EUR',
+    });
+    expect(resolveLocaleFromCountryHeader('LU')?.language).toBe('fr');
+  });
+
+  it.each([
+    'NL',
+    'BE',
+    'IE',
+    'FI',
+    'GR',
+    'SK',
+    'SI',
+    'EE',
+    'LV',
+    'LT',
+    'CY',
+    'MT',
+    'HR',
+  ])(
+    'shows %s UK English with euros: the app has no dictionary for its own language',
+    (code) => {
+      expect(resolveLocaleFromCountryHeader(code)).toMatchObject({
+        countryCode: 'EU',
+        language: 'en-GB',
+        currency: 'EUR',
+        dateFormat: 'DMY',
+        timeFormat: '24h',
+      });
+    }
+  );
+
+  it('does not change other existing bundles', () => {
     expect(resolveLocaleFromCountryHeader('FR')?.language).toBe('fr');
     expect(resolveLocaleFromCountryHeader('KR')?.language).toBe('ko');
     expect(resolveLocaleFromCountryHeader('GB')?.language).toBe('en-GB');

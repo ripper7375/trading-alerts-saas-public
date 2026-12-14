@@ -4,7 +4,12 @@ import {
   isSupportedCurrency,
   type CountryConfig,
 } from '@/lib/country-config';
+import {
+  formatsForTag,
+  languageFromAcceptLanguage,
+} from '@/lib/i18n/accept-language';
 import { isSupportedLanguage } from '@/lib/i18n/languages';
+import { resolveLocaleFromCountryHeader } from '@/lib/preferences/geo-locale';
 
 /**
  * Single source of truth for turning a country prefix / cookie language into a
@@ -69,6 +74,13 @@ export const TIMEZONE_COOKIE = 'davintrade-timezone';
  * location headers" transform is on.
  */
 export const IP_TIMEZONE_HEADERS = ['x-vercel-ip-timezone', 'cf-timezone'];
+
+/**
+ * Request headers carrying the visitor's IP-derived ISO country: Cloudflare's
+ * (when it fronts the site) first, then Vercel's. Same precedence as
+ * `extractGeoCountryHeader` in lib/preferences/geo-locale.ts.
+ */
+export const GEO_COUNTRY_HEADERS = ['cf-ipcountry', 'x-vercel-ip-country'];
 export const LOCALE_STORAGE_KEY = 'davin_locale_preferences';
 
 /**
@@ -197,12 +209,42 @@ export function isValidTimezone(timezone?: string | null): timezone is string {
 }
 
 /**
+ * What a visitor who has chosen nothing yet is shown. Guessed on every request
+ * from the request itself and never stored: only a choice the visitor makes
+ * is remembered (cookie), so a wrong guess (VPN, travel) corrects itself on
+ * the next visit instead of sticking as if it were a preference.
+ *
+ *   region (currency, timezone, formats)  <- the country the IP is in, else
+ *                                            the default (en-US, USD)
+ *   language                              <- the browser's Accept-Language,
+ *                                            else the IP country's language
+ *   date order and 12/24-hour clock       <- `Intl` for the browser's own tag
+ *                                            when it sent one we can show
+ */
+function guessPreferences(
+  geoCountry?: string | null,
+  acceptLanguage?: string | null
+): LocalePreferences {
+  const geo = resolveLocaleFromCountryHeader(geoCountry);
+  const region: LocalePreferences = geo ? { ...geo } : defaultPreferences;
+  const accepted = languageFromAcceptLanguage(acceptLanguage);
+  if (!accepted) return region;
+  return {
+    ...region,
+    language: accepted.language,
+    ...(formatsForTag(accepted.tag) ?? {}),
+  };
+}
+
+/**
  * The authoritative resolution order, used identically on server and client.
  *
  * URL prefix wins over the cookie because it is the more explicit signal — a
  * user opening `/th/pricing` asked for Thai on this request regardless of what
  * their cookie happens to say. The prefix also brings its own currency; the
  * currency cookie only refines a cookie-language resolution.
+ *
+ * With neither (a first visit), the request is read: see `guessPreferences`.
  *
  * Timezone is independent of both: the user's own pick, else the IP-detected
  * zone, else the country's default.
@@ -214,6 +256,8 @@ export function resolvePreferences({
   cookieFormats,
   cookieTimezone,
   detectedTimezone,
+  geoCountry,
+  acceptLanguage,
 }: {
   countryPrefix?: string | null;
   cookieLanguage?: string | null;
@@ -221,6 +265,10 @@ export function resolvePreferences({
   cookieFormats?: string | null;
   cookieTimezone?: string | null;
   detectedTimezone?: string | null;
+  /** ISO alpha-2 country of the visitor's IP (`x-vercel-ip-country`/`cf-ipcountry`). */
+  geoCountry?: string | null;
+  /** The raw `Accept-Language` request header. */
+  acceptLanguage?: string | null;
 }): LocalePreferences {
   const fromPrefix = preferencesForCountryPrefix(countryPrefix);
   // The cookie is user-controlled and the result reaches `<html lang>` and an
@@ -236,7 +284,7 @@ export function resolvePreferences({
           language,
           currency: NO_COUNTRY_LANGUAGE_CURRENCY,
         })
-      : defaultPreferences);
+      : guessPreferences(geoCountry, acceptLanguage));
   // The user's own date/time format refines a cookie-language resolution; a
   // URL prefix brings its country's formats, like its currency.
   const formats = fromPrefix ? null : parseFormatsCookie(cookieFormats);
