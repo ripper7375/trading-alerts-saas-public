@@ -13,11 +13,10 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 const SESSION_CONSUMERS = [
+  'app/dashboard/page.tsx',
   'app/admin/disbursement/layout.tsx',
   'app/admin/layout.tsx',
   'app/alerts/layout.tsx',
-  'app/dashboard/layout.tsx',
-  'app/dashboard/page.tsx',
   'app/free/layout.tsx',
   'app/free/page.tsx',
   'app/notifications/layout.tsx',
@@ -27,6 +26,8 @@ const SESSION_CONSUMERS = [
   'app/settings/layout.tsx',
   'app/terminal/layout.tsx',
   'app/terminal/page.tsx',
+  'app/usage/layout.tsx',
+  'app/usage/page.tsx',
 ];
 
 /** Module path -> exports that must be the result of cache(...). */

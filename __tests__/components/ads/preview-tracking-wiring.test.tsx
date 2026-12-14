@@ -195,7 +195,7 @@ describe('explore sheet', () => {
   });
 
   it('reports its register link', () => {
-    render(<ExploreSheet topic="dashboard" onClose={jest.fn()} />);
+    render(<ExploreSheet topic="alerts" onClose={jest.fn()} />);
     track.mockClear();
 
     fireEvent.click(link('terminalAds.explore.create_account'));

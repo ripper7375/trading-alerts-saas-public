@@ -201,6 +201,32 @@ export interface TrackAiTokenUsageResult {
 /** 35 days, so a mid-month TTL refresh never clips before the month's own quota resets */
 const AI_TOKEN_TTL_SECONDS = 35 * 24 * 60 * 60;
 
+/** The monthly counter's key, shared with operation-service's RedisService (one counter per user per month). */
+function aiTokenKey(userId: string): string {
+  const yearMonth = new Date().toISOString().slice(0, 7);
+  return `ratelimit:ai_tokens:${userId}:${yearMonth}`;
+}
+
+/**
+ * Read this month's AI token usage without changing it (the Usage Meter page).
+ *
+ * Reads the same counter `trackAiTokenUsage()` increments. A user with no key
+ * yet has used nothing (0). Returns `null` when Redis cannot be read, so the
+ * caller shows "unavailable" instead of a figure it does not know.
+ *
+ * @param userId - User identifier
+ */
+export async function getAiTokenUsage(userId: string): Promise<number | null> {
+  try {
+    const raw = await getRedisClient().get(aiTokenKey(userId));
+    if (raw === null) return 0;
+    const used = Number(raw);
+    return Number.isFinite(used) && used >= 0 ? used : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Track AI token usage against a monthly quota (Session 11-3, Core Area 4).
  * Reuses the existing Redis client -- no new rate-limit layer, no separate
@@ -218,8 +244,7 @@ export async function trackAiTokenUsage(
   monthlyQuota: number
 ): Promise<TrackAiTokenUsageResult> {
   const redis = getRedisClient();
-  const yearMonth = new Date().toISOString().slice(0, 7);
-  const key = `ratelimit:ai_tokens:${userId}:${yearMonth}`;
+  const key = aiTokenKey(userId);
 
   const currentUsage = await redis.incrby(key, tokensUsed);
 

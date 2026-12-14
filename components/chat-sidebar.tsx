@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getSession, signOut, useSession } from 'next-auth/react';
 import {
-  LayoutDashboard,
+  Gauge,
   Bell,
   ChevronRight,
   ChevronLeft,
@@ -70,8 +70,8 @@ interface ChatSidebarProps {
   onSelectZoomProfile?: (id: ZoomProfileId) => void;
   /**
    * `/terminal-ads` (plan TA-P5, §5.5): the sidebar of a signed-out visitor. It links to no protected
-   * page or route and prefetches nothing. Main Dashboard, Real-Time Alerts and Notifications open a
-   * preview sheet, PRO Upgrade is offered, Management, Sessions, the PRO pages, PNG Download and the
+   * page or route and prefetches nothing. Real-Time Alerts and Notifications open a
+   * preview sheet, Usage is left out, PRO Upgrade is offered, Management, Sessions, the PRO pages, PNG Download and the
    * account menu are left out, and the footer is a Guest badge with Sign in. Off when omitted.
    */
   presentationMode?: boolean;
@@ -154,12 +154,6 @@ export function ChatSidebar({
     explore?: ExploreTopic;
   }> = [
     {
-      label: t('nav.dashboard', 'Main Dashboard'),
-      href: '/dashboard',
-      icon: LayoutDashboard,
-      explore: 'dashboard',
-    },
-    {
       label: t('nav.home', 'Home Page'),
       href: '/',
       icon: Home,
@@ -183,6 +177,19 @@ export function ChatSidebar({
       icon: Inbox,
       explore: 'notifications',
     },
+    // The Usage Meter is a PRO page; a signed-out visitor has nothing to meter,
+    // so a presentation leaves it out
+    ...(presentationMode
+      ? []
+      : [
+          {
+            label: t('nav.usage', 'Usage'),
+            href: '/usage',
+            icon: Gauge,
+            badge: currentTier === 'FREE' ? 'PRO' : undefined,
+            isProGated: currentTier === 'FREE',
+          },
+        ]),
     // a presentation draws the PRO workspace, but its visitor has no plan yet
     ...(currentTier === 'FREE' || presentationMode
       ? [

@@ -11,18 +11,13 @@ import { previewRegisterHref } from '@/lib/ads/preview-links';
 import { useLocale } from '@/lib/context/locale-context';
 import { trackPreviewEvent } from '@/lib/tracking/preview-tracking';
 
-export type ExploreTopic = 'dashboard' | 'alerts' | 'notifications';
+export type ExploreTopic = 'alerts' | 'notifications';
 
 /** The screenshots of the signed-in pages, `1920x902` each (`public/ads/terminal/`). */
 const SHEETS: Record<
   ExploreTopic,
   { image: string; titleKey: string; bodyKey: string }
 > = {
-  dashboard: {
-    image: '/ads/terminal/dashboard.webp',
-    titleKey: 'terminalAds.explore.dashboard_title',
-    bodyKey: 'terminalAds.explore.dashboard_body',
-  },
   alerts: {
     image: '/ads/terminal/alerts.webp',
     titleKey: 'terminalAds.explore.alerts_title',
@@ -43,7 +38,7 @@ interface ExploreSheetProps {
 
 /**
  * The preview sheet of `/terminal-ads` (plan TA-P5, §5.5, decision D6): a signed-out visitor who
- * chooses Main Dashboard, Real-Time Alerts or Notifications sees the page here, with a way to a free
+ * chooses Real-Time Alerts or Notifications sees the page here, with a way to a free
  * account, instead of being sent to the login by a protected route.
  *
  * A native modal `<dialog>`, kept mounted so that `close()` is what ends it: the browser makes the page

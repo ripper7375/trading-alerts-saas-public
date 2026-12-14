@@ -4,6 +4,7 @@ import {
   checkTierRateLimit,
   getRateLimitHeaders,
   trackAiTokenUsage,
+  getAiTokenUsage,
   AUTH_RATE_LIMIT_CONFIG,
   TIER_RATE_LIMIT_CONFIGS,
 } from '@/lib/rate-limit';
@@ -71,6 +72,8 @@ jest.mock('@/lib/redis/client', () => {
     counters[key] = (counters[key] || 0) + amount;
     return counters[key];
   };
+  const get = async (key: string) =>
+    key in counters ? String(counters[key]) : null;
   const ttl = async (key: string) => expiries[key] ?? -1;
   const expire = async (key: string, seconds: number) => {
     expiries[key] = seconds;
@@ -95,6 +98,7 @@ jest.mock('@/lib/redis/client', () => {
         return 1;
       },
       incrby,
+      get,
       ttl,
       expire,
     }),
@@ -115,6 +119,7 @@ jest.mock('@/lib/redis/client', () => {
         return 1;
       },
       incrby,
+      get,
       ttl,
       expire,
     },
@@ -292,6 +297,19 @@ describe('Rate Limit Module', () => {
       );
 
       expect(resultB.currentUsage).toBe(50_000);
+    });
+  });
+
+  describe('getAiTokenUsage', () => {
+    it('reads what trackAiTokenUsage counted, without changing it', async () => {
+      await trackAiTokenUsage('ai-token-reader', 1_234, 500_000);
+
+      expect(await getAiTokenUsage('ai-token-reader')).toBe(1_234);
+      expect(await getAiTokenUsage('ai-token-reader')).toBe(1_234);
+    });
+
+    it('is 0 for a user with no usage this month', async () => {
+      expect(await getAiTokenUsage('ai-token-never-used')).toBe(0);
     });
   });
 

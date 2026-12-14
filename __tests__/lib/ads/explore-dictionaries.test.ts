@@ -13,8 +13,6 @@ const KEYS = [
   'terminalAds.explore.included',
   'terminalAds.explore.create_account',
   'terminalAds.explore.back',
-  'terminalAds.explore.dashboard_title',
-  'terminalAds.explore.dashboard_body',
   'terminalAds.explore.alerts_title',
   'terminalAds.explore.alerts_body',
   'terminalAds.explore.notifications_title',
@@ -63,19 +61,7 @@ describe('terminalAds explore and sidebar strings', () => {
   it.each(locales)('%s keeps XAUUSD, the limit of 100 and PRO', (locale) => {
     const strings = dictionary(locale);
     expect(strings['terminalAds.explore.included']).toContain('PRO');
-    for (const key of [
-      'terminalAds.explore.dashboard_body',
-      'terminalAds.explore.alerts_body',
-    ]) {
-      expect(strings[key]).toContain('XAUUSD');
-      expect(strings[key]).toContain('100');
-    }
-  });
-
-  // The dashboard shows no API usage figure: nothing records API requests.
-  it.each(locales)('%s promises no API usage on the dashboard', (locale) => {
-    expect(
-      dictionary(locale)['terminalAds.explore.dashboard_body']
-    ).not.toContain('API');
+    expect(strings['terminalAds.explore.alerts_body']).toContain('XAUUSD');
+    expect(strings['terminalAds.explore.alerts_body']).toContain('100');
   });
 });

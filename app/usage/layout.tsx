@@ -10,12 +10,13 @@ interface DashboardLayoutProps {
 }
 
 /**
- * `/dashboard` layout -- deliberately NOT under `app/(dashboard)/`.
+ * `/usage` layout (the Usage Meter; it replaced `/dashboard`) -- deliberately
+ * NOT under `app/(dashboard)/`.
  *
  * Session 9-4 (Deviation 6/7 extended): `app/(dashboard)/layout.tsx` was
  * restored to its original form (legacy Header/Sidebar/Footer) because it
  * still wraps `/settings/*` and `/admin/*` (untouched this session, owned
- * by 9-5/9-8). `/dashboard` mounts its own `AppHeader` directly (matching
+ * by 9-5/9-8). `/usage` mounts its own `AppHeader` directly (matching
  * seed-code, Deviation 7) -- staying under the shared route group would
  * have doubled the chrome (legacy Header/Sidebar plus AppHeader). Moved
  * out instead, mirroring `/terminal` and `/free`'s own move. URL is
@@ -23,7 +24,7 @@ interface DashboardLayoutProps {
  *
  * Protected route - requires valid session.
  */
-export default async function DashboardPageLayout({
+export default async function UsagePageLayout({
   children,
 }: DashboardLayoutProps): Promise<React.ReactElement> {
   const session = await getSession();

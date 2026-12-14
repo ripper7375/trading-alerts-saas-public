@@ -1,0 +1,130 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { Bell, BrainCircuit, Gauge, Sparkles } from 'lucide-react';
+
+import AppHeader from '@/components/layout/app-header';
+import { StatsCard } from '@/components/dashboard/stats-card';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { getSession } from '@/lib/auth/session';
+import { prisma } from '@/lib/db/prisma';
+import { getDictionary } from '@/lib/i18n/get-dictionary';
+import { getServerLanguage } from '@/lib/i18n/server-locale';
+import { getAiTokenUsage } from '@/lib/rate-limit';
+import { getTierConfig, type Tier } from '@/lib/tier-config';
+
+/**
+ * Usage Meter page (`/usage`) — replaces the former `/dashboard` overview.
+ *
+ * Server component. A PRO user sees two meters, both read from real data:
+ * - Active Alerts: the alerts counted in the database against the tier's limit
+ * - Monthly LLM Token Quota: this month's AI token counter in Redis
+ *   (`ratelimit:ai_tokens:{userId}:{yyyy-mm}`) against the tier's quota
+ *
+ * A FREE user sees a notice with an upgrade button instead: the meters belong
+ * to the PRO plan.
+ */
+export default async function UsagePage(): Promise<React.ReactElement> {
+  const session = await getSession();
+
+  if (!session?.user?.id) {
+    redirect('/login');
+  }
+
+  const userId = session.user.id;
+  const userTier = (session.user.tier || 'FREE') as Tier;
+
+  const language = await getServerLanguage();
+  const dict = getDictionary(language);
+  const title = dict['nav.usage_meter'] || 'Usage Meter';
+
+  const header = <AppHeader title={title} tier={userTier} />;
+
+  if (userTier !== 'PRO') {
+    return (
+      <div className="flex h-screen w-full flex-col overflow-y-auto bg-background">
+        {header}
+
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 md:p-6">
+          <Card className="border-l-4 border-l-amber-500 bg-amber-500/5">
+            <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
+              <Gauge className="h-10 w-10 text-amber-600 dark:text-amber-400" />
+              <p
+                data-testid="usage-free-notice"
+                className="max-w-xl text-sm font-medium text-foreground"
+              >
+                {dict['usage.free_unavailable'] ||
+                  'Usage Meter is not available for the FREE plan. Please upgrade to the PRO plan.'}
+              </p>
+              <Button
+                asChild
+                className="h-9 bg-gradient-to-r from-amber-500 to-amber-600 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500"
+              >
+                <Link href="/pricing">
+                  <Sparkles className="mr-1.5 h-4 w-4 fill-black" />
+                  {dict['usage.upgrade_to_pro_plan'] || 'Upgrade to PRO plan'}
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  const tierConfig = getTierConfig(userTier);
+
+  // The alert count and the token counter are independent: read them together
+  let alertCount = 0;
+  const [alertResult, tokensUsed] = await Promise.all([
+    prisma.alert.count({ where: { userId } }).catch((error: unknown) => {
+      console.error('Error fetching usage data:', error);
+      return null;
+    }),
+    getAiTokenUsage(userId),
+  ]);
+  if (alertResult !== null) alertCount = alertResult;
+
+  const numbers = new Intl.NumberFormat(language);
+  const tokenQuota = tierConfig.aiMonthlyTokenQuota;
+  const tokenText =
+    tokensUsed === null
+      ? '—'
+      : `${numbers.format(tokensUsed)} / ${numbers.format(tokenQuota)}`;
+
+  return (
+    <div className="flex h-screen w-full flex-col overflow-y-auto bg-background">
+      {header}
+
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 md:p-6">
+        {/* Alert Usage Card */}
+        <StatsCard
+          title={dict['dashboard.stat_active_alerts'] || 'Active Alerts'}
+          value={`${alertCount}/${tierConfig.maxAlerts}`}
+          icon={Bell}
+          variant="usage"
+          current={alertCount}
+          max={Math.max(tierConfig.maxAlerts, 1)}
+          approachingLimitLabel={
+            dict['dashboard.approaching_limit'] || 'Approaching limit'
+          }
+        />
+
+        {/* Monthly LLM Token Quota Card */}
+        <StatsCard
+          title={dict['usage.llm_quota_title'] || 'Monthly LLM Token Quota'}
+          value={tokenText}
+          description={dict['usage.tokens_used'] || 'Tokens used'}
+          icon={BrainCircuit}
+          variant="usage"
+          current={tokensUsed ?? 0}
+          max={Math.max(tokenQuota, 1)}
+          usageText={tokenText}
+          approachingLimitLabel={
+            dict['dashboard.approaching_limit'] || 'Approaching limit'
+          }
+        />
+      </main>
+    </div>
+  );
+}

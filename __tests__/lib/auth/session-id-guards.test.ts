@@ -113,7 +113,6 @@ const PAGES: [string, Loader][] = [
   ['app/alerts/page', () => import('@/app/alerts/page')],
   ['app/alerts/new/page', () => import('@/app/alerts/new/page')],
   ['app/alerts/[id]/edit/page', () => import('@/app/alerts/[id]/edit/page')],
-  ['app/dashboard/layout', () => import('@/app/dashboard/layout')],
   ['app/dashboard/page', () => import('@/app/dashboard/page')],
   ['app/free/layout', () => import('@/app/free/layout')],
   ['app/free/page', () => import('@/app/free/page')],
@@ -134,6 +133,8 @@ const PAGES: [string, Loader][] = [
   ['app/settings/layout', () => import('@/app/settings/layout')],
   ['app/terminal/layout', () => import('@/app/terminal/layout')],
   ['app/terminal/page', () => import('@/app/terminal/page')],
+  ['app/usage/layout', () => import('@/app/usage/layout')],
+  ['app/usage/page', () => import('@/app/usage/page')],
 ];
 
 const ROUTES: [string, string, Loader][] = [
