@@ -275,8 +275,8 @@ function CheckoutReturnContent(): React.ReactElement {
                 </Link>
               </Button>
               <Button asChild>
-                <Link href="/dashboard">
-                  {t('checkout.go_to_dashboard', 'Go to Dashboard')}
+                <Link href="/terminal">
+                  {t('auth.login.go_to_workbench', 'Go to Workbench')}
                 </Link>
               </Button>
             </div>
@@ -403,8 +403,8 @@ function CheckoutReturnContent(): React.ReactElement {
               </Button>
             )}
             <Button asChild variant={renewalReturn ? 'outline' : 'default'}>
-              <Link href="/dashboard">
-                {t('checkout.go_to_dashboard', 'Go to Dashboard')}
+              <Link href="/terminal">
+                {t('auth.login.go_to_workbench', 'Go to Workbench')}
               </Link>
             </Button>
           </div>

@@ -46,7 +46,7 @@ export const ko: EmailMessages = {
   'welcome.step1': 'M5 또는 M15에서 XAUUSD 차트 열기',
   'welcome.step2': '채널 및 구조 오버레이 살펴보기',
   'welcome.step3': '알림 설정 맞춤 구성하기',
-  'welcome.button': '대시보드로 이동',
+  'welcome.button': '워크벤치로 이동',
   'welcome.subject': 'Trading Alerts에 오신 것을 환영합니다!',
 
   'affiliateWelcome.title': '제휴 프로그램에 오신 것을 환영합니다',

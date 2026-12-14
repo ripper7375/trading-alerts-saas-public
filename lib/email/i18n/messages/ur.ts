@@ -47,7 +47,7 @@ export const ur: EmailMessages = {
   'welcome.step1': 'M5 یا M15 پر XAUUSD چارٹ کھولیں',
   'welcome.step2': 'چینل اور اسٹرکچر اوورلے دیکھیں',
   'welcome.step3': 'اپنی اطلاعات کی ترجیحات اپنی مرضی کے مطابق بنائیں',
-  'welcome.button': 'ڈیش بورڈ پر جائیں',
+  'welcome.button': 'ورک بینچ پر جائیں',
   'welcome.subject': 'Trading Alerts میں خوش آمدید!',
 
   'affiliateWelcome.title': 'ایفیلی ایٹ پروگرام میں خوش آمدید',

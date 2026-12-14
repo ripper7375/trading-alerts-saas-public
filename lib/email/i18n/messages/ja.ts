@@ -46,7 +46,7 @@ export const ja: EmailMessages = {
   'welcome.step1': 'M5またはM15でXAUUSDチャートを開く',
   'welcome.step2': 'チャネルと構造のオーバーレイを確認する',
   'welcome.step3': '通知設定をカスタマイズする',
-  'welcome.button': 'ダッシュボードへ',
+  'welcome.button': 'ワークベンチへ',
   'welcome.subject': 'Trading Alertsへようこそ！',
 
   'affiliateWelcome.title': 'アフィリエイトプログラムへようこそ',

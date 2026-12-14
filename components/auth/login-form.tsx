@@ -111,7 +111,8 @@ export default function LoginForm(): React.JSX.Element {
 
     // Where to land after sign-in: the page's ?callbackUrl= when it is a safe
     // same-site path (lib/auth/safe-callback-url.ts rejects everything else),
-    // otherwise /dashboard as before. Carried through the 2FA step too, but
+    // otherwise the workbench (/terminal for PRO, which sends FREE on to
+    // /free). Carried through the 2FA step too, but
     // only when present, so the plain /verify-2fa?token= URL is unchanged.
     const destination = callbackUrlFromLocation();
     const twoFactorUrl = (token: string): string =>

@@ -251,8 +251,8 @@ describe('verify-2fa page', () => {
 
   it.each([
     ['a safe callbackUrl forwarded by the login form', '/alerts', '/alerts'],
-    ['an off-site callbackUrl', 'https://evil.example/', '/dashboard'],
-    ['no callbackUrl', null, '/dashboard'],
+    ['an off-site callbackUrl', 'https://evil.example/', '/terminal'],
+    ['no callbackUrl', null, '/terminal'],
   ])(
     'lands on the right page for %s',
     async (_label, callbackUrl, expected) => {

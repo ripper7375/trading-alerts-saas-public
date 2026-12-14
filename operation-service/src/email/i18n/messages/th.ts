@@ -46,7 +46,7 @@ export const th: EmailMessages = {
   'welcome.step1': 'เปิดกราฟ XAUUSD บน M5 หรือ M15',
   'welcome.step2': 'สำรวจโอเวอร์เลย์ของแชนเนลและโครงสร้างราคา',
   'welcome.step3': 'ปรับแต่งการตั้งค่าการแจ้งเตือนของคุณ',
-  'welcome.button': 'ไปที่แดชบอร์ด',
+  'welcome.button': 'ไปยังเวิร์กเบนช์',
   'welcome.subject': 'ยินดีต้อนรับสู่ Trading Alerts!',
 
   'affiliateWelcome.title': 'ยินดีต้อนรับสู่โปรแกรมพันธมิตร',

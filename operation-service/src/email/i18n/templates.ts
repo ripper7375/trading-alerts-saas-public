@@ -90,7 +90,7 @@ export function buildWelcomeEmail(
           ctx.h('welcome.step2'),
           ctx.h('welcome.step3'),
         ])}
-        ${card.button(`${url}/dashboard`, ctx.h('welcome.button'), '#2563eb')}
+        ${card.button(`${url}/free`, ctx.h('welcome.button'), '#2563eb')}
         ${card.small(ctx.h('common.questions'), '32px 0 0 0')}`
   );
 
@@ -540,7 +540,7 @@ export function buildSubscriptionConfirmationEmail(
 
         ${plan === 'PRO' ? proFeatures : freeFeatures}
 
-        ${card.button(`${url}/dashboard`, ctx.h('welcome.button'), '#2563eb')}
+        ${card.button(`${url}${plan === 'PRO' ? '/terminal' : '/free'}`, ctx.h('welcome.button'), '#2563eb')}
         ${card.small(ctx.h('common.questions'), '32px 0 0 0')}`
   );
 

@@ -48,7 +48,7 @@ export const msMY: EmailMessages = {
   'welcome.step1': 'Buka carta XAUUSD pada M5 atau M15',
   'welcome.step2': 'Terokai lapisan saluran dan struktur',
   'welcome.step3': 'Sesuaikan keutamaan pemberitahuan anda',
-  'welcome.button': 'Pergi ke Papan Pemuka',
+  'welcome.button': 'Pergi ke Ruang Kerja',
   'welcome.subject': 'Selamat datang ke Trading Alerts!',
 
   // ── Affiliate welcome ─────────────────────────────────────────────────────

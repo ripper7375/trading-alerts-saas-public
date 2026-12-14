@@ -304,8 +304,8 @@ function UpgradeSuccessContent(): React.ReactElement {
               </ul>
 
               <Button asChild className="w-full" size="lg">
-                <Link href="/dashboard">
-                  {t('upgrade.go_to_dashboard', 'Go to Dashboard')}
+                <Link href="/terminal">
+                  {t('auth.login.go_to_workbench', 'Go to Workbench')}
                 </Link>
               </Button>
             </>
@@ -331,8 +331,8 @@ function UpgradeSuccessContent(): React.ReactElement {
                   {t('upgrade.check_again', 'Check Again')}
                 </Button>
                 <Button asChild>
-                  <Link href="/dashboard">
-                    {t('upgrade.go_to_dashboard', 'Go to Dashboard')}
+                  <Link href="/terminal">
+                    {t('auth.login.go_to_workbench', 'Go to Workbench')}
                   </Link>
                 </Button>
               </div>

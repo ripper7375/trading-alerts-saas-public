@@ -107,8 +107,8 @@ describe('UpgradeSuccessPage', () => {
       /requests\/hour|refresh rate|Priority Chart Updates/i
     );
     expect(
-      screen.getByRole('link', { name: /go to dashboard/i })
-    ).toHaveAttribute('href', '/dashboard');
+      screen.getByRole('link', { name: /go to workbench/i })
+    ).toHaveAttribute('href', '/terminal');
   });
 
   it('shows a processing state and lets the user retry when still FREE', async () => {

@@ -179,7 +179,7 @@ describe('LoginForm', () => {
       window.history.replaceState({}, '', '/');
     });
 
-    it('lands on a safe callbackUrl instead of /dashboard', async () => {
+    it('lands on a safe callbackUrl instead of the workbench', async () => {
       window.history.replaceState(
         {},
         '',
@@ -200,7 +200,7 @@ describe('LoginForm', () => {
       );
     });
 
-    it('ignores an off-site callbackUrl (open redirect) and lands on /dashboard', async () => {
+    it('ignores an off-site callbackUrl (open redirect) and lands on the workbench', async () => {
       window.history.replaceState(
         {},
         '',
@@ -216,7 +216,7 @@ describe('LoginForm', () => {
       await fillAndSubmit();
 
       await waitFor(
-        () => expect(mockNavigateAfterLogin).toHaveBeenCalledWith('/dashboard'),
+        () => expect(mockNavigateAfterLogin).toHaveBeenCalledWith('/terminal'),
         { timeout: 3000 }
       );
       expect(mockNavigateAfterLogin).not.toHaveBeenCalledWith(

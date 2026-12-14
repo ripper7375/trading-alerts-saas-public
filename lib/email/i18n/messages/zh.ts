@@ -43,7 +43,7 @@ export const zh: EmailMessages = {
   'welcome.step1': '在 M5 或 M15 周期打开 XAUUSD 图表',
   'welcome.step2': '探索通道和结构叠加',
   'welcome.step3': '自定义您的通知偏好',
-  'welcome.button': '前往仪表板',
+  'welcome.button': '前往工作台',
   'welcome.subject': '欢迎使用 Trading Alerts！',
 
   'affiliateWelcome.title': '欢迎加入联盟计划',
