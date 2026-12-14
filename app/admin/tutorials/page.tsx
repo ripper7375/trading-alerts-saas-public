@@ -389,7 +389,8 @@ export default function AdminTutorialsPage(): React.ReactElement {
                 />
                 {youtubeUrl.trim() &&
                   (previewVideoId ? (
-                    <div className="bg-accent/30 flex items-center gap-3 rounded-md border border-border p-2">
+                    <div className="flex items-center gap-3 rounded-md border border-border bg-accent/30 p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a small external YouTube thumbnail, not worth routing through next/image */}
                       <img
                         src={getYouTubeThumbnailUrl(previewVideoId)}
                         alt={t(
@@ -559,7 +560,7 @@ export default function AdminTutorialsPage(): React.ReactElement {
                 {categoryCount}
               </div>
             </div>
-            <div className="border-primary/30 bg-primary/10 flex h-10 w-10 items-center justify-center rounded-xl border text-primary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
               <Layers className="h-5 w-5" />
             </div>
           </CardContent>
@@ -687,10 +688,11 @@ export default function AdminTutorialsPage(): React.ReactElement {
                     tutorials.map((tutorial) => (
                       <tr
                         key={tutorial.id}
-                        className="border-border/50 hover:bg-accent/30 border-b transition-colors"
+                        className="border-b border-border/50 transition-colors hover:bg-accent/30"
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- a small external YouTube thumbnail, not worth routing through next/image */}
                             <img
                               src={getYouTubeThumbnailUrl(
                                 tutorial.youtubeVideoId
@@ -810,7 +812,7 @@ export default function AdminTutorialsPage(): React.ReactElement {
                                   <AlertDialogAction
                                     disabled={isDeleting}
                                     onClick={() => void handleDelete()}
-                                    className="hover:bg-destructive/90 bg-destructive text-white"
+                                    className="bg-destructive text-white hover:bg-destructive/90"
                                   >
                                     {isDeleting
                                       ? t(
