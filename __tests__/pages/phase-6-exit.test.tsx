@@ -41,15 +41,15 @@ import { LocaleProvider } from '@/lib/context/locale-context';
  * Session 9-1 ported app/not-found.tsx from seed-code, which calls
  * useLocale() -- needs a LocaleProvider ancestor even in a unit test.
  *
- * LocaleProvider's first-visit branch calls the REAL global.fetch()
- * (jest.setup.js wires a genuine undici fetch, not a mock) to
- * https://ipapi.co/json/ for geo-detection when no cookie/localStorage
- * preference exists -- which it never does in a clean jsdom test. Left
- * un-mocked, this fires a real network request that's still in flight when
- * the test file's jsdom window tears down, crashing the worker process on
- * teardown ("Cannot read properties of null (reading '_location')") even
- * though every assertion had already passed. Reject it immediately instead
- * so the provider's own catch block handles it synchronously-ish.
+ * LocaleProvider no longer looks the visitor up itself: the server guesses a
+ * first visit's language and region from the request headers (GeoIP country,
+ * Accept-Language), so the provider makes no network call of its own. The
+ * global.fetch below is still a REAL one (jest.setup.js wires a genuine
+ * undici fetch, not a mock), and a request left in flight when the test
+ * file's jsdom window tears down can crash the worker on teardown
+ * ("Cannot read properties of null (reading '_location')") even though every
+ * assertion had already passed. So it is rejected immediately, as a guard
+ * for anything else the rendered page fetches.
  */
 const originalFetch = global.fetch;
 beforeAll(() => {

@@ -19,10 +19,15 @@ import { describe, it, expect, beforeEach } from '@jest/globals';
 
 import { LocaleProvider } from '@/lib/context/locale-context';
 import { AppearanceProvider } from '@/components/providers/appearance-provider';
+import { getCountryByCode } from '@/lib/country-config';
 import {
   LOCALE_STORAGE_KEY,
-  defaultPreferences,
+  preferencesFromCountry,
 } from '@/lib/i18n/locale-resolver';
+
+// These tests assert UK English, sterling and London time, so they seed the UK
+// explicitly; the app's own default (no country known) is American English, USD.
+const defaultPreferences = preferencesFromCountry(getCountryByCode('gb'));
 
 // Same shadow-render wrapper as trading-chart.test.tsx: TradingChart reaches
 // useLocale() and useChartAppearance() (LESSONS-LEARNED.md L40).

@@ -27,42 +27,48 @@ export interface GeoLocaleBundle {
   currency: string;
 }
 
-const EUROZONE_BUNDLE: GeoLocaleBundle = {
-  countryCode: 'EU',
-  language: 'de',
-  timezone: 'Europe/Berlin',
-  dateFormat: 'DMY',
-  timeFormat: '24h',
-  currency: 'EUR',
-};
+/**
+ * One Eurozone member's bundle. The currency is the euro and the formats are
+ * the continental ones; what differs is the language and the timezone. The
+ * language is the member's own when the app has a dictionary for it (German,
+ * Spanish, Portuguese, French) and UK English otherwise, so a visitor from
+ * Madrid is not shown German just because Germany is the largest euro market.
+ */
+function euroMember(language: string, timezone: string): GeoLocaleBundle {
+  return {
+    countryCode: 'EU',
+    language,
+    timezone,
+    dateFormat: 'DMY',
+    timeFormat: '24h',
+    currency: 'EUR',
+  };
+}
 
 /**
- * ISO alpha-2 codes of current Eurozone member states — all resolve to
- * EUROZONE_BUNDLE. `FR` and `IT` are deliberately excluded: each has its own
- * explicit bundle in `GEO_COUNTRY_TO_LOCALE` below (French / Italian language,
- * not the Eurozone default's German) now that `fr` and `it` have real
- * dictionaries.
+ * Eurozone members by ISO alpha-2 code. `FR` and `IT` are deliberately absent:
+ * each has its own explicit bundle in `GEO_COUNTRY_TO_LOCALE` below.
  */
-const EUROZONE_COUNTRY_CODES = [
-  'DE',
-  'ES',
-  'NL',
-  'BE',
-  'AT',
-  'PT',
-  'IE',
-  'FI',
-  'GR',
-  'LU',
-  'SK',
-  'SI',
-  'EE',
-  'LV',
-  'LT',
-  'CY',
-  'MT',
-  'HR',
-];
+const EUROZONE_MEMBERS: Record<string, GeoLocaleBundle> = {
+  DE: euroMember('de', 'Europe/Berlin'),
+  AT: euroMember('de', 'Europe/Vienna'),
+  ES: euroMember('es', 'Europe/Madrid'),
+  PT: euroMember('pt', 'Europe/Lisbon'),
+  LU: euroMember('fr', 'Europe/Luxembourg'),
+  NL: euroMember('en-GB', 'Europe/Amsterdam'),
+  BE: euroMember('en-GB', 'Europe/Brussels'),
+  IE: euroMember('en-GB', 'Europe/Dublin'),
+  FI: euroMember('en-GB', 'Europe/Helsinki'),
+  GR: euroMember('en-GB', 'Europe/Athens'),
+  SK: euroMember('en-GB', 'Europe/Bratislava'),
+  SI: euroMember('en-GB', 'Europe/Ljubljana'),
+  EE: euroMember('en-GB', 'Europe/Tallinn'),
+  LV: euroMember('en-GB', 'Europe/Riga'),
+  LT: euroMember('en-GB', 'Europe/Vilnius'),
+  CY: euroMember('en-GB', 'Asia/Nicosia'),
+  MT: euroMember('en-GB', 'Europe/Malta'),
+  HR: euroMember('en-GB', 'Europe/Zagreb'),
+};
 
 const GEO_COUNTRY_TO_LOCALE: Record<string, GeoLocaleBundle> = {
   GB: {
@@ -205,9 +211,7 @@ const GEO_COUNTRY_TO_LOCALE: Record<string, GeoLocaleBundle> = {
   },
 };
 
-for (const code of EUROZONE_COUNTRY_CODES) {
-  GEO_COUNTRY_TO_LOCALE[code] = EUROZONE_BUNDLE;
-}
+Object.assign(GEO_COUNTRY_TO_LOCALE, EUROZONE_MEMBERS);
 
 /**
  * Resolve a raw ISO 3166-1 alpha-2 country code (as sent by `cf-ipcountry`/

@@ -220,7 +220,13 @@ export const SUPPORTED_COUNTRIES: Record<string, CountryConfig> = {
   },
 };
 
-export const DEFAULT_COUNTRY: CountryConfig = SUPPORTED_COUNTRIES['gb']!;
+/**
+ * What a visitor sees when nothing says otherwise (no country prefix, no saved
+ * choice, no usable GeoIP country): American English and US dollars. USD is
+ * the currency every charge is made in, so a visitor we cannot place never sees
+ * a converted price in a currency of a country they may not be in.
+ */
+export const DEFAULT_COUNTRY: CountryConfig = SUPPORTED_COUNTRIES['us']!;
 
 export function getCountryByCode(code?: string): CountryConfig {
   if (!code) return DEFAULT_COUNTRY;

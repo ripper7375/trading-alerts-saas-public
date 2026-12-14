@@ -20,7 +20,7 @@ export interface AppearanceSettings {
 }
 
 export const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettings = {
-  theme: 'light',
+  theme: 'system',
   accent: 'amber',
   chartUpColor: '#00fbff', // Bullish Up Candle (Cyan)
   chartDownColor: '#fb00ff', // Bearish Down Candle (Magenta)

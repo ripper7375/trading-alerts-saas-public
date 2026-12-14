@@ -21,7 +21,6 @@ import {
 } from '@/lib/country-config';
 import type { CountryConfig, DisplayUsdRates } from '@/lib/country-config';
 import {
-  LOCALE_COOKIE,
   LOCALE_STORAGE_KEY,
   NO_COUNTRY_LANGUAGE_CURRENCY,
   currencyForLanguage,
@@ -88,7 +87,7 @@ function currencyFormatter(
 ): (amountInUSD: number) => string {
   return (amountInUSD) =>
     formatCurrencyAmount(amountInUSD, {
-      currency: currency || 'GBP',
+      currency: currency || 'USD',
       language,
       rates: usdRates?.rates,
     });
@@ -128,12 +127,6 @@ function readStoredPreferences(): LocalePreferences | null {
   } catch {
     return null;
   }
-}
-
-function readLocaleCookie(): string | null {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(new RegExp(`${LOCALE_COOKIE}=([^;]+)`));
-  return match?.[1] ?? null;
 }
 
 function persistPreferences(preferences: LocalePreferences): void {
@@ -297,8 +290,6 @@ function LocaleProviderBody({
 
   const [dictionary, setDictionary] = useState<Dictionary>(seedDictionary);
 
-  const geoLookupAttempted = useRef(false);
-
   const [detectedTimezone, setDetectedTimezone] = useState<string | null>(
     isValidTimezone(serverDetectedTimezone) ? serverDetectedTimezone : null
   );
@@ -392,7 +383,7 @@ function LocaleProviderBody({
   // dictionary stays on screen until it arrives (a chunk that cannot be
   // fetched leaves English).
   useEffect(() => {
-    const language = preferences.language || 'en-GB';
+    const language = preferences.language || 'en-US';
     const ready = peekDictionary(language);
     if (ready) {
       setDictionary(ready);
@@ -435,41 +426,13 @@ function LocaleProviderBody({
       return;
     }
 
-    // 3. A cookie without storage is still an explicit choice the server
-    //    honoured — never let geo detection override it.
-    if (readLocaleCookie()) return;
-
-    // 4. First-ever visit with no preference at all: detect once, then persist
-    //    so every subsequent request is server-rendered in that language.
-    if (geoLookupAttempted.current) return;
-    geoLookupAttempted.current = true;
-
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch('https://ipapi.co/json/', {
-          cache: 'no-store',
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (cancelled) return;
-        if (isValidTimezone(data.timezone)) {
-          setDetectedTimezone((current) => current ?? data.timezone);
-        }
-        const detected = preferencesForCountryPrefix(data.country_code);
-        if (detected) {
-          applyPreferences((prev) => keepTimezone(detected, prev), {
-            persist: true,
-          });
-        }
-      } catch {
-        // Fallback safely to UK English default
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
+    // 3. Nothing stored and no cookie: a first visit. Nothing to apply here.
+    //    The server already guessed this visitor's language, currency and
+    //    formats from the request (the IP's country and Accept-Language, see
+    //    `resolvePreferences`) and rendered them, so there is no second,
+    //    client-side lookup that would flip the page after it loads, and no
+    //    third party is sent the visitor's IP address. The guess is not stored:
+    //    only a choice the visitor makes is.
   }, [pathname, applyPreferences]);
 
   const setCountryCode = useCallback(

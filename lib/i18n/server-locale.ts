@@ -5,6 +5,7 @@ import {
   CURRENCY_COOKIE,
   FORMATS_COOKIE,
   IP_TIMEZONE_HEADERS,
+  GEO_COUNTRY_HEADERS,
   LOCALE_COOKIE,
   TIMEZONE_COOKIE,
   isValidTimezone,
@@ -35,6 +36,17 @@ export function detectedTimezoneFromHeaders(
   return null;
 }
 
+/** The visitor's ISO country as detected from their IP by the edge. */
+export function geoCountryFromHeaders(
+  headerStore: HeaderReader
+): string | null {
+  for (const name of GEO_COUNTRY_HEADERS) {
+    const value = headerStore.get(name);
+    if (value) return value;
+  }
+  return null;
+}
+
 /**
  * Full preference resolution for one request. `app/layout.tsx` (SSR) and
  * `getServerLocalePreferences()` (Server Components) both call this, so the
@@ -51,6 +63,8 @@ export function resolveRequestPreferences(
     cookieFormats: cookieStore.get(FORMATS_COOKIE)?.value,
     cookieTimezone: decodeCookie(cookieStore.get(TIMEZONE_COOKIE)?.value),
     detectedTimezone: detectedTimezoneFromHeaders(headerStore),
+    geoCountry: geoCountryFromHeaders(headerStore),
+    acceptLanguage: headerStore.get('accept-language'),
   });
 }
 

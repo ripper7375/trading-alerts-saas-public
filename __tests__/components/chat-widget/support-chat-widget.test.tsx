@@ -57,10 +57,15 @@ import { FloatingChatTrigger } from '@/components/chat-widget/floating-chat-trig
 import { SupportChatWidget } from '@/components/chat-widget/support-chat-widget';
 import { MAX_CLIENT_MESSAGE_LENGTH } from '../../../infra/contabo-chat-stack/apps/server/src/types';
 import { LocaleProvider } from '@/lib/context/locale-context';
+import { getCountryByCode } from '@/lib/country-config';
 import {
   LOCALE_STORAGE_KEY,
-  defaultPreferences,
+  preferencesFromCountry,
 } from '@/lib/i18n/locale-resolver';
+
+// These tests assert UK English, sterling and London time, so they seed the UK
+// explicitly; the app's own default (no country known) is American English, USD.
+const defaultPreferences = preferencesFromCountry(getCountryByCode('gb'));
 
 function renderWidget() {
   localStorage.setItem(LOCALE_STORAGE_KEY, JSON.stringify(defaultPreferences));

@@ -35,10 +35,15 @@ import { AppearanceProvider } from '@/components/providers/appearance-provider';
 import { INSTANT_ENDPOINT } from '@/components/charts/use-instant-prompt';
 import { TradingWorkspace } from '@/components/workspace/trading-workspace';
 import { LocaleProvider } from '@/lib/context/locale-context';
+import { getCountryByCode } from '@/lib/country-config';
 import {
   LOCALE_STORAGE_KEY,
-  defaultPreferences,
+  preferencesFromCountry,
 } from '@/lib/i18n/locale-resolver';
+
+// These tests assert UK English, sterling and London time, so they seed the UK
+// explicitly; the app's own default (no country known) is American English, USD.
+const defaultPreferences = preferencesFromCountry(getCountryByCode('gb'));
 
 import {
   fakeFetch,
