@@ -124,7 +124,7 @@ function BannerCard({ hidden }: { hidden: boolean }): React.JSX.Element {
           onClick={() => void saveConsent('accept')}
           className={CHOICE_BUTTON_CLASSES}
         >
-          {t('consent.accept', 'Accept marketing cookies')}
+          {t('consent.accept', 'Accept')}
         </Button>
         <Button
           type="button"
@@ -132,7 +132,7 @@ function BannerCard({ hidden }: { hidden: boolean }): React.JSX.Element {
           onClick={() => void saveConsent('reject')}
           className={CHOICE_BUTTON_CLASSES}
         >
-          {t('consent.reject', 'Reject marketing cookies')}
+          {t('consent.reject', 'Reject')}
         </Button>
       </div>
     </section>
