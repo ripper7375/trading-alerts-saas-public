@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, Check, X, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -104,6 +104,44 @@ export default function RegisterForm(): React.JSX.Element {
     hasSpecial: /[!@#$%^&*(),.?":{}|<>]/.test(password || ''),
   };
 
+  // Verify referral code
+  const verifyCode = useCallback(
+    async (code: string): Promise<void> => {
+      if (code.length < 6) return;
+
+      setIsVerifying(true);
+      setCodeError('');
+
+      // Simulate API call
+      await new Promise((resolve) => setTimeout(resolve, 800));
+
+      // Mock validation - In production, this would call /api/affiliate/verify-code
+      // For now, accept any code starting with REF- and at least 6 characters
+      const isValid = code.startsWith('REF-') && code.length >= 10;
+
+      if (isValid) {
+        setIsCodeValid(true);
+        setVerifiedCode(code);
+        setCodeError('');
+      } else {
+        setIsCodeValid(false);
+        setVerifiedCode(null);
+        setCodeError(t('Invalid or expired referral code'));
+      }
+
+      setIsVerifying(false);
+    },
+    [t]
+  );
+
+  // The pre-fill effect below must run once per link, not again each time `t`
+  // changes (a new dictionary), which would overwrite a code the visitor has
+  // typed since. It reads the current verifyCode through this ref instead.
+  const verifyCodeRef = useRef(verifyCode);
+  useEffect(() => {
+    verifyCodeRef.current = verifyCode;
+  }, [verifyCode]);
+
   // Pre-fill referral code from URL
   useEffect(() => {
     const refCode = searchParams.get('ref');
@@ -112,36 +150,9 @@ export default function RegisterForm(): React.JSX.Element {
       const upperCode = refCode.toUpperCase();
       setReferralCode(upperCode);
       setValue('referralCode', upperCode, { shouldValidate: true });
-      verifyCode(upperCode);
+      void verifyCodeRef.current(upperCode);
     }
   }, [searchParams, setValue, programVisible]);
-
-  // Verify referral code
-  const verifyCode = async (code: string): Promise<void> => {
-    if (code.length < 6) return;
-
-    setIsVerifying(true);
-    setCodeError('');
-
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 800));
-
-    // Mock validation - In production, this would call /api/affiliate/verify-code
-    // For now, accept any code starting with REF- and at least 6 characters
-    const isValid = code.startsWith('REF-') && code.length >= 10;
-
-    if (isValid) {
-      setIsCodeValid(true);
-      setVerifiedCode(code);
-      setCodeError('');
-    } else {
-      setIsCodeValid(false);
-      setVerifiedCode(null);
-      setCodeError(t('Invalid or expired referral code'));
-    }
-
-    setIsVerifying(false);
-  };
 
   const onSubmit = async (data: RegistrationFormData): Promise<void> => {
     setIsSubmitting(true);

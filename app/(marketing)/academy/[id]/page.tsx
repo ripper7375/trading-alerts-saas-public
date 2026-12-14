@@ -178,6 +178,7 @@ export default async function TutorialDetailPage({
                     href={`/academy/${r.id}`}
                     className="flex gap-3 rounded-lg border border-slate-200 bg-white p-2 transition-colors hover:border-amber-500/40 dark:border-slate-800/80 dark:bg-[#090b14]/90"
                   >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a small external YouTube thumbnail, not worth routing through next/image */}
                     <img
                       src={getYouTubeThumbnailUrl(r.youtubeVideoId)}
                       alt={r.title}

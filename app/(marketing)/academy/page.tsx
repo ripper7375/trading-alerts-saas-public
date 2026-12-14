@@ -152,6 +152,7 @@ export default async function AcademyPage({
                 <Card className="h-full border-slate-200 bg-white shadow-md transition-all duration-200 hover:border-amber-500/40 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#090b14]/90 dark:backdrop-blur-xl dark:hover:bg-[#0c0f1c]">
                   <CardContent className="flex h-full flex-col justify-between space-y-3 p-0">
                     <div className="relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a small external YouTube thumbnail, not worth routing through next/image */}
                       <img
                         src={getYouTubeThumbnailUrl(tutorial.youtubeVideoId)}
                         alt={tutorial.title}
