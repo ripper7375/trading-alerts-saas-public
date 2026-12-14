@@ -110,10 +110,10 @@ describe('ConsentBanner', () => {
 
     const region = screen.getByRole('region', { name: 'Your privacy choices' });
     const accept = within(region).getByRole('button', {
-      name: 'Accept marketing cookies',
+      name: 'Accept',
     });
     const reject = within(region).getByRole('button', {
-      name: 'Reject marketing cookies',
+      name: 'Reject',
     });
     expect(accept.className).toBe(reject.className);
     expect(region).toHaveTextContent(
@@ -149,8 +149,8 @@ describe('ConsentBanner', () => {
   );
 
   it.each([
-    ['Accept marketing cookies', 'accept'],
-    ['Reject marketing cookies', 'reject'],
+    ['Accept', 'accept'],
+    ['Reject', 'reject'],
   ])('%s saves the choice and closes the banner', async (name, choice) => {
     withConsent(null);
 
@@ -173,9 +173,7 @@ describe('ConsentBanner', () => {
     fetchMock.mockResolvedValue({ ok: false });
     withConsent(null);
 
-    await press(
-      screen.getByRole('button', { name: 'Accept marketing cookies' })
-    );
+    await press(screen.getByRole('button', { name: 'Accept' }));
 
     expect(banner()).not.toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent(
