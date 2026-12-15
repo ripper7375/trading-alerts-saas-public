@@ -1,4 +1,9 @@
-import { EmailLocaleContextMiddleware } from './email-locale.context';
+import {
+  currentAuthenticatedEmail,
+  currentEmailLocaleHint,
+  EmailLocaleContextMiddleware,
+  setAuthenticatedEmailLocaleOwner,
+} from './email-locale.context';
 import { EmailLocaleService } from './email-locale.service';
 import { localeFor, setRecipientLocaleResolver } from './recipient-locale';
 
@@ -155,6 +160,113 @@ describe('EmailLocaleService.forRecipient', () => {
       service.forRecipient('a@b.test')
     );
     expect(locale.language).toBe('fr');
+  });
+});
+
+describe('EmailLocaleService.forRecipient: the signed-in caller acting on their own account', () => {
+  /** A request whose JWT guard has verified `owner` (what JwtAuthGuard does). */
+  function inSignedInRequest<T>(
+    headers: Record<string, string>,
+    owner: string,
+    fn: () => Promise<T>
+  ): Promise<T> {
+    return inRequest(headers, () => {
+      setAuthenticatedEmailLocaleOwner(owner);
+      return fn();
+    });
+  }
+
+  it("lets the caller's current UI language win over a stale saved one", async () => {
+    const { service } = makeService({ preferences: { language: 'ms-MY' } });
+    const locale = await inSignedInRequest(
+      { 'x-email-language': 'en-GB' },
+      'a@b.test',
+      () => service.forRecipient('a@b.test')
+    );
+    expect(locale.language).toBe('en-GB');
+  });
+
+  it('matches the owner case-insensitively and ignoring surrounding spaces', async () => {
+    const { service } = makeService({ preferences: { language: 'ms-MY' } });
+    const locale = await inSignedInRequest(
+      { 'x-email-language': 'en-GB' },
+      '  A@B.Test ',
+      () => service.forRecipient('a@b.test')
+    );
+    expect(locale.language).toBe('en-GB');
+  });
+
+  it("takes the caller's formats and timezone too, and falls back to saved for what the request lacks", async () => {
+    const { service } = makeService({
+      preferences: {
+        language: 'ms-MY',
+        timezone: 'Asia/Kuala_Lumpur',
+        dateFormat: 'DMY',
+        timeFormat: '24h',
+      },
+    });
+    const locale = await inSignedInRequest(
+      { 'x-email-language': 'en-GB', 'x-email-formats': 'MDY.12h' },
+      'a@b.test',
+      () => service.forRecipient('a@b.test')
+    );
+    expect(locale).toEqual({
+      language: 'en-GB',
+      timezone: 'Asia/Kuala_Lumpur',
+      dateFormat: 'MDY',
+      timeFormat: '12h',
+    });
+  });
+
+  it('uses the saved choice when the signed-in request carried no hint', async () => {
+    const { service } = makeService({ preferences: { language: 'ms-MY' } });
+    const locale = await inSignedInRequest({}, 'a@b.test', () =>
+      service.forRecipient('a@b.test')
+    );
+    expect(locale.language).toBe('ms-MY');
+  });
+
+  it('keeps the saved choice first when the mail goes to someone else', async () => {
+    const { service } = makeService({ preferences: { language: 'ms-MY' } });
+    const locale = await inSignedInRequest(
+      { 'x-email-language': 'de' },
+      'caller@b.test',
+      () => service.forRecipient('victim@b.test')
+    );
+    expect(locale.language).toBe('ms-MY');
+  });
+
+  it('keeps the saved choice first when the request is not signed in', async () => {
+    const { service } = makeService({ preferences: { language: 'ms-MY' } });
+    const locale = await inRequest({ 'x-email-language': 'de' }, () =>
+      service.forRecipient('a@b.test')
+    );
+    expect(locale.language).toBe('ms-MY');
+  });
+
+  it('keeps the saved choice for mail no request triggers (the outbox worker)', async () => {
+    const { service } = makeService({ preferences: { language: 'ms-MY' } });
+    await expect(service.forRecipient('a@b.test')).resolves.toMatchObject({
+      language: 'ms-MY',
+    });
+  });
+
+  it("keeps one request's verified owner out of the next", async () => {
+    const { service } = makeService({ preferences: { language: 'ms-MY' } });
+    await inSignedInRequest({ 'x-email-language': 'en-GB' }, 'a@b.test', () =>
+      service.forRecipient('a@b.test')
+    );
+    const next = await inRequest({ 'x-email-language': 'de' }, () =>
+      service.forRecipient('a@b.test')
+    );
+    expect(next.language).toBe('ms-MY');
+    expect(currentAuthenticatedEmail()).toBeUndefined();
+  });
+
+  it('ignores an owner set outside a request', () => {
+    setAuthenticatedEmailLocaleOwner('a@b.test');
+    expect(currentAuthenticatedEmail()).toBeUndefined();
+    expect(currentEmailLocaleHint()).toEqual({});
   });
 });
 

@@ -7,6 +7,10 @@ import {
 import hkdf from '@panva/hkdf';
 import { EncryptJWT } from 'jose';
 
+import {
+  currentAuthenticatedEmail,
+  EmailLocaleContextMiddleware,
+} from '../email/email-locale.context';
 import type { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard, AuthenticatedRequest } from './jwt-auth.guard';
 import {
@@ -119,6 +123,69 @@ describe('JwtAuthGuard', () => {
       tier: 'PRO',
       role: 'USER',
       isAffiliate: true,
+    });
+  });
+
+  describe('the verified e-mail owner of the request (language matching)', () => {
+    /** Runs the guard inside the per-request e-mail locale context. */
+    async function guardInRequest(
+      header: string | undefined
+    ): Promise<{ owner: string | undefined; ok: boolean }> {
+      const guard = makeGuard();
+      const middleware = new EmailLocaleContextMiddleware();
+      return new Promise((resolve) => {
+        middleware.use(
+          { header: () => undefined } as never,
+          {} as never,
+          () => {
+            guard
+              .canActivate(contextWithAuthHeader(header))
+              .then(
+                () => true,
+                () => false
+              )
+              .then((ok) =>
+                resolve({ owner: currentAuthenticatedEmail(), ok })
+              );
+          }
+        );
+      });
+    }
+
+    it('records the token e-mail once every check has passed', async () => {
+      const token = await mintTestToken({
+        sub: 'user-1',
+        id: 'user-1',
+        email: 'alice@example.com',
+        tier: 'PRO',
+        role: 'USER',
+      });
+      await expect(guardInRequest(`Bearer ${token}`)).resolves.toEqual({
+        owner: 'alice@example.com',
+        ok: true,
+      });
+    });
+
+    it('records nothing for a token that is refused', async () => {
+      findUnique.mockResolvedValue(stateRow({ isActive: false }));
+      const token = await mintTestToken({
+        sub: 'user-1',
+        id: 'user-1',
+        email: 'alice@example.com',
+        tier: 'PRO',
+        role: 'USER',
+      });
+      await expect(guardInRequest(`Bearer ${token}`)).resolves.toEqual({
+        owner: undefined,
+        ok: false,
+      });
+    });
+
+    it('records nothing without a token', async () => {
+      await expect(guardInRequest(undefined)).resolves.toEqual({
+        owner: undefined,
+        ok: false,
+      });
     });
   });
 

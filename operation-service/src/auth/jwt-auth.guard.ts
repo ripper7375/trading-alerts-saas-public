@@ -10,6 +10,7 @@ import { Request } from 'express';
 import type { Tier } from '@trading-alerts/types/tier';
 
 import { ACCOUNT_DEACTIVATED_CODE } from '../account-deletion/account-deletion.constants';
+import { setAuthenticatedEmailLocaleOwner } from '../email/email-locale.context';
 import { PrismaService } from '../prisma/prisma.service';
 import { decodeNextAuthToken, NextAuthTokenClaims } from './next-auth-jwt.util';
 import {
@@ -131,6 +132,10 @@ export class JwtAuthGuard implements CanActivate {
       role: role || 'USER',
       isAffiliate: !!claims.isAffiliate,
     };
+
+    // Every check passed: this caller is who the token says. Mail to this very address
+    // sent while handling the request is written in the language they are using now.
+    setAuthenticatedEmailLocaleOwner(claims.email);
 
     return true;
   }

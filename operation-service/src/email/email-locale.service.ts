@@ -2,13 +2,22 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
 
-import { currentEmailLocaleHint } from './email-locale.context';
+import {
+  currentAuthenticatedEmail,
+  currentEmailLocaleHint,
+} from './email-locale.context';
 import {
   resolveEmailLocale,
   type EmailLocale,
   type EmailLocaleHint,
 } from './i18n';
 import { setRecipientLocaleResolver } from './recipient-locale';
+
+/** True when the request in flight was authenticated as the owner of `email`. */
+function isAuthenticatedOwner(email: string): boolean {
+  const owner = currentAuthenticatedEmail();
+  return !!owner && owner.trim().toLowerCase() === email.trim().toLowerCase();
+}
 
 /**
  * Decides which language and formats an e-mail to one person is written in.
@@ -19,6 +28,11 @@ import { setRecipientLocaleResolver } from './recipient-locale';
  * purpose: a password reset or a deletion link goes to the account owner, and
  * the browser that asked for it may be someone else's. Mail no request triggers
  * (an outbox event from money-service) can only use the saved choice.
+ *
+ * One exception, the Language Matching rule: when `JwtAuthGuard` verified that
+ * the caller IS the recipient (a signed-in user changing their own password,
+ * 2FA, plan ...), the request's hint comes first, because the language they are
+ * using right now is the one they expect, whatever an older device saved.
  *
  * Registered with `recipient-locale` at start-up, so `sendWelcomeEmail(...)` and the
  * other senders find the recipient's locale without their callers passing it.
@@ -33,10 +47,16 @@ export class EmailLocaleService implements OnModuleInit {
 
   /** The locale an e-mail to `email` is written in. Never throws. */
   async forRecipient(email: string): Promise<EmailLocale> {
-    return resolveEmailLocale(
-      await this.savedHint(email),
-      currentEmailLocaleHint()
-    );
+    const saved = await this.savedHint(email);
+    const hint = currentEmailLocaleHint();
+    // The signed-in caller acting on their own account: the language they are
+    // using right now beats a stale saved one. Anyone else (an unauthenticated
+    // reset or verification, a mail to another person, the outbox worker with no
+    // request at all) keeps the saved choice first, so a third party cannot
+    // push a victim's mail into another language.
+    return isAuthenticatedOwner(email)
+      ? resolveEmailLocale(hint, saved)
+      : resolveEmailLocale(saved, hint);
   }
 
   private async savedHint(email: string): Promise<EmailLocaleHint> {
