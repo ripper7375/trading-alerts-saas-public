@@ -516,3 +516,14 @@ FIELD-CONSISTENCY-AUDIT-v2_29.md` §5. Not something this Executor can resolve u
 - **CI red on `main` items 1–4 (2026-10-31):** production audit gate exception/override, `PRODUCTION_DIRECT_URL` secret reset, Secrets Detection dotless placeholder fix, and manual-only E2E workflow all fixed.
 - **Credential clean-up Steps 0–5 & 8 (2026-10-31) & Ruleset Stage 1 (2026-11-21):** staging passwords rotated, unused GitHub secrets removed, aliases enforced (Rule 9), and Ruleset `27789976` activated on `main`.
 - **Developer machine Node 24.22.3 upgrade (2026-11-23):** both PCs moved to `24.22.3` with global `pnpm@10.34.9` and Git `2.56.1.windows.1`.
+
+## Resolved 2026-12-15: Node 24.22.3 floor, the finished part
+
+- **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12), done:**
+  Developer machine upgraded to `24.22.3`; guard deployed 2026-11-17. **Done 2026-11-29:** all four Railway
+  services live on `24.22.3` from pinned Dockerfiles: `operation-service` (`757879a3`) and its worker
+  (`6fa87ed6`), [PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550) `c86e8091`;
+  `railway-gateway` (`bbad6192`, Python `3.11.18`), [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552)
+  `7fbac9d0`; `money-service` (`6e30b8d7`, healthcheck `/health`, draining seconds 30),
+  [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553) `3db3cea8`
+  ([handoff](../../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md)).

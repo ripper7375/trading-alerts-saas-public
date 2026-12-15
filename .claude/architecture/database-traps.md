@@ -84,3 +84,9 @@ Some historical objects (`User.profile`, `MarketingAsset`, 2FA columns, `market_
 - **`economic_events`:** rows are written ON CHANGE only; resolve Tier-1 safety windows by finding `value_id`s in window first, then reading latest observation per `value_id`.
 - **`OutboxEvent` / `ProcessedWebhookEvent`:** `OutboxEvent` reuses `processedAt` for `PROCESSING` lease recovery; `ProcessedWebhookEvent` uses UTC `createdAt` (`now() at time zone 'utc'` in raw SQL) and `createMany({ skipDuplicates: true })`.
 - **Gated Postgres specs:** run sequentially (`-i`) when specs wipe shared tables, with `CYCLE_PG_URL=postgres://postgres@127.0.0.1:55432/<db> CYCLE_PG_ALLOW_WIPE=yes`.
+
+## Role script (`prisma/roles/roles.sql`)
+
+- **Never re-run it on `<PROD_DB>` as it stands (2026-12-15):** it revokes every table privilege of `money_svc` and
+  `core_app` first, then grants only the tables it lists. Production holds grants the file does not list. Apply a new
+  grant as its own guarded migration.
