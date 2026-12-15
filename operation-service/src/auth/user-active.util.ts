@@ -26,6 +26,14 @@ import type { PrismaService } from '../prisma/prisma.service';
  * Fails open on a database error: the guard used to be database-free, and a blip must not sign every
  * user out. A missing row is refused in production only (F58 documents a flaky id lookup for an
  * existing row; elsewhere the dev test ids have no row).
+ *
+ * CODE-02C (WS-12b): a second, per-device snapshot. A token may name its device row in
+ * `user_sessions` as `sid`; `getDeviceSessionState` reads that row (cached 30 s per `sid`, active
+ * rows only) and `judgeDeviceSession` refuses a row that is revoked, gone or somebody else's. A
+ * lookup error is never cached. For an ADMIN, a lookup that fails (this one or the account's) is a
+ * refusal (503, D-18); a USER is let through. That rule is the callers': the pure judges say "ok".
+ * `{ touch: true }` also records the use of the device (D-21): `lastActiveAt`, at most once every
+ * 5 minutes. Only JwtAuthGuard asks for it.
  */
 const ACTIVE_CACHE_TTL_MS = 30_000;
 const ACTIVE_CACHE_MAX_ENTRIES = 10_000;
@@ -35,6 +43,13 @@ export const ADMIN_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 
 export const SESSION_REVOKED_CODE = 'SESSION_REVOKED';
 export const SESSION_EXPIRED_CODE = 'SESSION_EXPIRED';
+/** A lookup failed, so the request is neither allowed nor the session ended (503, never 401). */
+export const SESSION_CHECK_UNAVAILABLE_CODE = 'SESSION_CHECK_UNAVAILABLE';
+
+/** How long a device row is kept after it was written or last used (30 days). */
+export const DEVICE_SESSION_ROW_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** A device's `lastActiveAt` is written again once it is older than this. */
+export const DEVICE_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
 export interface SessionState {
   isActive: boolean;
@@ -174,6 +189,136 @@ export async function isUserActive(
   return lookup.isActive && !lookup.deletedAt;
 }
 
+export interface DeviceSessionState {
+  isActive: boolean;
+}
+
+/** The device row's state, `'missing'` when there is no such row (for this user), `'error'` when the lookup failed. */
+export type DeviceSessionLookup = DeviceSessionState | 'missing' | 'error';
+
+export type DeviceSessionVerdict =
+  | { ok: true }
+  | { ok: false; code: typeof SESSION_REVOKED_CODE };
+
+interface DeviceSnapshot {
+  userId: string;
+  until: number;
+  /** The row's `lastActiveAt` as last read or written by this process. */
+  lastActiveAt: number;
+}
+
+/** The active device rows seen in the last 30 s, by `sid`; a revoked row is never held. */
+const deviceSnapshots = new Map<string, DeviceSnapshot>();
+
+/**
+ * Record that the device was used, if the last record is older than the interval. The condition is
+ * repeated in the `where`, so two processes write once and a revoked row is never touched. A failed
+ * write is logged and changes no answer.
+ */
+async function touchDevice(
+  prisma: Pick<PrismaService, 'userSession'>,
+  sid: string,
+  snapshot: DeviceSnapshot,
+  now: number
+): Promise<void> {
+  if (now - snapshot.lastActiveAt <= DEVICE_TOUCH_INTERVAL_MS) return;
+  try {
+    await prisma.userSession.updateMany({
+      where: {
+        id: sid,
+        userId: snapshot.userId,
+        isActive: true,
+        lastActiveAt: { lt: new Date(now - DEVICE_TOUCH_INTERVAL_MS) },
+      },
+      data: {
+        lastActiveAt: new Date(now),
+        expiresAt: new Date(now + DEVICE_SESSION_ROW_TTL_MS),
+      },
+    });
+    // So the other requests of this cache window write nothing.
+    snapshot.lastActiveAt = now;
+  } catch (error) {
+    logger.error('could not record the use of a device', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+}
+
+export async function getDeviceSessionState(
+  prisma: Pick<PrismaService, 'userSession'>,
+  userId: string,
+  sid: string,
+  options: { touch?: boolean } = {}
+): Promise<DeviceSessionLookup> {
+  const now = Date.now();
+  let snapshot = deviceSnapshots.get(sid);
+
+  if (!snapshot || snapshot.until <= now || snapshot.userId !== userId) {
+    let row: { userId: string; isActive: boolean; lastActiveAt: Date } | null;
+    try {
+      row = await prisma.userSession.findUnique({
+        where: { id: sid },
+        select: { userId: true, isActive: true, lastActiveAt: true },
+      });
+    } catch (error) {
+      logger.error('device session lookup failed', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      return 'error';
+    }
+
+    // A row of somebody else is no row of this user's: the token names a device it cannot own.
+    if (!row || row.userId !== userId) {
+      deviceSnapshots.delete(sid);
+      return 'missing';
+    }
+    if (!row.isActive) {
+      deviceSnapshots.delete(sid);
+      return { isActive: false };
+    }
+
+    snapshot = {
+      userId,
+      until: now + ACTIVE_CACHE_TTL_MS,
+      lastActiveAt: row.lastActiveAt.getTime(),
+    };
+    if (deviceSnapshots.size >= ACTIVE_CACHE_MAX_ENTRIES) {
+      for (const [key, entry] of deviceSnapshots) {
+        if (entry.until <= now) deviceSnapshots.delete(key);
+      }
+      if (deviceSnapshots.size >= ACTIVE_CACHE_MAX_ENTRIES) {
+        const oldest = deviceSnapshots.keys().next();
+        if (!oldest.done) deviceSnapshots.delete(oldest.value);
+      }
+    }
+    deviceSnapshots.set(sid, snapshot);
+  }
+
+  if (options.touch) await touchDevice(prisma, sid, snapshot, now);
+  return { isActive: true };
+}
+
+/**
+ * Is the device this token was minted for still signed in? Pure, like `judgeSession`: the caller
+ * reads the row with `getDeviceSessionState`. A token with no `sid` has no device to check.
+ */
+export function judgeDeviceSession(
+  claims: { sid?: unknown },
+  lookup: DeviceSessionLookup
+): DeviceSessionVerdict {
+  if (typeof claims.sid !== 'string' || claims.sid === '') return { ok: true };
+  if (lookup === 'error') return { ok: true };
+  if (lookup === 'missing' || !lookup.isActive) {
+    return { ok: false, code: SESSION_REVOKED_CODE };
+  }
+  return { ok: true };
+}
+
+/** Forget one device's snapshot: the next read of its `sid` goes to the database. */
+export function forgetDeviceSession(sid: string): void {
+  deviceSnapshots.delete(sid);
+}
+
 /** Forget one user's snapshot: the next read goes to the database. */
 export function forgetSessionState(userId: string): void {
   snapshots.delete(userId);
@@ -182,4 +327,5 @@ export function forgetSessionState(userId: string): void {
 /** Test seam: forget every cached answer. */
 export function clearUserActiveCache(): void {
   snapshots.clear();
+  deviceSnapshots.clear();
 }

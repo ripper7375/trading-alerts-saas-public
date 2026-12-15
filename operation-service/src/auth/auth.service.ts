@@ -51,7 +51,11 @@ import {
   twoFactorKeys,
   verifyTwoFactorToken,
 } from './two-factor-token.util';
-import { ADMIN_SESSION_MAX_AGE_SECONDS } from './user-active.util';
+import {
+  ADMIN_SESSION_MAX_AGE_SECONDS,
+  DEVICE_SESSION_ROW_TTL_MS,
+  forgetDeviceSession,
+} from './user-active.util';
 import {
   ID_ONLY_SELECT,
   LOGIN_USER_SELECT,
@@ -94,9 +98,6 @@ function getNextAuthSecret(): string {
   }
   return secret;
 }
-
-/** How long a device row is kept after it was written or last tracked (30 days). */
-const DEVICE_SESSION_ROW_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * The key a refresh token is stored under: `RefreshTokenService` keeps `sha256(rawToken)` as
@@ -543,7 +544,10 @@ export class AuthService {
     }
   }
 
-  /** Bind a device row to the refresh token that goes with it (see `refreshTokenKey`). */
+  /**
+   * Bind a device row to the refresh token that goes with it (see `refreshTokenKey`). It does not
+   * write `lastActiveAt`: a silent refresh is not use (WS-12b, D-21).
+   */
   private async bindDeviceSession(
     sid: string,
     userId: string,
@@ -551,10 +555,7 @@ export class AuthService {
   ): Promise<void> {
     await this.prisma.userSession.updateMany({
       where: { id: sid, userId },
-      data: {
-        sessionToken: refreshTokenKey(rawRefreshToken),
-        lastActiveAt: new Date(),
-      },
+      data: { sessionToken: refreshTokenKey(rawRefreshToken) },
     });
   }
 
@@ -674,10 +675,17 @@ export class AuthService {
     // sessions list does not keep it and a copy of its access token is refused (the check of the
     // `sid`). Best effort and silent, like the revocation above: a logout never fails or tells.
     try {
+      const sessionToken = refreshTokenKey(rawRefreshToken);
       await this.prisma.userSession.updateMany({
-        where: { sessionToken: refreshTokenKey(rawRefreshToken) },
+        where: { sessionToken },
         data: { isActive: false },
       });
+      // WS-12b: this process must not keep its "active" answer for the device that signed out.
+      const row = await this.prisma.userSession.findUnique({
+        where: { sessionToken },
+        select: { id: true },
+      });
+      if (row) forgetDeviceSession(row.id);
     } catch (error) {
       console.error(
         '[AuthService] Could not end the device session on logout:',

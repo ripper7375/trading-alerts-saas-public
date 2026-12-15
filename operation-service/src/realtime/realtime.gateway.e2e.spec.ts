@@ -26,6 +26,7 @@ import type { AddressInfo } from 'net';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 
 import type { AlertFiredMessage } from '../alert-engine/notify-bridge.service';
+import { clearUserActiveCache } from '../auth/user-active.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 
@@ -109,6 +110,8 @@ describe('RealtimeGateway (real socket.io-client end-to-end)', () => {
   let gateway: RealtimeGateway;
   const originalSecret = process.env['NEXTAUTH_SECRET'];
   const clientSockets: ClientSocket[] = [];
+  /** `user_sessions.isActive` by sid (WS-12b). */
+  const devices = new Map<string, boolean>();
 
   beforeAll(async () => {
     process.env['NEXTAUTH_SECRET'] = TEST_SECRET;
@@ -135,6 +138,13 @@ describe('RealtimeGateway (real socket.io-client end-to-end)', () => {
                 sessionVersion: 0,
                 role: 'USER',
                 tier: 'FREE',
+              }),
+            },
+            userSession: {
+              findUnique: async ({ where }: { where: { id: string } }) => ({
+                userId: 'user-e2e-3',
+                isActive: devices.get(where.id) === true,
+                lastActiveAt: new Date(),
               }),
             },
           },
@@ -291,6 +301,41 @@ describe('RealtimeGateway (real socket.io-client end-to-end)', () => {
     // wait long enough.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(received).not.toHaveBeenCalled();
+  });
+
+  it('refuses a token whose device was revoked, and disconnects an open one on the next sweep (WS-12b)', async () => {
+    const token = await mintTestToken({
+      sub: 'user-e2e-3',
+      id: 'user-e2e-3',
+      email: 'e2e3@example.com',
+      tier: 'PRO',
+      role: 'USER',
+      isAffiliate: false,
+      sid: 'sid-e2e',
+    });
+    devices.set('sid-e2e', true);
+    const socket = connectClient({ token });
+    await new Promise((resolve) => socket.on('authenticated', resolve));
+    const dropped = new Promise<string>((resolve) =>
+      socket.on('disconnect', resolve)
+    );
+    const refusal = new Promise<{ message: string }>((resolve) =>
+      socket.on('error', resolve)
+    );
+
+    devices.set('sid-e2e', false);
+    clearUserActiveCache();
+    await (
+      gateway as unknown as { sweepRevoked: () => Promise<void> }
+    ).sweepRevoked();
+
+    await expect(refusal).resolves.toEqual({ message: 'SESSION_REVOKED' });
+    await expect(dropped).resolves.toBe('io server disconnect');
+
+    const again = connectClient({ token });
+    await expect(
+      new Promise((resolve) => again.on('error', resolve))
+    ).resolves.toEqual({ message: 'SESSION_REVOKED' });
   });
 
   it('deliver() is reachable directly (defence in depth alongside the unit spec)', () => {

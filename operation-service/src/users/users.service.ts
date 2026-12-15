@@ -23,7 +23,15 @@ import { formatLocation, getGeoLocation } from '../security/geo-location.util';
 import { decodeNextAuthToken } from '../auth/next-auth-jwt.util';
 import { endAllSessions, withSessionBump } from '../auth/session-version.util';
 import { TwoFactorService } from '../auth/two-factor.service';
-import { forgetSessionState } from '../auth/user-active.util';
+import {
+  forgetDeviceSession,
+  forgetSessionState,
+  getDeviceSessionState,
+  getSessionState,
+  judgeDeviceSession,
+  judgeSession,
+  type DeviceSessionLookup,
+} from '../auth/user-active.util';
 import { ID_ONLY_SELECT } from '../auth/user-select';
 import {
   ChangePasswordInput,
@@ -333,6 +341,40 @@ export class UsersService {
     }
   }
 
+  /**
+   * The account a bearer token speaks for, for the one route that takes it without JwtAuthGuard
+   * (deletion-cancel, which also accepts an e-mailed token). The same checks as the guard, without
+   * recording a use (WS-12b): `undefined` for a token that cannot be decoded, a locked account, a
+   * session behind the account's version, a revoked device, and an ADMIN whose lookup failed.
+   */
+  async resolveSessionUserId(token: string): Promise<string | undefined> {
+    const secret = process.env['NEXTAUTH_SECRET'];
+    if (!token || !secret) return undefined;
+    let claims;
+    try {
+      claims = await decodeNextAuthToken(token, secret);
+    } catch {
+      return undefined;
+    }
+    if (!claims.id) return undefined;
+
+    const account = await getSessionState(this.prisma, claims.id);
+    const verdict = judgeSession(claims, account);
+    if (!verdict.ok) return undefined;
+
+    let row: DeviceSessionLookup | undefined;
+    if (typeof claims.sid === 'string' && claims.sid !== '') {
+      row = await getDeviceSessionState(this.prisma, claims.id, claims.sid);
+      if (!judgeDeviceSession(claims, row).ok) return undefined;
+    }
+
+    const role = verdict.state?.role ?? claims.role;
+    if (role === 'ADMIN' && (account === 'error' || row === 'error')) {
+      return undefined;
+    }
+    return claims.id;
+  }
+
   async trackSession(
     userId: string,
     sessionToken: string,
@@ -426,36 +468,14 @@ export class UsersService {
     };
   }
 
-  async revokeAllSessions(userId: string, exceptSessionToken?: string) {
-    // CODE-02B: "log out all" raises the account's session version and deletes its refresh
-    // tokens, so every access token minted so far is refused, the caller's own included. First,
-    // so a failure here leaves the list of devices as it was instead of claiming a revocation
-    // that did not happen.
-    await endAllSessions(this.prisma, userId);
+  async revokeAllSessions(userId: string) {
+    // CODE-02B: "log out all" raises the account's session version, deletes its refresh tokens and
+    // ends every device row, in one transaction: every access token minted so far is refused, the
+    // caller's own included, and a failure leaves the list of devices as it was.
+    const ended = await endAllSessions(this.prisma, userId);
+    for (const row of ended) forgetDeviceSession(row.id);
 
-    const sessionsToRevoke = await this.prisma.userSession.findMany({
-      where: {
-        userId,
-        isActive: true,
-        sessionToken: exceptSessionToken
-          ? { not: exceptSessionToken }
-          : undefined,
-      },
-      select: { sessionToken: true },
-    });
-
-    const result = await this.prisma.userSession.updateMany({
-      where: {
-        userId,
-        isActive: true,
-        sessionToken: exceptSessionToken
-          ? { not: exceptSessionToken }
-          : undefined,
-      },
-      data: { isActive: false },
-    });
-
-    const tokenList = sessionsToRevoke
+    const tokenList = ended
       .map((s) => s.sessionToken)
       .filter((t): t is string => t !== null && t !== undefined);
 
@@ -467,8 +487,8 @@ export class UsersService {
 
     return {
       success: true,
-      message: `Revoked ${result.count} session${result.count === 1 ? '' : 's'}`,
-      revokedCount: result.count,
+      message: `Revoked ${ended.length} session${ended.length === 1 ? '' : 's'}`,
+      revokedCount: ended.length,
     };
   }
 
@@ -487,6 +507,7 @@ export class UsersService {
     if (result.count === 0) {
       throw new NotFoundException('Session not found or already revoked');
     }
+    forgetDeviceSession(sessionId);
 
     const session = await this.prisma.userSession.findUnique({
       where: { id: sessionId },

@@ -33,6 +33,14 @@ function matches(row: Row, where: Where): boolean {
     if (condition instanceof Date) {
       return value instanceof Date && value.getTime() === condition.getTime();
     }
+    // SQL's rule: `<>` is never true for NULL.
+    if (
+      typeof condition === 'object' &&
+      condition !== null &&
+      'not' in condition
+    ) {
+      return value !== null && value !== (condition as { not: unknown }).not;
+    }
     return value === condition;
   });
 }
@@ -89,6 +97,16 @@ export interface AccountDbFake {
     refreshToken: {
       deleteMany: (args: { where: Where }) => Promise<{ count: number }>;
     };
+    userSession: {
+      findMany: (args: {
+        where: Where;
+        select?: Record<string, boolean>;
+      }) => Promise<Row[]>;
+      updateMany: (args: {
+        where: Where;
+        data: Row;
+      }) => Promise<{ count: number }>;
+    };
   };
   /** Interactive transaction: commits when the callback resolves, restores every row when it throws. */
   $transaction: <T>(
@@ -107,14 +125,20 @@ export interface AccountDbFake {
   writesOutsideTransaction: () => string[];
   user: (id: string) => Row;
   refreshTokensOf: (userId: string) => Row[];
+  sessionsOf: (userId: string) => Row[];
 }
 
 export function createAccountDbFake(
-  initial: { users?: Row[]; refreshTokens?: Row[] } = {}
+  initial: {
+    users?: Row[];
+    refreshTokens?: Row[];
+    userSessions?: Row[];
+  } = {}
 ): AccountDbFake {
   const state = {
     users: (initial.users ?? []).map(clone),
     refreshTokens: (initial.refreshTokens ?? []).map(clone),
+    userSessions: (initial.userSessions ?? []).map(clone),
   };
   const log: string[] = [];
   const failures = new Map<string, Error>();
@@ -177,12 +201,29 @@ export function createAccountDbFake(
           return { count: before - state.refreshTokens.length };
         }),
     },
+    userSession: {
+      findMany: async ({ where, select }) =>
+        step('userSession.findMany', () =>
+          state.userSessions
+            .filter((session) => matches(session, where))
+            .map((session) => project(session, select))
+        ),
+      updateMany: async ({ where, data }) =>
+        step('userSession.updateMany', () => {
+          const rows = state.userSessions.filter((session) =>
+            matches(session, where)
+          );
+          for (const row of rows) applyData(row, data);
+          return { count: rows.length };
+        }),
+    },
   };
 
   const $transaction: AccountDbFake['$transaction'] = async (callback) => {
     const snapshot = {
       users: state.users.map(clone),
       refreshTokens: state.refreshTokens.map(clone),
+      userSessions: state.userSessions.map(clone),
     };
     log.push('begin');
     depth += 1;
@@ -203,6 +244,7 @@ export function createAccountDbFake(
     } catch (error) {
       state.users = snapshot.users;
       state.refreshTokens = snapshot.refreshTokens;
+      state.userSessions = snapshot.userSessions;
       log.push('rollback');
       throw error;
     } finally {
@@ -222,9 +264,12 @@ export function createAccountDbFake(
     },
     writesOutsideTransaction: () =>
       log.filter((entry) =>
-        ['user.update', 'user.updateMany', 'refreshToken.deleteMany'].includes(
-          entry
-        )
+        [
+          'user.update',
+          'user.updateMany',
+          'refreshToken.deleteMany',
+          'userSession.updateMany',
+        ].includes(entry)
       ),
     user: (id) => {
       const row = state.users.find((user) => user['id'] === id);
@@ -234,6 +279,10 @@ export function createAccountDbFake(
     refreshTokensOf: (userId) =>
       state.refreshTokens
         .filter((token) => token['userId'] === userId)
+        .map(clone),
+    sessionsOf: (userId) =>
+      state.userSessions
+        .filter((session) => session['userId'] === userId)
         .map(clone),
   };
 }

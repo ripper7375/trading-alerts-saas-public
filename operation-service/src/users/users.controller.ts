@@ -15,7 +15,6 @@ import {
 import { Request } from 'express';
 
 import { AuthenticatedRequest, JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { decodeNextAuthToken } from '../auth/next-auth-jwt.util';
 import { TwoFactorBackupCodesDto } from '../auth/dto/two-factor-backup-codes.dto';
 import { TwoFactorDisableDto } from '../auth/dto/two-factor-disable.dto';
 import { TwoFactorVerifySetupDto } from '../auth/dto/two-factor-verify-setup.dto';
@@ -158,8 +157,7 @@ export class UsersController {
   @Delete('sessions')
   @HttpCode(200)
   async revokeAllSessions(@Req() request: AuthenticatedRequest) {
-    const sessionToken = this.extractBearerToken(request);
-    return this.usersService.revokeAllSessions(request.user.id, sessionToken);
+    return this.usersService.revokeAllSessions(request.user.id);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -345,19 +343,12 @@ export class UsersController {
     return request.ip || 'Unknown';
   }
 
-  /** Non-throwing: returns undefined on any missing/invalid/expired token. */
+  /** Non-throwing: undefined for a missing, invalid, expired or ended session (WS-12b). */
   private async tryResolveUserId(
     request: Request
   ): Promise<string | undefined> {
     const token = this.extractBearerToken(request);
     if (!token) return undefined;
-    const secret = process.env['NEXTAUTH_SECRET'];
-    if (!secret) return undefined;
-    try {
-      const claims = await decodeNextAuthToken(token, secret);
-      return claims.id;
-    } catch {
-      return undefined;
-    }
+    return this.usersService.resolveSessionUserId(token);
   }
 }

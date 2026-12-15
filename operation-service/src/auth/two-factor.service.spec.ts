@@ -133,6 +133,7 @@ describe('TwoFactorService', () => {
     user: { findUnique: jest.Mock; update: jest.Mock; updateMany: jest.Mock };
     securityAlert: { create: jest.Mock };
     refreshToken: { deleteMany: jest.Mock };
+    userSession: { updateMany: jest.Mock };
     $transaction: jest.Mock;
   };
   let redis: ReturnType<typeof makeRedis>;
@@ -149,6 +150,7 @@ describe('TwoFactorService', () => {
       },
       securityAlert: { create: jest.fn().mockResolvedValue({}) },
       refreshToken: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      userSession: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       // CODE-02B: enabling and disabling 2FA commit together with the session-version bump; the
       // callback gets the same delegates as its client (the atomicity itself is shown at the end).
       $transaction: jest.fn(),

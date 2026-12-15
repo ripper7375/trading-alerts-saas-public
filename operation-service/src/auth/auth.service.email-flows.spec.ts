@@ -105,6 +105,7 @@ describe('AuthService — email-dependent flows (Session 3-4, F29)', () => {
       updateMany: jest.Mock;
     };
     refreshToken: { deleteMany: jest.Mock };
+    userSession: { updateMany: jest.Mock };
     $transaction: jest.Mock;
   };
   let redis: ReturnType<typeof makeRedis>;
@@ -120,6 +121,7 @@ describe('AuthService — email-dependent flows (Session 3-4, F29)', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       refreshToken: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      userSession: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       // CODE-02B: a reset and the session-version bump commit together; the callback gets the
       // same delegates as its client (the atomicity itself is shown at the end of this file).
       $transaction: jest.fn(),

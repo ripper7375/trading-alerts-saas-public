@@ -11,7 +11,14 @@ import type { Redis } from 'ioredis';
 import type { Server, Socket } from 'socket.io';
 
 import { decodeNextAuthToken } from '../auth/next-auth-jwt.util';
-import { getSessionState, judgeSession } from '../auth/user-active.util';
+import {
+  getDeviceSessionState,
+  getSessionState,
+  judgeDeviceSession,
+  judgeSession,
+  SESSION_CHECK_UNAVAILABLE_CODE,
+  type DeviceSessionLookup,
+} from '../auth/user-active.util';
 import {
   parseAlertFired,
   type AlertFiredMessage,
@@ -20,6 +27,18 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 
 const ALERTS_FIRED_CHANNEL = 'alerts:fired';
+
+/** How often the open sockets are checked again (WS-12b). */
+const SOCKET_RECHECK_MS = 60_000;
+
+/** What an accepted socket keeps of its token (`client.data`), so it can be judged again. */
+interface SocketSession {
+  userId: string;
+  sid?: string;
+  sessionVersion?: number;
+  authTime?: number;
+  role?: string;
+}
 
 /**
  * Derives the `cors.origin` option from `ALLOWED_ORIGINS` (F53 fix).
@@ -50,6 +69,10 @@ export function resolveRealtimeCorsOrigin(): string | string[] {
  * (`decodeNextAuthToken`) rather than trusting a bare userId, closing the
  * placeholder-auth gap the old server had (order fact #11).
  *
+ * WS-12b: the handshake also checks the device of the token, and every open socket is checked again
+ * each minute, so a revoked device or a raised session version loses its socket within about 90 s
+ * (30 s cache + 60 s sweep). A socket is not "use": nothing here records activity.
+ *
  * @module realtime/realtime.gateway
  */
 @WebSocketGateway({
@@ -72,6 +95,10 @@ export class RealtimeGateway
   private pubClient?: Redis;
   private subClient?: Redis;
   private alertsSubscriber?: Redis;
+  /** The accepted sockets of this process. */
+  private readonly sockets = new Set<Socket>();
+  private sweepTimer?: NodeJS.Timeout;
+  private sweep?: Promise<void>;
 
   constructor(
     private readonly redisService: RedisService,
@@ -107,6 +134,13 @@ export class RealtimeGateway
     });
     await this.alertsSubscriber.subscribe(ALERTS_FIRED_CHANNEL);
     this.logger.log(`Subscribed to ${ALERTS_FIRED_CHANNEL}`);
+
+    this.sweepTimer = setInterval(
+      () => void this.sweepRevoked(),
+      SOCKET_RECHECK_MS
+    );
+    // The timer alone must not keep the process running.
+    this.sweepTimer.unref?.();
   }
 
   /** Re-emits a fired-alert message to the firing user's room. Exported via
@@ -143,18 +177,25 @@ export class RealtimeGateway
         return;
       }
       // Same rule as JwtAuthGuard: a locked account (F21), a token behind the account's session
-      // version or an ADMIN session past its 12 hours (CODE-02A) gets no new socket. A socket
-      // that is already open stays until it closes; the alerts behind it are deleted by the worker.
-      const verdict = judgeSession(
-        claims,
-        await getSessionState(this.prisma, claims.id)
-      );
-      if (!verdict.ok) {
-        client.emit('error', { message: verdict.code });
+      // version, an ADMIN session past its 12 hours (CODE-02A) or a revoked device (CODE-02C) gets
+      // no new socket. An open one loses it on the next sweep (below).
+      const session: SocketSession = {
+        userId: claims.id,
+        sid: claims.sid,
+        sessionVersion: claims.sessionVersion,
+        authTime: claims.authTime,
+        role: claims.role,
+      };
+      const checked = await this.checkSession(session);
+      if (checked.code !== undefined) {
+        client.emit('error', { message: checked.code });
         client.disconnect(true);
         return;
       }
-      client.data.userId = claims.id;
+      client.data = { ...session, role: checked.role };
+      // It may have left while it was being checked: keep no socket that is gone.
+      if (!client.connected) return;
+      this.sockets.add(client);
       await client.join(`user:${claims.id}`);
       client.emit('authenticated', { success: true, userId: claims.id });
       this.logger.log(`Client ${client.id} authenticated as user ${claims.id}`);
@@ -176,7 +217,61 @@ export class RealtimeGateway
     }
   }
 
+  /**
+   * May this session have (or keep) a socket? `code` is why not. `role` is the account's role as
+   * the database has it, or the token's when it cannot be read.
+   */
+  private async checkSession(
+    session: SocketSession
+  ): Promise<{ code?: string; role?: string }> {
+    const account = await getSessionState(this.prisma, session.userId);
+    const verdict = judgeSession(session, account);
+    if (!verdict.ok) return { code: verdict.code };
+
+    let row: DeviceSessionLookup | undefined;
+    if (typeof session.sid === 'string' && session.sid !== '') {
+      // No `touch`: an open socket is not activity (D-21).
+      row = await getDeviceSessionState(
+        this.prisma,
+        session.userId,
+        session.sid
+      );
+      const device = judgeDeviceSession(session, row);
+      if (!device.ok) return { code: device.code };
+    }
+
+    const role = verdict.state?.role ?? session.role;
+    if (role === 'ADMIN' && (account === 'error' || row === 'error')) {
+      return { code: SESSION_CHECK_UNAVAILABLE_CODE };
+    }
+    return { role };
+  }
+
+  /** Check every open socket again and drop the ones whose session has ended. One run at a time. */
+  sweepRevoked(): Promise<void> {
+    this.sweep ??= this.checkSockets().finally(() => {
+      this.sweep = undefined;
+    });
+    return this.sweep;
+  }
+
+  private async checkSockets(): Promise<void> {
+    for (const client of this.sockets) {
+      if (!client.connected) {
+        this.sockets.delete(client);
+        continue;
+      }
+      const { code } = await this.checkSession(client.data as SocketSession);
+      if (code !== undefined) {
+        client.emit('error', { message: code });
+        client.disconnect(true);
+        this.sockets.delete(client);
+      }
+    }
+  }
+
   handleDisconnect(client: Socket): void {
+    this.sockets.delete(client);
     const userId = client.data?.userId as string | undefined;
     this.logger.log(
       userId
@@ -186,6 +281,7 @@ export class RealtimeGateway
   }
 
   async onModuleDestroy(): Promise<void> {
+    clearInterval(this.sweepTimer);
     await Promise.all(
       [this.pubClient, this.subClient, this.alertsSubscriber]
         .filter((client): client is Redis => Boolean(client))

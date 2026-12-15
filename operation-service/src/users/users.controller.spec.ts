@@ -212,6 +212,32 @@ describe('UsersController', () => {
       expect(cancelDeletion).toHaveBeenCalledWith(undefined, undefined);
     });
 
+    it('cancelDeletion takes the userId from the checked Bearer token (WS-12b)', async () => {
+      const cancelDeletion = jest.fn().mockResolvedValue({ success: true });
+      const resolveSessionUserId = jest.fn().mockResolvedValue('user-9');
+      const controller = makeController({
+        cancelDeletion,
+        resolveSessionUserId,
+      } as never);
+      const req = { headers: { authorization: 'Bearer a-token' } } as never;
+
+      await controller.cancelDeletion(req, {} as never);
+
+      expect(resolveSessionUserId).toHaveBeenCalledWith('a-token');
+      expect(cancelDeletion).toHaveBeenCalledWith(undefined, 'user-9');
+    });
+
+    it('revokeAllSessions passes the caller id only, so the caller is ended too (WS-12b)', async () => {
+      const revokeAllSessions = jest.fn().mockResolvedValue({ success: true });
+      const controller = makeController({ revokeAllSessions });
+
+      await controller.revokeAllSessions(
+        mockRequest({ headers: { authorization: 'Bearer a-token' } })
+      );
+
+      expect(revokeAllSessions.mock.calls).toEqual([['user-1']]);
+    });
+
     it('getSessions tracks the current session only when a Bearer token is present', async () => {
       const trackSession = jest.fn().mockResolvedValue(undefined);
       const getSessions = jest.fn().mockResolvedValue({ sessions: [] });

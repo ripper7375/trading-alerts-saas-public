@@ -13,10 +13,12 @@ import { forgetSessionState } from './user-active.util';
  * new password, 2FA switched on or off, a new e-mail address, "log out all", a confirmed deletion)
  * ends every session minted before it:
  *
- *  - `User.sessionVersion` goes up by one, so every access token minted earlier is refused, and
- *  - the user's refresh tokens are deleted, so none of them can mint a new one,
+ *  - `User.sessionVersion` goes up by one, so every access token minted earlier is refused,
+ *  - the user's refresh tokens are deleted, so none of them can mint a new one, and
+ *  - the user's device rows are marked inactive (WS-12b), so the sessions list keeps no device
+ *    that can no longer sign in,
  *
- * both IN THE SAME TRANSACTION as the change itself: there is no moment at which the password is
+ * all IN THE SAME TRANSACTION as the change itself: there is no moment at which the password is
  * new and the old sessions still live, and a failed change leaves the version alone.
  *
  * `withSessionBump` is the shape for a site that has a single write. A site that already has a
@@ -31,7 +33,7 @@ import { forgetSessionState } from './user-active.util';
 /** What a bump needs from the client or from a transaction client. */
 export type SessionVersionClient = Pick<
   Prisma.TransactionClient,
-  'user' | 'refreshToken'
+  'user' | 'refreshToken' | 'userSession'
 >;
 
 /**
@@ -50,8 +52,8 @@ export async function raiseSessionVersion(
 }
 
 /**
- * Raise the account's version and delete its refresh tokens. Call it inside the transaction of the
- * security change, after the change.
+ * Raise the account's version, delete its refresh tokens and end its device rows. Call it inside the
+ * transaction of the security change, after the change.
  */
 export async function bumpSessionVersion(
   db: SessionVersionClient,
@@ -59,6 +61,10 @@ export async function bumpSessionVersion(
 ): Promise<void> {
   await raiseSessionVersion(db, userId);
   await db.refreshToken.deleteMany({ where: { userId } });
+  await db.userSession.updateMany({
+    where: { userId, isActive: true },
+    data: { isActive: false },
+  });
 }
 
 /**
@@ -81,12 +87,18 @@ export async function withSessionBump<T>(
 }
 
 /**
- * "Log out all": the bump with nothing to write. Every session of the account, the caller's
- * included, is refused from the next request on.
+ * "Log out all": the bump with nothing else to write. Every session of the account, the caller's
+ * included, is refused from the next request on. Answers with the device rows the bump ended, read
+ * in the same transaction before they are marked (WS-12b).
  */
 export async function endAllSessions(
   prisma: Pick<PrismaService, '$transaction'>,
   userId: string
-): Promise<void> {
-  await withSessionBump(prisma, userId, async () => undefined);
+): Promise<{ id: string; sessionToken: string | null }[]> {
+  return withSessionBump(prisma, userId, (tx) =>
+    tx.userSession.findMany({
+      where: { userId, isActive: true },
+      select: { id: true, sessionToken: true },
+    })
+  );
 }

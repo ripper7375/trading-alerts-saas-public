@@ -2,6 +2,7 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
@@ -12,10 +13,14 @@ import { ACCOUNT_DEACTIVATED_CODE } from '../account-deletion/account-deletion.c
 import { PrismaService } from '../prisma/prisma.service';
 import { decodeNextAuthToken, NextAuthTokenClaims } from './next-auth-jwt.util';
 import {
+  getDeviceSessionState,
   getSessionState,
+  judgeDeviceSession,
   judgeSession,
+  SESSION_CHECK_UNAVAILABLE_CODE,
   SESSION_EXPIRED_CODE,
   SESSION_REVOKED_CODE,
+  type DeviceSessionLookup,
 } from './user-active.util';
 
 /** What the 401 says for each reason a verified token is refused. */
@@ -35,6 +40,14 @@ export interface RequestUser {
 
 export interface AuthenticatedRequest extends Request {
   user: RequestUser;
+}
+
+function refusal(code: string): UnauthorizedException {
+  return new UnauthorizedException({
+    statusCode: 401,
+    error: code,
+    message: REFUSAL_MESSAGES[code],
+  });
 }
 
 // Verifies NextAuth-issued session tokens (bridge-first, F6; JWE decrypt,
@@ -77,23 +90,36 @@ export class JwtAuthGuard implements CanActivate {
     // a session ended by a version change and an ADMIN session past its 12 hours must stop
     // working now, not when the token expires. 401, so a client that clears its tokens on 401
     // signs the user out.
-    const verdict = judgeSession(
-      claims,
-      await getSessionState(this.prisma, claims.id)
-    );
-    if (!verdict.ok) {
-      throw new UnauthorizedException({
-        statusCode: 401,
-        error: verdict.code,
-        message: REFUSAL_MESSAGES[verdict.code],
-      });
-    }
+    const account = await getSessionState(this.prisma, claims.id);
+    const verdict = judgeSession(claims, account);
+    if (!verdict.ok) throw refusal(verdict.code);
 
     // Role and tier come from the database (the snapshot above), not from the token, so a
     // demotion or a PRO expiry shows within the cache window. With no snapshot (a lookup error,
     // or no row outside production) the claims of the verified token stand.
     const tier = verdict.state?.tier ?? claims.tier;
     const role = verdict.state?.role ?? claims.role;
+
+    // WS-12b (CODE-02C): and is this device still signed in? An authenticated request is what
+    // "active" means (D-21), so this call records the use.
+    let row: DeviceSessionLookup | undefined;
+    if (typeof claims.sid === 'string' && claims.sid !== '') {
+      row = await getDeviceSessionState(this.prisma, claims.id, claims.sid, {
+        touch: true,
+      });
+      const device = judgeDeviceSession(claims, row);
+      if (!device.ok) throw refusal(device.code);
+    }
+
+    // D-18: a USER keeps working through a lookup error, an ADMIN does not. 503, never 401: the
+    // admin is not signed out by a database blip.
+    if (role === 'ADMIN' && (account === 'error' || row === 'error')) {
+      throw new ServiceUnavailableException({
+        statusCode: 503,
+        error: SESSION_CHECK_UNAVAILABLE_CODE,
+        message: 'Your session could not be checked. Please try again.',
+      });
+    }
 
     (request as AuthenticatedRequest).user = {
       id: claims.id,

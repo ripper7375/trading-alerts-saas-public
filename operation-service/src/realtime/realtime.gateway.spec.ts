@@ -59,6 +59,7 @@ function makeFakeSocket(
     id: 'socket-1',
     handshake: { auth: overrides.token ? { token: overrides.token } : {} },
     data: {},
+    connected: true,
     emit: jest.fn(),
     disconnect: jest.fn(),
     join: jest.fn().mockResolvedValue(undefined),
@@ -123,7 +124,10 @@ describe('RealtimeGateway', () => {
   let redisService: jest.Mocked<RedisService>;
   let fakeRedis: jest.Mocked<Redis>;
   let fakeServer: jest.Mocked<Server>;
-  let prisma: { user: { findUnique: jest.Mock } };
+  let prisma: {
+    user: { findUnique: jest.Mock };
+    userSession: { findUnique: jest.Mock; updateMany: jest.Mock };
+  };
 
   beforeEach(async () => {
     process.env['NEXTAUTH_SECRET'] = 'test-secret';
@@ -131,6 +135,15 @@ describe('RealtimeGateway', () => {
     clearUserActiveCache();
     prisma = {
       user: { findUnique: jest.fn().mockResolvedValue(stateRow()) },
+      userSession: {
+        findUnique: jest.fn(async () => ({
+          userId: 'user-42',
+          isActive: true,
+          // Long unused: a socket must still not record a use.
+          lastActiveAt: new Date(0),
+        })),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
     };
 
     fakeRedis = makeFakeRedis();
@@ -151,8 +164,232 @@ describe('RealtimeGateway', () => {
     await gateway.afterInit(fakeServer);
   });
 
+  afterEach(async () => {
+    await gateway.onModuleDestroy();
+  });
+
   afterAll(() => {
     process.env['NEXTAUTH_SECRET'] = originalSecret;
+  });
+
+  // WS-12b (CODE-02C): a revoked device gets no socket, and loses the one it has.
+  describe('device revocation (WS-12b)', () => {
+    const DEVICE = { id: 'user-42', sid: 'sid-1' };
+    const sweep = (): Promise<void> =>
+      (
+        gateway as unknown as { sweepRevoked: () => Promise<void> }
+      ).sweepRevoked();
+
+    async function connect(
+      claims: Record<string, unknown> = DEVICE
+    ): Promise<jest.Mocked<Socket>> {
+      mockDecodeNextAuthToken.mockResolvedValueOnce(claims as never);
+      const socket = makeFakeSocket({ token: 'a-valid-jwe' });
+      await gateway.handleConnection(socket);
+      return socket;
+    }
+
+    const revokedRow = { userId: 'user-42', isActive: false };
+    const errorsOf = (socket: jest.Mocked<Socket>): unknown[] =>
+      socket.emit.mock.calls
+        .filter(([event]) => event === 'error')
+        .map(([, body]) => body);
+
+    it('refuses a revoked device at the handshake, joining no room', async () => {
+      prisma.userSession.findUnique.mockResolvedValueOnce(revokedRow);
+
+      const socket = await connect();
+
+      expect(errorsOf(socket)).toEqual([{ message: 'SESSION_REVOKED' }]);
+      expect(socket.disconnect).toHaveBeenCalledWith(true);
+      expect(socket.join).not.toHaveBeenCalled();
+    });
+
+    it('keeps what the sweep needs on an accepted socket', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(
+        stateRow({ sessionVersion: 3, role: 'USER' })
+      );
+
+      const socket = await connect({
+        ...DEVICE,
+        sessionVersion: 3,
+        authTime: 1_700_000_000,
+      });
+
+      expect(socket.data).toEqual({
+        userId: 'user-42',
+        sid: 'sid-1',
+        sessionVersion: 3,
+        authTime: 1_700_000_000,
+        role: 'USER',
+      });
+    });
+
+    it('drops an open socket once its device is revoked, and keeps an active one', async () => {
+      const socket = await connect();
+      await sweep();
+      expect(socket.disconnect).not.toHaveBeenCalled();
+
+      clearUserActiveCache();
+      prisma.userSession.findUnique.mockResolvedValue(revokedRow);
+      await sweep();
+
+      expect(errorsOf(socket)).toEqual([{ message: 'SESSION_REVOKED' }]);
+      expect(socket.disconnect).toHaveBeenCalledWith(true);
+
+      // It is no longer watched.
+      clearUserActiveCache();
+      prisma.user.findUnique.mockClear();
+      await sweep();
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('drops an open socket once the session version of the account was raised', async () => {
+      const socket = await connect();
+
+      clearUserActiveCache();
+      prisma.user.findUnique.mockResolvedValue(stateRow({ sessionVersion: 1 }));
+      await sweep();
+
+      expect(errorsOf(socket)).toEqual([{ message: 'SESSION_REVOKED' }]);
+      expect(socket.disconnect).toHaveBeenCalledWith(true);
+    });
+
+    it('never writes user_sessions, though the row is long unused', async () => {
+      await connect();
+      clearUserActiveCache();
+      await sweep();
+
+      expect(prisma.userSession.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not keep a socket that left during the handshake', async () => {
+      mockDecodeNextAuthToken.mockResolvedValueOnce(DEVICE as never);
+      const socket = makeFakeSocket({ token: 'a' });
+      (socket as { connected: boolean }).connected = false;
+
+      await gateway.handleConnection(socket);
+      clearUserActiveCache();
+      prisma.user.findUnique.mockClear();
+      await sweep();
+
+      expect(socket.join).not.toHaveBeenCalled();
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('forgets a socket that disconnected', async () => {
+      const socket = await connect();
+      gateway.handleDisconnect(socket);
+
+      clearUserActiveCache();
+      prisma.user.findUnique.mockClear();
+      await sweep();
+
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('drops, without judging it, a kept socket that is no longer connected', async () => {
+      const socket = await connect();
+      (socket as { connected: boolean }).connected = false;
+
+      clearUserActiveCache();
+      prisma.user.findUnique.mockClear();
+      await sweep();
+
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(socket.disconnect).not.toHaveBeenCalled();
+    });
+
+    it('runs one sweep at a time, and can run again after it', async () => {
+      await connect();
+      clearUserActiveCache();
+      prisma.user.findUnique.mockClear();
+
+      await Promise.all([sweep(), sweep()]);
+      expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
+
+      clearUserActiveCache();
+      await sweep();
+      expect(prisma.user.findUnique).toHaveBeenCalledTimes(2);
+    });
+
+    it('refuses an ADMIN at the handshake when a lookup fails, and lets a USER in', async () => {
+      const authTime = Math.floor(Date.now() / 1000);
+      prisma.user.findUnique.mockResolvedValue(stateRow({ role: 'ADMIN' }));
+      prisma.userSession.findUnique.mockRejectedValue(new Error('reset'));
+      const admin = await connect({ ...DEVICE, authTime });
+      expect(errorsOf(admin)).toEqual([
+        { message: 'SESSION_CHECK_UNAVAILABLE' },
+      ]);
+      expect(admin.join).not.toHaveBeenCalled();
+
+      clearUserActiveCache();
+      prisma.user.findUnique.mockRejectedValue(new Error('reset'));
+      const byClaim = await connect({ id: 'admin-2', role: 'ADMIN', authTime });
+      expect(errorsOf(byClaim)).toEqual([
+        { message: 'SESSION_CHECK_UNAVAILABLE' },
+      ]);
+
+      clearUserActiveCache();
+      const user = await connect({ ...DEVICE, role: 'USER' });
+      expect(user.join).toHaveBeenCalledWith('user:user-42');
+      expect(user.disconnect).not.toHaveBeenCalled();
+    });
+
+    it('drops an open ADMIN socket when a lookup fails, and leaves a USER socket', async () => {
+      const authTime = Math.floor(Date.now() / 1000);
+      prisma.user.findUnique.mockResolvedValueOnce(stateRow({ role: 'ADMIN' }));
+      const admin = await connect({ id: 'user-42', sid: 'sid-1', authTime });
+      prisma.user.findUnique.mockResolvedValueOnce(stateRow());
+      const user = await connect({ id: 'user-7' });
+
+      clearUserActiveCache();
+      prisma.user.findUnique.mockRejectedValue(new Error('reset'));
+      await sweep();
+
+      expect(errorsOf(admin)).toEqual([
+        { message: 'SESSION_CHECK_UNAVAILABLE' },
+      ]);
+      expect(admin.disconnect).toHaveBeenCalledWith(true);
+      expect(user.disconnect).not.toHaveBeenCalled();
+    });
+
+    it('sweeps every 60 s from afterInit, on a timer that does not hold the process, until destroyed', async () => {
+      await gateway.onModuleDestroy();
+      jest.useFakeTimers();
+      const unref = jest.fn();
+      const realSetInterval = global.setInterval;
+      const scheduled = jest.spyOn(global, 'setInterval').mockImplementation(((
+        handler: () => void,
+        ms: number
+      ) => {
+        const timer = realSetInterval(handler, ms);
+        (timer as unknown as { unref: () => void }).unref = unref;
+        return timer;
+      }) as never);
+      const run = jest
+        .spyOn(
+          gateway as unknown as { sweepRevoked: () => Promise<void> },
+          'sweepRevoked'
+        )
+        .mockResolvedValue(undefined);
+      try {
+        await gateway.afterInit(fakeServer);
+
+        expect(unref).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(59_999);
+        expect(run).not.toHaveBeenCalled();
+        jest.advanceTimersByTime(1);
+        expect(run).toHaveBeenCalledTimes(1);
+
+        await gateway.onModuleDestroy();
+        jest.advanceTimersByTime(180_000);
+        expect(run).toHaveBeenCalledTimes(1);
+      } finally {
+        scheduled.mockRestore();
+        jest.useRealTimers();
+      }
+    });
   });
 
   describe('afterInit', () => {

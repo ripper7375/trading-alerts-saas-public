@@ -12,9 +12,12 @@ import {
   createAccountDbFake,
   type AccountDbFake,
 } from '../../test/account-db-fake';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { UsersController } from './users.controller';
 import { encodeNextAuthToken } from '../auth/next-auth-jwt-encode.util';
 import {
   clearUserActiveCache,
+  getDeviceSessionState,
   getSessionState,
 } from '../auth/user-active.util';
 import { UsersService } from './users.service';
@@ -349,6 +352,65 @@ describe('UsersService', () => {
       await makeService().revokeSession('session-1', 'user-1');
 
       expect(mockPrisma.refreshToken.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('revokeSession: this instance forgets the device (WS-12b)', () => {
+    it('refuses the access token of the revoked device on the very next request', async () => {
+      const secret = 'test-secret-for-a-revoked-device';
+      const before = process.env['NEXTAUTH_SECRET'];
+      process.env['NEXTAUTH_SECRET'] = secret;
+      clearUserActiveCache();
+      let isActive = true;
+      mockPrisma.user.findUnique.mockResolvedValue({
+        isActive: true,
+        deletedAt: null,
+        sessionVersion: 0,
+        role: 'USER',
+        tier: 'PRO',
+      });
+      mockPrisma.userSession.findUnique.mockImplementation(
+        async ({ select }: { select: Record<string, boolean> }) =>
+          select['sessionToken']
+            ? { sessionToken: null }
+            : { userId: 'user-1', isActive, lastActiveAt: new Date() }
+      );
+      mockPrisma.userSession.updateMany.mockImplementation(async () => {
+        isActive = false;
+        return { count: 1 };
+      });
+      const token = await encodeNextAuthToken(
+        {
+          id: 'user-1',
+          email: 'a@b.com',
+          tier: 'PRO',
+          role: 'USER',
+          isAffiliate: false,
+          sid: 'sess-1',
+        } as never,
+        secret
+      );
+      const guard = new JwtAuthGuard(mockPrisma as never);
+      const request = (): Promise<boolean> =>
+        guard.canActivate({
+          switchToHttp: () => ({
+            getRequest: () => ({
+              headers: { authorization: `Bearer ${token}` },
+            }),
+          }),
+        } as never);
+
+      try {
+        await expect(request()).resolves.toBe(true);
+        await makeService().revokeSession('sess-1', 'user-1');
+        await expect(request()).rejects.toMatchObject({
+          response: expect.objectContaining({ error: 'SESSION_REVOKED' }),
+        });
+      } finally {
+        process.env['NEXTAUTH_SECRET'] = before;
+        mockPrisma.userSession.findUnique.mockReset();
+        mockPrisma.userSession.updateMany.mockReset();
+      }
     });
   });
 
@@ -1178,7 +1240,6 @@ describe('UsersService: session version (CODE-02B)', () => {
   const deletionClaim = jest.fn();
   const userSessionUpdateMany = jest.fn();
   const sessionDeleteMany = jest.fn();
-  const userSessionFindMany = jest.fn();
 
   function makeService(): UsersService {
     const prisma = {
@@ -1188,10 +1249,7 @@ describe('UsersService: session version (CODE-02B)', () => {
       userPreferences: { findUnique: jest.fn().mockResolvedValue(null) },
       securityAlert: { create: jest.fn().mockResolvedValue({}) },
       session: { deleteMany: sessionDeleteMany },
-      userSession: {
-        findMany: userSessionFindMany,
-        updateMany: userSessionUpdateMany,
-      },
+      userSession: fake.client.userSession,
       accountDeletionRequest: {
         findUnique: jest.fn().mockResolvedValue(deletionRequest),
         updateMany: deletionClaim,
@@ -1204,7 +1262,6 @@ describe('UsersService: session version (CODE-02B)', () => {
         callback({
           ...(fakeTx as object),
           session: prisma.session,
-          userSession: prisma.userSession,
           accountDeletionRequest: prisma.accountDeletionRequest,
         })
       )) as never;
@@ -1238,11 +1295,22 @@ describe('UsersService: session version (CODE-02B)', () => {
         { id: 'rt-2', userId: 'user-1', hashedToken: 'b' },
         { id: 'rt-3', userId: 'user-2', hashedToken: 'c' },
       ],
+      userSessions: [
+        // Written by the sign-in: no token at all.
+        { id: 'd-null', userId: 'user-1', isActive: true, sessionToken: null },
+        // The caller's own row.
+        {
+          id: 'd-now',
+          userId: 'user-1',
+          isActive: true,
+          sessionToken: 'tok-now',
+        },
+        { id: 'd-old', userId: 'user-1', isActive: false, sessionToken: 'x' },
+        { id: 'd-bob', userId: 'user-2', isActive: true, sessionToken: 'y' },
+      ],
     });
     deletionClaim.mockResolvedValue({ count: 1 });
-    userSessionUpdateMany.mockResolvedValue({ count: 2 });
     sessionDeleteMany.mockResolvedValue({ count: 0 });
-    userSessionFindMany.mockResolvedValue([{ sessionToken: 'tok-a' }]);
     loggerLog = jest
       .spyOn(Logger.prototype, 'log')
       .mockImplementation(() => undefined);
@@ -1318,7 +1386,7 @@ describe('UsersService: session version (CODE-02B)', () => {
 
   describe('revokeAllSessions (log out all)', () => {
     it('raises the version and deletes the refresh tokens, so every session of the account ends', async () => {
-      const result = await makeService().revokeAllSessions('user-1', 'tok-now');
+      const result = await makeService().revokeAllSessions('user-1');
 
       expect(result).toMatchObject({ success: true, revokedCount: 2 });
       expect(fake.user('user-1')['sessionVersion']).toBe(4);
@@ -1326,19 +1394,40 @@ describe('UsersService: session version (CODE-02B)', () => {
       expect(fake.writesOutsideTransaction()).toEqual([]);
     });
 
-    it('still marks the tracked device sessions inactive and deletes the NextAuth sessions', async () => {
-      await makeService().revokeAllSessions('user-1', 'tok-now');
+    it("ends every device row, those with no token and the caller's own included (WS-12b)", async () => {
+      await makeService().revokeAllSessions('user-1');
 
-      expect(userSessionUpdateMany).toHaveBeenCalledWith({
-        where: {
-          userId: 'user-1',
-          isActive: true,
-          sessionToken: { not: 'tok-now' },
-        },
-        data: { isActive: false },
+      expect(fake.sessionsOf('user-1').map((row) => row['isActive'])).toEqual([
+        false,
+        false,
+        false,
+      ]);
+      expect(fake.sessionsOf('user-2')[0]!['isActive']).toBe(true);
+    });
+
+    it('forgets the cached answer of every device it ended (WS-12b)', async () => {
+      const read = jest.fn().mockResolvedValue({
+        userId: 'user-1',
+        isActive: true,
+        lastActiveAt: new Date(),
       });
+      const cache = { userSession: { findUnique: read } } as never;
+      await getDeviceSessionState(cache, 'user-1', 'd-null'); // cached for 30 s
+      await getDeviceSessionState(cache, 'user-1', 'd-now');
+
+      await makeService().revokeAllSessions('user-1');
+      read.mockClear();
+      await getDeviceSessionState(cache, 'user-1', 'd-null');
+      await getDeviceSessionState(cache, 'user-1', 'd-now');
+
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('deletes the NextAuth sessions of the rows that hold a token', async () => {
+      await makeService().revokeAllSessions('user-1');
+
       expect(sessionDeleteMany).toHaveBeenCalledWith({
-        where: { sessionToken: { in: ['tok-a'] } },
+        where: { sessionToken: { in: ['tok-now'] } },
       });
     });
 
@@ -1352,13 +1441,13 @@ describe('UsersService: session version (CODE-02B)', () => {
     it('revokes nothing and keeps the version when the bump fails', async () => {
       fake.failNext('refreshToken.deleteMany');
 
-      await expect(
-        makeService().revokeAllSessions('user-1', 'tok-now')
-      ).rejects.toThrow('refreshToken.deleteMany failed');
+      await expect(makeService().revokeAllSessions('user-1')).rejects.toThrow(
+        'refreshToken.deleteMany failed'
+      );
 
       expect(fake.user('user-1')['sessionVersion']).toBe(3);
       expect(fake.refreshTokensOf('user-1')).toHaveLength(2);
-      expect(userSessionUpdateMany).not.toHaveBeenCalled();
+      expect(fake.sessionsOf('user-1')[0]!['isActive']).toBe(true);
     });
   });
 
@@ -1481,5 +1570,125 @@ describe('UsersService: session version (CODE-02B)', () => {
       expect(fake.user('user-1')['sessionVersion']).toBe(3);
       expect(fake.refreshTokensOf('user-1')).toHaveLength(2);
     });
+  });
+});
+
+// WS-12b: who a bearer token is, for the one route that takes it without the guard
+// (deletion-cancel). The same checks as JwtAuthGuard, without recording a use.
+describe('UsersService.resolveSessionUserId (WS-12b)', () => {
+  const SECRET = 'test-secret-for-resolving-a-bearer';
+  const originalSecret = process.env['NEXTAUTH_SECRET'];
+  const findUser = jest.fn();
+  const findSession = jest.fn();
+  const updateSession = jest.fn();
+  const prisma = {
+    user: { findUnique: findUser },
+    userSession: { findUnique: findSession, updateMany: updateSession },
+  };
+
+  const account = (overrides: Record<string, unknown> = {}) => ({
+    isActive: true,
+    deletedAt: null,
+    sessionVersion: 0,
+    role: 'USER',
+    tier: 'PRO',
+    ...overrides,
+  });
+
+  const bearer = (claims: Record<string, unknown> = {}): Promise<string> =>
+    encodeNextAuthToken(
+      {
+        id: 'user-1',
+        email: 'a@b.com',
+        tier: 'PRO',
+        role: 'USER',
+        isAffiliate: false,
+        sid: 'sess-1',
+        ...claims,
+      } as never,
+      SECRET
+    );
+
+  const resolve = (token: string): Promise<string | undefined> =>
+    (
+      new UsersService(prisma as never, {} as never) as unknown as {
+        resolveSessionUserId: (value: string) => Promise<string | undefined>;
+      }
+    ).resolveSessionUserId(token);
+
+  beforeEach(() => {
+    process.env['NEXTAUTH_SECRET'] = SECRET;
+    clearUserActiveCache();
+    findUser.mockReset();
+    findUser.mockResolvedValue(account());
+    findSession.mockReset();
+    findSession.mockResolvedValue({
+      userId: 'user-1',
+      isActive: true,
+      lastActiveAt: new Date(0),
+    });
+    updateSession.mockReset();
+  });
+
+  afterAll(() => {
+    process.env['NEXTAUTH_SECRET'] = originalSecret;
+  });
+
+  it('names the account of a live token, and records no use', async () => {
+    await expect(resolve(await bearer())).resolves.toBe('user-1');
+    expect(updateSession).not.toHaveBeenCalled();
+  });
+
+  it('names nobody for a revoked device', async () => {
+    findSession.mockResolvedValue({ userId: 'user-1', isActive: false });
+
+    await expect(resolve(await bearer())).resolves.toBeUndefined();
+  });
+
+  it('names nobody for a token behind the session version', async () => {
+    findUser.mockResolvedValue(account({ sessionVersion: 2 }));
+
+    await expect(resolve(await bearer())).resolves.toBeUndefined();
+  });
+
+  it('names nobody for a deactivated account', async () => {
+    findUser.mockResolvedValue(account({ isActive: false }));
+
+    await expect(resolve(await bearer())).resolves.toBeUndefined();
+  });
+
+  it('names nobody for a token that cannot be decoded', async () => {
+    await expect(resolve('not-a-jwe')).resolves.toBeUndefined();
+  });
+
+  it('keeps a USER, and drops an ADMIN, when a lookup fails', async () => {
+    findSession.mockRejectedValue(new Error('connection reset'));
+    await expect(resolve(await bearer())).resolves.toBe('user-1');
+
+    clearUserActiveCache();
+    findUser.mockResolvedValue(account({ role: 'ADMIN' }));
+    await expect(
+      resolve(await bearer({ authTime: Math.floor(Date.now() / 1000) }))
+    ).resolves.toBeUndefined();
+
+    clearUserActiveCache();
+    findUser.mockRejectedValue(new Error('connection reset'));
+    await expect(
+      resolve(await bearer({ role: 'ADMIN', sid: undefined }))
+    ).resolves.toBeUndefined();
+  });
+
+  it('makes deletion-cancel with a revoked Bearer a 401', async () => {
+    findSession.mockResolvedValue({ userId: 'user-1', isActive: false });
+    const controller = new UsersController(
+      new UsersService(prisma as never, {} as never)
+    );
+    const request = {
+      headers: { authorization: `Bearer ${await bearer()}` },
+    } as never;
+
+    await expect(
+      controller.cancelDeletion(request, {} as never)
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

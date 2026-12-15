@@ -1,4 +1,9 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import hkdf from '@panva/hkdf';
 import { EncryptJWT } from 'jose';
 
@@ -488,6 +493,274 @@ describe('judgeSession (CODE-02A)', () => {
     expect(judgeSession({}, 'missing', { production: false })).toEqual({
       ok: true,
       state: null,
+    });
+  });
+});
+
+// WS-12b (CODE-02C): a token that names a device row (`sid`) is refused once that row is revoked,
+// and an authenticated request is what "active" means (D-21).
+describe('JwtAuthGuard: the device of the token (WS-12b)', () => {
+  const MINUTE = 60_000;
+  const THIRTY_DAYS = 30 * 24 * 60 * MINUTE;
+  const originalSecret = process.env['NEXTAUTH_SECRET'];
+  const findUser = jest.fn();
+  const findSession = jest.fn();
+  const updateSession = jest.fn();
+  let now: number;
+
+  const claims = {
+    sub: 'user-1',
+    id: 'user-1',
+    email: 'alice@example.com',
+    tier: 'PRO',
+    role: 'USER',
+    isAffiliate: false,
+    sid: 'sid-1',
+  };
+  const adminClaims = { ...claims, role: 'ADMIN', authTime: nowSec() };
+
+  const device = (overrides: Record<string, unknown> = {}) => ({
+    userId: 'user-1',
+    isActive: true,
+    lastActiveAt: new Date(now),
+    ...overrides,
+  });
+
+  async function attempt(
+    tokenClaims: Record<string, unknown> = claims
+  ): Promise<{ result: Promise<boolean> }> {
+    const token = await mintTestToken(tokenClaims);
+    const guard = new JwtAuthGuard({
+      user: { findUnique: findUser },
+      userSession: { findUnique: findSession, updateMany: updateSession },
+    } as unknown as PrismaService);
+    return {
+      result: guard.canActivate(contextWithAuthHeader(`Bearer ${token}`)),
+    };
+  }
+
+  const unavailable = expect.objectContaining({
+    status: 503,
+    response: expect.objectContaining({ error: 'SESSION_CHECK_UNAVAILABLE' }),
+  });
+  const revoked = expect.objectContaining({
+    status: 401,
+    response: expect.objectContaining({ error: 'SESSION_REVOKED' }),
+  });
+
+  beforeEach(() => {
+    process.env['NEXTAUTH_SECRET'] = TEST_SECRET;
+    now = Date.now();
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    findUser.mockReset();
+    findUser.mockResolvedValue(stateRow());
+    findSession.mockReset();
+    findSession.mockImplementation(async () => device());
+    updateSession.mockReset();
+    updateSession.mockResolvedValue({ count: 1 });
+    clearUserActiveCache();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  afterAll(() => {
+    process.env['NEXTAUTH_SECRET'] = originalSecret;
+  });
+
+  it('lets an active device through, reading its owner, its flag and when it was last used', async () => {
+    await expect((await attempt()).result).resolves.toBe(true);
+
+    expect(findSession).toHaveBeenCalledWith({
+      where: { id: 'sid-1' },
+      select: { userId: true, isActive: true, lastActiveAt: true },
+    });
+  });
+
+  it('refuses a revoked device with 401 SESSION_REVOKED', async () => {
+    findSession.mockResolvedValue(device({ isActive: false }));
+    const { result } = await attempt();
+
+    await expect(result).rejects.toThrow(UnauthorizedException);
+    await expect(result).rejects.toEqual(revoked);
+    expect(updateSession).not.toHaveBeenCalled();
+  });
+
+  it('refuses a missing or foreign row', async () => {
+    for (const row of [null, device({ userId: 'someone-else' })]) {
+      clearUserActiveCache();
+      findSession.mockResolvedValue(row);
+
+      await expect((await attempt()).result).rejects.toEqual(revoked);
+    }
+  });
+
+  it('passes a token with no sid, or an empty one, without querying', async () => {
+    for (const sid of [undefined, '', 7]) {
+      await expect((await attempt({ ...claims, sid })).result).resolves.toBe(
+        true
+      );
+    }
+
+    expect(findSession).not.toHaveBeenCalled();
+  });
+
+  it('lets a USER through, and answers an ADMIN 503, when the device lookup throws', async () => {
+    findSession.mockRejectedValue(new Error('connection reset'));
+
+    await expect((await attempt()).result).resolves.toBe(true);
+
+    clearUserActiveCache();
+    findUser.mockResolvedValue(stateRow({ role: 'ADMIN' }));
+    const { result } = await attempt(adminClaims);
+    await expect(result).rejects.toThrow(ServiceUnavailableException);
+    await expect(result).rejects.toEqual(unavailable);
+  });
+
+  it('takes the role from the database for that rule, not from the token', async () => {
+    findSession.mockRejectedValue(new Error('connection reset'));
+    findUser.mockResolvedValue(stateRow({ role: 'ADMIN' }));
+
+    // The token still says USER; the account is an ADMIN.
+    await expect(
+      (await attempt({ ...claims, authTime: nowSec() })).result
+    ).rejects.toEqual(unavailable);
+
+    // The token says ADMIN; the account was demoted.
+    clearUserActiveCache();
+    findUser.mockResolvedValue(stateRow({ role: 'USER' }));
+    await expect((await attempt(adminClaims)).result).resolves.toBe(true);
+  });
+
+  it('answers an ADMIN token 503 when the account lookup throws, with or without a sid', async () => {
+    findUser.mockRejectedValue(new Error('connection reset'));
+
+    await expect((await attempt(adminClaims)).result).rejects.toEqual(
+      unavailable
+    );
+    await expect(
+      (await attempt({ ...adminClaims, sid: undefined })).result
+    ).rejects.toEqual(unavailable);
+    await expect((await attempt()).result).resolves.toBe(true);
+  });
+
+  it('does not cache a lookup error', async () => {
+    findSession.mockRejectedValueOnce(new Error('connection reset'));
+    await (
+      await attempt()
+    ).result;
+    await (
+      await attempt()
+    ).result;
+
+    expect(findSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads an active row once in 30 s, and again after it', async () => {
+    const start = now;
+    await (
+      await attempt()
+    ).result;
+    now = start + 29_000;
+    await (
+      await attempt()
+    ).result;
+    expect(findSession).toHaveBeenCalledTimes(1);
+
+    now = start + 31_000;
+    findSession.mockResolvedValue(device({ isActive: false }));
+    await expect((await attempt()).result).rejects.toEqual(revoked);
+    expect(findSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not answer for another user from the snapshot of a sid', async () => {
+    await (
+      await attempt()
+    ).result;
+
+    await expect(
+      (await attempt({ ...claims, id: 'user-2', sub: 'user-2' })).result
+    ).rejects.toEqual(revoked);
+  });
+
+  describe('activity (touch)', () => {
+    const touched = () => ({
+      where: {
+        id: 'sid-1',
+        userId: 'user-1',
+        isActive: true,
+        lastActiveAt: { lt: new Date(now - 5 * MINUTE) },
+      },
+      data: {
+        lastActiveAt: new Date(now),
+        expiresAt: new Date(now + THIRTY_DAYS),
+      },
+    });
+
+    it('records a use when the row is older than 5 minutes, and extends the row', async () => {
+      findSession.mockResolvedValue(
+        device({ lastActiveAt: new Date(now - 6 * MINUTE) })
+      );
+
+      await (
+        await attempt()
+      ).result;
+
+      expect(updateSession).toHaveBeenCalledTimes(1);
+      expect(updateSession).toHaveBeenCalledWith(touched());
+    });
+
+    it('writes nothing within 5 minutes, to the millisecond', async () => {
+      for (const age of [0, 4 * MINUTE, 5 * MINUTE]) {
+        clearUserActiveCache();
+        findSession.mockResolvedValue(
+          device({ lastActiveAt: new Date(now - age) })
+        );
+        await (
+          await attempt()
+        ).result;
+      }
+
+      expect(updateSession).not.toHaveBeenCalled();
+    });
+
+    it('records a use from a cached entry once it has become old, and only once', async () => {
+      const start = now;
+      findSession.mockResolvedValue(
+        device({ lastActiveAt: new Date(start - 5 * MINUTE + 10_000) })
+      );
+      await (
+        await attempt()
+      ).result;
+      expect(updateSession).not.toHaveBeenCalled();
+
+      now = start + 20_000; // still inside the 30 s snapshot, now past 5 minutes
+      await (
+        await attempt()
+      ).result;
+      await (
+        await attempt()
+      ).result;
+
+      expect(findSession).toHaveBeenCalledTimes(1);
+      expect(updateSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the answer when the write fails, says so, and tries again on the next request', async () => {
+      const logged = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      findSession.mockResolvedValue(
+        device({ lastActiveAt: new Date(now - 6 * MINUTE) })
+      );
+      updateSession.mockRejectedValue(new Error('connection reset'));
+
+      await expect((await attempt()).result).resolves.toBe(true);
+      await expect((await attempt()).result).resolves.toBe(true);
+
+      expect(updateSession).toHaveBeenCalledTimes(2);
+      expect(logged).toHaveBeenCalled();
     });
   });
 });

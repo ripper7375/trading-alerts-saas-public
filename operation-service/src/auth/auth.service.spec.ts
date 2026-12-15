@@ -33,7 +33,10 @@ import {
   TooManyAttemptsError,
   TwoFactorRequiredError,
 } from './errors';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { encodeNextAuthToken } from './next-auth-jwt-encode.util';
 import { RefreshTokenService } from './refresh-token.service';
+import { clearUserActiveCache } from './user-active.util';
 
 const TEST_SECRET = 'test-nextauth-secret-value-not-real';
 
@@ -1149,10 +1152,7 @@ describe('AuthService', () => {
 
         expect(prisma.userSession.updateMany).toHaveBeenCalledWith({
           where: { id: 'sess-1', userId: 'user-1' },
-          data: {
-            sessionToken: sha256('raw-refresh-token'),
-            lastActiveAt: expect.any(Date),
-          },
+          data: { sessionToken: sha256('raw-refresh-token') },
         });
       });
 
@@ -1268,11 +1268,21 @@ describe('AuthService', () => {
         expect(claims['sid']).toBe('sess-1');
         expect(prisma.userSession.updateMany).toHaveBeenCalledWith({
           where: { id: 'sess-1', userId: 'user-1' },
-          data: {
-            sessionToken: sha256('new-raw-token'),
-            lastActiveAt: expect.any(Date),
-          },
+          data: { sessionToken: sha256('new-raw-token') },
         });
+      });
+
+      it('never records a use: a silent refresh is not activity (WS-12b, D-21)', async () => {
+        prisma.userSession.findUnique.mockResolvedValue(bound);
+        refreshTokens.rotate.mockResolvedValue(rotated());
+        prisma.user.findUnique.mockResolvedValue(makeUser());
+
+        await service.refresh('old-raw-token');
+
+        expect(prisma.userSession.updateMany).toHaveBeenCalled();
+        expect(
+          JSON.stringify(prisma.userSession.updateMany.mock.calls)
+        ).not.toContain('lastActiveAt');
       });
 
       it('refuses a refresh token bound to a revoked device, without rotating it, and revokes the token', async () => {
@@ -1380,6 +1390,59 @@ describe('AuthService', () => {
         'some-raw-token'
       );
       consoleError.mockRestore();
+    });
+  });
+
+  describe('logout: this instance forgets the device (WS-12b)', () => {
+    it('refuses the access token of the signed-out device on the very next request', async () => {
+      clearUserActiveCache();
+      let isActive = true;
+      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.userSession.findUnique.mockImplementation(
+        async ({ where }: { where: { id?: string } }) =>
+          where.id === undefined
+            ? { id: 'sess-1' }
+            : { userId: 'user-1', isActive, lastActiveAt: new Date() }
+      );
+      prisma.userSession.updateMany.mockImplementation(async () => {
+        isActive = false;
+        return { count: 1 };
+      });
+      const token = await encodeNextAuthToken(
+        {
+          id: 'user-1',
+          email: 'alice@example.com',
+          tier: 'PRO',
+          role: 'USER',
+          isAffiliate: false,
+          sid: 'sess-1',
+        } as never,
+        TEST_SECRET
+      );
+      const guard = new JwtAuthGuard(prisma as unknown as PrismaService);
+      const request = (): Promise<boolean> =>
+        guard.canActivate({
+          switchToHttp: () => ({
+            getRequest: () => ({
+              headers: { authorization: `Bearer ${token}` },
+            }),
+          }),
+        } as never);
+      await expect(request()).resolves.toBe(true); // cached as active for 30 s
+
+      await service.logout('some-raw-token');
+
+      await expect(request()).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'SESSION_REVOKED' }),
+      });
+      expect(prisma.userSession.findUnique).toHaveBeenCalledWith({
+        where: {
+          sessionToken: createHash('sha256')
+            .update('some-raw-token')
+            .digest('hex'),
+        },
+        select: { id: true },
+      });
     });
   });
 

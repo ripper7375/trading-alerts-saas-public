@@ -64,6 +64,11 @@ function seed(): AccountDbFake {
       { id: 'rt-2', userId: USER, hashedToken: 'b' },
       { id: 'rt-3', userId: OTHER, hashedToken: 'c' },
     ],
+    userSessions: [
+      { id: 'd-1', userId: USER, isActive: true, sessionToken: null },
+      { id: 'd-2', userId: USER, isActive: true, sessionToken: 'a' },
+      { id: 'd-3', userId: OTHER, isActive: true, sessionToken: 'c' },
+    ],
   });
 }
 
@@ -72,6 +77,7 @@ function prismaOf(fake: AccountDbFake): PrismaService {
   return {
     user: fake.client.user,
     refreshToken: fake.client.refreshToken,
+    userSession: fake.client.userSession,
     $transaction: fake.$transaction,
   } as unknown as PrismaService;
 }
@@ -207,6 +213,36 @@ describe('session-version.util', () => {
       expect(writes.slice(1)).toEqual([
         'tx:user.updateMany',
         'tx:refreshToken.deleteMany',
+        'tx:userSession.updateMany',
+      ]);
+    });
+
+    it('ends the device rows of that user in the same transaction, and nobody else (WS-12b)', async () => {
+      await withSessionBump(prismaOf(fake), USER, writePassword);
+
+      expect(fake.sessionsOf(USER).map((row) => row['isActive'])).toEqual([
+        false,
+        false,
+      ]);
+      expect(fake.sessionsOf(OTHER).map((row) => row['isActive'])).toEqual([
+        true,
+      ]);
+      expect(fake.writesOutsideTransaction()).toEqual([]);
+    });
+
+    it('keeps the device rows when the transaction rolls back (WS-12b)', async () => {
+      fake.failNext('userSession.updateMany');
+
+      await expect(
+        withSessionBump(prismaOf(fake), USER, writePassword)
+      ).rejects.toThrow('userSession.updateMany failed');
+
+      expect(fake.user(USER)['password']).toBe('old-hash');
+      expect(fake.user(USER)['sessionVersion']).toBe(0);
+      expect(fake.refreshTokensOf(USER)).toHaveLength(2);
+      expect(fake.sessionsOf(USER).map((row) => row['isActive'])).toEqual([
+        true,
+        true,
       ]);
     });
 
