@@ -21,10 +21,13 @@ jest.mock('@/lib/email/recipient-locale', () => ({
 process.env['RESEND_API_KEY'] = 'test-key';
 
 import {
+  sendAffiliateWelcomeEmail,
   sendNewDeviceLoginEmail,
   sendPasswordChangedEmail,
   sendPasswordResetEmail,
   sendSubscriptionConfirmationEmail,
+  sendTwoFactorDisabledEmail,
+  sendTwoFactorEnabledEmail,
   sendVerificationEmail,
   sendWelcomeEmail,
 } from '@/lib/email/email';
@@ -293,5 +296,116 @@ describe('the commission rate', () => {
     );
     expect(sent().html).toContain('25% of subscription revenue');
     expect(sent().html).not.toContain('20%');
+  });
+});
+
+describe('a caller-owned send asks for the request-first language (Language Matching)', () => {
+  const own = { preferRequest: true };
+
+  it.each([
+    [
+      'password changed',
+      () =>
+        sendPasswordChangedEmail('a@b.test', 'Ada', '1.2.3.4', 'Bangkok', own),
+    ],
+    [
+      '2FA enabled',
+      () =>
+        sendTwoFactorEnabledEmail('a@b.test', 'Ada', '1.2.3.4', 'Bangkok', own),
+    ],
+    [
+      '2FA disabled',
+      () =>
+        sendTwoFactorDisabledEmail(
+          'a@b.test',
+          'Ada',
+          '1.2.3.4',
+          'Bangkok',
+          own
+        ),
+    ],
+    [
+      'affiliate welcome',
+      () => sendAffiliateWelcomeEmail('a@b.test', 'Ada', 5, own),
+    ],
+    [
+      'cancel scheduled',
+      () =>
+        sendSubscriptionCanceledEmail(
+          'a@b.test',
+          'Ada',
+          'PRO',
+          new Date(),
+          own
+        ),
+    ],
+    [
+      'subscription resumed',
+      () =>
+        sendSubscriptionResumedEmail('a@b.test', 'Ada', 'PRO', new Date(), own),
+    ],
+    [
+      'upgraded to yearly',
+      () =>
+        sendSubscriptionUpgradedEmail(
+          'a@b.test',
+          'Ada',
+          'PRO',
+          270.35,
+          290,
+          new Date(),
+          false,
+          own
+        ),
+    ],
+    [
+      'switch to monthly scheduled',
+      () =>
+        sendPlanSwitchScheduledEmail(
+          'a@b.test',
+          'Ada',
+          'PRO',
+          new Date(),
+          29,
+          own
+        ),
+    ],
+  ])('%s', async (_label, send) => {
+    mockLocaleFor.mockResolvedValue(thai);
+    await send();
+    expect(mockLocaleFor).toHaveBeenCalledWith('a@b.test', {
+      preferRequest: true,
+    });
+    expect(sent().html).toContain('<html lang="th">');
+  });
+
+  it('never looks anything up when the caller passed a locale', async () => {
+    await sendPasswordChangedEmail(
+      'a@b.test',
+      'Ada',
+      '1.2.3.4',
+      'Bangkok',
+      thai
+    );
+    await sendSubscriptionCanceledEmail(
+      'a@b.test',
+      'Ada',
+      'PRO',
+      new Date(),
+      thai
+    );
+    expect(mockLocaleFor).not.toHaveBeenCalled();
+  });
+
+  it('still falls back to English when the lookup throws', async () => {
+    mockLocaleFor.mockRejectedValue(new Error('boom'));
+    await sendPasswordChangedEmail(
+      'a@b.test',
+      'Ada',
+      '1.2.3.4',
+      'Bangkok',
+      own
+    );
+    expect(sent().html).toContain('<html lang="en-US">');
   });
 });

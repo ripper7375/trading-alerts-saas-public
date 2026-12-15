@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 
 import { authOptions } from '@/lib/auth/auth-options';
+import { syncAccountLocaleFromRequest } from '@/lib/email/recipient-locale';
 import { prisma } from '@/lib/db/prisma';
 import { sendSubscriptionResumedEmail } from '@/lib/email/subscription-emails';
 import { setCancelAtPeriodEnd } from '@/lib/stripe/stripe';
@@ -60,6 +61,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 401 }
       );
     }
+
+    // The language the user is using now is what the mail this action causes
+    // (a receipt, a renewal notice) is written in, including the ones sent later
+    // without a request: put it on the account first.
+    await syncAccountLocaleFromRequest(session.user.id, request);
 
     if (shouldUseMoneyServiceForStripeWrite()) {
       const data = await forwardWriteRequestToMoneyService(
@@ -203,7 +209,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           user.email,
           user.name || 'User',
           'PRO',
-          renewsAt
+          renewsAt,
+          { preferRequest: true }
         );
       } catch (emailError) {
         console.error('[Resume] Error sending resume email:', emailError);

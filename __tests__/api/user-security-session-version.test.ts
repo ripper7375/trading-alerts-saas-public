@@ -111,6 +111,10 @@ jest.mock('@/lib/auth/session-tracker', () => ({
 }));
 
 import { POST as disableTwoFactor } from '@/app/api/user/2fa/disable/route';
+import {
+  sendTwoFactorDisabledEmail,
+  sendTwoFactorEnabledEmail,
+} from '@/lib/email/email';
 import { POST as enableTwoFactor } from '@/app/api/user/2fa/verify-setup/route';
 import { DELETE as logOutAll } from '@/app/api/user/sessions/route';
 import { getDeviceSessionState } from '@/lib/auth/user-active';
@@ -202,6 +206,18 @@ describe('POST /api/user/2fa/verify-setup (switch 2FA on)', () => {
     expect(mockFake.writesOutsideTransaction()).toEqual([]);
   });
 
+  it('writes the confirmation in the language the owner is using now', async () => {
+    await enableTwoFactor(request());
+
+    expect(sendTwoFactorEnabledEmail).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      expect.anything(),
+      expect.anything(),
+      { preferRequest: true }
+    );
+  });
+
   it('leaves every other account alone', async () => {
     await enableTwoFactor(request());
 
@@ -287,6 +303,18 @@ describe('POST /api/user/2fa/disable (switch 2FA off)', () => {
     expect(alice['sessionVersion']).toBe(3);
     expect(mockFake.refreshTokensOf('user-1')).toEqual([]);
     expect(mockFake.writesOutsideTransaction()).toEqual([]);
+  });
+
+  it('writes the confirmation in the language the owner is using now', async () => {
+    await disableTwoFactor(request());
+
+    expect(sendTwoFactorDisabledEmail).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      expect.anything(),
+      expect.anything(),
+      { preferRequest: true }
+    );
   });
 
   it('leaves every other account alone', async () => {

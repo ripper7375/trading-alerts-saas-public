@@ -7,6 +7,12 @@
  */
 
 const mockGetServerSession = jest.fn();
+// The language the user is using now is put on the account (Language Matching).
+const mockSyncLocale = jest.fn();
+jest.mock('@/lib/email/recipient-locale', () => ({
+  syncAccountLocaleFromRequest: (...a: unknown[]) => mockSyncLocale(...a),
+}));
+
 jest.mock('next-auth', () => ({
   __esModule: true,
   getServerSession: (...a: unknown[]) => mockGetServerSession(...a),
@@ -153,7 +159,9 @@ describe('POST /api/subscription/resume', () => {
         'user@example.com',
         'Una',
         'PRO',
-        new Date(FUTURE_SECONDS * 1000)
+        new Date(FUTURE_SECONDS * 1000),
+        // the signed-in owner's own action: the language they use now wins
+        { preferRequest: true }
       );
     });
 
@@ -359,5 +367,23 @@ describe('POST /api/subscription/resume', () => {
       expect(status).toBe(400);
       expect(body).toEqual({ code: 'PERIOD_ENDED' });
     });
+  });
+});
+
+describe('Language Matching: the active UI language is put on the account', () => {
+  beforeEach(() => {
+    mockSyncLocale.mockClear();
+  });
+
+  it('syncs the request cookies after the session check', async () => {
+    await post();
+    expect(mockSyncLocale).toHaveBeenCalledTimes(1);
+    expect(mockSyncLocale).toHaveBeenCalledWith('u1', expect.anything());
+  });
+
+  it('syncs nothing for a visitor who is not signed in', async () => {
+    mockGetServerSession.mockResolvedValue(null);
+    await post();
+    expect(mockSyncLocale).not.toHaveBeenCalled();
   });
 });

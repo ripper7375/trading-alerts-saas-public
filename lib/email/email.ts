@@ -33,6 +33,7 @@ import {
   type EmailLocale,
   type NewDeviceDetails,
 } from './i18n';
+import type { EmailLocaleChoice } from './recipient-locale';
 
 /**
  * A USD amount for an email: "$29", "$29.50". Prices stay in USD, as charged;
@@ -48,12 +49,14 @@ export function formatEmailUsd(amount: number): string {
  */
 async function localeFor(
   to: string,
-  locale: EmailLocale | undefined
+  locale: EmailLocaleChoice | undefined
 ): Promise<EmailLocale> {
-  if (locale) return locale;
+  if (locale && 'language' in locale) return locale;
   try {
     const { emailLocaleForRecipient } = await import('./recipient-locale');
-    return await emailLocaleForRecipient(to);
+    return locale
+      ? await emailLocaleForRecipient(to, locale)
+      : await emailLocaleForRecipient(to);
   } catch {
     return DEFAULT_EMAIL_LOCALE;
   }
@@ -239,7 +242,7 @@ export function getPasswordResetEmail(
 export async function sendWelcomeEmail(
   to: string,
   name: string,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
     to,
@@ -254,7 +257,7 @@ export async function sendAffiliateWelcomeEmail(
   to: string,
   name: string,
   codesDistributed: number,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
     to,
@@ -272,7 +275,7 @@ export async function sendVerificationEmail(
   to: string,
   name: string,
   token: string,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<{ success: boolean; error?: string }> {
   const baseUrl = process.env['NEXTAUTH_URL'] || 'http://localhost:3000';
   const verificationUrl = `${baseUrl}/verify-email?token=${token}`;
@@ -292,7 +295,7 @@ export async function sendPasswordResetEmail(
   to: string,
   name: string,
   token: string,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<{ success: boolean; error?: string }> {
   const baseUrl = process.env['NEXTAUTH_URL'] || 'http://localhost:3000';
   const resetUrl = `${baseUrl}/reset-password?token=${token}`;
@@ -337,7 +340,7 @@ export async function sendSubscriptionConfirmationEmail(
   plan: 'FREE' | 'PRO',
   billingPeriod: 'monthly' | 'four_month' | 'yearly' | 'three_day',
   priceUsd: number,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
     to,
@@ -374,7 +377,7 @@ export async function sendNewDeviceLoginEmail(
   to: string,
   name: string,
   details: NewDeviceLoginDetails,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
     to,
@@ -408,7 +411,7 @@ export async function sendPasswordChangedEmail(
   name: string,
   ipAddress: string,
   location: string,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
     to,
@@ -451,7 +454,7 @@ export async function sendTwoFactorEnabledEmail(
   name: string,
   ipAddress: string,
   location: string,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
     to,
@@ -490,7 +493,7 @@ export async function sendTwoFactorDisabledEmail(
   name: string,
   ipAddress: string,
   location: string,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
     to,

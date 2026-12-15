@@ -6,6 +6,7 @@ import { isSupportedCurrency } from '@/lib/country-config';
 import { isSupportedLanguage } from '@/lib/i18n/languages';
 import {
   isValidTimezone,
+  LOCALE_EXPLICIT_COOKIE,
   localeCookies,
   type LocalePreferences,
 } from '@/lib/i18n/locale-resolver';
@@ -35,8 +36,11 @@ type LocaleCookieInput = Pick<
  * Settings -> Language & Region), the record e-mail is written from
  * (lib/email/recipient-locale.ts). Best effort: a visitor with no session, or
  * a failed write, changes nothing for the page that asked.
+ *
+ * Returns whether the choice is on an account now: only then is the
+ * explicit-choice marker (a guest's pick waiting for sign-in) spent.
  */
-async function saveLocaleToAccount(prefs: LocaleCookieInput): Promise<void> {
+async function saveLocaleToAccount(prefs: LocaleCookieInput): Promise<boolean> {
   try {
     const [{ getServerSession }, { authOptions }, { prisma }] =
       await Promise.all([
@@ -45,7 +49,7 @@ async function saveLocaleToAccount(prefs: LocaleCookieInput): Promise<void> {
         import('@/lib/db/prisma'),
       ]);
     const userId = (await getServerSession(authOptions))?.user?.id;
-    if (!userId) return;
+    if (!userId) return false;
 
     const row = await prisma.userPreferences.findUnique({
       where: { userId },
@@ -65,11 +69,13 @@ async function saveLocaleToAccount(prefs: LocaleCookieInput): Promise<void> {
       create: { userId, preferences },
       update: { preferences },
     });
+    return true;
   } catch (error) {
     console.error(
       '[locale] Could not save the language to the account:',
       error
     );
+    return false;
   }
 }
 
@@ -117,7 +123,15 @@ export async function syncLocaleCookiesAction(
         httpOnly: false,
       });
     }
-    if (prefs.saveToAccount) await saveLocaleToAccount(prefs);
+    if (prefs.saveToAccount && (await saveLocaleToAccount(prefs))) {
+      // The pick is on the account: nothing is left for sign-in to carry over.
+      cookieStore.set(LOCALE_EXPLICIT_COOKIE, '', {
+        path: '/',
+        maxAge: 0,
+        sameSite: 'lax',
+        httpOnly: false,
+      });
+    }
     return { success: true };
   } catch {
     // Outside a request (tests) or a failed write: the browser-side cookies

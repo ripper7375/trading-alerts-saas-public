@@ -27,6 +27,7 @@ import {
   defaultPreferences,
   isValidTimezone,
   localeCookieString,
+  localeExplicitCookieString,
   preferenceCookieStrings,
   preferencesForCountryPrefix,
   preferencesForLanguage,
@@ -320,11 +321,28 @@ function LocaleProviderBody({
   // Set by the user's own choices (header country, language modal, Settings),
   // never by detection: only those are remembered on the signed-in account.
   const explicitChange = useRef(false);
+  // Bumped by every such choice, so the effect below also runs for one that
+  // changes nothing the page renders from (picking the language that was merely
+  // detected): the account may still hold another language, and the choice is
+  // what e-mail has to follow.
+  const [explicitChoices, setExplicitChoices] = useState(0);
+  const markExplicitChoice = useCallback(() => {
+    explicitChange.current = true;
+    try {
+      // A guest's pick has no account to be saved on yet: this marker lets
+      // sign-in (POST /api/auth/track-login) carry it there. The server expires
+      // it as soon as the pick is saved on a signed-in account.
+      document.cookie = localeExplicitCookieString();
+    } catch {
+      /* cookies unavailable: the pick still applies to this browser */
+    }
+    setExplicitChoices((count) => count + 1);
+  }, []);
   useEffect(() => {
     const explicit = explicitChange.current;
     explicitChange.current = false;
     const key = serverRenderKey(preferences);
-    if (key === serverRendered.current) return;
+    if (!explicit && key === serverRendered.current) return;
     serverRendered.current = key;
     void syncLocaleCookiesAction({
       saveToAccount: explicit,
@@ -337,7 +355,7 @@ function LocaleProviderBody({
     }).catch(() => {
       /* the browser-side cookies still apply on the next load */
     });
-  }, [preferences]);
+  }, [preferences, explicitChoices]);
 
   // Without an edge header (local dev, or a host that sends none) fall back
   // to the browser's own zone. Runs after hydration so SSR and the first
@@ -439,19 +457,19 @@ function LocaleProviderBody({
     (code: string) => {
       // The header's country sets language, date/time format and currency;
       // the timezone stays IP-detected (or the user's own pick).
-      explicitChange.current = true;
+      markExplicitChoice();
       applyPreferences(
         (prev) =>
           keepTimezone(preferencesFromCountry(getCountryByCode(code)), prev),
         { persist: true }
       );
     },
-    [applyPreferences]
+    [applyPreferences, markExplicitChoice]
   );
 
   const updatePreferences = useCallback(
     (newPrefs: Partial<LocalePreferences>) => {
-      explicitChange.current = true;
+      markExplicitChoice();
       setPreferences((prev) => {
         let updated: LocalePreferences = { ...prev, ...newPrefs };
         // A new language brings its country's date/time format and currency
@@ -478,7 +496,7 @@ function LocaleProviderBody({
         return samePreferences(prev, updated) ? prev : updated;
       });
     },
-    []
+    [markExplicitChoice]
   );
 
   // The same lookup rule the server's `getServerTranslator()` uses.

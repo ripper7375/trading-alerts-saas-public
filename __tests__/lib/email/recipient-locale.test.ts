@@ -30,6 +30,7 @@ import {
   emailLocaleForRecipient,
   rememberAccountLocaleIfAbsent,
   requestEmailLocaleHint,
+  syncAccountLocaleFromRequest,
 } from '@/lib/email/recipient-locale';
 
 function request(
@@ -146,6 +147,256 @@ describe('emailLocaleForRecipient', () => {
     mockFindFirst.mockRejectedValue(new Error('db down'));
     request({ 'davintrade-locale': 'fr' });
     expect((await emailLocaleForRecipient('a@b.test')).language).toBe('fr');
+  });
+});
+
+describe('emailLocaleForRecipient: the signed-in caller acting on their own account', () => {
+  it('lets the active UI language win over a stale saved one with preferRequest', async () => {
+    mockFindFirst.mockResolvedValue({ preferences: { language: 'ms-MY' } });
+    request({ 'davintrade-locale': 'en-GB' });
+    expect(
+      (await emailLocaleForRecipient('a@b.test', { preferRequest: true }))
+        .language
+    ).toBe('en-GB');
+  });
+
+  it('keeps the saved choice first by default (forgot-password, resend-verification, verify-email)', async () => {
+    mockFindFirst.mockResolvedValue({ preferences: { language: 'ms-MY' } });
+    request({ 'davintrade-locale': 'de' });
+    expect((await emailLocaleForRecipient('a@b.test')).language).toBe('ms-MY');
+    expect(
+      (await emailLocaleForRecipient('a@b.test', { preferRequest: false }))
+        .language
+    ).toBe('ms-MY');
+    expect((await emailLocaleForRecipient('a@b.test', {})).language).toBe(
+      'ms-MY'
+    );
+  });
+
+  it('falls back to what was saved for what the request lacks', async () => {
+    mockFindFirst.mockResolvedValue({
+      preferences: {
+        language: 'ms-MY',
+        timezone: 'Asia/Kuala_Lumpur',
+        dateFormat: 'DMY',
+        timeFormat: '24h',
+      },
+    });
+    request({ 'davintrade-locale': 'en-GB', 'davintrade-formats': 'MDY.12h' });
+    await expect(
+      emailLocaleForRecipient('a@b.test', { preferRequest: true })
+    ).resolves.toEqual({
+      language: 'en-GB',
+      timezone: 'Asia/Kuala_Lumpur',
+      dateFormat: 'MDY',
+      timeFormat: '12h',
+    });
+  });
+
+  it('uses the saved choice with preferRequest when the request carries nothing', async () => {
+    mockFindFirst.mockResolvedValue({ preferences: { language: 'ms-MY' } });
+    request({});
+    expect(
+      (await emailLocaleForRecipient('a@b.test', { preferRequest: true }))
+        .language
+    ).toBe('ms-MY');
+  });
+});
+
+describe('syncAccountLocaleFromRequest', () => {
+  const cookiesOf = (values: Record<string, string>) => ({
+    cookies: {
+      get: (name: string) =>
+        name in values ? { value: values[name] } : undefined,
+    },
+  });
+
+  it('saves the active language and formats, keeping every other stored key', async () => {
+    mockFindUnique.mockResolvedValue({
+      preferences: {
+        theme: 'dark',
+        m5OnM15: true,
+        newDeviceAlerts: false,
+        passwordChangeAlerts: true,
+        currency: 'MYR',
+        language: 'ms-MY',
+        dateFormat: 'DMY',
+        timeFormat: '24h',
+      },
+    });
+    await syncAccountLocaleFromRequest(
+      'user-1',
+      cookiesOf({
+        'davintrade-locale': 'en-GB',
+        'davintrade-formats': 'MDY.12h',
+      })
+    );
+    const preferences = {
+      theme: 'dark',
+      m5OnM15: true,
+      newDeviceAlerts: false,
+      passwordChangeAlerts: true,
+      currency: 'MYR',
+      language: 'en-GB',
+      dateFormat: 'MDY',
+      timeFormat: '12h',
+    };
+    expect(mockUpsert).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+      create: { userId: 'user-1', preferences },
+      update: { preferences },
+    });
+  });
+
+  it('creates the row for an account with no preferences yet', async () => {
+    await syncAccountLocaleFromRequest(
+      'user-1',
+      cookiesOf({ 'davintrade-locale': 'th' })
+    );
+    expect(mockUpsert.mock.calls[0]?.[0].update.preferences).toEqual({
+      language: 'th',
+    });
+  });
+
+  it('saves a timezone only when the user pinned one', async () => {
+    mockFindUnique.mockResolvedValue({ preferences: { language: 'th' } });
+    await syncAccountLocaleFromRequest(
+      'user-1',
+      cookiesOf({
+        'davintrade-locale': 'th',
+        'davintrade-timezone': 'Asia/Tokyo',
+      })
+    );
+    expect(mockUpsert.mock.calls[0]?.[0].update.preferences).toEqual({
+      language: 'th',
+      timezone: 'Asia/Tokyo',
+    });
+  });
+
+  it('never writes the IP-detected timezone', async () => {
+    request({}, { 'x-vercel-ip-timezone': 'Asia/Bangkok' });
+    mockFindUnique.mockResolvedValue({ preferences: { language: 'de' } });
+    await syncAccountLocaleFromRequest(
+      'user-1',
+      cookiesOf({ 'davintrade-locale': 'th' })
+    );
+    expect(
+      mockUpsert.mock.calls[0]?.[0].update.preferences.timezone
+    ).toBeUndefined();
+  });
+
+  it('writes nothing when the account already matches', async () => {
+    mockFindUnique.mockResolvedValue({
+      preferences: {
+        language: 'en-GB',
+        dateFormat: 'MDY',
+        timeFormat: '12h',
+        timezone: 'Asia/Tokyo',
+        theme: 'dark',
+      },
+    });
+    await syncAccountLocaleFromRequest(
+      'user-1',
+      cookiesOf({
+        'davintrade-locale': 'en-GB',
+        'davintrade-formats': 'MDY.12h',
+        'davintrade-timezone': 'Asia/Tokyo',
+      })
+    );
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the request carries no locale of its own', async () => {
+    await syncAccountLocaleFromRequest('user-1', cookiesOf({}));
+    expect(mockFindUnique).not.toHaveBeenCalled();
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it('ignores values that are not a language, a format or a timezone', async () => {
+    mockFindUnique.mockResolvedValue({ preferences: { language: 'de' } });
+    await syncAccountLocaleFromRequest(
+      'user-1',
+      cookiesOf({
+        'davintrade-locale': 'klingon',
+        'davintrade-formats': 'XYZ.99h',
+        'davintrade-timezone': 'Mars/Olympus',
+      })
+    );
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it('never throws: a payment must not fail over a language', async () => {
+    mockFindUnique.mockRejectedValue(new Error('db down'));
+    await expect(
+      syncAccountLocaleFromRequest(
+        'user-1',
+        cookiesOf({ 'davintrade-locale': 'th' })
+      )
+    ).resolves.toBeUndefined();
+
+    mockFindUnique.mockResolvedValue(null);
+    mockUpsert.mockRejectedValue(new Error('db down'));
+    await expect(
+      syncAccountLocaleFromRequest(
+        'user-1',
+        cookiesOf({ 'davintrade-locale': 'th' })
+      )
+    ).resolves.toBeUndefined();
+  });
+
+  describe('an explicit choice (the browser carried davintrade-locale-explicit to sign-in)', () => {
+    it('replaces a language the account saved earlier and takes the chosen currency', async () => {
+      mockFindUnique.mockResolvedValue({
+        preferences: { language: 'ms-MY', currency: 'MYR', theme: 'dark' },
+      });
+      await syncAccountLocaleFromRequest(
+        'user-1',
+        cookiesOf({
+          'davintrade-locale': 'th',
+          'davintrade-currency': 'THB',
+          'davintrade-formats': 'DMY.24h',
+        }),
+        { explicit: true }
+      );
+      expect(mockUpsert.mock.calls[0]?.[0].update.preferences).toEqual({
+        theme: 'dark',
+        language: 'th',
+        currency: 'THB',
+        dateFormat: 'DMY',
+        timeFormat: '24h',
+      });
+    });
+
+    it('does not touch the currency without an explicit choice', async () => {
+      mockFindUnique.mockResolvedValue({
+        preferences: { language: 'ms-MY', currency: 'MYR' },
+      });
+      await syncAccountLocaleFromRequest(
+        'user-1',
+        cookiesOf({
+          'davintrade-locale': 'th',
+          'davintrade-currency': 'THB',
+        })
+      );
+      expect(mockUpsert.mock.calls[0]?.[0].update.preferences.currency).toBe(
+        'MYR'
+      );
+    });
+
+    it('ignores a currency the app does not price in', async () => {
+      mockFindUnique.mockResolvedValue({
+        preferences: { language: 'th', currency: 'THB' },
+      });
+      await syncAccountLocaleFromRequest(
+        'user-1',
+        cookiesOf({
+          'davintrade-locale': 'th',
+          'davintrade-currency': 'CNY',
+        }),
+        { explicit: true }
+      );
+      expect(mockUpsert).not.toHaveBeenCalled();
+    });
   });
 });
 

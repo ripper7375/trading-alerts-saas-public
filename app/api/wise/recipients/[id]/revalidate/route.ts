@@ -19,6 +19,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { requireAffiliate } from '@/lib/auth/session';
+import { syncAccountLocaleFromRequest } from '@/lib/email/recipient-locale';
 import { AuthError } from '@/lib/auth/errors';
 import { MoneyServiceError } from '@/lib/money-service/client';
 import {
@@ -32,11 +33,15 @@ interface RouteParams {
 }
 
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: RouteParams
 ): Promise<NextResponse> {
   try {
-    await requireAffiliate();
+    const session = await requireAffiliate();
+
+    // requireAffiliate() is the caller's own account: the notices the
+    // money-service outbox sends later follow the language they use now.
+    await syncAccountLocaleFromRequest(session.user.id, request);
 
     const token = await getMoneyServiceToken();
     if (!token) {

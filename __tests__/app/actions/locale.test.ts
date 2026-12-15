@@ -182,3 +182,71 @@ describe('syncLocaleCookiesAction: remembering the choice on the account', () =>
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 });
+
+describe('syncLocaleCookiesAction: the explicit-choice marker', () => {
+  beforeEach(() => {
+    mockSet.mockClear();
+    mockGetServerSession.mockReset();
+    mockFindUnique.mockReset();
+    mockUpsert.mockReset();
+    mockFindUnique.mockResolvedValue(null);
+    mockUpsert.mockResolvedValue({});
+  });
+
+  const markerWrites = (): unknown[][] =>
+    mockSet.mock.calls.filter(
+      ([name]) => name === 'davintrade-locale-explicit'
+    );
+
+  it('expires the marker once the choice is on the signed-in account', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: 'u1' } });
+    await syncLocaleCookiesAction({ ...valid, saveToAccount: true });
+    expect(markerWrites()).toEqual([
+      [
+        'davintrade-locale-explicit',
+        '',
+        expect.objectContaining({ maxAge: 0, path: '/', sameSite: 'lax' }),
+      ],
+    ]);
+  });
+
+  it('keeps the marker for a visitor who is not signed in: sign-in carries it to the account', async () => {
+    mockGetServerSession.mockResolvedValue(null);
+    await syncLocaleCookiesAction({ ...valid, saveToAccount: true });
+    expect(markerWrites()).toEqual([]);
+  });
+
+  it('keeps the marker when the account could not be saved', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockGetServerSession.mockResolvedValue({ user: { id: 'u1' } });
+    mockUpsert.mockRejectedValue(new Error('db down'));
+    await syncLocaleCookiesAction({ ...valid, saveToAccount: true });
+    expect(markerWrites()).toEqual([]);
+  });
+
+  it('never touches the marker for a change that was only detected', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: 'u1' } });
+    await syncLocaleCookiesAction(valid);
+    expect(markerWrites()).toEqual([]);
+  });
+
+  it('keeps every unrelated stored key when it saves', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: 'u1' } });
+    mockFindUnique.mockResolvedValue({
+      preferences: {
+        theme: 'dark',
+        m5OnM15: true,
+        newDeviceAlerts: false,
+        passwordChangeAlerts: true,
+      },
+    });
+    await syncLocaleCookiesAction({ ...valid, saveToAccount: true });
+    expect(mockUpsert.mock.calls[0]?.[0].update.preferences).toMatchObject({
+      theme: 'dark',
+      m5OnM15: true,
+      newDeviceAlerts: false,
+      passwordChangeAlerts: true,
+      language: 'th',
+    });
+  });
+});

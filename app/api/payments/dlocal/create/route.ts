@@ -32,6 +32,7 @@ import {
   getThreeDayPriceUsd,
 } from '@/lib/affiliate/db';
 import { authOptions } from '@/lib/auth/auth-options';
+import { syncAccountLocaleFromRequest } from '@/lib/email/recipient-locale';
 import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import {
   createPayment,
@@ -84,6 +85,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    // The language the user is using now is what the mail this action causes
+    // (a receipt, a renewal notice) is written in, including the ones sent later
+    // without a request: put it on the account first.
+    await syncAccountLocaleFromRequest(session.user.id, request);
 
     // dLocal refused DavinTrade and is being retired: with PRICING_V2_ENABLED
     // on, no plan and no renewal can be bought through it. Answered before

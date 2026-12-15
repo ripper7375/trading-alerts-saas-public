@@ -318,6 +318,20 @@ export function localeCookieString(language: string): string {
   return `${LOCALE_COOKIE}=${language}; path=/; max-age=31536000; SameSite=Lax`;
 }
 
+/**
+ * Written (30 days) only when the visitor themselves picks a language or a
+ * country, never by detection. A guest's pick cannot be saved on an account yet;
+ * `POST /api/auth/track-login` reads this marker at sign-in, syncs the browser's
+ * locale cookies to the account (over an older saved language) and expires it,
+ * so a later sign-in from a browser where nothing was picked changes nothing.
+ */
+export const LOCALE_EXPLICIT_COOKIE = 'davintrade-locale-explicit';
+
+/** The marker as the browser writes it (the server expires it with maxAge 0). */
+export function localeExplicitCookieString(): string {
+  return `${LOCALE_EXPLICIT_COOKIE}=1; Path=/; Max-Age=2592000; SameSite=Lax`;
+}
+
 const ONE_YEAR = 31536000;
 
 /**

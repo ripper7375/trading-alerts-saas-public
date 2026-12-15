@@ -29,6 +29,7 @@ import { getServerSession } from 'next-auth';
 
 import { getAnnualPriceUsd, getBasePriceUsd } from '@/lib/affiliate/db';
 import { authOptions } from '@/lib/auth/auth-options';
+import { syncAccountLocaleFromRequest } from '@/lib/email/recipient-locale';
 import { prisma } from '@/lib/db/prisma';
 import {
   sendPlanSwitchScheduledEmail,
@@ -90,6 +91,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         401
       );
     }
+
+    // The language the user is using now is what the mail this action causes
+    // (a receipt, a renewal notice) is written in, including the ones sent later
+    // without a request: put it on the account first.
+    await syncAccountLocaleFromRequest(session.user.id, request);
 
     if (shouldUseMoneyServiceForStripeWrite()) {
       const data = await forwardWriteRequestToMoneyService(
@@ -236,7 +242,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             amountChargedUsd,
             yearlyPriceUsd,
             periodEnd,
-            ctx.inTrial
+            ctx.inTrial,
+            { preferRequest: true }
           );
         } catch (emailError) {
           console.error(
@@ -342,7 +349,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           ctx.user.name || 'User',
           'PRO',
           effectiveAt,
-          monthlyPriceUsd
+          monthlyPriceUsd,
+          { preferRequest: true }
         );
       } catch (emailError) {
         console.error(

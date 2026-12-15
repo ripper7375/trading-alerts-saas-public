@@ -131,7 +131,10 @@ export async function registerAffiliate(
   // delivery failure here shouldn't fail the request
   if (user.email) {
     try {
-      await sendAffiliateWelcomeEmail(user.email, fullName, codesPerMonth);
+      // The signed-in user registering themselves: the language they use now wins.
+      await sendAffiliateWelcomeEmail(user.email, fullName, codesPerMonth, {
+        preferRequest: true,
+      });
     } catch (error) {
       console.error('[Affiliate Register] Welcome email failed:', error);
     }

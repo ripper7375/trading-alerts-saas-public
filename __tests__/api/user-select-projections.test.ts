@@ -78,6 +78,11 @@ jest.mock('@/lib/money-service/write-routes', () => ({
   forwardWriteRequestToMoneyService: jest.fn(),
   MoneyServiceError: class MoneyServiceError extends Error {},
 }));
+// The cancel route also puts the active UI language on the account.
+jest.mock('@/lib/email/recipient-locale', () => ({
+  __esModule: true,
+  syncAccountLocaleFromRequest: jest.fn(),
+}));
 const mockSendCanceledEmail = jest.fn();
 jest.mock('@/lib/email/subscription-emails', () => ({
   __esModule: true,
@@ -312,7 +317,8 @@ describe('POST /api/subscription/cancel', () => {
       'u1@example.com',
       'U One',
       'PRO',
-      new Date(1795305600 * 1000)
+      new Date(1795305600 * 1000),
+      { preferRequest: true }
     );
   });
 

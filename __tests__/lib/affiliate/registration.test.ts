@@ -32,8 +32,9 @@ jest.mock('@/lib/email/email', () => ({
   sendAffiliateWelcomeEmail: (
     to: string,
     name: string,
-    codesDistributed: number
-  ) => mockSendAffiliateWelcomeEmail(to, name, codesDistributed),
+    codesDistributed: number,
+    locale?: unknown
+  ) => mockSendAffiliateWelcomeEmail(to, name, codesDistributed, locale),
 }));
 
 import { decryptPaymentDetails } from '@/lib/affiliate/payment-details-crypto';
@@ -217,7 +218,9 @@ describe('Affiliate Registration', () => {
       expect(mockSendAffiliateWelcomeEmail).toHaveBeenCalledWith(
         mockUser.email,
         'John Doe',
-        15
+        15,
+        // the signed-in user registering themselves: the language they use now wins
+        { preferRequest: true }
       );
       expect(result.success).toBe(true);
     });

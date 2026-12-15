@@ -6,6 +6,12 @@
  * @module __tests__/api/wise-recipients.test
  */
 
+// The language the user is using now is put on the account (Language Matching).
+const mockSyncLocale = jest.fn();
+jest.mock('@/lib/email/recipient-locale', () => ({
+  syncAccountLocaleFromRequest: (...a: unknown[]) => mockSyncLocale(...a),
+}));
+
 class MockRequest {
   url: string;
   method: string;
@@ -481,5 +487,54 @@ describe('Wise Recipients API Routes', () => {
         'r1'
       );
     });
+  });
+});
+
+describe('Language Matching: the payout notices follow the language the affiliate uses now', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetMoneyServiceToken.mockResolvedValue('test-token');
+    mockCreateWiseRecipient.mockResolvedValue({ id: 'r1' });
+    mockRevalidateWiseRecipient.mockResolvedValue({ id: 'r1' });
+  });
+
+  it('syncs the cookies when a recipient is created', async () => {
+    mockRequireAffiliate.mockResolvedValue({ user: { id: 'u1' } });
+    const { POST } = await import('@/app/api/wise/recipients/route');
+    const request = new MockRequest('http://localhost/api/wise/recipients', {
+      method: 'POST',
+      body: JSON.stringify({ targetCurrency: 'GBP' }),
+    });
+    await POST(request as unknown as Request);
+    expect(mockSyncLocale).toHaveBeenCalledWith('u1', request);
+  });
+
+  it('syncs the cookies when a recipient is revalidated', async () => {
+    mockRequireAffiliate.mockResolvedValue({ user: { id: 'u1' } });
+    const { POST } = await import(
+      '@/app/api/wise/recipients/[id]/revalidate/route'
+    );
+    const request = new MockRequest(
+      'http://localhost/api/wise/recipients/r1/revalidate',
+      { method: 'POST' }
+    );
+    await POST(request as unknown as Request, {
+      params: Promise.resolve({ id: 'r1' }),
+    });
+    expect(mockSyncLocale).toHaveBeenCalledWith('u1', request);
+  });
+
+  it('syncs nothing for someone who is not an affiliate', async () => {
+    mockRequireAffiliate.mockRejectedValue(
+      new MockAuthError('Unauthorized', 401)
+    );
+    const { POST } = await import('@/app/api/wise/recipients/route');
+    await POST(
+      new MockRequest('http://localhost/api/wise/recipients', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }) as unknown as Request
+    );
+    expect(mockSyncLocale).not.toHaveBeenCalled();
   });
 });

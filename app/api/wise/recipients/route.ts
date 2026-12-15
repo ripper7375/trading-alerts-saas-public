@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { requireAffiliate, requireAdmin } from '@/lib/auth/session';
 import { AuthError } from '@/lib/auth/errors';
+import { syncAccountLocaleFromRequest } from '@/lib/email/recipient-locale';
 import { MoneyServiceError } from '@/lib/money-service/client';
 import {
   getMoneyServiceToken,
@@ -27,7 +28,11 @@ import type {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    await requireAffiliate();
+    const session = await requireAffiliate();
+
+    // The payout notices the money-service outbox sends later are written in the
+    // language the affiliate is using now.
+    await syncAccountLocaleFromRequest(session.user.id, request);
 
     const token = await getMoneyServiceToken();
     if (!token) {

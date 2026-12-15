@@ -19,6 +19,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 
 import { authOptions } from '@/lib/auth/auth-options';
+import { syncAccountLocaleFromRequest } from '@/lib/email/recipient-locale';
 import { prisma } from '@/lib/db/prisma';
 import { shouldUseMoneyServiceForStripeWrite } from '@/lib/money-service/flags';
 import {
@@ -54,6 +55,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 401 }
       );
     }
+
+    // The language the user is using now is what the mail this action causes
+    // (a receipt, a renewal notice) is written in, including the ones sent later
+    // without a request: put it on the account first.
+    await syncAccountLocaleFromRequest(session.user.id, request);
 
     // Same split as the cancel route: money-service re-implements this
     // endpoint, so both stacks run the same rules.

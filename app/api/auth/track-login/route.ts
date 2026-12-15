@@ -3,7 +3,11 @@ import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 
 import { authOptions } from '@/lib/auth/auth-options';
-import { rememberAccountLocaleIfAbsent } from '@/lib/email/recipient-locale';
+import {
+  rememberAccountLocaleIfAbsent,
+  syncAccountLocaleFromRequest,
+} from '@/lib/email/recipient-locale';
+import { LOCALE_EXPLICIT_COOKIE } from '@/lib/i18n/locale-resolver';
 import {
   getLoginContext,
   recordLoginAttempt,
@@ -58,21 +62,40 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       context
     );
 
-    // Start the account's saved language from this browser's, if it has none
-    // yet: the mail no request triggers (receipts, commissions) is written in it.
-    await rememberAccountLocaleIfAbsent(session.user.id);
+    // The mail no request triggers (receipts, commissions) is written in the
+    // account's saved language. A visitor who picked a language or a country
+    // before signing in (the explicit marker) has it saved over whatever an older
+    // sign-in left; with no pick, a browser only starts a language the account
+    // has none of yet, so opening another browser never overwrites the account.
+    const pickedBeforeSignIn = request.cookies.has(LOCALE_EXPLICIT_COOKIE);
+    if (pickedBeforeSignIn) {
+      await syncAccountLocaleFromRequest(session.user.id, request, {
+        explicit: true,
+      });
+    } else {
+      await rememberAccountLocaleIfAbsent(session.user.id);
+    }
 
     // If this is a new device, send an alert
     if (isNewDevice) {
       await sendNewDeviceAlert(session.user.id, context);
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       isNewDevice,
       deviceType: context.device.deviceType,
       location: `${context.location.city}, ${context.location.country}`,
     });
+    // Spent: the pick is on the account now.
+    if (pickedBeforeSignIn) {
+      response.cookies.set(LOCALE_EXPLICIT_COOKIE, '', {
+        path: '/',
+        maxAge: 0,
+        sameSite: 'lax',
+      });
+    }
+    return response;
   } catch (error) {
     console.error('[POST /api/auth/track-login] Error:', error);
     return NextResponse.json(

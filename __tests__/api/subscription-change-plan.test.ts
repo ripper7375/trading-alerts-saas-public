@@ -12,6 +12,12 @@
  */
 
 const mockGetServerSession = jest.fn();
+// The language the user is using now is put on the account (Language Matching).
+const mockSyncLocale = jest.fn();
+jest.mock('@/lib/email/recipient-locale', () => ({
+  syncAccountLocaleFromRequest: (...a: unknown[]) => mockSyncLocale(...a),
+}));
+
 jest.mock('next-auth', () => ({
   __esModule: true,
   getServerSession: (...a: unknown[]) => mockGetServerSession(...a),
@@ -447,7 +453,8 @@ describe('POST /api/subscription/change-plan: monthly to yearly, now (W5a)', () 
       270.35,
       290,
       newEnd,
-      false
+      false,
+      { preferRequest: true }
     );
     expect(result).toMatchObject({
       success: true,
@@ -491,7 +498,8 @@ describe('POST /api/subscription/change-plan: monthly to yearly, now (W5a)', () 
       0,
       290,
       PERIOD_END,
-      true
+      true,
+      { preferRequest: true }
     );
   });
 
@@ -730,7 +738,8 @@ describe('POST /api/subscription/change-plan: yearly to monthly, at the renewal 
       'Una',
       'PRO',
       PERIOD_END,
-      29
+      29,
+      { preferRequest: true }
     );
     expect(body).toMatchObject({
       success: true,
@@ -958,5 +967,23 @@ describe('DELETE /api/subscription/change-plan: keep yearly (W5b undo)', () => {
       { method: 'DELETE' }
     );
     expect(mockRelease).not.toHaveBeenCalled();
+  });
+});
+
+describe('Language Matching: the active UI language is put on the account', () => {
+  beforeEach(() => {
+    mockSyncLocale.mockClear();
+  });
+
+  it('syncs the request cookies after the session check', async () => {
+    await post();
+    expect(mockSyncLocale).toHaveBeenCalledTimes(1);
+    expect(mockSyncLocale).toHaveBeenCalledWith('u1', expect.anything());
+  });
+
+  it('syncs nothing for a visitor who is not signed in', async () => {
+    mockGetServerSession.mockResolvedValue(null);
+    await post();
+    expect(mockSyncLocale).not.toHaveBeenCalled();
   });
 });

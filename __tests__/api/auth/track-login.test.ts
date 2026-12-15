@@ -24,18 +24,21 @@ jest.mock('@/lib/security/device-detection', () => ({
 }));
 
 const mockRemember = jest.fn();
+const mockSyncLocale = jest.fn();
 jest.mock('@/lib/email/recipient-locale', () => ({
   rememberAccountLocaleIfAbsent: (...args: unknown[]) => mockRemember(...args),
+  syncAccountLocaleFromRequest: (...args: unknown[]) => mockSyncLocale(...args),
 }));
 
 import { NextRequest } from 'next/server';
 
 import { POST } from '@/app/api/auth/track-login/route';
 
-const post = (): NextRequest =>
+const post = (cookie?: string): NextRequest =>
   new NextRequest('http://localhost/api/auth/track-login', {
     method: 'POST',
     body: JSON.stringify({ provider: 'credentials' }),
+    ...(cookie ? { headers: { cookie } } : {}),
   });
 
 beforeEach(() => {
@@ -45,6 +48,9 @@ beforeEach(() => {
   mockRecordLoginAttempt.mockResolvedValue({ isNewDevice: true });
   mockRemember.mockImplementation(async () => {
     order.push('remember');
+  });
+  mockSyncLocale.mockImplementation(async () => {
+    order.push('sync');
   });
   mockSendNewDeviceAlert.mockImplementation(async () => {
     order.push('alert');
@@ -72,5 +78,50 @@ describe('POST /api/auth/track-login', () => {
     expect(response.status).toBe(401);
     expect(mockRemember).not.toHaveBeenCalled();
     expect(mockSendNewDeviceAlert).not.toHaveBeenCalled();
+  });
+
+  describe('a language the visitor picked before signing in', () => {
+    const explicit =
+      'davintrade-locale=th; davintrade-formats=DMY.24h; davintrade-locale-explicit=1';
+
+    it("syncs the browser's explicit choice to the account, even over an older saved language", async () => {
+      const request = post(explicit);
+      const response = await POST(request);
+      expect(response.status).toBe(200);
+      expect(mockSyncLocale).toHaveBeenCalledWith('u1', request, {
+        explicit: true,
+      });
+      expect(mockRemember).not.toHaveBeenCalled();
+      expect(order).toEqual(['sync', 'alert']);
+    });
+
+    it('expires the explicit marker once it is synced, so another browser never overwrites the account', async () => {
+      const response = await POST(post(explicit));
+      const marker = response.cookies.get('davintrade-locale-explicit');
+      expect(marker?.value).toBe('');
+      expect(marker?.maxAge).toBe(0);
+      expect(marker?.path).toBe('/');
+    });
+
+    it('does not overwrite a saved language on a passive visit (no marker)', async () => {
+      const response = await POST(
+        post('davintrade-locale=th; davintrade-formats=DMY.24h')
+      );
+      expect(mockSyncLocale).not.toHaveBeenCalled();
+      expect(mockRemember).toHaveBeenCalledWith('u1');
+      expect(
+        response.cookies.get('davintrade-locale-explicit')
+      ).toBeUndefined();
+    });
+
+    it('keeps the marker for a visitor who is not signed in', async () => {
+      mockGetServerSession.mockResolvedValue(null);
+      const response = await POST(post(explicit));
+      expect(response.status).toBe(401);
+      expect(mockSyncLocale).not.toHaveBeenCalled();
+      expect(
+        response.cookies.get('davintrade-locale-explicit')
+      ).toBeUndefined();
+    });
   });
 });

@@ -191,7 +191,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         user.email,
         user.name || 'User',
         context.ipAddress,
-        location
+        location,
+        // The signed-in owner's own action: the language they use now wins.
+        { preferRequest: true }
       );
     } catch (alertError) {
       console.error('[2FA] Failed to send security alert:', alertError);

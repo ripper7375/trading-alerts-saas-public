@@ -18,6 +18,7 @@ import {
   getFourMonthPriceUsd,
 } from '@/lib/affiliate/db';
 import { authOptions } from '@/lib/auth/auth-options';
+import { syncAccountLocaleFromRequest } from '@/lib/email/recipient-locale';
 import { resolveCheckoutPeriod } from '@/lib/billing/plan-cadence';
 import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import {
@@ -93,6 +94,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 401 }
       );
     }
+
+    // The language the user is using now is what the mail this action causes
+    // (a receipt, a renewal notice) is written in, including the ones sent later
+    // without a request: put it on the account first.
+    await syncAccountLocaleFromRequest(session.user.id, request);
 
     // Session 4A-10a: when the flag is on, money-service's StripeCheckoutController
     // (Session 4A-9 PORT) already re-implements every check below (already-PRO,

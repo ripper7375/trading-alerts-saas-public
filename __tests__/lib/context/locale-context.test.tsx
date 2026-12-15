@@ -317,13 +317,56 @@ describe('LocaleProvider: server-rendered parts follow a change', () => {
     );
   });
 
-  it('does not let a change the user did not make ride on the last one', async () => {
-    renderServer();
-    // Same language: nothing changes, so nothing is synced...
+  it('remembers a pick of the language the page already shows, and lets nothing ride on it', async () => {
+    renderServer('Asia/Tokyo');
+    await waitFor(() => expect(probe()).toHaveTextContent('Asia/Tokyo|auto'));
+    // Same language: the page does not change, but the user chose it, and the
+    // account may still hold another one (an earlier sign-in's guess).
     act(() => setPrefs({ language: 'en-GB' }));
-    // ...and a later change (a detected timezone) is not the user's choice.
-    await waitFor(() => expect(probe()).toHaveTextContent('en-GB|GBP'));
-    expect(mockSync).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockSync).toHaveBeenCalledTimes(1));
+    expect(mockSync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ language: 'en-GB', saveToAccount: true })
+    );
+    // Consumed by that one sync: nothing is left over to ride on.
+    await act(async () => {});
+    expect(mockSync).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the explicit-choice marker cookie', () => {
+    const marker = (): string | undefined =>
+      document.cookie
+        .split('; ')
+        .find((pair) => pair.startsWith('davintrade-locale-explicit='));
+
+    beforeEach(() => {
+      document.cookie =
+        'davintrade-locale-explicit=; path=/; max-age=0; SameSite=Lax';
+    });
+
+    it('is set when the user picks a language', async () => {
+      renderServer();
+      expect(marker()).toBeUndefined();
+      act(() => setPrefs({ language: 'th' }));
+      expect(marker()).toBe('davintrade-locale-explicit=1');
+    });
+
+    it('is set when the user picks a country in the header', async () => {
+      renderServer();
+      act(() => setCountry('TH'));
+      expect(marker()).toBe('davintrade-locale-explicit=1');
+    });
+
+    it('is set for a pick of the language already shown', async () => {
+      renderServer();
+      act(() => setPrefs({ language: 'en-GB' }));
+      expect(marker()).toBe('davintrade-locale-explicit=1');
+    });
+
+    it('is never set by detection or by the first render', async () => {
+      renderServer('Asia/Tokyo');
+      await waitFor(() => expect(probe()).toHaveTextContent('Asia/Tokyo|auto'));
+      expect(marker()).toBeUndefined();
+    });
   });
 
   it('syncs a timezone the user picks', async () => {

@@ -8,6 +8,10 @@
  * sent to the account owner, and the browser that triggered it may be someone
  * else's.
  *
+ * The exception is the signed-in owner acting on their own account (2FA, a
+ * password change, a plan change ...): the caller passes `preferRequest` and the
+ * language they are using right now comes first (Language Matching).
+ *
  * Never throws: an e-mail is worth sending in English rather than not at all.
  *
  * @module lib/email/recipient-locale
@@ -17,16 +21,37 @@ import 'server-only';
 
 import { cookies, headers } from 'next/headers';
 
+import type { Prisma } from '@prisma/client';
+
 import { prisma } from '@/lib/db/prisma';
-import { IP_TIMEZONE_HEADERS } from '@/lib/i18n/locale-resolver';
+import { isSupportedCurrency } from '@/lib/country-config';
+import {
+  CURRENCY_COOKIE,
+  IP_TIMEZONE_HEADERS,
+} from '@/lib/i18n/locale-resolver';
 
 import {
   EMAIL_HINT_COOKIES,
+  normalizeEmailDateFormat,
   normalizeEmailLanguage,
+  normalizeEmailTimeFormat,
+  normalizeEmailTimezone,
   resolveEmailLocale,
   type EmailLocale,
   type EmailLocaleHint,
 } from './i18n';
+
+/**
+ * How a sender looks a recipient's locale up. `preferRequest` is for mail the
+ * signed-in owner triggers on their own account: their current UI language
+ * comes before what the account saved earlier.
+ */
+export interface EmailLocaleOptions {
+  preferRequest?: boolean;
+}
+
+/** An explicit locale for the mail, or how to look the recipient's up. */
+export type EmailLocaleChoice = EmailLocale | EmailLocaleOptions;
 
 function formatsHint(value: string | undefined): EmailLocaleHint {
   const [dateFormat, timeFormat] = (value ?? '').split('.');
@@ -75,15 +100,26 @@ export async function savedEmailLocaleHint(
   }
 }
 
-/** The locale an e-mail to `email` is written in. */
+/**
+ * The locale an e-mail to `email` is written in.
+ *
+ * Default: the saved choice first. That is what an unauthenticated route
+ * (forgot-password, resend-verification, verify-email) needs: the request there
+ * may be a third party's, and must not push the owner's mail into another
+ * language. With `preferRequest` (only for an authenticated caller who is the
+ * recipient) the request comes first.
+ */
 export async function emailLocaleForRecipient(
-  email: string
+  email: string,
+  options?: EmailLocaleOptions
 ): Promise<EmailLocale> {
   const [saved, request] = await Promise.all([
     savedEmailLocaleHint(email),
     requestEmailLocaleHint(),
   ]);
-  return resolveEmailLocale(saved, request);
+  return options?.preferRequest
+    ? resolveEmailLocale(request, saved)
+    : resolveEmailLocale(saved, request);
 }
 
 /**
@@ -129,5 +165,87 @@ export async function rememberAccountLocaleIfAbsent(
     });
   } catch (error) {
     console.error('[Email] Could not remember the account language:', error);
+  }
+}
+
+/** The part of a request this module reads: its cookies (a `NextRequest`). */
+interface CookieSource {
+  cookies: { get(name: string): { value: string } | undefined };
+}
+
+/**
+ * Put the browser's active language and formats on the account, so mail that
+ * no request triggers (a Stripe receipt, a payout notice sent by the outbox
+ * worker) is written in the language the owner is using right now.
+ *
+ * Called after the session check by the billing and payout routes, and by
+ * `track-login` when the visitor picked a language before signing in
+ * (`{ explicit: true }`: the choice also takes the display currency). Field by
+ * field, only a valid cookie is saved, only a user-pinned timezone is saved
+ * (never the IP-detected one), every other stored key is kept, and nothing is
+ * written when the account already matches. Never throws: a payment must not
+ * fail over a language.
+ */
+export async function syncAccountLocaleFromRequest(
+  userId: string,
+  request: CookieSource,
+  options: { explicit?: boolean } = {}
+): Promise<void> {
+  try {
+    const cookie = (name: string): string | undefined =>
+      request.cookies.get(name)?.value;
+
+    const language = normalizeEmailLanguage(
+      cookie(EMAIL_HINT_COOKIES.language)
+    );
+    const [dateFormat, timeFormat] = (
+      cookie(EMAIL_HINT_COOKIES.formats) ?? ''
+    ).split('.');
+    const formats = {
+      dateFormat: normalizeEmailDateFormat(dateFormat),
+      timeFormat: normalizeEmailTimeFormat(timeFormat),
+    };
+    const timezone = normalizeEmailTimezone(
+      cookie(EMAIL_HINT_COOKIES.timezone)
+    );
+    const currencyCookie = cookie(CURRENCY_COOKIE)?.toUpperCase();
+    const currency =
+      options.explicit && isSupportedCurrency(currencyCookie)
+        ? currencyCookie
+        : undefined;
+
+    const wanted: Record<string, string> = {
+      ...(language ? { language } : {}),
+      ...(formats.dateFormat && formats.timeFormat
+        ? { dateFormat: formats.dateFormat, timeFormat: formats.timeFormat }
+        : {}),
+      ...(timezone ? { timezone } : {}),
+      ...(currency ? { currency } : {}),
+    };
+    if (Object.keys(wanted).length === 0) return;
+
+    const row = await prisma.userPreferences.findUnique({
+      where: { userId },
+      select: { preferences: true },
+    });
+    const stored = (row?.preferences ?? {}) as Record<string, unknown>;
+    const differs = Object.entries(wanted).some(([key, value]) =>
+      key === 'language'
+        ? normalizeEmailLanguage(stored[key]) !== value
+        : stored[key] !== value
+    );
+    if (!differs) return;
+
+    const preferences: Record<string, Prisma.InputJsonValue> = {
+      ...(stored as Record<string, Prisma.InputJsonValue>),
+      ...wanted,
+    };
+    await prisma.userPreferences.upsert({
+      where: { userId },
+      create: { userId, preferences },
+      update: { preferences },
+    });
+  } catch (error) {
+    console.error('[Email] Could not sync the account language:', error);
   }
 }

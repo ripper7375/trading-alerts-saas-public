@@ -19,6 +19,7 @@
 import 'server-only';
 
 import { sendEmail } from './email';
+import type { EmailLocaleChoice } from './recipient-locale';
 import {
   buildAffiliateCommissionEmail,
   buildCancellationEmail,
@@ -51,12 +52,14 @@ export interface EmailResult {
  */
 async function localeFor(
   email: string,
-  locale: EmailLocale | undefined
+  locale: EmailLocaleChoice | undefined
 ): Promise<EmailLocale> {
-  if (locale) return locale;
+  if (locale && 'language' in locale) return locale;
   try {
     const { emailLocaleForRecipient } = await import('./recipient-locale');
-    return await emailLocaleForRecipient(email);
+    return locale
+      ? await emailLocaleForRecipient(email, locale)
+      : await emailLocaleForRecipient(email);
   } catch {
     return DEFAULT_EMAIL_LOCALE;
   }
@@ -284,7 +287,7 @@ export function getAffiliateCommissionEmailTemplate(
 export async function sendCancellationEmail(
   email: string,
   name: string,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<EmailResult> {
   const template = getCancellationEmailTemplate(
     name,
@@ -348,7 +351,7 @@ export async function sendPaymentReceiptEmail(
   amount: number,
   nextBillingDate: Date,
   invoiceUrl?: string,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<EmailResult> {
   const template = getPaymentReceiptEmailTemplate(
     name,
@@ -378,7 +381,7 @@ export async function sendSubscriptionCanceledEmail(
   name: string,
   plan: 'FREE' | 'PRO',
   cancelAt: Date,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<EmailResult> {
   const template = getSubscriptionCanceledEmailTemplate(
     name,
@@ -407,7 +410,7 @@ export async function sendSubscriptionResumedEmail(
   name: string,
   plan: 'FREE' | 'PRO',
   nextBillingDate: Date,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<EmailResult> {
   const template = getSubscriptionResumedEmailTemplate(
     name,
@@ -442,7 +445,7 @@ export async function sendSubscriptionUpgradedEmail(
   yearlyPriceUsd: number,
   nextBillingDate: Date,
   inTrial: boolean,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<EmailResult> {
   const template = getSubscriptionUpgradedEmailTemplate(
     name,
@@ -476,7 +479,7 @@ export async function sendPlanSwitchScheduledEmail(
   plan: 'FREE' | 'PRO',
   effectiveDate: Date,
   monthlyPriceUsd: number,
-  locale?: EmailLocale
+  locale?: EmailLocaleChoice
 ): Promise<EmailResult> {
   const template = getPlanSwitchScheduledEmailTemplate(
     name,
