@@ -32,6 +32,8 @@ export interface NextAuthTokenClaims {
   authTime?: number;
   /** The `UserSession` row of this device (CODE-02C); revoking the row ends the token. */
   sid?: string;
+  /** WS-20: a second-factor code was completed for this sign-in. */
+  mfa?: boolean;
   iat: number;
   exp: number;
   jti?: string;

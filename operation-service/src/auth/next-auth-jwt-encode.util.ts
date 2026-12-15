@@ -28,6 +28,8 @@ export interface NextAuthTokenPayload {
   authTime?: number;
   /** The `UserSession` row of this device (CODE-02C); revoking the row ends the token. */
   sid?: string;
+  /** WS-20: a second-factor code was completed for this sign-in (or the account has 2FA, on refresh). */
+  mfa?: boolean;
 }
 
 async function getDerivedEncryptionKey(
@@ -63,6 +65,8 @@ export async function encodeNextAuthToken(
     sessionVersion: payload.sessionVersion,
     authTime: payload.authTime,
     sid: payload.sid,
+    // Exactly true, or no claim at all: the guards read a missing claim as "no proof".
+    mfa: payload.mfa === true ? true : undefined,
   })
     .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
     .setIssuedAt(now)

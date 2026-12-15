@@ -801,6 +801,134 @@ describe('AuthService', () => {
   // CODE-01B: the account half of the sign-in limits. The client address is limited in the
   // monolith (this service only sees Vercel's address, D-4); the keys below are the ones the
   // monolith's credentials provider writes, so one budget covers both ways in.
+  // WS-20 (D-22): `mfa: true` on an access token says a second factor was completed for THIS
+  // sign-in. Only the completion of a code sets it; a refresh derives it from the account's flag.
+  describe('the mfa claim (WS-20)', () => {
+    const rawClaims = async (token: string) => decryptAccessToken(token);
+
+    describe('on sign-in', () => {
+      it('stamps the access token of a completed code with mfa: true', async () => {
+        prisma.user.findUnique.mockResolvedValue(
+          makeUser({ twoFactorEnabled: true })
+        );
+
+        const result = await service.login(
+          '__2fa_verified__',
+          twoFactorToken('2fa_verified', { payload: { chal: 'chal-1' } })
+        );
+
+        expect((await rawClaims(result.accessToken))['mfa']).toBe(true);
+      });
+
+      it('does not stamp the password sign-in of an account without 2FA', async () => {
+        const hashed = await bcrypt.hash('correct-password', 10);
+        prisma.user.findUnique.mockResolvedValue(
+          makeUser({ password: hashed, twoFactorEnabled: false })
+        );
+
+        const result = await service.login(
+          'alice@example.com',
+          'correct-password'
+        );
+
+        expect(await rawClaims(result.accessToken)).not.toHaveProperty('mfa');
+      });
+
+      it.each([['USER'], ['ADMIN']])(
+        'issues no token, no refresh token and no device for the password path of a %s with 2FA',
+        async (role) => {
+          const hashed = await bcrypt.hash('correct-password', 10);
+          prisma.user.findUnique.mockResolvedValue(
+            makeUser({ password: hashed, twoFactorEnabled: true, role })
+          );
+
+          await expect(
+            service.login('alice@example.com', 'correct-password')
+          ).rejects.toBeInstanceOf(TwoFactorRequiredError);
+
+          expect(refreshTokens.issue).not.toHaveBeenCalled();
+          expect(prisma.userSession.create).not.toHaveBeenCalled();
+        }
+      );
+    });
+
+    describe('on refresh', () => {
+      const rotated = (): void => {
+        refreshTokens.rotate.mockResolvedValue({
+          userId: 'user-1',
+          issued: { rawToken: 'new-raw-token', expiresAt: new Date() },
+          sessionStartedAt: new Date(),
+        });
+      };
+
+      it('derives the claim from the account: 2FA on gives mfa: true', async () => {
+        rotated();
+        prisma.user.findUnique.mockResolvedValue(
+          makeUser({ twoFactorEnabled: true, role: 'ADMIN' })
+        );
+
+        const result = await service.refresh('old-raw-token');
+
+        expect((await rawClaims(result.accessToken))['mfa']).toBe(true);
+      });
+
+      it.each([[false], [null], [undefined]])(
+        'leaves the claim out when the account flag is %s',
+        async (flag) => {
+          rotated();
+          prisma.user.findUnique.mockResolvedValue(
+            makeUser({ twoFactorEnabled: flag })
+          );
+
+          const result = await service.refresh('old-raw-token');
+
+          expect(await rawClaims(result.accessToken)).not.toHaveProperty('mfa');
+        }
+      );
+
+      it('reads the flag with the session columns (explicit select)', async () => {
+        rotated();
+        prisma.user.findUnique.mockResolvedValue(makeUser());
+
+        await service.refresh('old-raw-token');
+
+        expect(prisma.user.findUnique).toHaveBeenCalledWith({
+          where: { id: 'user-1' },
+          select: expect.objectContaining({ twoFactorEnabled: true }),
+        });
+      });
+    });
+
+    describe('the token encoder', () => {
+      const payload = {
+        id: 'user-1',
+        email: 'alice@example.com',
+        tier: 'FREE',
+        role: 'ADMIN',
+        isAffiliate: false,
+      };
+
+      // Cast: the payload type gains `mfa` with the change; the cast keeps the suite compiling before it.
+      const withMfa = (mfa: unknown) =>
+        ({ ...payload, mfa }) as Parameters<typeof encodeNextAuthToken>[0];
+
+      it('writes mfa: true only for exactly true', async () => {
+        const token = await encodeNextAuthToken(withMfa(true), TEST_SECRET);
+
+        expect((await rawClaims(token))['mfa']).toBe(true);
+      });
+
+      it.each([[false], [undefined], ['true'], [1]])(
+        'writes no claim for %s',
+        async (value) => {
+          const token = await encodeNextAuthToken(withMfa(value), TEST_SECRET);
+
+          expect(await rawClaims(token)).not.toHaveProperty('mfa');
+        }
+      );
+    });
+  });
+
   describe('login throttling (CODE-01B)', () => {
     let hashed: string;
     let consoleWarn: jest.SpyInstance;

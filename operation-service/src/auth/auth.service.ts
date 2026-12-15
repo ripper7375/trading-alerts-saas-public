@@ -202,12 +202,15 @@ export class AuthService {
     password: string,
     context: RefreshTokenContext = {}
   ): Promise<LoginResult> {
-    const user =
-      email === TWO_FACTOR_VERIFIED_SENTINEL
-        ? await this.completeTwoFactorLogin(password)
-        : await this.verifyPassword(email, password);
+    // WS-20: only the completion of a code is proof of the second factor. verifyPassword() throws
+    // the challenge for an account with 2FA, so the password path never reaches issueSession() for
+    // one (a test pins it: the `mfa` of a refresh relies on it).
+    const completedCode = email === TWO_FACTOR_VERIFIED_SENTINEL;
+    const user = completedCode
+      ? await this.completeTwoFactorLogin(password)
+      : await this.verifyPassword(email, password);
 
-    return this.issueSession(user, context);
+    return this.issueSession(user, context, completedCode);
   }
 
   private async verifyPassword(email: string, password: string) {
@@ -460,7 +463,8 @@ export class AuthService {
       isAffiliate: boolean;
       sessionVersion: number;
     },
-    context: RefreshTokenContext
+    context: RefreshTokenContext,
+    mfa: boolean
   ): Promise<LoginResult> {
     // CODE-02A: the token is stamped with the account's session version and the time of this
     // sign-in; the refresh token keeps the same time so a rotation cannot make the session younger.
@@ -479,6 +483,7 @@ export class AuthService {
         sessionVersion: user.sessionVersion,
         authTime: Math.floor(sessionStartedAt.getTime() / 1000),
         sid,
+        mfa,
       },
       getNextAuthSecret()
     );
@@ -646,6 +651,9 @@ export class AuthService {
           ? Math.floor(sessionStartedAt.getTime() / 1000)
           : undefined,
         sid,
+        // WS-20: an account with 2FA only ever got this session through a completed code (see
+        // login()), and enabling 2FA ends every earlier session, so the claim carries over.
+        mfa: user.twoFactorEnabled === true,
       },
       getNextAuthSecret()
     );
