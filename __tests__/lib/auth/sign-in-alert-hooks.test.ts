@@ -6,7 +6,8 @@
  *
  *  1. the sign-in alert: at an initial sign-in (a `user` is present) it hands the account to
  *     `scheduleSignInAlert`, once, and a failure there never fails the sign-in; an ordinary
- *     session read (no `user`) raises nothing;
+ *     session read (no `user`) raises nothing. WS-22: the devices the two-device limit signed
+ *     out are handed over with it, each as a readable name;
  *  2. the "you were signed out" notice: when the callback refuses a session with
  *     `SESSION_REVOKED` or `SESSION_EXPIRED` it also asks for the notice cookie, and still
  *     throws the same code, even if the cookie cannot be set. Other refusals set nothing.
@@ -18,17 +19,22 @@ jest.mock('@/lib/security/sign-in-alerts', () => ({
   __esModule: true,
   SESSION_ENDED_COOKIE: 'dt-session-ended',
   scheduleSignInAlert: (...a: unknown[]) => mockSchedule(...a),
+  describeDevice: (userAgent: string | null) => `label:${userAgent}`,
   markSessionEnded: (...a: unknown[]) => mockMarkEnded(...a),
 }));
 
 const mockGetSessionState = jest.fn();
 const mockGetDeviceSessionState = jest.fn();
 const mockStartSession = jest.fn();
+const mockEnforceDeviceCap = jest.fn();
+const mockEndSession = jest.fn();
 jest.mock('@/lib/auth/user-active', () => ({
   ...jest.requireActual('@/lib/auth/user-active'),
   getSessionState: (...a: unknown[]) => mockGetSessionState(...a),
   getDeviceSessionState: (...a: unknown[]) => mockGetDeviceSessionState(...a),
   startSession: (...a: unknown[]) => mockStartSession(...a),
+  enforceDeviceCap: (...a: unknown[]) => mockEnforceDeviceCap(...a),
+  endSession: (...a: unknown[]) => mockEndSession(...a),
 }));
 
 const mockUserFindUnique = jest.fn();
@@ -92,6 +98,8 @@ beforeEach(() => {
   mockGetSessionState.mockResolvedValue(ACTIVE_STATE);
   mockGetDeviceSessionState.mockResolvedValue({ isActive: true });
   mockStartSession.mockResolvedValue('sid-1');
+  mockEnforceDeviceCap.mockResolvedValue([]);
+  mockEndSession.mockResolvedValue(undefined);
   mockUserFindUnique.mockResolvedValue({
     id: 'user-1',
     email: 'alice@example.com',
@@ -119,12 +127,16 @@ describe('the sign-in alert', () => {
 
     expect(token.id).toBe('user-1');
     expect(mockSchedule).toHaveBeenCalledTimes(1);
-    expect(mockSchedule).toHaveBeenCalledWith('user-1', 'google');
+    expect(mockSchedule).toHaveBeenCalledWith('user-1', 'google', {
+      signedOutDevices: [],
+    });
   });
 
   it('names the credentials provider when there is no OAuth account', async () => {
     await runJwt({}, { user: { id: 'user-1' } });
-    expect(mockSchedule).toHaveBeenCalledWith('user-1', 'credentials');
+    expect(mockSchedule).toHaveBeenCalledWith('user-1', 'credentials', {
+      signedOutDevices: [],
+    });
   });
 
   it('is not scheduled for a sign-in that was refused', async () => {
@@ -230,5 +242,68 @@ describe('the "you were signed out" cookie', () => {
     });
 
     await expect(runJwt(readToken())).rejects.toThrow('SESSION_REVOKED');
+  });
+});
+
+describe('the two-device limit at a sign-in (WS-22)', () => {
+  it('applies the limit to the row this sign-in started', async () => {
+    await runJwt({}, { user: { id: 'user-1' } });
+
+    expect(mockEnforceDeviceCap).toHaveBeenCalledTimes(1);
+    expect(mockEnforceDeviceCap).toHaveBeenCalledWith('user-1', 'sid-1');
+    expect(mockStartSession.mock.invocationCallOrder[0]!).toBeLessThan(
+      mockEnforceDeviceCap.mock.invocationCallOrder[0]!
+    );
+  });
+
+  it('hands the signed-out devices to the alert, each as a readable name', async () => {
+    mockEnforceDeviceCap.mockResolvedValue([
+      { id: 'old-1', userAgent: 'ua-1' },
+      { id: 'old-2', userAgent: null },
+    ]);
+
+    await runJwt({}, { user: { id: 'user-1' } });
+
+    expect(mockSchedule).toHaveBeenCalledWith('user-1', 'credentials', {
+      signedOutDevices: ['label:ua-1', 'label:null'],
+    });
+  });
+
+  it('refuses the sign-in when the limit fails: the new row is ended, no alert', async () => {
+    mockEnforceDeviceCap.mockRejectedValue(new Error('db down'));
+
+    await expect(runJwt({}, { user: { id: 'user-1' } })).rejects.toThrow(
+      'SIGN_IN_FAILED'
+    );
+
+    expect(mockEndSession).toHaveBeenCalledWith('sid-1', 'user-1');
+    expect(mockSchedule).not.toHaveBeenCalled();
+  });
+
+  it('refuses the sign-in when the row fails: no limit is applied, nothing to end', async () => {
+    mockStartSession.mockRejectedValue(new Error('db down'));
+
+    await expect(runJwt({}, { user: { id: 'user-1' } })).rejects.toThrow(
+      'SIGN_IN_FAILED'
+    );
+
+    expect(mockEnforceDeviceCap).not.toHaveBeenCalled();
+    expect(mockEndSession).not.toHaveBeenCalled();
+    expect(mockSchedule).not.toHaveBeenCalled();
+  });
+
+  it('a failing cleanup still ends in SIGN_IN_FAILED', async () => {
+    mockEnforceDeviceCap.mockRejectedValue(new Error('db down'));
+    mockEndSession.mockRejectedValue(new Error('db still down'));
+
+    await expect(runJwt({}, { user: { id: 'user-1' } })).rejects.toThrow(
+      'SIGN_IN_FAILED'
+    );
+  });
+
+  it('is not applied by an ordinary session read', async () => {
+    await runJwt(readToken({ sid: 'sid-1' }));
+
+    expect(mockEnforceDeviceCap).not.toHaveBeenCalled();
   });
 });

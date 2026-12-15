@@ -23,6 +23,7 @@ import { requestEmailLocaleHint } from '@/lib/email/recipient-locale';
 
 import {
   getLoginContext,
+  parseUserAgent,
   recordLoginAttempt,
   sendNewDeviceAlert,
   type LoginContext,
@@ -97,17 +98,32 @@ export async function raiseSignInAlert(
 }
 
 /**
+ * The name of a signed-out device in the alert (WS-22): the browser and the system, as the alert
+ * already names devices, never the raw user agent. Never blank: a blank name is dropped, and the
+ * person would not learn that a device lost its session. operation-service has its own copy
+ * (`auth.service.ts`); both test suites run one table.
+ */
+export function describeDevice(userAgent: string | null): string {
+  const { browser, os } = parseUserAgent(userAgent ?? '');
+  return (
+    [browser, os].filter((part) => part !== 'Unknown').join(' on ') ||
+    'Unknown device'
+  );
+}
+
+/**
  * Called by the `jwt` callback at a sign-in. Reads the request now; the rest runs in `after()`.
  * Never throws (`after()` itself throws outside a request scope, which a test or a script can be).
  */
 export async function scheduleSignInAlert(
   userId: string,
-  provider: string
+  provider: string,
+  options: { signedOutDevices?: string[] } = {}
 ): Promise<void> {
   try {
     const captured = await captureSignIn();
     if (!captured) return;
-    after(() => raiseSignInAlert(userId, captured, { provider }));
+    after(() => raiseSignInAlert(userId, captured, { ...options, provider }));
   } catch (error) {
     console.error(
       '[SignInAlerts] Could not schedule the sign-in alert:',

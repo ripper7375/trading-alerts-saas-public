@@ -66,6 +66,7 @@ import { sendNewDeviceAlert } from '@/lib/security/device-detection';
 import {
   SESSION_ENDED_COOKIE,
   captureSignIn,
+  describeDevice,
   markSessionEnded,
   raiseSignInAlert,
   scheduleSignInAlert,
@@ -391,5 +392,51 @@ describe('markSessionEnded', () => {
   it('never throws when cookies() itself fails', async () => {
     mockCookies.mockRejectedValue(new Error('no request'));
     await expect(markSessionEnded()).resolves.toBeUndefined();
+  });
+});
+
+// WS-22: the names of the devices the two-device limit signed out, and their way into the mail.
+describe('describeDevice', () => {
+  // The same table is literal in operation-service/src/auth/auth.service.spec.ts.
+  it.each([
+    [
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      'Chrome on Windows',
+    ],
+    [
+      'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0',
+      'Firefox on Linux',
+    ],
+    [
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+      'Chrome on Android',
+    ],
+    ['Mozilla/5.0 (Windows NT 10.0)', 'Windows'],
+    ['Firefox/127.0', 'Firefox'],
+    ['curl/8.4.0', 'Unknown device'],
+    ['', 'Unknown device'],
+    [null, 'Unknown device'],
+  ])('names %s as %s', (userAgent, name) => {
+    expect(describeDevice(userAgent)).toBe(name);
+  });
+});
+
+describe('scheduleSignInAlert with signed-out devices (WS-22)', () => {
+  it('hands them to the mail, for a known device with the switch off', async () => {
+    mockHistoryFindFirst.mockResolvedValue({ id: 'seen' });
+    mockPrefsFindUnique.mockResolvedValue({
+      preferences: { newDeviceAlerts: false },
+    });
+
+    await scheduleSignInAlert('user-1', 'google', {
+      signedOutDevices: ['Safari on macOS'],
+    });
+    for (const run of afterCallbacks) await run();
+
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    expect(mockSendEmail.mock.calls[0][2].signedOutDevices).toEqual([
+      'Safari on macOS',
+    ]);
+    expect(mockHistoryCreate.mock.calls[0][0].data.provider).toBe('google');
   });
 });

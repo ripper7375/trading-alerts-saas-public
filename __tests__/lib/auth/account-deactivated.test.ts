@@ -27,6 +27,9 @@ jest.mock('@/lib/db/prisma', () => ({
     user: { findUnique: (...a: unknown[]) => mockUserFindUnique(...a) },
     // WS-20: the OAuth signIn callback asks whether the identity is already linked (no: unlinked).
     account: { findUnique: jest.fn() },
+    // WS-22: a sign-in writes its device row and applies the two-device limit (nobody to evict).
+    userSession: { create: async () => ({ id: 'sid-1' }) },
+    $transaction: async () => [],
   },
 }));
 

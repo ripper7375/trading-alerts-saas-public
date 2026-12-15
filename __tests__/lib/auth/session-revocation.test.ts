@@ -11,8 +11,12 @@
  * Now every sign-in writes a `UserSession` row and stamps its id on the token as `sid`. Every
  * session read checks the row through a 30 s snapshot keyed by `sid` (like the account snapshot of
  * `lib/auth/user-active.ts`): a row that is revoked, gone or somebody else's ends the session.
- * A token without `sid` (minted before the deploy, or when the row could not be written) is judged
- * by the account's `sessionVersion` alone, as before.
+ * A token without `sid` (minted before the deploy) is judged by the account's `sessionVersion`
+ * alone, as before.
+ *
+ * WS-22 (D-18b, D-19, D-20): at most two devices stay signed in. A sign-in locks the account row,
+ * signs out the least recently active device beyond the limit, deletes that device's refresh token,
+ * and is refused when its row or the limit cannot be written.
  *
  * Blocks: the state module on its own, the real `jwt` callback, the session tracker, and the
  * DELETE route (in `user-session-revoke.test.ts`).
@@ -44,6 +48,10 @@ const db: {
   sessionFails: Error | null;
   createFails: Error | null;
   nextId: number;
+  /** Every statement of the fake, prefixed `tx:` when it ran on the transaction client. */
+  log: string[];
+  /** Runs after the transaction callback and before the commit. */
+  beforeCommit: (() => Promise<void>) | null;
 } = {
   user: null,
   userFails: null,
@@ -51,6 +59,8 @@ const db: {
   sessionFails: null,
   createFails: null,
   nextId: 1,
+  log: [],
+  beforeCommit: null,
 };
 
 /** The SQL a Prisma `where` stands for: `not` is never true for NULL. */
@@ -62,8 +72,15 @@ function matches(row: Row, where: Record<string, unknown>): boolean {
     }
     const value = (row as unknown as Record<string, unknown>)[key];
     if (cond !== null && typeof cond === 'object') {
-      const c = cond as { not?: unknown; in?: unknown[]; lt?: Date };
+      const c = cond as {
+        not?: unknown;
+        in?: unknown[];
+        lt?: Date;
+        gt?: Date;
+      };
       if ('not' in c) return value !== null && value !== c.not;
+      if (c.gt)
+        return value instanceof Date && value.getTime() > c.gt.getTime();
       if (c.lt)
         return value instanceof Date && value.getTime() < c.lt.getTime();
       if ('in' in c) return (c.in as unknown[]).includes(value);
@@ -112,10 +129,99 @@ const mockSessionCreate = jest.fn();
 const mockSessionUpdateMany = jest.fn();
 const mockSessionDeleteMany = jest.fn();
 const mockRefreshDeleteMany = jest.fn();
+const mockQueryRaw = jest.fn();
+
+type OrderBy = Record<string, 'asc' | 'desc'>;
+
+/** `findMany` as Prisma answers it: `where`, then `orderBy` (one or a list), then `skip`. */
+function mockFindMany(args: {
+  where: Record<string, unknown>;
+  orderBy?: OrderBy | OrderBy[];
+  skip?: number;
+  select?: Record<string, boolean>;
+}): unknown[] {
+  const order = ([] as OrderBy[]).concat(args.orderBy ?? []);
+  const compare = (a: Row, b: Row): number => {
+    for (const entry of order) {
+      const [column, direction] = Object.entries(entry)[0]!;
+      const left = (a as unknown as Record<string, unknown>)[column];
+      const right = (b as unknown as Record<string, unknown>)[column];
+      const x = left instanceof Date ? left.getTime() : (left as string);
+      const y = right instanceof Date ? right.getTime() : (right as string);
+      if (x === y) continue;
+      return (x < y ? -1 : 1) * (direction === 'asc' ? 1 : -1);
+    }
+    return 0;
+  };
+  return [...db.sessions.values()]
+    .filter((row) => matches(row, args.where))
+    .sort(compare)
+    .slice(args.skip ?? 0)
+    .map((row) => pick(row, args.select));
+}
+
+/** The client a transaction callback is given: the same tables, every statement marked `tx:`. */
+function mockTxClient(): unknown {
+  const logged =
+    (name: string, run: (...a: never[]) => unknown) =>
+    async (...a: unknown[]) => {
+      db.log.push(`tx:${name}`);
+      return run(...(a as never[]));
+    };
+  return {
+    $queryRaw: logged('$queryRaw', (...a: never[]) => mockQueryRaw(...a)),
+    userSession: {
+      findFirst: logged('userSession.findFirst', (args: never) => {
+        const [row] = mockFindMany(args);
+        return row ?? null;
+      }),
+      findMany: logged('userSession.findMany', (args: never) =>
+        mockFindMany(args)
+      ),
+      updateMany: logged('userSession.updateMany', (args: never) =>
+        mockSessionUpdateMany(args)
+      ),
+    },
+    refreshToken: {
+      deleteMany: logged('refreshToken.deleteMany', (args: never) =>
+        mockRefreshDeleteMany(args)
+      ),
+    },
+  };
+}
+
+/**
+ * One transaction at a time (standing in for the row lock, which only a real database has: see the
+ * scratch PostgreSQL run of the order), and a throw puts every session row back.
+ */
+let mockTxQueue: Promise<unknown> = Promise.resolve();
+function mockTransaction(
+  callback: (tx: unknown) => Promise<unknown>
+): Promise<unknown> {
+  const run = async (): Promise<unknown> => {
+    const before = [...db.sessions.values()].map((row) => ({ ...row }));
+    try {
+      const result = await callback(mockTxClient());
+      await db.beforeCommit?.();
+      db.log.push('tx:commit');
+      return result;
+    } catch (error) {
+      for (const saved of before) {
+        Object.assign(db.sessions.get(saved.id)!, saved);
+      }
+      throw error;
+    }
+  };
+  const next = mockTxQueue.then(run, run);
+  mockTxQueue = next.catch(() => undefined);
+  return next;
+}
 
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
   prisma: {
+    $transaction: (callback: (tx: unknown) => Promise<unknown>) =>
+      mockTransaction(callback),
     user: {
       findUnique: async (args: { select: Record<string, boolean> }) => {
         if (db.userFails) throw db.userFails;
@@ -131,15 +237,8 @@ jest.mock('@/lib/db/prisma', () => ({
       findUnique: (...a: unknown[]) => mockSessionFindUnique(...a),
       create: (...a: unknown[]) => mockSessionCreate(...a),
       updateMany: (...a: unknown[]) => mockSessionUpdateMany(...a),
-      findMany: async (args: {
-        where: Record<string, unknown>;
-        orderBy?: unknown;
-        select?: Record<string, boolean>;
-      }) =>
-        [...db.sessions.values()]
-          .filter((row) => matches(row, args.where))
-          .sort((a, b) => b.lastActiveAt.getTime() - a.lastActiveAt.getTime())
-          .map((row) => pick(row, args.select)),
+      findMany: async (args: Parameters<typeof mockFindMany>[0]) =>
+        mockFindMany(args),
       upsert: async (args: {
         where: { sessionToken: string };
         create: Partial<Row>;
@@ -192,7 +291,9 @@ import {
   trackSession,
 } from '@/lib/auth/session-tracker';
 import {
+  MAX_ACTIVE_DEVICES,
   clearUserActiveCache,
+  enforceDeviceCap,
   forgetDeviceSession,
   getDeviceSessionState,
   judgeDeviceSession,
@@ -264,7 +365,12 @@ beforeEach(() => {
   db.sessionFails = null;
   db.createFails = null;
   db.nextId = 1;
+  db.log = [];
+  db.beforeCommit = null;
+  mockTxQueue = Promise.resolve();
 
+  mockQueryRaw.mockReset();
+  mockQueryRaw.mockResolvedValue([]);
   mockSessionFindUnique.mockReset();
   mockSessionFindUnique.mockImplementation(
     async (args: {
@@ -489,16 +595,14 @@ describe('the jwt callback and the device session', () => {
       expect(signedIn['sid']).toEqual(expect.any(String));
     });
 
-    it('signs in without a sid when the row cannot be written, and says so in the log', async () => {
+    it('refuses the sign-in when the row cannot be written, and says so in the log (WS-22, D-18b)', async () => {
       db.createFails = new Error('connection reset');
 
-      const signedIn = await runJwt(
-        {},
-        { id: 'user-1', email: 'alice@example.com' }
-      );
+      await expect(
+        runJwt({}, { id: 'user-1', email: 'alice@example.com' })
+      ).rejects.toThrow('SIGN_IN_FAILED');
 
-      expect(signedIn['sid']).toBeUndefined();
-      expect(signedIn['id']).toBe('user-1');
+      expect(db.sessions.size).toBe(0);
       expect(console.error).toHaveBeenCalled();
     });
 
@@ -1182,5 +1286,331 @@ describe('an ADMIN session that cannot be checked (WS-12b)', () => {
 
     expect(user['role']).toBe('ADMIN');
     expect(user).not.toHaveProperty('adminUnverified');
+  });
+});
+
+// WS-22 (D-19, D-20): at most two devices, every role. A new sign-in succeeds and signs out the
+// least recently active one; "active" is what the touch of WS-12b records.
+describe('the two-device limit (WS-22)', () => {
+  const MINUTE = 60_000;
+  const ago = (minutes: number): Date =>
+    new Date(Date.now() - minutes * MINUTE);
+
+  /** A device last used `idle` minutes ago. */
+  const device = (idle: number, data: Partial<Row> = {}): Row =>
+    seedSession({ lastActiveAt: ago(idle), createdAt: ago(idle + 1), ...data });
+
+  const activeIds = (userId = 'user-1'): string[] =>
+    [...db.sessions.values()]
+      .filter((row) => row.userId === userId && row.isActive)
+      .map((row) => row.id)
+      .sort();
+
+  const signIn = async (): Promise<string> => {
+    const token = await runJwt(
+      {},
+      { id: 'user-1', email: 'alice@example.com' }
+    );
+    return token['sid'] as string;
+  };
+
+  it('is two, and operation-service says the same (the stacks share one table)', () => {
+    const { readFileSync } = jest.requireActual<typeof import('fs')>('fs');
+    const other = readFileSync(
+      'operation-service/src/auth/user-active.util.ts',
+      'utf8'
+    );
+
+    expect(MAX_ACTIVE_DEVICES).toBe(2);
+    expect(other).toMatch(
+      new RegExp(
+        `^export const MAX_ACTIVE_DEVICES = ${MAX_ACTIVE_DEVICES};`,
+        'm'
+      )
+    );
+  });
+
+  it('a third sign-in signs out the least recently active device, not the oldest', async () => {
+    // Signed in long ago and used a minute ago: it stays.
+    const laptop = device(1, { createdAt: ago(10 * 24 * 60) });
+    const phone = device(60, { createdAt: ago(120) });
+
+    const sid = await signIn();
+
+    expect(activeIds()).toEqual([laptop.id, sid].sort());
+    expect(db.sessions.get(phone.id)!.isActive).toBe(false);
+  });
+
+  it('a second sign-in signs out nobody and writes nothing but its own row', async () => {
+    const laptop = device(60);
+
+    const sid = await signIn();
+
+    expect(activeIds()).toEqual([laptop.id, sid].sort());
+    expect(mockSessionUpdateMany).not.toHaveBeenCalled();
+    expect(mockRefreshDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it('trims an account that is already over the limit to the new device and the last used one', async () => {
+    device(50);
+    const latest = device(2);
+    device(40);
+    device(30);
+
+    const sid = await signIn();
+
+    expect(activeIds()).toEqual([latest.id, sid].sort());
+  });
+
+  it('the signing-in device is not evicted by its own run, however idle its row looks', async () => {
+    const mine = device(500);
+    const other = device(1);
+    const third = device(2);
+
+    const evicted = await enforceDeviceCap('user-1', mine.id);
+
+    expect(evicted.map((row) => row.id)).toEqual([third.id]);
+    expect(activeIds()).toEqual([mine.id, other.id].sort());
+  });
+
+  it('a revoked and an expired row do not count, and are left as they are', async () => {
+    const laptop = device(30);
+    const expired = device(1, { expiresAt: ago(1) });
+    const revoked = device(2, { isActive: false });
+
+    const sid = await signIn();
+
+    expect(db.sessions.get(laptop.id)!.isActive).toBe(true);
+    expect(db.sessions.get(sid)!.isActive).toBe(true);
+    expect(db.sessions.get(expired.id)!.isActive).toBe(true);
+    expect(db.sessions.get(revoked.id)!.isActive).toBe(false);
+  });
+
+  it("leaves another user's devices alone", async () => {
+    const theirs = [
+      device(100, { userId: 'user-2' }),
+      device(101, { userId: 'user-2' }),
+      device(102, { userId: 'user-2' }),
+    ];
+    device(30);
+    device(40);
+
+    await signIn();
+
+    expect(activeIds('user-2')).toEqual(theirs.map((row) => row.id).sort());
+  });
+
+  it('a row no browser holds any more goes once it is the oldest', async () => {
+    const ghost = device(600, { userAgent: null, sessionToken: null });
+    const laptop = device(5);
+
+    const sid = await signIn();
+
+    expect(db.sessions.get(ghost.id)!.isActive).toBe(false);
+    expect(activeIds()).toEqual([laptop.id, sid].sort());
+  });
+
+  it('breaks a tie on lastActiveAt by the newer sign-in, then by the higher id', async () => {
+    const at = ago(10);
+    const older = seedSession({
+      id: 'z-older',
+      lastActiveAt: at,
+      createdAt: ago(90),
+    });
+    const newer = seedSession({
+      id: 'a-newer',
+      lastActiveAt: at,
+      createdAt: ago(80),
+    });
+    const mine = seedSession({ id: 'mine' });
+
+    await enforceDeviceCap('user-1', mine.id);
+
+    expect(activeIds()).toEqual([newer.id, mine.id].sort());
+    expect(older.isActive).toBe(false);
+
+    db.sessions.clear();
+    const created = ago(80);
+    seedSession({ id: 'b-low', lastActiveAt: at, createdAt: created });
+    seedSession({ id: 'c-high', lastActiveAt: at, createdAt: created });
+    seedSession({ id: 'mine' });
+
+    await enforceDeviceCap('user-1', 'mine');
+
+    expect(activeIds()).toEqual(['c-high', 'mine']);
+  });
+
+  it('counts an ADMIN like everyone else', async () => {
+    db.user = userRow({ role: 'ADMIN' });
+    device(30);
+    device(40);
+
+    await signIn();
+
+    expect(activeIds()).toHaveLength(2);
+  });
+
+  it('three sign-ins at once leave one or two devices', async () => {
+    device(30);
+    device(40);
+
+    await Promise.all([signIn(), signIn(), signIn()]);
+
+    expect(activeIds().length).toBeGreaterThanOrEqual(1);
+    expect(activeIds().length).toBeLessThanOrEqual(2);
+  });
+
+  it.each([
+    ['revoked', { isActive: false }],
+    ["somebody else's", { userId: 'user-2' }],
+  ])('a run whose own row is %s changes nothing', async (_what, data) => {
+    const mine = device(0, data);
+    const others = [device(10), device(20), device(30)];
+
+    await expect(enforceDeviceCap('user-1', mine.id)).resolves.toEqual([]);
+
+    for (const row of others) expect(row.isActive).toBe(true);
+    expect(mockSessionUpdateMany).not.toHaveBeenCalled();
+    expect(mockRefreshDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes the refresh tokens of the evicted devices, and of no other', async () => {
+    device(1, { sessionToken: 'hash-kept' });
+    device(20, { sessionToken: 'hash-gone-1' });
+    device(30, { sessionToken: null });
+    device(40, { sessionToken: 'hash-gone-2' });
+
+    await signIn();
+
+    expect(mockRefreshDeleteMany).toHaveBeenCalledTimes(1);
+    expect(mockRefreshDeleteMany).toHaveBeenCalledWith({
+      where: { hashedToken: { in: ['hash-gone-1', 'hash-gone-2'] } },
+    });
+  });
+
+  it('deletes the token bound after the rows were listed (a rotation in flight)', async () => {
+    device(1);
+    const phone = device(20, { sessionToken: 'hash-old' });
+    const apply = mockSessionUpdateMany.getMockImplementation()!;
+    // The device rotates between the listing and the ending of its row.
+    mockSessionUpdateMany.mockImplementationOnce(async (args: unknown) => {
+      phone.sessionToken = 'hash-new';
+      return apply(args);
+    });
+
+    await signIn();
+
+    expect(mockRefreshDeleteMany).toHaveBeenCalledWith({
+      where: { hashedToken: { in: ['hash-new'] } },
+    });
+  });
+
+  it('deletes no refresh token when no evicted row holds one', async () => {
+    device(1);
+    device(20);
+
+    await signIn();
+
+    expect(mockRefreshDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it('answers with the id and user agent of each evicted device, and nothing else', async () => {
+    device(1);
+    const gone = device(20, {
+      userAgent: CHROME_ON_WINDOWS,
+      sessionToken: 'hash-gone',
+    });
+    const mine = device(0);
+
+    await expect(enforceDeviceCap('user-1', mine.id)).resolves.toEqual([
+      { id: gone.id, userAgent: CHROME_ON_WINDOWS },
+    ]);
+  });
+
+  it('locks the account row first, and does everything on that one transaction', async () => {
+    device(1);
+    device(20, { sessionToken: 'hash-gone' });
+    const mine = device(0);
+    db.log = [];
+
+    await enforceDeviceCap('user-1', mine.id);
+
+    expect(db.log).toEqual([
+      'tx:$queryRaw',
+      'tx:userSession.findFirst',
+      'tx:userSession.findMany',
+      'tx:userSession.updateMany',
+      'tx:userSession.findMany',
+      'tx:refreshToken.deleteMany',
+      'tx:commit',
+    ]);
+    const [strings, ...values] = mockQueryRaw.mock.calls[0] as [
+      string[],
+      ...unknown[],
+    ];
+    expect(strings.join('?')).toBe(
+      'SELECT 1 FROM "User" WHERE "id" = ? FOR UPDATE'
+    );
+    expect(values).toEqual(['user-1']);
+  });
+
+  it('refuses an evicted device on this instance at once, though its answer was cached', async () => {
+    const phone = device(60);
+    device(1);
+    await getDeviceSessionState('user-1', phone.id); // cached as active for 30 s
+
+    await signIn();
+
+    await expect(runJwt(sessionToken({ sid: phone.id }))).rejects.toThrow(
+      'SESSION_REVOKED'
+    );
+  });
+
+  it('forgets an evicted device only after the commit, so a read in between cannot bring it back', async () => {
+    const phone = device(60);
+    device(1);
+    await getDeviceSessionState('user-1', phone.id);
+    // Another request reads the row before the commit: it still sees it active.
+    db.beforeCommit = async () => {
+      const row = db.sessions.get(phone.id)!;
+      row.isActive = true;
+      await getDeviceSessionState('user-1', phone.id);
+      row.isActive = false;
+    };
+
+    await signIn();
+
+    await expect(getDeviceSessionState('user-1', phone.id)).resolves.toEqual({
+      isActive: false,
+    });
+  });
+
+  it('refuses the sign-in when the limit cannot be applied, and leaves no active new row', async () => {
+    const laptop = device(1);
+    const phone = device(20);
+    mockQueryRaw.mockRejectedValue(new Error('lock timeout'));
+
+    await expect(signIn()).rejects.toThrow('SIGN_IN_FAILED');
+
+    expect(activeIds()).toEqual([laptop.id, phone.id].sort());
+    expect(db.sessions.size).toBe(3);
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it('keeps every other device when a later statement fails (one transaction)', async () => {
+    const laptop = device(1);
+    const phone = device(20, { sessionToken: 'hash-phone' });
+    mockRefreshDeleteMany.mockRejectedValue(new Error('connection reset'));
+
+    await expect(signIn()).rejects.toThrow('SIGN_IN_FAILED');
+
+    expect(activeIds()).toEqual([laptop.id, phone.id].sort());
+  });
+
+  it('still refuses the sign-in when the new row cannot be marked inactive either', async () => {
+    mockQueryRaw.mockRejectedValue(new Error('lock timeout'));
+    mockSessionUpdateMany.mockRejectedValue(new Error('connection reset'));
+
+    await expect(signIn()).rejects.toThrow('SIGN_IN_FAILED');
   });
 });

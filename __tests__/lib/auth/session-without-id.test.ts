@@ -24,6 +24,8 @@ jest.mock('@/lib/db/prisma', () => ({
       create: (...a: unknown[]) => mockSessionCreate(...a),
       findUnique: (...a: unknown[]) => mockSessionFindUnique(...a),
     },
+    // WS-22: a sign-in writes its device row and applies the two-device limit (nobody to evict).
+    $transaction: async () => [],
   },
 }));
 

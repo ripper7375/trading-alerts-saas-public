@@ -47,9 +47,12 @@ import {
   judgeDeviceSession,
   judgeSession,
   startSession,
+  enforceDeviceCap,
+  type EvictedDevice,
 } from '@/lib/auth/user-active';
 import { prisma } from '@/lib/db/prisma';
 import {
+  describeDevice,
   markSessionEnded,
   scheduleSignInAlert,
 } from '@/lib/security/sign-in-alerts';
@@ -1062,18 +1065,32 @@ export const authOptions: NextAuthOptions = {
         }
 
         // CODE-02C: this sign-in is a device. Its row id rides on the token as `sid`, so
-        // revoking the row ends the token. If the row cannot be written the sign-in goes
-        // through without one (that device is then ended only by the account's session
-        // version, as before) and the error is logged.
+        // revoking the row ends the token. WS-22 (D-19): at most two devices stay signed in,
+        // and the least recently active one is signed out. Both steps fail closed (D-18b): a
+        // sign-in whose device cannot be recorded, or limited, is refused.
         token.sid = undefined;
+        let deviceId: string | undefined;
+        let signedOut: EvictedDevice[] = [];
         try {
-          token.sid = await startSession(user.id);
+          deviceId = await startSession(user.id);
+          signedOut = await enforceDeviceCap(user.id, deviceId);
         } catch (error) {
           console.error(
-            '[JWT] Could not start the device session, signing in without one:',
+            '[JWT] Sign-in refused, the device session failed:',
             error instanceof Error ? error.message : 'Unknown error'
           );
+          // Best effort: the row of a refused sign-in must not count against the limit.
+          if (deviceId) {
+            await endSession(deviceId, user.id).catch((cleanup: unknown) => {
+              console.error(
+                '[JWT] Could not end the device session of a refused sign-in:',
+                cleanup instanceof Error ? cleanup.message : 'Unknown error'
+              );
+            });
+          }
+          throw new Error(SIGN_IN_FAILED_CODE);
         }
+        token.sid = deviceId;
 
         // WS-21 (D-23): the SERVER raises the new-device alert: the login context and the language
         // of this request are read now, the history row, the alert and the e-mail follow in
@@ -1082,7 +1099,12 @@ export const authOptions: NextAuthOptions = {
         try {
           await scheduleSignInAlert(
             token.id as string,
-            account?.provider ?? 'credentials'
+            account?.provider ?? 'credentials',
+            {
+              signedOutDevices: signedOut.map((device) =>
+                describeDevice(device.userAgent)
+              ),
+            }
           );
         } catch (error) {
           console.error(

@@ -26,6 +26,8 @@ const mockStartSession = jest.fn(async () => 'sid-1');
 jest.mock('@/lib/auth/user-active', () => ({
   ...jest.requireActual('@/lib/auth/user-active'),
   startSession: (...a: unknown[]) => mockStartSession(...(a as [])),
+  // WS-22: a sign-in writes its device row and applies the two-device limit (nobody to evict).
+  enforceDeviceCap: async () => [],
 }));
 
 // Every `next-auth` import resolves to one stub file (see jest.config.js), and Jest keys a mock by the
