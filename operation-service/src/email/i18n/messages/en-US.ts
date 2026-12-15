@@ -88,6 +88,8 @@ export const enUS = {
   'reset.subject': 'Reset Your Password - Trading Alerts',
 
   // ── New device sign-in ────────────────────────────────────────────────────
+  'newDevice.signedOut':
+    'As a result of this sign-in, we signed out these devices: {devices}',
   'newDevice.heading': 'New Device Login Detected',
   'newDevice.body':
     'Hi {name}, we noticed a login to your Trading Alerts account from a new device:',

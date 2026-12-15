@@ -76,6 +76,8 @@ export const ko: EmailMessages = {
   'reset.expiry': '이 링크는 1시간 후에 만료됩니다.',
   'reset.subject': '비밀번호 재설정 - Trading Alerts',
 
+  'newDevice.signedOut':
+    '이 로그인으로 인해 다음 기기에서 로그아웃되었습니다: {devices}',
   'newDevice.heading': '새로운 기기에서 로그인이 감지되었습니다',
   'newDevice.body':
     '{name}님, 새로운 기기에서 Trading Alerts 계정에 로그인한 것이 감지되었습니다:',

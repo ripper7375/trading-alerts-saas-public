@@ -78,6 +78,8 @@ export const pt: EmailMessages = {
   'reset.expiry': 'Esta ligação expira dentro de 1 hora.',
   'reset.subject': 'Repor a palavra-passe - Trading Alerts',
 
+  'newDevice.signedOut':
+    'Em resultado deste início de sessão, terminámos a sessão nestes dispositivos: {devices}',
   'newDevice.heading': 'Início de sessão detetado num dispositivo novo',
   'newDevice.body':
     'Olá {name}, detetámos um início de sessão na sua conta Trading Alerts a partir de um dispositivo novo:',

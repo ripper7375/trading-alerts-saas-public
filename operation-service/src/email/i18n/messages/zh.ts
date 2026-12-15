@@ -70,6 +70,7 @@ export const zh: EmailMessages = {
   'reset.expiry': '此链接将在 1 小时后失效。',
   'reset.subject': '重置您的密码 - Trading Alerts',
 
+  'newDevice.signedOut': '由于此次登录，以下设备已被退出登录：{devices}',
   'newDevice.heading': '检测到新设备登录',
   'newDevice.body':
     '{name}，您好：我们检测到有新设备登录了您的 Trading Alerts 账户：',

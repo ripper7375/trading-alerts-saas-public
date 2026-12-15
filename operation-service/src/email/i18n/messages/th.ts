@@ -76,6 +76,8 @@ export const th: EmailMessages = {
   'reset.expiry': 'ลิงก์นี้จะหมดอายุใน 1 ชั่วโมง',
   'reset.subject': 'รีเซ็ตรหัสผ่านของคุณ - Trading Alerts',
 
+  'newDevice.signedOut':
+    'จากการเข้าสู่ระบบครั้งนี้ เราได้ออกจากระบบอุปกรณ์เหล่านี้: {devices}',
   'newDevice.heading': 'ตรวจพบการเข้าสู่ระบบจากอุปกรณ์ใหม่',
   'newDevice.body':
     'สวัสดี {name} เราตรวจพบการเข้าสู่ระบบบัญชี Trading Alerts ของคุณจากอุปกรณ์ใหม่:',

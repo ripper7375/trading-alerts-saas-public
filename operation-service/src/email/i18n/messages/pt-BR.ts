@@ -78,6 +78,8 @@ export const ptBR: EmailMessages = {
   'reset.expiry': 'Este link expira em 1 hora.',
   'reset.subject': 'Redefina sua senha - Trading Alerts',
 
+  'newDevice.signedOut':
+    'Em decorrência deste login, desconectamos estes dispositivos: {devices}',
   'newDevice.heading': 'Login detectado em um novo dispositivo',
   'newDevice.body':
     'Olá, {name}, detectamos um login na sua conta do Trading Alerts a partir de um novo dispositivo:',

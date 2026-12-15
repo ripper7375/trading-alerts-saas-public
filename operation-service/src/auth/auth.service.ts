@@ -1,8 +1,13 @@
 import { createHash, randomBytes } from 'crypto';
 
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 
+import { currentEmailLocaleHint } from '../email/email-locale.context';
 import {
   sendPasswordResetEmail,
   sendVerificationEmail,
@@ -10,6 +15,7 @@ import {
 } from '../email/email.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { SignInAlertService } from '../security/sign-in-alert.service';
 
 import {
   LOGIN_ACCOUNT_LIMIT,
@@ -114,7 +120,10 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly refreshTokens: RefreshTokenService,
-    private readonly redis: RedisService
+    private readonly redis: RedisService,
+    // WS-21: optional so a test (or a script) can build the service without it; the module
+    // always provides it.
+    @Optional() private readonly signInAlerts?: SignInAlertService
   ) {}
 
   /**
@@ -506,6 +515,8 @@ export class AuthService {
       }
     }
 
+    this.raiseSignInAlert(user, context);
+
     return {
       accessToken,
       refreshToken: rawToken,
@@ -517,6 +528,35 @@ export class AuthService {
         isAffiliate: user.isAffiliate,
       },
     };
+  }
+
+  /**
+   * WS-21 (D-23): the new-device alert of this sign-in, in the background. Not awaited: a slow or
+   * failing mail service never delays or fails a sign-in. The language hint of the request is read
+   * HERE, while the request is live: `/auth/login` runs before the auth guard, so the guard's
+   * verified owner is not set and the request's own hint is the right first choice.
+   */
+  private raiseSignInAlert(
+    user: { id: string; email: string; name: string | null },
+    context: RefreshTokenContext
+  ): void {
+    if (!this.signInAlerts) return;
+    try {
+      const hint = currentEmailLocaleHint();
+      void this.signInAlerts
+        .alert(
+          { id: user.id, email: user.email, name: user.name },
+          context,
+          hint,
+          { provider: 'credentials' }
+        )
+        .catch(() => undefined);
+    } catch (error) {
+      console.error(
+        '[AuthService] Could not start the sign-in alert:',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+    }
   }
 
   /**

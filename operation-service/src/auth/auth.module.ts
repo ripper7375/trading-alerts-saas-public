@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 
+import { SignInAlertService } from '../security/sign-in-alert.service';
+
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { RefreshTokenService } from './refresh-token.service';
@@ -8,7 +10,12 @@ import { TwoFactorService } from './two-factor.service';
 
 @Module({
   controllers: [AuthController, TwoFactorController],
-  providers: [AuthService, RefreshTokenService, TwoFactorService],
+  providers: [
+    AuthService,
+    RefreshTokenService,
+    TwoFactorService,
+    SignInAlertService,
+  ],
   // TwoFactorService exported for UsersModule (Session 4B-11) to reuse
   // directly rather than re-implementing 2FA logic.
   exports: [TwoFactorService],

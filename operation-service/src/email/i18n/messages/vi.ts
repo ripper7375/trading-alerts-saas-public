@@ -76,6 +76,8 @@ export const vi: EmailMessages = {
   'reset.expiry': 'Liên kết này sẽ hết hạn sau 1 giờ.',
   'reset.subject': 'Đặt lại mật khẩu của bạn - Trading Alerts',
 
+  'newDevice.signedOut':
+    'Do lần đăng nhập này, các thiết bị sau đã bị đăng xuất: {devices}',
   'newDevice.heading': 'Phát hiện đăng nhập từ thiết bị mới',
   'newDevice.body':
     'Xin chào {name}, chúng tôi phát hiện có đăng nhập vào tài khoản Trading Alerts của bạn từ một thiết bị mới:',

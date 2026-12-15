@@ -77,6 +77,8 @@ export const tr: EmailMessages = {
   'reset.expiry': 'Bu bağlantının süresi 1 saat içinde dolacak.',
   'reset.subject': 'Parolanızı sıfırlayın - Trading Alerts',
 
+  'newDevice.signedOut':
+    'Bu girişin sonucunda şu cihazların oturumu kapatıldı: {devices}',
   'newDevice.heading': 'Yeni Cihazdan Giriş Algılandı',
   'newDevice.body':
     'Merhaba {name}, Trading Alerts hesabınıza yeni bir cihazdan giriş yapıldığını fark ettik:',

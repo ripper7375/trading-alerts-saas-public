@@ -82,6 +82,8 @@ export const msMY: EmailMessages = {
   'reset.subject': 'Tetapkan Semula Kata Laluan Anda - Trading Alerts',
 
   // ── New device sign-in ────────────────────────────────────────────────────
+  'newDevice.signedOut':
+    'Disebabkan log masuk ini, peranti berikut telah dilog keluar: {devices}',
   'newDevice.heading': 'Log Masuk daripada Peranti Baharu Dikesan',
   'newDevice.body':
     'Hai {name}, kami mengesan log masuk ke akaun Trading Alerts anda daripada peranti baharu:',
