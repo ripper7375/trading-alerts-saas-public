@@ -15,6 +15,11 @@ declare module 'next-auth' {
        * requireAdmin() / requireAdminPage() refuse before they ask the database.
        */
       adminUnverified?: boolean;
+      /**
+       * WS-20: this session completed a second-factor code at sign-in. An ADMIN without it is
+       * reported with `role: 'USER'` and is refused by requireAdmin() / requireAdminPage().
+       */
+      mfa?: boolean;
     };
   }
 
@@ -27,6 +32,8 @@ declare module 'next-auth' {
     role: 'USER' | 'ADMIN';
     isAffiliate: boolean;
     emailVerified?: Date | null;
+    /** WS-20: set only by the completion of a 2FA code (see completeTwoFactorSignIn). */
+    mfa?: boolean;
     isActive: boolean;
     createdAt: Date;
     updatedAt: Date;
@@ -50,5 +57,7 @@ declare module 'next-auth/jwt' {
     sid?: string;
     /** WS-12b: set for one read when an ADMIN's lookup failed; never carried over. */
     adminUnverified?: boolean;
+    /** WS-20: a second-factor code was completed for this sign-in; copied from the user, never invented. */
+    mfa?: boolean;
   }
 }

@@ -347,7 +347,51 @@ async function completeTwoFactorSignIn(completionToken: string): Promise<User> {
     throw new Error('INVALID_CREDENTIALS');
   }
 
-  return toAuthUser(user);
+  // WS-20: the one place a proof of the second factor is made. The jwt callback copies it onto the
+  // token; a password sign-in, an OAuth sign-in and a refresh never carry it.
+  return { ...toAuthUser(user), mfa: true };
+}
+
+/**
+ * WS-20 (D-22): who, if anyone, is owed a second factor by an OAuth sign-in: the account NextAuth
+ * is about to sign the identity in as, when that account has two-factor authentication.
+ *
+ * - An identity already linked (an `Account` row) signs in as the account that owns the link,
+ *   whatever address the provider reports.
+ * - An unlinked Google identity (its address is verified: the caller refused it otherwise) is linked
+ *   to the account that already uses the address (`allowDangerousEmailAccountLinking`).
+ * - Any other unlinked identity is signed in as nobody: NextAuth answers `OAuthAccountNotLinked`.
+ *   It gets no challenge, so an unverified X or LinkedIn profile with a victim's address learns
+ *   nothing and cannot start the code page.
+ */
+async function secondFactorOwner(
+  account: Account,
+  addressOwner: { id: string; twoFactorEnabled: boolean | null } | null,
+  address: string
+): Promise<{ userId: string; email: string } | null> {
+  const linked = await prisma.account.findUnique({
+    where: {
+      provider_providerAccountId: {
+        provider: account.provider,
+        providerAccountId: account.providerAccountId,
+      },
+    },
+    select: {
+      user: { select: { id: true, email: true, twoFactorEnabled: true } },
+    },
+  });
+  if (linked?.user) {
+    return linked.user.twoFactorEnabled === true
+      ? { userId: linked.user.id, email: linked.user.email }
+      : null;
+  }
+  if (
+    account.provider === 'google' &&
+    addressOwner?.twoFactorEnabled === true
+  ) {
+    return { userId: addressOwner.id, email: address };
+  }
+  return null;
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -787,6 +831,7 @@ export const authOptions: NextAuthOptions = {
               isActive: true,
               emailVerified: true,
               image: true,
+              twoFactorEnabled: true,
               accounts: { select: { id: true } }, // linked accounts
             },
           });
@@ -830,6 +875,24 @@ export const authOptions: NextAuthOptions = {
               select: ID_ONLY_SELECT,
             });
             console.log('[SignIn] Auto-verified email for OAuth user');
+          }
+
+          // WS-20 (D-22): an account with two-factor authentication is not signed in by an OAuth
+          // provider alone. The same challenge a right password gets is returned as a redirect:
+          // NextAuth sends the browser there BEFORE it links the identity or makes a session, and
+          // the code page ends in the credentials completion, which stamps `mfa`. Fails closed: a
+          // lookup or signing error reaches the catch below and refuses the sign-in.
+          const owed = await secondFactorOwner(
+            account,
+            existingUser,
+            user.email
+          );
+          if (owed) {
+            console.log(
+              '[SignIn] Second factor required for',
+              account.provider
+            );
+            return `/verify-2fa?token=${encodeURIComponent(signChallenge(owed))}`;
           }
 
           // Update profile picture from OAuth if user doesn't have one
@@ -910,6 +973,15 @@ export const authOptions: NextAuthOptions = {
 
         // When the person signed in: an ADMIN session ends 12 hours after it.
         token.authTime = Math.floor(Date.now() / 1000);
+
+        // WS-20: the proof of a completed second-factor code travels from the user object the
+        // credentials completion returned. Exactly true; anything else is no proof, and a claim the
+        // token carried from an earlier sign-in is not carried over.
+        if (user.mfa === true) {
+          token.mfa = true;
+        } else {
+          delete token.mfa;
+        }
 
         // A sign-in that cannot be tied to an account is refused, never issued as a session
         // without id, tier or role (OAuth lands on /login?error=Callback, the credentials
@@ -1021,6 +1093,13 @@ export const authOptions: NextAuthOptions = {
           session.user.tier = token.tier as UserTier;
           session.user.role = token.role as UserRole;
           session.user.isAffiliate = token.isAffiliate as boolean;
+          // WS-20 (D-22): an ADMIN session that did not complete a second-factor code is a USER to
+          // every check of the role, the eight inline admin routes included. requireAdmin() and
+          // requireAdminPage() name the reason (they look the account up and ask for the proof).
+          session.user.mfa = token.mfa === true;
+          if (session.user.role === 'ADMIN' && !session.user.mfa) {
+            session.user.role = 'USER';
+          }
           // WS-12b: every check of the role, the inline ones included, sees a USER.
           if (token.adminUnverified) {
             session.user.role = 'USER';

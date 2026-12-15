@@ -23,9 +23,12 @@
 import fs from 'fs';
 import path from 'path';
 
+import jwt from 'jsonwebtoken';
+
 const mockUserFindUnique = jest.fn();
 const mockUserUpdate = jest.fn();
 const mockUserCreate = jest.fn();
+const mockAccountFindUnique = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
   prisma: {
@@ -34,7 +37,7 @@ jest.mock('@/lib/db/prisma', () => ({
       update: (...a: unknown[]) => mockUserUpdate(...a),
       create: (...a: unknown[]) => mockUserCreate(...a),
     },
-    account: { findUnique: jest.fn() },
+    account: { findUnique: (...a: unknown[]) => mockAccountFindUnique(...a) },
   },
 }));
 
@@ -128,6 +131,7 @@ describe('OAuth account linking (CODE-05)', () => {
     mockUserFindUnique.mockReset();
     mockUserUpdate.mockReset();
     mockUserCreate.mockReset();
+    mockAccountFindUnique.mockReset();
     jest.spyOn(console, 'log').mockImplementation(() => {});
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -386,6 +390,314 @@ describe('OAuth account linking (CODE-05)', () => {
           profile: {},
         })
       ).resolves.toBe(true);
+    });
+  });
+
+  // WS-20 (D-22): an OAuth sign-in to an account that has two-factor authentication is not a
+  // session: it is sent to the code page with a challenge, exactly as a right password is. Only for
+  // an identity that is entitled to the account (already linked, or Google with a verified address):
+  // anyone else falls through to NextAuth, which refuses to link them by e-mail.
+  describe('signIn callback: a 2FA account is asked for its code (WS-20)', () => {
+    const SECRET = 'oauth-second-factor-test-secret';
+    const savedSecret = process.env['NEXTAUTH_SECRET'];
+
+    beforeEach(() => setEnv('NEXTAUTH_SECRET', SECRET));
+    afterEach(() => setEnv('NEXTAUTH_SECRET', savedSecret));
+
+    const googleAccount = {
+      provider: 'google',
+      type: 'oauth',
+      providerAccountId: 'google-sub-1',
+    };
+    const googleUser = {
+      id: 'google-sub-1',
+      email: 'alice@example.com',
+      name: 'Alice',
+      image: null,
+    };
+    const googleProfile = {
+      sub: 'google-sub-1',
+      email: 'alice@example.com',
+      email_verified: true,
+    };
+    const linkedInAccount = {
+      provider: 'linkedin',
+      type: 'oauth',
+      providerAccountId: 'li-1',
+    };
+    const linkedInUser = {
+      id: 'li-1',
+      email: 'alice@example.com',
+      name: 'Alice',
+    };
+
+    /** The row the callback reads by e-mail address. */
+    const owner = (extra: Record<string, unknown> = {}) => ({
+      id: 'user-existing',
+      isActive: true,
+      emailVerified: new Date('2026-01-01'),
+      image: 'https://example.com/a.png',
+      twoFactorEnabled: true,
+      accounts: [{ id: 'acc-1' }],
+      ...extra,
+    });
+
+    /** The row of the account an identity is already linked to. */
+    const linkedTo = (extra: Record<string, unknown> = {}) => ({
+      user: {
+        id: 'user-existing',
+        email: 'alice@example.com',
+        twoFactorEnabled: true,
+        ...extra,
+      },
+    });
+
+    function claimsOf(result: unknown): jwt.JwtPayload {
+      expect(typeof result).toBe('string');
+      const url = new URL(result as string, 'https://app.example');
+      expect(url.pathname).toBe('/verify-2fa');
+      const token = url.searchParams.get('token');
+      expect(token).toBeTruthy();
+      return jwt.verify(token as string, SECRET, {
+        algorithms: ['HS256'],
+        issuer: 'davintrade-2fa',
+      }) as jwt.JwtPayload;
+    }
+
+    it('sends a verified Google sign-in to the account that owns the address to the code page (the finding)', async () => {
+      mockUserFindUnique.mockResolvedValue(owner());
+      mockAccountFindUnique.mockResolvedValue(null);
+
+      const result = await signIn()({
+        user: { ...googleUser },
+        account: googleAccount,
+        profile: googleProfile,
+      });
+
+      const claims = claimsOf(result);
+      expect(claims['purpose']).toBe('2fa_challenge');
+      expect(claims.sub).toBe('user-existing');
+      expect(claims['email']).toBe('alice@example.com');
+    });
+
+    it('sends a Google sign-in whose identity is already linked to the code page', async () => {
+      mockUserFindUnique.mockResolvedValue(owner());
+      mockAccountFindUnique.mockResolvedValue(linkedTo());
+
+      const result = await signIn()({
+        user: { ...googleUser },
+        account: googleAccount,
+        profile: googleProfile,
+      });
+
+      expect(claimsOf(result).sub).toBe('user-existing');
+    });
+
+    it.each([
+      [
+        'linkedin',
+        linkedInAccount,
+        linkedInUser,
+        { email: 'alice@example.com' },
+      ],
+      [
+        'twitter',
+        { provider: 'twitter', type: 'oauth', providerAccountId: 'x-1' },
+        { id: 'x-1', email: null, name: 'Alice' },
+        {},
+      ],
+    ])(
+      'sends an already linked %s identity to the code page, whatever address it carries',
+      async (_provider, account, user, profile) => {
+        // The row found by address is not the owner (X sends none: a placeholder is looked up).
+        mockUserFindUnique.mockResolvedValue(null);
+        mockAccountFindUnique.mockResolvedValue(
+          linkedTo({ id: 'user-owner', email: 'owner@example.com' })
+        );
+
+        const result = await signIn()({
+          user: { ...user },
+          account,
+          profile,
+        });
+
+        const claims = claimsOf(result);
+        expect(claims.sub).toBe('user-owner');
+        expect(claims['email']).toBe('owner@example.com');
+      }
+    );
+
+    it('asks the owner of the linked identity, not the account the address belongs to', async () => {
+      mockUserFindUnique.mockResolvedValue(owner({ twoFactorEnabled: false }));
+      mockAccountFindUnique.mockResolvedValue(
+        linkedTo({ id: 'user-owner', email: 'owner@example.com' })
+      );
+
+      const result = await signIn()({
+        user: { ...linkedInUser },
+        account: linkedInAccount,
+        profile: { email: 'alice@example.com' },
+      });
+
+      expect(claimsOf(result).sub).toBe('user-owner');
+    });
+
+    it('does not ask for a code when the linked owner has none (NextAuth signs the owner in, not the address)', async () => {
+      mockUserFindUnique.mockResolvedValue(owner());
+      mockAccountFindUnique.mockResolvedValue(
+        linkedTo({ id: 'user-owner', twoFactorEnabled: false })
+      );
+
+      await expect(
+        signIn()({
+          user: { ...googleUser },
+          account: googleAccount,
+          profile: googleProfile,
+        })
+      ).resolves.toBe(true);
+    });
+
+    it('gives an unlinked LinkedIn identity no challenge: it falls through to NextAuth, which refuses it', async () => {
+      mockUserFindUnique.mockResolvedValue(owner());
+      mockAccountFindUnique.mockResolvedValue(null);
+
+      await expect(
+        signIn()({
+          user: { ...linkedInUser },
+          account: linkedInAccount,
+          profile: { email: 'alice@example.com' },
+        })
+      ).resolves.toBe(true);
+    });
+
+    it('does not turn a challenge into a refusal for a person without 2FA', async () => {
+      mockUserFindUnique.mockResolvedValue(owner({ twoFactorEnabled: false }));
+      mockAccountFindUnique.mockResolvedValue(
+        linkedTo({ twoFactorEnabled: false })
+      );
+
+      await expect(
+        signIn()({
+          user: { ...googleUser },
+          account: googleAccount,
+          profile: googleProfile,
+        })
+      ).resolves.toBe(true);
+    });
+
+    it('leaves a new person alone', async () => {
+      mockUserFindUnique.mockResolvedValue(null);
+      mockAccountFindUnique.mockResolvedValue(null);
+
+      await expect(
+        signIn()({
+          user: { ...googleUser },
+          account: googleAccount,
+          profile: googleProfile,
+        })
+      ).resolves.toBe(true);
+    });
+
+    it('still refuses an unverified Google profile, with no challenge', async () => {
+      mockUserFindUnique.mockResolvedValue(owner());
+      mockAccountFindUnique.mockResolvedValue(linkedTo());
+
+      await expect(
+        signIn()({
+          user: { ...googleUser },
+          account: googleAccount,
+          profile: { ...googleProfile, email_verified: false },
+        })
+      ).resolves.toBe(false);
+    });
+
+    it('still refuses a deactivated 2FA account the same way, with no challenge', async () => {
+      mockUserFindUnique.mockResolvedValue(owner({ isActive: false }));
+      mockAccountFindUnique.mockResolvedValue(linkedTo());
+
+      await expect(
+        signIn()({
+          user: { ...googleUser },
+          account: googleAccount,
+          profile: googleProfile,
+        })
+      ).resolves.toBe('/login?error=ACCOUNT_DEACTIVATED');
+    });
+
+    it('still refuses the takeover of an unverified e-mail and password account that has 2FA', async () => {
+      mockUserFindUnique.mockResolvedValue(
+        owner({ emailVerified: null, accounts: [] })
+      );
+      mockAccountFindUnique.mockResolvedValue(null);
+
+      await expect(
+        signIn()({
+          user: { ...googleUser },
+          account: googleAccount,
+          profile: googleProfile,
+        })
+      ).resolves.toBe(false);
+      expect(mockUserUpdate).not.toHaveBeenCalled();
+    });
+
+    it('verifies the address first (the existing step), then asks for the code', async () => {
+      mockUserFindUnique.mockResolvedValue(owner({ emailVerified: null }));
+      mockAccountFindUnique.mockResolvedValue(linkedTo());
+
+      const result = await signIn()({
+        user: { ...googleUser },
+        account: googleAccount,
+        profile: googleProfile,
+      });
+
+      expect(claimsOf(result).sub).toBe('user-existing');
+      expect(mockUserUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'user-existing' },
+          data: { emailVerified: expect.any(Date) },
+        })
+      );
+    });
+
+    it('fails closed when the identity cannot be looked up', async () => {
+      mockUserFindUnique.mockResolvedValue(owner());
+      mockAccountFindUnique.mockRejectedValue(new Error('connection reset'));
+
+      await expect(
+        signIn()({
+          user: { ...googleUser },
+          account: googleAccount,
+          profile: googleProfile,
+        })
+      ).resolves.toBe(false);
+    });
+
+    it('reads the identity by provider and id, and the flag with an explicit select', async () => {
+      mockUserFindUnique.mockResolvedValue(owner());
+      mockAccountFindUnique.mockResolvedValue(null);
+
+      await signIn()({
+        user: { ...googleUser },
+        account: googleAccount,
+        profile: googleProfile,
+      });
+
+      expect(mockAccountFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            provider_providerAccountId: {
+              provider: 'google',
+              providerAccountId: 'google-sub-1',
+            },
+          },
+          select: expect.objectContaining({ user: expect.anything() }),
+        })
+      );
+      expect(mockUserFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({ twoFactorEnabled: true }),
+        })
+      );
     });
   });
 });

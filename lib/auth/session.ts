@@ -314,6 +314,13 @@ export async function isAdmin(): Promise<boolean> {
 export const ADMIN_2FA_REQUIRED_CODE = 'ADMIN_2FA_REQUIRED';
 
 /**
+ * WS-20: what an ADMIN whose session did not complete a second-factor code is refused with (403).
+ * The account having 2FA is not enough: this sign-in must have asked for the code (an OAuth sign-in
+ * or a session from before the proof existed did not).
+ */
+export const ADMIN_MFA_REQUIRED_CODE = 'ADMIN_MFA_REQUIRED';
+
+/**
  * CODE-09: does the account that holds the ADMIN role have two-factor authentication switched on?
  * Answered by the 30 s snapshot of `getSessionState` (the same read that refreshed the role into the
  * token), so for a signed-in admin it costs no query. Fails closed: only a flag that is exactly true
@@ -401,6 +408,16 @@ export async function requireAdmin(): Promise<Session> {
       );
     }
 
+    // WS-20: and this session must carry the proof of a completed code. After the account checks,
+    // so an account without 2FA keeps its own answer.
+    if (session.user?.mfa !== true) {
+      throw new AuthError(
+        'A second-factor sign-in is required for administrator access',
+        ADMIN_MFA_REQUIRED_CODE,
+        403
+      );
+    }
+
     // Update session user in-memory, only for an admin who passed every check
     if (promote) session.user.role = 'ADMIN';
 
@@ -478,6 +495,12 @@ export const requireAdminPage = cache(async (): Promise<Session> => {
   }
   if (twoFactor === 'unverifiable') {
     throw new Error('Unable to verify administrator status');
+  }
+
+  // WS-20: as in requireAdmin(): no proof of a completed code in this session, no admin page. The
+  // admin signs in again, and the sign-in asks for the code.
+  if (session.user.mfa !== true) {
+    redirect('/login');
   }
 
   // Promote the shared session object only for an admin who passed every check

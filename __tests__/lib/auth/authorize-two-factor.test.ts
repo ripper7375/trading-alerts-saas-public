@@ -367,6 +367,31 @@ describe('authorize() asks for the second factor', () => {
       expect(args.select['twoFactorEnabled']).toBe(true);
     });
 
+    it('stamps the user of a completed code with mfa: true (WS-20): the only place a proof of the second factor is made', async () => {
+      mockUserFindUnique.mockResolvedValue(await userRow());
+
+      const result = await credentialsAuthorize()({
+        email: SENTINEL,
+        password: token('2fa_verified', { payload: { chal: 'chal-1' } }),
+      });
+
+      expect(result).toHaveProperty('mfa', true);
+    });
+
+    it('does not stamp a password sign-in of a user without 2FA (WS-20)', async () => {
+      mockUserFindUnique.mockResolvedValue(
+        await userRow({ twoFactorEnabled: false })
+      );
+
+      const result = await credentialsAuthorize()({
+        email: 'alice@example.com',
+        password: 'correct-password',
+      });
+
+      expect(result).toMatchObject({ id: 'user-1' });
+      expect(result).not.toHaveProperty('mfa');
+    });
+
     it('marks the completion as used for 120 seconds and refuses the same completion a second time', async () => {
       mockUserFindUnique.mockResolvedValue(await userRow());
       const completion = token('2fa_verified', { payload: { chal: 'chal-1' } });

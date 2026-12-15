@@ -48,7 +48,8 @@ jest.mock('@/lib/auth/auth-options', () => ({
   authOptions: {},
 }));
 
-import { requireAdminPage } from '@/lib/auth/session';
+import { AuthError } from '@/lib/auth/errors';
+import { requireAdmin, requireAdminPage } from '@/lib/auth/session';
 import { clearUserActiveCache } from '@/lib/auth/user-active';
 
 // Read before any test runs: clearAllMocks would erase the calls
@@ -57,7 +58,12 @@ const cacheSpy = (jest.requireMock('react') as { __cacheSpy: jest.Mock })
 const cacheResultsAtImport = cacheSpy.mock.results.map((r) => r.value);
 
 const adminSession = {
-  user: { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+  user: {
+    id: 'admin-1',
+    email: 'admin@example.com',
+    role: 'ADMIN',
+    mfa: true,
+  },
   expires: '2099-01-01',
 };
 const userSession = {
@@ -158,7 +164,12 @@ describe('requireAdminPage', () => {
 
     it('is redirected too when the JWT role claim is stale and the database says ADMIN', async () => {
       const stale = {
-        user: { id: 'user-2', email: 'new-admin@example.com', role: 'USER' },
+        user: {
+          id: 'user-2',
+          email: 'new-admin@example.com',
+          role: 'USER',
+          mfa: true,
+        },
         expires: '2099-01-01',
       };
       mockGetServerSession.mockResolvedValue(stale);
@@ -171,7 +182,12 @@ describe('requireAdminPage', () => {
 
     it('does not promote the shared session to ADMIN in memory when it redirects', async () => {
       const stale = {
-        user: { id: 'user-2', email: 'new-admin@example.com', role: 'USER' },
+        user: {
+          id: 'user-2',
+          email: 'new-admin@example.com',
+          role: 'USER',
+          mfa: true,
+        },
         expires: '2099-01-01',
       };
       mockGetServerSession.mockResolvedValue(stale);
@@ -283,7 +299,12 @@ describe('requireAdminPage', () => {
 
   it('lets a freshly promoted admin through when the JWT role claim is stale (same fallback as the layout)', async () => {
     const stale = {
-      user: { id: 'user-2', email: 'new-admin@example.com', role: 'USER' },
+      user: {
+        id: 'user-2',
+        email: 'new-admin@example.com',
+        role: 'USER',
+        mfa: true,
+      },
       expires: '2099-01-01',
     };
     mockGetServerSession.mockResolvedValue(stale);
@@ -302,6 +323,175 @@ describe('requireAdminPage', () => {
     await expect(requireAdminPage()).rejects.toThrow('connection refused');
 
     expect(mockRedirect).not.toHaveBeenCalled();
+  });
+});
+
+// WS-20 (D-22): an ADMIN needs the proof of a completed second factor in THIS session (`mfa: true`),
+// on top of the account having 2FA. The session callback reports an ADMIN without it as a USER, so
+// the database fallback below is what the guards actually meet: it must not let such a session in.
+describe('an admin session without the proof of a second factor (WS-20)', () => {
+  const noProof = {
+    user: {
+      id: 'admin-1',
+      email: 'admin@example.com',
+      role: 'USER',
+      mfa: false,
+    },
+    expires: '2099-01-01',
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetServerSession.mockReset();
+    mockFindUnique.mockReset();
+    clearUserActiveCache();
+  });
+
+  describe('requireAdminPage', () => {
+    it('redirects to /login (the admin signs in again with a code), never returns the session', async () => {
+      mockGetServerSession.mockResolvedValue(noProof);
+      serveAccount(accountRow());
+
+      await expect(requireAdminPage()).rejects.toThrow('NEXT_REDIRECT:/login');
+
+      expect(mockRedirect).toHaveBeenCalledWith('/login');
+      expect(noProof.user.role).toBe('USER');
+    });
+
+    it('redirects an ADMIN-role session whose proof is missing, absent or not exactly true', async () => {
+      for (const mfa of [undefined, false, 'true', 1, null]) {
+        clearUserActiveCache();
+        mockRedirect.mockClear();
+        mockGetServerSession.mockResolvedValue({
+          user: {
+            id: 'admin-1',
+            email: 'admin@example.com',
+            role: 'ADMIN',
+            mfa,
+          },
+          expires: '2099-01-01',
+        });
+        serveAccount(accountRow());
+
+        await expect(requireAdminPage()).rejects.toThrow(
+          'NEXT_REDIRECT:/login'
+        );
+      }
+    });
+
+    it('asks for two-factor authentication first when the account has none (the existing redirect)', async () => {
+      mockGetServerSession.mockResolvedValue(noProof);
+      serveAccount(accountRow({ twoFactorEnabled: false }));
+
+      await expect(requireAdminPage()).rejects.toThrow(
+        'NEXT_REDIRECT:/settings/security'
+      );
+    });
+
+    it('still refuses a non-admin as a non-admin', async () => {
+      mockGetServerSession.mockResolvedValue({
+        user: {
+          id: 'user-1',
+          email: 'user@example.com',
+          role: 'USER',
+          mfa: true,
+        },
+        expires: '2099-01-01',
+      });
+      serveAccount(accountRow({ role: 'USER' }));
+
+      await expect(requireAdminPage()).rejects.toThrow(
+        'NEXT_REDIRECT:/dashboard?error=forbidden'
+      );
+    });
+
+    it('lets a session through once it has the proof (the role claim may be stale)', async () => {
+      mockGetServerSession.mockResolvedValue({
+        user: { ...noProof.user, mfa: true },
+        expires: '2099-01-01',
+      });
+      serveAccount(accountRow());
+
+      const session = await requireAdminPage();
+
+      expect(session.user.role).toBe('ADMIN');
+      expect(mockRedirect).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('requireAdmin', () => {
+    async function refusal(): Promise<AuthError> {
+      try {
+        await requireAdmin();
+      } catch (error) {
+        return error as AuthError;
+      }
+      throw new Error('requireAdmin returned a session');
+    }
+
+    it('answers 403 ADMIN_MFA_REQUIRED, after the account check', async () => {
+      mockGetServerSession.mockResolvedValue(noProof);
+      serveAccount(accountRow());
+
+      const error = await refusal();
+
+      expect(error).toBeInstanceOf(AuthError);
+      expect(error.code).toBe('ADMIN_MFA_REQUIRED');
+      expect(error.statusCode).toBe(403);
+      expect(noProof.user.role).toBe('USER');
+    });
+
+    it('refuses an ADMIN-role session whose proof is missing, absent or not exactly true', async () => {
+      for (const mfa of [undefined, false, 'true', 1, null]) {
+        clearUserActiveCache();
+        mockGetServerSession.mockResolvedValue({
+          user: {
+            id: 'admin-1',
+            email: 'admin@example.com',
+            role: 'ADMIN',
+            mfa,
+          },
+          expires: '2099-01-01',
+        });
+        serveAccount(accountRow());
+
+        expect((await refusal()).code).toBe('ADMIN_MFA_REQUIRED');
+      }
+    });
+
+    it('keeps ADMIN_2FA_REQUIRED for an account without 2FA', async () => {
+      mockGetServerSession.mockResolvedValue(noProof);
+      serveAccount(accountRow({ twoFactorEnabled: false }));
+
+      expect((await refusal()).code).toBe('ADMIN_2FA_REQUIRED');
+    });
+
+    it('keeps ADMIN_REQUIRED for a non-admin account, proof or not', async () => {
+      mockGetServerSession.mockResolvedValue({
+        user: {
+          id: 'user-1',
+          email: 'user@example.com',
+          role: 'USER',
+          mfa: true,
+        },
+        expires: '2099-01-01',
+      });
+      serveAccount(accountRow({ role: 'USER' }));
+
+      expect((await refusal()).code).toBe('ADMIN_REQUIRED');
+    });
+
+    it('returns the session, promoted, once it has the proof', async () => {
+      const session = {
+        user: { ...noProof.user, mfa: true },
+        expires: '2099-01-01',
+      };
+      mockGetServerSession.mockResolvedValue(session);
+      serveAccount(accountRow());
+
+      await expect(requireAdmin()).resolves.toBe(session);
+      expect(session.user.role).toBe('ADMIN');
+    });
   });
 });
 

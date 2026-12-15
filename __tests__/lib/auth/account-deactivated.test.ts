@@ -25,6 +25,8 @@ jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
   prisma: {
     user: { findUnique: (...a: unknown[]) => mockUserFindUnique(...a) },
+    // WS-20: the OAuth signIn callback asks whether the identity is already linked (no: unlinked).
+    account: { findUnique: jest.fn() },
   },
 }));
 

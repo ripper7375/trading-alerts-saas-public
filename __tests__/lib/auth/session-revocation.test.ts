@@ -1096,6 +1096,7 @@ describe('an ADMIN session that cannot be checked (WS-12b)', () => {
     sessionToken({
       role: 'ADMIN',
       authTime: Math.floor(Date.now() / 1000),
+      mfa: true, // WS-20: an admin session that completed a second-factor code
       ...extra,
     });
 

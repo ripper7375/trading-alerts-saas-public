@@ -406,7 +406,7 @@ describe('Session Helper Functions', () => {
 
     it('should return session when user is admin and has two-factor authentication', async () => {
       const mockSession = {
-        user: { id: 'user-123', role: 'ADMIN' },
+        user: { id: 'user-123', role: 'ADMIN', mfa: true },
         expires: '2025-12-31',
       };
 
@@ -449,7 +449,8 @@ describe('Session Helper Functions', () => {
   // from the same 30 s snapshot as the session version, role and tier (lib/auth/user-active.ts).
   describe('requireAdmin and two-factor authentication (CODE-09)', () => {
     const adminSession = (role = 'ADMIN') => ({
-      user: { id: 'admin-1', role },
+      // WS-20: an admin session that completed a code carries mfa: true.
+      user: { id: 'admin-1', role, mfa: true },
       expires: '2025-12-31',
     });
 

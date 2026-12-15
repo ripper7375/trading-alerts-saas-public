@@ -518,6 +518,8 @@ describe('a demoted admin behind requireAdmin() and requireAdminPage()', () => {
     tier: 'PRO',
     isAffiliate: false,
     authTime: nowSec(),
+    // WS-20: the cookie of an admin who completed a second-factor code.
+    mfa: true,
   });
 
   it('is refused by requireAdmin() once the 30 s cache window has passed', async () => {
@@ -583,6 +585,7 @@ describe('an admin without two-factor authentication behind the real callbacks (
         tier: 'PRO',
         isAffiliate: false,
         authTime: nowSec(),
+        mfa: true, // WS-20: a session that completed a code
       });
       const callback = authOptions.callbacks?.session;
       if (!callback) throw new Error('session callback missing');
