@@ -35,6 +35,14 @@ export default async function AccountSettingsPage(): Promise<React.ReactElement>
     select: { status: true, expiresAt: true, confirmedAt: true },
   });
 
+  // Accounts created through social login (OAuth) have `User.password === null`.
+  // Only this boolean reaches the client -- never the hash or the user row.
+  const userRow = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { password: true },
+  });
+  const hasPassword = Boolean(userRow?.password);
+
   const initialDeletionStatus: DeletionStatus | null = activeDeletionRequest
     ? {
         status: activeDeletionRequest.status as 'PENDING' | 'CONFIRMED',
@@ -44,6 +52,9 @@ export default async function AccountSettingsPage(): Promise<React.ReactElement>
     : null;
 
   return (
-    <AccountSettingsClient initialDeletionStatus={initialDeletionStatus} />
+    <AccountSettingsClient
+      initialDeletionStatus={initialDeletionStatus}
+      hasPassword={hasPassword}
+    />
   );
 }

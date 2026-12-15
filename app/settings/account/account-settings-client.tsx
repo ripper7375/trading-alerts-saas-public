@@ -82,6 +82,26 @@ export interface DeletionStatus {
 
 interface AccountSettingsClientProps {
   initialDeletionStatus: DeletionStatus | null;
+  /**
+   * False for accounts created through social login (`User.password === null`):
+   * they have no current password, so the Change Password form would always
+   * fail and a "Set Password" card is shown instead.
+   */
+  hasPassword: boolean;
+}
+
+/**
+ * The readable reason in a failed API response. NestJS exceptions answer
+ * `{ statusCode, message, error: 'Bad Request' }` (and `message` is an array
+ * for validation pipes); the Next.js routes answer `{ error }`.
+ */
+function getApiErrorMessage(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const { message, error } = data as { message?: unknown; error?: unknown };
+  const first = Array.isArray(message) ? message[0] : message;
+  if (typeof first === 'string' && first.trim()) return first;
+  if (typeof error === 'string' && error.trim()) return error;
+  return null;
 }
 
 function getDeviceIcon(
@@ -107,7 +127,28 @@ function getDeviceIcon(
   return Laptop;
 }
 
+type PasswordRequirement = 'length' | 'uppercase' | 'lowercase' | 'number';
+
+/**
+ * The first rule the new password breaks, or null when it meets all four.
+ * Shared by the submit check, the strength meter and the live hint so they
+ * can never disagree (a password that cannot be submitted is never "Strong").
+ */
+function getFirstUnmetRequirement(
+  password: string
+): PasswordRequirement | null {
+  if (password.length < 8) return 'length';
+  if (!/[A-Z]/.test(password)) return 'uppercase';
+  if (!/[a-z]/.test(password)) return 'lowercase';
+  if (!/[0-9]/.test(password)) return 'number';
+  return null;
+}
+
 function getPasswordStrength(password: string): PasswordStrength {
+  // A password that misses a required rule is rejected on submit, so it is
+  // never shown as medium or strong.
+  if (getFirstUnmetRequirement(password) !== null) return 'weak';
+
   let score = 0;
   if (password.length >= 8) score++;
   if (password.length >= 12) score++;
@@ -268,6 +309,7 @@ function PendingDeletionBanner({
 
 export function AccountSettingsClient({
   initialDeletionStatus,
+  hasPassword,
 }: AccountSettingsClientProps): React.ReactElement {
   const { t } = useLocale();
   const { data: session } = useSession();
@@ -366,6 +408,44 @@ export function AccountSettingsClient({
     ? getPasswordStrength(newPassword)
     : null;
 
+  const unmetRequirement = newPassword
+    ? getFirstUnmetRequirement(newPassword)
+    : null;
+
+  function getRequirementMessage(requirement: PasswordRequirement): string {
+    switch (requirement) {
+      case 'length':
+        return t(
+          'settings.account.error_password_min_length',
+          'New password must be at least 8 characters'
+        );
+      case 'uppercase':
+        return t(
+          'settings.account.error_password_uppercase',
+          'Password must contain at least one uppercase letter'
+        );
+      case 'lowercase':
+        return t(
+          'settings.account.error_password_lowercase',
+          'Password must contain at least one lowercase letter'
+        );
+      case 'number':
+        return t(
+          'settings.account.error_password_number',
+          'Password must contain at least one number'
+        );
+    }
+  }
+
+  /** Editing any password field dismisses a stale error or success notice. */
+  const handlePasswordFieldChange =
+    (setter: (value: string) => void) =>
+    (e: React.ChangeEvent<HTMLInputElement>): void => {
+      setter(e.target.value);
+      setPasswordError(null);
+      setPasswordChangeSuccess(false);
+    };
+
   const togglePasswordVisibility = (field: keyof PasswordVisibility): void => {
     setShowPasswords((prev) => ({ ...prev, [field]: !prev[field] }));
   };
@@ -384,43 +464,9 @@ export function AccountSettingsClient({
       return;
     }
 
-    if (newPassword.length < 8) {
-      setPasswordError(
-        t(
-          'settings.account.error_password_min_length',
-          'New password must be at least 8 characters'
-        )
-      );
-      return;
-    }
-
-    if (!/[A-Z]/.test(newPassword)) {
-      setPasswordError(
-        t(
-          'settings.account.error_password_uppercase',
-          'Password must contain at least one uppercase letter'
-        )
-      );
-      return;
-    }
-
-    if (!/[a-z]/.test(newPassword)) {
-      setPasswordError(
-        t(
-          'settings.account.error_password_lowercase',
-          'Password must contain at least one lowercase letter'
-        )
-      );
-      return;
-    }
-
-    if (!/[0-9]/.test(newPassword)) {
-      setPasswordError(
-        t(
-          'settings.account.error_password_number',
-          'Password must contain at least one number'
-        )
-      );
+    const unmet = getFirstUnmetRequirement(newPassword);
+    if (unmet) {
+      setPasswordError(getRequirementMessage(unmet));
       return;
     }
 
@@ -439,9 +485,9 @@ export function AccountSettingsClient({
       });
 
       if (!response.ok) {
-        const data = await response.json();
+        const data: unknown = await response.json().catch(() => null);
         throw new Error(
-          data.error ||
+          getApiErrorMessage(data) ??
             t(
               'settings.account.error_change_password',
               'Failed to change password'
@@ -622,202 +668,238 @@ export function AccountSettingsClient({
         />
       )}
 
+      {/* Social-login accounts have no password: verify the email through the
+          existing reset flow instead of a Change Password form that cannot work. */}
+      {!hasPassword && (
+        <section className="mb-8" data-testid="set-password-section">
+          <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+            <Lock className="h-5 w-5" />
+            {t('settings.account.set_password_title', 'Set a Password')}
+          </h3>
+          <Card>
+            <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  'settings.account.set_password_desc',
+                  'Your account signs in with a social login, so it does not have a password yet. To add one, we will email a secure link to the address on your account.'
+                )}
+              </p>
+              <Link href="/forgot-password" className="shrink-0">
+                <Button variant="outline">
+                  {t(
+                    'settings.account.set_password_button',
+                    'Email Me a Password Setup Link'
+                  )}
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
       {/* Change Password Section */}
-      <section className="mb-8">
-        <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
-          <Lock className="h-5 w-5" />
-          {t('Change Password', 'Change Password')}
-        </h3>
-        <form onSubmit={handlePasswordChange} className="space-y-4">
-          <div>
-            <Label htmlFor="currentPassword" className="text-sm font-medium">
-              {t('Current Password', 'Current Password')}
-            </Label>
-            <div className="relative mt-1">
-              <Input
-                id="currentPassword"
-                type={showPasswords.current ? 'text' : 'password'}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder={t(
-                  'settings.account.enter_current_password',
-                  'Enter current password'
-                )}
-              />
-              <button
-                type="button"
-                onClick={() => togglePasswordVisibility('current')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={
-                  showPasswords.current
-                    ? t(
-                        'settings.account.hide_current_password',
-                        'Hide current password'
-                      )
-                    : t(
-                        'settings.account.show_current_password',
-                        'Show current password'
-                      )
-                }
-              >
-                {showPasswords.current ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <Label htmlFor="newPassword" className="text-sm font-medium">
-              {t('New Password', 'New Password')}
-            </Label>
-            <div className="relative mt-1">
-              <Input
-                id="newPassword"
-                type={showPasswords.new ? 'text' : 'password'}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder={t(
-                  'settings.account.enter_new_password',
-                  'Enter new password'
-                )}
-              />
-              <button
-                type="button"
-                onClick={() => togglePasswordVisibility('new')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={
-                  showPasswords.new
-                    ? t(
-                        'settings.account.hide_new_password',
-                        'Hide new password'
-                      )
-                    : t(
-                        'settings.account.show_new_password',
-                        'Show new password'
-                      )
-                }
-              >
-                {showPasswords.new ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-            {newPassword && passwordStrength && (
-              <div className="mt-2">
-                <div className="mb-1 flex justify-between text-xs">
-                  <span className="text-muted-foreground">
-                    {t(
-                      'settings.account.password_strength',
-                      'Password strength:'
-                    )}
-                  </span>
-                  <span
-                    className={`font-semibold ${
-                      passwordStrength === 'strong'
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : passwordStrength === 'medium'
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-red-600'
-                    }`}
-                  >
-                    {passwordStrength === 'strong'
-                      ? t('settings.account.strength_strong', 'Strong')
-                      : passwordStrength === 'medium'
-                        ? t('settings.account.strength_medium', 'Medium')
-                        : t('settings.account.strength_weak', 'Weak')}
-                  </span>
-                </div>
-                <div className="h-1 w-full rounded-full bg-muted">
-                  <div
-                    className={`h-1 rounded-full transition-all ${getPasswordStrengthColor(passwordStrength)}`}
-                    style={{
-                      width: `${getPasswordStrengthPercent(passwordStrength)}%`,
-                    }}
-                  />
-                </div>
+      {hasPassword && (
+        <section className="mb-8">
+          <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+            <Lock className="h-5 w-5" />
+            {t('Change Password', 'Change Password')}
+          </h3>
+          <form onSubmit={handlePasswordChange} className="space-y-4">
+            <div>
+              <Label htmlFor="currentPassword" className="text-sm font-medium">
+                {t('Current Password', 'Current Password')}
+              </Label>
+              <div className="relative mt-1">
+                <Input
+                  id="currentPassword"
+                  type={showPasswords.current ? 'text' : 'password'}
+                  value={currentPassword}
+                  onChange={handlePasswordFieldChange(setCurrentPassword)}
+                  placeholder={t(
+                    'settings.account.enter_current_password',
+                    'Enter current password'
+                  )}
+                />
+                <button
+                  type="button"
+                  onClick={() => togglePasswordVisibility('current')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={
+                    showPasswords.current
+                      ? t(
+                          'settings.account.hide_current_password',
+                          'Hide current password'
+                        )
+                      : t(
+                          'settings.account.show_current_password',
+                          'Show current password'
+                        )
+                  }
+                >
+                  {showPasswords.current ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
               </div>
-            )}
-          </div>
-
-          <div>
-            <Label htmlFor="confirmPassword" className="text-sm font-medium">
-              {t('Confirm New Password', 'Confirm New Password')}
-            </Label>
-            <div className="relative mt-1">
-              <Input
-                id="confirmPassword"
-                type={showPasswords.confirm ? 'text' : 'password'}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder={t(
-                  'settings.account.confirm_new_password_placeholder',
-                  'Confirm new password'
-                )}
-              />
-              <button
-                type="button"
-                onClick={() => togglePasswordVisibility('confirm')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={
-                  showPasswords.confirm
-                    ? t(
-                        'settings.account.hide_password_confirmation',
-                        'Hide password confirmation'
-                      )
-                    : t(
-                        'settings.account.show_password_confirmation',
-                        'Show password confirmation'
-                      )
-                }
-              >
-                {showPasswords.confirm ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
             </div>
-            {confirmPassword && newPassword !== confirmPassword && (
-              <p className="mt-1 text-xs text-red-600">
-                {t('Passwords do not match')}
+
+            <div>
+              <Label htmlFor="newPassword" className="text-sm font-medium">
+                {t('New Password', 'New Password')}
+              </Label>
+              <div className="relative mt-1">
+                <Input
+                  id="newPassword"
+                  type={showPasswords.new ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={handlePasswordFieldChange(setNewPassword)}
+                  placeholder={t(
+                    'settings.account.enter_new_password',
+                    'Enter new password'
+                  )}
+                />
+                <button
+                  type="button"
+                  onClick={() => togglePasswordVisibility('new')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={
+                    showPasswords.new
+                      ? t(
+                          'settings.account.hide_new_password',
+                          'Hide new password'
+                        )
+                      : t(
+                          'settings.account.show_new_password',
+                          'Show new password'
+                        )
+                  }
+                >
+                  {showPasswords.new ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {newPassword && passwordStrength && (
+                <div className="mt-2">
+                  <div className="mb-1 flex justify-between text-xs">
+                    <span className="text-muted-foreground">
+                      {t(
+                        'settings.account.password_strength',
+                        'Password strength:'
+                      )}
+                    </span>
+                    <span
+                      className={`font-semibold ${
+                        passwordStrength === 'strong'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : passwordStrength === 'medium'
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-red-600'
+                      }`}
+                    >
+                      {passwordStrength === 'strong'
+                        ? t('settings.account.strength_strong', 'Strong')
+                        : passwordStrength === 'medium'
+                          ? t('settings.account.strength_medium', 'Medium')
+                          : t('settings.account.strength_weak', 'Weak')}
+                    </span>
+                  </div>
+                  <div className="h-1 w-full rounded-full bg-muted">
+                    <div
+                      className={`h-1 rounded-full transition-all ${getPasswordStrengthColor(passwordStrength)}`}
+                      style={{
+                        width: `${getPasswordStrengthPercent(passwordStrength)}%`,
+                      }}
+                    />
+                  </div>
+                  {unmetRequirement && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {getRequirementMessage(unmetRequirement)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="confirmPassword" className="text-sm font-medium">
+                {t('Confirm New Password', 'Confirm New Password')}
+              </Label>
+              <div className="relative mt-1">
+                <Input
+                  id="confirmPassword"
+                  type={showPasswords.confirm ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={handlePasswordFieldChange(setConfirmPassword)}
+                  placeholder={t(
+                    'settings.account.confirm_new_password_placeholder',
+                    'Confirm new password'
+                  )}
+                />
+                <button
+                  type="button"
+                  onClick={() => togglePasswordVisibility('confirm')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={
+                    showPasswords.confirm
+                      ? t(
+                          'settings.account.hide_password_confirmation',
+                          'Hide password confirmation'
+                        )
+                      : t(
+                          'settings.account.show_password_confirmation',
+                          'Show password confirmation'
+                        )
+                  }
+                >
+                  {showPasswords.confirm ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {confirmPassword && newPassword !== confirmPassword && (
+                <p className="mt-1 text-xs text-red-600">
+                  {t('Passwords do not match')}
+                </p>
+              )}
+            </div>
+
+            {passwordError && (
+              <p className="flex items-center gap-1 text-sm text-red-600">
+                <AlertTriangle className="h-4 w-4" />
+                {passwordError}
               </p>
             )}
-          </div>
 
-          {passwordError && (
-            <p className="flex items-center gap-1 text-sm text-red-600">
-              <AlertTriangle className="h-4 w-4" />
-              {passwordError}
-            </p>
-          )}
-
-          {passwordChangeSuccess && (
-            <p className="flex items-center gap-1 text-sm text-emerald-600 dark:text-emerald-400">
-              <Check className="h-4 w-4" />
-              {t(
-                'settings.account.password_changed_success',
-                'Password changed successfully'
-              )}
-            </p>
-          )}
-
-          <Button type="submit" disabled={isChangingPassword}>
-            {isChangingPassword ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t('settings.account.updating', 'Updating...')}
-              </>
-            ) : (
-              t('Update Password', 'Update Password')
+            {passwordChangeSuccess && (
+              <p className="flex items-center gap-1 text-sm text-emerald-600 dark:text-emerald-400">
+                <Check className="h-4 w-4" />
+                {t(
+                  'settings.account.password_changed_success',
+                  'Password changed successfully'
+                )}
+              </p>
             )}
-          </Button>
-        </form>
-      </section>
+
+            <Button type="submit" disabled={isChangingPassword}>
+              {isChangingPassword ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {t('settings.account.updating', 'Updating...')}
+                </>
+              ) : (
+                t('Update Password', 'Update Password')
+              )}
+            </Button>
+          </form>
+        </section>
+      )}
 
       <Separator className="my-8" />
 
