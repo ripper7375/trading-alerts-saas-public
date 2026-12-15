@@ -72,9 +72,11 @@ search it with `Grep` instead of bulk-reading.
   `20261026000000` are already applied in prod per `main` CI check and on `davintrade-dev-db` 2026-11-28; check
   `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b, and
   go/no-go on WS-18 (nonce CSP) & WS-19 (Postgres TLS).
-- **WS-12b session hardening (2026-12-15) — committed locally, OPEN (Davin):** approve the money-service change;
-  apply `20261215000000_grant_money_svc_user_sessions` ALONE before money-service deploys; push; deploy
-  money-service last (commits `8d578ac3`, `d231196f`, `9d26194e`, not pushed); smoke test. Order and notes are in the gitignored security folder. WS-20 follows.
+- **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.
+  Open follow-up: reconcile `prisma/roles/roles.sql` with the grants on `<PROD_DB>` (not started).
+- **WS-20 sign-in second step (2026-12-15) — pushed, money-service NOT deployed, OPEN (Davin):** after Vercel and
+  operation-service are deployed and checked, deploy money-service by hand, last, at low traffic; every admin signs in once
+  more; then the smoke test. Order, deviations and handoff are in the gitignored security folder. WS-21 and WS-22 follow (drafts).
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
   Developer machine and all four Railway services are on `24.22.3`; details moved 2026-12-15 to
   [resolved-waiting-on.md](./history/resolved-waiting-on.md).

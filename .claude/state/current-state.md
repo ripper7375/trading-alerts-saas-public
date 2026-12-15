@@ -40,7 +40,7 @@ Full historical details of earlier builds live in
   **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open). All four Railway
   services run it from Dockerfiles since 2026-11-29 ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
   [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553)).
-- **Session hardening (WS-12b, 2026-12-15):** committed locally, waiting for one grant migration, the push and the deploy.
+- **Session hardening (2026-12-15):** WS-12b is deployed and verified. WS-20 (second step for OAuth sign-ins, per-session proof for admin access) is pushed; money-service is deployed by Davin by hand, last. WS-21 and WS-22 are drafts.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -66,6 +66,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-15 ws-20-sign-in-second-step -->
+
+> **Sign-in hardening WS-20 (2026-12-15), on `main`; committed and pushed; money-service NOT deployed.**
+> **What it does:** an OAuth sign-in to an account that has two-factor authentication now goes through the code step, and an
+> admin session needs proof that a code was entered in that session. Every admin signs in once more after the deploy.
+> **Needs from Davin:** after Vercel and operation-service are deployed and checked, deploy money-service by hand, last (Railway);
+> then the smoke test in the security folder (order, deviations and handoff are there, gitignored). Follow-up WS-21 and WS-22 are drafts.
+> **Verified locally:** operation-service 1126 tests (1118 passed, 8 skipped), money-service 1455, `test:ci` 24705 (24638 passed, 67 skipped);
+> `tsc`, lint and both service builds exit 0; 52 of 52 hand-made mutants killed. Not checked on a deployment.
+
 <!-- session 2026-12-15 ws-12b-session-hardening -->
 
 > **WS-12b session hardening built locally (2026-12-15), on `main`; committed locally (`8d578ac3`, `d231196f`, `9d26194e`), NOT pushed or deployed.**
@@ -76,12 +86,3 @@ Full historical details of earlier builds live in
 > money-service; one grant-only migration. 95 of 95 mutants killed; operation-service 1104 tests, money-service 1437, `test:ci` 24577 passed, 0 failed; `tsc`, lint and both service builds exit 0.
 > **Unconfirmed / found:** not checked on a deployment. This PC's `node_modules` was behind `main`; synced from the
 > offline pnpm store. Details are in the gitignored security folder (order, deviations, handoff).
-
-<!-- session 2026-12-10 session-country -->
-
-> **BI dashboards can place FREE users by country (2026-12-10).** Branch `feat/session-country-fill`, stacked on `feat/tax-exclusive-and-threshold-alerts`.
-> **For Davin / counsel:** the privacy page names no country derived from IP, nor its use for regional or tax reporting (`login_history` already stores country, city, region). **Decided by Davin (2026-12-10):** account deletion keeps `user_sessions` (IP, user agent, now country), `login_history` and `security_alerts` rows as evidence for fraud and payment disputes. This overrides the hard-delete line in compliance spec 2.1; do not re-open it without new evidence. No migration; no operation-service deploy.
-> **Changed:** `user_sessions.country` (code, `x-vercel-ip-country` only) is written by `startSession()`, `trackSession()`, and by `recordSessionCountry()` from `/api/auth/token-login`, `/api/auth/token-refresh` and the forwarded sessions list, since operation-service never sees the header.
-> **No country:** older rows until refreshed (no backfill), older OAuth sessions until the next sign-in, accounts that never signed in.
-> **Found:** `login_history.country` holds country names for past web logins and could place existing users (not built). Regional user counts now leave out deleted accounts (`User.deletedAt`; sales figures keep their payments); the other admin dashboards still count them.
-> **Verified:** full Jest 757 suites / 24157 tests passed, 67 skipped; `tsc --noEmit` and ESLint on changed files clean. Not checked on a deployment.
