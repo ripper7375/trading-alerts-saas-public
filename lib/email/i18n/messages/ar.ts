@@ -77,6 +77,8 @@ export const ar: EmailMessages = {
   'reset.expiry': 'ستنتهي صلاحية هذا الرابط خلال ساعة واحدة.',
   'reset.subject': 'إعادة تعيين كلمة المرور - Trading Alerts',
 
+  'newDevice.signedOut':
+    'نتيجةً لتسجيل الدخول هذا، تم تسجيل الخروج من هذه الأجهزة: {devices}',
   'newDevice.heading': 'تم رصد تسجيل دخول من جهاز جديد',
   'newDevice.body':
     'مرحبًا {name}، رصدنا تسجيل دخول إلى حسابك في Trading Alerts من جهاز جديد:',

@@ -11,6 +11,8 @@ import {
   sendNewDeviceLoginEmail,
   type NewDeviceLoginDetails,
 } from '@/lib/email/email';
+import { resolveEmailLocale, type EmailLocaleHint } from '@/lib/email/i18n';
+import { savedEmailLocaleHint } from '@/lib/email/recipient-locale';
 import crypto from 'crypto';
 
 export interface DeviceInfo {
@@ -320,12 +322,30 @@ export async function recordLoginAttempt(
   return { isNewDevice: newDevice };
 }
 
+/** What `sendNewDeviceAlert` is told besides the account and the device. */
+export interface NewDeviceAlertOptions {
+  /**
+   * What the sign-in request said about the reader's language and formats (cookies, forwarded
+   * headers), read while the request was live. It is looked at BEFORE the account's saved
+   * choice, so a security mail reads in the language of the browser that signed in (Language
+   * Matching). Without it the recipient's own saved choice is used.
+   */
+  requestHint?: EmailLocaleHint;
+  /**
+   * Devices this sign-in signed out (the two-device limit, WS-22: its only producer). When it is
+   * not empty the alert is sent even for a known device and regardless of `newDeviceAlerts`
+   * (D-23): the person must learn that a device lost its session.
+   */
+  signedOutDevices?: string[];
+}
+
 /**
  * Send new device login alert if enabled
  */
 export async function sendNewDeviceAlert(
   userId: string,
-  context: LoginContext
+  context: LoginContext,
+  options: NewDeviceAlertOptions = {}
 ): Promise<void> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -334,8 +354,13 @@ export async function sendNewDeviceAlert(
 
   if (!user) return;
 
-  const prefs = await getSecurityPreferences(userId);
-  if (!prefs.newDeviceAlerts) return;
+  const signedOutDevices = (options.signedOutDevices ?? []).filter(
+    (name) => name.trim() !== ''
+  );
+  if (signedOutDevices.length === 0) {
+    const prefs = await getSecurityPreferences(userId);
+    if (!prefs.newDeviceAlerts) return;
+  }
 
   const details: NewDeviceLoginDetails = {
     device:
@@ -352,6 +377,7 @@ export async function sendNewDeviceAlert(
     location: `${context.location.city}, ${context.location.region}, ${context.location.country}`,
     ipAddress: context.ipAddress,
     timestamp: new Date(),
+    ...(signedOutDevices.length > 0 ? { signedOutDevices } : {}),
   };
 
   // Create security alert record
@@ -369,8 +395,21 @@ export async function sendNewDeviceAlert(
     },
   });
 
+  // The language: the browser that signed in first, then what the account saved.
+  const locale = options.requestHint
+    ? resolveEmailLocale(
+        options.requestHint,
+        await savedEmailLocaleHint(user.email)
+      )
+    : undefined;
+
   // Send email
-  await sendNewDeviceLoginEmail(user.email, user.name || 'User', details);
+  await sendNewDeviceLoginEmail(
+    user.email,
+    user.name || 'User',
+    details,
+    locale
+  );
 }
 
 /**

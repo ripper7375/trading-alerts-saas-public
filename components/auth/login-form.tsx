@@ -8,6 +8,7 @@ import {
   Check,
   AlertCircle,
   CheckCircle2,
+  Info,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -45,6 +46,13 @@ const OAUTH_SERVER_ERROR_CODES = new Set([
   'OAuthCreateAccount',
 ]);
 
+// WS-21: the cookie the server leaves when it refuses a session that ended (a device that was signed
+// out, an admin session that ran out). Most such browsers reach /login through redirects that
+// cannot add a query, so the page also accepts ?reason=session_ended. The literal is the one in
+// lib/security/sign-in-alerts.ts (a client component cannot import that server module).
+const SESSION_ENDED_COOKIE = 'dt-session-ended';
+const SESSION_ENDED_REASON = 'session_ended';
+
 type ErrorType =
   | 'invalid'
   | 'deactivated'
@@ -63,6 +71,7 @@ export default function LoginForm(): React.JSX.Element {
   const [error, setError] = useState<ErrorType>(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [currentEmail, setCurrentEmail] = useState('');
+  const [sessionEnded, setSessionEnded] = useState(false);
 
   // An OAuth sign-in for a deactivated account comes back as /login?error=ACCOUNT_DEACTIVATED
   // (the `signIn` callback of lib/auth/auth-options.ts). An X or LinkedIn sign-in whose e-mail
@@ -76,6 +85,29 @@ export default function LoginForm(): React.JSX.Element {
     if (code === ACCOUNT_DEACTIVATED_CODE) setError('deactivated');
     else if (code === 'OAuthAccountNotLinked') setError('invalid');
     else if (code && OAUTH_SERVER_ERROR_CODES.has(code)) setError('server');
+
+    // WS-21: one neutral notice after a session ended, shown once. The cookie is deleted and the
+    // reason dropped from the address, so a reload or a second visit shows nothing.
+    const params = new URLSearchParams(window.location.search);
+    const cookieSet = document.cookie
+      .split('; ')
+      .includes(`${SESSION_ENDED_COOKIE}=1`);
+    const queryReason = params.get('reason') === SESSION_ENDED_REASON;
+    if (cookieSet || queryReason) {
+      setSessionEnded(true);
+      if (cookieSet) {
+        document.cookie = `${SESSION_ENDED_COOKIE}=; Max-Age=0; path=/`;
+      }
+      if (params.has('reason')) {
+        params.delete('reason');
+        const rest = params.toString();
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`
+        );
+      }
+    }
   }, []);
 
   const {
@@ -103,6 +135,7 @@ export default function LoginForm(): React.JSX.Element {
   const onSubmit = async (data: LoginFormData): Promise<void> => {
     setIsSubmitting(true);
     setError(null);
+    setSessionEnded(false);
     setCurrentEmail(data.email);
 
     // CODE-15: the Cloudflare token for this attempt, when the challenge is on. It works once,
@@ -272,6 +305,22 @@ export default function LoginForm(): React.JSX.Element {
           {t('Sign in to your DavinTrade account')}
         </p>
       </div>
+
+      {/* Session ended notice (WS-21): neutral, announced politely, not an error */}
+      {sessionEnded && (
+        <div
+          role="status"
+          className="relative flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs dark:border-amber-500/30 dark:bg-amber-950/40"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p className="flex-1 font-semibold text-amber-700 dark:text-amber-300">
+            {t(
+              'auth.login.session_ended',
+              'Your session has ended. Please sign in again.'
+            )}
+          </p>
+        </div>
+      )}
 
       {/* Error Alert */}
       {error && errorConfig && (

@@ -78,6 +78,8 @@ export const fr: EmailMessages = {
   'reset.expiry': 'Ce lien expirera dans 1 heure.',
   'reset.subject': 'Réinitialisez votre mot de passe - Trading Alerts',
 
+  'newDevice.signedOut':
+    'À la suite de cette connexion, nous avons déconnecté ces appareils : {devices}',
   'newDevice.heading': 'Connexion détectée depuis un nouvel appareil',
   'newDevice.body':
     'Bonjour {name}, nous avons détecté une connexion à votre compte Trading Alerts depuis un nouvel appareil :',

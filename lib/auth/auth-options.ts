@@ -39,6 +39,7 @@ import {
   SESSION_USER_SELECT,
 } from '@/lib/auth/user-select';
 import {
+  SESSION_EXPIRED_CODE,
   SESSION_REVOKED_CODE,
   endSession,
   getDeviceSessionState,
@@ -48,6 +49,10 @@ import {
   startSession,
 } from '@/lib/auth/user-active';
 import { prisma } from '@/lib/db/prisma';
+import {
+  markSessionEnded,
+  scheduleSignInAlert,
+} from '@/lib/security/sign-in-alerts';
 import {
   TURNSTILE_FAILED_CODE,
   verifyTurnstile,
@@ -264,6 +269,23 @@ function CustomPrismaAdapter(): Adapter {
 
 /** What the `jwt` callback throws when a sign-in cannot be tied to an account. */
 const SIGN_IN_FAILED_CODE = 'SIGN_IN_FAILED';
+
+/**
+ * Refuses a session read by throwing `code`; NextAuth turns the throw into "no session" and
+ * clears the cookie. For the two codes that mean "this session ended" (revoked, expired) the
+ * notice cookie for the login page is requested first (WS-21). It is best effort and can never
+ * change the refusal: it is refused itself where cookies are read-only (a server render).
+ */
+async function refuseSession(code: string): Promise<never> {
+  if (code === SESSION_REVOKED_CODE || code === SESSION_EXPIRED_CODE) {
+    try {
+      await markSessionEnded();
+    } catch {
+      // The notice is a courtesy; the refusal below is what matters.
+    }
+  }
+  throw new Error(code);
+}
 
 /**
  * The `email` the verify-2fa page sends, with the one-use completion token in `password`, to finish
@@ -922,7 +944,7 @@ export const authOptions: NextAuthOptions = {
      *
      * Fails closed: a token without an account id is never issued and never accepted.
      */
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user, account, trigger }) {
       // Every session read after sign-in: does the token name an account, is that account still
       // live, and is this still the session it was minted for? (F21, CODE-02A; the rules are in
       // lib/auth/user-active.ts.) Outside the try below on purpose: it swallows errors and returns
@@ -934,13 +956,13 @@ export const authOptions: NextAuthOptions = {
       if (!user) {
         // A token without an account id cannot be checked against anything.
         if (typeof token.id !== 'string' || token.id === '') {
-          throw new Error(SESSION_REVOKED_CODE);
+          return refuseSession(SESSION_REVOKED_CODE);
         }
-        const account = await getSessionState(token.id);
-        lookupFailed = account === 'error';
-        const verdict = judgeSession(token, account);
+        const accountState = await getSessionState(token.id);
+        lookupFailed = accountState === 'error';
+        const verdict = judgeSession(token, accountState);
         if (!verdict.ok) {
-          throw new Error(verdict.code);
+          return refuseSession(verdict.code);
         }
         // CODE-02C: and is this device still signed in? A token that names a device row (`sid`)
         // ends with the row: "log out this device" revokes it. A token without `sid` has no
@@ -953,7 +975,7 @@ export const authOptions: NextAuthOptions = {
           if (row === 'error') lookupFailed = true;
           const device = judgeDeviceSession(token, row);
           if (!device.ok) {
-            throw new Error(device.code);
+            return refuseSession(device.code);
           }
         }
         // Role and tier follow the database (within the 30 s cache window): a demotion or a PRO
@@ -1049,6 +1071,22 @@ export const authOptions: NextAuthOptions = {
         } catch (error) {
           console.error(
             '[JWT] Could not start the device session, signing in without one:',
+            error instanceof Error ? error.message : 'Unknown error'
+          );
+        }
+
+        // WS-21 (D-23): the SERVER raises the new-device alert: the login context and the language
+        // of this request are read now, the history row, the alert and the e-mail follow in
+        // after(). A failure here never fails or delays the sign-in. (The browser hook used to do
+        // this and never ran for a mobile sign-in, a closed tab or a blocked script.)
+        try {
+          await scheduleSignInAlert(
+            token.id as string,
+            account?.provider ?? 'credentials'
+          );
+        } catch (error) {
+          console.error(
+            '[JWT] Could not schedule the sign-in alert:',
             error instanceof Error ? error.message : 'Unknown error'
           );
         }

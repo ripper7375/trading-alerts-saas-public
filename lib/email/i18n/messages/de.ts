@@ -76,6 +76,8 @@ export const de: EmailMessages = {
   'reset.expiry': 'Dieser Link läuft in 1 Stunde ab.',
   'reset.subject': 'Passwort zurücksetzen - Trading Alerts',
 
+  'newDevice.signedOut':
+    'Aufgrund dieser Anmeldung wurden diese Geräte abgemeldet: {devices}',
   'newDevice.heading': 'Anmeldung von einem neuen Gerät erkannt',
   'newDevice.body':
     'Hallo {name}, wir haben eine Anmeldung bei Ihrem Trading-Alerts-Konto von einem neuen Gerät festgestellt:',

@@ -76,6 +76,8 @@ export const id: EmailMessages = {
   'reset.expiry': 'Tautan ini akan kedaluwarsa dalam 1 jam.',
   'reset.subject': 'Atur ulang kata sandi Anda - Trading Alerts',
 
+  'newDevice.signedOut':
+    'Akibat login ini, perangkat berikut telah dikeluarkan dari akun: {devices}',
   'newDevice.heading': 'Login dari perangkat baru terdeteksi',
   'newDevice.body':
     'Halo {name}, kami mendeteksi login ke akun Trading Alerts Anda dari perangkat baru:',

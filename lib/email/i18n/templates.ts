@@ -234,6 +234,11 @@ export interface NewDeviceDetails {
   location: string;
   ipAddress: string;
   timestamp: Date;
+  /**
+   * Devices this sign-in signed out (the two-device limit, WS-22). When it is not empty the
+   * e-mail says so; an empty or missing list adds nothing.
+   */
+  signedOutDevices?: string[];
 }
 
 export function buildNewDeviceLoginEmail(
@@ -243,6 +248,7 @@ export function buildNewDeviceLoginEmail(
   const ctx = createContext(locale);
   const name = displayName(ctx, input.name);
   const { details } = input;
+  const signedOutDevices = details.signedOutDevices ?? [];
   const settingsUrl = `${appUrl(CARD_URL_FALLBACK)}/settings/security`;
 
   const inner = card.wrap(
@@ -257,6 +263,16 @@ export function buildNewDeviceLoginEmail(
           [ctx.p('label.ipAddress'), placeText(ctx, details.ipAddress)],
           [ctx.p('label.time'), formatEmailDateTime(details.timestamp, locale)],
         ])}
+        ${
+          signedOutDevices.length > 0
+            ? card.p(
+                ctx.h('newDevice.signedOut', {
+                  devices: signedOutDevices.join(', '),
+                }),
+                '16px 0'
+              )
+            : ''
+        }
         ${card.p(ctx.h('newDevice.ifYou'), '16px 0')}
         ${card.p(ctx.h('newDevice.ifNotYou'), '16px 0')}
         ${card.ul(ctx, [

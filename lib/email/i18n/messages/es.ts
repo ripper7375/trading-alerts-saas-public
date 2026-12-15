@@ -77,6 +77,8 @@ export const es: EmailMessages = {
   'reset.expiry': 'Este enlace caducará en 1 hora.',
   'reset.subject': 'Restablece tu contraseña - Trading Alerts',
 
+  'newDevice.signedOut':
+    'Como consecuencia de este inicio de sesión, se cerró la sesión en estos dispositivos: {devices}',
   'newDevice.heading': 'Inicio de sesión detectado desde un dispositivo nuevo',
   'newDevice.body':
     'Hola {name}, hemos detectado un inicio de sesión en tu cuenta de Trading Alerts desde un dispositivo nuevo:',

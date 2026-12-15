@@ -76,6 +76,8 @@ export const hi: EmailMessages = {
   'reset.expiry': 'यह लिंक 1 घंटे में समाप्त हो जाएगा।',
   'reset.subject': 'अपना पासवर्ड रीसेट करें - Trading Alerts',
 
+  'newDevice.signedOut':
+    'इस लॉगिन के कारण इन डिवाइस को साइन आउट कर दिया गया: {devices}',
   'newDevice.heading': 'नए डिवाइस से लॉगिन का पता चला',
   'newDevice.body':
     'नमस्ते {name}, हमने एक नए डिवाइस से आपके Trading Alerts खाते में लॉगिन का पता लगाया है:',

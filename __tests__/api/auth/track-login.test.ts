@@ -2,8 +2,10 @@
  * @jest-environment node
  */
 /**
- * POST /api/auth/track-login: records a sign-in, starts the account's saved
- * language from the browser's when it has none, and sends the new-device alert.
+ * POST /api/auth/track-login: starts the account's saved language from the browser's
+ * when it has none. Since WS-21 it writes no login history and sends no alert: the
+ * server does both at sign-in (`lib/security/sign-in-alerts.ts`), so the browser hook
+ * cannot raise a second alert or a second history row.
  */
 const mockGetServerSession = jest.fn();
 jest.mock('next-auth', () => ({
@@ -12,6 +14,7 @@ jest.mock('next-auth', () => ({
 jest.mock('@/lib/auth/auth-options', () => ({ authOptions: {} }));
 
 const order: string[] = [];
+// Still mocked, so the route CAN call them: the tests assert that it does not.
 const mockRecordLoginAttempt = jest.fn();
 const mockSendNewDeviceAlert = jest.fn();
 jest.mock('@/lib/security/device-detection', () => ({
@@ -58,18 +61,27 @@ beforeEach(() => {
 });
 
 describe('POST /api/auth/track-login', () => {
-  it("starts the saved language from the browser's, then sends the alert", async () => {
+  it("starts the saved language from the browser's", async () => {
     const response = await POST(post());
     expect(response.status).toBe(200);
     expect(mockRemember).toHaveBeenCalledWith('u1');
-    expect(order).toEqual(['remember', 'alert']);
+    expect(order).toEqual(['remember']);
   });
 
-  it('remembers the language on a known device too', async () => {
-    mockRecordLoginAttempt.mockResolvedValue({ isNewDevice: false });
-    await POST(post());
-    expect(mockRemember).toHaveBeenCalledWith('u1');
+  it('writes no login history and sends no alert (the server does, at sign-in)', async () => {
+    const response = await POST(post());
+    expect(response.status).toBe(200);
+    expect(mockRecordLoginAttempt).not.toHaveBeenCalled();
     expect(mockSendNewDeviceAlert).not.toHaveBeenCalled();
+  });
+
+  it('answers with the device and the place, and no verdict on the device', async () => {
+    const body = await (await POST(post())).json();
+    expect(body).toEqual({
+      success: true,
+      deviceType: 'desktop',
+      location: 'Bangkok, Thailand',
+    });
   });
 
   it('does nothing for a visitor who is not signed in', async () => {
@@ -92,7 +104,7 @@ describe('POST /api/auth/track-login', () => {
         explicit: true,
       });
       expect(mockRemember).not.toHaveBeenCalled();
-      expect(order).toEqual(['sync', 'alert']);
+      expect(order).toEqual(['sync']);
     });
 
     it('expires the explicit marker once it is synced, so another browser never overwrites the account', async () => {

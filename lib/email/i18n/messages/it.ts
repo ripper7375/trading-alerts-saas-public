@@ -76,6 +76,8 @@ export const it: EmailMessages = {
   'reset.expiry': 'Questo link scadrà tra 1 ora.',
   'reset.subject': 'Reimposta la tua password - Trading Alerts',
 
+  'newDevice.signedOut':
+    'A seguito di questo accesso, abbiamo disconnesso questi dispositivi: {devices}',
   'newDevice.heading': 'Accesso rilevato da un nuovo dispositivo',
   'newDevice.body':
     'Ciao {name}, abbiamo rilevato un accesso al tuo account Trading Alerts da un nuovo dispositivo:',

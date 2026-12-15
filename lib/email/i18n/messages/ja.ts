@@ -78,6 +78,8 @@ export const ja: EmailMessages = {
   'reset.expiry': 'このリンクの有効期限は1時間です。',
   'reset.subject': 'パスワードの再設定 - Trading Alerts',
 
+  'newDevice.signedOut':
+    'このログインに伴い、次のデバイスをログアウトしました: {devices}',
   'newDevice.heading': '新しいデバイスからのログインを検出しました',
   'newDevice.body':
     '{name}様、新しいデバイスからTrading Alertsアカウントへのログインを検出しました。',

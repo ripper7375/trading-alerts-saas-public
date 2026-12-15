@@ -77,6 +77,8 @@ export const ur: EmailMessages = {
   'reset.expiry': 'یہ لنک 1 گھنٹے میں ختم ہو جائے گا۔',
   'reset.subject': 'اپنا پاس ورڈ ری سیٹ کریں - Trading Alerts',
 
+  'newDevice.signedOut':
+    'اس لاگ اِن کے نتیجے میں ان ڈیوائسز کو سائن آؤٹ کر دیا گیا: {devices}',
   'newDevice.heading': 'نئی ڈیوائس سے لاگ اِن کا پتہ چلا ہے',
   'newDevice.body':
     'السلام علیکم {name}، ہم نے ایک نئی ڈیوائس سے آپ کے Trading Alerts اکاؤنٹ میں لاگ اِن کا پتہ لگایا ہے:',

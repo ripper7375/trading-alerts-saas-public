@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { z } from 'zod';
 
 import { authOptions } from '@/lib/auth/auth-options';
 import {
@@ -8,28 +7,25 @@ import {
   syncAccountLocaleFromRequest,
 } from '@/lib/email/recipient-locale';
 import { LOCALE_EXPLICIT_COOKIE } from '@/lib/i18n/locale-resolver';
-import {
-  getLoginContext,
-  recordLoginAttempt,
-  sendNewDeviceAlert,
-} from '@/lib/security/device-detection';
+import { getLoginContext } from '@/lib/security/device-detection';
 
 /**
  * Track Login API Route
  *
- * POST: Record a login attempt after successful authentication
+ * POST: After a successful sign-in, start the account's saved language from the
+ * browser's (see below) and answer with the device and the place.
  *
  * This endpoint is called client-side after NextAuth redirects to the dashboard.
- * It records the login in history and sends new device alerts if needed.
+ * Since WS-21 it writes NO login history and sends NO new-device alert: the server
+ * does both at sign-in (`lib/security/sign-in-alerts.ts`, called from the `jwt`
+ * callback), so a mobile sign-in, a closed tab or a blocked script no longer skips
+ * them and this hook can no longer raise a second one.
  */
-
-const trackLoginSchema = z.object({
-  provider: z.string().default('credentials'),
-});
 
 /**
  * POST /api/auth/track-login
- * Record a successful login
+ * After a successful sign-in: start the saved language, answer with the device and place.
+ * The body the hook sends (`{ provider }`) is no longer read: nothing is recorded here.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
@@ -39,28 +35,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Parse request body
-    let provider = 'credentials';
-    try {
-      const body = await request.json();
-      const validation = trackLoginSchema.safeParse(body);
-      if (validation.success) {
-        provider = validation.data.provider;
-      }
-    } catch {
-      // Body is optional, use defaults
-    }
-
-    // Get login context (device, location, IP)
+    // Get login context (device and location, for the answer only)
     const context = await getLoginContext();
-
-    // Record the login attempt
-    const { isNewDevice } = await recordLoginAttempt(
-      session.user.id,
-      'SUCCESS',
-      provider,
-      context
-    );
 
     // The mail no request triggers (receipts, commissions) is written in the
     // account's saved language. A visitor who picked a language or a country
@@ -76,14 +52,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       await rememberAccountLocaleIfAbsent(session.user.id);
     }
 
-    // If this is a new device, send an alert
-    if (isNewDevice) {
-      await sendNewDeviceAlert(session.user.id, context);
-    }
-
     const response = NextResponse.json({
       success: true,
-      isNewDevice,
       deviceType: context.device.deviceType,
       location: `${context.location.city}, ${context.location.country}`,
     });
