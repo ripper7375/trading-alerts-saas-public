@@ -118,6 +118,57 @@ describe('JwtAuthGuard', () => {
       tier: 'PRO',
       role: 'USER',
       isAffiliate: true,
+      mfa: false,
+    });
+  });
+
+  // WS-20 (D-22): the proof of a completed second factor travels in the token as `mfa: true`.
+  describe('the mfa claim (WS-20)', () => {
+    async function requestUserFor(
+      claims: Record<string, unknown>
+    ): Promise<AuthenticatedRequest['user']> {
+      const token = await mintTestToken({
+        sub: 'user-1',
+        id: 'user-1',
+        email: 'alice@example.com',
+        tier: 'PRO',
+        role: 'USER',
+        isAffiliate: false,
+        ...claims,
+      });
+      const request: Partial<AuthenticatedRequest> = {
+        headers: { authorization: `Bearer ${token}` },
+      };
+      const context = {
+        switchToHttp: () => ({ getRequest: () => request }),
+      } as unknown as ExecutionContext;
+
+      await makeGuard().canActivate(context);
+
+      return (request as AuthenticatedRequest).user;
+    }
+
+    it('puts mfa: true on the request user for a token that carries it', async () => {
+      const user = await requestUserFor({ mfa: true });
+
+      expect((user as unknown as { mfa?: unknown }).mfa).toBe(true);
+    });
+
+    it.each([[undefined], [false], ['true'], [1], [null]])(
+      'puts mfa: false on the request user for a claim of %s',
+      async (value) => {
+        const user = await requestUserFor({ mfa: value });
+
+        expect((user as unknown as { mfa?: unknown }).mfa).toBe(false);
+      }
+    );
+
+    it('takes the claim from the token, not from the database', async () => {
+      findUnique.mockResolvedValue(stateRow({ twoFactorEnabled: true }));
+
+      const user = await requestUserFor({});
+
+      expect((user as unknown as { mfa?: unknown }).mfa).toBe(false);
     });
   });
 
@@ -305,6 +356,7 @@ describe('JwtAuthGuard', () => {
         tier: 'FREE',
         role: 'USER',
         isAffiliate: false,
+        mfa: false,
       });
     });
 

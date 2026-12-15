@@ -67,7 +67,9 @@ export class AdminAnalyticsController {
   async getAnalytics(
     @Req() request: AuthenticatedRequest
   ): Promise<AnalyticsResponse> {
-    if (request.user.role !== 'ADMIN') {
+    // WS-20 (D-22): an ADMIN also needs the proof of a completed second-factor code in this session
+    // (the monolith's own check of the same route already reads a session without it as a USER).
+    if (request.user.role !== 'ADMIN' || request.user.mfa !== true) {
       throw new ForbiddenException({
         error: 'Forbidden: Admin access required',
       });

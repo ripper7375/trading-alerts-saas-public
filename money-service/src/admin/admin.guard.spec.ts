@@ -21,9 +21,20 @@ const TWO_FACTOR_BODY = {
   error: 'Two-factor authentication is required for administrator access',
   code: 'ADMIN_2FA_REQUIRED',
 };
+const MFA_BODY = {
+  error: 'A second-factor sign-in is required for administrator access',
+  code: 'ADMIN_MFA_REQUIRED',
+};
 const UNVERIFIABLE_BODY = {
   error: 'Unable to verify administrator status',
   code: 'ADMIN_ERROR',
+};
+
+/** An ADMIN whose token carries the proof of a completed second-factor code (WS-20). */
+const ADMIN_USER: Partial<AuthenticatedRequest['user']> = {
+  id: 'admin-1',
+  role: 'ADMIN',
+  mfa: true,
 };
 
 function contextWithUser(
@@ -81,7 +92,7 @@ describe('AdminGuard', () => {
     findUnique.mockResolvedValue(accountRow());
 
     await expect(
-      makeGuard().canActivate(contextWithUser({ id: 'admin-1', role: 'ADMIN' }))
+      makeGuard().canActivate(contextWithUser(ADMIN_USER))
     ).resolves.toBe(true);
   });
 
@@ -109,9 +120,7 @@ describe('AdminGuard', () => {
       findUnique.mockResolvedValue(accountRow({ twoFactorEnabled: false }));
 
       const error = await refusalOf(
-        makeGuard().canActivate(
-          contextWithUser({ id: 'admin-1', role: 'ADMIN' })
-        )
+        makeGuard().canActivate(contextWithUser(ADMIN_USER))
       );
 
       expect(error.getStatus()).toBe(403);
@@ -122,9 +131,7 @@ describe('AdminGuard', () => {
       findUnique.mockResolvedValue(accountRow({ twoFactorEnabled: false }));
 
       const error = await refusalOf(
-        makeGuard().canActivate(
-          contextWithUser({ id: 'admin-1', role: 'ADMIN' })
-        )
+        makeGuard().canActivate(contextWithUser(ADMIN_USER))
       );
 
       expect(error.getResponse()).not.toEqual(ADMIN_BODY);
@@ -133,7 +140,7 @@ describe('AdminGuard', () => {
     it('reads the flag of the account behind the request user, from the 30 s snapshot', async () => {
       findUnique.mockResolvedValue(accountRow());
       const guard = makeGuard();
-      const admin = contextWithUser({ id: 'admin-1', role: 'ADMIN' });
+      const admin = contextWithUser(ADMIN_USER);
 
       await guard.canActivate(admin);
       await guard.canActivate(admin);
@@ -158,9 +165,7 @@ describe('AdminGuard', () => {
         findUnique.mockResolvedValue(accountRow({ twoFactorEnabled: flag }));
 
         const error = await refusalOf(
-          makeGuard().canActivate(
-            contextWithUser({ id: 'admin-1', role: 'ADMIN' })
-          )
+          makeGuard().canActivate(contextWithUser(ADMIN_USER))
         );
 
         expect(error.getResponse()).toEqual(TWO_FACTOR_BODY);
@@ -171,9 +176,7 @@ describe('AdminGuard', () => {
       findUnique.mockRejectedValue(new Error('connection reset'));
 
       const error = await refusalOf(
-        makeGuard().canActivate(
-          contextWithUser({ id: 'admin-1', role: 'ADMIN' })
-        )
+        makeGuard().canActivate(contextWithUser(ADMIN_USER))
       );
 
       expect(error.getStatus()).toBe(403);
@@ -184,11 +187,79 @@ describe('AdminGuard', () => {
       findUnique.mockResolvedValue(null);
 
       const error = await refusalOf(
-        makeGuard().canActivate(contextWithUser({ id: 'ghost', role: 'ADMIN' }))
+        makeGuard().canActivate(contextWithUser({ ...ADMIN_USER, id: 'ghost' }))
       );
 
       expect(error.getStatus()).toBe(403);
       expect(error.getResponse()).toEqual(ADMIN_BODY);
+    });
+  });
+
+  // WS-20 (D-22): the account having 2FA is not enough; this session must have completed a code
+  // (the token carries mfa: true). A session from before the change, a password-only session of an
+  // account that later switched 2FA on, and an OAuth session all lack it.
+  describe('an admin session without the proof of a second factor (WS-20)', () => {
+    const withMfa = (mfa: unknown) =>
+      ({ ...ADMIN_USER, mfa }) as Partial<AuthenticatedRequest['user']>;
+
+    it('is refused with 403 and ADMIN_MFA_REQUIRED, though the account has 2FA', async () => {
+      findUnique.mockResolvedValue(accountRow());
+
+      const error = await refusalOf(
+        makeGuard().canActivate(contextWithUser(withMfa(undefined)))
+      );
+
+      expect(error.getStatus()).toBe(403);
+      expect(error.getResponse()).toEqual(MFA_BODY);
+    });
+
+    it('accepts only a claim that is exactly true', async () => {
+      for (const mfa of [false, null, 0, 'true', 1]) {
+        clearUserActiveCache();
+        findUnique.mockResolvedValue(accountRow());
+
+        const error = await refusalOf(
+          makeGuard().canActivate(contextWithUser(withMfa(mfa)))
+        );
+
+        expect(error.getResponse()).toEqual(MFA_BODY);
+      }
+      clearUserActiveCache();
+      findUnique.mockResolvedValue(accountRow());
+      await expect(
+        makeGuard().canActivate(contextWithUser(withMfa(true)))
+      ).resolves.toBe(true);
+    });
+
+    it('keeps ADMIN_2FA_REQUIRED for an account without 2FA (the account check comes first)', async () => {
+      findUnique.mockResolvedValue(accountRow({ twoFactorEnabled: false }));
+
+      const error = await refusalOf(
+        makeGuard().canActivate(contextWithUser(withMfa(undefined)))
+      );
+
+      expect(error.getResponse()).toEqual(TWO_FACTOR_BODY);
+    });
+
+    it('keeps the administrator body for a non-admin, without reading the database', async () => {
+      const error = await refusalOf(
+        makeGuard().canActivate(
+          contextWithUser({ id: 'user-1', role: 'USER', mfa: true })
+        )
+      );
+
+      expect(error.getResponse()).toEqual(ADMIN_BODY);
+      expect(findUnique).not.toHaveBeenCalled();
+    });
+
+    it('keeps the unverifiable answer when the account state cannot be read', async () => {
+      findUnique.mockRejectedValue(new Error('connection reset'));
+
+      const error = await refusalOf(
+        makeGuard().canActivate(contextWithUser(withMfa(undefined)))
+      );
+
+      expect(error.getResponse()).toEqual(UNVERIFIABLE_BODY);
     });
   });
 });
@@ -202,7 +273,10 @@ describe('JwtAuthGuard followed by AdminGuard (an account that is no longer an a
   const originalSecret = process.env['NEXTAUTH_SECRET'];
   const findUnique = jest.fn();
 
-  async function adminBearerContext(sid?: string): Promise<ExecutionContext> {
+  async function adminBearerContext(
+    sid?: string,
+    mfa: boolean | null = true
+  ): Promise<ExecutionContext> {
     const key = await hkdf(
       'sha256',
       SECRET,
@@ -219,6 +293,7 @@ describe('JwtAuthGuard followed by AdminGuard (an account that is no longer an a
       isAffiliate: false,
       authTime: Math.floor(Date.now() / 1000),
       ...(sid ? { sid } : {}),
+      ...(mfa === null ? {} : { mfa }),
     })
       .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
       .setIssuedAt()
@@ -277,6 +352,18 @@ describe('JwtAuthGuard followed by AdminGuard (an account that is no longer an a
     await expect(attempt).rejects.toBeInstanceOf(ForbiddenException);
     await expect(attempt).rejects.toMatchObject({
       response: TWO_FACTOR_BODY,
+      status: 403,
+    });
+  });
+
+  it('answers 403 with ADMIN_MFA_REQUIRED for a token that carries no proof of a second factor (WS-20)', async () => {
+    findUnique.mockResolvedValue(accountRow());
+
+    const attempt = runBoth(await adminBearerContext(undefined, null));
+
+    await expect(attempt).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(attempt).rejects.toMatchObject({
+      response: MFA_BODY,
       status: 403,
     });
   });

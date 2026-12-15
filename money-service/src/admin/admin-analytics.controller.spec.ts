@@ -16,7 +16,11 @@ import { createPrismaMock } from '../test-utils/prisma-mock';
 
 import { AdminAnalyticsController } from './admin-analytics.controller';
 
-function requestWithRole(role: string): AuthenticatedRequest {
+// `mfa` (WS-20): the proof of a completed second factor; an admin has it unless a test says not.
+function requestWithRole(
+  role: string,
+  proof: { mfa: unknown } = { mfa: true }
+): AuthenticatedRequest {
   return {
     user: {
       id: 'u1',
@@ -24,8 +28,9 @@ function requestWithRole(role: string): AuthenticatedRequest {
       tier: 'PRO',
       role,
       isAffiliate: false,
+      mfa: proof.mfa,
     },
-  } as AuthenticatedRequest;
+  } as unknown as AuthenticatedRequest;
 }
 
 describe('AdminAnalyticsController', () => {
@@ -66,6 +71,22 @@ describe('AdminAnalyticsController', () => {
       });
     }
   });
+
+  it.each([[undefined], [false], ['true'], [1], [null]])(
+    'rejects an admin whose session has no proof of a second factor (mfa: %s) with the same 403 body (WS-20)',
+    async (mfa) => {
+      try {
+        await controller.getAnalytics(requestWithRole('ADMIN', { mfa }));
+        fail('expected ForbiddenException');
+      } catch (error) {
+        expect(error).toBeInstanceOf(ForbiddenException);
+        expect((error as ForbiddenException).getResponse()).toEqual({
+          error: 'Forbidden: Admin access required',
+        });
+      }
+      expect(prismaMock.user.count).not.toHaveBeenCalled();
+    }
+  );
 
   const paying = (
     userId: string,

@@ -33,6 +33,11 @@ export interface RequestUser {
   tier: string;
   role: string;
   isAffiliate: boolean;
+  /**
+   * WS-20: the token carries the proof of a completed second-factor code. Always set by the guard
+   * (exactly true or false); optional only so a fixture need not spell it out.
+   */
+  mfa?: boolean;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -126,6 +131,8 @@ export class JwtAuthGuard implements CanActivate {
       tier: verdict.state?.tier ?? claims.tier,
       role: verdict.state?.role ?? claims.role,
       isAffiliate: claims.isAffiliate,
+      // From the token alone (like `sid`): the database cannot say whether THIS sign-in used a code.
+      mfa: claims.mfa === true,
     };
 
     return true;

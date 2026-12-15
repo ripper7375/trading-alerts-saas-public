@@ -14,6 +14,11 @@
  * The flag comes from the same 30 s snapshot JwtAuthGuard just read
  * (user-active.util.ts), so it costs no extra query. Fails closed: only a flag
  * that is exactly true passes, and a state that cannot be read is refused.
+ *
+ * WS-20 (D-22): and the session must carry the proof of a completed second-factor code
+ * (`request.user.mfa`, from the token): the account having 2FA is not enough, because a sign-in
+ * through an OAuth provider, or a session from before the proof existed, never asked for the code.
+ * 403 `ADMIN_MFA_REQUIRED`, after the account checks so an account without 2FA keeps its own answer.
  */
 
 import {
@@ -57,6 +62,12 @@ export class AdminGuard implements CanActivate {
       throw new ForbiddenException({
         error: 'Two-factor authentication is required for administrator access',
         code: 'ADMIN_2FA_REQUIRED',
+      });
+    }
+    if (request.user.mfa !== true) {
+      throw new ForbiddenException({
+        error: 'A second-factor sign-in is required for administrator access',
+        code: 'ADMIN_MFA_REQUIRED',
       });
     }
 
