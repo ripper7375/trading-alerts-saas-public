@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-15
+updated_at: 2026-12-16
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -40,7 +40,7 @@ Full historical details of earlier builds live in
   **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open). All four Railway
   services run it from Dockerfiles since 2026-11-29 ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
   [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553)).
-- **Session hardening (2026-12-15):** WS-12b is deployed and verified. WS-20 (second step for OAuth sign-ins, per-session proof for admin access) is pushed; money-service is deployed by Davin by hand, last. WS-21 and WS-22 are drafts.
+- **Session hardening (2026-12-15..16):** WS-12b is deployed and verified. WS-20 (second step for OAuth sign-ins, per-session proof for admin access) is pushed; money-service is deployed by Davin by hand, last. WS-21 (server-side sign-in alerts, "session ended" notice) is pushed and awaits its deploy check and smoke test. WS-22 is a draft.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -66,6 +66,17 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-16 ws-21-sign-in-alerts -->
+
+> **Sign-in alerts and "session ended" notice WS-21 (2026-12-16), on `main`; committed (`3b8fe0dd` operation-service, `420e50d5` monolith) and pushed; money-service untouched.**
+> **Needs from Davin:** after Vercel, operation-service and its worker are deployed and checked, the smoke test (order, deviations and handoff are in the
+> gitignored security folder): a new browser gets one mail and one alert, the same browser again none; end browser B from A and check that B's login page shows the notice once.
+> **Check first:** the notice cookie is set from inside the `jwt` callback and was NOT verified in a browser (a server-rendered page cannot set it).
+> **Changed & verified:** the server now raises the new-device alert at sign-in in the monolith and operation-service (language of the signing-in browser first);
+> `track-login` writes nothing; `newDevice.signedOut` text in both e-mail mirrors; `auth.login.session_ended` in 20 dictionaries; five old English dictionary keys got
+> real translations (Davin accepted). `test:ci` 24907 (24840 passed, 67 skipped), operation-service 1187 (1179 passed, 8 skipped); `tsc`, lint, build exit 0; 83 of 83 mutants killed.
+> **Unconfirmed / found:** not checked on a deployment or in a real browser; `after()` is best effort (a stop can drop one mail); iPhone and iPad user agents parse as macOS (ported unchanged). WS-22 (two-device limit) is next.
+
 <!-- session 2026-12-15 ws-20-sign-in-second-step -->
 
 > **Sign-in hardening WS-20 (2026-12-15), on `main`; committed and pushed; money-service NOT deployed.**
@@ -75,14 +86,3 @@ Full historical details of earlier builds live in
 > then the smoke test in the security folder (order, deviations and handoff are there, gitignored). Follow-up WS-21 and WS-22 are drafts.
 > **Verified locally:** operation-service 1126 tests (1118 passed, 8 skipped), money-service 1455, `test:ci` 24705 (24638 passed, 67 skipped);
 > `tsc`, lint and both service builds exit 0; 52 of 52 hand-made mutants killed. Not checked on a deployment.
-
-<!-- session 2026-12-15 ws-12b-session-hardening -->
-
-> **WS-12b session hardening built locally (2026-12-15), on `main`; committed locally (`8d578ac3`, `d231196f`, `9d26194e`), NOT pushed or deployed.**
-> **Needs from Davin:** approve the money-service change; apply the grant migration
-> `20261215000000_grant_money_svc_user_sessions` alone (not `migrate deploy`) before money-service deploys; push;
-> money-service by hand, last; smoke test. Do not re-run `prisma/roles/roles.sql` on `<PROD_DB>`.
-> **Changed & verified:** session and device checks in the monolith, operation-service (HTTP and realtime) and
-> money-service; one grant-only migration. 95 of 95 mutants killed; operation-service 1104 tests, money-service 1437, `test:ci` 24577 passed, 0 failed; `tsc`, lint and both service builds exit 0.
-> **Unconfirmed / found:** not checked on a deployment. This PC's `node_modules` was behind `main`; synced from the
-> offline pnpm store. Details are in the gitignored security folder (order, deviations, handoff).

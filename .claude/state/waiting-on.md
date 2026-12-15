@@ -76,7 +76,10 @@ search it with `Grep` instead of bulk-reading.
   Open follow-up: reconcile `prisma/roles/roles.sql` with the grants on `<PROD_DB>` (not started).
 - **WS-20 sign-in second step (2026-12-15) — pushed, money-service NOT deployed, OPEN (Davin):** after Vercel and
   operation-service are deployed and checked, deploy money-service by hand, last, at low traffic; every admin signs in once
-  more; then the smoke test. Order, deviations and handoff are in the gitignored security folder. WS-21 and WS-22 follow (drafts).
+  more; then the smoke test. Order, deviations and handoff are in the gitignored security folder. WS-22 follows (draft).
+- **WS-21 sign-in alerts and "session ended" notice (2026-12-16) — pushed, deploy check and smoke test OPEN (Davin):** after Vercel and
+  operation-service (and its worker) are live: one mail and alert for a new browser, none for the same one; browser B ended from A shows the
+  notice once (the cookie from the `jwt` callback is unverified in a browser). money-service untouched. Details in the security folder.
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
   Developer machine and all four Railway services are on `24.22.3`; details moved 2026-12-15 to
   [resolved-waiting-on.md](./history/resolved-waiting-on.md).

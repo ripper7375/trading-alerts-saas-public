@@ -10,6 +10,17 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-15 ws-12b-session-hardening -->
+
+> **WS-12b session hardening built locally (2026-12-15), on `main`; committed locally (`8d578ac3`, `d231196f`, `9d26194e`), NOT pushed or deployed.**
+> **Needs from Davin:** approve the money-service change; apply the grant migration
+> `20261215000000_grant_money_svc_user_sessions` alone (not `migrate deploy`) before money-service deploys; push;
+> money-service by hand, last; smoke test. Do not re-run `prisma/roles/roles.sql` on `<PROD_DB>`.
+> **Changed & verified:** session and device checks in the monolith, operation-service (HTTP and realtime) and
+> money-service; one grant-only migration. 95 of 95 mutants killed; operation-service 1104 tests, money-service 1437, `test:ci` 24577 passed, 0 failed; `tsc`, lint and both service builds exit 0.
+> **Unconfirmed / found:** not checked on a deployment. This PC's `node_modules` was behind `main`; synced from the
+> offline pnpm store. Details are in the gitignored security folder (order, deviations, handoff).
+
 <!-- session 2026-12-10 session-country -->
 
 > **BI dashboards can place FREE users by country (2026-12-10).** Branch `feat/session-country-fill`, stacked on `feat/tax-exclusive-and-threshold-alerts`.
