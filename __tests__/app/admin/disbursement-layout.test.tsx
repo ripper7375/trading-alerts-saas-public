@@ -10,9 +10,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const mockGetSession = jest.fn();
+// WS-12b: the layout leaves the admin check to requireAdminPage().
+const mockRequireAdminPage = jest.fn();
 jest.mock('@/lib/auth/session', () => ({
   __esModule: true,
   getSession: () => mockGetSession(),
+  requireAdminPage: () => mockRequireAdminPage(),
 }));
 
 jest.mock('@/lib/db/prisma', () => ({
@@ -110,6 +113,16 @@ describe('app/admin/disbursement/layout — payout provider display (CODE-03)', 
 
     expect(html).toContain('>WISE<');
     expect(html).not.toContain('UNCONFIGURED');
+  });
+
+  it('renders nothing when requireAdminPage() refuses (WS-12b)', async () => {
+    mockRequireAdminPage.mockRejectedValueOnce(
+      new Error('Unable to verify administrator status')
+    );
+
+    await expect(renderLayout()).rejects.toThrow(
+      'Unable to verify administrator status'
+    );
   });
 
   it('still shows MOCK (testing) in test when nothing is set', async () => {

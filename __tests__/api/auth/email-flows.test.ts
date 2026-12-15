@@ -178,6 +178,8 @@ describe('CODE-01B: the e-mail flows and reset are limited', () => {
         callback({
           user: { update: mockUserUpdate, updateMany: mockUserUpdateMany },
           refreshToken: { deleteMany: mockRefreshTokenDeleteMany },
+          // WS-12b: a bump also ends the device rows.
+          userSession: { updateMany: async () => ({ count: 0 }) },
         })
     );
     mockSendPasswordResetEmail.mockResolvedValue({ success: true });

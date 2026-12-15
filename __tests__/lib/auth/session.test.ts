@@ -536,6 +536,21 @@ describe('Session Helper Functions', () => {
       expect(error.statusCode).toBe(403);
     });
 
+    it('answers 503 for an admin the session could not check, before any database promotion (WS-12b)', async () => {
+      mockGetServerSession.mockResolvedValue({
+        user: { id: 'admin-1', role: 'USER', adminUnverified: true },
+        expires: '2099-01-01',
+      });
+      // The database would say ADMIN with 2FA: the promotion below must not be reached.
+      serveAccount(accountRow());
+
+      const error = await refusal();
+
+      expect(error.code).toBe('ADMIN_ERROR');
+      expect(error.statusCode).toBe(503);
+      expect(mockFindUnique).not.toHaveBeenCalled();
+    });
+
     it('refuses a token that claims ADMIN when the account no longer exists', async () => {
       mockGetServerSession.mockResolvedValue(adminSession());
       serveAccount(null);

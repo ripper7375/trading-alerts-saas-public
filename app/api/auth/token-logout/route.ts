@@ -5,7 +5,10 @@ import {
   createOperationApi,
   unwrapOperationApi,
 } from '@/lib/api/generated/operation-api/client';
+import { claimsOfSessionToken } from '@/lib/auth/session-tracker';
+import { endSession } from '@/lib/auth/user-active';
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
+import { getOperationServiceToken } from '@/lib/operation-service/client';
 import {
   REFRESH_COOKIE_NAME,
   SESSION_COOKIE_NAME,
@@ -36,6 +39,16 @@ export async function POST(): Promise<NextResponse> {
       // block the client from clearing its own local session state.
       console.error('[token-logout] operation-service call failed:', error);
     }
+  }
+
+  // WS-12b (CODE-02C): end the device row of the session cookie too, with or without a refresh
+  // token, so a copy of the cookie stops working. Best effort: a logout never fails on it.
+  try {
+    const cookie = (await getOperationServiceToken()) ?? undefined;
+    const { userId, sid } = await claimsOfSessionToken(cookie);
+    if (userId && sid) await endSession(sid, userId);
+  } catch (error) {
+    console.error('[token-logout] could not end the device session:', error);
   }
 
   // `cookieStore.delete(name)` builds its Set-Cookie without a `Secure`

@@ -2,7 +2,7 @@
  * User Sessions API
  *
  * GET - List all active sessions for the authenticated user
- * DELETE - Revoke all sessions except current
+ * DELETE - Revoke all sessions, the current one included
  *
  * @module app/api/user/sessions/route
  */
@@ -12,6 +12,7 @@ import { getServerSession } from 'next-auth';
 
 import { authOptions } from '@/lib/auth/auth-options';
 import { endAllSessions } from '@/lib/auth/session-version';
+import { forgetDeviceSession } from '@/lib/auth/user-active';
 import {
   getUserSessions,
   recordSessionCountry,
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 /**
  * DELETE /api/user/sessions
  *
- * Revokes all sessions except the current one.
+ * Ends every session of the account, the current one included.
  */
 export async function DELETE(req: NextRequest): Promise<NextResponse> {
   try {
@@ -107,18 +108,15 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json(body, { status: opStatus });
     }
 
-    // CODE-02B: "log out all" raises the account's session version and deletes its refresh
-    // tokens, so every access token minted so far is refused, the caller's own included. First,
-    // so a failure here leaves the list of devices as it was instead of claiming a revocation
-    // that did not happen.
-    await endAllSessions(session.user.id);
+    // CODE-02B: "log out all" raises the account's session version, deletes its refresh tokens
+    // and ends its device rows in one transaction: every access token minted so far is refused,
+    // the caller's own included. First, so a failure here leaves the list of devices as it was
+    // instead of claiming a revocation that did not happen.
+    const ended = await endAllSessions(session.user.id);
+    for (const id of ended) forgetDeviceSession(id);
 
-    // Get current session token to preserve
-    const sessionToken =
-      req.cookies.get('next-auth.session-token')?.value ||
-      req.cookies.get('__Secure-next-auth.session-token')?.value;
-
-    const count = await revokeAllSessions(session.user.id, sessionToken);
+    // Sweeps up a row written since (WS-12b: no session is kept).
+    const count = ended.length + (await revokeAllSessions(session.user.id));
 
     return NextResponse.json({
       success: true,

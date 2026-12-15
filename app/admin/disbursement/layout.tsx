@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { Badge } from '@/components/ui/badge';
-import { getSession } from '@/lib/auth/session';
+import { getSession, requireAdminPage } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
 import { getConfiguredProviderName } from '@/lib/disbursement/constants';
 import { getDisbursementSettings } from '@/lib/disbursement/settings';
@@ -112,20 +112,9 @@ export default async function DisbursementLayout({
     redirect('/login?callbackUrl=/admin/disbursement');
   }
 
-  // Check admin role -- fall back to the DB directly if the JWT role claim
-  // hasn't caught up yet (same DB-fallback pattern as admin/layout.tsx,
-  // Session 9-8a / DECISION-LOG.md F79 -- a freshly-promoted admin's stale
-  // JWT would otherwise bounce them straight back to /dashboard).
-  if (session.user.role !== 'ADMIN') {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { role: true },
-    });
-
-    if (dbUser?.role !== 'ADMIN') {
-      redirect('/dashboard?error=forbidden');
-    }
-  }
+  // Admin role, two-factor authentication and (WS-12b) a session that could be checked, as in
+  // admin/layout.tsx.
+  await requireAdminPage();
 
   const userName = session.user.name || session.user.email || 'Admin';
   // CODE-03: never throws; 'UNCONFIGURED' when the provider is not named

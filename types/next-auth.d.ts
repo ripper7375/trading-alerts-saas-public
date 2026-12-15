@@ -10,6 +10,11 @@ declare module 'next-auth' {
       tier: 'FREE' | 'PRO';
       role: 'USER' | 'ADMIN';
       isAffiliate: boolean;
+      /**
+       * WS-12b: an ADMIN whose session could not be checked. `role` then says 'USER', and
+       * requireAdmin() / requireAdminPage() refuse before they ask the database.
+       */
+      adminUnverified?: boolean;
     };
   }
 
@@ -43,5 +48,7 @@ declare module 'next-auth/jwt' {
     authTime?: number;
     /** The `UserSession` row of this device (CODE-02C); revoking the row ends the token. */
     sid?: string;
+    /** WS-12b: set for one read when an ADMIN's lookup failed; never carried over. */
+    adminUnverified?: boolean;
   }
 }

@@ -62,8 +62,10 @@ function matches(row: Row, where: Record<string, unknown>): boolean {
     }
     const value = (row as unknown as Record<string, unknown>)[key];
     if (cond !== null && typeof cond === 'object') {
-      const c = cond as { not?: unknown; in?: unknown[] };
+      const c = cond as { not?: unknown; in?: unknown[]; lt?: Date };
       if ('not' in c) return value !== null && value !== c.not;
+      if (c.lt)
+        return value instanceof Date && value.getTime() < c.lt.getTime();
       if ('in' in c) return (c.in as unknown[]).includes(value);
     }
     return value === cond;
@@ -326,14 +328,14 @@ afterEach(() => {
 });
 
 describe('getDeviceSessionState', () => {
-  it('reads exactly the two columns the check needs, by the sid', async () => {
+  it('reads the owner, the flag and when the row was last used, by the sid', async () => {
     const row = seedSession({});
 
     await getDeviceSessionState('user-1', row.id);
 
     expect(mockSessionFindUnique).toHaveBeenCalledWith({
       where: { id: row.id },
-      select: { userId: true, isActive: true },
+      select: { userId: true, isActive: true, lastActiveAt: true },
     });
   });
 
@@ -986,5 +988,198 @@ describe('revokeAllSessions (log out all)', () => {
     await runJwt(sessionToken({ sid: phone.id })).catch(() => undefined);
 
     expect(mockSessionFindUnique).toHaveBeenCalled();
+  });
+});
+
+// WS-12b (D-21): an authenticated request is what "active" means. The sessions list and (later) the
+// device limit read `lastActiveAt`, so it has to record real use and nothing else.
+describe('activity: getDeviceSessionState with { touch: true } (WS-12b)', () => {
+  const MINUTE = 60_000;
+  const NOW = 1_800_000_000_000;
+  const THIRTY_DAYS = 30 * 24 * 60 * MINUTE;
+  const touch = (sid: string) =>
+    getDeviceSessionState('user-1', sid, { touch: true });
+  const usedAt = (ago: number) =>
+    seedSession({ lastActiveAt: new Date(Date.now() - ago) });
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW });
+  });
+
+  it('records a use of a row older than 5 minutes, and extends the row', async () => {
+    const row = usedAt(6 * MINUTE);
+
+    await touch(row.id);
+
+    expect(mockSessionUpdateMany).toHaveBeenCalledTimes(1);
+    expect(mockSessionUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: row.id,
+        userId: 'user-1',
+        isActive: true,
+        lastActiveAt: { lt: new Date(NOW - 5 * MINUTE) },
+      },
+      data: {
+        lastActiveAt: new Date(NOW),
+        expiresAt: new Date(NOW + THIRTY_DAYS),
+      },
+    });
+    expect(db.sessions.get(row.id)!.lastActiveAt).toEqual(new Date(NOW));
+  });
+
+  it('writes nothing within 5 minutes, to the millisecond', async () => {
+    for (const ago of [0, 4 * MINUTE, 5 * MINUTE]) {
+      await touch(usedAt(ago).id);
+    }
+
+    expect(mockSessionUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it('records a use from a cached entry once it has become old, and only once', async () => {
+    const row = usedAt(5 * MINUTE - 10_000);
+    await touch(row.id);
+    expect(mockSessionUpdateMany).not.toHaveBeenCalled();
+
+    jest.setSystemTime(NOW + 20_000); // inside the 30 s snapshot, past 5 minutes
+    await touch(row.id);
+    await touch(row.id);
+
+    expect(mockSessionFindUnique).toHaveBeenCalledTimes(1);
+    expect(mockSessionUpdateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the answer when the write fails, says so, and tries again', async () => {
+    const row = usedAt(6 * MINUTE);
+    mockSessionUpdateMany.mockRejectedValue(new Error('connection reset'));
+
+    await expect(touch(row.id)).resolves.toEqual({ isActive: true });
+    await expect(touch(row.id)).resolves.toEqual({ isActive: true });
+
+    expect(mockSessionUpdateMany).toHaveBeenCalledTimes(2);
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it('writes nothing without the option', async () => {
+    const row = usedAt(60 * MINUTE);
+
+    await getDeviceSessionState('user-1', row.id);
+    await getDeviceSessionState('user-1', row.id, {});
+    await getDeviceSessionState('user-1', row.id, { touch: false });
+
+    expect(mockSessionUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing for a revoked, missing or foreign row', async () => {
+    const revoked = seedSession({ isActive: false, lastActiveAt: new Date(0) });
+    const theirs = seedSession({ userId: 'user-2', lastActiveAt: new Date(0) });
+
+    await touch(revoked.id);
+    await touch(theirs.id);
+    await touch('ghost');
+
+    expect(mockSessionUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it('is what a session read does: the jwt callback records the use', async () => {
+    const row = usedAt(6 * MINUTE);
+
+    await runJwt(sessionToken({ sid: row.id }));
+
+    expect(db.sessions.get(row.id)!.lastActiveAt).toEqual(new Date(NOW));
+  });
+});
+
+// WS-12b (D-18): an ADMIN whose session cannot be checked keeps the cookie but is not an admin.
+// A throw would clear the cookie and sign the admin out on a database blip.
+describe('an ADMIN session that cannot be checked (WS-12b)', () => {
+  const admin = (extra: Record<string, unknown> = {}) =>
+    sessionToken({
+      role: 'ADMIN',
+      authTime: Math.floor(Date.now() / 1000),
+      ...extra,
+    });
+
+  const runSession = async (
+    token: Record<string, unknown>
+  ): Promise<Record<string, unknown>> => {
+    const callback = authOptions.callbacks?.session;
+    if (!callback) throw new Error('session callback missing');
+    const result = (await callback({
+      session: { user: { email: 'alice@example.com' }, expires: '' },
+      token,
+    } as never)) as unknown as { user: Record<string, unknown> };
+    return result.user;
+  };
+
+  beforeEach(() => {
+    db.user = userRow({ role: 'ADMIN' });
+  });
+
+  it('is marked, and kept, when the device lookup fails', async () => {
+    const row = seedSession({});
+    db.sessionFails = new Error('connection reset');
+
+    await expect(runJwt(admin({ sid: row.id }))).resolves.toMatchObject({
+      id: 'user-1',
+      adminUnverified: true,
+    });
+  });
+
+  it('is marked when the account lookup fails, with or without a sid', async () => {
+    const row = seedSession({});
+    db.userFails = new Error('connection reset');
+
+    await expect(runJwt(admin({ sid: row.id }))).resolves.toMatchObject({
+      adminUnverified: true,
+    });
+    await expect(runJwt(admin())).resolves.toMatchObject({
+      adminUnverified: true,
+    });
+  });
+
+  it('takes the role from the database: a token that says USER for an ADMIN account is marked', async () => {
+    const row = seedSession({});
+    db.sessionFails = new Error('connection reset');
+
+    await expect(
+      runJwt(sessionToken({ sid: row.id, authTime: admin().authTime }))
+    ).resolves.toMatchObject({ adminUnverified: true });
+  });
+
+  it('leaves a USER unmarked', async () => {
+    const row = seedSession({});
+    db.user = userRow();
+    db.sessionFails = new Error('connection reset');
+    await expect(
+      runJwt(sessionToken({ sid: row.id }))
+    ).resolves.not.toHaveProperty('adminUnverified');
+
+    db.userFails = new Error('connection reset');
+    await expect(runJwt(sessionToken())).resolves.not.toHaveProperty(
+      'adminUnverified'
+    );
+  });
+
+  it('is unmarked again by the next read that can be checked', async () => {
+    const row = seedSession({});
+    db.sessionFails = new Error('connection reset');
+    const marked = await runJwt(admin({ sid: row.id }));
+
+    db.sessionFails = null;
+
+    await expect(runJwt(marked)).resolves.not.toHaveProperty('adminUnverified');
+  });
+
+  it('reports role USER and adminUnverified, so no inline admin check passes', async () => {
+    const user = await runSession(admin({ adminUnverified: true }));
+
+    expect(user).toMatchObject({ role: 'USER', adminUnverified: true });
+  });
+
+  it('reports the ADMIN role, and no flag, for a session that was checked', async () => {
+    const user = await runSession(admin());
+
+    expect(user['role']).toBe('ADMIN');
+    expect(user).not.toHaveProperty('adminUnverified');
   });
 });

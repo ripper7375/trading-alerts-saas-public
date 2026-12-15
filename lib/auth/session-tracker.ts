@@ -170,7 +170,7 @@ function extractVersion(userAgent: string, regex: RegExp): string {
  * has none (minted before the sign-in wrote a device row); both are `null` for one that cannot be
  * decoded, or when there is no secret to decode with. A bad cookie is not an error here.
  */
-async function claimsOfSessionToken(
+export async function claimsOfSessionToken(
   sessionToken: string | undefined
 ): Promise<{ userId: string | null; sid: string | null }> {
   const none = { userId: null, sid: null };

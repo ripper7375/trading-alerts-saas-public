@@ -43,9 +43,17 @@ import { trustedCountry } from '@/lib/trial/trusted-country';
  * token without `sid` (minted before the deploy, or when the row could not be written) is judged by
  * the account's `sessionVersion` alone; a database error lets the token through, as above.
  * `revokeSession` calls `forgetDeviceSession`, so the instance that revoked a device refuses it at once.
+ *
+ * WS-12b: `{ touch: true }` also records the use of the device (D-21): `lastActiveAt`, at most once
+ * every 5 minutes. Only the `jwt` callback asks for it. For an ADMIN a lookup that fails (this one
+ * or the account's) is not "ok": the callback marks the session `adminUnverified` (D-18). The pure
+ * judges below still answer "ok" for `'error'`.
  */
 const ACTIVE_CACHE_TTL_MS = 30_000;
 const ACTIVE_CACHE_MAX_ENTRIES = 10_000;
+
+/** A device's `lastActiveAt` is written again once it is older than this (WS-12b). */
+export const DEVICE_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
 /** An ADMIN session ends this long after sign-in (D-5). */
 export const ADMIN_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
@@ -154,49 +162,92 @@ export type DeviceSessionVerdict =
   | { ok: true }
   | { ok: false; code: typeof SESSION_REVOKED_CODE };
 
+interface DeviceSnapshot {
+  userId: string;
+  until: number;
+  /** The row's `lastActiveAt` as last read or written by this instance. */
+  lastActiveAt: number;
+}
+
 /** The active device rows seen in the last 30 s, by `sid`; a revoked row is never held. */
-const deviceSnapshots = new Map<string, { userId: string; until: number }>();
+const deviceSnapshots = new Map<string, DeviceSnapshot>();
+
+/**
+ * Record that the device was used, if the last record is older than the interval. The condition is
+ * repeated in the `where`, so two instances write once and a revoked row is never touched. A failed
+ * write is logged and changes no answer.
+ */
+async function touchDevice(
+  sid: string,
+  snapshot: DeviceSnapshot,
+  now: number
+): Promise<void> {
+  if (now - snapshot.lastActiveAt <= DEVICE_TOUCH_INTERVAL_MS) return;
+  try {
+    await prisma.userSession.updateMany({
+      where: {
+        id: sid,
+        userId: snapshot.userId,
+        isActive: true,
+        lastActiveAt: { lt: new Date(now - DEVICE_TOUCH_INTERVAL_MS) },
+      },
+      data: {
+        lastActiveAt: new Date(now),
+        expiresAt: new Date(now + DEVICE_SESSION_ROW_TTL_MS),
+      },
+    });
+    // So the other reads of this cache window write nothing.
+    snapshot.lastActiveAt = now;
+  } catch (error) {
+    console.error(
+      '[Auth] could not record the use of a device:',
+      error instanceof Error ? error.message : 'Unknown error'
+    );
+  }
+}
 
 export async function getDeviceSessionState(
   userId: string,
-  sid: string
+  sid: string,
+  options: { touch?: boolean } = {}
 ): Promise<DeviceSessionLookup> {
   const now = Date.now();
-  const cached = deviceSnapshots.get(sid);
-  if (cached && cached.until > now && cached.userId === userId) {
-    return { isActive: true };
+  let snapshot = deviceSnapshots.get(sid);
+
+  if (!snapshot || snapshot.until <= now || snapshot.userId !== userId) {
+    let row: { userId: string; isActive: boolean; lastActiveAt: Date } | null;
+    try {
+      row = await prisma.userSession.findUnique({
+        where: { id: sid },
+        select: { userId: true, isActive: true, lastActiveAt: true },
+      });
+    } catch (error) {
+      console.error(
+        '[Auth] device session lookup failed:',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      return 'error';
+    }
+
+    // A row of somebody else is no row of this user's: the token names a device it cannot own.
+    if (!row || row.userId !== userId) {
+      deviceSnapshots.delete(sid);
+      return 'missing';
+    }
+    if (!row.isActive) {
+      deviceSnapshots.delete(sid);
+      return { isActive: false };
+    }
+
+    snapshot = {
+      userId,
+      until: now + ACTIVE_CACHE_TTL_MS,
+      lastActiveAt: row.lastActiveAt.getTime(),
+    };
+    remember(deviceSnapshots, sid, snapshot, now);
   }
 
-  let row: { userId: string; isActive: boolean } | null;
-  try {
-    row = await prisma.userSession.findUnique({
-      where: { id: sid },
-      select: { userId: true, isActive: true },
-    });
-  } catch (error) {
-    console.error(
-      '[Auth] device session lookup failed, letting the session through:',
-      error instanceof Error ? error.message : 'Unknown error'
-    );
-    return 'error';
-  }
-
-  // A row of somebody else is no row of this user's: the token names a device it cannot own.
-  if (!row || row.userId !== userId) {
-    deviceSnapshots.delete(sid);
-    return 'missing';
-  }
-  if (!row.isActive) {
-    deviceSnapshots.delete(sid);
-    return { isActive: false };
-  }
-
-  remember(
-    deviceSnapshots,
-    sid,
-    { userId, until: now + ACTIVE_CACHE_TTL_MS },
-    now
-  );
+  if (options.touch) await touchDevice(sid, snapshot, now);
   return { isActive: true };
 }
 

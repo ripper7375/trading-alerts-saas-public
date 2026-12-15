@@ -7,6 +7,8 @@
  * cannot see the de-duplication itself, only that the export is wrapped.
  */
 import { describe, it, expect, beforeEach } from '@jest/globals';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 // The spy lives inside the factory: cache() runs while session.ts is being
 // imported, before any `const mock…` of this file would be initialised.
@@ -122,6 +124,21 @@ describe('requireAdminPage', () => {
       },
     });
     expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it('fails the page for an admin the session could not check, before any database read (WS-12b)', async () => {
+    mockGetServerSession.mockResolvedValue({
+      user: { id: 'admin-1', role: 'USER', adminUnverified: true },
+      expires: '2099-01-01',
+    });
+    serveAccount(accountRow());
+
+    await expect(requireAdminPage()).rejects.toThrow(
+      'Unable to verify administrator status'
+    );
+
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(mockFindUnique).not.toHaveBeenCalled();
   });
 
   // CODE-09 (WS-8): an ADMIN without two-factor authentication is sent to the page where they
@@ -286,4 +303,19 @@ describe('requireAdminPage', () => {
 
     expect(mockRedirect).not.toHaveBeenCalled();
   });
+});
+
+// WS-12b: the layouts used to check the role themselves, with a database fallback that would have
+// promoted an admin the session had just refused to verify.
+describe('the admin layouts use requireAdminPage() (WS-12b)', () => {
+  it.each(['app/admin/layout.tsx', 'app/admin/disbursement/layout.tsx'])(
+    '%s',
+    (file) => {
+      const text = readFileSync(join(process.cwd(), file), 'utf8');
+
+      expect(text).toMatch(/await requireAdminPage\(\);/);
+      expect(text).not.toMatch(/prisma\.user\./);
+      expect(text).not.toMatch(/role !== 'ADMIN'/);
+    }
+  );
 });

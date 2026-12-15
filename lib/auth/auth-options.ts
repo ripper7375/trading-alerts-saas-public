@@ -866,12 +866,16 @@ export const authOptions: NextAuthOptions = {
       // the token, and these must escape. NextAuth turns a throw from this callback into "no
       // session" and clears the cookie, so a user who confirmed a deletion is signed out on their
       // next request.
+      // WS-12b (D-18): did a lookup of this read fail? See the end of the callback.
+      let lookupFailed = false;
       if (!user) {
         // A token without an account id cannot be checked against anything.
         if (typeof token.id !== 'string' || token.id === '') {
           throw new Error(SESSION_REVOKED_CODE);
         }
-        const verdict = judgeSession(token, await getSessionState(token.id));
+        const account = await getSessionState(token.id);
+        lookupFailed = account === 'error';
+        const verdict = judgeSession(token, account);
         if (!verdict.ok) {
           throw new Error(verdict.code);
         }
@@ -879,10 +883,12 @@ export const authOptions: NextAuthOptions = {
         // ends with the row: "log out this device" revokes it. A token without `sid` has no
         // device to check. Same throw, same effect: no session, a cleared cookie.
         if (typeof token.sid === 'string' && token.sid !== '') {
-          const device = judgeDeviceSession(
-            token,
-            await getDeviceSessionState(token.id, token.sid)
-          );
+          // An authenticated read is what "active" means (D-21): it records the use.
+          const row = await getDeviceSessionState(token.id, token.sid, {
+            touch: true,
+          });
+          if (row === 'error') lookupFailed = true;
+          const device = judgeDeviceSession(token, row);
           if (!device.ok) {
             throw new Error(device.code);
           }
@@ -991,12 +997,17 @@ export const authOptions: NextAuthOptions = {
             token.isAffiliate = dbUser.isAffiliate;
           }
         }
-
-        return token;
       } catch (error) {
         console.error('[JWT] Callback error:', error);
-        return token;
       }
+
+      // WS-12b (D-18): an ADMIN whose session could not be checked is not an admin until it can
+      // be. A flag, not a throw: a throw clears the cookie, which would sign the admin out on a
+      // database blip. Set anew on every read.
+      delete token.adminUnverified;
+      if (lookupFailed && token.role === 'ADMIN') token.adminUnverified = true;
+
+      return token;
     },
 
     /**
@@ -1010,6 +1021,11 @@ export const authOptions: NextAuthOptions = {
           session.user.tier = token.tier as UserTier;
           session.user.role = token.role as UserRole;
           session.user.isAffiliate = token.isAffiliate as boolean;
+          // WS-12b: every check of the role, the inline ones included, sees a USER.
+          if (token.adminUnverified) {
+            session.user.role = 'USER';
+            session.user.adminUnverified = true;
+          }
         }
         console.log('[Session] Session built successfully');
         return session;

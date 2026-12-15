@@ -10,8 +10,18 @@ jest.mock('@/lib/operation-service/client', () => ({
   getOperationServiceToken: () => mockGetOperationServiceToken(),
 }));
 
+const mockGetSession = jest.fn();
+jest.mock('@/lib/auth/session', () => ({
+  __esModule: true,
+  getSession: () => mockGetSession(),
+}));
+
 describe('GET /api/realtime/token', () => {
   const originalEnv = process.env['OPERATION_SERVICE_URL'];
+
+  beforeEach(() => {
+    mockGetSession.mockResolvedValue({ user: { id: 'user-1' } });
+  });
 
   afterEach(() => {
     jest.clearAllMocks();
@@ -28,6 +38,23 @@ describe('GET /api/realtime/token', () => {
     expect(response.status).toBe(401);
     const body = await response.json();
     expect(body).toEqual({ error: 'Not authenticated' });
+  });
+
+  // WS-12b: the cookie value alone is not a session. getSession() is null for a revoked device,
+  // whose cookie still holds a token that decodes.
+  it('returns 401, and hands out nothing, without a live session', async () => {
+    for (const session of [null, { user: {} }]) {
+      mockGetSession.mockResolvedValue(session);
+      mockGetOperationServiceToken.mockResolvedValue('a-revoked-jwe');
+      jest.resetModules();
+      const { GET } = await import('@/app/api/realtime/token/route');
+
+      const response = await GET();
+
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: 'Not authenticated' });
+      expect(mockGetOperationServiceToken).not.toHaveBeenCalled();
+    }
   });
 
   it('returns the token and OPERATION_SERVICE_URL when authenticated', async () => {

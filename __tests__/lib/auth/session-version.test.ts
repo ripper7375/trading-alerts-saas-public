@@ -74,8 +74,17 @@ function seed(): AccountDbFake {
       { id: 'rt-2', userId: USER, hashedToken: 'b' },
       { id: 'rt-3', userId: OTHER, hashedToken: 'c' },
     ],
+    userSessions: [
+      { id: 'd-1', userId: USER, isActive: true, sessionToken: null },
+      { id: 'd-2', userId: USER, isActive: true, sessionToken: 'a' },
+      { id: 'd-old', userId: USER, isActive: false, sessionToken: 'z' },
+      { id: 'd-3', userId: OTHER, isActive: true, sessionToken: 'c' },
+    ],
   });
 }
+
+const activeFlags = (userId: string): unknown[] =>
+  mockFake.sessionsOf(userId).map((row) => row['isActive']);
 
 async function runJwt(
   token: Record<string, unknown>
@@ -189,7 +198,35 @@ describe('withSessionBump', () => {
     expect(writes.slice(1)).toEqual([
       'tx:user.updateMany',
       'tx:refreshToken.deleteMany',
+      'tx:userSession.updateMany',
     ]);
+  });
+
+  it('ends the device rows of that user in the same transaction, and nobody else (WS-12b)', async () => {
+    await withSessionBump(USER, writePassword);
+
+    expect(activeFlags(USER)).toEqual([false, false, false]);
+    expect(activeFlags(OTHER)).toEqual([true]);
+    expect(mockFake.writesOutsideTransaction()).toEqual([]);
+  });
+
+  it('keeps the device rows when the transaction rolls back (WS-12b)', async () => {
+    mockFake.failNext('userSession.updateMany');
+
+    await expect(withSessionBump(USER, writePassword)).rejects.toThrow(
+      'userSession.updateMany failed'
+    );
+
+    expect(mockFake.user(USER)['password']).toBe('old-hash');
+    expect(mockFake.user(USER)['sessionVersion']).toBe(0);
+    expect(activeFlags(USER)).toEqual([true, true, false]);
+  });
+
+  it('endAllSessions answers with the device rows it ended (WS-12b)', async () => {
+    await expect(endAllSessions(USER)).resolves.toEqual(['d-1', 'd-2']);
+
+    expect(activeFlags(USER)).toEqual([false, false, false]);
+    expect(mockFake.writesOutsideTransaction()).toEqual([]);
   });
 
   it('returns what the write returned', async () => {
@@ -284,8 +321,11 @@ describe('endAllSessions (log out all)', () => {
     expect(mockFake.user(USER)['password']).toBe('old-hash');
     expect(mockFake.log).toEqual([
       'begin',
+      // WS-12b: the device rows it ends, read first, then marked.
+      'tx:userSession.findMany',
       'tx:user.updateMany',
       'tx:refreshToken.deleteMany',
+      'tx:userSession.updateMany',
       'commit',
     ]);
   });

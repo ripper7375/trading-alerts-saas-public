@@ -349,6 +349,16 @@ export async function requireAdmin(): Promise<Session> {
     const session = await requireAuth();
     let promote = false;
 
+    // WS-12b (D-18): the session could not be checked. Before the database promotion below, which
+    // would otherwise let the admin straight back in.
+    if (session.user?.adminUnverified) {
+      throw new AuthError(
+        'Unable to verify administrator status',
+        'ADMIN_ERROR',
+        503
+      );
+    }
+
     if (session.user?.role !== 'ADMIN') {
       // Check database directly to eliminate JWT stale session race condition
       // (same pattern as requireAffiliate() above, Session 9-8a / DECISION-LOG.md F79 precedent)
@@ -437,6 +447,11 @@ export const requireAdminPage = cache(async (): Promise<Session> => {
 
   if (!session?.user?.id) {
     redirect('/login');
+  }
+
+  // WS-12b (D-18): as in requireAdmin(), before the database fallback.
+  if (session.user.adminUnverified) {
+    throw new Error('Unable to verify administrator status');
   }
 
   let promote = false;

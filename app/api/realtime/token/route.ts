@@ -13,12 +13,20 @@
 
 import { NextResponse } from 'next/server';
 
+import { getSession } from '@/lib/auth/session';
 import { getOperationServiceToken } from '@/lib/operation-service/client';
 
 const OPERATION_SERVICE_URL =
   process.env['OPERATION_SERVICE_URL'] ?? 'http://localhost:3001';
 
 export async function GET(): Promise<NextResponse> {
+  // WS-12b: the cookie value alone is not a session. A revoked device still holds one that
+  // decodes, so the session is read (and checked) before the cookie is handed out.
+  const session = await getSession();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  }
+
   const token = await getOperationServiceToken();
 
   if (!token) {

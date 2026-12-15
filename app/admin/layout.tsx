@@ -4,9 +4,8 @@ import { redirect } from 'next/navigation';
 import { LoginTracker } from '@/components/auth/login-tracker';
 import { TokenRefreshProvider } from '@/components/auth/token-refresh-provider';
 import { Badge } from '@/components/ui/badge';
-import { getSession } from '@/lib/auth/session';
+import { getSession, requireAdminPage } from '@/lib/auth/session';
 import { getServerAppearance } from '@/lib/appearance/server-appearance';
-import { prisma } from '@/lib/db/prisma';
 import { cn } from '@/lib/utils';
 import { getServerLanguage } from '@/lib/i18n/server-locale';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
@@ -212,20 +211,9 @@ export default async function AdminLayout({
     redirect('/login?callbackUrl=/admin');
   }
 
-  // Check admin role -- fall back to the DB directly if the JWT role claim
-  // hasn't caught up yet (Session 9-8a, same DB-fallback pattern as
-  // requireAffiliate()/DECISION-LOG.md F79 -- a freshly-promoted admin's
-  // stale JWT would otherwise bounce them straight back to /dashboard).
-  if (session.user.role !== 'ADMIN') {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { role: true },
-    });
-
-    if (dbUser?.role !== 'ADMIN') {
-      redirect('/dashboard?error=forbidden');
-    }
-  }
+  // Admin role, two-factor authentication and (WS-12b) a session that could be checked. It has
+  // the database fallback for a stale JWT role claim (a freshly promoted admin).
+  await requireAdminPage();
 
   const userName = session.user.name || session.user.email || 'Admin';
   const appearance = await getServerAppearance();

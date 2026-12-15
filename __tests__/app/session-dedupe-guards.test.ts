@@ -55,8 +55,9 @@ describe('layouts and pages read the session through the cached getSession()', (
   it.each(SESSION_CONSUMERS)('%s', (file) => {
     const text = source(file);
 
+    // Other helpers may come in the same import (WS-12b: the admin layouts).
     expect(text).toMatch(
-      /import \{ getSession \} from '@\/lib\/auth\/session';/
+      /import \{[^}]*\bgetSession\b[^}]*\} from '@\/lib\/auth\/session';/
     );
     expect(text.match(/await getSession\(\)/g)).toHaveLength(1);
     expect(text).not.toMatch(/getServerSession/);

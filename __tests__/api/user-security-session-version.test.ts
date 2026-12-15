@@ -34,6 +34,7 @@ jest.mock('@/lib/auth/auth-options', () => ({
 }));
 
 const mockSecurityAlertCreate = jest.fn();
+const mockSessionFindUnique = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
   prisma: {
@@ -48,6 +49,9 @@ jest.mock('@/lib/db/prisma', () => ({
     },
     securityAlert: {
       create: (...a: unknown[]) => mockSecurityAlertCreate(...a),
+    },
+    userSession: {
+      findUnique: (...a: unknown[]) => mockSessionFindUnique(...a),
     },
     $transaction: (...a: [never]) => mockFake.$transaction(...a),
   },
@@ -109,6 +113,7 @@ jest.mock('@/lib/auth/session-tracker', () => ({
 import { POST as disableTwoFactor } from '@/app/api/user/2fa/disable/route';
 import { POST as enableTwoFactor } from '@/app/api/user/2fa/verify-setup/route';
 import { DELETE as logOutAll } from '@/app/api/user/sessions/route';
+import { getDeviceSessionState } from '@/lib/auth/user-active';
 
 function seed(overrides: Record<string, unknown> = {}): AccountDbFake {
   return createAccountDbFake({
@@ -141,6 +146,16 @@ function seed(overrides: Record<string, unknown> = {}): AccountDbFake {
       { id: 'rt-1', userId: 'user-1', hashedToken: 'a' },
       { id: 'rt-2', userId: 'user-1', hashedToken: 'b' },
       { id: 'rt-3', userId: 'user-2', hashedToken: 'c' },
+    ],
+    userSessions: [
+      { id: 'd-null', userId: 'user-1', isActive: true, sessionToken: null },
+      {
+        id: 'd-now',
+        userId: 'user-1',
+        isActive: true,
+        sessionToken: 'current-token',
+      },
+      { id: 'd-bob', userId: 'user-2', isActive: true, sessionToken: null },
     ],
   });
 }
@@ -335,15 +350,32 @@ describe('DELETE /api/user/sessions (log out all)', () => {
     expect(mockFake.writesOutsideTransaction()).toEqual([]);
   });
 
-  it('still marks the tracked device sessions inactive', async () => {
+  it('leaves no active device row, the caller’s included, and counts them (WS-12b)', async () => {
     const res = await logOutAll(request());
     const body = await res.json();
 
-    expect(mockRevokeAllSessions).toHaveBeenCalledWith(
-      'user-1',
-      'current-token'
+    expect(mockFake.sessionsOf('user-1').map((row) => row['isActive'])).toEqual(
+      [false, false]
     );
-    expect(body).toMatchObject({ success: true, revokedCount: 3 });
+    expect(mockFake.sessionsOf('user-2')[0]!['isActive']).toBe(true);
+    // Two rows ended with the bump, three more by the sweep after it (mocked).
+    expect(mockRevokeAllSessions.mock.calls).toEqual([['user-1']]);
+    expect(body).toMatchObject({ success: true, revokedCount: 5 });
+  });
+
+  it('forgets the cached answer of every device it ended (WS-12b)', async () => {
+    mockSessionFindUnique.mockResolvedValue({
+      userId: 'user-1',
+      isActive: true,
+      lastActiveAt: new Date(),
+    });
+    await getDeviceSessionState('user-1', 'd-null'); // cached for 30 s
+
+    await logOutAll(request());
+    mockSessionFindUnique.mockClear();
+    await getDeviceSessionState('user-1', 'd-null');
+
+    expect(mockSessionFindUnique).toHaveBeenCalledTimes(1);
   });
 
   it('leaves every other account alone', async () => {
