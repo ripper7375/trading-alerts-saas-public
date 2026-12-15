@@ -40,7 +40,8 @@ Full historical details of earlier builds live in
   **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open). All four Railway
   services run it from Dockerfiles since 2026-11-29 ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
   [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553)).
-- **Session hardening (2026-12-15..16):** WS-12b is deployed and verified. WS-20 (second step for OAuth sign-ins, per-session proof for admin access) is pushed; money-service is deployed by Davin by hand, last. WS-21 (server-side sign-in alerts, "session ended" notice) is pushed and awaits its deploy check and smoke test. WS-22 is a draft.
+- **Session hardening (2026-12-15..16):** WS-12b, WS-20 (second step for OAuth sign-ins) and WS-21 (server-side sign-in alerts,
+  "session ended" notice) are deployed and verified. WS-22 (two-device limit) is pushed and awaits its deploy check and smoke test.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -66,6 +67,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-16 ws-22-two-device-limit -->
+
+> **Two-device limit WS-22 (2026-12-16), on `main`; committed (`80d36a89` operation-service, `200c652b` monolith) and pushed with this entry; money-service untouched.**
+> **Needs from Davin:** after Vercel, operation-service and its worker are deployed and checked, the smoke test (order, deviations and handoff are in the
+> gitignored security folder): sign in on A, then B; wait 6 minutes, use A, sign in on C: B is signed out, sees the notice and the mail names it.
+> Decide later: the mail heading for a known device, English words in the device name, an iPhone named as macOS, and an old entry of the same browser counting
+> against the limit.
+> **Changed & verified:** every account stays signed in on at most two devices; a new sign-in signs out the least recently used one; a sign-in whose device
+> cannot be recorded or limited is refused, in both stacks. No migration, variable or dependency. `test:ci` 24945 (24878 passed, 67 skipped),
+> operation-service 1229 (1221 passed, 8 skipped); `tsc`, lint, build exit 0; 102 of 102 mutants killed; concurrent sign-ins on a local scratch
+> PostgreSQL left two devices and no deadlock.
+> **Unconfirmed / found:** not checked on a deployment, in a browser or through PgBouncer; many simultaneous sign-ins of one account refuse some of them.
+
 <!-- session 2026-12-16 ws-21-sign-in-alerts -->
 
 > **Sign-in alerts and "session ended" notice WS-21 (2026-12-16), on `main`; committed (`3b8fe0dd` operation-service, `420e50d5` monolith) and pushed; money-service untouched.**
@@ -76,13 +90,3 @@ Full historical details of earlier builds live in
 > `track-login` writes nothing; `newDevice.signedOut` text in both e-mail mirrors; `auth.login.session_ended` in 20 dictionaries; five old English dictionary keys got
 > real translations (Davin accepted). `test:ci` 24907 (24840 passed, 67 skipped), operation-service 1187 (1179 passed, 8 skipped); `tsc`, lint, build exit 0; 83 of 83 mutants killed.
 > **Unconfirmed / found:** not checked on a deployment or in a real browser; `after()` is best effort (a stop can drop one mail); iPhone and iPad user agents parse as macOS (ported unchanged). WS-22 (two-device limit) is next.
-
-<!-- session 2026-12-15 ws-20-sign-in-second-step -->
-
-> **Sign-in hardening WS-20 (2026-12-15), on `main`; committed and pushed; money-service NOT deployed.**
-> **What it does:** an OAuth sign-in to an account that has two-factor authentication now goes through the code step, and an
-> admin session needs proof that a code was entered in that session. Every admin signs in once more after the deploy.
-> **Needs from Davin:** after Vercel and operation-service are deployed and checked, deploy money-service by hand, last (Railway);
-> then the smoke test in the security folder (order, deviations and handoff are there, gitignored). Follow-up WS-21 and WS-22 are drafts.
-> **Verified locally:** operation-service 1126 tests (1118 passed, 8 skipped), money-service 1455, `test:ci` 24705 (24638 passed, 67 skipped);
-> `tsc`, lint and both service builds exit 0; 52 of 52 hand-made mutants killed. Not checked on a deployment.

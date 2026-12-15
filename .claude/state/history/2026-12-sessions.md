@@ -10,6 +10,16 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-15 ws-20-sign-in-second-step -->
+
+> **Sign-in hardening WS-20 (2026-12-15), on `main`; committed and pushed; money-service NOT deployed.**
+> **What it does:** an OAuth sign-in to an account that has two-factor authentication now goes through the code step, and an
+> admin session needs proof that a code was entered in that session. Every admin signs in once more after the deploy.
+> **Needs from Davin:** after Vercel and operation-service are deployed and checked, deploy money-service by hand, last (Railway);
+> then the smoke test in the security folder (order, deviations and handoff are there, gitignored). Follow-up WS-21 and WS-22 are drafts.
+> **Verified locally:** operation-service 1126 tests (1118 passed, 8 skipped), money-service 1455, `test:ci` 24705 (24638 passed, 67 skipped);
+> `tsc`, lint and both service builds exit 0; 52 of 52 hand-made mutants killed. Not checked on a deployment.
+
 <!-- session 2026-12-15 ws-12b-session-hardening -->
 
 > **WS-12b session hardening built locally (2026-12-15), on `main`; committed locally (`8d578ac3`, `d231196f`, `9d26194e`), NOT pushed or deployed.**

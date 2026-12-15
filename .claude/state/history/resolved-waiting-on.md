@@ -527,3 +527,16 @@ FIELD-CONSISTENCY-AUDIT-v2_29.md` §5. Not something this Executor can resolve u
   `7fbac9d0`; `money-service` (`6e30b8d7`, healthcheck `/health`, draining seconds 30),
   [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553) `3db3cea8`
   ([handoff](../../../docs/handoffs/2026-11-29-money-service-dockerfile-pr.md)).
+
+## Resolved 2026-12-16: WS-20 and WS-21 session hardening
+
+Moved from `waiting-on.md`, verbatim. The status register of the order records both as deployed and verified: WS-20 on
+2026-12-15 (money-service deployed last; OAuth and admin sign-in checked live) and WS-21 on 2026-12-16 (smoke tests 1 and 2
+passed, the notice seen once on the login page).
+
+- **WS-20 sign-in second step (2026-12-15) — pushed, money-service NOT deployed, OPEN (Davin):** after Vercel and
+  operation-service are deployed and checked, deploy money-service by hand, last, at low traffic; every admin signs in once
+  more; then the smoke test. Order, deviations and handoff are in the gitignored security folder. WS-22 follows (draft).
+- **WS-21 sign-in alerts and "session ended" notice (2026-12-16) — pushed, deploy check and smoke test OPEN (Davin):** after Vercel and
+  operation-service (and its worker) are live: one mail and alert for a new browser, none for the same one; browser B ended from A shows the
+  notice once (the cookie from the `jwt` callback is unverified in a browser). money-service untouched. Details in the security folder.

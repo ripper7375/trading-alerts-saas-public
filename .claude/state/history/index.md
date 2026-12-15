@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-12-15
+updated_at: 2026-12-16
 tags: [history, index]
 ---
 
@@ -30,6 +30,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-15 ws-20-sign-in-second-step: second step for OAuth sign-ins and per-session proof for admin access; later deployed and verified                                                                 |
 | ad-hoc      | 2026-12-15 ws-12b-session-hardening: device revocation enforced in the monolith, operation-service and money-service; grant migration; deployed and smoke-tested                                         |
 | ad-hoc      | 2026-12-08 ta-p9-p10-p11-reviewed: product-truth cleanup and price-alert notification fix, reviewed, uncommitted                                                                                         |
 | ad-hoc      | 2026-12-08 ta-p8-free-comparison-modal: once-per-browser Free-vs-PRO comparison on `/free`, built locally, uncommitted                                                                                   |
