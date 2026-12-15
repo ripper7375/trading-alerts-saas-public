@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-12-09
+updated_at: 2026-12-15
 tags: [history, index]
 ---
 
@@ -16,6 +16,7 @@ before commit of the OKF refactor).
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [project-position-archive-2026-10-11.md](./project-position-archive-2026-10-11.md)     | Verbatim `## Where the project stands` history moved out of `current-state.md` (2026-09-26..2026-11-25)                                             |
 | [waiting-on-details-archive-2026-11-25.md](./waiting-on-details-archive-2026-11-25.md) | Verbatim long-form blocker entries moved out of `waiting-on.md` on 2026-11-25                                                                       |
+| [waiting-on-details-archive-2026-12-15.md](./waiting-on-details-archive-2026-12-15.md) | Verbatim long-form blocker entries moved out of `waiting-on.md` on 2026-12-15 (Stripe US order, Skrill design, B4, build steps, others)             |
 | [2026-12-sessions.md](./2026-12-sessions.md)                                           | Ad-hoc sessions from 2026-12-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-11-sessions.md](./2026-11-sessions.md)                                           | Ad-hoc sessions from 2026-11-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-10-sessions.md](./2026-10-sessions.md)                                           | Ad-hoc sessions from 2026-10-01 on (minus the 2 in current-state)                                                                                   |
