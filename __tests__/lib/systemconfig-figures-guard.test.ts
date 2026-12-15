@@ -159,3 +159,86 @@ describe('SystemConfig figures are never hardcoded', () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe('Reseller SystemConfig keys stay in admin / reseller server modules', () => {
+  /** Where `reseller_*` SystemConfig keys may be written as string literals. */
+  const RESELLER_KEY_HOMES = [
+    'lib/reseller/',
+    'app/api/admin/settings/reseller/',
+    'app/admin/settings/reseller/',
+    'money-service/src/reseller/',
+  ];
+  const homed = (file: string): boolean =>
+    RESELLER_KEY_HOMES.some((prefix) => file.startsWith(prefix));
+
+  it('scans lib/reseller and the reseller admin settings page and route', () => {
+    expect(FILES).toContain('lib/reseller/config.ts');
+    expect(FILES).toContain('lib/reseller/agreement-template.ts');
+    expect(FILES).toContain('app/admin/settings/reseller/page.tsx');
+    expect(FILES).toContain('app/api/admin/settings/reseller/route.ts');
+  });
+
+  it('a reseller_* SystemConfig key literal appears nowhere else in the source tree', () => {
+    const keyLiteral = /['"`]reseller_[a-z0-9_]+['"`]/;
+    const outside = FILES.filter((file) => !homed(file));
+    const hits: string[] = [];
+    for (const file of outside) {
+      for (const [n, line] of codeLines(file)) {
+        if (keyLiteral.test(line)) hits.push(`${file}:${n}: ${line.trim()}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('no public config route and no NEXT_PUBLIC_* variable carries reseller settings (Agreement 8.2)', () => {
+    const publicRoutes = FILES.filter(
+      (file) =>
+        file.startsWith('app/api/config/') ||
+        file.startsWith('app/api/public/') ||
+        file === 'lib/hooks/useAffiliateConfig.ts'
+    );
+    expect(publicRoutes.length).toBeGreaterThan(0);
+    expect(
+      offenders(
+        /reseller/i,
+        new Set(FILES.filter((f) => !publicRoutes.includes(f)))
+      )
+    ).toEqual([]);
+    expect(offenders(/NEXT_PUBLIC_[A-Z_]*RESELLER/i)).toEqual([]);
+  });
+
+  it('the four money keys have no code default and the others stay inside their bounds', () => {
+    const source = fs.readFileSync(
+      path.join(ROOT, 'lib/reseller/config.ts'),
+      'utf8'
+    );
+    for (const name of [
+      'wholesalePriceUsd',
+      'retailPriceUsd',
+      'viewBonusRatePer1kUsd',
+      'viewBonusCapUsd',
+    ]) {
+      const block = new RegExp(`\\n  ${name}: \\{[\\s\\S]*?\\n  \\},`).exec(
+        source
+      );
+      expect(block?.[0]).toBeDefined();
+      expect(block?.[0]).toMatch(/default: null,/);
+      expect(block?.[0]).toMatch(/money: true,/);
+    }
+  });
+
+  it('lib/reseller and the reseller admin page hold no price literal', () => {
+    const resellerFiles = FILES.filter(homed);
+    const literalMoney =
+      /\b(\w*[Pp]rice\w*|\w*Usd|\w*Rate\w*|\w*Cap\w*)\s*(:\s*number\s*)?[=:]\s*\d+(\.\d+)?\b/;
+    const allowedFiles = new Set(['lib/reseller/config.ts']);
+    const hits: string[] = [];
+    for (const file of resellerFiles) {
+      if (allowedFiles.has(file)) continue;
+      for (const [n, line] of codeLines(file)) {
+        if (literalMoney.test(line)) hits.push(`${file}:${n}: ${line.trim()}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+});

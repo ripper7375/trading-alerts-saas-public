@@ -18,7 +18,9 @@ const HISTORY_LIMIT = 50;
  *
  * Lists the latest `SystemConfigHistory` rows. Writers: `PATCH
  * /api/admin/settings/affiliate` (affiliate pricing/commission keys) and
- * `PATCH /api/disbursement/settings` (payout settings, DECISION-LOG F83).
+ * `PATCH /api/disbursement/settings` (payout settings, DECISION-LOG F83) and
+ * `PATCH /api/admin/settings/reseller` (reseller program settings; the first
+ * write of a key records `(unset)` as its old value).
  * (The Session 6-11 note that the table had "zero readers or writers" is
  * stale.) Renders an honest "no entries recorded" empty state when the table
  * is empty rather than fabricating audit rows.
