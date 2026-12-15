@@ -68,10 +68,6 @@ const showModal = jest.fn(function (this: HTMLDialogElement): void {
 });
 
 const COPY: Record<ExploreTopic, { title: string; body: string }> = {
-  dashboard: {
-    title: 'Main Dashboard',
-    body: 'See your XAUUSD access, active alert usage (up to 100 on PRO), and recent alert triggers in one place.',
-  },
   alerts: {
     title: 'Real-Time Alerts',
     body: 'Create and monitor up to 100 active XAUUSD price and chart-line alerts, filtered by Active, Paused, or Triggered status.',
@@ -146,7 +142,7 @@ describe('ExploreSheet', () => {
 
   it('offers a free account, under the visitor country prefix, without prefetching it', () => {
     mockPathname = '/th/terminal-ads';
-    render(ui('dashboard', jest.fn()));
+    render(ui('alerts', jest.fn()));
 
     const cta = screen.getByRole('link', { name: 'Create free account' });
     expect(cta).toHaveAttribute('href', '/th/register?callbackUrl=%2Fterminal');

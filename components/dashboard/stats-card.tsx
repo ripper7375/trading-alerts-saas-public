@@ -22,6 +22,12 @@ interface StatsCardProps {
    * Server Component can't be rendered by the client test renderer.
    */
   approachingLimitLabel?: string;
+  /**
+   * The "current / max" text above the progress bar, already formatted by the
+   * caller (a Server Component with the trader's locale). Omitted, the raw
+   * numbers are printed as before.
+   */
+  usageText?: string;
 }
 
 /**
@@ -56,6 +62,7 @@ export function StatsCard({
   current,
   max,
   approachingLimitLabel = 'Approaching limit',
+  usageText,
 }: StatsCardProps): React.ReactElement {
   // Calculate usage percentage for usage variant
   const usagePercentage =
@@ -114,9 +121,7 @@ export function StatsCard({
         {variant === 'usage' && current !== undefined && max !== undefined && (
           <div className="mt-3">
             <div className="mb-1 flex justify-between text-xs text-gray-500 dark:text-gray-400">
-              <span>
-                {current} / {max}
-              </span>
+              <span>{usageText ?? `${current} / ${max}`}</span>
               <span>{usagePercentage}%</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">

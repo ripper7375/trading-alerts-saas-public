@@ -48,6 +48,7 @@ const PUBLIC_SETTINGS_PATHS = new Set<string>([
 // pre-filter which requests it sees.
 const PROTECTED_PREFIXES = [
   '/dashboard',
+  '/usage',
   '/alerts',
   '/charts',
   '/settings',

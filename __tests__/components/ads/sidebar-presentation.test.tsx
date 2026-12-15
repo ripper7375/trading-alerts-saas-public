@@ -144,6 +144,7 @@ describe('ChatSidebar presentationMode', () => {
   it('hides management, sessions, PRO pages, PNG download and the account menu', () => {
     renderSidebar({ presentationMode: true });
     for (const text of [
+      'Usage',
       'MANAGEMENT',
       'Account Settings',
       'Help & Support',
@@ -172,10 +173,8 @@ describe('ChatSidebar presentationMode', () => {
   });
 
   it.each([
-    ['Main Dashboard', false],
     ['Real-Time Alerts', false],
     ['Notifications', false],
-    ['Main Dashboard', true],
     ['Real-Time Alerts', true],
     ['Notifications', true],
   ])(
@@ -210,9 +209,9 @@ describe('ChatSidebar presentationMode', () => {
     const { container } = renderSidebar();
     expect(hrefs(container)).toEqual(
       expect.arrayContaining([
-        '/dashboard',
         '/alerts',
         '/notifications',
+        '/usage',
         '/settings/profile',
         '/affiliate/dashboard',
         '/api/chart/download',

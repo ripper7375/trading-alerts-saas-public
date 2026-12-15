@@ -9,7 +9,7 @@ import {
   Sparkles,
   User,
   Shield,
-  LayoutDashboard,
+  Gauge,
   LineChart,
   Settings,
   LogOut,
@@ -135,18 +135,18 @@ export default function AppHeader({
 
       {/* Middle: Quick Action Tabs */}
       <div className="hidden items-center gap-1 rounded-xl border border-border bg-background p-1 md:flex">
-        <Link href="/dashboard">
+        <Link href="/usage">
           <Button
             variant="ghost"
             size="sm"
             className={`h-7 px-3 text-xs font-medium ${
-              pathname === '/dashboard'
+              pathname === '/usage'
                 ? 'bg-accent font-bold text-[var(--primary)]'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <LayoutDashboard className="mr-1.5 h-3.5 w-3.5" />
-            {t('nav.dashboard', 'Dashboard')}
+            <Gauge className="mr-1.5 h-3.5 w-3.5" />
+            {t('nav.usage_meter', 'Usage Meter')}
           </Button>
         </Link>
         <Link href={currentTier === 'FREE' ? '/free' : '/terminal'}>

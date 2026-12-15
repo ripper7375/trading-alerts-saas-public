@@ -139,9 +139,6 @@ export default async function AffiliateLandingPage(): Promise<React.ReactElement
                 {t('Go to Affiliate Dashboard')}
               </Link>
             </Button>
-            <Button asChild variant="outline">
-              <Link href="/dashboard">{t('Go to Trading Dashboard')}</Link>
-            </Button>
           </div>
         </Card>
       </div>
