@@ -70,13 +70,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    // Rotation failed (revoked/expired/invalid token) — clear both cookies
-    // so the client's next request cleanly falls through to a logged-out
-    // state instead of retrying a dead refresh token forever.
-    cookieStore.delete(SESSION_COOKIE_NAME);
-    cookieStore.delete(REFRESH_COOKIE_NAME);
-
     if (error instanceof OperationServiceError) {
+      // Only a rejection of the token itself ends the session: 401 (invalid,
+      // revoked or expired) or 403 (account deactivated). Both cookies are
+      // then cleared, so the client's next request falls through to a
+      // logged-out state instead of retrying a dead refresh token forever.
+      // Any other failure (database timeout, rate limit, service down) says
+      // nothing about the token: the cookies stay and the next tick retries.
+      if (error.status === 401 || error.status === 403) {
+        cookieStore.delete(SESSION_COOKIE_NAME);
+        cookieStore.delete(REFRESH_COOKIE_NAME);
+      }
+
       return NextResponse.json(
         { error: error.body.error, message: error.body.message },
         { status: error.status }
