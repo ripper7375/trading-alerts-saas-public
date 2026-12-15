@@ -108,4 +108,55 @@ describe('POST /api/auth/token-refresh', () => {
     expect(mockCookieStore.delete).toHaveBeenCalledTimes(2);
     expect(mockCookieStore.set).not.toHaveBeenCalled();
   });
+
+  it('clears both cookies when the account is deactivated (403)', async () => {
+    mockCookieStore.get.mockReturnValueOnce({ value: 'deactivated-refresh' });
+    (global.fetch as jest.Mock).mockResolvedValueOnce(
+      mockFetchResponse(403, {
+        error: 'ACCOUNT_DEACTIVATED',
+        message: 'This account is deactivated',
+      })
+    );
+
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(403);
+    expect(mockCookieStore.delete).toHaveBeenCalledTimes(2);
+  });
+
+  // A failure that says nothing about the token must not sign the user out:
+  // the next tick of the refresh loop tries again with the same cookie.
+  it.each([429, 500, 503])(
+    'keeps both cookies when operation-service answers %i',
+    async (status) => {
+      mockCookieStore.get.mockReturnValueOnce({ value: 'live-refresh' });
+      (global.fetch as jest.Mock).mockResolvedValueOnce(
+        mockFetchResponse(status, {
+          error: 'SERVER_ERROR',
+          message: 'Internal server error',
+        })
+      );
+
+      const response = await POST(makeRequest());
+
+      expect(response.status).toBe(status);
+      expect(mockCookieStore.delete).not.toHaveBeenCalled();
+    }
+  );
+
+  it('keeps both cookies when operation-service cannot be reached', async () => {
+    mockCookieStore.get.mockReturnValueOnce({ value: 'live-refresh' });
+    (global.fetch as jest.Mock).mockRejectedValueOnce(
+      new TypeError('fetch failed')
+    );
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(500);
+    expect(mockCookieStore.delete).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
 });
