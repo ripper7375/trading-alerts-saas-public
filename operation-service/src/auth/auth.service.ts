@@ -15,6 +15,7 @@ import {
 } from '../email/email.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { parseUserAgent } from '../security/device-fingerprint.util';
 import { SignInAlertService } from '../security/sign-in-alert.service';
 
 import {
@@ -60,6 +61,8 @@ import {
 import {
   ADMIN_SESSION_MAX_AGE_SECONDS,
   DEVICE_SESSION_ROW_TTL_MS,
+  EvictedDevice,
+  enforceDeviceCap,
   forgetDeviceSession,
 } from './user-active.util';
 import {
@@ -113,6 +116,19 @@ function getNextAuthSecret(): string {
  */
 function refreshTokenKey(rawToken: string): string {
   return createHash('sha256').update(rawToken).digest('hex');
+}
+
+/**
+ * The name of a signed-out device in the alert (WS-22): the browser and the system, never the raw
+ * user agent, and never blank (a blank name is dropped from the mail). A copy of the monolith's
+ * `describeDevice` (`lib/security/sign-in-alerts.ts`); both test suites run one table.
+ */
+export function describeDevice(userAgent: string | null): string {
+  const { browser, os } = parseUserAgent(userAgent ?? '');
+  return (
+    [browser, os].filter((part) => part !== 'Unknown').join(' on ') ||
+    'Unknown device'
+  );
 }
 
 @Injectable()
@@ -479,43 +495,46 @@ export class AuthService {
     // sign-in; the refresh token keeps the same time so a rotation cannot make the session younger.
     const sessionStartedAt = new Date();
     // CODE-02C: and with the id of this device's row (`sid`), so revoking the row ends the token.
+    // WS-22 (D-18b): without a row there is no sign-in.
     const sid = await this.startDeviceSession(user.id, context);
-    const accessToken = await encodeNextAuthToken(
-      {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        picture: user.image,
-        tier: user.tier,
-        role: user.role,
-        isAffiliate: user.isAffiliate,
-        sessionVersion: user.sessionVersion,
-        authTime: Math.floor(sessionStartedAt.getTime() / 1000),
-        sid,
-        mfa,
-      },
-      getNextAuthSecret()
-    );
 
-    const { rawToken } = await this.refreshTokens.issue(
-      user.id,
-      context,
-      sessionStartedAt
-    );
-
-    // The device and its refresh token belong together: a rotation finds the device by the hash of
-    // the token it is given, and revoking the device deletes that token. If the link cannot be
-    // written, the sign-in fails rather than leave a token pair that revocation cannot reach.
-    if (sid) {
-      try {
-        await this.bindDeviceSession(sid, user.id, rawToken);
-      } catch (error) {
-        await this.refreshTokens.revokeByRawToken(rawToken);
-        throw error;
-      }
+    // The device, its refresh token and the two-device limit go together. A rotation finds the
+    // device by the hash of the token it is given, and revoking the device deletes that token. If
+    // any step fails the sign-in fails, and leaves neither a usable token nor an active row. The
+    // token is bound BEFORE the limit is applied, so a sign-in that fails evicts nobody.
+    let accessToken: string;
+    let rawToken: string | undefined;
+    let signedOut: EvictedDevice[];
+    try {
+      accessToken = await encodeNextAuthToken(
+        {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          picture: user.image,
+          tier: user.tier,
+          role: user.role,
+          isAffiliate: user.isAffiliate,
+          sessionVersion: user.sessionVersion,
+          authTime: Math.floor(sessionStartedAt.getTime() / 1000),
+          sid,
+          mfa,
+        },
+        getNextAuthSecret()
+      );
+      const issued = await this.refreshTokens.issue(
+        user.id,
+        context,
+        sessionStartedAt
+      );
+      rawToken = issued.rawToken;
+      signedOut = await this.bindAndCap(sid, user.id, rawToken);
+    } catch (error) {
+      await this.abandonDeviceSession(sid, user.id, rawToken);
+      throw error;
     }
 
-    this.raiseSignInAlert(user, context);
+    this.raiseSignInAlert(user, context, signedOut);
 
     return {
       accessToken,
@@ -538,7 +557,8 @@ export class AuthService {
    */
   private raiseSignInAlert(
     user: { id: string; email: string; name: string | null },
-    context: RefreshTokenContext
+    context: RefreshTokenContext,
+    signedOut: EvictedDevice[]
   ): void {
     if (!this.signInAlerts) return;
     try {
@@ -548,7 +568,12 @@ export class AuthService {
           { id: user.id, email: user.email, name: user.name },
           context,
           hint,
-          { provider: 'credentials' }
+          {
+            provider: 'credentials',
+            signedOutDevices: signedOut.map((device) =>
+              describeDevice(device.userAgent)
+            ),
+          }
         )
         .catch(() => undefined);
     } catch (error) {
@@ -562,46 +587,91 @@ export class AuthService {
   /**
    * CODE-02C: one `UserSession` row for a sign-in (the device), whose id is the `sid` of the access
    * token. The row is written from the sign-in context; the sessions list names the device from its
-   * user agent. Without a row (the write failed) the sign-in still succeeds and the token carries no
-   * `sid`: that device is then ended only by the account's session version, as before.
+   * user agent. A failed write throws: a device that cannot be recorded cannot be limited or
+   * revoked (WS-22, D-18b).
    */
   private async startDeviceSession(
     userId: string,
     context: RefreshTokenContext
-  ): Promise<string | undefined> {
-    try {
-      const row = await this.prisma.userSession.create({
-        data: {
-          userId,
-          userAgent: context.userAgent ?? null,
-          ipAddress: context.ipAddress ?? null,
-          expiresAt: new Date(Date.now() + DEVICE_SESSION_ROW_TTL_MS),
-        },
-        select: { id: true },
-      });
-      return row.id;
-    } catch (error) {
+  ): Promise<string> {
+    const row = await this.prisma.userSession.create({
+      data: {
+        userId,
+        userAgent: context.userAgent ?? null,
+        ipAddress: context.ipAddress ?? null,
+        expiresAt: new Date(Date.now() + DEVICE_SESSION_ROW_TTL_MS),
+      },
+      select: { id: true },
+    });
+    return row.id;
+  }
+
+  /** Give a new device row its refresh token, then apply the two-device limit (WS-22). */
+  private async bindAndCap(
+    sid: string,
+    userId: string,
+    rawRefreshToken: string
+  ): Promise<EvictedDevice[]> {
+    if (!(await this.bindDeviceSession(sid, userId, rawRefreshToken))) {
+      throw new Error(
+        'The device session ended before the sign-in could be completed'
+      );
+    }
+    return enforceDeviceCap(this.prisma, userId, sid);
+  }
+
+  /**
+   * Undo a device whose sign-in failed: revoke its refresh token and end its row. Best effort,
+   * each on its own; the caller throws the failure that brought it here.
+   */
+  private async abandonDeviceSession(
+    sid: string | undefined,
+    userId: string,
+    rawRefreshToken: string | undefined
+  ): Promise<void> {
+    const failed = (error: unknown): void => {
       console.error(
-        '[AuthService] Could not start the device session, signing in without one:',
+        '[AuthService] Could not clean up after a failed sign-in:',
         error instanceof Error ? error.message : 'Unknown error'
       );
-      return undefined;
+    };
+    if (rawRefreshToken) {
+      try {
+        await this.refreshTokens.revokeByRawToken(rawRefreshToken);
+      } catch (error) {
+        failed(error);
+      }
+    }
+    if (sid) {
+      try {
+        await this.prisma.userSession.updateMany({
+          where: { id: sid, userId },
+          data: { isActive: false },
+        });
+      } catch (error) {
+        failed(error);
+      }
     }
   }
 
   /**
-   * Bind a device row to the refresh token that goes with it (see `refreshTokenKey`). It does not
-   * write `lastActiveAt`: a silent refresh is not use (WS-12b, D-21).
+   * Bind a device row to the refresh token that goes with it (see `refreshTokenKey`), and keep the
+   * row as long as the token. Only an active row is bound: `false` means the device was revoked.
+   * It does not write `lastActiveAt`: a silent refresh is not use (WS-12b, D-21).
    */
   private async bindDeviceSession(
     sid: string,
     userId: string,
     rawRefreshToken: string
-  ): Promise<void> {
-    await this.prisma.userSession.updateMany({
-      where: { id: sid, userId },
-      data: { sessionToken: refreshTokenKey(rawRefreshToken) },
+  ): Promise<boolean> {
+    const { count } = await this.prisma.userSession.updateMany({
+      where: { id: sid, userId, isActive: true },
+      data: {
+        sessionToken: refreshTokenKey(rawRefreshToken),
+        expiresAt: new Date(Date.now() + DEVICE_SESSION_ROW_TTL_MS),
+      },
     });
+    return count > 0;
   }
 
   /**
@@ -617,8 +687,7 @@ export class AuthService {
     // CODE-02C: the device this refresh token belongs to. A revoked device must not mint a new
     // access token, and the new token must carry the same `sid`. Read BEFORE the rotation (the
     // rotation changes the hash the row is bound to); a lookup that fails fails the refresh, since
-    // a token minted without its `sid` could no longer be revoked on its own. A refresh token
-    // issued before CODE-02C is bound to no device: it rotates as before, without a `sid`.
+    // a token minted without its `sid` could no longer be revoked on its own.
     const device = await this.prisma.userSession.findUnique({
       where: { sessionToken: refreshTokenKey(rawRefreshToken) },
       select: { id: true, userId: true, isActive: true },
@@ -630,7 +699,7 @@ export class AuthService {
 
     const { userId, issued, sessionStartedAt } =
       await this.refreshTokens.rotate(rawRefreshToken, context);
-    const sid = device && device.userId === userId ? device.id : undefined;
+    const boundSid = device && device.userId === userId ? device.id : undefined;
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -663,20 +732,37 @@ export class AuthService {
     }
 
     // CODE-02C: the device now holds the NEW refresh token (the old one was just revoked). If the
-    // link cannot be written, the new token is revoked too and the refresh fails: the client signs
-    // in again instead of holding a token that revocation could not reach.
-    if (sid) {
+    // link cannot be written, or the device was revoked meanwhile, the new token is revoked too and
+    // the refresh fails: the client signs in again instead of holding a token that revocation
+    // could not reach.
+    let sid = boundSid;
+    let signedOut: EvictedDevice[] = [];
+    if (boundSid) {
       try {
-        await this.bindDeviceSession(sid, user.id, issued.rawToken);
+        if (
+          !(await this.bindDeviceSession(boundSid, user.id, issued.rawToken))
+        ) {
+          throw new InvalidTokenError('Refresh token is invalid or revoked');
+        }
       } catch (error) {
         await this.refreshTokens.revokeByRawToken(issued.rawToken);
+        throw error;
+      }
+    } else {
+      // WS-22 (D-20): a refresh token bound to no device (issued before CODE-02C), or to somebody
+      // else's row, gets a row of its own, counted against the limit like a sign-in.
+      try {
+        sid = await this.startDeviceSession(user.id, context);
+        signedOut = await this.bindAndCap(sid, user.id, issued.rawToken);
+      } catch (error) {
+        await this.abandonDeviceSession(sid, user.id, issued.rawToken);
         throw error;
       }
     }
 
     // The CURRENT version of the account, not the one of the token being replaced; `authTime` is
     // the start of the session the refresh token carries (left out when it is unknown); `sid` is
-    // the device the refresh token belongs to (left out when it belongs to none).
+    // the device the refresh token belongs to.
     const accessToken = await encodeNextAuthToken(
       {
         id: user.id,
@@ -697,6 +783,11 @@ export class AuthService {
       },
       getNextAuthSecret()
     );
+
+    // WS-22: a refresh is not a sign-in and raises nothing, unless it signed a device out.
+    if (signedOut.length > 0) {
+      this.raiseSignInAlert(user, context, signedOut);
+    }
 
     return {
       accessToken,

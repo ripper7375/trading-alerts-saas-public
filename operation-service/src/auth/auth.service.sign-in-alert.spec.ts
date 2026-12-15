@@ -44,7 +44,16 @@ type Private = {
 
 describe('AuthService sign-in alert', () => {
   const originalSecret = process.env['NEXTAUTH_SECRET'];
-  let prisma: { userSession: { create: jest.Mock; updateMany: jest.Mock } };
+  let prisma: {
+    userSession: {
+      create: jest.Mock;
+      findFirst: jest.Mock;
+      findMany: jest.Mock;
+      updateMany: jest.Mock;
+    };
+    $queryRaw: jest.Mock;
+    $transaction: jest.Mock;
+  };
   let refreshTokens: { issue: jest.Mock; revokeByRawToken: jest.Mock };
   let alerts: { alert: jest.Mock };
   let service: AuthService;
@@ -54,8 +63,15 @@ describe('AuthService sign-in alert', () => {
     prisma = {
       userSession: {
         create: jest.fn().mockResolvedValue({ id: 'sess-1' }),
+        // WS-22: the signing-in row is active and nothing is over the two-device limit.
+        findFirst: jest.fn().mockResolvedValue({ id: 'sess-1' }),
+        findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      $transaction: jest.fn(async (run: (tx: unknown) => unknown) =>
+        run(prisma)
+      ),
     };
     refreshTokens = {
       issue: jest.fn().mockResolvedValue({ rawToken: 'raw-refresh-token' }),
@@ -115,7 +131,10 @@ describe('AuthService sign-in alert', () => {
     });
     expect(context).toEqual(CONTEXT);
     expect(hint.language).toBe('th');
-    expect(options).toEqual({ provider: 'credentials' });
+    expect(options).toEqual({
+      provider: 'credentials',
+      signedOutDevices: [],
+    });
   });
 
   it('does the same when a 2FA code completes the sign-in', async () => {

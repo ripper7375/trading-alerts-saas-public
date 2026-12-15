@@ -34,9 +34,15 @@ import type { PrismaService } from '../prisma/prisma.service';
  * refusal (503, D-18); a USER is let through. That rule is the callers': the pure judges say "ok".
  * `{ touch: true }` also records the use of the device (D-21): `lastActiveAt`, at most once every
  * 5 minutes. Only JwtAuthGuard asks for it.
+ *
+ * WS-22: at most `MAX_ACTIVE_DEVICES` devices of one account stay signed in (`enforceDeviceCap`).
+ * The monolith has its own copy of the limit over the same table: keep the two in step.
  */
 const ACTIVE_CACHE_TTL_MS = 30_000;
 const ACTIVE_CACHE_MAX_ENTRIES = 10_000;
+
+/** The most devices one account stays signed in on, whatever the role (WS-22, D-19). */
+export const MAX_ACTIVE_DEVICES = 2;
 
 /** An ADMIN session ends this long after sign-in (D-5). */
 export const ADMIN_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
@@ -317,6 +323,80 @@ export function judgeDeviceSession(
 /** Forget one device's snapshot: the next read of its `sid` goes to the database. */
 export function forgetDeviceSession(sid: string): void {
   deviceSnapshots.delete(sid);
+}
+
+/** A device the two-device limit signed out. */
+export interface EvictedDevice {
+  id: string;
+  userAgent: string | null;
+}
+
+/**
+ * Keep at most `MAX_ACTIVE_DEVICES` devices signed in (WS-22, D-19, D-20): the device of this
+ * sign-in and the most recently used others. The rest are revoked and their refresh tokens
+ * deleted. Revoked and expired rows do not count. A run whose own row is no longer active changes
+ * nothing: a later sign-in already evicted it. Throws when the limit cannot be applied, and the
+ * caller refuses the sign-in (D-18b).
+ */
+export async function enforceDeviceCap(
+  prisma: Pick<PrismaService, '$transaction'>,
+  userId: string,
+  currentSid: string
+): Promise<EvictedDevice[]> {
+  const evicted = await prisma.$transaction(async (tx) => {
+    // The lock on the account row makes the sign-ins of one account run this one after another.
+    // It lives as long as the transaction, so it is safe with transaction pooling.
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+
+    const current = await tx.userSession.findFirst({
+      where: { id: currentSid, userId, isActive: true },
+      select: { id: true },
+    });
+    if (!current) return [];
+
+    const surplus = await tx.userSession.findMany({
+      where: {
+        userId,
+        isActive: true,
+        expiresAt: { gt: new Date() },
+        id: { not: currentSid },
+      },
+      orderBy: [
+        { lastActiveAt: 'desc' },
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ],
+      skip: MAX_ACTIVE_DEVICES - 1,
+      select: { id: true, userAgent: true },
+    });
+    if (surplus.length === 0) return [];
+
+    const ids = surplus.map((row) => row.id);
+    await tx.userSession.updateMany({
+      where: { id: { in: ids } },
+      data: { isActive: false },
+    });
+    // The tokens are read AFTER the rows are ended: a rotation may have bound a newer one since
+    // the rows were listed, and from here on none can (the rows are locked until the commit, and
+    // only an active row is bound).
+    const ended = await tx.userSession.findMany({
+      where: { id: { in: ids } },
+      select: { sessionToken: true },
+    });
+    const hashes = ended.flatMap((row) => row.sessionToken ?? []);
+    if (hashes.length > 0) {
+      await tx.refreshToken.deleteMany({
+        where: { hashedToken: { in: hashes } },
+      });
+    }
+    return surplus;
+  });
+
+  // After the commit: a read before it would still see the row active and cache that.
+  return evicted.map(({ id, userAgent }) => {
+    forgetDeviceSession(id);
+    return { id, userAgent };
+  });
 }
 
 /** Forget one user's snapshot: the next read goes to the database. */

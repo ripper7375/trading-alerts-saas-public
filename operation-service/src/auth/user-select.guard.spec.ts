@@ -195,8 +195,12 @@ describe('behaviour: AuthService against a database that lacks a column the code
       userSession: {
         create: jest.fn(async () => ({ id: 'sess-1' })),
         findUnique: jest.fn(async () => null),
+        // WS-22: the signing-in row is active and nothing is over the two-device limit.
+        findFirst: jest.fn(async () => ({ id: 'sess-1' })),
+        findMany: jest.fn(async () => []),
         updateMany: jest.fn(async () => ({ count: 1 })),
       },
+      $queryRaw: jest.fn(async () => []),
       $transaction: async (
         callback: (tx: unknown) => Promise<unknown>
       ): Promise<unknown> => callback(prisma),
