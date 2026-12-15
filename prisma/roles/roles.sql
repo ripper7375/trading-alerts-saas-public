@@ -57,6 +57,9 @@ GRANT ALL PRIVILEGES ON TABLE
   "DisbursementAuditLog"
 TO money_svc;
 
+-- WS-12b: money-service refuses a revoked device by reading the row the token names. Read only.
+GRANT SELECT ON TABLE "user_sessions" TO money_svc;
+
 -- 5. core_app: ALL privileges on every non-money table (everything the
 --    monolith's "core" app domain owns today).
 GRANT ALL PRIVILEGES ON TABLE

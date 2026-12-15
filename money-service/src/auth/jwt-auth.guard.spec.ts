@@ -1,4 +1,8 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import hkdf from '@panva/hkdf';
 import { EncryptJWT } from 'jose';
 
@@ -337,13 +341,19 @@ describe('JwtAuthGuard', () => {
       });
     });
 
-    it('lets the request through when the lookup fails (D-7), with the claims of the token', async () => {
+    it('answers 503 when the account lookup fails (D-18), even for a USER token with no sid', async () => {
       findUnique.mockRejectedValue(new Error('connection reset'));
       process.env['NODE_ENV'] = 'production';
       const { result, user } = await request({ ...claims, sessionVersion: 4 });
 
-      await expect(result).resolves.toBe(true);
-      expect(user()).toMatchObject({ role: 'USER', tier: 'PRO' });
+      await expect(result).rejects.toThrow(ServiceUnavailableException);
+      await expect(result).rejects.toMatchObject({
+        status: 503,
+        response: expect.objectContaining({
+          error: 'SESSION_CHECK_UNAVAILABLE',
+        }),
+      });
+      expect(user()).toBeUndefined();
     });
 
     it('rejects a token whose row is missing in production, and keeps one outside production (D-7)', async () => {
@@ -375,6 +385,175 @@ describe('JwtAuthGuard', () => {
         response: expect.objectContaining({ error: 'SESSION_REVOKED' }),
       });
     });
+  });
+});
+
+// WS-12b (CODE-02C): a token that names a device row (`sid`) is refused once that row is revoked.
+// money-service only ever reads user_sessions.
+describe('JwtAuthGuard: the device of the token (WS-12b)', () => {
+  const originalSecret = process.env['NEXTAUTH_SECRET'];
+  const findUser = jest.fn();
+  const session = {
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn(),
+    upsert: jest.fn(),
+    delete: jest.fn(),
+    deleteMany: jest.fn(),
+  };
+  const claims = {
+    sub: 'user-1',
+    id: 'user-1',
+    email: 'alice@example.com',
+    tier: 'PRO',
+    role: 'USER',
+    isAffiliate: false,
+    sid: 'sid-1',
+  };
+
+  async function attempt(
+    tokenClaims: Record<string, unknown> = claims
+  ): Promise<{ result: Promise<boolean> }> {
+    const token = await mintTestToken(tokenClaims);
+    const guard = new JwtAuthGuard({
+      user: { findUnique: findUser },
+      userSession: session,
+    } as unknown as PrismaService);
+    return {
+      result: guard.canActivate(contextWithAuthHeader(`Bearer ${token}`)),
+    };
+  }
+
+  beforeEach(() => {
+    process.env['NEXTAUTH_SECRET'] = TEST_SECRET;
+    findUser.mockReset();
+    findUser.mockResolvedValue(stateRow());
+    for (const fn of Object.values(session)) fn.mockReset();
+    session.findUnique.mockResolvedValue({ userId: 'user-1', isActive: true });
+    clearUserActiveCache();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  afterAll(() => {
+    process.env['NEXTAUTH_SECRET'] = originalSecret;
+  });
+
+  it('lets an active device through, reading exactly its owner and its flag', async () => {
+    await expect((await attempt()).result).resolves.toBe(true);
+
+    expect(session.findUnique).toHaveBeenCalledWith({
+      where: { id: 'sid-1' },
+      select: { userId: true, isActive: true },
+    });
+  });
+
+  it('refuses a revoked device with 401 SESSION_REVOKED', async () => {
+    session.findUnique.mockResolvedValue({ userId: 'user-1', isActive: false });
+    const { result } = await attempt();
+
+    await expect(result).rejects.toThrow(UnauthorizedException);
+    await expect(result).rejects.toMatchObject({
+      response: expect.objectContaining({
+        statusCode: 401,
+        error: 'SESSION_REVOKED',
+      }),
+    });
+  });
+
+  it('refuses a missing or foreign row', async () => {
+    for (const row of [null, { userId: 'someone-else', isActive: true }]) {
+      clearUserActiveCache();
+      session.findUnique.mockResolvedValue(row);
+
+      await expect((await attempt()).result).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'SESSION_REVOKED' }),
+      });
+    }
+  });
+
+  it('allows a token with no sid, or an empty one, without querying', async () => {
+    for (const sid of [undefined, '', 7]) {
+      await expect((await attempt({ ...claims, sid })).result).resolves.toBe(
+        true
+      );
+    }
+
+    expect(session.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('answers 503, not 401 or 200, when the lookup throws', async () => {
+    session.findUnique.mockRejectedValue(new Error('permission denied'));
+    const { result } = await attempt();
+
+    await expect(result).rejects.toThrow(ServiceUnavailableException);
+    await expect(result).rejects.toMatchObject({
+      status: 503,
+      response: expect.objectContaining({
+        error: 'SESSION_CHECK_UNAVAILABLE',
+      }),
+    });
+  });
+
+  it('does not cache a lookup error', async () => {
+    session.findUnique.mockRejectedValueOnce(new Error('connection reset'));
+    await expect((await attempt()).result).rejects.toThrow(
+      ServiceUnavailableException
+    );
+
+    await expect((await attempt()).result).resolves.toBe(true);
+    expect(session.findUnique).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads an active row once in 30 s, and again after it', async () => {
+    const start = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+
+    await (
+      await attempt()
+    ).result;
+    clock.mockReturnValue(start + 29_000);
+    await (
+      await attempt()
+    ).result;
+    expect(session.findUnique).toHaveBeenCalledTimes(1);
+
+    clock.mockReturnValue(start + 31_000);
+    session.findUnique.mockResolvedValue({ userId: 'user-1', isActive: false });
+    await expect((await attempt()).result).rejects.toMatchObject({
+      response: expect.objectContaining({ error: 'SESSION_REVOKED' }),
+    });
+    expect(session.findUnique).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not answer for another user from the snapshot of a sid', async () => {
+    await (
+      await attempt()
+    ).result;
+
+    await expect(
+      (await attempt({ ...claims, id: 'user-2', sub: 'user-2' })).result
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ error: 'SESSION_REVOKED' }),
+    });
+  });
+
+  it('never writes user_sessions', async () => {
+    await (
+      await attempt()
+    ).result;
+    clearUserActiveCache();
+    session.findUnique.mockResolvedValue({ userId: 'user-1', isActive: false });
+    await expect((await attempt()).result).rejects.toThrow(
+      UnauthorizedException
+    );
+
+    for (const [name, fn] of Object.entries(session)) {
+      if (name !== 'findUnique') expect(fn).not.toHaveBeenCalled();
+    }
   });
 });
 

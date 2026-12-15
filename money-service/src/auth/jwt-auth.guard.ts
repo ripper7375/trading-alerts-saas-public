@@ -2,6 +2,7 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
@@ -10,9 +11,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { decodeNextAuthToken, NextAuthTokenClaims } from './next-auth-jwt.util';
 import {
   ACCOUNT_DEACTIVATED_CODE,
+  SESSION_CHECK_UNAVAILABLE_CODE,
   SESSION_EXPIRED_CODE,
   SESSION_REVOKED_CODE,
+  getDeviceSessionState,
   getSessionState,
+  judgeDeviceSession,
   judgeSession,
 } from './user-active.util';
 
@@ -33,6 +37,23 @@ export interface RequestUser {
 
 export interface AuthenticatedRequest extends Request {
   user: RequestUser;
+}
+
+function refusal(code: string): UnauthorizedException {
+  return new UnauthorizedException({
+    statusCode: 401,
+    error: code,
+    message: REFUSAL_MESSAGES[code],
+  });
+}
+
+/** Never a 401: a client that clears its tokens on 401 must not sign out on a database blip. */
+function unavailable(): ServiceUnavailableException {
+  return new ServiceUnavailableException({
+    statusCode: 503,
+    error: SESSION_CHECK_UNAVAILABLE_CODE,
+    message: 'Your session could not be checked. Please try again.',
+  });
 }
 
 // Verifies NextAuth-issued session tokens — same hybrid-auth bridge as
@@ -76,22 +97,29 @@ export class JwtAuthGuard implements CanActivate {
     // session ended by a version change and an ADMIN session past its 12 hours must stop working
     // now, not when the token expires. 401, so a client that clears its tokens on 401 signs the
     // user out.
-    const verdict = judgeSession(
-      claims,
-      await getSessionState(this.prisma, claims.id)
-    );
-    if (!verdict.ok) {
-      throw new UnauthorizedException({
-        statusCode: 401,
-        error: verdict.code,
-        message: REFUSAL_MESSAGES[verdict.code],
-      });
+    // WS-12b (D-18): a lookup that fails refuses every request of this service, not only an
+    // admin's: not every admin route has AdminGuard behind this guard.
+    const account = await getSessionState(this.prisma, claims.id);
+    if (account === 'error') throw unavailable();
+
+    const verdict = judgeSession(claims, account);
+    if (!verdict.ok) throw refusal(verdict.code);
+
+    // WS-12b (CODE-02C): and is this device still signed in? Read only.
+    if (typeof claims.sid === 'string' && claims.sid !== '') {
+      const row = await getDeviceSessionState(
+        this.prisma,
+        claims.id,
+        claims.sid
+      );
+      if (row === 'error') throw unavailable();
+      const device = judgeDeviceSession(claims, row);
+      if (!device.ok) throw refusal(device.code);
     }
 
     // Role and tier come from the database (the snapshot above), not from the token, so
     // AdminGuard and the tier checks see the current values within the cache window. With no
-    // snapshot (a lookup error, or no row outside production) the claims of the verified token
-    // stand.
+    // snapshot (no row outside production) the claims of the verified token stand.
     (request as AuthenticatedRequest).user = {
       id: claims.id,
       email: claims.email,

@@ -23,8 +23,14 @@ import type { PrismaService } from '../prisma/prisma.service';
  * minute. Only a snapshot of an active, not deleted account is cached, so a locked account is read
  * again each time.
  *
- * Fails open on a database error (a blip must not sign every user out). A missing row is refused in
+ * A database error answers `'error'`; JwtAuthGuard turns it into a 503 (WS-12b, D-18: this service
+ * moves money, so it fails closed, and a 503 signs nobody out). A missing row is refused in
  * production only; elsewhere the dev test ids have no row.
+ *
+ * WS-12b (CODE-02C): a second, per-device snapshot. A token may name its device row in
+ * `user_sessions` as `sid`; `getDeviceSessionState` reads that row (cached 30 s per `sid`, active
+ * rows only) and `judgeDeviceSession` refuses a row that is revoked, gone or somebody else's. This
+ * service never writes the table: the other two record activity.
  */
 const ACTIVE_CACHE_TTL_MS = 30_000;
 const ACTIVE_CACHE_MAX_ENTRIES = 10_000;
@@ -35,6 +41,8 @@ export const ADMIN_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 export const ACCOUNT_DEACTIVATED_CODE = 'ACCOUNT_DEACTIVATED';
 export const SESSION_REVOKED_CODE = 'SESSION_REVOKED';
 export const SESSION_EXPIRED_CODE = 'SESSION_EXPIRED';
+/** A lookup failed, so the request is neither allowed nor the session ended (503). */
+export const SESSION_CHECK_UNAVAILABLE_CODE = 'SESSION_CHECK_UNAVAILABLE';
 
 export interface SessionState {
   isActive: boolean;
@@ -94,7 +102,7 @@ export async function getSessionState(
       twoFactorEnabled: row.twoFactorEnabled,
     };
   } catch (error) {
-    logger.error('session state lookup failed, letting the request through', {
+    logger.error('session state lookup failed', {
       error: error instanceof Error ? error.message : 'Unknown error',
     });
     return 'error';
@@ -164,6 +172,83 @@ export function judgeSession(
   return { ok: true, state: lookup };
 }
 
+export interface DeviceSessionState {
+  isActive: boolean;
+}
+
+/** The device row's state, `'missing'` when there is no such row (for this user), `'error'` when the lookup failed. */
+export type DeviceSessionLookup = DeviceSessionState | 'missing' | 'error';
+
+export type DeviceSessionVerdict =
+  | { ok: true }
+  | { ok: false; code: typeof SESSION_REVOKED_CODE };
+
+/** The active device rows seen in the last 30 s, by `sid`; a revoked row is never held. */
+const deviceSnapshots = new Map<string, { userId: string; until: number }>();
+
+export async function getDeviceSessionState(
+  prisma: Pick<PrismaService, 'userSession'>,
+  userId: string,
+  sid: string
+): Promise<DeviceSessionLookup> {
+  const now = Date.now();
+  const cached = deviceSnapshots.get(sid);
+  if (cached && cached.until > now && cached.userId === userId) {
+    return { isActive: true };
+  }
+
+  let row: { userId: string; isActive: boolean } | null;
+  try {
+    row = await prisma.userSession.findUnique({
+      where: { id: sid },
+      select: { userId: true, isActive: true },
+    });
+  } catch (error) {
+    logger.error('device session lookup failed', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    return 'error';
+  }
+
+  // A row of somebody else is no row of this user's: the token names a device it cannot own.
+  if (!row || row.userId !== userId) {
+    deviceSnapshots.delete(sid);
+    return 'missing';
+  }
+  if (!row.isActive) {
+    deviceSnapshots.delete(sid);
+    return { isActive: false };
+  }
+
+  if (deviceSnapshots.size >= ACTIVE_CACHE_MAX_ENTRIES) {
+    for (const [key, entry] of deviceSnapshots) {
+      if (entry.until <= now) deviceSnapshots.delete(key);
+    }
+    if (deviceSnapshots.size >= ACTIVE_CACHE_MAX_ENTRIES) {
+      const oldest = deviceSnapshots.keys().next();
+      if (!oldest.done) deviceSnapshots.delete(oldest.value);
+    }
+  }
+  deviceSnapshots.set(sid, { userId, until: now + ACTIVE_CACHE_TTL_MS });
+  return { isActive: true };
+}
+
+/**
+ * Is the device this token was minted for still signed in? Pure, like `judgeSession`. A token with
+ * no `sid` has no device to check. The guard answers an `'error'` lookup itself (503).
+ */
+export function judgeDeviceSession(
+  claims: { sid?: unknown },
+  lookup: DeviceSessionLookup
+): DeviceSessionVerdict {
+  if (typeof claims.sid !== 'string' || claims.sid === '') return { ok: true };
+  if (lookup === 'error') return { ok: true };
+  if (lookup === 'missing' || !lookup.isActive) {
+    return { ok: false, code: SESSION_REVOKED_CODE };
+  }
+  return { ok: true };
+}
+
 /** Forget one user's snapshot: the next read goes to the database. */
 export function forgetSessionState(userId: string): void {
   snapshots.delete(userId);
@@ -172,4 +257,5 @@ export function forgetSessionState(userId: string): void {
 /** Test seam: forget every cached answer. */
 export function clearUserActiveCache(): void {
   snapshots.clear();
+  deviceSnapshots.clear();
 }

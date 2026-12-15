@@ -1,6 +1,7 @@
 import {
   ExecutionContext,
   ForbiddenException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import hkdf from '@panva/hkdf';
@@ -201,7 +202,7 @@ describe('JwtAuthGuard followed by AdminGuard (an account that is no longer an a
   const originalSecret = process.env['NEXTAUTH_SECRET'];
   const findUnique = jest.fn();
 
-  async function adminBearerContext(): Promise<ExecutionContext> {
+  async function adminBearerContext(sid?: string): Promise<ExecutionContext> {
     const key = await hkdf(
       'sha256',
       SECRET,
@@ -217,6 +218,7 @@ describe('JwtAuthGuard followed by AdminGuard (an account that is no longer an a
       role: 'ADMIN',
       isAffiliate: false,
       authTime: Math.floor(Date.now() / 1000),
+      ...(sid ? { sid } : {}),
     })
       .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
       .setIssuedAt()
@@ -230,8 +232,13 @@ describe('JwtAuthGuard followed by AdminGuard (an account that is no longer an a
     } as unknown as ExecutionContext;
   }
 
+  const findSession = jest.fn();
+
   async function runBoth(context: ExecutionContext): Promise<boolean> {
-    const prisma = { user: { findUnique } } as unknown as PrismaService;
+    const prisma = {
+      user: { findUnique },
+      userSession: { findUnique: findSession },
+    } as unknown as PrismaService;
     await new JwtAuthGuard(prisma).canActivate(context);
     return new AdminGuard(prisma).canActivate(context);
   }
@@ -239,6 +246,8 @@ describe('JwtAuthGuard followed by AdminGuard (an account that is no longer an a
   beforeEach(() => {
     process.env['NEXTAUTH_SECRET'] = SECRET;
     findUnique.mockReset();
+    findSession.mockReset();
+    findSession.mockResolvedValue({ userId: 'admin-1', isActive: true });
     clearUserActiveCache();
   });
 
@@ -282,6 +291,27 @@ describe('JwtAuthGuard followed by AdminGuard (an account that is no longer an a
       response: ADMIN_BODY,
       status: 403,
     });
+  });
+
+  it('answers 401 before AdminGuard runs when the device was revoked (WS-12b)', async () => {
+    findUnique.mockResolvedValue(accountRow());
+    findSession.mockResolvedValue({ userId: 'admin-1', isActive: false });
+
+    await expect(
+      runBoth(await adminBearerContext('sid-admin'))
+    ).rejects.toMatchObject({
+      status: 401,
+      response: expect.objectContaining({ error: 'SESSION_REVOKED' }),
+    });
+  });
+
+  it('answers 503 before AdminGuard runs when the device cannot be read (WS-12b, D-18)', async () => {
+    findUnique.mockResolvedValue(accountRow());
+    findSession.mockRejectedValue(new Error('permission denied'));
+
+    await expect(
+      runBoth(await adminBearerContext('sid-admin'))
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('answers 401 before AdminGuard runs when the account was locked', async () => {

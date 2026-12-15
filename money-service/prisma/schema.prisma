@@ -1061,3 +1061,14 @@ model ReminderSend {
 
   @@unique([userId, kind, periodEndsAt])
 }
+
+/// WS-12b: the device row an access token names by its `sid` (CODE-02C). Read only here, and a
+/// subset of the root model (prisma/non-market-data/schema.prisma): never run `prisma migrate` or
+/// `db push` from this file.
+model UserSession {
+  id       String  @id @default(cuid())
+  userId   String
+  isActive Boolean @default(true)
+
+  @@map("user_sessions")
+}
