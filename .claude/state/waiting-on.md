@@ -71,17 +71,34 @@ search it with `Grep` instead of bulk-reading.
   Open: Phase 0 ops items, Deviations/deploy waves for WS-1..15 (`20261024000000`, `20261025000000`,
   `20261026000000` are already applied in prod per `main` CI check and on `davintrade-dev-db` 2026-11-28; check
   `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b **resolved** (deployed and smoke-tested 2026-12-16).
-- **WS-19 verified Postgres TLS (2026-12-16) — committed (`04c93ed7`, `f83b245b`), not pushed, OPEN (Davin):** push `main`, then,
-  as the final manual step, set `POSTGRES_CA_CERT` (Vercel, `operation-service` and its worker; not `money-service`), and set a
-  reminder for the root rotation. Steps, dates and rollback: the WS-19 handoff (gitignored security folder).
+- **WS-19 Postgres root CA rotation (due ~2027-12-22, before 2028-02-20) — SCHEDULED WATCH (Davin):** the `<PROD_DB>`
+  `CN=root-ca` certificate, pinned in `POSTGRES_CA_CERT` (live 2026-12-16), is valid `2025-11-22` to `2028-02-20`. Only a
+  `CN=root-ca` change needs an env change; a `CN=localhost` leaf rotation does not. About 60 days before expiry:
+  1. Read the chain: `openssl s_client -starttls postgres -connect <PROD_DB_HOST>:<PROD_DB_PORT> -showcerts`. If it
+     still shows only the old root, check again later.
+  2. Confirm the old and new roots each carry a `SubjectKeyIdentifier` (`openssl x509 -noout -ext subjectKeyIdentifier`);
+     both are named `CN=root-ca`, so a two-root bundle depends on it.
+  3. Append the new `CN=root-ca` PEM block after the current one in `POSTGRES_CA_CERT` (multi-root bundles work:
+     `lib/db/postgres-tls.ts`, `operation-service/src/prisma/postgres-tls.ts`) on Vercel Production (`Config`), Railway
+     `operation-service` and Railway `operation-service-worker`, never `money-service`. Keep `?sslmode=`,
+     `?sslrootcert=` and `?ssl=` out of their database URLs.
+  4. Redeploy those three; check database pages, the `operation-service` `/health` body (`"database":{"status":"up"}`;
+     HTTP 200 alone is not enough) and the worker logs.
+  5. Remove the old root only after Railway's cutover completes.
+
+  If Railway switches early and queries fail with `self-signed certificate in certificate chain`, add the new root, or
+  delete the variable and redeploy (TLS unverified, as before WS-19). More detail, if present on the machine: gitignored
+  `davintrade-pre-launch-security-check-lists/WS-19-handoff-2026-12-16.md`.
+
 - **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.
 - **WS-23 support chat ends with the session (2026-12-16) — pushed (`81641cfc`), OPEN (Davin):** the chat server's 15-minute
   socket cap applies once the paused chat VPS is restored and the stack rebuilt; then run the smoke test in the handoff
   (gitignored security folder).
-- **WS-18 nonce CSP, Stage 2 enforced (2026-12-16) — pushed (`d7569d18`), OPEN (Davin):** passed on the Vercel
-  Preview (Davin, 0 app CSP errors). On Production check `view-source` of `/pricing` for `nonce=` on every
-  `/_next/static` script, and the console signed out and signed in (no report is collected anywhere). Rollback: revert
-  `d7569d18` and redeploy. Known gaps: gitignored security plan, §5 WS-18 Stage 2 Deviations 3 to 5.
+- **WS-18 nonce CSP, Stage 2 enforced (2026-12-16) — pushed (`d7569d18`, `af4ca945`, on `origin/main`), OPTIONAL check
+  (Davin):** passed on the Vercel Preview (Davin, 0 app CSP errors). If wanted, a signed-in and admin sanity check on
+  Production: DevTools console (no report is collected anywhere), and `nonce=` on every `/_next/static` script in
+  `view-source` of `/pricing`. Rollback: revert `d7569d18` and redeploy. Known gaps: gitignored security plan, §5 WS-18
+  Stage 2 Deviations 3 to 5.
 - **React #418 hydration error on public pages (found 2026-12-16) — UNVERIFIED, not to be investigated now (Davin):** seen on
   `/`, `/pricing`, `/terms`, `/help`, `/academy`, `/econ-news`, `/th` in a local production build without a database, with and
   without WS-18. Production not checked.

@@ -575,3 +575,15 @@ server (the chat VPS is paused). Original text:
 - **Chat reconnect replays an expired token (found 2026-12-16) — BACKLOG, no order:** older than WS-23. After a dropped network more
   than 5 minutes after connecting, Socket.IO sends the first token again, the chat server refuses it and a signed-in user continues
   as a guest (read in the code, not reproduced). Likely fix: fetch a fresh token on every connection attempt (`lib/socket-client.ts`).
+
+## Resolved 2026-12-16: WS-19 verified Postgres TLS, initial activation
+
+Moved from `waiting-on.md`. `main` is pushed through `9ed400af` (`04c93ed7` operation-service, `f83b245b` monolith).
+Davin then set `POSTGRES_CA_CERT` to the `<PROD_DB>` `CN=root-ca` PEM (valid `2025-11-22` to `2028-02-20`) on Vercel
+Production (type `Config`, not Secret), Railway `operation-service` and Railway `operation-service-worker`;
+`money-service` is left out on purpose. He verified live that all post-deploy checks are clean (2026-12-16; not
+re-checked by the Executor). The root rotation stays open as a scheduled watch in `waiting-on.md`. Original text:
+
+- **WS-19 verified Postgres TLS (2026-12-16) — committed (`04c93ed7`, `f83b245b`), not pushed, OPEN (Davin):** push `main`, then,
+  as the final manual step, set `POSTGRES_CA_CERT` (Vercel, `operation-service` and its worker; not `money-service`), and set a
+  reminder for the root rotation. Steps, dates and rollback: the WS-19 handoff (gitignored security folder).

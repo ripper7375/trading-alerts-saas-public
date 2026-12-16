@@ -43,8 +43,9 @@ Full historical details of earlier builds live in
 - **Session hardening (2026-12-15..16):** WS-12b, WS-20 (second step for OAuth sign-ins) and WS-21 (server-side sign-in alerts,
   "session ended" notice), WS-22 (two-device limit) and WS-8b (limit on wrong two-factor codes per account) are deployed and
   verified. WS-23 (the support-chat socket ends with the session) is pushed (`81641cfc`, reconnect fix `e32598b5`); its server cap waits for
-  the chat VPS. WS-18 (nonce CSP): Stage 1 deployed; Stage 2, enforced (`d7569d18`), is pushed; its Production check is open. WS-19
-  (verified Postgres TLS) is committed, not pushed.
+  the chat VPS. WS-18 (nonce CSP): Stage 1 deployed; Stage 2, enforced (`d7569d18`, `af4ca945`), is on `origin/main`; only an
+  optional signed-in/admin Production check remains. WS-19 (verified Postgres TLS) is pushed (`9ed400af`) and active in
+  Production (`POSTGRES_CA_CERT`, 2026-12-16); root CA rotation watch ~2027-12-22.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -72,22 +73,22 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-16 ws-19-postgres-tls -->
 
-> **Verified Postgres TLS, WS-19 (2026-12-16), on local `main`; committed (`04c93ed7` operation-service, `f83b245b` monolith), NOT pushed or deployed.**
-> **Needs from Davin:** the push; then, as the final manual step, set `POSTGRES_CA_CERT` on Vercel, `operation-service` and its worker
-> (not `money-service`), checking a database page and the `database` field of `/health` after each. Steps, cautions and rollback are in
-> the WS-19 handoff (gitignored security folder).
+> **Verified Postgres TLS, WS-19 (2026-12-16): pushed to `origin/main` (`04c93ed7`, `f83b245b`, `9ed400af`); ACTIVE in Production.**
+> **Done by Davin:** `POSTGRES_CA_CERT` set on Vercel Production (`Config`), `operation-service` and its worker (not `money-service`);
+> all post-deploy checks clean (his live check). **Next:** only the root CA rotation watch (~2027-12-22,
+> [waiting-on.md](./waiting-on.md)).
 > **Changed & verified:** the web app's and operation-service's pools verify the database server against the pinned root once the variable
 > is set, and refuse a URL with `sslmode`, `sslrootcert` or `ssl` (Davin approved the third). Unset, only one warning is new. No migration
 > or dependency. `test:ci` 25288 (25221 passed, 67 skipped); operation-service 1272 (1264 passed, 8 skipped); both `tsc`, lint and both
 > builds exit 0; 29 of 29 mutants caught; TLS behaviour shown on a local stand-in server and a temporary PostgreSQL 18.
-> **Unconfirmed / found:** Production, Vercel and Railway were not exercised, and this session set the variable nowhere. Two test fixtures
-> changed after the full run, so that CI's secret scan passes; the database tests were run again (174 and 28 passed).
+> **Unconfirmed / found:** the build session did not exercise Production, Vercel or Railway; the activation above is Davin's report. Two
+> test fixtures changed after the full run, so that CI's secret scan passes; the database tests were run again (174 and 28 passed).
 
 <!-- session 2026-12-16 ws-18-csp-enforced -->
 
-> **Nonce CSP enforced, WS-18 Stage 2 (2026-12-16), `d7569d18` fast-forwarded to local `main`; `main` NOT pushed.**
-> **Needs from Davin:** the push of `main`; then on Production, `view-source` of `/pricing` (every `/_next/static` script has
-> `nonce=`) and the DevTools console, signed out and signed in.
+> **Nonce CSP enforced, WS-18 Stage 2 (2026-12-16), `d7569d18` and `af4ca945` pushed to `origin/main`.**
+> **Optional (Davin):** on Production, a signed-in/admin sanity check: the DevTools console, and `nonce=` on every `/_next/static`
+> script in `view-source` of `/pricing`.
 > **Changed & verified:** pages get `Content-Security-Policy` with a per-request nonce from `proxy.ts`; `next.config.js` keeps the
 > static policy only for `/api/**` and the paths the proxy matcher skips. No migration, variable, dependency or text change.
 > `test:ci` 25219 (25152 passed, 67 skipped); `tsc` and lint exit 0; 27 of 27 mutants killed; local `next build` + headless Chromium:
