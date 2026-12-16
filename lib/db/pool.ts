@@ -3,6 +3,8 @@ import 'server-only';
 import { attachDatabasePool } from '@vercel/functions';
 import { Pool } from 'pg';
 
+import { buildPostgresSslOptions } from '@/lib/db/postgres-tls';
+
 /**
  * The pg pool behind each Prisma singleton (lib/db/prisma.ts, lib/db/market-prisma.ts).
  *
@@ -17,13 +19,13 @@ import { Pool } from 'pg';
  * exceeded when trying to connect". The call keeps the instance awake until the pool has closed its
  * idle connections, which is why `idleTimeoutMillis` is short (it is how long an instance waits).
  *
- * `rejectUnauthorized: false` preserves the pre-v7 Prisma engine's permissive certificate handling;
- * node-pg validates certificates by default, which would change behavior against Railway's proxy TLS.
+ * TLS: Railway's Postgres certificate is signed by a private root, so the server is verified only
+ * once POSTGRES_CA_CERT holds that root (lib/db/postgres-tls.ts).
  */
 export function createDatabasePool(): Pool {
   const pool = new Pool({
     connectionString: process.env['DATABASE_URL'],
-    ssl: { rejectUnauthorized: false },
+    ssl: buildPostgresSslOptions(process.env['DATABASE_URL'], process.env),
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 5_000,
     max: 5,

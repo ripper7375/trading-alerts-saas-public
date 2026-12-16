@@ -10,6 +10,8 @@
  * new one.
  */
 
+import { rootCertificates } from 'tls';
+
 const mockAdapterConfigs: Array<Record<string, unknown>> = [];
 const mockClientOptions: Array<Record<string, unknown>> = [];
 
@@ -58,6 +60,7 @@ beforeEach(() => {
   delete globals.marketPrisma;
   jest.resetModules();
   process.env['DATABASE_URL'] = 'postgresql://u:p@pooler.example:6543/db';
+  delete process.env['POSTGRES_CA_CERT'];
 });
 
 afterEach(() => {
@@ -94,6 +97,29 @@ describe.each([
       connectionString: 'postgresql://u:p@pooler.example:6543/db',
       ssl: { rejectUnauthorized: false },
     });
+  });
+
+  it('pins POSTGRES_CA_CERT when it is set, and keeps the same bounds', async () => {
+    const root = rootCertificates[0]!;
+    process.env['POSTGRES_CA_CERT'] = root;
+
+    await load();
+
+    expect(mockAdapterConfigs[0]).toMatchObject({
+      ...POOL,
+      connectionString: 'postgresql://u:p@pooler.example:6543/db',
+      ssl: { ca: [root], rejectUnauthorized: true },
+    });
+  });
+
+  it('builds nothing when the pinned configuration is refused', async () => {
+    process.env['POSTGRES_CA_CERT'] = rootCertificates[0]!;
+    process.env['DATABASE_URL'] =
+      'postgresql://u:p@pooler.example:6543/db?sslmode=require';
+
+    await expect(load()).rejects.toThrow('"sslmode"');
+    expect(mockAdapterConfigs).toHaveLength(0);
+    expect(mockClientOptions).toHaveLength(0);
   });
 
   it('hands that adapter to the client, with the logging it had', async () => {
