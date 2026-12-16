@@ -1,0 +1,42 @@
+/**
+ * CODE-11 (WS-18): the nonce-based Content-Security-Policy.
+ *
+ * Stage 1: proxy.ts sends it as Content-Security-Policy-Report-Only, so it
+ * blocks nothing; the enforced policy is still the static one in
+ * next.config.js. The two must stay the same apart from `'unsafe-inline'` in
+ * script-src (__tests__/lib/security/csp.test.ts fails if they drift).
+ */
+
+export const NONCE_HEADER = 'x-nonce';
+export const CSP_HEADER = 'Content-Security-Policy';
+export const CSP_REPORT_ONLY_HEADER = 'Content-Security-Policy-Report-Only';
+
+/** A fresh value for every request: a nonce that repeats protects nothing. */
+export function generateCspNonce(): string {
+  return btoa(crypto.randomUUID());
+}
+
+/**
+ * A browser that knows 'strict-dynamic' runs a script only if it carries the
+ * nonce or was inserted by a script that did, and ignores 'self' and the host
+ * list in script-src; those stay for older browsers. style-src keeps
+ * 'unsafe-inline' because a nonce cannot cover a style="" attribute.
+ */
+export function buildContentSecurityPolicy(
+  nonce: string,
+  { isProduction }: { isProduction: boolean }
+): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isProduction ? '' : " 'unsafe-eval'"} https://js.stripe.com https://checkout.stripe.com https://s3.tradingview.com https://challenges.cloudflare.com https://connect.facebook.net`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://*.googleusercontent.com https://*.githubusercontent.com https://*.stripe.com https://*.public.blob.vercel-storage.com https://i.ytimg.com https://*.tradingview.com https://www.facebook.com",
+    "font-src 'self' data:",
+    `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://operation-service-production.up.railway.app wss://operation-service-production.up.railway.app${isProduction ? '' : ' http://localhost:3001 ws://localhost:3001'} https://chat-api.davintrade.app wss://chat-api.davintrade.app https://*.vercel-analytics.com https://*.tradingview.com https://www.facebook.com`,
+    "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://www.youtube-nocookie.com https://www.tradingview-widget.com https://*.tradingview.com https://challenges.cloudflare.com",
+    "frame-ancestors 'self'",
+    "form-action 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+  ].join('; ');
+}

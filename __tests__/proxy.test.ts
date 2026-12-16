@@ -1,4 +1,9 @@
 /**
+ * @jest-environment node
+ *
+ * (node, not jsdom: proxy.ts is server code and calls crypto.randomUUID(), which
+ * jsdom does not provide.)
+ *
  * proxy.ts tests (Session 3-3) — the guard on the (dashboard) route
  * group's page paths. getToken() itself is mocked; these tests only cover
  * this file's own branching (redirect / pass-through / fail-open).

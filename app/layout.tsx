@@ -119,6 +119,8 @@ export default async function RootLayout({
     cookieStore.get(CONSENT_COOKIE_NAME)?.value
   );
   const initialLocale = initialPreferences.language;
+  // CODE-11: proxy.ts's per-request CSP nonce, for the two inline tags below.
+  const nonce = headerStore.get('x-nonce') ?? undefined;
   // Values interpolated into the inline script below. The resolver only
   // returns known language codes; JSON-encoding (with `<` escaped so nothing
   // can close the <script>) keeps the script safe even if that ever changes.
@@ -142,6 +144,7 @@ export default async function RootLayout({
     >
       <head>
         <style
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `
             html { background-color: #000; }
@@ -151,6 +154,7 @@ export default async function RootLayout({
           }}
         />
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `
               (function() {

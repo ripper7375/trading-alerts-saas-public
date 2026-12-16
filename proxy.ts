@@ -9,6 +9,13 @@ import {
 import { validateOrigin } from '@/lib/csrf';
 import { SESSION_COOKIE_NAME } from '@/lib/operation-service/cookies';
 import {
+  CSP_HEADER,
+  CSP_REPORT_ONLY_HEADER,
+  NONCE_HEADER,
+  buildContentSecurityPolicy,
+  generateCspNonce,
+} from '@/lib/security/csp';
+import {
   COUNTRY_HEADER,
   LOCALE_COOKIE,
   isSupportedCountryPrefix,
@@ -176,6 +183,46 @@ function targetsApi(pathname: string): boolean {
   }
 }
 
+interface PagePolicy {
+  nonce: string;
+  policy: string;
+}
+
+/** CODE-11: this request's nonce and the policy that names it. */
+function createPagePolicy(): PagePolicy {
+  const nonce = generateCspNonce();
+  const isProduction = process.env.NODE_ENV === 'production';
+  return {
+    nonce,
+    policy: buildContentSecurityPolicy(nonce, { isProduction }),
+  };
+}
+
+/**
+ * The request headers handed on to the page or route handler. The layout reads
+ * the nonce from x-nonce, and Next.js reads it from either CSP header, so
+ * whatever the client sent under those three names is deleted first: otherwise
+ * it could choose the nonce of its own page.
+ */
+function forwardedRequestHeaders(
+  request: NextRequest,
+  countryPrefix: string | null,
+  csp: PagePolicy | null
+): Headers {
+  const headers = new Headers(request.headers);
+  headers.delete(NONCE_HEADER);
+  headers.delete(CSP_HEADER);
+  headers.delete(CSP_REPORT_ONLY_HEADER);
+
+  if (countryPrefix) headers.set(COUNTRY_HEADER, countryPrefix);
+  if (csp) {
+    headers.set(NONCE_HEADER, csp.nonce);
+    headers.set(CSP_REPORT_ONLY_HEADER, csp.policy);
+  }
+
+  return headers;
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname: originalPathname } = request.nextUrl;
 
@@ -190,6 +237,28 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const targetPathname = countryPrefix
     ? '/' + segments.slice(1).join('/')
     : originalPathname;
+
+  // CODE-11: pages only. Judged on the target path, so '/th/api/…' is API too.
+  const csp = targetsApi(targetPathname) ? null : createPagePolicy();
+  const response = await route(
+    request,
+    countryPrefix,
+    targetPathname,
+    forwardedRequestHeaders(request, countryPrefix, csp)
+  );
+  if (csp) response.headers.set(CSP_REPORT_ONLY_HEADER, csp.policy);
+
+  return response;
+}
+
+/** The CSRF check, the language hint and the auth gate, in that order. */
+async function route(
+  request: NextRequest,
+  countryPrefix: string | null,
+  targetPathname: string,
+  requestHeaders: Headers
+): Promise<NextResponse> {
+  const { pathname: originalPathname } = request.nextUrl;
 
   // Before the auth gate and OUTSIDE its try/catch: that catch fails open on
   // a token decode error, and a failure here (a refusal, or validateOrigin
@@ -215,7 +284,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return finishWithLocale(
       request,
       countryPrefix,
-      buildLocaleResponse(request, countryPrefix, targetPathname)
+      buildLocaleResponse(
+        request,
+        countryPrefix,
+        targetPathname,
+        requestHeaders
+      )
     );
   }
 
@@ -223,7 +297,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // signed-in visitor goes to their own workspace; a browser whose 5-minute preview is used up gets
   // the quota page under the same URL. `/terminal` and `/free` stay on the protected branch below.
   if (isTerminalAdsLanding(targetPathname)) {
-    return handleTerminalAdsLanding(request, countryPrefix, targetPathname);
+    return handleTerminalAdsLanding(
+      request,
+      countryPrefix,
+      targetPathname,
+      requestHeaders
+    );
   }
 
   if (isProtectedPath(targetPathname)) {
@@ -251,7 +330,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         return finishWithLocale(
           request,
           countryPrefix,
-          buildLocaleResponse(request, countryPrefix, targetPathname)
+          buildLocaleResponse(
+            request,
+            countryPrefix,
+            targetPathname,
+            requestHeaders
+          )
         );
       }
 
@@ -293,7 +377,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   return finishWithLocale(
     request,
     countryPrefix,
-    buildLocaleResponse(request, countryPrefix, targetPathname)
+    buildLocaleResponse(request, countryPrefix, targetPathname, requestHeaders)
   );
 }
 
@@ -313,7 +397,8 @@ function isTerminalAdsLanding(targetPathname: string): boolean {
 async function handleTerminalAdsLanding(
   request: NextRequest,
   countryPrefix: string | null,
-  targetPathname: string
+  targetPathname: string,
+  requestHeaders: Headers
 ): Promise<NextResponse> {
   let hasSession = false;
   try {
@@ -344,55 +429,51 @@ async function handleTerminalAdsLanding(
     return finishWithLocale(
       request,
       countryPrefix,
-      rewriteTo(request, countryPrefix, PREVIEW_USED_PATH)
+      rewriteTo(request, PREVIEW_USED_PATH, requestHeaders)
     );
   }
 
   return finishWithLocale(
     request,
     countryPrefix,
-    buildLocaleResponse(request, countryPrefix, targetPathname)
+    buildLocaleResponse(request, countryPrefix, targetPathname, requestHeaders)
   );
 }
 
 /**
- * An internal rewrite to `pathname` (the browser's URL does not change), carrying the country
- * header like `buildLocaleResponse()` does so the server render uses the prefix's language.
+ * An internal rewrite to `pathname` (the browser's URL does not change), with the forwarded request
+ * headers, so the server render gets the nonce and uses the prefix's language.
  */
 function rewriteTo(
   request: NextRequest,
-  countryPrefix: string | null,
-  pathname: string
+  pathname: string,
+  requestHeaders: Headers
 ): NextResponse {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
-
-  const requestHeaders = new Headers(request.headers);
-  if (countryPrefix) requestHeaders.set(COUNTRY_HEADER, countryPrefix);
 
   return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
 }
 
 /**
  * Builds the base response for the (non-redirected) fallthrough case: a
- * rewrite to the prefix-stripped path (with the country header set so
- * app/layout.tsx's server render resolves the same language) if a country
- * prefix was present, or a plain pass-through otherwise.
+ * rewrite to the prefix-stripped path if a country prefix was present (the
+ * forwarded headers carry the country header, so app/layout.tsx's server render
+ * resolves the same language), or a pass-through otherwise. Both pass the
+ * forwarded headers on: see forwardedRequestHeaders().
  */
 function buildLocaleResponse(
   request: NextRequest,
   countryPrefix: string | null,
-  targetPathname: string
+  targetPathname: string,
+  requestHeaders: Headers
 ): NextResponse {
   if (!countryPrefix) {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   const url = request.nextUrl.clone();
   url.pathname = targetPathname || '/';
-
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set(COUNTRY_HEADER, countryPrefix);
 
   return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
 }

@@ -1,4 +1,9 @@
 /**
+ * @jest-environment node
+ *
+ * (node, not jsdom: proxy.ts is server code and calls crypto.randomUUID(), which
+ * jsdom does not provide.)
+ *
  * TA-P3: the `/terminal-ads` branch of proxy.ts (plan §5.3.2 and §9 item 3). getToken() is
  * mocked (a session is a truthy token); validateOrigin() runs for real.
  */
