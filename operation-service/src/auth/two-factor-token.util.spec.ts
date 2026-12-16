@@ -13,9 +13,13 @@ import {
   TWO_FACTOR_VERIFIED,
   type TwoFactorRedis,
   TwoFactorUnavailableError,
+  USER_TWO_FACTOR_FAILURE_LIMIT,
+  USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS,
+  clearUserTwoFactorFailures,
   consumeOnce,
   isConsumed,
   registerAttempt,
+  reserveUserTwoFactorAttempt,
   signChallenge,
   signCompletion,
   twoFactorKeys,
@@ -42,16 +46,21 @@ const CONTRACT = {
     totpReplay: 90,
   },
   maxCodeAttempts: 5,
+  // WS-8b: the wrong codes ONE user gets across all challenges, in both stacks together.
+  userFailureBudget: { limit: 10, windowSeconds: 900 },
   keys: {
     attempts: '2fa:attempts:J1',
     used: '2fa:used:J1',
     totp: '2fa:totp:U1:123456',
+    userFailures: '2fa:fail:U1',
   },
 };
 
 const SECRET = 'test-nextauth-secret-value-not-real';
 
-/** An in-memory stand-in for the shared Redis: SET ... EX ... NX, EXISTS, INCR, EXPIRE. */
+/**
+ * An in-memory stand-in for the shared Redis: SET ... EX ... NX, EXISTS, INCR, TTL, EXPIRE, DEL.
+ */
 function fakeRedis() {
   const store = new Map<string, { value: string; ttl: number | null }>();
   const state = { down: false };
@@ -84,6 +93,16 @@ function fakeRedis() {
       const entry = store.get(key);
       if (entry) entry.ttl = ttl;
       return entry ? 1 : 0;
+    }),
+    ttl: jest.fn(async (key: string) => {
+      guard();
+      const entry = store.get(key);
+      if (!entry) return -2;
+      return entry.ttl ?? -1;
+    }),
+    del: jest.fn(async (key: string) => {
+      guard();
+      return store.delete(key) ? 1 : 0;
     }),
   };
   return {
@@ -142,7 +161,15 @@ describe('two-factor-token.util', () => {
         attempts: twoFactorKeys.attempts('J1'),
         used: twoFactorKeys.used('J1'),
         totp: twoFactorKeys.totp('U1', '123456'),
+        userFailures: twoFactorKeys.userFailures('U1'),
       }).toEqual(CONTRACT.keys);
+    });
+
+    it('exports the agreed per-user budget of wrong codes (WS-8b)', () => {
+      expect({
+        limit: USER_TWO_FACTOR_FAILURE_LIMIT,
+        windowSeconds: USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS,
+      }).toEqual(CONTRACT.userFailureBudget);
     });
 
     it('signs HS256 tokens with the agreed issuer, subject and lifetimes', () => {
@@ -348,10 +375,70 @@ describe('two-factor-token.util', () => {
       expect(mocks.expire).toHaveBeenCalledWith('2fa:attempts:J1', 300);
     });
 
+    it('reserveUserTwoFactorAttempt counts first and refuses only from the 11th (WS-8b)', async () => {
+      const { redis, mocks, store } = fakeRedis();
+
+      for (let attempt = 1; attempt <= 10; attempt += 1) {
+        await expect(reserveUserTwoFactorAttempt(redis, 'U1')).resolves.toBe(
+          false
+        );
+      }
+      await expect(reserveUserTwoFactorAttempt(redis, 'U1')).resolves.toBe(
+        true
+      );
+      await expect(reserveUserTwoFactorAttempt(redis, 'U2')).resolves.toBe(
+        false
+      );
+
+      expect(store.get('2fa:fail:U1')).toEqual({ value: '11', ttl: 900 });
+      // The window starts with the first attempt and is never pushed back by a later one.
+      expect(
+        mocks.expire.mock.calls.filter(([key]) => key === '2fa:fail:U1')
+      ).toEqual([['2fa:fail:U1', 900]]);
+    });
+
+    it.each([
+      ['a counter with no lifetime is given one', null, 900, 1],
+      ['a running window is left alone', 100, 100, 0],
+      ['a window in its last second is left alone', 0, 0, 0],
+    ])(
+      'reserveUserTwoFactorAttempt: %s',
+      async (_name, ttlBefore, ttlAfter, expireCalls) => {
+        const { redis, mocks, store } = fakeRedis();
+        store.set('2fa:fail:U1', { value: '3', ttl: ttlBefore });
+
+        await reserveUserTwoFactorAttempt(redis, 'U1');
+
+        expect(store.get('2fa:fail:U1')).toEqual({
+          value: '4',
+          ttl: ttlAfter,
+        });
+        expect(mocks.expire).toHaveBeenCalledTimes(expireCalls);
+      }
+    );
+
+    it('clearUserTwoFactorFailures forgets that user only', async () => {
+      const { redis, store } = fakeRedis();
+      store.set('2fa:fail:U1', { value: '9', ttl: 900 });
+      store.set('2fa:fail:U2', { value: '9', ttl: 900 });
+
+      await clearUserTwoFactorFailures(redis, 'U1');
+
+      expect([...store.keys()]).toEqual(['2fa:fail:U2']);
+    });
+
     it.each([
       ['consumeOnce', (r: TwoFactorRedis) => consumeOnce(r, 'k')],
       ['isConsumed', (r: TwoFactorRedis) => isConsumed(r, 'k')],
       ['registerAttempt', (r: TwoFactorRedis) => registerAttempt(r, 'J1')],
+      [
+        'reserveUserTwoFactorAttempt',
+        (r: TwoFactorRedis) => reserveUserTwoFactorAttempt(r, 'U1'),
+      ],
+      [
+        'clearUserTwoFactorFailures',
+        (r: TwoFactorRedis) => clearUserTwoFactorFailures(r, 'U1'),
+      ],
     ])(
       '%s turns every Redis error into TwoFactorUnavailableError',
       async (_name, run) => {

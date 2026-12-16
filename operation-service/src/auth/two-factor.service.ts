@@ -23,9 +23,11 @@ import {
   TOTP_REPLAY_TTL_SECONDS,
   TWO_FACTOR_CHALLENGE,
   TwoFactorUnavailableError,
+  clearUserTwoFactorFailures,
   consumeOnce,
   isConsumed,
   registerAttempt,
+  reserveUserTwoFactorAttempt,
   signCompletion,
   twoFactorKeys,
   verifyTwoFactorToken,
@@ -47,6 +49,16 @@ import {
 
 export interface TwoFactorRequestContext {
   ipAddress?: string;
+}
+
+function tooManyAttempts(): HttpException {
+  return new HttpException(
+    {
+      error: 'Too many attempts. Please log in again.',
+      message: 'Too many attempts. Please log in again.',
+    },
+    HttpStatus.TOO_MANY_REQUESTS
+  );
 }
 
 // Ported from app/api/user/2fa/{setup,verify-setup,verify,backup-codes,
@@ -242,7 +254,9 @@ export class TwoFactorService {
    * (or by the monolith's authorize()) is the only credential, and the same
    * rules as app/api/user/2fa/verify/route.ts apply: the challenge must be
    * unspent, it gets MAX_CODE_ATTEMPTS codes (the next one is a 429 and burns
-   * it), a TOTP code is good once, and a right code spends the challenge and
+   * it), the user gets USER_TWO_FACTOR_FAILURE_LIMIT wrong codes per window
+   * across all challenges (the same 429; only a right code gives the budget
+   * back), a TOTP code is good once, and a right code spends the challenge and
    * returns a one-use COMPLETION token, the only thing the sign-in accepts.
    * Redis down: 503, the step fails closed.
    */
@@ -279,13 +293,7 @@ export class TwoFactorService {
     }
     if ((await registerAttempt(redis, challenge.jti)) > MAX_CODE_ATTEMPTS) {
       await consumeOnce(redis, twoFactorKeys.used(challenge.jti));
-      throw new HttpException(
-        {
-          error: 'Too many attempts. Please log in again.',
-          message: 'Too many attempts. Please log in again.',
-        },
-        HttpStatus.TOO_MANY_REQUESTS
-      );
+      throw tooManyAttempts();
     }
 
     const resolvedUserId = await this.resolveUserId(
@@ -307,6 +315,12 @@ export class TwoFactorService {
     }
     if (!user.twoFactorEnabled || !user.twoFactorSecret) {
       throw new BadRequestException('Two-factor authentication is not enabled');
+    }
+
+    // The user's budget of wrong codes, counted before the code is looked at.
+    if (await reserveUserTwoFactorAttempt(redis, user.id)) {
+      await consumeOnce(redis, twoFactorKeys.used(challenge.jti));
+      throw tooManyAttempts();
     }
 
     const normalizedCode = code.replace(/[-\s]/g, '');
@@ -331,6 +345,7 @@ export class TwoFactorService {
       const remainingCodes = backupCodes.filter((c) => c !== '').length;
 
       await this.spendChallenge(redis, challenge.jti);
+      await clearUserTwoFactorFailures(redis, user.id);
 
       return {
         success: true,
@@ -368,6 +383,7 @@ export class TwoFactorService {
     }
 
     await this.spendChallenge(redis, challenge.jti);
+    await clearUserTwoFactorFailures(redis, user.id);
 
     return {
       success: true,

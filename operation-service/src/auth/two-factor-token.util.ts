@@ -36,11 +36,19 @@ export const COMPLETION_USED_TTL_SECONDS = 120;
 export const TOTP_REPLAY_TTL_SECONDS = 90;
 /** Wrong or right, the 6th code presented against one challenge burns it. */
 export const MAX_CODE_ATTEMPTS = 5;
+/**
+ * The wrong codes (TOTP or backup) ONE user gets across all challenges and both stacks before
+ * every further code is refused until the window ends. Only a right code gives the budget back:
+ * a right password does not, or whoever knows the password could try codes without end.
+ */
+export const USER_TWO_FACTOR_FAILURE_LIMIT = 10;
+export const USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS = 15 * 60;
 
 export const twoFactorKeys = {
   attempts: (challengeJti: string): string => `2fa:attempts:${challengeJti}`,
   used: (jti: string): string => `2fa:used:${jti}`,
   totp: (userId: string, code: string): string => `2fa:totp:${userId}:${code}`,
+  userFailures: (userId: string): string => `2fa:fail:${userId}`,
 } as const;
 
 export type TwoFactorPurpose =
@@ -57,7 +65,10 @@ export interface TwoFactorTokenClaims {
 }
 
 /** The Redis commands the 2FA markers need; `RedisService.getClient()` satisfies it. */
-export type TwoFactorRedis = Pick<Redis, 'set' | 'exists' | 'incr' | 'expire'>;
+export type TwoFactorRedis = Pick<
+  Redis,
+  'set' | 'exists' | 'incr' | 'expire' | 'ttl' | 'del'
+>;
 
 /** Redis could not answer; the 2FA state is unknown, so the step must not go ahead. */
 export class TwoFactorUnavailableError extends Error {
@@ -180,6 +191,37 @@ export function isConsumed(
   key: string
 ): Promise<boolean> {
   return withRedis(async () => (await redis.exists(key)) === 1);
+}
+
+/**
+ * Counts one code attempt of a user and says whether the budget of wrong codes is used up.
+ * COUNTED FIRST, so parallel requests on several challenges cannot all look at a counter still
+ * under the limit; a right code gives the budget back with `clearUserTwoFactorFailures`. Fails
+ * CLOSED when Redis is down.
+ */
+export function reserveUserTwoFactorAttempt(
+  redis: TwoFactorRedis,
+  userId: string
+): Promise<boolean> {
+  return withRedis(async () => {
+    const key = twoFactorKeys.userFailures(userId);
+    const count = await redis.incr(key);
+    if ((await redis.ttl(key)) < 0) {
+      // A new counter, or one that lost its EXPIRE: the window starts here and is not extended.
+      await redis.expire(key, USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS);
+    }
+    return count > USER_TWO_FACTOR_FAILURE_LIMIT;
+  });
+}
+
+/** Forgets the wrong codes of a user (a right code was given). Not best-effort. */
+export function clearUserTwoFactorFailures(
+  redis: TwoFactorRedis,
+  userId: string
+): Promise<void> {
+  return withRedis(async () => {
+    await redis.del(twoFactorKeys.userFailures(userId));
+  });
 }
 
 /** Counts one code attempt against a challenge; returns the count including this one. */

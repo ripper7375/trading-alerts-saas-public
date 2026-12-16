@@ -30,6 +30,8 @@ jest.mock('../security/geo-location.util', () => ({
   formatLocation: jest.fn().mockReturnValue('Unknown location'),
 }));
 
+import { AuthService } from './auth.service';
+import { TwoFactorRequiredError } from './errors';
 import { TwoFactorService } from './two-factor.service';
 
 const TEST_SECRET = 'test-nextauth-secret-value-not-real';
@@ -50,7 +52,7 @@ function makeUser(overrides: Partial<Record<string, unknown>> = {}) {
 
 /**
  * An in-memory stand-in for the Redis the 2FA markers live in: SET ... EX ... NX, EXISTS, INCR,
- * EXPIRE. `failPrefix` makes only the keys that start with it fail.
+ * DECR, TTL, EXPIRE, DEL. `failPrefix` makes only the keys that start with it fail.
  */
 function makeRedis() {
   const store = new Map<string, { value: string; ttl: number | null }>();
@@ -89,6 +91,29 @@ function makeRedis() {
       const entry = store.get(key);
       if (entry) entry.ttl = ttl;
       return entry ? 1 : 0;
+    }),
+    decr: jest.fn(async (key: string) => {
+      guard(key);
+      const next = Number(store.get(key)?.value ?? '0') - 1;
+      store.set(key, {
+        value: String(next),
+        ttl: store.get(key)?.ttl ?? null,
+      });
+      return next;
+    }),
+    ttl: jest.fn(async (key: string) => {
+      guard(key);
+      const entry = store.get(key);
+      if (!entry) return -2;
+      return entry.ttl ?? -1;
+    }),
+    del: jest.fn(async (...keys: string[]) => {
+      let removed = 0;
+      for (const key of keys) {
+        guard(key);
+        if (store.delete(key)) removed += 1;
+      }
+      return removed;
     }),
   };
   return {
@@ -506,6 +531,266 @@ describe('TwoFactorService', () => {
       await expect(service.verify('123456', challenge)).rejects.toBeInstanceOf(
         UnauthorizedException
       );
+    });
+
+    // ── WS-8b: the budget of wrong codes of one USER, across challenges ───────
+
+    describe('per-user budget of wrong codes (WS-8b)', () => {
+      const FAILURES = '2fa:fail:user-1';
+      const TOO_MANY = 'Too many attempts. Please log in again.';
+
+      function challenge(jti: string): string {
+        return twoFactorToken('2fa_challenge', { payload: { jti } });
+      }
+
+      /** `count` wrong codes against one challenge; every one must be a plain 400. */
+      async function wrongCodes(
+        jti: string,
+        count: number,
+        code = '000000'
+      ): Promise<void> {
+        const token = challenge(jti);
+        for (let attempt = 1; attempt <= count; attempt += 1) {
+          await expect(service.verify(code, token)).rejects.toThrow(
+            BadRequestException
+          );
+        }
+      }
+
+      /** A user with 2FA on, a right TOTP code and one right backup code. */
+      async function enrolled() {
+        const { user, validCode } = enrolledUser({
+          twoFactorBackupCodes: JSON.stringify([
+            await bcrypt.hash('abcd-1234', 4),
+          ]),
+        });
+        prisma.user.findUnique.mockResolvedValue(user);
+        return { validCode };
+      }
+
+      it('10 wrong codes across 3 challenges, then the 11th on a new one is a 429 that burns it', async () => {
+        const { validCode } = await enrolled();
+        await wrongCodes('c1', 4);
+        await wrongCodes('c2', 4);
+        await wrongCodes('c3', 2);
+
+        const eleventh = await service
+          .verify(validCode(), challenge('c4'))
+          .catch((e: unknown) => e);
+
+        expect(eleventh).toBeInstanceOf(HttpException);
+        expect((eleventh as HttpException).getStatus()).toBe(429);
+        expect((eleventh as HttpException).getResponse()).toEqual({
+          error: TOO_MANY,
+          message: TOO_MANY,
+        });
+        expect(redis.store.has('2fa:used:c4')).toBe(true);
+        expect(redis.store.get(FAILURES)).toEqual({ value: '11', ttl: 900 });
+        // The burned challenge stays dead even if the budget comes back.
+        redis.store.delete(FAILURES);
+        await expect(
+          service.verify(validCode(), challenge('c4'))
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+      });
+
+      it('wrong backup codes and wrong TOTP codes share the budget, and a blocked request spends nothing', async () => {
+        await enrolled();
+        await wrongCodes('c1', 4);
+        await wrongCodes('c2', 4, 'ffff-9999');
+        await wrongCodes('c3', 2);
+
+        const eleventh = await service
+          .verify('abcd-1234', challenge('c4'))
+          .catch((e: unknown) => e);
+
+        expect((eleventh as HttpException).getStatus()).toBe(429);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('a right TOTP code on attempt 10 succeeds and forgets the failures', async () => {
+        const { validCode } = await enrolled();
+        await wrongCodes('c1', 5);
+        await wrongCodes('c2', 4);
+        expect(redis.store.get(FAILURES)?.value).toBe('9');
+
+        await expect(
+          service.verify(validCode(), challenge('c3'))
+        ).resolves.toHaveProperty('completionToken');
+
+        expect(redis.store.has(FAILURES)).toBe(false);
+        await wrongCodes('c4', 1);
+        expect(redis.store.get(FAILURES)?.value).toBe('1');
+      });
+
+      it('a right backup code on attempt 10 succeeds and forgets the failures', async () => {
+        await enrolled();
+        await wrongCodes('c1', 5);
+        await wrongCodes('c2', 4);
+        expect(redis.store.get(FAILURES)?.value).toBe('9');
+
+        await expect(
+          service.verify('abcd-1234', challenge('c3'))
+        ).resolves.toMatchObject({ method: 'backup_code' });
+
+        expect(redis.store.has(FAILURES)).toBe(false);
+      });
+
+      it('a code already used (TOTP replay) is refused, counted and clears nothing', async () => {
+        const { validCode } = await enrolled();
+        const code = validCode();
+        await service.verify(code, challenge('c1'));
+
+        await expect(service.verify(code, challenge('c2'))).rejects.toThrow(
+          BadRequestException
+        );
+
+        expect(redis.store.get(FAILURES)).toEqual({ value: '1', ttl: 900 });
+      });
+
+      it('a right code that loses the race for its challenge clears nothing', async () => {
+        const { validCode } = await enrolled();
+        redis.store.set(FAILURES, { value: '3', ttl: 500 });
+        redis.store.set('2fa:used:c1', { value: '1', ttl: 300 });
+        // Spent between the first look and the spend.
+        redis.client.exists.mockImplementationOnce(async () => 0);
+
+        await expect(
+          service.verify(validCode(), challenge('c1'))
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+
+        expect(redis.store.get(FAILURES)).toEqual({ value: '4', ttl: 500 });
+      });
+
+      it('a right backup code that loses the race for its challenge clears nothing', async () => {
+        await enrolled();
+        redis.store.set(FAILURES, { value: '3', ttl: 500 });
+        redis.store.set('2fa:used:c1', { value: '1', ttl: 300 });
+        redis.client.exists.mockImplementationOnce(async () => 0);
+
+        await expect(
+          service.verify('abcd-1234', challenge('c1'))
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+
+        expect(redis.store.get(FAILURES)).toEqual({ value: '4', ttl: 500 });
+      });
+
+      it('a request with no usable challenge neither counts against the user nor clears', async () => {
+        const { validCode } = await enrolled();
+        redis.store.set(FAILURES, { value: '3', ttl: 500 });
+        redis.store.set('2fa:used:spent', { value: '1', ttl: 300 });
+        redis.store.set('2fa:attempts:worn', { value: '5', ttl: 300 });
+
+        await expect(service.verify(validCode(), 'not-a-jwt')).rejects.toThrow(
+          UnauthorizedException
+        );
+        await expect(
+          service.verify(validCode(), challenge('spent'))
+        ).rejects.toThrow(UnauthorizedException);
+        await expect(
+          service.verify(validCode(), challenge('worn'))
+        ).rejects.toThrow(HttpException);
+
+        expect(redis.store.get(FAILURES)).toEqual({ value: '3', ttl: 500 });
+      });
+
+      it('creates no counter for a user that does not exist or has 2FA off', async () => {
+        prisma.user.findUnique.mockResolvedValue(null);
+        await expect(
+          service.verify('123456', challenge('c1'))
+        ).rejects.toBeInstanceOf(NotFoundException);
+        prisma.user.findUnique.mockResolvedValue(
+          makeUser({ twoFactorEnabled: false })
+        );
+        await expect(
+          service.verify('123456', challenge('c2'))
+        ).rejects.toBeInstanceOf(BadRequestException);
+        prisma.user.findUnique.mockResolvedValue(
+          makeUser({ twoFactorEnabled: true, twoFactorSecret: null })
+        );
+        await expect(
+          service.verify('123456', challenge('c3'))
+        ).rejects.toBeInstanceOf(BadRequestException);
+
+        expect(redis.store.has(FAILURES)).toBe(false);
+      });
+
+      it('counts against the resolved account when the id lookup misses (F58)', async () => {
+        const { user } = enrolledUser({ id: 'user-real' });
+        prisma.user.findUnique
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({ id: 'user-real' })
+          .mockResolvedValueOnce(user);
+
+        await expect(service.verify('000000', challenge('c1'))).rejects.toThrow(
+          BadRequestException
+        );
+
+        expect(redis.store.get('2fa:fail:user-real')?.value).toBe('1');
+        expect(redis.store.has(FAILURES)).toBe(false);
+      });
+
+      it('Redis failing on the budget: 503, the code is never checked and nothing is written', async () => {
+        const { validCode } = await enrolled();
+        redis.state.failPrefix = '2fa:fail:';
+
+        await expect(
+          service.verify('abcd-1234', challenge('c1'))
+        ).rejects.toBeInstanceOf(ServiceUnavailableException);
+        await expect(
+          service.verify(validCode(), challenge('c2'))
+        ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+        expect(prisma.user.update).not.toHaveBeenCalled();
+        expect(
+          redis.client.set.mock.calls.filter(([key]) =>
+            key.startsWith('2fa:totp:')
+          )
+        ).toEqual([]);
+      });
+
+      it('Redis failing while the failures are forgotten: 503 and no completion', async () => {
+        const { validCode } = await enrolled();
+        redis.client.del.mockRejectedValueOnce(new Error('redis down'));
+
+        await expect(
+          service.verify(validCode(), challenge('c1'))
+        ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      });
+
+      it('a right password gives no budget back: the password step leaves the counter alone', async () => {
+        const secret = twoFactorUtil.generateTOTPSecret();
+        prisma.user.findUnique.mockResolvedValue(
+          makeUser({
+            password: await bcrypt.hash('correct-password', 4),
+            isActive: true,
+            emailVerified: new Date('2026-01-01'),
+            twoFactorEnabled: true,
+            twoFactorSecret: twoFactorUtil.encryptSecret(secret),
+          })
+        );
+        redis.store.set(FAILURES, { value: '10', ttl: 900 });
+        const authService = new AuthService(
+          prisma as unknown as PrismaService,
+          {} as never,
+          redis.service
+        );
+
+        const signIn = await authService
+          .login('alice@example.com', 'correct-password')
+          .catch((e: unknown) => e);
+
+        expect(signIn).toBeInstanceOf(TwoFactorRequiredError);
+        expect(redis.store.get(FAILURES)).toEqual({ value: '10', ttl: 900 });
+        // The fresh challenge that sign-in gave is refused all the same.
+        const refused = await service
+          .verify(
+            authenticator.generate(secret),
+            (signIn as TwoFactorRequiredError).twoFactorToken
+          )
+          .catch((e: unknown) => e);
+        expect(refused).toBeInstanceOf(HttpException);
+        expect((refused as HttpException).getStatus()).toBe(429);
+      });
     });
   });
 
