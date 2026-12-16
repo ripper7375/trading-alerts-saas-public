@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-16
+updated_at: 2026-12-17
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -44,7 +44,7 @@ Full historical details of earlier builds live in
   alerts, "session ended" notice), WS-22 (two-device limit), WS-8b (limit on wrong two-factor codes), WS-18 (enforced
   nonce CSP, public pages checked) and WS-19 (verified Postgres TLS, root CA watch ~2027-12-22) are deployed. WS-23 (the
   support-chat socket ends with the session) is pushed; its server cap waits for the chat VPS. The `2fa/disable` attempt
-  budget is committed, not pushed.
+  budget is deployed and verified live (2026-12-17).
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -72,15 +72,17 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-16 2fa-disable-attempt-budget -->
 
-> **`2fa/disable` attempt budget, WS-8b Deviation 8(d) (2026-12-16): committed on `main`, NOT pushed or deployed.**
-> **Needs from Davin:** the push, then the smoke test in [waiting-on.md](./waiting-on.md).
-> **Changed & verified:** in both stacks one user gets 5 attempts per 15 minutes (`2fa:disable:fail:<userId>`, apart from
-> the sign-in budget), counted before the password or code is checked, then 429 with `Retry-After`; Redis down is 503 and
-> 2FA stays on. No migration, variable, dependency or text change. `test:ci` 25311 (25244 passed, 67
-> skipped); operation-service 1293 (1285 passed, 8 skipped); both `tsc`, lint and the operation-service build exit 0; 28 of 28
-> mutants killed.
-> **Unconfirmed / found:** not run against a real Redis or a deployed service. When the web app forwards to
-> operation-service, the status and message pass through but the `Retry-After` header does not.
+> **`2fa/disable` attempt budget and the terminal chart link (2026-12-16..17): the budget is LIVE in Production and verified;
+> the chart link fix (`5688ec80`) is committed on `main`, NOT pushed.**
+> **Done by Davin (live on `a7f10942`, 2026-12-17):** the sixth wrong attempt to switch 2FA off was refused; signed-in
+> `/admin/dashboards` and `/usage` showed 0 CSP violations; signed-in PRO `/terminal` showed one `connect-src` violation.
+> **Needs from Davin:** the push (only Vercel has code to deploy), then the optional `/terminal` check in
+> [waiting-on.md](./waiting-on.md).
+> **Changed & verified:** both stacks give one user 5 attempts per 15 minutes (`2fa:disable:fail:<userId>`), then 429; Redis
+> down is 503 and 2FA stays on. The PRO `PNG Download` button is now a plain `<a>`, so no prefetch follows its redirect to
+> R2. `test:ci` 25313 (25246 passed, 67 skipped), `tsc` and lint exit 0.
+> **Unconfirmed / found:** the reset after 15 minutes was not reported; the chart link fix is not checked on a deployment.
+> When the web app forwards to operation-service, the `Retry-After` header does not pass through.
 
 <!-- session 2026-12-16 ws-19-postgres-tls -->
 

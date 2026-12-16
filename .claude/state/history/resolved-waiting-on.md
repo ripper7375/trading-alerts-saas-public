@@ -11,6 +11,26 @@ Blocks are verbatim copies from the pre-OKF `CLAUDE.md` (backup: `CLAUDE-480KB-P
 
 Open items live in [../waiting-on.md](../waiting-on.md).
 
+<!-- 2fa-disable-attempt-budget, resolved 2026-12-17 -->
+
+- **RESOLVED 2026-12-17 (pushed and deployed at `a7f10942`: `21dadc21` operation-service, `6b49ae30` web app. Davin's live
+  Production smoke test passed: five wrong attempts were allowed and the sixth returned
+  `Too many failed attempts. Please try again later.` The reset after 15 minutes was not part of his report).**
+  What was open:
+  **`2fa/disable` attempt budget (WS-8b Deviation 8(d), 2026-12-16) — committed, NOT pushed, OPEN (Davin):** push `main`
+  (Vercel, `operation-service` and its worker deploy; `money-service` stays manual), then on a test account with 2FA:
+  five wrong attempts on Settings → Security, the sixth says `Too many failed attempts`, wait 15 minutes, switch off works.
+
+<!-- ws-18-signed-in-console-check, resolved 2026-12-17 -->
+
+- **RESOLVED 2026-12-17 (Davin, live Production at `a7f10942`: `0` CSP violations signed in on `/admin/dashboards` and
+  `/usage`. Signed-in PRO `/terminal` showed one `connect-src` violation: the chart download link was prefetched and the
+  fetch followed its redirect to R2. Fixed by using a plain anchor in `5688ec80`; the check after that deploy stays in
+  `waiting-on.md`).**
+  What was open:
+  **WS-18 signed-in/admin console sanity check (optional, Davin):** confirm `0` CSP console errors on signed-in
+  `/dashboard` and `/admin` in Chrome — public Production pages already passed 2026-12-16. Rollback: revert `d7569d18`.
+
 <!-- chart-zoom-gate-g-c, resolved 2026-12-01 -->
 
 - **RESOLVED 2026-12-01 (Davin checked Production signed in: no Zoom menu, `M15 - M5` as before; Gate G-C passed; he

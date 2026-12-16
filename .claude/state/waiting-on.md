@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-12-16
+updated_at: 2026-12-17
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -90,11 +90,9 @@ search it with `Grep` instead of bulk-reading.
   delete the variable and redeploy (TLS unverified, as before WS-19). More detail, if present on the machine: gitignored
   `davintrade-pre-launch-security-check-lists/WS-19-handoff-2026-12-16.md`.
 
-- **`2fa/disable` attempt budget (WS-8b Deviation 8(d), 2026-12-16) — committed, NOT pushed, OPEN (Davin):** push `main`
-  (Vercel, `operation-service` and its worker deploy; `money-service` stays manual), then on a test account with 2FA:
-  five wrong attempts on Settings → Security, the sixth says `Too many failed attempts`, wait 15 minutes, switch off works.
-- **WS-18 signed-in/admin console sanity check (optional, Davin):** confirm `0` CSP console errors on signed-in
-  `/dashboard` and `/admin` in Chrome — public Production pages already passed 2026-12-16. Rollback: revert `d7569d18`.
+- **WS-18 `/terminal` console check after the chart link fix is deployed (optional, Davin):** signed in as PRO in Chrome,
+  confirm no `connect-src` CSP violation for the R2 chart address. `/admin/dashboards` and `/usage` passed 2026-12-17.
+  Rollback of WS-18: revert `d7569d18`.
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
   Developer machine and all four Railway services are on `24.22.3`; details moved 2026-12-15 to
   [resolved-waiting-on.md](./history/resolved-waiting-on.md).
