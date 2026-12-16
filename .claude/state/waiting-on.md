@@ -70,14 +70,13 @@ search it with `Grep` instead of bulk-reading.
   Full plan/checklists live in gitignored `davintrade-pre-launch-security-check-lists/`.
   Open: Phase 0 ops items, Deviations/deploy waves for WS-1..15 (`20261024000000`, `20261025000000`,
   `20261026000000` are already applied in prod per `main` CI check and on `davintrade-dev-db` 2026-11-28; check
-  `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b, and
+  `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b **resolved** (built and pushed 2026-12-16; deploy check below), and
   go/no-go on WS-18 (nonce CSP) & WS-19 (Postgres TLS).
 - **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.
   Open follow-up: reconcile `prisma/roles/roles.sql` with the grants on `<PROD_DB>` (not started).
-- **WS-22 two-device limit (2026-12-16) — pushed, deploy check and smoke test OPEN (Davin):** after Vercel and operation-service
-  (and its worker) are live: sign in on A, then B; wait 6 minutes, use A, sign in on C: B is signed out (within about 30 s, an open
-  socket 90 s), sees the notice and the mail names it; A and C work; after signing out one device the next sign-in signs out nobody.
-  money-service untouched. Details in the security folder.
+- **WS-8b two-factor code limit (2026-12-16) — pushed, deploy check and smoke test OPEN (Davin):** after Vercel and operation-service
+  (and its worker) are live: on a test account, 10 wrong codes over two sign-ins, then the next code of a third sign-in is refused (wait
+  15 minutes afterwards). money-service untouched. Details in the security folder.
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
   Developer machine and all four Railway services are on `24.22.3`; details moved 2026-12-15 to
   [resolved-waiting-on.md](./history/resolved-waiting-on.md).

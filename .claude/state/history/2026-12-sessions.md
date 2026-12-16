@@ -10,6 +10,17 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-16 ws-21-sign-in-alerts -->
+
+> **Sign-in alerts and "session ended" notice WS-21 (2026-12-16), on `main`; committed (`3b8fe0dd` operation-service, `420e50d5` monolith) and pushed; money-service untouched.**
+> **Needs from Davin:** after Vercel, operation-service and its worker are deployed and checked, the smoke test (order, deviations and handoff are in the
+> gitignored security folder): a new browser gets one mail and one alert, the same browser again none; end browser B from A and check that B's login page shows the notice once.
+> **Check first:** the notice cookie is set from inside the `jwt` callback and was NOT verified in a browser (a server-rendered page cannot set it).
+> **Changed & verified:** the server now raises the new-device alert at sign-in in the monolith and operation-service (language of the signing-in browser first);
+> `track-login` writes nothing; `newDevice.signedOut` text in both e-mail mirrors; `auth.login.session_ended` in 20 dictionaries; five old English dictionary keys got
+> real translations (Davin accepted). `test:ci` 24907 (24840 passed, 67 skipped), operation-service 1187 (1179 passed, 8 skipped); `tsc`, lint, build exit 0; 83 of 83 mutants killed.
+> **Unconfirmed / found:** not checked on a deployment or in a real browser; `after()` is best effort (a stop can drop one mail); iPhone and iPad user agents parse as macOS (ported unchanged). WS-22 (two-device limit) is next.
+
 <!-- session 2026-12-15 ws-20-sign-in-second-step -->
 
 > **Sign-in hardening WS-20 (2026-12-15), on `main`; committed and pushed; money-service NOT deployed.**

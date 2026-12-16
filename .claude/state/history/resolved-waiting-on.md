@@ -540,3 +540,13 @@ passed, the notice seen once on the login page).
 - **WS-21 sign-in alerts and "session ended" notice (2026-12-16) — pushed, deploy check and smoke test OPEN (Davin):** after Vercel and
   operation-service (and its worker) are live: one mail and alert for a new browser, none for the same one; browser B ended from A shows the
   notice once (the cookie from the `jwt` callback is unverified in a browser). money-service untouched. Details in the security folder.
+
+## Resolved 2026-12-16: WS-22 two-device limit
+
+Moved from `waiting-on.md`, verbatim. The status register of the order records WS-22 as deployed and verified on 2026-12-16
+(Vercel, operation-service and its worker live; the live smoke test passed).
+
+- **WS-22 two-device limit (2026-12-16) — pushed, deploy check and smoke test OPEN (Davin):** after Vercel and operation-service
+  (and its worker) are live: sign in on A, then B; wait 6 minutes, use A, sign in on C: B is signed out (within about 30 s, an open
+  socket 90 s), sees the notice and the mail names it; A and C work; after signing out one device the next sign-in signs out nobody.
+  money-service untouched. Details in the security folder.

@@ -41,7 +41,8 @@ Full historical details of earlier builds live in
   services run it from Dockerfiles since 2026-11-29 ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
   [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553)).
 - **Session hardening (2026-12-15..16):** WS-12b, WS-20 (second step for OAuth sign-ins) and WS-21 (server-side sign-in alerts,
-  "session ended" notice) are deployed and verified. WS-22 (two-device limit) is pushed and awaits its deploy check and smoke test.
+  "session ended" notice) and WS-22 (two-device limit) are deployed and verified. WS-8b (limit on wrong two-factor codes per
+  account) is pushed and awaits its deploy check and smoke test.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -67,6 +68,17 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-16 ws-8b-two-factor-code-limit -->
+
+> **Two-factor code limit WS-8b (2026-12-16), on `main`; committed (`5f1d9124` operation-service, `2ea4ed44` monolith) and pushed with this entry; money-service untouched.**
+> **Needs from Davin:** after Vercel, operation-service and its worker are deployed and checked, the smoke test (order, deviations and handoff are in the
+> gitignored security folder): on a test account enter 10 wrong codes over two sign-ins; on a third sign-in the next code is refused.
+> **Changed & verified:** wrong two-factor codes are now limited per account (10 in 15 minutes, one shared counter for both stacks); only a right code
+> resets it. No migration, variable, dependency or text change. `test:ci` 24965 (24898 passed, 67 skipped), operation-service 1250 (1242 passed,
+> 8 skipped); `tsc`, lint, build exit 0; 55 of 55 mutants killed.
+> **Unconfirmed / found:** not checked on a deployment, in a browser or against a real Redis; the refusal text says to log in again although the wait can
+> be up to 15 minutes.
+
 <!-- session 2026-12-16 ws-22-two-device-limit -->
 
 > **Two-device limit WS-22 (2026-12-16), on `main`; committed (`80d36a89` operation-service, `200c652b` monolith) and pushed with this entry; money-service untouched.**
@@ -79,14 +91,3 @@ Full historical details of earlier builds live in
 > operation-service 1229 (1221 passed, 8 skipped); `tsc`, lint, build exit 0; 102 of 102 mutants killed; concurrent sign-ins on a local scratch
 > PostgreSQL left two devices and no deadlock.
 > **Unconfirmed / found:** not checked on a deployment, in a browser or through PgBouncer; many simultaneous sign-ins of one account refuse some of them.
-
-<!-- session 2026-12-16 ws-21-sign-in-alerts -->
-
-> **Sign-in alerts and "session ended" notice WS-21 (2026-12-16), on `main`; committed (`3b8fe0dd` operation-service, `420e50d5` monolith) and pushed; money-service untouched.**
-> **Needs from Davin:** after Vercel, operation-service and its worker are deployed and checked, the smoke test (order, deviations and handoff are in the
-> gitignored security folder): a new browser gets one mail and one alert, the same browser again none; end browser B from A and check that B's login page shows the notice once.
-> **Check first:** the notice cookie is set from inside the `jwt` callback and was NOT verified in a browser (a server-rendered page cannot set it).
-> **Changed & verified:** the server now raises the new-device alert at sign-in in the monolith and operation-service (language of the signing-in browser first);
-> `track-login` writes nothing; `newDevice.signedOut` text in both e-mail mirrors; `auth.login.session_ended` in 20 dictionaries; five old English dictionary keys got
-> real translations (Davin accepted). `test:ci` 24907 (24840 passed, 67 skipped), operation-service 1187 (1179 passed, 8 skipped); `tsc`, lint, build exit 0; 83 of 83 mutants killed.
-> **Unconfirmed / found:** not checked on a deployment or in a real browser; `after()` is best effort (a stop can drop one mail); iPhone and iPad user agents parse as macOS (ported unchanged). WS-22 (two-device limit) is next.
