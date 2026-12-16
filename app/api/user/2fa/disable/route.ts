@@ -7,6 +7,11 @@ import { authOptions } from '@/lib/auth/auth-options';
 import { withSessionBump } from '@/lib/auth/session-version';
 import { prisma } from '@/lib/db/prisma';
 import { verifyTOTP, decryptSecret } from '@/lib/auth/two-factor';
+import {
+  TwoFactorUnavailableError,
+  clearDisableTwoFactorAttempts,
+  reserveDisableTwoFactorAttempt,
+} from '@/lib/auth/two-factor-token';
 import { sendTwoFactorDisabledEmail } from '@/lib/email/email';
 import { shouldUseOperationServiceForUser2FA } from '@/lib/operation-service/flags';
 import {
@@ -37,6 +42,7 @@ interface UserWith2FA {
  * - Requires authentication
  * - Requires password confirmation
  * - Requires valid TOTP code
+ * - 5 attempts per user per 15 minutes, then 429. Redis down is a 503 (fails closed).
  * - Sends security alert email
  */
 
@@ -115,15 +121,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const isPasswordValid = await compare(password, user.password);
-    if (!isPasswordValid) {
-      return NextResponse.json(
-        { error: 'Incorrect password' },
-        { status: 401 }
-      );
-    }
-
-    // Verify TOTP code
     if (!user.twoFactorSecret) {
       return NextResponse.json(
         { error: 'Invalid 2FA configuration' },
@@ -141,6 +138,27 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    // Counted before the password or the code is looked at. A request that could never switch
+    // 2FA off (rejected above) spends nothing.
+    const attempt = await reserveDisableTwoFactorAttempt(user.id);
+    if (attempt.blocked) {
+      return NextResponse.json(
+        { error: 'Too many failed attempts. Please try again later.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(attempt.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const isPasswordValid = await compare(password, user.password);
+    if (!isPasswordValid) {
+      return NextResponse.json(
+        { error: 'Incorrect password' },
+        { status: 401 }
+      );
+    }
+
     const isValidCode = verifyTOTP(code, secret);
     if (!isValidCode) {
       return NextResponse.json(
@@ -148,6 +166,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 400 }
       );
     }
+
+    // Cleared BEFORE the change: if Redis cannot, the request fails with 2FA still on. The other
+    // way round a 503 could follow a switch-off that did happen. (If the change below then fails,
+    // only the counter is lost, after both factors were proved.)
+    await clearDisableTwoFactorAttempts(user.id);
 
     // Disable 2FA. Every session of the account ends with it (CODE-02B): the change, the new
     // session version and the deleted refresh tokens commit together.
@@ -208,6 +231,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json(error.body, { status: error.status });
     }
     console.error('[POST /api/user/2fa/disable] Error:', error);
+    if (error instanceof TwoFactorUnavailableError) {
+      return NextResponse.json(
+        { error: 'Service temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: 'Failed to disable two-factor authentication' },
       { status: 500 }

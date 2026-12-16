@@ -57,6 +57,18 @@ jest.mock('@/lib/db/prisma', () => ({
   },
 }));
 
+// The switch-off route meters its attempts in Redis (`user-2fa-disable-budget.test.ts` holds that);
+// here the budget is always open.
+jest.mock('@/lib/redis/client', () => ({
+  __esModule: true,
+  getRedisClient: () => ({
+    incr: async () => 1,
+    ttl: async () => 900,
+    expire: async () => 1,
+    del: async () => 1,
+  }),
+}));
+
 const mockVerifyTOTP = jest.fn();
 jest.mock('@/lib/auth/two-factor', () => ({
   __esModule: true,
