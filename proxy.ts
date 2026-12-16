@@ -203,6 +203,9 @@ function createPagePolicy(): PagePolicy {
  * the nonce from x-nonce, and Next.js reads it from either CSP header, so
  * whatever the client sent under those three names is deleted first: otherwise
  * it could choose the nonce of its own page.
+ *
+ * The renderer gets the policy under the same name the browser does, as the
+ * Next.js CSP guide does, because Next.js looks there first.
  */
 function forwardedRequestHeaders(
   request: NextRequest,
@@ -217,7 +220,7 @@ function forwardedRequestHeaders(
   if (countryPrefix) headers.set(COUNTRY_HEADER, countryPrefix);
   if (csp) {
     headers.set(NONCE_HEADER, csp.nonce);
-    headers.set(CSP_REPORT_ONLY_HEADER, csp.policy);
+    headers.set(CSP_HEADER, csp.policy);
   }
 
   return headers;
@@ -246,7 +249,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     targetPathname,
     forwardedRequestHeaders(request, countryPrefix, csp)
   );
-  if (csp) response.headers.set(CSP_REPORT_ONLY_HEADER, csp.policy);
+  // Enforced. next.config.js sends its static CSP only where `csp` is null or
+  // this file does not run, so a page carries this one and no other.
+  if (csp) response.headers.set(CSP_HEADER, csp.policy);
 
   return response;
 }

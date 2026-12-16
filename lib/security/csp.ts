@@ -1,10 +1,11 @@
 /**
  * CODE-11 (WS-18): the nonce-based Content-Security-Policy.
  *
- * Stage 1: proxy.ts sends it as Content-Security-Policy-Report-Only, so it
- * blocks nothing; the enforced policy is still the static one in
- * next.config.js. The two must stay the same apart from `'unsafe-inline'` in
- * script-src (__tests__/lib/security/csp.test.ts fails if they drift).
+ * Stage 2 (enforced): proxy.ts sends it as Content-Security-Policy on every
+ * page it runs on. next.config.js keeps a static policy only where proxy.ts
+ * sends none: /api/** and the paths its matcher skips. The two must stay the
+ * same apart from `'unsafe-inline'` in script-src
+ * (__tests__/lib/security/csp.test.ts fails if they drift).
  */
 
 export const NONCE_HEADER = 'x-nonce';

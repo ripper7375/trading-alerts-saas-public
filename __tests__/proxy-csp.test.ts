@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  *
- * CODE-11 (WS-18 Stage 1): the per-request nonce and the Report-Only policy
+ * CODE-11 (WS-18 Stage 2): the per-request nonce and the enforced policy
  * that proxy.ts sends, on real NextRequest objects. getToken() is mocked (a
  * session is a truthy token).
  *
@@ -107,33 +107,39 @@ describe.each(RENDERED)('%s (%s)', (_label, path, init, token) => {
     (getToken as jest.Mock).mockResolvedValue(token);
   });
 
-  it('sends the Report-Only policy to the browser and, with the same nonce, to the renderer', async () => {
+  it('enforces the policy in the browser and gives the renderer the same one', async () => {
     const { response, seen } = await run(path, init);
 
     expect(response.headers.get('location')).toBeNull();
-    const policy = response.headers.get(REPORT_ONLY);
+    const policy = response.headers.get(ENFORCED);
     const nonce = nonceOf(policy);
     expect(nonce).toBeTruthy();
-    expect(seen[REPORT_ONLY]).toBe(policy);
+    expect(seen[ENFORCED]).toBe(policy);
     expect(seen['x-nonce']).toBe(nonce);
     expect(getScriptNonceFromHeaders(seen)).toBe(nonce);
   });
 
-  it('enforces nothing of its own: the enforced header stays next.config.js’s', async () => {
-    const { response, seen } = await run(path, init);
+  it('is strict about scripts and no longer sends Report-Only', async () => {
+    const { response } = await run(path, init);
+    const scriptSrc = response.headers
+      .get(ENFORCED)
+      ?.split('; ')
+      .find((part) => part.startsWith('script-src '));
 
-    expect(response.headers.get(ENFORCED)).toBeNull();
-    expect(seen[ENFORCED]).toBeUndefined();
+    expect(scriptSrc).toContain("'strict-dynamic'");
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    expect(response.headers.get(REPORT_ONLY)).toBeNull();
   });
 
   it('drops a nonce and a policy sent by the client', async () => {
-    const { seen } = await run(path, {
+    const { response, seen } = await run(path, {
       ...init,
       headers: { ...init.headers, ...SPOOFED },
     });
 
-    expect(seen[ENFORCED]).toBeUndefined();
-    expect(seen[REPORT_ONLY]).not.toBe(ATTACKER_CSP);
+    expect(seen[ENFORCED]).toBe(response.headers.get(ENFORCED));
+    expect(response.headers.get(ENFORCED)).not.toBe(ATTACKER_CSP);
+    expect(seen[REPORT_ONLY]).toBeUndefined();
     expect(seen['x-nonce']).not.toBe(SPOOFED['X-Nonce']);
     expect(getScriptNonceFromHeaders(seen)).toBe(seen['x-nonce']);
     // the rest of the request still arrives
@@ -173,16 +179,16 @@ describe('the environment', () => {
     env['NODE_ENV'] = 'production';
     const { response } = await run('/pricing');
 
-    expect(response.headers.get(REPORT_ONLY)).toContain("'strict-dynamic'");
-    expect(response.headers.get(REPORT_ONLY)).not.toContain("'unsafe-eval'");
-    expect(response.headers.get(REPORT_ONLY)).not.toContain('localhost');
+    expect(response.headers.get(ENFORCED)).toContain("'strict-dynamic'");
+    expect(response.headers.get(ENFORCED)).not.toContain("'unsafe-eval'");
+    expect(response.headers.get(ENFORCED)).not.toContain('localhost');
   });
 
   it("keeps 'unsafe-eval' in development", async () => {
     env['NODE_ENV'] = 'development';
     const { response } = await run('/pricing');
 
-    expect(response.headers.get(REPORT_ONLY)).toContain("'unsafe-eval'");
+    expect(response.headers.get(ENFORCED)).toContain("'unsafe-eval'");
   });
 });
 
@@ -194,7 +200,8 @@ describe('redirects carry the policy too', () => {
     const { response } = await run(path);
 
     expect(response.status).toBe(307);
-    expect(response.headers.get(REPORT_ONLY)).toContain("'strict-dynamic'");
+    expect(response.headers.get(ENFORCED)).toContain("'strict-dynamic'");
+    expect(response.headers.get(REPORT_ONLY)).toBeNull();
   });
 });
 
@@ -237,5 +244,6 @@ describe('/api/** gets no policy and no nonce, and keeps none the client sent', 
 
     expect(response.status).toBe(403);
     expect(response.headers.get(REPORT_ONLY)).toBeNull();
+    expect(response.headers.get(ENFORCED)).toBeNull();
   });
 });

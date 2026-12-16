@@ -9,6 +9,42 @@ const withBundleAnalyzer =
 // Jest do not. Only what production does not need is gated on this below.
 const isProduction = process.env.NODE_ENV === 'production';
 
+// CODE-11 (WS-18): pages get their CSP, with a per-request nonce, from proxy.ts.
+// This static one is for the responses proxy.ts gives none, and must never reach
+// a page: on Vercel a CSP header set here also reaches the renderer and replaces
+// the proxy's, so the framework scripts lose their nonce and are blocked.
+// Keep its directives in step with lib/security/csp.ts (a test compares them).
+//
+// connect.facebook.net / www.facebook.com: the Meta Pixel, which loads only
+// after the visitor accepts marketing cookies (order TA-T2, loader in TA-T3).
+// 'unsafe-inline': nothing renders a nonce into these responses.
+// 'unsafe-eval' (React's debugging in development) and the local development
+// service on localhost:3001 are NOT part of the production policy.
+const STATIC_CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isProduction ? '' : " 'unsafe-eval'"} https://js.stripe.com https://checkout.stripe.com https://s3.tradingview.com https://challenges.cloudflare.com https://connect.facebook.net`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://*.googleusercontent.com https://*.githubusercontent.com https://*.stripe.com https://*.public.blob.vercel-storage.com https://i.ytimg.com https://*.tradingview.com https://www.facebook.com",
+  "font-src 'self' data:",
+  `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://operation-service-production.up.railway.app wss://operation-service-production.up.railway.app${isProduction ? '' : ' http://localhost:3001 ws://localhost:3001'} https://chat-api.davintrade.app wss://chat-api.davintrade.app https://*.vercel-analytics.com https://*.tradingview.com https://www.facebook.com`,
+  "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://www.youtube-nocookie.com https://www.tradingview-widget.com https://*.tradingview.com https://challenges.cloudflare.com",
+  "frame-ancestors 'self'",
+  "form-action 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+].join('; ');
+
+// Exactly what proxy.ts leaves out: /api/** (bare and under a country prefix it
+// strips) and the paths its matcher skips, written as the matcher writes them.
+// __tests__/lib/next-config-headers.test.ts fails if the two drift apart.
+const COUNTRY_PREFIXES = 'gb|in|ng|pk|vn|id|th|za|tr|us|eu|jp|ae|fr|kr|br|my';
+const PATHS_WITHOUT_NONCE_POLICY = [
+  '/api/:path*',
+  `/:country(${COUNTRY_PREFIXES})/api/:path*`,
+  '/:path((?:_next/static|_next/image|favicon.ico).*)',
+  '/:path(.*\\.(?:svg|png|jpg|jpeg|gif|webp))',
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Enable React strict mode for better development experience
@@ -124,34 +160,19 @@ const nextConfig = {
           },
           // No X-XSS-Protection header: the legacy XSS auditor it controlled is
           // gone from every current browser, and the filter it enabled was
-          // itself an attack surface in the old ones. The CSP below is the
-          // control.
-          // Basic Content Security Policy
-          // connect.facebook.net / www.facebook.com: the Meta Pixel, which loads only
-          // after the visitor accepts marketing cookies (order TA-T2, loader in TA-T3).
-          // Note: Next.js needs 'unsafe-inline' for its inline bootstrap
-          // scripts; a stricter CSP with nonces should be implemented later.
-          // 'unsafe-eval' (React's debugging in development) and the local
-          // development service on localhost:3001 are NOT part of the
-          // production policy.
-          {
-            key: 'Content-Security-Policy',
-            value: [
-              "default-src 'self'",
-              `script-src 'self' 'unsafe-inline'${isProduction ? '' : " 'unsafe-eval'"} https://js.stripe.com https://checkout.stripe.com https://s3.tradingview.com https://challenges.cloudflare.com https://connect.facebook.net`,
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https://*.googleusercontent.com https://*.githubusercontent.com https://*.stripe.com https://*.public.blob.vercel-storage.com https://i.ytimg.com https://*.tradingview.com https://www.facebook.com",
-              "font-src 'self' data:",
-              `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://operation-service-production.up.railway.app wss://operation-service-production.up.railway.app${isProduction ? '' : ' http://localhost:3001 ws://localhost:3001'} https://chat-api.davintrade.app wss://chat-api.davintrade.app https://*.vercel-analytics.com https://*.tradingview.com https://www.facebook.com`,
-              "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://www.youtube-nocookie.com https://www.tradingview-widget.com https://*.tradingview.com https://challenges.cloudflare.com",
-              "frame-ancestors 'self'",
-              "form-action 'self'",
-              "base-uri 'self'",
-              "object-src 'none'",
-            ].join('; '),
-          },
+          // itself an attack surface in the old ones. The CSP is the control:
+          // proxy.ts for pages, STATIC_CONTENT_SECURITY_POLICY for the rest.
         ],
       },
+      ...PATHS_WITHOUT_NONCE_POLICY.map((source) => ({
+        source,
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: STATIC_CONTENT_SECURITY_POLICY,
+          },
+        ],
+      })),
       {
         // Cache static assets
         source: '/static/:path*',

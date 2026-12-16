@@ -1,10 +1,11 @@
 /**
  * @jest-environment node
  *
- * CODE-11 (WS-18 Stage 1): the nonce-based Content-Security-Policy that
- * proxy.ts sends as Report-Only. The enforced policy stays in next.config.js,
- * so this file holds the two together: the nonce policy must be that policy
- * with one thing changed, `'unsafe-inline'` in script-src.
+ * CODE-11 (WS-18 Stage 2): the nonce-based Content-Security-Policy that
+ * proxy.ts enforces on pages. next.config.js keeps a static one for /api/**
+ * and the paths the proxy skips, so this file holds the two together: the
+ * nonce policy must be that policy with one thing changed, `'unsafe-inline'`
+ * in script-src.
  */
 import { getScriptNonceFromHeaders } from 'next/dist/server/app-render/get-script-nonce-from-header';
 
@@ -20,8 +21,8 @@ type Header = { key: string; value: string };
 type HeaderRule = { source: string; headers: Header[] };
 type NextConfigFile = { headers: () => Promise<HeaderRule[]> };
 
-/** The enforced policy next.config.js sends for this NODE_ENV. */
-async function enforcedPolicy(
+/** The static policy next.config.js sends on /api/** for this NODE_ENV. */
+async function staticPolicy(
   nodeEnv: 'production' | 'development'
 ): Promise<string> {
   const original = process.env['NODE_ENV'];
@@ -32,10 +33,15 @@ async function enforcedPolicy(
       loaded = require('../../../next.config.js') as NextConfigFile;
     });
     const rules = await (loaded as NextConfigFile).headers();
-    const value = rules
-      .find((rule) => rule.source === '/:path*')
-      ?.headers.find((h) => h.key === 'Content-Security-Policy')?.value;
-    if (!value) throw new Error('next.config.js sends no CSP');
+    const values = rules.flatMap((rule) =>
+      rule.headers
+        .filter((h) => h.key === 'Content-Security-Policy')
+        .map((h) => ({ source: rule.source, value: h.value }))
+    );
+    const value = values.find((v) => v.source === '/api/:path*')?.value;
+    if (!value) throw new Error('next.config.js sends no CSP on /api/:path*');
+    // one static policy, however many sources carry it
+    expect(new Set(values.map((v) => v.value))).toEqual(new Set([value]));
     return value;
   } finally {
     if (original === undefined) {
@@ -113,10 +119,10 @@ describe('buildContentSecurityPolicy', () => {
   );
 
   it.each(ENVIRONMENTS)(
-    'is the enforced next.config.js policy with only that change (%s)',
+    'is the static next.config.js policy with only that change (%s)',
     async (nodeEnv, isProduction) => {
-      const enforced = await enforcedPolicy(nodeEnv);
-      const expected = enforced
+      const fixed = await staticPolicy(nodeEnv);
+      const expected = fixed
         .split('; ')
         .map((part) =>
           part.startsWith('script-src ')
@@ -125,7 +131,7 @@ describe('buildContentSecurityPolicy', () => {
         )
         .join('; ');
 
-      expect(expected).not.toBe(enforced);
+      expect(expected).not.toBe(fixed);
       expect(buildContentSecurityPolicy('abc123', { isProduction })).toBe(
         expected
       );

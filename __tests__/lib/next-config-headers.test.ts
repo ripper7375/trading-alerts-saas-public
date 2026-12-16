@@ -7,11 +7,27 @@
  * Production drops 'unsafe-eval' and the local development service
  * (localhost:3001) from the CSP; development keeps both (React's debugging
  * needs eval there). The legacy X-XSS-Protection header is sent in neither.
+ *
+ * WS-18 Stage 2: this static CSP goes only where proxy.ts sends no nonce policy
+ * (/api/** and the paths its matcher skips). Headers are resolved with Next's
+ * own route matching, path by path.
  */
+jest.mock('next-auth/jwt', () => ({
+  getToken: jest.fn().mockResolvedValue(null),
+}));
 
-type Header = { key: string; value: string };
-type HeaderRule = { source: string; headers: Header[] };
-type NextConfigFile = { headers: () => Promise<HeaderRule[]> };
+import {
+  unstable_doesMiddlewareMatch,
+  unstable_getResponseFromNextConfig,
+} from 'next/experimental/testing/server';
+import { NextRequest } from 'next/server';
+
+import { SUPPORTED_COUNTRY_PREFIXES } from '@/lib/i18n/locale-resolver';
+import { config as proxyConfig, proxy } from '@/proxy';
+
+type NextConfigFile = NonNullable<
+  Parameters<typeof unstable_getResponseFromNextConfig>[0]['nextConfig']
+>;
 
 const PRODUCTION_ONLY_BANS = [
   "'unsafe-eval'",
@@ -20,9 +36,16 @@ const PRODUCTION_ONLY_BANS = [
   'http://localhost',
 ];
 
+const ORIGIN_UNDER_TEST = 'https://davintrade.app';
+
+/** A path that the proxy gives no nonce policy to, so it shows the static one. */
+const STATIC_CSP_PATH = '/api/health';
+
+/** The response headers next.config.js puts on this path. */
 async function headersFor(
-  nodeEnv: 'production' | 'development'
-): Promise<Map<string, string>> {
+  nodeEnv: 'production' | 'development',
+  path: string = STATIC_CSP_PATH
+): Promise<Headers> {
   const original = process.env['NODE_ENV'];
   Reflect.set(process.env, 'NODE_ENV', nodeEnv);
   try {
@@ -30,10 +53,11 @@ async function headersFor(
     jest.isolateModules(() => {
       loaded = require('../../next.config.js') as NextConfigFile;
     });
-    const rules = await (loaded as NextConfigFile).headers();
-    const everywhere = rules.find((rule) => rule.source === '/:path*');
-    if (!everywhere) throw new Error('no catch-all header rule');
-    return new Map(everywhere.headers.map((h) => [h.key, h.value]));
+    const response = await unstable_getResponseFromNextConfig({
+      url: `${ORIGIN_UNDER_TEST}${path}`,
+      nextConfig: loaded as NextConfigFile,
+    });
+    return response.headers;
   } finally {
     if (original === undefined) {
       Reflect.deleteProperty(process.env, 'NODE_ENV');
@@ -52,7 +76,7 @@ function directive(csp: string, name: string): string {
 }
 
 describe('security headers: production', () => {
-  let headers: Map<string, string>;
+  let headers: Headers;
   beforeAll(async () => {
     headers = await headersFor('production');
   });
@@ -176,7 +200,7 @@ describe('TA-T2: the Meta Pixel origins', () => {
 });
 
 describe('security headers: development', () => {
-  let headers: Map<string, string>;
+  let headers: Headers;
   beforeAll(async () => {
     headers = await headersFor('development');
   });
@@ -220,5 +244,128 @@ describe('the policies differ only where intended', () => {
 
     expect(production).toBe(stripped);
     expect(production).not.toBe(development);
+  });
+});
+
+/** Pages, and look-alikes of the excluded paths: proxy.ts sends their CSP. */
+const NONCE_POLICY_PATHS = [
+  '/',
+  '/pricing',
+  '/th/pricing',
+  '/login',
+  '/dashboard',
+  '/terminal-ads',
+  '/manifest.json',
+  '/api-docs',
+  '/apiary',
+  '/xx/api/health',
+  '/png',
+  '/static-page',
+];
+
+/** What proxy.ts leaves without a nonce policy: next.config.js covers these. */
+const STATIC_POLICY_PATHS = [
+  '/api',
+  '/api/health',
+  '/api/auth/session',
+  '/th/api/health',
+  '/favicon.ico',
+  '/_next/static/chunks/app.js',
+  '/_next/image',
+  '/test.svg',
+  '/test.png',
+  '/images/a/photo.jpg',
+  '/photo.jpeg',
+  '/loader.gif',
+  '/photo.webp',
+  '/th/missing.png',
+];
+
+const OTHER_HEADERS = [
+  'X-DNS-Prefetch-Control',
+  'X-Frame-Options',
+  'X-Content-Type-Options',
+  'Referrer-Policy',
+  'Strict-Transport-Security',
+  'Permissions-Policy',
+];
+
+describe('WS-18: where the static CSP applies', () => {
+  it.each(NONCE_POLICY_PATHS)(
+    '%s gets none from next.config.js',
+    async (path) => {
+      const headers = await headersFor('production', path);
+
+      expect(headers.get('Content-Security-Policy')).toBeNull();
+    }
+  );
+
+  it.each(STATIC_POLICY_PATHS)('%s keeps it, unchanged', async (path) => {
+    const headers = await headersFor('production', path);
+    const csp = headers.get('Content-Security-Policy');
+
+    expect(csp).toBe(
+      (await headersFor('production')).get('Content-Security-Policy')
+    );
+    expect(csp).toContain("script-src 'self' 'unsafe-inline' ");
+    for (const banned of PRODUCTION_ONLY_BANS) {
+      expect(csp).not.toContain(banned);
+    }
+  });
+
+  it.each([...NONCE_POLICY_PATHS, ...STATIC_POLICY_PATHS])(
+    '%s still gets every other security header',
+    async (path) => {
+      const headers = await headersFor('production', path);
+
+      for (const name of OTHER_HEADERS) {
+        expect(headers.get(name)).toBeTruthy();
+      }
+    }
+  );
+
+  it('covers the API under every country prefix the proxy strips', async () => {
+    expect(SUPPORTED_COUNTRY_PREFIXES.length).toBeGreaterThan(0);
+    for (const prefix of SUPPORTED_COUNTRY_PREFIXES) {
+      const headers = await headersFor('production', `/${prefix}/api/health`);
+
+      expect([prefix, headers.has('Content-Security-Policy')]).toEqual([
+        prefix,
+        true,
+      ]);
+    }
+  });
+});
+
+describe('WS-18: every path gets its CSP from exactly one place', () => {
+  /** Whether proxy.ts, matcher included, puts a CSP on this path's response. */
+  async function proxySendsCsp(path: string): Promise<boolean> {
+    const url = `${ORIGIN_UNDER_TEST}${path}`;
+    if (!unstable_doesMiddlewareMatch({ config: proxyConfig, url })) {
+      return false;
+    }
+    const response = await proxy(new NextRequest(url));
+    return response.headers.has('Content-Security-Policy');
+  }
+
+  it.each([
+    ...NONCE_POLICY_PATHS,
+    ...STATIC_POLICY_PATHS,
+    ...SUPPORTED_COUNTRY_PREFIXES.map((prefix) => `/${prefix}/pricing`),
+    // the matcher's odd corners: a prefix match, and an unescaped '.'
+    '/_next/staticky',
+    '/favicon.ico.bak',
+    '/faviconXico',
+    '/photo.png/child',
+  ])('%s', async (path) => {
+    const fromProxy = await proxySendsCsp(path);
+    const fromConfig = (await headersFor('production', path)).has(
+      'Content-Security-Policy'
+    );
+
+    expect({ fromProxy, fromConfig }).toEqual({
+      fromProxy: !fromConfig,
+      fromConfig,
+    });
   });
 });
