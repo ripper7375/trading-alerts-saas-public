@@ -43,7 +43,8 @@ Full historical details of earlier builds live in
 - **Session hardening (2026-12-15..16):** WS-12b, WS-20 (second step for OAuth sign-ins) and WS-21 (server-side sign-in alerts,
   "session ended" notice), WS-22 (two-device limit) and WS-8b (limit on wrong two-factor codes per account) are deployed and
   verified. WS-23 (the support-chat socket ends with the session) is pushed (`81641cfc`, reconnect fix `e32598b5`); its server cap waits for
-  the chat VPS. WS-18 (nonce CSP): Stage 1 deployed; Stage 2, enforced (`d7569d18`), is on local `main`, not pushed.
+  the chat VPS. WS-18 (nonce CSP): Stage 1 deployed; Stage 2, enforced (`d7569d18`), is pushed; its Production check is open. WS-19
+  (verified Postgres TLS) is committed, not pushed.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -69,6 +70,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-16 ws-19-postgres-tls -->
+
+> **Verified Postgres TLS, WS-19 (2026-12-16), on local `main`; committed (`04c93ed7` operation-service, `f83b245b` monolith), NOT pushed or deployed.**
+> **Needs from Davin:** the push; then, as the final manual step, set `POSTGRES_CA_CERT` on Vercel, `operation-service` and its worker
+> (not `money-service`), checking a database page and the `database` field of `/health` after each. Steps, cautions and rollback are in
+> the WS-19 handoff (gitignored security folder).
+> **Changed & verified:** the web app's and operation-service's pools verify the database server against the pinned root once the variable
+> is set, and refuse a URL with `sslmode`, `sslrootcert` or `ssl` (Davin approved the third). Unset, only one warning is new. No migration
+> or dependency. `test:ci` 25288 (25221 passed, 67 skipped); operation-service 1272 (1264 passed, 8 skipped); both `tsc`, lint and both
+> builds exit 0; 29 of 29 mutants caught; TLS behaviour shown on a local stand-in server and a temporary PostgreSQL 18.
+> **Unconfirmed / found:** Production, Vercel and Railway were not exercised, and this session set the variable nowhere. Two test fixtures
+> changed after the full run, so that CI's secret scan passes; the database tests were run again (174 and 28 passed).
+
 <!-- session 2026-12-16 ws-18-csp-enforced -->
 
 > **Nonce CSP enforced, WS-18 Stage 2 (2026-12-16), `d7569d18` fast-forwarded to local `main`; `main` NOT pushed.**
@@ -81,16 +95,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** which pages and browsers the Preview check covered is not recorded; signed-in pages, Firefox and Safari were
 > not checked by the Executor. Known gaps are in the gitignored security plan, §5 WS-18 Stage 2 Deviations 3 to 5. WS-23 Deviation 8
 > (the chat token replayed on reconnect) is fixed in `e32598b5`, on `origin/main`; not tried against a live chat server (VPS paused).
-
-<!-- session 2026-12-16 ws-18-csp-report-only -->
-
-> **Nonce CSP, Report-Only, WS-18 Stage 1 (2026-12-16), on `main`; committed (`6ab9b88c`), NOT pushed or deployed.**
-> **Needs from Davin:** the push; then, on the deployment, the DevTools console check of the signed-out and signed-in pages (list in the
-> handoff, gitignored security folder). Stage 2 (enforce) is not approved.
-> **Changed & verified:** `proxy.ts`, `app/layout.tsx`, new `lib/security/csp.ts`: non-API responses also carry
-> `Content-Security-Policy-Report-Only` with a per-request nonce; the enforced policy in `next.config.js` is unchanged, so nothing is blocked.
-> No migration, variable, dependency or text change. `test:ci` 25102 (25035 passed, 67 skipped); `tsc` and lint exit 0; 25 of 25 mutants
-> killed; local `next build` + headless Chrome: every script tag carries the nonce, 0 violations on 13 public pages.
-> **Unconfirmed / found:** signed-in pages, Firefox, Safari, `next dev` and Vercel not run. Stage 2 must keep a static CSP for `/api/**` and
-> static image files, which never get the nonce policy. React error #418 on seven public pages in a local build, with and without this
-> change; production not checked (waiting-on.md).

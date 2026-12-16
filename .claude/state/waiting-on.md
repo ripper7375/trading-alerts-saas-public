@@ -70,14 +70,16 @@ search it with `Grep` instead of bulk-reading.
   Full plan/checklists live in gitignored `davintrade-pre-launch-security-check-lists/`.
   Open: Phase 0 ops items, Deviations/deploy waves for WS-1..15 (`20261024000000`, `20261025000000`,
   `20261026000000` are already applied in prod per `main` CI check and on `davintrade-dev-db` 2026-11-28; check
-  `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b **resolved** (deployed and smoke-tested 2026-12-16), and
-  go/no-go on WS-19 (Postgres TLS).
+  `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b **resolved** (deployed and smoke-tested 2026-12-16).
+- **WS-19 verified Postgres TLS (2026-12-16) — committed (`04c93ed7`, `f83b245b`), not pushed, OPEN (Davin):** push `main`, then,
+  as the final manual step, set `POSTGRES_CA_CERT` (Vercel, `operation-service` and its worker; not `money-service`), and set a
+  reminder for the root rotation. Steps, dates and rollback: the WS-19 handoff (gitignored security folder).
 - **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.
 - **WS-23 support chat ends with the session (2026-12-16) — pushed (`81641cfc`), OPEN (Davin):** the chat server's 15-minute
   socket cap applies once the paused chat VPS is restored and the stack rebuilt; then run the smoke test in the handoff
   (gitignored security folder).
-- **WS-18 nonce CSP, Stage 2 enforced (2026-12-16) — on local `main` (`d7569d18`), OPEN (Davin):** passed on the Vercel
-  Preview (Davin, 0 app CSP errors). Push `main`; then on Production check `view-source` of `/pricing` for `nonce=` on every
+- **WS-18 nonce CSP, Stage 2 enforced (2026-12-16) — pushed (`d7569d18`), OPEN (Davin):** passed on the Vercel
+  Preview (Davin, 0 app CSP errors). On Production check `view-source` of `/pricing` for `nonce=` on every
   `/_next/static` script, and the console signed out and signed in (no report is collected anywhere). Rollback: revert
   `d7569d18` and redeploy. Known gaps: gitignored security plan, §5 WS-18 Stage 2 Deviations 3 to 5.
 - **React #418 hydration error on public pages (found 2026-12-16) — UNVERIFIED, not to be investigated now (Davin):** seen on

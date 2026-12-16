@@ -10,6 +10,19 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-16 ws-18-csp-report-only -->
+
+> **Nonce CSP, Report-Only, WS-18 Stage 1 (2026-12-16), on `main`; committed (`6ab9b88c`), NOT pushed or deployed.**
+> **Needs from Davin:** the push; then, on the deployment, the DevTools console check of the signed-out and signed-in pages (list in the
+> handoff, gitignored security folder). Stage 2 (enforce) is not approved.
+> **Changed & verified:** `proxy.ts`, `app/layout.tsx`, new `lib/security/csp.ts`: non-API responses also carry
+> `Content-Security-Policy-Report-Only` with a per-request nonce; the enforced policy in `next.config.js` is unchanged, so nothing is blocked.
+> No migration, variable, dependency or text change. `test:ci` 25102 (25035 passed, 67 skipped); `tsc` and lint exit 0; 25 of 25 mutants
+> killed; local `next build` + headless Chrome: every script tag carries the nonce, 0 violations on 13 public pages.
+> **Unconfirmed / found:** signed-in pages, Firefox, Safari, `next dev` and Vercel not run. Stage 2 must keep a static CSP for `/api/**` and
+> static image files, which never get the nonce policy. React error #418 on seven public pages in a local build, with and without this
+> change; production not checked (waiting-on.md).
+
 <!-- session 2026-12-16 ws-23-chat-socket-session-end -->
 
 > **Support chat ends with the session, WS-23 (2026-12-16), on `main`; committed (`bff94805`), NOT pushed or deployed.**
