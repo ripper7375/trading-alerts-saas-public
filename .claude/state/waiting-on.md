@@ -70,18 +70,15 @@ search it with `Grep` instead of bulk-reading.
   Full plan/checklists live in gitignored `davintrade-pre-launch-security-check-lists/`.
   Open: Phase 0 ops items, Deviations/deploy waves for WS-1..15 (`20261024000000`, `20261025000000`,
   `20261026000000` are already applied in prod per `main` CI check and on `davintrade-dev-db` 2026-11-28; check
-  `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b **resolved** (built and pushed 2026-12-16; deploy check below), and
+  `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b **resolved** (deployed and smoke-tested 2026-12-16), and
   go/no-go on WS-18 (nonce CSP) & WS-19 (Postgres TLS).
 - **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.
-- **`money_svc` Stripe write grants (2026-12-16) — OPEN (Davin: commit, then apply):** Part A (`e3209e0d`) matched
-  `roles.sql` to the `<PROD_DB>` table grants. Part B (Davin approved: `Notification`, `Invoice`, `TrialGrant`) is
-  scratch-verified, ready for commit, **not on `<PROD_DB>`**: until then `notification.create`, `invoice.upsert` and
-  `trialGrant.upsert` are refused there. Apply `20261216000000_grant_money_svc_stripe_write_tables` **alone**:
-  `prisma db execute --file <its migration.sql>`, then `prisma migrate resolve --applied <name>`, both with
-  `--config prisma.production.config.ts`. Never `migrate deploy` (it would also apply `20261114000000`).
-- **WS-8b two-factor code limit (2026-12-16) — pushed, deploy check and smoke test OPEN (Davin):** after Vercel and operation-service
-  (and its worker) are live: on a test account, 10 wrong codes over two sign-ins, then the next code of a third sign-in is refused (wait
-  15 minutes afterwards). money-service untouched. Details in the security folder.
+- **WS-23 support chat ends with the session (2026-12-16) — committed (`bff94805`), OPEN (Davin):** push, then check the Vercel
+  deploy. The chat server's 15-minute socket cap applies once the paused chat VPS is restored and the stack rebuilt; then run the
+  smoke test in the handoff (gitignored security folder).
+- **Chat reconnect replays an expired token (found 2026-12-16) — BACKLOG, no order:** older than WS-23. After a dropped network more
+  than 5 minutes after connecting, Socket.IO sends the first token again, the chat server refuses it and a signed-in user continues
+  as a guest (read in the code, not reproduced). Likely fix: fetch a fresh token on every connection attempt (`lib/socket-client.ts`).
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
   Developer machine and all four Railway services are on `24.22.3`; details moved 2026-12-15 to
   [resolved-waiting-on.md](./history/resolved-waiting-on.md).

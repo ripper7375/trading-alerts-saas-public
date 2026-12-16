@@ -41,8 +41,8 @@ Full historical details of earlier builds live in
   services run it from Dockerfiles since 2026-11-29 ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
   [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553)).
 - **Session hardening (2026-12-15..16):** WS-12b, WS-20 (second step for OAuth sign-ins) and WS-21 (server-side sign-in alerts,
-  "session ended" notice) and WS-22 (two-device limit) are deployed and verified. WS-8b (limit on wrong two-factor codes per
-  account) is pushed and awaits its deploy check and smoke test.
+  "session ended" notice), WS-22 (two-device limit) and WS-8b (limit on wrong two-factor codes per account) are deployed and
+  verified. WS-23 (the support-chat socket ends with the session) is committed, not pushed.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -68,6 +68,18 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-16 ws-23-chat-socket-session-end -->
+
+> **Support chat ends with the session, WS-23 (2026-12-16), on `main`; committed (`bff94805`), NOT pushed or deployed.**
+> **Needs from Davin:** the push; then check the Vercel deploy. The 15-minute server cap needs the paused chat VPS restored from its snapshot and
+> the chat stack rebuilt; the smoke test is in the handoff (gitignored security folder).
+> **Changed & verified:** the browser closes the chat socket on every sign-out path, on a session end or account switch and on an `/api/` `401`
+> (the refresh probe's no-op answer is ignored), and re-opens it only when the user opens the chat or sends; the chat server closes an
+> authenticated socket after 15 minutes. No migration, variable, dependency or text change. `test:ci` 25049 (24982 passed, 67 skipped); `tsc`,
+> lint, chat server typecheck and build exit 0; 58 of 58 mutants killed; local round trip with a real Socket.IO server 10 of 10.
+> **Unconfirmed / found:** the app was not run in a browser and nothing ran on a VPS; a reconnect after a dropped network more than 5 minutes
+> after connecting replays the expired token (backlog in waiting-on.md); Davin accepted Deviations 0 to 11.
+
 <!-- session 2026-12-16 ws-8b-two-factor-code-limit -->
 
 > **Two-factor code limit WS-8b (2026-12-16), on `main`; committed (`5f1d9124` operation-service, `2ea4ed44` monolith) and pushed with this entry; money-service untouched.**
@@ -78,16 +90,3 @@ Full historical details of earlier builds live in
 > 8 skipped); `tsc`, lint, build exit 0; 55 of 55 mutants killed.
 > **Unconfirmed / found:** not checked on a deployment, in a browser or against a real Redis; the refusal text says to log in again although the wait can
 > be up to 15 minutes.
-
-<!-- session 2026-12-16 ws-22-two-device-limit -->
-
-> **Two-device limit WS-22 (2026-12-16), on `main`; committed (`80d36a89` operation-service, `200c652b` monolith) and pushed with this entry; money-service untouched.**
-> **Needs from Davin:** after Vercel, operation-service and its worker are deployed and checked, the smoke test (order, deviations and handoff are in the
-> gitignored security folder): sign in on A, then B; wait 6 minutes, use A, sign in on C: B is signed out, sees the notice and the mail names it.
-> Decide later: the mail heading for a known device, English words in the device name, an iPhone named as macOS, and an old entry of the same browser counting
-> against the limit.
-> **Changed & verified:** every account stays signed in on at most two devices; a new sign-in signs out the least recently used one; a sign-in whose device
-> cannot be recorded or limited is refused, in both stacks. No migration, variable or dependency. `test:ci` 24945 (24878 passed, 67 skipped),
-> operation-service 1229 (1221 passed, 8 skipped); `tsc`, lint, build exit 0; 102 of 102 mutants killed; concurrent sign-ins on a local scratch
-> PostgreSQL left two devices and no deadlock.
-> **Unconfirmed / found:** not checked on a deployment, in a browser or through PgBouncer; many simultaneous sign-ins of one account refuse some of them.

@@ -10,6 +10,19 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-16 ws-22-two-device-limit -->
+
+> **Two-device limit WS-22 (2026-12-16), on `main`; committed (`80d36a89` operation-service, `200c652b` monolith) and pushed with this entry; money-service untouched.**
+> **Needs from Davin:** after Vercel, operation-service and its worker are deployed and checked, the smoke test (order, deviations and handoff are in the
+> gitignored security folder): sign in on A, then B; wait 6 minutes, use A, sign in on C: B is signed out, sees the notice and the mail names it.
+> Decide later: the mail heading for a known device, English words in the device name, an iPhone named as macOS, and an old entry of the same browser counting
+> against the limit.
+> **Changed & verified:** every account stays signed in on at most two devices; a new sign-in signs out the least recently used one; a sign-in whose device
+> cannot be recorded or limited is refused, in both stacks. No migration, variable or dependency. `test:ci` 24945 (24878 passed, 67 skipped),
+> operation-service 1229 (1221 passed, 8 skipped); `tsc`, lint, build exit 0; 102 of 102 mutants killed; concurrent sign-ins on a local scratch
+> PostgreSQL left two devices and no deadlock.
+> **Unconfirmed / found:** not checked on a deployment, in a browser or through PgBouncer; many simultaneous sign-ins of one account refuse some of them.
+
 <!-- session 2026-12-16 ws-21-sign-in-alerts -->
 
 > **Sign-in alerts and "session ended" notice WS-21 (2026-12-16), on `main`; committed (`3b8fe0dd` operation-service, `420e50d5` monolith) and pushed; money-service untouched.**
