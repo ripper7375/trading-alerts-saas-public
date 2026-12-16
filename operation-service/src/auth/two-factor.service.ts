@@ -24,11 +24,13 @@ import {
   TOTP_REPLAY_TTL_SECONDS,
   TWO_FACTOR_CHALLENGE,
   TwoFactorUnavailableError,
+  clearBackupCodesAttempts,
   clearDisableTwoFactorAttempts,
   clearUserTwoFactorFailures,
   consumeOnce,
   isConsumed,
   registerAttempt,
+  reserveBackupCodesAttempt,
   reserveDisableTwoFactorAttempt,
   reserveUserTwoFactorAttempt,
   signCompletion,
@@ -447,7 +449,29 @@ export class TwoFactorService {
     };
   }
 
+  /**
+   * Replaces the backup codes: the current password, BACKUP_CODES_ATTEMPT_LIMIT attempts per user
+   * per window (then 429 with `Retry-After`), the same budget as the monolith's own route. Redis
+   * down: 503, the old codes stay valid.
+   */
   async regenerateBackupCodes(
+    userId: string,
+    password: string,
+    email?: string
+  ) {
+    try {
+      return await this.replaceBackupCodes(userId, password, email);
+    } catch (error) {
+      if (error instanceof TwoFactorUnavailableError) {
+        throw stateUnavailable(
+          'Service temporarily unavailable. Please try again later.'
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async replaceBackupCodes(
     userId: string,
     password: string,
     email?: string
@@ -471,9 +495,27 @@ export class TwoFactorService {
     if (!user.password) {
       throw new BadRequestException('Password verification required');
     }
+
+    // Counted before the password is looked at. A request that could never replace the codes
+    // (rejected above) spends nothing.
+    const redis = this.redis.getClient();
+    const attempt = await reserveBackupCodesAttempt(redis, user.id);
+    if (attempt.blocked) {
+      const message = 'Too many failed attempts. Please try again later.';
+      throw new RetryAfterException(
+        { error: message, message },
+        HttpStatus.TOO_MANY_REQUESTS,
+        attempt.retryAfterSeconds
+      );
+    }
+
     if (!(await bcrypt.compare(password, user.password))) {
       throw new UnauthorizedException('Incorrect password');
     }
+
+    // Cleared BEFORE the change: if Redis cannot, the request fails with the old codes still
+    // valid, never with a 503 after they were replaced and the new ones lost.
+    await clearBackupCodesAttempts(redis, user.id);
 
     const { plainCodes, hashedCodes } = await generateBackupCodes();
     await this.prisma.user.update({

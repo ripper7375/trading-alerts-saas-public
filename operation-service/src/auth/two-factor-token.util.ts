@@ -51,6 +51,13 @@ export const USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS = 15 * 60;
  */
 export const DISABLE_TWO_FACTOR_ATTEMPT_LIMIT = 5;
 export const DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS = 15 * 60;
+/**
+ * The password attempts ONE user gets to replace the backup codes before every further one is
+ * refused until the window ends. Its own counter, as for the switch-off above. Only a right
+ * password gives it back.
+ */
+export const BACKUP_CODES_ATTEMPT_LIMIT = 5;
+export const BACKUP_CODES_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 
 export const twoFactorKeys = {
   attempts: (challengeJti: string): string => `2fa:attempts:${challengeJti}`,
@@ -58,6 +65,8 @@ export const twoFactorKeys = {
   totp: (userId: string, code: string): string => `2fa:totp:${userId}:${code}`,
   userFailures: (userId: string): string => `2fa:fail:${userId}`,
   disableAttempts: (userId: string): string => `2fa:disable:fail:${userId}`,
+  backupCodesAttempts: (userId: string): string =>
+    `2fa:backup-codes:fail:${userId}`,
 } as const;
 
 export type TwoFactorPurpose =
@@ -233,34 +242,52 @@ export function clearUserTwoFactorFailures(
   });
 }
 
-export interface DisableAttemptVerdict {
+export interface AttemptVerdict {
   blocked: boolean;
   /** Seconds until the window ends; 0 when not blocked. */
   retryAfterSeconds: number;
 }
 
 /**
- * Counts one attempt of a user to switch 2FA off and says whether the budget is used up.
- * COUNTED FIRST, so a parallel burst cannot all look at a counter still under the limit; a right
+ * Counts one attempt in a fixed window and says whether it is past the limit. The attempt is
+ * COUNTED FIRST, so a parallel burst cannot all look at a counter still under the limit. A counter
+ * with no lifetime (new, or one that lost its EXPIRE) is given one, so a blip cannot lock for good;
+ * the window is not extended afterwards. Fails CLOSED when Redis is down
+ * (`TwoFactorUnavailableError`).
+ */
+function reserveWindowedAttempt(
+  redis: TwoFactorRedis,
+  key: string,
+  limit: number,
+  windowSeconds: number
+): Promise<AttemptVerdict> {
+  return withRedis(async () => {
+    const count = await redis.incr(key);
+    let ttl = await redis.ttl(key);
+    if (ttl < 0) {
+      await redis.expire(key, windowSeconds);
+      ttl = windowSeconds;
+    }
+    const blocked = count > limit;
+    return { blocked, retryAfterSeconds: blocked ? Math.max(1, ttl) : 0 };
+  });
+}
+
+/**
+ * Counts one attempt of a user to switch 2FA off and says whether the budget is used up. A right
  * password and code give the budget back with `clearDisableTwoFactorAttempts`. Fails CLOSED when
  * Redis is down.
  */
 export function reserveDisableTwoFactorAttempt(
   redis: TwoFactorRedis,
   userId: string
-): Promise<DisableAttemptVerdict> {
-  return withRedis(async () => {
-    const key = twoFactorKeys.disableAttempts(userId);
-    const count = await redis.incr(key);
-    let ttl = await redis.ttl(key);
-    if (ttl < 0) {
-      // A new counter, or one that lost its EXPIRE: the window starts here and is not extended.
-      await redis.expire(key, DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS);
-      ttl = DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS;
-    }
-    const blocked = count > DISABLE_TWO_FACTOR_ATTEMPT_LIMIT;
-    return { blocked, retryAfterSeconds: blocked ? Math.max(1, ttl) : 0 };
-  });
+): Promise<AttemptVerdict> {
+  return reserveWindowedAttempt(
+    redis,
+    twoFactorKeys.disableAttempts(userId),
+    DISABLE_TWO_FACTOR_ATTEMPT_LIMIT,
+    DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS
+  );
 }
 
 /** Forgets the failed switch-off attempts of a user. Not best-effort: a Redis failure throws. */
@@ -270,6 +297,33 @@ export function clearDisableTwoFactorAttempts(
 ): Promise<void> {
   return withRedis(async () => {
     await redis.del(twoFactorKeys.disableAttempts(userId));
+  });
+}
+
+/**
+ * Counts one password attempt of a user to replace the backup codes and says whether the budget is
+ * used up. A right password gives it back with `clearBackupCodesAttempts`. Fails CLOSED when Redis
+ * is down.
+ */
+export function reserveBackupCodesAttempt(
+  redis: TwoFactorRedis,
+  userId: string
+): Promise<AttemptVerdict> {
+  return reserveWindowedAttempt(
+    redis,
+    twoFactorKeys.backupCodesAttempts(userId),
+    BACKUP_CODES_ATTEMPT_LIMIT,
+    BACKUP_CODES_ATTEMPT_WINDOW_SECONDS
+  );
+}
+
+/** Forgets the failed password attempts of a user. Not best-effort: a Redis failure throws. */
+export function clearBackupCodesAttempts(
+  redis: TwoFactorRedis,
+  userId: string
+): Promise<void> {
+  return withRedis(async () => {
+    await redis.del(twoFactorKeys.backupCodesAttempts(userId));
   });
 }
 

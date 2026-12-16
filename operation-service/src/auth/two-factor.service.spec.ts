@@ -1055,6 +1055,210 @@ describe('TwoFactorService', () => {
     });
   });
 
+  // ── The budget of one USER's failed passwords when replacing the backup codes ──
+
+  describe('regenerateBackupCodes: per-user failed-password budget', () => {
+    const KEY = '2fa:backup-codes:fail:user-1';
+    const BLOCKED = 'Too many failed attempts. Please try again later.';
+    const UNAVAILABLE =
+      'Service temporarily unavailable. Please try again later.';
+    let passwordHash: string;
+
+    beforeAll(async () => {
+      passwordHash = await bcrypt.hash('correct-password', 4);
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    function enrolled(overrides: Record<string, unknown> = {}): void {
+      prisma.user.findUnique.mockResolvedValue(
+        makeUser({
+          twoFactorEnabled: true,
+          password: passwordHash,
+          ...overrides,
+        })
+      );
+    }
+
+    /** What the call threw, as status and body; 200 when it replaced the codes. */
+    async function regenerate(
+      password = 'correct-password'
+    ): Promise<{ status: number; body: unknown; retryAfter?: number }> {
+      try {
+        await service.regenerateBackupCodes('user-1', password);
+        return { status: 200, body: null };
+      } catch (error) {
+        const http = error as HttpException & { retryAfterSeconds?: number };
+        return {
+          status: http.getStatus(),
+          body: http.getResponse(),
+          retryAfter: http.retryAfterSeconds,
+        };
+      }
+    }
+
+    const wrongPassword = () => regenerate('wrong-password');
+
+    async function times(
+      count: number,
+      attempt: () => Promise<{ status: number }>
+    ): Promise<number[]> {
+      const statuses: number[] = [];
+      for (let i = 0; i < count; i += 1) {
+        statuses.push((await attempt()).status);
+      }
+      return statuses;
+    }
+
+    it('answers 5 wrong passwords with 401, then 429 with the seconds left', async () => {
+      enrolled();
+
+      expect(await times(5, wrongPassword)).toEqual(Array(5).fill(401));
+
+      expect(await wrongPassword()).toEqual({
+        status: 429,
+        body: { error: BLOCKED, message: BLOCKED },
+        retryAfter: 900,
+      });
+    });
+
+    it('refuses the right password once blocked, without looking at it', async () => {
+      enrolled();
+      await times(5, wrongPassword);
+      const compare = jest.spyOn(bcrypt, 'compare');
+      const generate = jest.spyOn(twoFactorUtil, 'generateBackupCodes');
+
+      expect((await regenerate()).status).toBe(429);
+      expect(compare).not.toHaveBeenCalled();
+      expect(generate).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('counts before it checks, so a parallel burst gets 5 looks at the password', async () => {
+      enrolled();
+      const compare = jest.spyOn(bcrypt, 'compare');
+
+      const statuses = (
+        await Promise.all(Array.from({ length: 8 }, () => wrongPassword()))
+      ).map((result) => result.status);
+
+      expect(statuses.filter((s) => s === 401)).toHaveLength(5);
+      expect(statuses.filter((s) => s === 429)).toHaveLength(3);
+      expect(compare).toHaveBeenCalledTimes(5);
+    });
+
+    it('starts a 15 minute window on the first attempt and does not extend it', async () => {
+      enrolled();
+      await times(3, wrongPassword);
+
+      expect(redis.store.get(KEY)).toEqual({ value: '3', ttl: 900 });
+      expect(redis.client.expire).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives a counter that lost its lifetime a new one, so it cannot lock for good', async () => {
+      enrolled();
+      redis.store.set(KEY, { value: '9', ttl: null });
+
+      expect(await regenerate()).toMatchObject({
+        status: 429,
+        retryAfter: 900,
+      });
+      expect(redis.store.get(KEY)?.ttl).toBe(900);
+    });
+
+    it.each([
+      [37, 37],
+      [0, 1],
+    ])(
+      'says how long is left of the window (ttl %s gives %s)',
+      async (ttl, retryAfter) => {
+        enrolled();
+        redis.store.set(KEY, { value: '5', ttl });
+
+        expect(await regenerate()).toMatchObject({ status: 429, retryAfter });
+      }
+    );
+
+    it('clears the budget BEFORE it replaces the codes', async () => {
+      enrolled();
+      await times(4, wrongPassword);
+      const generate = jest.spyOn(twoFactorUtil, 'generateBackupCodes');
+
+      expect((await regenerate()).status).toBe(200);
+      expect(redis.store.has(KEY)).toBe(false);
+      expect(prisma.user.update).toHaveBeenCalledTimes(1);
+      expect(redis.client.del.mock.invocationCallOrder[0]).toBeLessThan(
+        generate.mock.invocationCallOrder[0]!
+      );
+      expect((await wrongPassword()).status).toBe(401);
+    });
+
+    it('is separate from the sign-in and switch-off budgets, both ways', async () => {
+      enrolled();
+      redis.store.set('2fa:fail:user-1', { value: '10', ttl: 900 });
+      redis.store.set('2fa:disable:fail:user-1', { value: '5', ttl: 900 });
+
+      expect((await wrongPassword()).status).toBe(401);
+      expect((await regenerate()).status).toBe(200);
+
+      expect(redis.store.get('2fa:fail:user-1')?.value).toBe('10');
+      expect(redis.store.get('2fa:disable:fail:user-1')?.value).toBe('5');
+    });
+
+    it('is one budget per user', async () => {
+      enrolled();
+      await times(6, wrongPassword);
+      enrolled({ id: 'user-2' });
+
+      await expect(
+        service.regenerateBackupCodes('user-2', 'wrong-password')
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it.each([
+      ['2FA not enabled', { twoFactorEnabled: false }],
+      ['an OAuth-only account', { password: null }],
+    ])('spends nothing for %s', async (_label, overrides) => {
+      enrolled(overrides);
+
+      expect((await regenerate()).status).toBe(400);
+      expect(redis.client.incr).not.toHaveBeenCalled();
+    });
+
+    it('spends nothing for a user that does not exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      expect((await regenerate()).status).toBe(404);
+      expect(redis.client.incr).not.toHaveBeenCalled();
+    });
+
+    it('answers 503 without looking at the password when Redis is down', async () => {
+      enrolled();
+      redis.state.down = true;
+      const compare = jest.spyOn(bcrypt, 'compare');
+
+      expect(await regenerate()).toMatchObject({
+        status: 503,
+        body: { error: UNAVAILABLE, message: UNAVAILABLE },
+      });
+      expect(compare).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('keeps the old codes when the budget cannot be cleared', async () => {
+      enrolled();
+      redis.client.del.mockRejectedValueOnce(new Error('redis down'));
+      const generate = jest.spyOn(twoFactorUtil, 'generateBackupCodes');
+
+      expect(await regenerate()).toMatchObject({
+        status: 503,
+        body: { error: UNAVAILABLE, message: UNAVAILABLE },
+      });
+      expect(generate).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getStatus / getBackupCodesStatus', () => {
     it('getStatus throws NotFoundException for a missing user', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
