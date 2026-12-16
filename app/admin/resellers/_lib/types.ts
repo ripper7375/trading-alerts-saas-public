@@ -1,0 +1,105 @@
+/** Shapes of the `/api/admin/resellers/[id]` response (lib/reseller/serializers.ts). */
+
+export interface ProfileDto {
+  id: string;
+  partnerHandle: string;
+  fullLegalName: string;
+  entityName: string | null;
+  country: string;
+  primaryChannelUrl: string;
+  primaryPlatform: string;
+  contactEmail: string;
+  messagingChannel: string;
+  messagingHandle: string;
+  utmUrl: string;
+  payoutMethod: string;
+  payoutDetailsMasked: string | null;
+  payoutDetailsUpdatedAt: string | null;
+  taxDocStatus: string;
+  taxIdMasked: string | null;
+  hasTaxDocument: boolean;
+  status: string;
+  suspensionReason: string | null;
+  notes: string | null;
+}
+
+export interface ContractDto {
+  id: string;
+  contractNumber: string;
+  status: string;
+  startDate: string;
+  endDate: string;
+  wholesalePriceUsd: string;
+  retailPriceUsd: string;
+  codeDurationDays: number;
+  initialBatchSize: number;
+  maxUnpaidCodes: number;
+  pendingCodeTtlDays: number;
+  remittanceSlaHours: number;
+  viewBonusRatePer1kUsd: string;
+  viewBonusCapUsd: string;
+  viewBonusWindowDays: number;
+  minGeoSharePct: string;
+  eligibleCountries: string[];
+  agreementTemplateVersion: string;
+  agreementLanguage: string;
+  scheduleASha256: string;
+  signerName: string | null;
+  signedAt: string | null;
+  hasSignedDocument: boolean;
+  renewedFromContractId: string | null;
+  terminationNoticeAt: string | null;
+  terminationEffectiveAt: string | null;
+  terminatingParty: string | null;
+  terminationReason: string | null;
+}
+
+export interface SettlementDto {
+  id: string;
+  reference: string;
+  contractId: string;
+  paymentMethod: string;
+  externalTransactionRef: string | null;
+  codeCount: number;
+  unitWholesalePriceUsd: string;
+  totalAmountUsd: string;
+  amountReceivedUsd: string | null;
+  status: string;
+  needsReviewReason: string | null;
+  hasSlip: boolean;
+  slipPurged: boolean;
+  paidAt: string | null;
+  rejectReason: string | null;
+  refundReason: string | null;
+  createdAt: string;
+}
+
+export interface CodeDto {
+  id: string;
+  code: string;
+  sequenceLabel: string;
+  contractId: string;
+  status: string;
+  durationDays: number;
+  pendingExpiresAt: string;
+  settlementId: string | null;
+  redeemedAt: string | null;
+}
+
+export interface AuditDto {
+  id: string;
+  actorId: string;
+  actorRole: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  createdAt: string;
+}
+
+export interface DetailResponse {
+  reseller: ProfileDto;
+  contracts: ContractDto[];
+  settlements: SettlementDto[];
+  codeCounts: Record<string, number>;
+  audit: AuditDto[];
+}

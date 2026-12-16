@@ -99,6 +99,15 @@ GRANT SELECT, INSERT, UPDATE ON TABLE "Invoice", "TrialGrant" TO money_svc;
 -- WS-12b: money-service refuses a revoked device by reading the row the token names. Read only.
 GRANT SELECT ON TABLE "user_sessions" TO money_svc;
 
+-- Reseller program, Milestone 3: least-privilege grants for money-service (Step-Up confirm / refund /
+-- breach / payout reveal and the two contract crons). Mirrors
+-- prisma/migrations/20261216010000_grant_money_svc_reseller_m3/migration.sql exactly; never GRANT ALL.
+-- No grant on "ResellerCodeBatch", "ResellerVideoSubmission" or "ResellerViewBonusClaim".
+GRANT SELECT ON TABLE "ResellerProfile" TO money_svc;
+GRANT SELECT, UPDATE ON TABLE "ResellerContract", "ResellerCode" TO money_svc;
+GRANT SELECT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;
+GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;
+
 -- 5. core_app: ALL privileges on the account, session, alert and notification
 --    tables. "Watchlist" and "WatchlistItem" are deliberately absent: production
 --    grants nothing on them and the schema has no model for them.

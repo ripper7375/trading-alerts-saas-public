@@ -10,7 +10,9 @@
             "description": ""
           }
         },
-        "tags": ["Health"]
+        "tags": [
+          "Health"
+        ]
       }
     },
     "/health-auth": {
@@ -22,7 +24,9 @@
             "description": ""
           }
         },
-        "tags": ["Health"]
+        "tags": [
+          "Health"
+        ]
       }
     },
     "/v1/cron-trigger/check-expiring-subscriptions": {
@@ -34,7 +38,79 @@
             "description": ""
           }
         },
-        "tags": ["CronTrigger"]
+        "tags": [
+          "CronTrigger"
+        ]
+      }
+    },
+    "/v1/cron-trigger/expire-no-card-trials": {
+      "post": {
+        "operationId": "CronTriggerController_expireNoCardTrials",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CronTrigger"
+        ]
+      }
+    },
+    "/v1/cron-trigger/expire-transfer-orders": {
+      "post": {
+        "operationId": "CronTriggerController_expireTransferOrders",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CronTrigger"
+        ]
+      }
+    },
+    "/v1/cron-trigger/send-payment-reminders": {
+      "post": {
+        "operationId": "CronTriggerController_sendPaymentReminders",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CronTrigger"
+        ]
+      }
+    },
+    "/v1/cron-trigger/expire-reseller-contracts": {
+      "post": {
+        "operationId": "CronTriggerController_expireResellerContracts",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CronTrigger"
+        ]
+      }
+    },
+    "/v1/cron-trigger/expire-pending-reseller-codes": {
+      "post": {
+        "operationId": "CronTriggerController_expirePendingResellerCodes",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CronTrigger"
+        ]
       }
     },
     "/v1/cron-trigger/daily-maintenance": {
@@ -46,7 +122,9 @@
             "description": ""
           }
         },
-        "tags": ["CronTrigger"]
+        "tags": [
+          "CronTrigger"
+        ]
       }
     },
     "/v1/cron-trigger/distribute-codes": {
@@ -58,7 +136,9 @@
             "description": ""
           }
         },
-        "tags": ["CronTrigger"]
+        "tags": [
+          "CronTrigger"
+        ]
       }
     },
     "/v1/cron-trigger/downgrade-expired-subscriptions": {
@@ -70,7 +150,9 @@
             "description": ""
           }
         },
-        "tags": ["CronTrigger"]
+        "tags": [
+          "CronTrigger"
+        ]
       }
     },
     "/v1/cron-trigger/expire-codes": {
@@ -82,7 +164,23 @@
             "description": ""
           }
         },
-        "tags": ["CronTrigger"]
+        "tags": [
+          "CronTrigger"
+        ]
+      }
+    },
+    "/v1/cron-trigger/approve-matured-commissions": {
+      "post": {
+        "operationId": "CronTriggerController_approveMaturedCommissions",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CronTrigger"
+        ]
       }
     },
     "/v1/cron-trigger/process-pending-disbursements": {
@@ -94,7 +192,9 @@
             "description": ""
           }
         },
-        "tags": ["CronTrigger"]
+        "tags": [
+          "CronTrigger"
+        ]
       }
     },
     "/v1/cron-trigger/send-monthly-reports": {
@@ -106,7 +206,9 @@
             "description": ""
           }
         },
-        "tags": ["CronTrigger"]
+        "tags": [
+          "CronTrigger"
+        ]
       }
     },
     "/v1/cron-trigger/sync-riseworks-accounts": {
@@ -118,7 +220,9 @@
             "description": ""
           }
         },
-        "tags": ["CronTrigger"]
+        "tags": [
+          "CronTrigger"
+        ]
       }
     },
     "/v1/wise/recipients/requirements": {
@@ -130,7 +234,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseRecipients"]
+        "tags": [
+          "WiseRecipients"
+        ]
       }
     },
     "/v1/wise/recipients/requirements/refresh": {
@@ -142,7 +248,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseRecipients"]
+        "tags": [
+          "WiseRecipients"
+        ]
       }
     },
     "/v1/wise/recipients": {
@@ -154,7 +262,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseRecipients"]
+        "tags": [
+          "WiseRecipients"
+        ]
       },
       "post": {
         "operationId": "WiseRecipientsController_create",
@@ -164,7 +274,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseRecipients"]
+        "tags": [
+          "WiseRecipients"
+        ]
       }
     },
     "/v1/wise/recipients/me": {
@@ -176,7 +288,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseRecipients"]
+        "tags": [
+          "WiseRecipients"
+        ]
       }
     },
     "/v1/wise/recipients/{id}/revalidate": {
@@ -197,7 +311,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseRecipients"]
+        "tags": [
+          "WiseRecipients"
+        ]
       }
     },
     "/v1/wise/recipients/{id}": {
@@ -218,7 +334,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseRecipients"]
+        "tags": [
+          "WiseRecipients"
+        ]
       }
     },
     "/v1/webhooks/wise": {
@@ -230,7 +348,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseWebhook"]
+        "tags": [
+          "WiseWebhook"
+        ]
       }
     },
     "/v1/wise/batches": {
@@ -242,7 +362,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseBatches"]
+        "tags": [
+          "WiseBatches"
+        ]
       },
       "post": {
         "operationId": "WiseBatchesController_prepare",
@@ -252,7 +374,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseBatches"]
+        "tags": [
+          "WiseBatches"
+        ]
       }
     },
     "/v1/wise/batches/{batchId}": {
@@ -273,7 +397,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseBatches"]
+        "tags": [
+          "WiseBatches"
+        ]
       }
     },
     "/v1/wise/batches/{batchId}/complete": {
@@ -294,7 +420,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseBatches"]
+        "tags": [
+          "WiseBatches"
+        ]
       }
     },
     "/v1/wise/batches/{batchId}/fund": {
@@ -315,7 +443,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseBatches"]
+        "tags": [
+          "WiseBatches"
+        ]
       }
     },
     "/v1/wise/batches/{batchId}/mark-funded": {
@@ -336,7 +466,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseBatches"]
+        "tags": [
+          "WiseBatches"
+        ]
       }
     },
     "/v1/wise/batches/{batchId}/cancel": {
@@ -357,7 +489,9 @@
             "description": ""
           }
         },
-        "tags": ["WiseBatches"]
+        "tags": [
+          "WiseBatches"
+        ]
       }
     },
     "/v1/webhooks/dlocal": {
@@ -369,7 +503,9 @@
             "description": ""
           }
         },
-        "tags": ["DlocalWebhook"]
+        "tags": [
+          "DlocalWebhook"
+        ]
       }
     },
     "/v1/payments/dlocal/create": {
@@ -381,7 +517,9 @@
             "description": ""
           }
         },
-        "tags": ["DlocalPayment"]
+        "tags": [
+          "DlocalPayment"
+        ]
       }
     },
     "/v1/webhooks/riseworks": {
@@ -393,7 +531,9 @@
             "description": ""
           }
         },
-        "tags": ["RiseworksWebhook"]
+        "tags": [
+          "RiseworksWebhook"
+        ]
       }
     },
     "/v1/affiliate/dashboard/stats": {
@@ -405,7 +545,9 @@
             "description": ""
           }
         },
-        "tags": ["AffiliateDashboard"]
+        "tags": [
+          "AffiliateDashboard"
+        ]
       }
     },
     "/v1/affiliate/dashboard/codes": {
@@ -417,7 +559,9 @@
             "description": ""
           }
         },
-        "tags": ["AffiliateDashboard"]
+        "tags": [
+          "AffiliateDashboard"
+        ]
       }
     },
     "/v1/affiliate/dashboard/code-inventory": {
@@ -429,7 +573,9 @@
             "description": ""
           }
         },
-        "tags": ["AffiliateDashboard"]
+        "tags": [
+          "AffiliateDashboard"
+        ]
       }
     },
     "/v1/affiliate/dashboard/commission-report": {
@@ -441,7 +587,9 @@
             "description": ""
           }
         },
-        "tags": ["AffiliateDashboard"]
+        "tags": [
+          "AffiliateDashboard"
+        ]
       }
     },
     "/v1/admin/affiliates": {
@@ -453,7 +601,9 @@
             "description": ""
           }
         },
-        "tags": ["AdminAffiliates"]
+        "tags": [
+          "AdminAffiliates"
+        ]
       }
     },
     "/v1/admin/affiliates/{id}": {
@@ -474,7 +624,9 @@
             "description": ""
           }
         },
-        "tags": ["AdminAffiliates"]
+        "tags": [
+          "AdminAffiliates"
+        ]
       }
     },
     "/v1/admin/affiliates/{id}/distribute-codes": {
@@ -495,7 +647,9 @@
             "description": ""
           }
         },
-        "tags": ["AdminAffiliates"]
+        "tags": [
+          "AdminAffiliates"
+        ]
       }
     },
     "/v1/admin/affiliates/reports/code-flows": {
@@ -507,7 +661,9 @@
             "description": ""
           }
         },
-        "tags": ["AdminAffiliateReports"]
+        "tags": [
+          "AdminAffiliateReports"
+        ]
       }
     },
     "/v1/admin/affiliates/reports/code-inventory": {
@@ -519,7 +675,9 @@
             "description": ""
           }
         },
-        "tags": ["AdminAffiliateReports"]
+        "tags": [
+          "AdminAffiliateReports"
+        ]
       }
     },
     "/v1/admin/affiliates/reports/commission-owings": {
@@ -531,7 +689,9 @@
             "description": ""
           }
         },
-        "tags": ["AdminAffiliateReports"]
+        "tags": [
+          "AdminAffiliateReports"
+        ]
       }
     },
     "/v1/admin/affiliates/reports/profit-loss": {
@@ -543,7 +703,9 @@
             "description": ""
           }
         },
-        "tags": ["AdminAffiliateReports"]
+        "tags": [
+          "AdminAffiliateReports"
+        ]
       }
     },
     "/v1/admin/affiliates/reports/sales-performance": {
@@ -555,7 +717,9 @@
             "description": ""
           }
         },
-        "tags": ["AdminAffiliateReports"]
+        "tags": [
+          "AdminAffiliateReports"
+        ]
       }
     },
     "/v1/admin/analytics": {
@@ -567,7 +731,9 @@
             "description": ""
           }
         },
-        "tags": ["AdminAnalytics"]
+        "tags": [
+          "AdminAnalytics"
+        ]
       }
     },
     "/v1/stripe/checkout": {
@@ -579,7 +745,23 @@
             "description": ""
           }
         },
-        "tags": ["StripeCheckout"]
+        "tags": [
+          "StripeCheckout"
+        ]
+      }
+    },
+    "/v1/stripe/subscriptions/payment-method-session": {
+      "post": {
+        "operationId": "StripeSubscriptionController_createPaymentMethodSession",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "StripeSubscription"
+        ]
       }
     },
     "/v1/stripe/subscriptions/cancel": {
@@ -591,7 +773,72 @@
             "description": ""
           }
         },
-        "tags": ["StripeSubscription"]
+        "tags": [
+          "StripeSubscription"
+        ]
+      }
+    },
+    "/v1/stripe/subscriptions/resume": {
+      "post": {
+        "operationId": "StripeSubscriptionController_resume",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "StripeSubscription"
+        ]
+      }
+    },
+    "/v1/stripe/subscriptions/change-plan/preview": {
+      "get": {
+        "operationId": "StripeSubscriptionController_previewChangePlan",
+        "parameters": [
+          {
+            "name": "billingPeriod",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "StripeSubscription"
+        ]
+      }
+    },
+    "/v1/stripe/subscriptions/change-plan": {
+      "post": {
+        "operationId": "StripeSubscriptionController_changePlan",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "StripeSubscription"
+        ]
+      },
+      "delete": {
+        "operationId": "StripeSubscriptionController_keepYearly",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "StripeSubscription"
+        ]
       }
     },
     "/v1/webhooks/stripe": {
@@ -603,7 +850,9 @@
             "description": ""
           }
         },
-        "tags": ["StripeWebhook"]
+        "tags": [
+          "StripeWebhook"
+        ]
       }
     },
     "/v1/disbursement/batches/{batchId}/execute": {
@@ -624,7 +873,101 @@
             "description": ""
           }
         },
-        "tags": ["DisbursementBatches"]
+        "tags": [
+          "DisbursementBatches"
+        ]
+      }
+    },
+    "/v1/reseller/settlements/{settlementId}/confirm": {
+      "post": {
+        "operationId": "ResellerAdminController_confirm",
+        "parameters": [
+          {
+            "name": "settlementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ResellerAdmin"
+        ]
+      }
+    },
+    "/v1/reseller/settlements/{settlementId}/refund": {
+      "post": {
+        "operationId": "ResellerAdminController_refund",
+        "parameters": [
+          {
+            "name": "settlementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ResellerAdmin"
+        ]
+      }
+    },
+    "/v1/reseller/contracts/{contractId}/terminate-breach": {
+      "post": {
+        "operationId": "ResellerAdminController_terminateBreach",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ResellerAdmin"
+        ]
+      }
+    },
+    "/v1/reseller/resellers/{id}/payout-details/reveal": {
+      "post": {
+        "operationId": "ResellerAdminController_reveal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ResellerAdmin"
+        ]
       }
     }
   },

@@ -127,3 +127,58 @@ describe('the reseller pass files and ad tracking', () => {
     expect(read('lib/consent/paths.ts')).toContain("'/redeem'");
   });
 });
+
+/**
+ * Milestone 3 (C-11, C-14): the ciphertext columns of ResellerProfile are named ONLY by the
+ * serializer (which masks them) and the profile writer (which encrypts into them). A route, page,
+ * component or other lib file that selects or spreads them fails here.
+ */
+describe('ResellerProfile ciphertext columns', () => {
+  const CIPHERTEXT = /payoutDetailsEncrypted|taxIdEncrypted/;
+  const ALLOWED = new Set([
+    'lib/reseller/serializers.ts',
+    'lib/reseller/profile-ops.ts',
+  ]);
+  const SCANNED = [
+    ...walk('app'),
+    ...walk('components'),
+    ...walk('lib'),
+    ...walk('operation-service/src'),
+  ];
+
+  it('scans a real set of files and finds the two allowed ones', () => {
+    expect(SCANNED.length).toBeGreaterThan(500);
+    for (const f of ALLOWED) expect(SCANNED).toContain(f);
+  });
+
+  it('no other app, component or lib file names them', () => {
+    const offenders = SCANNED.filter(
+      (f) => !ALLOWED.has(f) && CIPHERTEXT.test(read(f))
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('the profile writer only writes them (never selects, never decrypts)', () => {
+    const src = read('lib/reseller/profile-ops.ts');
+    expect(src).not.toMatch(
+      /decryptPaymentDetails|readPaymentDetails|paymentDetailsForWrite/
+    );
+    expect(src).toContain('encryptPaymentDetails');
+  });
+
+  it('only the serializer opens a ciphertext, and only to mask it', () => {
+    const decryptors = walk('lib/reseller')
+      .concat(walk('app/api/admin/resellers'), walk('app/admin/resellers'))
+      .filter((f) => /decryptPaymentDetails/.test(read(f)));
+    expect(decryptors).toEqual(['lib/reseller/serializers.ts']);
+  });
+
+  it('the money-service reveal is the only place that returns a decrypted payout', () => {
+    const src = fs.readFileSync(
+      path.join(ROOT, 'money-service/src/reseller/reseller-admin.service.ts'),
+      'utf8'
+    );
+    expect(src).toContain('decryptPaymentDetails');
+    expect(src).not.toMatch(/paymentDetailsForWrite/);
+  });
+});

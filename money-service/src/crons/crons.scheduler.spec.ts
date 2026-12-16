@@ -17,6 +17,7 @@ import { Test } from '@nestjs/testing';
 import { DisbursementProcessorService } from '../disbursement/disbursement-processor.service';
 import { TransactionLoggerService } from '../disbursement/transaction-logger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ResellerCronService } from '../reseller/reseller-cron.service';
 import { createPrismaMock, testFactories } from '../test-utils/prisma-mock';
 import { ProcessedWebhookEventService } from '../webhooks/processed-webhook-event.service';
 
@@ -37,6 +38,10 @@ describe('CronsScheduler', () => {
     expireTransferOrders: jest.Mock;
   };
   let paymentRemindersMock: { sendPaymentReminders: jest.Mock };
+  let resellerCronMock: {
+    expireResellerContracts: jest.Mock;
+    expirePendingResellerCodes: jest.Mock;
+  };
   let affiliateCronMock: { runMonthlyDistribution: jest.Mock };
   let disbursementProcessorMock: {
     processAutomatedDisbursements: jest.Mock;
@@ -65,6 +70,14 @@ describe('CronsScheduler', () => {
       sendPaymentReminders: jest
         .fn()
         .mockResolvedValue({ sent: 0, errors: [] }),
+    };
+    resellerCronMock = {
+      expireResellerContracts: jest
+        .fn()
+        .mockResolvedValue({ processed: 0, expired: 0, errors: [] }),
+      expirePendingResellerCodes: jest
+        .fn()
+        .mockResolvedValue({ expired: 0, contracts: 0, errors: [] }),
     };
     affiliateCronMock = {
       runMonthlyDistribution: jest.fn().mockResolvedValue({
@@ -129,6 +142,7 @@ describe('CronsScheduler', () => {
         { provide: PrismaService, useValue: prismaMock },
         { provide: SubscriptionCronService, useValue: subscriptionCronMock },
         { provide: PaymentReminderService, useValue: paymentRemindersMock },
+        { provide: ResellerCronService, useValue: resellerCronMock },
         { provide: AffiliateCronService, useValue: affiliateCronMock },
         {
           provide: DisbursementProcessorService,
@@ -516,6 +530,16 @@ describe('CronsScheduler', () => {
         'handleSendPaymentReminders',
         'send-payment-reminders',
       ],
+      [
+        'scheduledExpireResellerContracts',
+        'handleExpireResellerContracts',
+        'expire-reseller-contracts',
+      ],
+      [
+        'scheduledExpirePendingResellerCodes',
+        'handleExpirePendingResellerCodes',
+        'expire-pending-reseller-codes',
+      ],
     ];
 
     it('covers every @Cron entry point', () => {
@@ -624,6 +648,22 @@ describe('CronsScheduler', () => {
     it('purge-processed-webhook-events runs daily at 05:30 UTC, clear of the other jobs', () => {
       expect(cronTimeOf('scheduledPurgeProcessedWebhookEvents')).toBe(
         '30 5 * * *'
+      );
+    });
+
+    it('the Reseller crons run at 00:30 and 00:45 UTC (design B-10, B-11)', () => {
+      expect(cronTimeOf('scheduledExpireResellerContracts')).toBe('30 0 * * *');
+      expect(cronTimeOf('scheduledExpirePendingResellerCodes')).toBe(
+        '45 0 * * *'
+      );
+    });
+
+    it('the manual handlers delegate to the Reseller cron service', async () => {
+      await scheduler.handleExpireResellerContracts();
+      await scheduler.handleExpirePendingResellerCodes();
+      expect(resellerCronMock.expireResellerContracts).toHaveBeenCalledTimes(1);
+      expect(resellerCronMock.expirePendingResellerCodes).toHaveBeenCalledTimes(
+        1
       );
     });
 

@@ -226,11 +226,26 @@ export async function putPrivateObject(input: {
   );
 }
 
-/** A short-lived presigned GET URL for any object key (the admin slip view, WP-B3). */
-export async function getSignedObjectUrl(key: string): Promise<string> {
+/**
+ * A short-lived presigned GET URL for any object key (the admin slip view, WP-B3). With
+ * `attachmentFilename` the URL answers `Content-Disposition: attachment` (a signed agreement or tax
+ * document is downloaded, never rendered in the browser; Reseller Milestone 3).
+ */
+export async function getSignedObjectUrl(
+  key: string,
+  options: { attachmentFilename?: string } = {}
+): Promise<string> {
   return getSignedUrl(
     getClient(),
-    new GetObjectCommand({ Bucket: requireEnv('R2_BUCKET'), Key: key }),
+    new GetObjectCommand({
+      Bucket: requireEnv('R2_BUCKET'),
+      Key: key,
+      ...(options.attachmentFilename
+        ? {
+            ResponseContentDisposition: `attachment; filename="${options.attachmentFilename}"`,
+          }
+        : {}),
+    }),
     { expiresIn: signedUrlTtlSeconds() }
   );
 }

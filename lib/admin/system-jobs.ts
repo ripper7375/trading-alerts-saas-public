@@ -86,6 +86,22 @@ export const SYSTEM_CRON_JOBS: SystemCronJob[] = [
     descriptionKey: 'admin.system.job_send_monthly_reports_desc',
   },
   {
+    id: 'expire-reseller-contracts',
+    label: 'Expire Reseller Contracts',
+    labelKey: 'admin.system.job_expire_reseller_contracts',
+    description:
+      "Daily (00:30 UTC): finalizes ended or noticed Reseller contracts, revokes their unpaid codes, and hands over to a due renewal or ends the creator's complimentary PRO plan.",
+    descriptionKey: 'admin.system.job_expire_reseller_contracts_desc',
+  },
+  {
+    id: 'expire-pending-reseller-codes',
+    label: 'Expire Stale Reseller Codes',
+    labelKey: 'admin.system.job_expire_pending_reseller_codes',
+    description:
+      'Daily (00:45 UTC): reclaims never-funded Reseller codes past their pending-payment TTL. A paid, active code never expires.',
+    descriptionKey: 'admin.system.job_expire_pending_reseller_codes_desc',
+  },
+  {
     id: 'sync-riseworks-accounts',
     label: 'Sync RiseWorks Accounts',
     labelKey: 'admin.system.job_sync_riseworks_accounts',

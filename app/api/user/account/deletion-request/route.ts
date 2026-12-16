@@ -6,6 +6,10 @@ import { authOptions } from '@/lib/auth/auth-options';
 import { prisma } from '@/lib/db/prisma';
 import { shouldUseOperationServiceForUserProfile } from '@/lib/operation-service/flags';
 import {
+  RESELLER_ACCOUNT_ACTIVE_BODY,
+  resellerBlocksDeletion,
+} from '@/lib/reseller/account-guard';
+import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
@@ -37,6 +41,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Reseller program (H-10): an account that owns an active or scheduled contract, an open
+    // settlement or an unpaid bonus claim cannot be deleted. Checked HERE, before the request
+    // is forwarded, so operation-service's account-deletion module needs no change.
+    if (await resellerBlocksDeletion(session.user.id)) {
+      return NextResponse.json(RESELLER_ACCOUNT_ACTIVE_BODY, { status: 409 });
     }
 
     if (shouldUseOperationServiceForUserProfile()) {

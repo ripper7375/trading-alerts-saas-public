@@ -20,6 +20,7 @@ import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { MONEY_KEY_PREFIX, MONEY_QUEUE_PREFIX } from './queue/queue.constants';
 import { RedisModule } from './redis/redis.module';
+import { ResellerModule } from './reseller/reseller.module';
 import { RiseworksModule } from './riseworks/riseworks.module';
 import { StripeModule } from './stripe/stripe.module';
 import { WiseModule } from './wise/wise.module';
@@ -98,6 +99,10 @@ import { WiseModule } from './wise/wise.module';
     // dashboard/client repointed. Cutover is Session 4A-10.
     StripeModule,
     DisbursementModule,
+    // Reseller program Milestone 3: Step-Up confirm / refund / breach / payout reveal under
+    // /v1/reseller/*. No live traffic until the monolith routes forward to it and Davin applies
+    // the M1 + M3 migrations (docs/handoffs/2026-12-16-reseller-milestone-3.md).
+    ResellerModule,
   ],
   providers: [
     {

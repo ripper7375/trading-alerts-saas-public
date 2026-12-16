@@ -12,8 +12,8 @@
  *  - the composite unique targets the hand-written foreign keys need;
  *  - the migration header (NOT APPLIED, rollout order, pre-check, rollback), its objects, and
  *    that it touches no existing table, grants nothing and creates no type;
- *  - money-service and operation-service declare ZERO Reseller models in M1 (design 4.1, H-01),
- *    and prisma/roles/roles.sql grants nothing on them.
+ *  - operation-service declares ZERO Reseller models; money-service mirrors only the Milestone 3
+ *    subset (design 4.1, H-01) and prisma/roles/roles.sql grants only the least-privilege M3 set.
  */
 
 import { readFileSync, readdirSync } from 'fs';
@@ -366,25 +366,239 @@ describe(`prisma/migrations/${MIGRATION_NAME}/migration.sql`, () => {
   });
 });
 
-describe('Milestone 1 keeps the Reseller models out of the other services', () => {
-  it('money-service mirrors NO Reseller model yet (first mirror is Milestone 3)', () => {
-    expect(read('money-service/prisma/schema.prisma')).not.toMatch(/Reseller/);
-  });
-
+describe('the other services keep the Reseller models out (or hold only the Milestone 3 subset)', () => {
   it('operation-service declares NO Reseller model (it never gets one)', () => {
     expect(read('operation-service/prisma/schema.prisma')).not.toMatch(
       /Reseller/
     );
   });
 
-  it('prisma/roles/roles.sql grants nothing on a Reseller table yet (grants ship with the milestone that needs them)', () => {
-    expect(read('prisma/roles/roles.sql')).not.toMatch(/Reseller/);
-  });
-
   it('railway-gateway and the market-data schema know nothing of the program', () => {
     expect(read('prisma/market-data/schema.prisma')).not.toMatch(/Reseller/);
     expect(read('railway-gateway/prisma/schema.prisma')).not.toMatch(
       /Reseller/
+    );
+  });
+});
+
+// ─── Milestone 3: the money-service mirror subset (design 4.1, H-01) ────────────────────────────
+
+const moneySchema = read('money-service/prisma/schema.prisma');
+
+/** Field name -> normalized line (comments stripped, spaces collapsed), relation lines included. */
+function fieldMap(block: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const line of fieldLines(block)) {
+    const normalized = line.replace(/\s+/g, ' ');
+    map.set(normalized.split(' ')[0] ?? '', normalized);
+  }
+  return map;
+}
+
+/** Block-level attribute lines (@@unique / @@index), comments stripped. */
+function blockAttributes(block: string): string[] {
+  return block
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/\/\/.*$/, '')
+        .trim()
+        .replace(/\s+/g, ' ')
+    )
+    .filter((line) => line.startsWith('@@'))
+    .sort();
+}
+
+/**
+ * What the mirror drops, by model: the fields NOT in money-service. The relations point at models
+ * that are not mirrored (zero dangling relations); ResellerProfile is a narrow scalar subset.
+ */
+const M3_MIRRORED = [
+  'ResellerProfile',
+  'ResellerContract',
+  'ResellerCode',
+  'ResellerSettlement',
+  'ResellerAuditLog',
+] as const;
+
+const M3_NOT_MIRRORED = [
+  'ResellerCodeBatch',
+  'ResellerVideoSubmission',
+  'ResellerViewBonusClaim',
+] as const;
+
+const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
+  ResellerProfile: [
+    'nextCodeSequence',
+    'fullLegalName',
+    'entityName',
+    'country',
+    'primaryChannelUrl',
+    'primaryPlatform',
+    'contactEmail',
+    'messagingChannel',
+    'messagingHandle',
+    'utmUrl',
+    'taxDocStatus',
+    'taxIdEncrypted',
+    'taxDocKey',
+    'complianceStrikes',
+    'suspendedAt',
+    'suspensionReason',
+    'notes',
+    'createdBy',
+    'createdAt',
+    'updatedAt',
+    // relations to models that are not mirrored
+    'batches',
+    'videoSubmissions',
+    'bonusClaims',
+  ],
+  ResellerContract: ['batches', 'videoSubmissions', 'bonusClaims'],
+  ResellerCode: ['batch'],
+  ResellerSettlement: [],
+  ResellerAuditLog: [],
+};
+
+describe('Milestone 3: the money-service mirror subset', () => {
+  it('declares exactly the 5 mirrored models and none of the other three', () => {
+    const declared = [...moneySchema.matchAll(/\nmodel (Reseller\w*) \{/g)].map(
+      (m) => m[1]
+    );
+    expect(declared.sort()).toEqual([...M3_MIRRORED].sort());
+    for (const name of M3_NOT_MIRRORED) {
+      expect(moneySchema).not.toMatch(new RegExp(`\\bmodel ${name}\\b`));
+      expect(moneySchema).not.toMatch(
+        new RegExp(`\\b${name}\\b\\s*(\\[\\]|\\?|\\s@relation)`)
+      );
+    }
+    expect(moneySchema).not.toMatch(/\nenum Reseller/);
+  });
+
+  it.each(M3_MIRRORED)(
+    '%s: every field line is identical to the root line, and the dropped list is exact',
+    (name) => {
+      const root = fieldMap(modelBlock(schema, name));
+      const mirror = fieldMap(modelBlock(moneySchema, name));
+
+      // every mirrored field exists in the root model with the same text
+      for (const [field, line] of mirror) {
+        expect({ name, field, line: root.get(field) }).toEqual({
+          name,
+          field,
+          line,
+        });
+      }
+      // the fields the root has and the mirror lacks are exactly the dropped list
+      const missing = [...root.keys()].filter((field) => !mirror.has(field));
+      expect(missing.sort()).toEqual([...M3_DROPPED_FIELDS[name]].sort());
+    }
+  );
+
+  it.each(M3_MIRRORED.filter((n) => n !== 'ResellerProfile'))(
+    '%s: the block attributes (@@unique, @@index) are identical',
+    (name) => {
+      expect(blockAttributes(modelBlock(moneySchema, name))).toEqual(
+        blockAttributes(modelBlock(schema, name))
+      );
+    }
+  );
+
+  it('has no relation field pointing at a model money-service does not declare', () => {
+    const declaredModels = new Set(
+      [...moneySchema.matchAll(/\nmodel (\w+) \{/g)].map((m) => m[1])
+    );
+    for (const name of M3_MIRRORED) {
+      for (const line of fieldLines(modelBlock(moneySchema, name))) {
+        const type = /^\w+\s+(\w+)/.exec(line)?.[1] ?? '';
+        if (/^Reseller\w+$/.test(type)) {
+          expect({ name, type, declared: declaredModels.has(type) }).toEqual({
+            name,
+            type,
+            declared: true,
+          });
+        }
+      }
+    }
+  });
+
+  it('keeps every Prisma relation on a Reseller model inside the subset (no User / Subscription)', () => {
+    for (const name of M3_MIRRORED) {
+      const body = modelBlock(moneySchema, name);
+      expect(body).not.toMatch(/\b(User|Subscription)\s+@relation/);
+    }
+  });
+});
+
+describe('Milestone 3: the money_svc grants (migration and roles.sql agree, never GRANT ALL)', () => {
+  const GRANT_MIGRATION = '20261216010000_grant_money_svc_reseller_m3';
+  const grantSql = read(`prisma/migrations/${GRANT_MIGRATION}/migration.sql`);
+  const roles = read('prisma/roles/roles.sql');
+
+  /** Normalized GRANT statements that mention a Reseller table. */
+  function resellerGrants(source: string): string[] {
+    const code = source
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+    return [...code.matchAll(/GRANT[^;]*Reseller[^;]*;/g)]
+      .map((m) => m[0].replace(/\s+/g, ' ').trim())
+      .sort();
+  }
+
+  const EXPECTED = [
+    'GRANT SELECT ON TABLE "ResellerProfile" TO money_svc;',
+    'GRANT SELECT, UPDATE ON TABLE "ResellerContract", "ResellerCode" TO money_svc;',
+    'GRANT SELECT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;',
+    'GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;',
+  ].sort();
+
+  it('sorts after the Milestone 1 migration', () => {
+    expect(GRANT_MIGRATION > MIGRATION_NAME).toBe(true);
+    expect(GRANT_MIGRATION > '20261216000000').toBe(true);
+  });
+
+  it('grants exactly the least-privilege set in the migration', () => {
+    expect(resellerGrants(grantSql)).toEqual(EXPECTED);
+  });
+
+  it('repeats exactly the same grants in roles.sql, after the REVOKE', () => {
+    expect(resellerGrants(roles)).toEqual(EXPECTED);
+    expect(
+      roles.indexOf('GRANT SELECT ON TABLE "ResellerProfile"')
+    ).toBeGreaterThan(
+      roles.indexOf(
+        'REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM money_svc;'
+      )
+    );
+  });
+
+  it('never grants ALL, DELETE, TRUNCATE, or a table money-service does not use', () => {
+    for (const source of [grantSql, roles]) {
+      const grants = resellerGrants(source).join('\n');
+      expect(grants).not.toMatch(/ALL|DELETE|TRUNCATE|REFERENCES|TRIGGER/);
+      expect(grants).not.toMatch(
+        /ResellerCodeBatch|ResellerVideoSubmission|ResellerViewBonusClaim/
+      );
+    }
+    // codes and settlements are never INSERTed by money-service in M3
+    expect(resellerGrants(grantSql).join('\n')).not.toMatch(
+      /INSERT ON TABLE "ResellerCode"|SELECT, INSERT[^;]*"ResellerSettlement"|SELECT, INSERT[^;]*"ResellerContract"/
+    );
+  });
+
+  it('is guarded by a pg_roles check, states NOT APPLIED and a rollback, and changes no schema', () => {
+    expect(grantSql).toMatch(
+      /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
+    );
+    expect(grantSql).toMatch(/NOT APPLIED by the Executor/);
+    expect(grantSql).toMatch(/Rollback/);
+    const code = grantSql
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+    expect(code).not.toMatch(
+      /\b(CREATE|ALTER|DROP)\s|INSERT INTO|^\s*(UPDATE|DELETE)\s/m
     );
   });
 });
