@@ -5697,7 +5697,7 @@
   "reseller.codes.select_all": "تمام غیر ادا شدہ کوڈز منتخب کریں",
   "reseller.codes.paying": "ادائیگی کا صفحہ کھل رہا ہے...",
   "reseller.codes.pay_button": "ابھی کارڈ سے ادائیگی کریں (Stripe)",
-  "reseller.codes.pay_note": "صرف کارڈ سے ادائیگی۔ Stripe کی جانب سے ادائیگی کی تصدیق کے بعد آپ کے کوڈز ان لاک ہو جاتے ہیں۔",
+  "reseller.codes.pay_note": "صرف کارڈ سے ادائیگی۔ آپ کے کوڈز Stripe کی جانب سے ادائیگی کی تصدیق کے بعد ہی ان لاک ہوں گے۔",
   "reseller.codes.col_sold": "فروخت کی اطلاع دی گئی",
   "reseller.codes.sold_badge": "فروخت شدہ",
   "reseller.codes.pay_by": "{date} تک ادائیگی کریں",

@@ -58,5 +58,7 @@
   "Guides for the workspaces, charts, alerts, billing and the affiliate program.": "Guides for the workspaces, charts, alerts, billing and the affiliate program.",
   "The chat button in the corner opens the Support Centre, not a market analyst.": "The chat button in the corner opens the Support Center, not a market analyst.",
   "Welcome to DavinTrade Support Centre! How can we help you today?": "Welcome to DavinTrade Support Center! How can we help you today?",
-  "billing.upgrade_prompt_four": "Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price} every 4 months."
+  "billing.upgrade_prompt_four": "Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price} every 4 months.",
+  "reseller.unavailable.disabled": "The reseller program is paused right now. Please try again later.",
+  "reseller.videos.spark_code": "Spark Ads authorization code"
 }

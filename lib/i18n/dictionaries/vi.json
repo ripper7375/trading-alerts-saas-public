@@ -5707,7 +5707,7 @@
   "reseller.codes.report_note": "Báo cáo một giao dịch bán sẽ bắt đầu khoảng thời gian {hours} giờ để bạn thanh toán các mã này.",
   "reseller.codes.report_success": "Đã báo cáo {count} mã là đã bán. Thời hạn thanh toán của bạn đã bắt đầu.",
   "reseller.codes.report_error.state": "Một số mã này đã được báo cáo hoặc không còn ở trạng thái chưa thanh toán. Hãy tải lại và chọn lại.",
-  "reseller.codes.report_error.date": "Ngày nhận tiền không được ở tương lai, quá 90 ngày trước hoặc trước khi hợp đồng của bạn bắt đầu.",
+  "reseller.codes.report_error.date": "Ngày nhận tiền không được là ngày trong tương lai, cách đây quá 90 ngày hoặc trước ngày hợp đồng của bạn bắt đầu.",
   "reseller.codes.report_error.rate": "Quá nhiều lần thử. Vui lòng đợi một lát rồi thử lại.",
   "reseller.codes.report_error.generic": "Không thể báo cáo giao dịch bán. Vui lòng thử lại.",
   "reseller.settlements.title": "Thanh toán",

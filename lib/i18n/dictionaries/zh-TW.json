@@ -5707,7 +5707,7 @@
   "reseller.codes.report_note": "回報銷售後，您將開始 {hours} 小時的付款期限，用於支付這些代碼。",
   "reseller.codes.report_success": "已將 {count} 個代碼回報為已售出。您的付款期限已開始。",
   "reseller.codes.report_error.state": "其中部分代碼已被回報，或已不再是未付款狀態。請重新整理後再選擇。",
-  "reseller.codes.report_error.date": "收款日期不可為未來日期、超過 90 天前，或早於合約開始日期。",
+  "reseller.codes.report_error.date": "收款日期不可晚於目前時間，不可早於 90 天前，也不可早於合約開始日期。",
   "reseller.codes.report_error.rate": "嘗試次數過多。請稍後再試。",
   "reseller.codes.report_error.generic": "無法回報銷售。請再試一次。",
   "reseller.settlements.title": "付款紀錄",

@@ -5738,7 +5738,7 @@
   "reseller.video_status.APPROVED": "承認済み",
   "reseller.video_status.PUBLISHED": "公開済み",
   "reseller.video_status.REJECTED": "却下",
-  "reseller.video_status.COMPLIANCE_STRIKE": "コンプライアンス違反",
+  "reseller.video_status.COMPLIANCE_STRIKE": "コンプライアンス違反（ストライク）",
   "reseller.platform.TIKTOK": "TikTok",
   "reseller.platform.INSTAGRAM_REELS": "Instagramリール",
   "reseller.platform.YOUTUBE_SHORTS": "YouTubeショート",

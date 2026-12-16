@@ -5707,7 +5707,7 @@
   "reseller.codes.report_note": "Informar uma venda inicia seu prazo de {hours} horas para pagar estes códigos.",
   "reseller.codes.report_success": "{count} código(s) informado(s) como vendido(s). Seu prazo de pagamento começou.",
   "reseller.codes.report_error.state": "Alguns destes códigos já foram informados ou não estão mais pendentes de pagamento. Atualize e escolha novamente.",
-  "reseller.codes.report_error.date": "A data de recebimento não pode ser futura, anterior a 90 dias nem anterior ao início do contrato.",
+  "reseller.codes.report_error.date": "A data de recebimento não pode ser futura, ter mais de 90 dias nem ser anterior ao início do contrato.",
   "reseller.codes.report_error.rate": "Muitas tentativas. Aguarde um instante e tente novamente.",
   "reseller.codes.report_error.generic": "Não foi possível informar a venda. Tente novamente.",
   "reseller.settlements.title": "Pagamentos",
