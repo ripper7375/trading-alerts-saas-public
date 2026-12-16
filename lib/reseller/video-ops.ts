@@ -137,7 +137,8 @@ export async function submitVideo(
   resellerId: string,
   input: SubmitVideoInput,
   adminId: string,
-  ipAddress: string | null
+  ipAddress: string | null,
+  actorRole: 'ADMIN' | 'RESELLER' = 'ADMIN'
 ): Promise<ResellerVideoDto> {
   return prisma.$transaction(async (tx) => {
     const now = new Date();
@@ -186,6 +187,7 @@ export async function submitVideo(
     await writeResellerAudit(tx, {
       resellerId,
       actorId: adminId,
+      actorRole,
       action: RESELLER_ADMIN_ACTION.VIDEO_SUBMITTED,
       entityType: 'ResellerVideoSubmission',
       entityId: created.id,
@@ -200,15 +202,16 @@ export async function patchVideo(
   resellerId: string,
   input: PatchVideoInput,
   adminId: string,
-  ipAddress: string | null
+  ipAddress: string | null,
+  actorRole: 'ADMIN' | 'RESELLER' = 'ADMIN'
 ): Promise<ResellerVideoDto> {
   switch (input.action) {
     case 'review':
       return reviewVideo(resellerId, input, adminId, ipAddress);
     case 'publish':
-      return publishVideo(resellerId, input, adminId, ipAddress);
+      return publishVideo(resellerId, input, adminId, ipAddress, actorRole);
     case 'set_ad_codes':
-      return setAdCodes(resellerId, input, adminId, ipAddress);
+      return setAdCodes(resellerId, input, adminId, ipAddress, actorRole);
     case 'strike':
       return strikeVideo(resellerId, input, adminId, ipAddress);
   }
@@ -310,7 +313,8 @@ async function publishVideo(
   resellerId: string,
   input: PublishInput,
   adminId: string,
-  ipAddress: string | null
+  ipAddress: string | null,
+  actorRole: 'ADMIN' | 'RESELLER' = 'ADMIN'
 ): Promise<ResellerVideoDto> {
   return prisma.$transaction(async (tx) => {
     const video = await ownedVideo(
@@ -376,6 +380,7 @@ async function publishVideo(
     await writeResellerAudit(tx, {
       resellerId,
       actorId: adminId,
+      actorRole,
       action: RESELLER_ADMIN_ACTION.VIDEO_PUBLISHED,
       entityType: 'ResellerVideoSubmission',
       entityId: video.id,
@@ -392,7 +397,8 @@ async function setAdCodes(
   resellerId: string,
   input: AdCodesInput,
   adminId: string,
-  ipAddress: string | null
+  ipAddress: string | null,
+  actorRole: 'ADMIN' | 'RESELLER' = 'ADMIN'
 ): Promise<ResellerVideoDto> {
   return prisma.$transaction(async (tx) => {
     const now = new Date();
@@ -476,6 +482,7 @@ async function setAdCodes(
     await writeResellerAudit(tx, {
       resellerId,
       actorId: adminId,
+      actorRole,
       action: RESELLER_ADMIN_ACTION.AD_CODE_SUBMITTED,
       entityType: 'ResellerVideoSubmission',
       entityId: video.id,

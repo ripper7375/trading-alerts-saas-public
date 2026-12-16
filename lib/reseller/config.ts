@@ -606,3 +606,20 @@ export async function requireResellerPricing(
     viewBonusCapUsd: settings.viewBonusCapUsd.value as number,
   };
 }
+
+/**
+ * Fail-closed program switch (Milestone 5): `reseller_program_enabled` AND no env kill switch.
+ * A database failure answers `false`, never "on".
+ */
+export async function isResellerProgramEnabled(
+  client: SystemConfigReader = prisma
+): Promise<boolean> {
+  try {
+    return (await getResellerSettings(client)).effectiveEnabled;
+  } catch (error) {
+    console.error('[reseller-config] program switch unreadable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}

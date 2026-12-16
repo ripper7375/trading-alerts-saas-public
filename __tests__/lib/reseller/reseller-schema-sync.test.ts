@@ -592,12 +592,16 @@ describe('Milestones 3 + 4: the money-service mirror subset', () => {
   });
 });
 
-describe('Milestones 3 + 4: the money_svc grants (migrations and roles.sql agree, never GRANT ALL)', () => {
+describe('Milestones 3 + 4 + 5: the money_svc grants (migrations and roles.sql agree, never GRANT ALL)', () => {
   const GRANT_MIGRATION = '20261216010000_grant_money_svc_reseller_m3';
   const GRANT_MIGRATION_M4 = '20261216030000_grant_money_svc_reseller_m4';
+  const GRANT_MIGRATION_M5 = '20261216040000_grant_money_svc_reseller_m5';
   const grantSql = read(`prisma/migrations/${GRANT_MIGRATION}/migration.sql`);
   const grantSqlM4 = read(
     `prisma/migrations/${GRANT_MIGRATION_M4}/migration.sql`
+  );
+  const grantSqlM5 = read(
+    `prisma/migrations/${GRANT_MIGRATION_M5}/migration.sql`
   );
   const roles = read('prisma/roles/roles.sql');
 
@@ -621,7 +625,18 @@ describe('Milestones 3 + 4: the money_svc grants (migrations and roles.sql agree
   const EXPECTED_M4 = [
     'GRANT SELECT, UPDATE ON TABLE "ResellerViewBonusClaim" TO money_svc;',
   ];
-  const EXPECTED = [...EXPECTED_M3, ...EXPECTED_M4].sort();
+  const EXPECTED_M5 = [
+    'GRANT INSERT ON TABLE "ResellerSettlement" TO money_svc;',
+  ];
+  // roles.sql states the effective privileges, so M3's SELECT, UPDATE and M5's INSERT on the
+  // settlement table read as one statement there.
+  const EXPECTED = [
+    'GRANT SELECT ON TABLE "ResellerProfile" TO money_svc;',
+    'GRANT SELECT, UPDATE ON TABLE "ResellerContract", "ResellerCode" TO money_svc;',
+    'GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;',
+    'GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;',
+    ...EXPECTED_M4,
+  ].sort();
 
   it('sorts after the Milestone 1 migration, and M4 sorts after M3 and the audit-IP retention migration', () => {
     expect(GRANT_MIGRATION > MIGRATION_NAME).toBe(true);
@@ -630,11 +645,28 @@ describe('Milestones 3 + 4: the money_svc grants (migrations and roles.sql agree
     expect(
       GRANT_MIGRATION_M4 > '20261216020000_reseller_audit_ip_retention'
     ).toBe(true);
+    expect(GRANT_MIGRATION_M5 > GRANT_MIGRATION_M4).toBe(true);
   });
 
   it('M3 grants exactly its four statements; M4 grants exactly one statement on the claim table', () => {
     expect(resellerGrants(grantSql)).toEqual(EXPECTED_M3);
     expect(resellerGrants(grantSqlM4)).toEqual(EXPECTED_M4);
+  });
+
+  it('M5 grants exactly one statement: INSERT on the settlement table, and nothing else', () => {
+    expect(resellerGrants(grantSqlM5)).toEqual(EXPECTED_M5);
+    const code = grantSqlM5
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+    expect(code.match(/\bGRANT\b/g)).toHaveLength(1);
+    expect(code).not.toMatch(/ResellerCodeBatch|ResellerVideoSubmission/);
+    expect(code).not.toMatch(
+      /\b(CREATE|ALTER|DROP|REVOKE|DELETE|TRUNCATE|UPDATE|SELECT)\b(?! 1 FROM pg_roles)/
+    );
+    expect(grantSqlM5).toMatch(
+      /REVOKE INSERT ON TABLE "ResellerSettlement" FROM money_svc/
+    );
   });
 
   it('the M4 migration contains no statement but the one guarded GRANT', () => {
@@ -661,16 +693,22 @@ describe('Milestones 3 + 4: the money_svc grants (migrations and roles.sql agree
   });
 
   it('never grants ALL, DELETE, TRUNCATE, or a table money-service does not use', () => {
-    for (const source of [grantSql, grantSqlM4, roles]) {
+    for (const source of [grantSql, grantSqlM4, grantSqlM5, roles]) {
       const grants = resellerGrants(source).join('\n');
       expect(grants).not.toMatch(/ALL|DELETE|TRUNCATE|REFERENCES|TRIGGER/);
       // the video table holds the encrypted Spark / Partnership codes: money_svc never sees it
       expect(grants).not.toMatch(/ResellerCodeBatch|ResellerVideoSubmission/);
     }
-    // codes, settlements and claims are never INSERTed by money-service
-    for (const source of [grantSql, grantSqlM4, roles]) {
+    // codes, contracts and claims are never INSERTed by money-service; the settlement INSERT is
+    // the Milestone 5 grant (and the roles.sql line that mirrors it) and nowhere else
+    for (const source of [grantSql, grantSqlM4, grantSqlM5, roles]) {
       expect(resellerGrants(source).join('\n')).not.toMatch(
-        /INSERT ON TABLE "ResellerCode"|SELECT, INSERT[^;]*"ResellerSettlement"|SELECT, INSERT[^;]*"ResellerContract"|INSERT[^;]*"ResellerViewBonusClaim"/
+        /INSERT ON TABLE "ResellerCode"|INSERT[^;]*"ResellerContract"|INSERT[^;]*"ResellerViewBonusClaim"/
+      );
+    }
+    for (const source of [grantSql, grantSqlM4]) {
+      expect(resellerGrants(source).join('\n')).not.toMatch(
+        /INSERT[^;]*"ResellerSettlement"/
       );
     }
   });
@@ -679,7 +717,7 @@ describe('Milestones 3 + 4: the money_svc grants (migrations and roles.sql agree
     expect(grantSql).toMatch(
       /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
     );
-    for (const source of [grantSql, grantSqlM4]) {
+    for (const source of [grantSql, grantSqlM4, grantSqlM5]) {
       expect(source).toMatch(
         /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
       );

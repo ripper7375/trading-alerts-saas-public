@@ -86,7 +86,15 @@ export async function submitBonusClaim(
   input: SubmitBonusClaimInput,
   screenshot: Uint8Array | null,
   adminId: string,
-  ipAddress: string | null
+  ipAddress: string | null,
+  /**
+   * Milestone 5 self-serve: `{ role: 'RESELLER', resellerId }` makes a video that belongs to
+   * another reseller a 404 (checked before anything is stored) and signs the audit row as the
+   * reseller. The admin route passes nothing.
+   */
+  actor: { role: 'ADMIN' | 'RESELLER'; resellerId?: string } = {
+    role: 'ADMIN',
+  }
 ): Promise<ResellerBonusClaimDto> {
   if (!screenshot) {
     throw new AdminApiError(
@@ -127,7 +135,12 @@ export async function submitBonusClaim(
       },
     },
   });
-  if (!video) throw new AdminApiError(404, 'NOT_FOUND', 'Video not found');
+  if (
+    !video ||
+    (actor.resellerId !== undefined && video.resellerId !== actor.resellerId)
+  ) {
+    throw new AdminApiError(404, 'NOT_FOUND', 'Video not found');
+  }
   if (
     !video.prePublishApproved ||
     video.publishedAt === null ||
@@ -226,6 +239,7 @@ export async function submitBonusClaim(
         await writeResellerAudit(tx, {
           resellerId: video.resellerId,
           actorId: adminId,
+          actorRole: actor.role,
           action: RESELLER_ADMIN_ACTION.BONUS_CLAIM_SUBMITTED,
           entityType: 'ResellerViewBonusClaim',
           entityId: created.id,

@@ -17,6 +17,11 @@ import type Stripe from 'stripe';
 
 import { prisma } from '@/lib/db/prisma';
 import {
+  RESELLER_WHOLESALE_KIND,
+  applyStripeReversal,
+  handleWholesaleCheckoutCompleted,
+} from '@/lib/reseller/stripe-wholesale';
+import {
   getInvoiceMonthsById,
   getStripeClient,
   releaseSubscriptionSchedule,
@@ -112,6 +117,12 @@ function commissionIntervalForMonths(
 export async function handleCheckoutCompleted(
   session: Stripe.Checkout.Session
 ): Promise<void> {
+  // A reseller's wholesale payment carries no userId: route it BEFORE the userId guard (H-18).
+  if (session.metadata?.['kind'] === RESELLER_WHOLESALE_KIND) {
+    await handleWholesaleCheckoutCompleted(session);
+    return;
+  }
+
   const userId = session.metadata?.['userId'];
 
   if (!userId) {
@@ -779,6 +790,33 @@ export async function handleInvoiceSucceeded(
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 /**
+ * Reseller wholesale payments (design 5.3.E, H-18): true when `paymentIntent` belongs to a wholesale
+ * settlement and the refund / dispute was applied to it. A failed lookup is logged and answers
+ * false, so a customer's refund clawback never depends on the reseller tables.
+ */
+async function applyResellerReversal(
+  kind: 'REFUND' | 'DISPUTE',
+  paymentIntent: string | { id: string } | null | undefined,
+  fullRefund: boolean,
+  eventObjectId: string
+): Promise<boolean> {
+  const paymentIntentId =
+    typeof paymentIntent === 'string' ? paymentIntent : paymentIntent?.id;
+  if (!paymentIntentId) return false;
+  try {
+    return await applyStripeReversal({
+      paymentIntentId,
+      kind,
+      fullRefund,
+      eventObjectId,
+    });
+  } catch (error) {
+    console.error('[Webhook] Reseller settlement reversal failed:', error);
+    return false;
+  }
+}
+
+/**
  * Handle charge.refunded event
  *
  * Cancels the affiliate commission tied to this customer's subscription
@@ -793,6 +831,16 @@ export async function handleInvoiceSucceeded(
 export async function handleChargeRefunded(
   charge: Stripe.Charge
 ): Promise<void> {
+  if (
+    await applyResellerReversal(
+      'REFUND',
+      charge.payment_intent,
+      charge.refunded === true,
+      charge.id
+    )
+  ) {
+    return;
+  }
   const customerId =
     typeof charge.customer === 'string' ? charge.customer : charge.customer?.id;
   const invoiceId =
@@ -821,6 +869,16 @@ export async function handleChargeDisputeCreated(
     const chargeId =
       typeof dispute.charge === 'string' ? dispute.charge : dispute.charge.id;
     const charge = await getStripeClient().charges.retrieve(chargeId);
+    if (
+      await applyResellerReversal(
+        'DISPUTE',
+        dispute.payment_intent ?? charge.payment_intent,
+        false,
+        dispute.id
+      )
+    ) {
+      return;
+    }
     const customerId =
       typeof charge.customer === 'string'
         ? charge.customer

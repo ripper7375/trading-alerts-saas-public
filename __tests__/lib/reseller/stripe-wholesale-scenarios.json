@@ -1,0 +1,498 @@
+{
+  "version": 1,
+  "base": {
+    "settlement": {
+      "id": "set_1",
+      "reference": "RS23456789AB",
+      "resellerId": "rs_1",
+      "contractId": "ct_1",
+      "paymentMethod": "STRIPE_CHECKOUT",
+      "codeCount": 3,
+      "unitWholesalePriceUsd": "8.00",
+      "totalAmountUsd": "24.00",
+      "currency": "USD",
+      "status": "PENDING_VERIFICATION",
+      "stripeCheckoutSessionId": "cs_1",
+      "stripePaymentIntentId": null,
+      "externalTransactionRef": null,
+      "needsReviewReason": null,
+      "verifiedBy": null,
+      "amountReceivedUsd": null,
+      "receivedCurrency": null
+    },
+    "contract": {
+      "id": "ct_1",
+      "resellerId": "rs_1",
+      "status": "ACTIVE",
+      "endDate": "2099-01-01T00:00:00.000Z",
+      "retailPriceUsd": "12.00"
+    },
+    "code": {
+      "resellerId": "rs_1",
+      "contractId": "ct_1",
+      "settlementId": "set_1",
+      "status": "PENDING_PAYMENT",
+      "settledWholesalePriceUsd": null
+    },
+    "session": {
+      "id": "cs_1",
+      "mode": "payment",
+      "payment_status": "paid",
+      "currency": "usd",
+      "amount_total": 2400,
+      "payment_intent": "pi_1",
+      "subscription": null,
+      "metadata": { "kind": "reseller_wholesale", "settlementId": "set_1" }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "happy path: a paid session confirms the settlement and unlocks every bound code",
+      "initial": { "codes": [{ "id": "c1" }, { "id": "c2" }, { "id": "c3" }] },
+      "event": { "type": "checkout", "session": {} },
+      "expect": {
+        "outcome": "CONFIRMED",
+        "settlement": {
+          "status": "CONFIRMED",
+          "verifiedBy": "WEBHOOK:STRIPE",
+          "externalTransactionRef": "cs_1",
+          "stripePaymentIntentId": "pi_1",
+          "amountReceivedUsd": "24.00",
+          "receivedCurrency": "USD"
+        },
+        "codes": [
+          {
+            "id": "c1",
+            "status": "ACTIVE",
+            "unlockedBy": "WEBHOOK:STRIPE",
+            "settledWholesalePriceUsd": "8.00",
+            "retailReferencePriceUsd": "12.00"
+          },
+          { "id": "c2", "status": "ACTIVE" },
+          { "id": "c3", "status": "ACTIVE" }
+        ],
+        "audit": [
+          {
+            "action": "SETTLEMENT_CONFIRMED",
+            "actorRole": "WEBHOOK",
+            "actorId": "WEBHOOK:STRIPE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate delivery: an already confirmed settlement is left alone",
+      "initial": {
+        "settlement": {
+          "status": "CONFIRMED",
+          "stripePaymentIntentId": "pi_1"
+        },
+        "codes": [
+          {
+            "id": "c1",
+            "status": "ACTIVE",
+            "settledWholesalePriceUsd": "8.00"
+          },
+          {
+            "id": "c2",
+            "status": "ACTIVE",
+            "settledWholesalePriceUsd": "8.00"
+          },
+          { "id": "c3", "status": "ACTIVE", "settledWholesalePriceUsd": "8.00" }
+        ]
+      },
+      "event": { "type": "checkout", "session": {} },
+      "expect": {
+        "outcome": "DUPLICATE",
+        "settlement": { "status": "CONFIRMED" },
+        "codes": [
+          { "id": "c1", "status": "ACTIVE" },
+          { "id": "c2", "status": "ACTIVE" },
+          { "id": "c3", "status": "ACTIVE" }
+        ],
+        "audit": []
+      }
+    },
+    {
+      "name": "amount mismatch: a paid session for the wrong amount goes to review and unlocks nothing",
+      "initial": { "codes": [{ "id": "c1" }, { "id": "c2" }, { "id": "c3" }] },
+      "event": { "type": "checkout", "session": { "amount_total": 1600 } },
+      "expect": {
+        "outcome": "NEEDS_REVIEW",
+        "settlement": {
+          "status": "NEEDS_REVIEW",
+          "needsReviewReason": "AMOUNT_MISMATCH",
+          "stripePaymentIntentId": "pi_1",
+          "externalTransactionRef": "cs_1",
+          "amountReceivedUsd": "16.00"
+        },
+        "codes": [
+          { "id": "c1", "status": "PENDING_PAYMENT", "settlementId": "set_1" },
+          { "id": "c2", "status": "PENDING_PAYMENT" },
+          { "id": "c3", "status": "PENDING_PAYMENT" }
+        ],
+        "audit": [
+          { "action": "SETTLEMENT_NEEDS_REVIEW", "actorRole": "WEBHOOK" }
+        ]
+      }
+    },
+    {
+      "name": "currency mismatch: a non-USD payment goes to review without a USD amount",
+      "initial": { "codes": [{ "id": "c1" }, { "id": "c2" }, { "id": "c3" }] },
+      "event": { "type": "checkout", "session": { "currency": "eur" } },
+      "expect": {
+        "outcome": "NEEDS_REVIEW",
+        "settlement": {
+          "status": "NEEDS_REVIEW",
+          "needsReviewReason": "AMOUNT_MISMATCH",
+          "receivedCurrency": "EUR",
+          "amountReceivedUsd": null
+        },
+        "codes": [
+          { "id": "c1", "status": "PENDING_PAYMENT" },
+          { "id": "c2", "status": "PENDING_PAYMENT" },
+          { "id": "c3", "status": "PENDING_PAYMENT" }
+        ],
+        "audit": [
+          { "action": "SETTLEMENT_NEEDS_REVIEW", "actorRole": "WEBHOOK" }
+        ]
+      }
+    },
+    {
+      "name": "code-count mismatch: a short unlock rolls back, nothing is half-confirmed, the settlement goes to review",
+      "initial": {
+        "codes": [
+          { "id": "c1" },
+          { "id": "c2" },
+          { "id": "c3", "status": "REVOKED" }
+        ]
+      },
+      "event": { "type": "checkout", "session": {} },
+      "expect": {
+        "outcome": "NEEDS_REVIEW",
+        "settlement": {
+          "status": "NEEDS_REVIEW",
+          "needsReviewReason": "CODE_COUNT_MISMATCH",
+          "verifiedBy": null,
+          "stripePaymentIntentId": "pi_1"
+        },
+        "codes": [
+          { "id": "c1", "status": "PENDING_PAYMENT" },
+          { "id": "c2", "status": "PENDING_PAYMENT" },
+          { "id": "c3", "status": "REVOKED" }
+        ],
+        "audit": [
+          { "action": "SETTLEMENT_NEEDS_REVIEW", "actorRole": "WEBHOOK" }
+        ]
+      }
+    },
+    {
+      "name": "contract no longer active: the money is kept for review, nothing is unlocked",
+      "initial": {
+        "contract": { "status": "TERMINATED_BREACH" },
+        "codes": [{ "id": "c1" }, { "id": "c2" }, { "id": "c3" }]
+      },
+      "event": { "type": "checkout", "session": {} },
+      "expect": {
+        "outcome": "NEEDS_REVIEW",
+        "settlement": {
+          "status": "NEEDS_REVIEW",
+          "needsReviewReason": "CONTRACT_NOT_ACTIVE"
+        },
+        "codes": [
+          { "id": "c1", "status": "PENDING_PAYMENT" },
+          { "id": "c2", "status": "PENDING_PAYMENT" },
+          { "id": "c3", "status": "PENDING_PAYMENT" }
+        ],
+        "audit": [
+          { "action": "SETTLEMENT_NEEDS_REVIEW", "actorRole": "WEBHOOK" }
+        ]
+      }
+    },
+    {
+      "name": "an unpaid session changes nothing",
+      "initial": { "codes": [{ "id": "c1" }, { "id": "c2" }, { "id": "c3" }] },
+      "event": {
+        "type": "checkout",
+        "session": { "payment_status": "unpaid" }
+      },
+      "expect": {
+        "outcome": "IGNORED",
+        "settlement": { "status": "PENDING_VERIFICATION" },
+        "codes": [
+          { "id": "c1", "status": "PENDING_PAYMENT" },
+          { "id": "c2", "status": "PENDING_PAYMENT" },
+          { "id": "c3", "status": "PENDING_PAYMENT" }
+        ],
+        "audit": []
+      }
+    },
+    {
+      "name": "a subscription-mode session is ignored",
+      "initial": { "codes": [{ "id": "c1" }, { "id": "c2" }, { "id": "c3" }] },
+      "event": {
+        "type": "checkout",
+        "session": { "mode": "subscription", "subscription": "sub_1" }
+      },
+      "expect": {
+        "outcome": "IGNORED",
+        "settlement": { "status": "PENDING_VERIFICATION" },
+        "codes": [
+          { "id": "c1", "status": "PENDING_PAYMENT" },
+          { "id": "c2", "status": "PENDING_PAYMENT" },
+          { "id": "c3", "status": "PENDING_PAYMENT" }
+        ],
+        "audit": []
+      }
+    },
+    {
+      "name": "a session that is not the settlement's own is ignored",
+      "initial": { "codes": [{ "id": "c1" }, { "id": "c2" }, { "id": "c3" }] },
+      "event": { "type": "checkout", "session": { "id": "cs_other" } },
+      "expect": {
+        "outcome": "IGNORED",
+        "settlement": { "status": "PENDING_VERIFICATION" },
+        "codes": [
+          { "id": "c1", "status": "PENDING_PAYMENT" },
+          { "id": "c2", "status": "PENDING_PAYMENT" },
+          { "id": "c3", "status": "PENDING_PAYMENT" }
+        ],
+        "audit": []
+      }
+    },
+    {
+      "name": "refund: a full refund refunds the settlement and revokes ACTIVE codes, keeping REDEEMED ones",
+      "initial": {
+        "settlement": {
+          "status": "CONFIRMED",
+          "stripePaymentIntentId": "pi_1"
+        },
+        "codes": [
+          {
+            "id": "c1",
+            "status": "ACTIVE",
+            "settledWholesalePriceUsd": "8.00"
+          },
+          {
+            "id": "c2",
+            "status": "ACTIVE",
+            "settledWholesalePriceUsd": "8.00"
+          },
+          {
+            "id": "c3",
+            "status": "REDEEMED",
+            "settledWholesalePriceUsd": "8.00"
+          }
+        ]
+      },
+      "event": {
+        "type": "reversal",
+        "input": {
+          "paymentIntentId": "pi_1",
+          "kind": "REFUND",
+          "fullRefund": true,
+          "eventObjectId": "ch_1"
+        }
+      },
+      "expect": {
+        "handled": true,
+        "settlement": {
+          "status": "REFUNDED",
+          "refundedBy": "WEBHOOK:STRIPE",
+          "refundReason": "STRIPE_REFUND"
+        },
+        "codes": [
+          {
+            "id": "c1",
+            "status": "REVOKED",
+            "revokeReason": "STRIPE_REFUND",
+            "revokedBy": "WEBHOOK:STRIPE"
+          },
+          { "id": "c2", "status": "REVOKED" },
+          { "id": "c3", "status": "REDEEMED" }
+        ],
+        "audit": [
+          {
+            "action": "SETTLEMENT_REFUNDED",
+            "actorRole": "WEBHOOK",
+            "actorId": "WEBHOOK:STRIPE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "refund: a partial refund is audited and revokes nothing",
+      "initial": {
+        "settlement": {
+          "status": "CONFIRMED",
+          "stripePaymentIntentId": "pi_1"
+        },
+        "codes": [
+          { "id": "c1", "status": "ACTIVE", "settledWholesalePriceUsd": "8.00" }
+        ]
+      },
+      "event": {
+        "type": "reversal",
+        "input": {
+          "paymentIntentId": "pi_1",
+          "kind": "REFUND",
+          "fullRefund": false,
+          "eventObjectId": "ch_1"
+        }
+      },
+      "expect": {
+        "handled": true,
+        "settlement": { "status": "CONFIRMED" },
+        "codes": [{ "id": "c1", "status": "ACTIVE" }],
+        "audit": [
+          { "action": "SETTLEMENT_PARTIAL_REFUND", "actorRole": "WEBHOOK" }
+        ]
+      }
+    },
+    {
+      "name": "refund: a redelivered refund of an already refunded settlement is a no-op",
+      "initial": {
+        "settlement": { "status": "REFUNDED", "stripePaymentIntentId": "pi_1" },
+        "codes": [
+          {
+            "id": "c1",
+            "status": "REVOKED",
+            "settledWholesalePriceUsd": "8.00"
+          }
+        ]
+      },
+      "event": {
+        "type": "reversal",
+        "input": {
+          "paymentIntentId": "pi_1",
+          "kind": "REFUND",
+          "fullRefund": true,
+          "eventObjectId": "ch_1"
+        }
+      },
+      "expect": {
+        "handled": true,
+        "settlement": { "status": "REFUNDED" },
+        "codes": [{ "id": "c1", "status": "REVOKED" }],
+        "audit": []
+      }
+    },
+    {
+      "name": "refund: a payment intent that belongs to no settlement is not handled",
+      "initial": {
+        "settlement": {
+          "status": "CONFIRMED",
+          "stripePaymentIntentId": "pi_1"
+        },
+        "codes": [
+          { "id": "c1", "status": "ACTIVE", "settledWholesalePriceUsd": "8.00" }
+        ]
+      },
+      "event": {
+        "type": "reversal",
+        "input": {
+          "paymentIntentId": "pi_unknown",
+          "kind": "REFUND",
+          "fullRefund": true,
+          "eventObjectId": "ch_9"
+        }
+      },
+      "expect": {
+        "handled": false,
+        "settlement": { "status": "CONFIRMED" },
+        "codes": [{ "id": "c1", "status": "ACTIVE" }],
+        "audit": []
+      }
+    },
+    {
+      "name": "refund: a payment held for review is rejected and its codes are freed",
+      "initial": {
+        "settlement": {
+          "status": "NEEDS_REVIEW",
+          "needsReviewReason": "CODE_COUNT_MISMATCH",
+          "stripePaymentIntentId": "pi_1"
+        },
+        "codes": [
+          { "id": "c1" },
+          { "id": "c2" },
+          { "id": "c3", "status": "REVOKED" }
+        ]
+      },
+      "event": {
+        "type": "reversal",
+        "input": {
+          "paymentIntentId": "pi_1",
+          "kind": "REFUND",
+          "fullRefund": true,
+          "eventObjectId": "ch_1"
+        }
+      },
+      "expect": {
+        "handled": true,
+        "settlement": { "status": "REJECTED", "rejectReason": "STRIPE_REFUND" },
+        "codes": [
+          { "id": "c1", "status": "PENDING_PAYMENT", "settlementId": null },
+          { "id": "c2", "status": "PENDING_PAYMENT", "settlementId": null },
+          { "id": "c3", "status": "REVOKED" }
+        ],
+        "audit": [
+          { "action": "SETTLEMENT_CHECKOUT_RELEASED", "actorRole": "WEBHOOK" }
+        ]
+      }
+    },
+    {
+      "name": "dispute: ACTIVE codes are revoked and the confirmed settlement is flagged for review",
+      "initial": {
+        "settlement": {
+          "status": "CONFIRMED",
+          "stripePaymentIntentId": "pi_1"
+        },
+        "codes": [
+          {
+            "id": "c1",
+            "status": "ACTIVE",
+            "settledWholesalePriceUsd": "8.00"
+          },
+          {
+            "id": "c2",
+            "status": "ACTIVE",
+            "settledWholesalePriceUsd": "8.00"
+          },
+          {
+            "id": "c3",
+            "status": "REDEEMED",
+            "settledWholesalePriceUsd": "8.00"
+          }
+        ]
+      },
+      "event": {
+        "type": "reversal",
+        "input": {
+          "paymentIntentId": "pi_1",
+          "kind": "DISPUTE",
+          "fullRefund": false,
+          "eventObjectId": "dp_1"
+        }
+      },
+      "expect": {
+        "handled": true,
+        "settlement": {
+          "status": "CONFIRMED",
+          "needsReviewReason": "STRIPE_DISPUTE"
+        },
+        "codes": [
+          { "id": "c1", "status": "REVOKED", "revokeReason": "STRIPE_DISPUTE" },
+          { "id": "c2", "status": "REVOKED" },
+          { "id": "c3", "status": "REDEEMED" }
+        ],
+        "audit": [
+          {
+            "action": "SETTLEMENT_DISPUTED",
+            "actorRole": "WEBHOOK",
+            "actorId": "WEBHOOK:STRIPE"
+          }
+        ]
+      }
+    }
+  ]
+}

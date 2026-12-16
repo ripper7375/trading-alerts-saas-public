@@ -1,0 +1,180 @@
+/**
+ * @jest-environment node
+ */
+
+/**
+ * Self-serve reseller routes (Milestone 5): a source scan.
+ *
+ *  - every `/api/reseller/**` route except the customer `redeem` (a signed-in user redeeming a code,
+ *    not a reseller) calls `requireReseller()` FIRST, before any database or ops call;
+ *  - none reads a reseller id, owner id or redirect URL from the client (path, query or body);
+ *  - answers go through `portalJson` / `handlePortalError` (`Cache-Control: no-store`);
+ *  - the dashboard shows no redeemer PII and no ciphertext: its builder never names them;
+ *  - the checkout route has a budget, validates with zod and forwards (no local write, no Stripe SDK);
+ *  - the admin-only video actions are not reachable from the portal schema.
+ */
+
+import fs from 'fs';
+import path from 'path';
+
+const ROOT = process.cwd();
+const BASE = 'app/api/reseller';
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(path.join(ROOT, dir), {
+    withFileTypes: true,
+  })) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) walk(rel, out);
+    else if (entry.name === 'route.ts') out.push(rel);
+  }
+  return out;
+}
+
+const read = (file: string): string =>
+  fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
+
+const PORTAL_ROUTES = walk(BASE)
+  .filter((f) => f !== `${BASE}/redeem/route.ts`)
+  .sort();
+
+const EXPECTED = [
+  'app/api/reseller/dashboard/route.ts',
+  'app/api/reseller/settlements/stripe-checkout/route.ts',
+  'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
+  'app/api/reseller/videos/route.ts',
+].sort();
+
+describe('self-serve reseller routes', () => {
+  it('are exactly the four of the design (plus the customer redeem route, which is not one of them)', () => {
+    expect(PORTAL_ROUTES).toEqual(EXPECTED);
+    expect(walk(BASE)).toContain(`${BASE}/redeem/route.ts`);
+  });
+
+  it.each(EXPECTED)(
+    '%s calls requireReseller() first, before any database or forward call',
+    (file) => {
+      const src = read(file);
+      const guard = src.indexOf('requireReseller()');
+      expect(guard).toBeGreaterThan(-1);
+      for (const toucher of [
+        'prisma.',
+        'buildResellerDashboard(',
+        'forwardStripeCheckout(',
+        'submitVideo(',
+        'patchVideo(',
+        'submitBonusClaim(',
+        'enforcePortalRateLimit(',
+        'parseJsonBody(',
+        'parseMultipart(',
+        'request.json(',
+        'request.formData(',
+      ]) {
+        const at = src.indexOf(toucher);
+        if (at > -1)
+          expect([file, toucher, at > guard]).toEqual([file, toucher, true]);
+      }
+      expect(src).not.toMatch(/requireAdmin|requireAuth\(\)|getServerSession/);
+    }
+  );
+
+  it.each(EXPECTED)(
+    '%s answers no-store and maps errors through the portal helper',
+    (file) => {
+      const src = read(file);
+      expect(src).toContain('portalJson(');
+      expect(src).toContain('handlePortalError(');
+      expect(src).not.toMatch(/NextResponse\.json\(/);
+      expect(src).not.toMatch(
+        /headers:\s*\{[^}]*Cache-Control:\s*['"](?!no-store)/
+      );
+    }
+  );
+
+  it.each(EXPECTED)(
+    '%s never takes a reseller id, owner id or URL from the client',
+    (file) => {
+      const src = read(file);
+      expect(src).not.toMatch(/searchParams|nextUrl|params\.(id|resellerId)/);
+      expect(src).not.toMatch(
+        /resellerId\s*[:=]\s*(body|input|form|parsed|raw|params)/
+      );
+      expect(src).not.toMatch(
+        /\b(successUrl|cancelUrl|returnUrl|redirectUrl|callbackUrl)\b/
+      );
+      // the only route parameter is the video id, and ownership is enforced against the session reseller
+      if (file.includes('[videoId]')) {
+        expect(src).toContain('resellerId: reseller.id');
+      }
+    }
+  );
+
+  it('the three writes take their budget; only the checkout forwards, and never touches Stripe or the database', () => {
+    for (const file of EXPECTED.filter((f) => !f.includes('dashboard'))) {
+      expect(read(file)).toContain('enforcePortalRateLimit(');
+    }
+    const checkout = read(
+      'app/api/reseller/settlements/stripe-checkout/route.ts'
+    );
+    expect(checkout).toContain('portalCheckoutSchema');
+    expect(checkout).toContain('forwardStripeCheckout(');
+    expect(checkout).not.toMatch(
+      /from 'stripe'|getStripeClient|prisma|resellerSettlement|resellerCode/
+    );
+  });
+
+  it('the portal video schema refuses the admin-only actions before parsing', () => {
+    const src = read('lib/reseller/portal-schemas.ts');
+    expect(src).toContain("action === 'publish' || action === 'set_ad_codes'");
+    expect(src).not.toMatch(/'review'|'strike'|'reveal'/);
+    const code = read('app/api/reseller/videos/route.ts')
+      .split('\n')
+      .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
+      .join('\n');
+    expect(code).not.toMatch(/review|strike|revealAdCode/);
+  });
+
+  it('the forwarded checkout URL must be https on stripe.com', () => {
+    const src = read('lib/reseller/portal-api.ts');
+    expect(src).toContain("url.protocol === 'https:'");
+    expect(src).toContain("endsWith('.stripe.com')");
+  });
+});
+
+describe('the dashboard builder (zero redeemer PII, zero ciphertext)', () => {
+  const src = read('lib/reseller/portal-ops.ts');
+
+  it('never names a redeemer column, a ciphertext column or an admin id', () => {
+    expect(src).not.toMatch(
+      /redeemedByUserId|redeemerCountry|subscriptionId|payoutDetailsEncrypted|taxIdEncrypted|sparkAdsAuthCodeEncrypted|metaPartnershipCodeEncrypted|screenshotKey|screenshotSha256|proofSlipSha256/
+    );
+    expect(src).not.toMatch(/\.reviewedBy|\.verifiedBy|\.paidBy/);
+  });
+
+  it('shows the code itself only while PENDING_PAYMENT or ACTIVE', () => {
+    expect(src).toContain(
+      "const CODE_VISIBLE_STATUSES = ['PENDING_PAYMENT', 'ACTIVE']"
+    );
+  });
+
+  it('scopes each query by the session reseller id', () => {
+    expect(
+      (src.match(/where: \{ resellerId/g) ?? []).length
+    ).toBeGreaterThanOrEqual(5);
+    expect(src).not.toMatch(/findUnique\(/);
+  });
+});
+
+describe('the /reseller page', () => {
+  const page = read('app/reseller/dashboard/page.tsx');
+
+  it('is dynamic, noindex, guarded on the server, and redirects as designed', () => {
+    expect(page).toContain("export const dynamic = 'force-dynamic'");
+    expect(page).toContain('index: false');
+    expect(page).toContain('resolveResellerPageAccess()');
+    expect(page).toContain(
+      "redirect('/login?callbackUrl=/reseller/dashboard')"
+    );
+    expect(page).toContain("redirect('/dashboard')");
+  });
+});

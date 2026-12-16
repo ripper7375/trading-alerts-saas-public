@@ -43,6 +43,8 @@ export interface AuditInput {
   /** Never a plaintext code, payout detail, tax id or object key. */
   metadata?: Prisma.InputJsonValue;
   ipAddress?: string | null;
+  /** Who acted: an admin (the default) or the reseller on the self-serve portal (Milestone 5). */
+  actorRole?: 'ADMIN' | 'RESELLER';
 }
 
 /** Appends one admin audit row (the table is append-only: a trigger refuses UPDATE / DELETE). */
@@ -54,7 +56,7 @@ export async function writeResellerAudit(
     data: {
       resellerId: input.resellerId,
       actorId: input.actorId,
-      actorRole: 'ADMIN',
+      actorRole: input.actorRole ?? 'ADMIN',
       action: input.action,
       entityType: input.entityType,
       entityId: input.entityId,

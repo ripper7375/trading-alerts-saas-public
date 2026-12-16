@@ -1,5 +1,5 @@
 {
-  "ja": ["worldGold.nav"],
+  "ja": ["worldGold.nav", "reseller.platform.TIKTOK"],
   "de": [
     "Malaysia",
     "nav.zoom",
@@ -59,7 +59,18 @@
     "chat.threads.bias.NEUTRAL",
     "worldGold.nav",
     "worldGold.country.th",
-    "worldGold.country.jp"
+    "worldGold.country.jp",
+    "reseller.bonus.col_video",
+    "reseller.bonus.col_status",
+    "reseller.bonus.col_bonus",
+    "reseller.codes.col_code",
+    "reseller.codes.col_status",
+    "reseller.settlements.col_codes",
+    "reseller.settlements.col_status",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS",
+    "reseller.contract.status"
   ],
   "es": [
     "nav.zoom",
@@ -94,7 +105,10 @@
     "worldGold.unit.tael",
     "worldGold.country.hk",
     "worldGold.country.in",
-    "worldGold.country.au"
+    "worldGold.country.au",
+    "reseller.codes.total",
+    "reseller.settlements.col_total",
+    "reseller.platform.TIKTOK"
   ],
   "pt": [
     "terminalAds.mobile.tab_menu",
@@ -121,7 +135,10 @@
     "worldGold.nav",
     "worldGold.unit.tola",
     "worldGold.unit.tael",
-    "worldGold.country.hk"
+    "worldGold.country.hk",
+    "reseller.codes.total",
+    "reseller.settlements.col_total",
+    "reseller.platform.TIKTOK"
   ],
   "pt-BR": [
     "terminalAds.mobile.tab_menu",
@@ -148,7 +165,14 @@
     "worldGold.nav",
     "worldGold.unit.tola",
     "worldGold.unit.tael",
-    "worldGold.country.hk"
+    "worldGold.country.hk",
+    "reseller.bonus.col_status",
+    "reseller.codes.col_status",
+    "reseller.codes.total",
+    "reseller.settlements.col_total",
+    "reseller.settlements.col_status",
+    "reseller.platform.TIKTOK",
+    "reseller.contract.status"
   ],
   "it": [
     "terminalAds.mobile.tab_menu",
@@ -189,7 +213,11 @@
     "worldGold.unit.tael",
     "worldGold.country.hk",
     "worldGold.country.in",
-    "worldGold.country.au"
+    "worldGold.country.au",
+    "reseller.bonus.col_video",
+    "reseller.bonus.col_bonus",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.YOUTUBE_SHORTS"
   ],
   "id": [
     "Malaysia",
@@ -243,7 +271,20 @@
     "worldGold.country.th",
     "worldGold.country.hk",
     "worldGold.country.in",
-    "worldGold.country.au"
+    "worldGold.country.au",
+    "reseller.bonus.col_video",
+    "reseller.bonus.col_status",
+    "reseller.bonus.col_bonus",
+    "reseller.codes.col_label",
+    "reseller.codes.col_status",
+    "reseller.codes.total",
+    "reseller.settlements.col_total",
+    "reseller.settlements.col_status",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS",
+    "reseller.contract.status",
+    "reseller.videos.platform"
   ],
   "vi": [
     "Malaysia",
@@ -266,7 +307,11 @@
     "chat.threads.bias.LONG",
     "chat.threads.bias.SHORT",
     "worldGold.nav",
-    "worldGold.unit.tola"
+    "worldGold.unit.tola",
+    "reseller.bonus.col_video",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS"
   ],
   "tr": [
     "Blog",
@@ -291,11 +336,36 @@
     "worldGold.unit.gram",
     "worldGold.unit.tola",
     "worldGold.unit.tael",
-    "worldGold.country.hk"
+    "worldGold.country.hk",
+    "reseller.bonus.col_video",
+    "reseller.bonus.col_bonus",
+    "reseller.codes.col_label",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS",
+    "reseller.videos.platform"
   ],
-  "hi": ["Heiken Ashi", "worldGold.nav"],
-  "ur": ["Heiken Ashi", "worldGold.nav"],
-  "ar": ["Heiken Ashi", "worldGold.nav"],
+  "hi": [
+    "Heiken Ashi",
+    "worldGold.nav",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS"
+  ],
+  "ur": [
+    "Heiken Ashi",
+    "worldGold.nav",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS"
+  ],
+  "ar": [
+    "Heiken Ashi",
+    "worldGold.nav",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS"
+  ],
   "fr": [
     "terminalAds.explore.notifications_title",
     "terminalAds.mobile.tab_menu",
@@ -348,12 +418,37 @@
     "worldGold.nav",
     "worldGold.unit.tola",
     "worldGold.unit.tael",
-    "worldGold.country.hk"
+    "worldGold.country.hk",
+    "reseller.bonus.col_bonus",
+    "reseller.codes.col_code",
+    "reseller.settlements.col_codes",
+    "reseller.settlements.col_total",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.YOUTUBE_SHORTS"
   ],
-  "ko": ["Heiken Ashi", "worldGold.nav"],
-  "zh": ["Heiken Ashi", "worldGold.nav"],
-  "zh-TW": ["Heiken Ashi", "worldGold.nav"],
-  "th": ["Heiken Ashi", "academy.badge", "worldGold.nav"],
+  "ko": ["Heiken Ashi", "worldGold.nav", "reseller.platform.TIKTOK"],
+  "zh": [
+    "Heiken Ashi",
+    "worldGold.nav",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS"
+  ],
+  "zh-TW": [
+    "Heiken Ashi",
+    "worldGold.nav",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS"
+  ],
+  "th": [
+    "Heiken Ashi",
+    "academy.badge",
+    "worldGold.nav",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS"
+  ],
   "ms-MY": [
     "Blog",
     "Brazil",
@@ -392,6 +487,17 @@
     "terminalAds.mobile.tab_menu",
     "worldGold.unit.gram",
     "worldGold.unit.sovereign",
-    "worldGold.unit.tola"
+    "worldGold.unit.tola",
+    "reseller.bonus.col_video",
+    "reseller.bonus.col_status",
+    "reseller.bonus.col_bonus",
+    "reseller.codes.col_label",
+    "reseller.codes.col_status",
+    "reseller.settlements.col_status",
+    "reseller.platform.TIKTOK",
+    "reseller.platform.INSTAGRAM_REELS",
+    "reseller.platform.YOUTUBE_SHORTS",
+    "reseller.contract.status",
+    "reseller.videos.platform"
   ]
 }

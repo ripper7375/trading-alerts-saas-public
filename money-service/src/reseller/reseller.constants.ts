@@ -98,7 +98,38 @@ export const RESELLER_AUDIT_ACTION = {
   BONUS_CLAIM_PAID: 'BONUS_CLAIM_PAID',
   BONUS_CLAIM_REJECTED: 'BONUS_CLAIM_REJECTED',
   SLA_ALERT_TRIGGERED: 'SLA_ALERT_TRIGGERED',
+  // Milestone 5: card-only Stripe Checkout and its lockstep webhook (H-18)
+  SETTLEMENT_CREATED: 'SETTLEMENT_CREATED',
+  SETTLEMENT_CHECKOUT_RELEASED: 'SETTLEMENT_CHECKOUT_RELEASED',
+  SETTLEMENT_NEEDS_REVIEW: 'SETTLEMENT_NEEDS_REVIEW',
+  SETTLEMENT_DISPUTED: 'SETTLEMENT_DISPUTED',
+  SETTLEMENT_PARTIAL_REFUND: 'SETTLEMENT_PARTIAL_REFUND',
 } as const;
+
+/**
+ * Milestone 5 (design 5.3.E, H-18). `metadata.kind` of a wholesale Checkout Session: the webhook
+ * routes on it BEFORE the `userId` guard, because these sessions belong to a reseller, not a user.
+ * Repeated verbatim in lib/reseller/stripe-wholesale.ts (the monolith's live webhook); the parity
+ * suite fails when the two drift.
+ */
+export const RESELLER_WHOLESALE_KIND = 'reseller_wholesale';
+
+/** `ResellerSettlement.paymentMethod` of a card-only Checkout settlement. */
+export const STRIPE_CHECKOUT_METHOD = 'STRIPE_CHECKOUT';
+
+/** Actor id and role the lockstep webhook writes to `verifiedBy`, `unlockedBy` and audit rows. */
+export const WEBHOOK_ACTOR_ID = 'WEBHOOK:STRIPE';
+export const WEBHOOK_ACTOR_ROLE = 'WEBHOOK';
+
+/**
+ * A Checkout Session lives 23 hours (Stripe's maximum is 24). Past that the session can no longer
+ * be paid, so an unpaid settlement older than this is released (codes unbound) the next time its
+ * reseller opens a checkout.
+ */
+export const CHECKOUT_SESSION_TTL_SECONDS = 23 * 3600;
+
+/** A checkout covers 1 to this many codes (one batch is 5 to 10; the cap only bounds the body). */
+export const CHECKOUT_MAX_CODES = 50;
 
 /** Interactive-transaction limits for the multi-row unlock / expiry work. */
 export const RESELLER_TX_OPTIONS = {

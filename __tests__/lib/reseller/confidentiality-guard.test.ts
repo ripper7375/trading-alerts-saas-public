@@ -42,8 +42,10 @@ const NON_ADMIN = [...walk('app'), ...walk('components')].filter(
   (f) => !f.startsWith('app/admin/') && !f.startsWith('app/api/admin/')
 );
 
+// Normalized to LF: a Windows checkout (core.autocrlf) reads source files with CRLF endings, and
+// several checks below slice source by '\n}\n'.
 const read = (file: string): string =>
-  fs.readFileSync(path.join(ROOT, file), 'utf8');
+  fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
 
 const WHOLESALE_FIGURES =
   /settledWholesalePriceUsd|retailReferencePriceUsd|unitWholesalePriceUsd|wholesalePriceUsd|reseller_(wholesale|retail|view_bonus)/;
@@ -98,6 +100,7 @@ describe('the reseller pass files and ad tracking', () => {
     ...walk('lib/reseller'),
     ...walk('app/api/reseller'),
     ...walk('app/redeem'),
+    ...walk('app/reseller'),
     ...walk('components/reseller'),
   ];
 
@@ -287,5 +290,104 @@ describe('ResellerViewBonusClaim R2 key', () => {
       'lib/reseller/retention.ts',
       'lib/reseller/serializers.ts',
     ]);
+  });
+});
+
+/**
+ * Milestone 5: `/reseller/dashboard` shows the partner's OWN contract rates, and only behind
+ * `requireReseller()`. Customer surfaces (`/redeem`, billing, e-mails) stay locked down, and the
+ * portal never exposes a redeemer, a ciphertext or another reseller's data.
+ */
+describe('the reseller portal (Milestone 5)', () => {
+  const PORTAL = [
+    ...walk('app/reseller'),
+    ...walk('components/reseller/dashboard'),
+    ...walk('app/api/reseller').filter((f) => !f.includes('/redeem/')),
+  ];
+  const strip = (file: string): string =>
+    read(file)
+      .split('\n')
+      .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
+      .join('\n');
+
+  it('finds the portal pages, components and routes', () => {
+    for (const f of [
+      'app/reseller/dashboard/page.tsx',
+      'components/reseller/dashboard/codes-tab.tsx',
+      'components/reseller/dashboard/overview-tab.tsx',
+      'app/api/reseller/dashboard/route.ts',
+      'app/api/reseller/settlements/stripe-checkout/route.ts',
+    ]) {
+      expect(PORTAL).toContain(f);
+      expect(NON_ADMIN).toContain(f);
+    }
+  });
+
+  it('shows the partner their own contract price under a neutral name, never the wholesale field names', () => {
+    expect(read('lib/reseller/portal-ops.ts')).toContain(
+      'codePriceUsd: contractRow.wholesalePriceUsd.toString()'
+    );
+    expect(PORTAL.filter((f) => WHOLESALE_FIGURES.test(read(f)))).toEqual([]);
+    // the contract block is read for the session reseller only
+    expect(read('lib/reseller/portal-ops.ts')).toMatch(
+      /resellerContract\.findFirst\(\{\s*where: \{ resellerId,/
+    );
+  });
+
+  it('no portal file names a redeemer, a ciphertext column, a screenshot key or an admin identity', () => {
+    const offenders = PORTAL.filter((f) =>
+      /redeemedByUserId|redeemerCountry|subscriptionId|payoutDetailsEncrypted|taxIdEncrypted|sparkAdsAuthCodeEncrypted|metaPartnershipCodeEncrypted|screenshotKey|screenshotSha256|reviewedBy|verifiedBy|paidBy/.test(
+        strip(f)
+      )
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('only the dashboard route builds the DTO, and customer surfaces never import the portal modules', () => {
+    const importers = [
+      ...walk('app'),
+      ...walk('components'),
+      ...walk('lib'),
+    ].filter((f) => /reseller\/portal-ops|reseller\/guard/.test(strip(f)));
+    expect(importers.sort()).toEqual(
+      [
+        'app/api/reseller/dashboard/route.ts',
+        'app/api/reseller/settlements/stripe-checkout/route.ts',
+        'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
+        'app/api/reseller/videos/route.ts',
+        'app/reseller/dashboard/page.tsx',
+        'components/reseller/dashboard/types.ts',
+      ].sort()
+    );
+    for (const customer of [
+      'app/redeem/page.tsx',
+      'components/reseller/redeem-view.tsx',
+      'app/api/reseller/redeem/route.ts',
+      'app/settings/billing/page.tsx',
+    ]) {
+      expect(read(customer)).not.toMatch(
+        /portal-ops|reseller\/guard|codePriceUsd/
+      );
+    }
+  });
+
+  it('/redeem and the billing page stay Pixel-free / price-free, and /reseller is not a Pixel-free root', () => {
+    const paths = read('lib/consent/paths.ts');
+    expect(paths).toContain("'/redeem'");
+    expect(paths).not.toMatch(/'\/reseller'/);
+  });
+
+  it('no portal file imports the tracking code or a payment SDK (the card payment happens on Stripe, not here)', () => {
+    const offenders = PORTAL.filter((f) =>
+      /lib\/tracking|\bfbq\b|trackCustom|from 'stripe'|@stripe\//i.test(read(f))
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('the dashboard component never marks a payment as paid from the URL', () => {
+    const src = read('components/reseller/dashboard/reseller-dashboard.tsx');
+    expect(src).toContain("checkout !== 'success'");
+    expect(src).toContain("'PENDING_VERIFICATION'");
+    expect(src).not.toMatch(/setData\([^)]*checkout/);
   });
 });
