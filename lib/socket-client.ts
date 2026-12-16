@@ -62,6 +62,21 @@ function clientMessagePayload({ id, text, topic, timestamp }: ChatMessage) {
   return { id, text, topic, timestamp };
 }
 
+/** `null`: the server has no session. `undefined`: it could not be asked. */
+async function fetchChatToken(): Promise<string | null | undefined> {
+  try {
+    const res = await fetch('/api/chat/token');
+    if (res.ok) {
+      return ((await res.json()) as { token: string | null }).token;
+    }
+  } catch (err) {
+    console.warn('[Socket.io] Failed to fetch chat handshake token:', err);
+  }
+  return undefined;
+}
+
+type SendHandshake = (auth: { token: string | null }) => void;
+
 class ChatSocketManager {
   private socket: Socket | null = null;
   private isConnected = false;
@@ -69,6 +84,8 @@ class ChatSocketManager {
   private isAuthenticatedSocket = false;
   /** Bumped whenever the socket is closed, so an older `initSocket()` stops. */
   private generation = 0;
+  /** Bumped whenever a transport opens or is lost: one handshake per transport. */
+  private handshake = 0;
   /** A socket was closed; the next user action opens a new one. */
   private needsReconnect = false;
   private callbacks: ChatSocketCallbacks | null = null;
@@ -92,27 +109,27 @@ class ChatSocketManager {
     }
 
     const generation = this.generation;
-    let token: string | null = null;
-    try {
-      const res = await fetch('/api/chat/token');
-      if (res.ok) {
-        const data = (await res.json()) as { token: string | null };
-        token = data.token;
-      }
-    } catch (err) {
-      console.warn(
-        '[Socket.io] Failed to fetch chat handshake token, connecting as guest:',
-        err
-      );
-    }
+    // no token, for whatever reason: connect as a guest
+    const token = (await fetchChatToken()) ?? null;
 
     // disconnect() was called while the token was on its way: that session is
     // over, so its token must not open a socket.
     if (generation !== this.generation) return null;
 
     try {
+      let firstHandshake = true;
       const socket = io(SOCKET_SERVER_URL, {
-        auth: { token },
+        // Asked each time a transport opens. The token lives 300 s, so only the
+        // first handshake may send the one fetched above.
+        auth: (send: SendHandshake) => {
+          this.handshake += 1;
+          if (firstHandshake) {
+            firstHandshake = false;
+            send({ token });
+          } else {
+            void this.reauthenticate(generation, this.handshake, send);
+          }
+        },
         transports: ['websocket', 'polling'],
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
@@ -128,6 +145,7 @@ class ChatSocketManager {
       });
 
       socket.on('disconnect', (reason) => {
+        this.handshake += 1;
         this.isConnected = false;
         this.callbacks?.onConnectionChange?.(false);
         // Closed by the server (the 15-minute cap of an authenticated socket):
@@ -164,6 +182,33 @@ class ChatSocketManager {
     }
 
     return this.socket;
+  }
+
+  /** The handshake of a reconnect, with a token asked for now. */
+  private async reauthenticate(
+    generation: number,
+    handshake: number,
+    send: SendHandshake
+  ): Promise<void> {
+    const token = await fetchChatToken();
+    // The socket was closed meanwhile, or this transport is gone. A second
+    // CONNECT on the next one would make the server drop it.
+    if (generation !== this.generation || handshake !== this.handshake) return;
+
+    // An account's socket never carries on as a guest's.
+    if (this.isAuthenticatedSocket && !token) {
+      if (token === null) {
+        this.disconnect(); // the session has ended
+      } else {
+        // could not be asked: the next user action opens a new socket
+        this.answerPendingOffline();
+        this.releaseSocket();
+      }
+      return;
+    }
+
+    this.isAuthenticatedSocket = Boolean(token);
+    send({ token: token ?? null });
   }
 
   /**

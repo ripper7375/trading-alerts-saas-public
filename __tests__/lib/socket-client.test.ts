@@ -21,6 +21,19 @@ jest.mock('socket.io-client', () => ({
   io: (...args: unknown[]) => mockIo(...args),
 }));
 
+/**
+ * What socket.io-client does each time a transport opens (Socket#onopen): an
+ * `auth` function is asked for the payload, anything else is sent as it is.
+ * The returned array fills with the CONNECT payloads sent for that opening.
+ */
+function openTransport(ioCall = 0): unknown[] {
+  const sent: unknown[] = [];
+  const { auth } = mockIo.mock.calls[ioCall][1];
+  if (typeof auth === 'function') auth((data: unknown) => sent.push(data));
+  else sent.push(auth);
+  return sent;
+}
+
 const originalFetch = global.fetch;
 const originalEnv = process.env;
 
@@ -97,12 +110,12 @@ describe('chatSocketManager — connected', () => {
     expect(mockIo).toHaveBeenCalledWith(
       'https://chat-api.davintrade.app',
       expect.objectContaining({
-        auth: { token: 'signed-jwt' },
         transports: ['websocket', 'polling'],
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
       })
     );
+    expect(openTransport()).toEqual([{ token: 'signed-jwt' }]);
   });
 
   it('registers listeners for connect/disconnect/support_message/bot_typing/chat_error and forwards them to callbacks', async () => {
@@ -332,9 +345,7 @@ describe('chatSocketManager — session end (WS-23)', () => {
     await stale;
 
     expect(mockIo).toHaveBeenCalledTimes(1);
-    expect(mockIo.mock.calls[0][1]).toEqual(
-      expect.objectContaining({ auth: { token: 'token-1' } })
-    );
+    expect(openTransport()).toEqual([{ token: 'token-1' }]);
   });
 
   it('initSocket() after disconnect() reconnects with a fresh token and the saved callbacks', async () => {
@@ -346,9 +357,7 @@ describe('chatSocketManager — session end (WS-23)', () => {
     await manager.initSocket();
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(mockIo.mock.calls[1][1]).toEqual(
-      expect.objectContaining({ auth: { token: 'token-2' } })
-    );
+    expect(openTransport(1)).toEqual([{ token: 'token-2' }]);
     sockets[1]!.handlers['support_message']!({ id: 'bot-2' });
     expect(spies.onMessage).toHaveBeenCalledWith({ id: 'bot-2' });
   });
@@ -517,9 +526,7 @@ describe('chatSocketManager — session end (WS-23)', () => {
     manager.sendMessage('hello again');
     await flush();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(mockIo.mock.calls[1][1]).toEqual(
-      expect.objectContaining({ auth: { token: 'token-2' } })
-    );
+    expect(openTransport(1)).toEqual([{ token: 'token-2' }]);
   });
 
   it('chat_error UNAUTHORIZED alone opens and closes nothing', async () => {
@@ -564,5 +571,234 @@ describe('chatSocketManager — session end (WS-23)', () => {
     expect(onFallbackReply).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mockIo).not.toHaveBeenCalled();
+  });
+
+  describe('transport reconnect', () => {
+    /** Connects, completes the first handshake, then loses the transport. */
+    async function connectAndDrop(spies = callbacks()) {
+      const manager = await load();
+      await manager.initSocket(spies);
+      const first = openTransport();
+      sockets[0]!.handlers['connect']!();
+      sockets[0]!.handlers['disconnect']!('transport close');
+      return { manager, spies, first };
+    }
+
+    const heldFetch = () => {
+      let answer!: (value: unknown) => void;
+      fetchMock.mockImplementationOnce(
+        () => new Promise((resolve) => (answer = resolve))
+      );
+      return (value: unknown) => answer(value);
+    };
+
+    it('sends the already fetched token on the first handshake, without a second fetch', async () => {
+      const manager = await load();
+      await manager.initSocket(callbacks());
+
+      const sent = openTransport();
+      await flush();
+
+      expect(sent).toEqual([{ token: 'token-1' }]);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends a newly fetched token on every reconnect', async () => {
+      const { manager, first } = await connectAndDrop();
+
+      const second = openTransport();
+      await flush();
+      sockets[0]!.handlers['disconnect']!('ping timeout');
+      const third = openTransport();
+      await flush();
+
+      expect(first).toEqual([{ token: 'token-1' }]);
+      expect(second).toEqual([{ token: 'token-2' }]);
+      expect(third).toEqual([{ token: 'token-3' }]);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(mockIo).toHaveBeenCalledTimes(1);
+      expect(manager.getStatus().authenticated).toBe(true);
+    });
+
+    it('closes the socket instead of continuing as a guest when the session has ended', async () => {
+      tokens = ['token-1', null, 'token-3'];
+      const { manager, spies } = await connectAndDrop();
+
+      const sent = openTransport();
+      await flush();
+
+      expect(sent).toEqual([]);
+      expect(sockets[0]!.disconnect).toHaveBeenCalledTimes(1);
+      expect(spies.onConnectionChange).toHaveBeenLastCalledWith(false);
+      expect(spies.onTyping).toHaveBeenLastCalledWith(false);
+      expect(manager.getStatus()).toEqual({
+        initialized: false,
+        connected: false,
+        authenticated: false,
+      });
+    });
+
+    it('a guest socket reconnects as a guest', async () => {
+      tokens = [null, null];
+      const { manager } = await connectAndDrop();
+
+      const sent = openTransport();
+      await flush();
+
+      expect(sent).toEqual([{ token: null }]);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(sockets[0]!.disconnect).not.toHaveBeenCalled();
+      expect(manager.getStatus().authenticated).toBe(false);
+    });
+
+    it('reports an authenticated socket once a guest has signed in by the reconnect', async () => {
+      tokens = [null, 'token-2'];
+      const { manager } = await connectAndDrop();
+
+      const sent = openTransport();
+      await flush();
+
+      expect(sent).toEqual([{ token: 'token-2' }]);
+      expect(manager.getStatus().authenticated).toBe(true);
+    });
+
+    const unanswered: Array<[string, () => Promise<unknown>]> = [
+      ['the fetch fails', () => Promise.reject(new Error('offline'))],
+      [
+        'the route answers 500',
+        async () => ({ ok: false, status: 500, json: async () => ({}) }),
+      ],
+    ];
+
+    it.each(unanswered)(
+      'an authenticated socket is neither replayed nor downgraded when %s',
+      async (_case, answer) => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { manager } = await connectAndDrop();
+        fetchMock.mockImplementationOnce(answer);
+
+        const sent = openTransport();
+        await flush();
+
+        expect(sent).toEqual([]);
+        expect(sockets[0]!.disconnect).toHaveBeenCalledTimes(1);
+        expect(manager.getStatus().initialized).toBe(false);
+
+        // the next message asks again and is delivered under the account
+        const message = manager.sendMessage('still me');
+        await flush();
+        expect(openTransport(1)).toEqual([{ token: 'token-2' }]);
+        sockets[1]!.handlers['connect']!();
+        expect(sockets[1]!.emit).toHaveBeenCalledWith(
+          'client_message',
+          expect.objectContaining({ id: message.id })
+        );
+      }
+    );
+
+    it.each(unanswered)(
+      'a guest socket reconnects as a guest when %s',
+      async (_case, answer) => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        tokens = [null];
+        await connectAndDrop();
+        fetchMock.mockImplementationOnce(answer);
+
+        const sent = openTransport();
+        await flush();
+
+        expect(sent).toEqual([{ token: null }]);
+        expect(sockets[0]!.disconnect).not.toHaveBeenCalled();
+      }
+    );
+
+    it('answers a waiting message offline when the refresh cannot be asked', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const manager = await load();
+      await manager.initSocket(callbacks());
+      manager.disconnect();
+      jest.useFakeTimers();
+      const onFallbackReply = jest.fn();
+      manager.sendMessage('billing', undefined, onFallbackReply);
+      await flush();
+      openTransport(1);
+      // lost before the server acknowledged the handshake
+      sockets[1]!.handlers['disconnect']!('transport close');
+      fetchMock.mockImplementationOnce(() =>
+        Promise.reject(new Error('offline'))
+      );
+
+      openTransport(1);
+      await flush();
+      jest.advanceTimersByTime(1000);
+
+      expect(onFallbackReply).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends nothing when disconnect() lands while the refresh is on its way', async () => {
+      const { manager } = await connectAndDrop();
+      const answer = heldFetch();
+
+      const sent = openTransport();
+      manager.disconnect();
+      answer(tokenResponse('stale-token'));
+      await flush();
+
+      expect(sent).toEqual([]);
+      expect(mockIo).toHaveBeenCalledTimes(1);
+      expect(manager.getStatus()).toEqual({
+        initialized: false,
+        connected: false,
+        authenticated: false,
+      });
+    });
+
+    it('a late "no session" answer for a closed socket leaves the newer one alone', async () => {
+      const { manager } = await connectAndDrop();
+      const answer = heldFetch();
+      openTransport();
+      manager.disconnect();
+      await manager.initSocket();
+
+      answer(tokenResponse(null));
+      await flush();
+
+      expect(sockets[1]!.disconnect).not.toHaveBeenCalled();
+      expect(manager.getStatus()).toEqual({
+        initialized: true,
+        connected: false,
+        authenticated: true,
+      });
+    });
+
+    it('sends nothing for a transport that was lost while its refresh was on its way', async () => {
+      await connectAndDrop();
+      const answerLost = heldFetch();
+      const lost = openTransport();
+      sockets[0]!.handlers['disconnect']!('transport close');
+
+      // answered while socket.io is still opening the next transport
+      answerLost(tokenResponse('token-for-lost-transport'));
+      await flush();
+      const next = openTransport();
+      await flush();
+
+      expect(lost).toEqual([]);
+      expect(next).toEqual([{ token: 'token-2' }]);
+    });
+
+    it('sends one handshake when an older refresh settles after a newer one', async () => {
+      await connectAndDrop();
+      const answerOlder = heldFetch();
+      const older = openTransport();
+      const newer = openTransport();
+      await flush();
+
+      answerOlder(tokenResponse('older-token'));
+      await flush();
+
+      expect(older).toEqual([]);
+      expect(newer).toEqual([{ token: 'token-2' }]);
+    });
   });
 });
