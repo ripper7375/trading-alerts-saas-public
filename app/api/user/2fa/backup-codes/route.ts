@@ -13,6 +13,11 @@ import {
   generateBackupCodes,
   formatBackupCodesForDisplay,
 } from '@/lib/auth/two-factor';
+import {
+  TwoFactorUnavailableError,
+  clearBackupCodesAttempts,
+  reserveBackupCodesAttempt,
+} from '@/lib/auth/two-factor-token';
 import { shouldUseOperationServiceForUser2FA } from '@/lib/operation-service/flags';
 import {
   forwardRequestToOperationService,
@@ -38,6 +43,7 @@ interface UserWith2FA {
  * - Requires authentication
  * - Requires password confirmation for regeneration
  * - Only works when 2FA is enabled
+ * - 5 password attempts per user per 15 minutes, then 429. Redis down is a 503 (fails closed).
  */
 
 const regenerateSchema = z.object({
@@ -112,6 +118,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    // Counted before the password is looked at. A request that could never replace the codes
+    // (rejected above) spends nothing.
+    const attempt = await reserveBackupCodesAttempt(user.id);
+    if (attempt.blocked) {
+      return NextResponse.json(
+        { error: 'Too many failed attempts. Please try again later.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(attempt.retryAfterSeconds) },
+        }
+      );
+    }
+
     const isPasswordValid = await compare(password, user.password);
     if (!isPasswordValid) {
       return NextResponse.json(
@@ -119,6 +138,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 401 }
       );
     }
+
+    // Cleared BEFORE the change: if Redis cannot, the request fails with the old codes still
+    // valid, never with a 503 after they were replaced and the new ones lost.
+    await clearBackupCodesAttempts(user.id);
 
     // Generate new backup codes
     const { plainCodes, hashedCodes } = await generateBackupCodes();
@@ -149,6 +172,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json(error.body, { status: error.status });
     }
     console.error('[POST /api/user/2fa/backup-codes] Error:', error);
+    if (error instanceof TwoFactorUnavailableError) {
+      return NextResponse.json(
+        { error: 'Service temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: 'Failed to regenerate backup codes' },
       { status: 500 }

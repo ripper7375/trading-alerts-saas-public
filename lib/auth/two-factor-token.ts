@@ -55,6 +55,13 @@ export const USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS = 15 * 60;
  */
 export const DISABLE_TWO_FACTOR_ATTEMPT_LIMIT = 5;
 export const DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS = 15 * 60;
+/**
+ * The password attempts ONE user gets to replace the backup codes before every further one is
+ * refused until the window ends. Its own counter, as for the switch-off above. Only a right
+ * password gives it back.
+ */
+export const BACKUP_CODES_ATTEMPT_LIMIT = 5;
+export const BACKUP_CODES_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 
 /**
  * The payout step-up (CODE-06B): a 120-second token that opens ONE money-service call that moves
@@ -82,6 +89,8 @@ export const twoFactorKeys = {
   totp: (userId: string, code: string): string => `2fa:totp:${userId}:${code}`,
   userFailures: (userId: string): string => `2fa:fail:${userId}`,
   disableAttempts: (userId: string): string => `2fa:disable:fail:${userId}`,
+  backupCodesAttempts: (userId: string): string =>
+    `2fa:backup-codes:fail:${userId}`,
   stepUpAttempts: (userId: string): string =>
     `payout-stepup:attempts:${userId}`,
 } as const;
@@ -243,34 +252,48 @@ export function isConsumed(key: string): Promise<boolean> {
   return withRedis(async (redis) => (await redis.exists(key)) === 1);
 }
 
-export interface StepUpAttemptVerdict {
+export interface AttemptVerdict {
   blocked: boolean;
   /** Seconds until the window ends; 0 when not blocked. */
   retryAfterSeconds: number;
 }
 
 /**
- * Counts one step-up attempt of a user and says whether the budget is used up (5 per 15 minutes).
- * The attempt is COUNTED FIRST, so a parallel burst cannot all look at a counter still at zero;
- * a right check gives the budget back with `clearStepUpAttempts`. Fails CLOSED when Redis is
- * down (`TwoFactorUnavailableError`): unlike the sign-in counters, a step-up that cannot be
- * metered must not run, because it is what stands between a stolen session and the payout.
+ * Counts one attempt in a fixed window and says whether it is past the limit. The attempt is
+ * COUNTED FIRST, so a parallel burst cannot all look at a counter still under the limit. A counter
+ * with no lifetime (new, or one that lost its EXPIRE) is given one, so a blip cannot lock for good;
+ * the window is not extended afterwards. Fails CLOSED when Redis is down
+ * (`TwoFactorUnavailableError`).
  */
-export function reserveStepUpAttempt(
-  userId: string
-): Promise<StepUpAttemptVerdict> {
+function reserveWindowedAttempt(
+  key: string,
+  limit: number,
+  windowSeconds: number
+): Promise<AttemptVerdict> {
   return withRedis(async (redis) => {
-    const key = twoFactorKeys.stepUpAttempts(userId);
     const count = await redis.incr(key);
     let ttl = await redis.ttl(key);
     if (ttl < 0) {
-      // A counter with no lifetime (a lost EXPIRE) is given one, so a blip cannot lock for good.
-      await redis.expire(key, PAYOUT_STEP_UP_ATTEMPT_WINDOW_SECONDS);
-      ttl = PAYOUT_STEP_UP_ATTEMPT_WINDOW_SECONDS;
+      await redis.expire(key, windowSeconds);
+      ttl = windowSeconds;
     }
-    const blocked = count > PAYOUT_STEP_UP_ATTEMPT_LIMIT;
+    const blocked = count > limit;
     return { blocked, retryAfterSeconds: blocked ? Math.max(1, ttl) : 0 };
   });
+}
+
+/**
+ * Counts one step-up attempt of a user and says whether the budget is used up (5 per 15 minutes).
+ * A right check gives the budget back with `clearStepUpAttempts`. Fails CLOSED when Redis is down:
+ * unlike the sign-in counters, a step-up that cannot be metered must not run, because it is what
+ * stands between a stolen session and the payout.
+ */
+export function reserveStepUpAttempt(userId: string): Promise<AttemptVerdict> {
+  return reserveWindowedAttempt(
+    twoFactorKeys.stepUpAttempts(userId),
+    PAYOUT_STEP_UP_ATTEMPT_LIMIT,
+    PAYOUT_STEP_UP_ATTEMPT_WINDOW_SECONDS
+  );
 }
 
 /** Forgets the step-up failures of a user (the check succeeded). */
@@ -308,39 +331,47 @@ export function clearUserTwoFactorFailures(userId: string): Promise<void> {
   });
 }
 
-export interface DisableAttemptVerdict {
-  blocked: boolean;
-  /** Seconds until the window ends; 0 when not blocked. */
-  retryAfterSeconds: number;
-}
-
 /**
- * Counts one attempt of a user to switch 2FA off and says whether the budget is used up.
- * COUNTED FIRST, as `reserveStepUpAttempt`, so a parallel burst cannot all look at a counter
- * still under the limit; a right password and code give the budget back with
- * `clearDisableTwoFactorAttempts`. Fails CLOSED when Redis is down.
+ * Counts one attempt of a user to switch 2FA off and says whether the budget is used up. A right
+ * password and code give the budget back with `clearDisableTwoFactorAttempts`. Fails CLOSED when
+ * Redis is down.
  */
 export function reserveDisableTwoFactorAttempt(
   userId: string
-): Promise<DisableAttemptVerdict> {
-  return withRedis(async (redis) => {
-    const key = twoFactorKeys.disableAttempts(userId);
-    const count = await redis.incr(key);
-    let ttl = await redis.ttl(key);
-    if (ttl < 0) {
-      // A new counter, or one that lost its EXPIRE: the window starts here and is not extended.
-      await redis.expire(key, DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS);
-      ttl = DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS;
-    }
-    const blocked = count > DISABLE_TWO_FACTOR_ATTEMPT_LIMIT;
-    return { blocked, retryAfterSeconds: blocked ? Math.max(1, ttl) : 0 };
-  });
+): Promise<AttemptVerdict> {
+  return reserveWindowedAttempt(
+    twoFactorKeys.disableAttempts(userId),
+    DISABLE_TWO_FACTOR_ATTEMPT_LIMIT,
+    DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS
+  );
 }
 
 /** Forgets the failed switch-off attempts of a user. Not best-effort: a Redis failure throws. */
 export function clearDisableTwoFactorAttempts(userId: string): Promise<void> {
   return withRedis(async (redis) => {
     await redis.del(twoFactorKeys.disableAttempts(userId));
+  });
+}
+
+/**
+ * Counts one password attempt of a user to replace the backup codes and says whether the budget is
+ * used up. A right password gives it back with `clearBackupCodesAttempts`. Fails CLOSED when Redis
+ * is down.
+ */
+export function reserveBackupCodesAttempt(
+  userId: string
+): Promise<AttemptVerdict> {
+  return reserveWindowedAttempt(
+    twoFactorKeys.backupCodesAttempts(userId),
+    BACKUP_CODES_ATTEMPT_LIMIT,
+    BACKUP_CODES_ATTEMPT_WINDOW_SECONDS
+  );
+}
+
+/** Forgets the failed password attempts of a user. Not best-effort: a Redis failure throws. */
+export function clearBackupCodesAttempts(userId: string): Promise<void> {
+  return withRedis(async (redis) => {
+    await redis.del(twoFactorKeys.backupCodesAttempts(userId));
   });
 }
 
