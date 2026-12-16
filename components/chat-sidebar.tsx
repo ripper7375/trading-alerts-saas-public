@@ -545,11 +545,9 @@ export function ChatSidebar({
                   isCollapsed && 'p-2'
                 )}
               >
-                <Link
-                  prefetch={prefetch}
-                  href="/api/chart/download"
-                  aria-label={t('PNG Download')}
-                >
+                {/* A plain anchor, not <Link>: the route answers 307 to R2, and a Link
+                    prefetch follows it with fetch(), which the CSP connect-src refuses. */}
+                <a href="/api/chart/download" aria-label={t('PNG Download')}>
                   {!isCollapsed ? (
                     <div className="flex min-w-0 flex-col items-center">
                       <span className="flex items-center gap-1.5 truncate text-xs font-bold text-[var(--primary)]">
@@ -563,7 +561,7 @@ export function ChatSidebar({
                   ) : (
                     <Download className="h-4 w-4 shrink-0 text-[var(--primary)]" />
                   )}
-                </Link>
+                </a>
               </Button>
             ) : isCollapsed ? (
               <Button

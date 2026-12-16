@@ -204,6 +204,20 @@ describe('ChatSidebar presentationMode', () => {
     expect(screen.queryByTestId('explore-sheet')).not.toBeInTheDocument();
   });
 
+  // A prefetching Link fetches the route's 307 to R2 in the background, which connect-src refuses.
+  it.each([false, true])(
+    'downloads the PRO chart through a plain anchor, not a Link (collapsed: %s)',
+    (isCollapsed) => {
+      mockPathname = '/terminal';
+      renderSidebar({ isCollapsed });
+
+      const download = screen.getByRole('link', { name: 'PNG Download' });
+      expect(download).toHaveAttribute('href', '/api/chart/download');
+      // the mocked next/link stamps data-prefetch on everything it renders
+      expect(download).not.toHaveAttribute('data-prefetch');
+    }
+  );
+
   it('is unchanged without presentationMode', () => {
     mockPathname = '/terminal';
     const { container } = renderSidebar();
