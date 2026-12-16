@@ -14,9 +14,11 @@ import {
   TOTP_REPLAY_TTL_SECONDS,
   TWO_FACTOR_CHALLENGE,
   TwoFactorUnavailableError,
+  clearUserTwoFactorFailures,
   consumeOnce,
   isConsumed,
   registerAttempt,
+  reserveUserTwoFactorAttempt,
   signCompletion,
   twoFactorKeys,
   verifyTwoFactorToken,
@@ -45,6 +47,8 @@ interface UserWith2FA {
  * - Takes the CHALLENGE from the password step (`2fa_challenge`, 5 minutes); any other
  *   token is a 401
  * - Counts the attempts against that challenge: the 6th is a 429 and burns it
+ * - Counts them against the user too: after 10 wrong codes in 15 minutes, on any challenges,
+ *   the next one is the same 429; only a right code gives the budget back
  * - Validates TOTP (each code once) or backup code
  * - Marks backup codes as used
  * - On success spends the challenge and returns a one-use COMPLETION token
@@ -64,6 +68,13 @@ function invalidTokenResponse(): NextResponse {
       error: 'Invalid or expired verification token. Please log in again.',
     },
     { status: 401 }
+  );
+}
+
+function tooManyAttemptsResponse(): NextResponse {
+  return NextResponse.json(
+    { error: 'Too many attempts. Please log in again.' },
+    { status: 429 }
   );
 }
 
@@ -116,10 +127,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if ((await registerAttempt(challenge.jti)) > MAX_CODE_ATTEMPTS) {
       await consumeOnce(twoFactorKeys.used(challenge.jti));
-      return NextResponse.json(
-        { error: 'Too many attempts. Please log in again.' },
-        { status: 429 }
-      );
+      return tooManyAttemptsResponse();
     }
 
     // Get user with 2FA data
@@ -144,6 +152,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { error: 'Two-factor authentication is not enabled' },
         { status: 400 }
       );
+    }
+
+    // The user's budget of wrong codes, counted before the code is looked at.
+    if (await reserveUserTwoFactorAttempt(user.id)) {
+      await consumeOnce(twoFactorKeys.used(challenge.jti));
+      return tooManyAttemptsResponse();
     }
 
     // Normalize code (remove dashes/spaces)
@@ -193,6 +207,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       ) {
         return invalidTokenResponse();
       }
+
+      await clearUserTwoFactorFailures(user.id);
 
       return NextResponse.json({
         success: true,
@@ -246,6 +262,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       ) {
         return invalidTokenResponse();
       }
+
+      await clearUserTwoFactorFailures(user.id);
 
       return NextResponse.json({
         success: true,

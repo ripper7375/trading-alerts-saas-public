@@ -40,6 +40,13 @@ export const COMPLETION_USED_TTL_SECONDS = 120;
 export const TOTP_REPLAY_TTL_SECONDS = 90;
 /** Wrong or right, the 6th code presented against one challenge burns it. */
 export const MAX_CODE_ATTEMPTS = 5;
+/**
+ * The wrong codes (TOTP or backup) ONE user gets across all challenges and both stacks before
+ * every further code is refused until the window ends. Only a right code gives the budget back:
+ * a right password does not, or whoever knows the password could try codes without end.
+ */
+export const USER_TWO_FACTOR_FAILURE_LIMIT = 10;
+export const USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS = 15 * 60;
 
 /**
  * The payout step-up (CODE-06B): a 120-second token that opens ONE money-service call that moves
@@ -65,6 +72,7 @@ export const twoFactorKeys = {
   attempts: (challengeJti: string): string => `2fa:attempts:${challengeJti}`,
   used: (jti: string): string => `2fa:used:${jti}`,
   totp: (userId: string, code: string): string => `2fa:totp:${userId}:${code}`,
+  userFailures: (userId: string): string => `2fa:fail:${userId}`,
   stepUpAttempts: (userId: string): string =>
     `payout-stepup:attempts:${userId}`,
 } as const;
@@ -260,6 +268,34 @@ export function reserveStepUpAttempt(
 export function clearStepUpAttempts(userId: string): Promise<void> {
   return withRedis(async (redis) => {
     await redis.del(twoFactorKeys.stepUpAttempts(userId));
+  });
+}
+
+/**
+ * Counts one code attempt of a user and says whether the budget of wrong codes is used up.
+ * COUNTED FIRST, as `reserveStepUpAttempt`, so parallel requests on several challenges cannot all
+ * look at a counter still under the limit; a right code gives the budget back with
+ * `clearUserTwoFactorFailures`. Fails CLOSED when Redis is down.
+ */
+export function reserveUserTwoFactorAttempt(userId: string): Promise<boolean> {
+  return withRedis(async (redis) => {
+    const key = twoFactorKeys.userFailures(userId);
+    const count = await redis.incr(key);
+    if ((await redis.ttl(key)) < 0) {
+      // A new counter, or one that lost its EXPIRE: the window starts here and is not extended.
+      await redis.expire(key, USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS);
+    }
+    return count > USER_TWO_FACTOR_FAILURE_LIMIT;
+  });
+}
+
+/**
+ * Forgets the wrong codes of a user (a right code was given). Not best-effort: like
+ * `clearStepUpAttempts`, a Redis failure here fails the step.
+ */
+export function clearUserTwoFactorFailures(userId: string): Promise<void> {
+  return withRedis(async (redis) => {
+    await redis.del(twoFactorKeys.userFailures(userId));
   });
 }
 

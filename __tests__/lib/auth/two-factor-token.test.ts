@@ -11,10 +11,17 @@
  * `POST /api/user/2fa/verify`.
  */
 
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import type { NextRequest } from 'next/server';
 
-// An in-memory stand-in for the shared Redis: SET ... EX ... NX, EXISTS, INCR, EXPIRE.
+jest.mock('next-auth/providers/credentials', () => ({
+  __esModule: true,
+  default: (options: { id: string }) => ({ id: options.id, options }),
+}));
+
+// An in-memory stand-in for the shared Redis: SET ... EX ... NX, EXISTS, INCR, DECR, TTL, EXPIRE,
+// DEL.
 const mockRedisStore = new Map<string, { value: string; ttl: number | null }>();
 let mockRedisDown = false;
 let mockRedisFailPrefix: string | null = null;
@@ -50,6 +57,29 @@ const mockRedis = {
     const entry = mockRedisStore.get(key);
     if (entry) entry.ttl = ttl;
     return entry ? 1 : 0;
+  }),
+  decr: jest.fn(async (key: string) => {
+    mockGuard(key);
+    const next = Number(mockRedisStore.get(key)?.value ?? '0') - 1;
+    mockRedisStore.set(key, {
+      value: String(next),
+      ttl: mockRedisStore.get(key)?.ttl ?? null,
+    });
+    return next;
+  }),
+  ttl: jest.fn(async (key: string) => {
+    mockGuard(key);
+    const entry = mockRedisStore.get(key);
+    if (!entry) return -2;
+    return entry.ttl ?? -1;
+  }),
+  del: jest.fn(async (...keys: string[]) => {
+    let removed = 0;
+    for (const key of keys) {
+      mockGuard(key);
+      if (mockRedisStore.delete(key)) removed += 1;
+    }
+    return removed;
   }),
 };
 let mockRedisClientError: Error | null = null;
@@ -97,6 +127,7 @@ jest.mock('@/lib/operation-service/write-routes', () => ({
 }));
 
 import { POST } from '@/app/api/user/2fa/verify/route';
+import { authOptions } from '@/lib/auth/auth-options';
 import {
   ATTEMPTS_KEY_TTL_SECONDS,
   CHALLENGE_TTL_SECONDS,
@@ -109,9 +140,13 @@ import {
   TWO_FACTOR_ISSUER,
   TWO_FACTOR_VERIFIED,
   TwoFactorUnavailableError,
+  USER_TWO_FACTOR_FAILURE_LIMIT,
+  USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS,
+  clearUserTwoFactorFailures,
   consumeOnce,
   isConsumed,
   registerAttempt,
+  reserveUserTwoFactorAttempt,
   signChallenge,
   signCompletion,
   twoFactorKeys,
@@ -164,10 +199,13 @@ const CONTRACT = {
     totpReplay: 90,
   },
   maxCodeAttempts: 5,
+  // WS-8b: the wrong codes ONE user gets across all challenges, in both stacks together.
+  userFailureBudget: { limit: 10, windowSeconds: 900 },
   keys: {
     attempts: '2fa:attempts:J1',
     used: '2fa:used:J1',
     totp: '2fa:totp:U1:123456',
+    userFailures: '2fa:fail:U1',
   },
 };
 
@@ -201,7 +239,15 @@ describe('the contract shared with operation-service', () => {
       attempts: twoFactorKeys.attempts('J1'),
       used: twoFactorKeys.used('J1'),
       totp: twoFactorKeys.totp('U1', '123456'),
+      userFailures: twoFactorKeys.userFailures('U1'),
     }).toEqual(CONTRACT.keys);
+  });
+
+  it('exports the agreed per-user budget of wrong codes (WS-8b)', () => {
+    expect({
+      limit: USER_TWO_FACTOR_FAILURE_LIMIT,
+      windowSeconds: USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS,
+    }).toEqual(CONTRACT.userFailureBudget);
   });
 
   it('signs HS256 tokens with the agreed issuer, subject and lifetimes', () => {
@@ -374,10 +420,57 @@ describe('the Redis helpers', () => {
     expect(mockRedis.expire).toHaveBeenCalledWith('2fa:attempts:J1', 300);
   });
 
+  it('reserveUserTwoFactorAttempt counts first and refuses only from the 11th (WS-8b)', async () => {
+    for (let attempt = 1; attempt <= 10; attempt += 1) {
+      await expect(reserveUserTwoFactorAttempt('U1')).resolves.toBe(false);
+    }
+    await expect(reserveUserTwoFactorAttempt('U1')).resolves.toBe(true);
+    await expect(reserveUserTwoFactorAttempt('U2')).resolves.toBe(false);
+
+    expect(mockRedisStore.get('2fa:fail:U1')).toEqual({
+      value: '11',
+      ttl: 900,
+    });
+    // The window starts with the first attempt and is never pushed back by a later one.
+    expect(
+      mockRedis.expire.mock.calls.filter(([key]) => key === '2fa:fail:U1')
+    ).toEqual([['2fa:fail:U1', 900]]);
+  });
+
+  it.each([
+    ['a counter with no lifetime is given one', null, 900, 1],
+    ['a running window is left alone', 100, 100, 0],
+    ['a window in its last second is left alone', 0, 0, 0],
+  ])(
+    'reserveUserTwoFactorAttempt: %s',
+    async (_name, ttlBefore, ttlAfter, expireCalls) => {
+      mockRedisStore.set('2fa:fail:U1', { value: '3', ttl: ttlBefore });
+
+      await reserveUserTwoFactorAttempt('U1');
+
+      expect(mockRedisStore.get('2fa:fail:U1')).toEqual({
+        value: '4',
+        ttl: ttlAfter,
+      });
+      expect(mockRedis.expire).toHaveBeenCalledTimes(expireCalls);
+    }
+  );
+
+  it('clearUserTwoFactorFailures forgets that user only', async () => {
+    mockRedisStore.set('2fa:fail:U1', { value: '9', ttl: 900 });
+    mockRedisStore.set('2fa:fail:U2', { value: '9', ttl: 900 });
+
+    await clearUserTwoFactorFailures('U1');
+
+    expect([...mockRedisStore.keys()]).toEqual(['2fa:fail:U2']);
+  });
+
   it.each([
     ['consumeOnce', () => consumeOnce('k')],
     ['isConsumed', () => isConsumed('k')],
     ['registerAttempt', () => registerAttempt('J1')],
+    ['reserveUserTwoFactorAttempt', () => reserveUserTwoFactorAttempt('U1')],
+    ['clearUserTwoFactorFailures', () => clearUserTwoFactorFailures('U1')],
   ])(
     '%s turns every Redis error into TwoFactorUnavailableError',
     async (_n, run) => {
@@ -664,5 +757,200 @@ describe('POST /api/user/2fa/verify', () => {
       twoFactorEnabled: false,
     });
     expect((await post('123456', again.token)).status).toBe(400);
+  });
+
+  // ── WS-8b: the budget of wrong codes of one USER, across challenges ─────────
+
+  const FAILURES = '2fa:fail:user-1';
+  const TOO_MANY = { error: 'Too many attempts. Please log in again.' };
+
+  /** `count` wrong TOTP codes against one challenge; every one must be a plain 400. */
+  async function wrongCodes(token: string, count: number): Promise<void> {
+    mockVerifyTOTP.mockReturnValue(false);
+    for (let attempt = 1; attempt <= count; attempt += 1) {
+      expect((await post('000000', token)).status).toBe(400);
+    }
+    mockVerifyTOTP.mockReturnValue(true);
+  }
+
+  it('10 wrong codes across 3 challenges, then the 11th on a new one is a 429 that burns it', async () => {
+    await wrongCodes(challenge().token, 4);
+    await wrongCodes(challenge().token, 4);
+    await wrongCodes(challenge().token, 2);
+    mockVerifyTOTP.mockClear();
+
+    // The right code, on a challenge that has had no attempt of its own.
+    const fourth = challenge();
+    const eleventh = await post('123456', fourth.token);
+
+    expect(eleventh.status).toBe(429);
+    expect(eleventh.body).toEqual(TOO_MANY);
+    expect(mockVerifyTOTP).not.toHaveBeenCalled();
+    expect(mockRedisStore.has(`2fa:used:${fourth.jti}`)).toBe(true);
+    expect(mockRedisStore.get(FAILURES)).toEqual({ value: '11', ttl: 900 });
+    // The burned challenge stays dead even if the budget comes back.
+    mockRedisStore.delete(FAILURES);
+    expect((await post('123456', fourth.token)).status).toBe(401);
+  });
+
+  it('wrong backup codes and wrong TOTP codes share the budget', async () => {
+    const first = challenge();
+    await wrongCodes(first.token, 4);
+
+    const second = challenge();
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      expect((await post('ABCD1234', second.token)).status).toBe(400);
+    }
+
+    const third = challenge();
+    expect((await post('ABCD1234', third.token)).status).toBe(400);
+    await wrongCodes(third.token, 1);
+    mockVerifyBackupCode.mockClear();
+    mockVerifyBackupCode.mockResolvedValue(0);
+
+    const eleventh = await post('ABCD1234', challenge().token);
+
+    expect(eleventh.status).toBe(429);
+    expect(mockVerifyBackupCode).not.toHaveBeenCalled();
+    expect(mockUserUpdate).not.toHaveBeenCalled();
+  });
+
+  it('a right TOTP code on attempt 10 succeeds and forgets the failures', async () => {
+    await wrongCodes(challenge().token, 5);
+    await wrongCodes(challenge().token, 4);
+    expect(mockRedisStore.get(FAILURES)?.value).toBe('9');
+
+    const tenth = await post('123456', challenge().token);
+
+    expect(tenth.status).toBe(200);
+    expect(mockRedisStore.has(FAILURES)).toBe(false);
+    await wrongCodes(challenge().token, 1);
+    expect(mockRedisStore.get(FAILURES)?.value).toBe('1');
+  });
+
+  it('a right backup code on attempt 10 succeeds and forgets the failures', async () => {
+    await wrongCodes(challenge().token, 5);
+    await wrongCodes(challenge().token, 4);
+    expect(mockRedisStore.get(FAILURES)?.value).toBe('9');
+    mockVerifyBackupCode.mockResolvedValue(0);
+
+    const tenth = await post('ABCD1234', challenge().token);
+
+    expect(tenth.status).toBe(200);
+    expect(tenth.body).toMatchObject({ method: 'backup_code' });
+    expect(mockRedisStore.has(FAILURES)).toBe(false);
+  });
+
+  it('a code already used (TOTP replay) is refused, counted and clears nothing', async () => {
+    expect((await post('123456', challenge().token)).status).toBe(200);
+
+    expect((await post('123456', challenge().token)).status).toBe(400);
+
+    expect(mockRedisStore.get(FAILURES)).toEqual({ value: '1', ttl: 900 });
+  });
+
+  it('a right code that loses the race for its challenge clears nothing', async () => {
+    mockRedisStore.set(FAILURES, { value: '3', ttl: 500 });
+    const { token, jti } = challenge();
+    mockVerifyTOTP.mockImplementationOnce(() => {
+      mockRedisStore.set(`2fa:used:${jti}`, { value: '1', ttl: 300 });
+      return true;
+    });
+
+    expect((await post('123456', token)).status).toBe(401);
+    expect(mockRedisStore.get(FAILURES)).toEqual({ value: '4', ttl: 500 });
+  });
+
+  it('a right backup code that loses the race for its challenge clears nothing', async () => {
+    mockRedisStore.set(FAILURES, { value: '3', ttl: 500 });
+    const { token, jti } = challenge();
+    mockVerifyBackupCode.mockImplementationOnce(async () => {
+      mockRedisStore.set(`2fa:used:${jti}`, { value: '1', ttl: 300 });
+      return 0;
+    });
+
+    expect((await post('ABCD1234', token)).status).toBe(401);
+    expect(mockRedisStore.get(FAILURES)).toEqual({ value: '4', ttl: 500 });
+  });
+
+  it('a request with no usable challenge neither counts against the user nor clears', async () => {
+    mockRedisStore.set(FAILURES, { value: '3', ttl: 500 });
+    const spent = challenge();
+    mockRedisStore.set(`2fa:used:${spent.jti}`, { value: '1', ttl: 300 });
+    const worn = challenge();
+    mockRedisStore.set(`2fa:attempts:${worn.jti}`, { value: '5', ttl: 300 });
+
+    expect((await post('123456', 'not-a-jwt')).status).toBe(401);
+    expect((await post('123456', spent.token)).status).toBe(401);
+    expect((await post('123456', worn.token)).status).toBe(429);
+    expect((await post('123', challenge().token)).status).toBe(400);
+
+    expect(mockRedisStore.get(FAILURES)).toEqual({ value: '3', ttl: 500 });
+  });
+
+  it('creates no counter for a user that does not exist or has 2FA off', async () => {
+    mockUserFindUnique.mockResolvedValueOnce(null);
+    expect((await post('123456', challenge().token)).status).toBe(404);
+    mockUserFindUnique.mockResolvedValueOnce({
+      ...twoFactorUser,
+      twoFactorEnabled: false,
+    });
+    expect((await post('123456', challenge().token)).status).toBe(400);
+    mockUserFindUnique.mockResolvedValueOnce({
+      ...twoFactorUser,
+      twoFactorSecret: null,
+    });
+    expect((await post('123456', challenge().token)).status).toBe(400);
+
+    expect(mockRedisStore.has(FAILURES)).toBe(false);
+  });
+
+  it('Redis failing on the budget: 503, the code is never checked and nothing is minted', async () => {
+    mockRedisFailPrefix = '2fa:fail:';
+
+    const { status, body } = await post('123456', challenge().token);
+
+    expect(status).toBe(503);
+    expect(body).not.toHaveProperty('completionToken');
+    expect(mockVerifyTOTP).not.toHaveBeenCalled();
+  });
+
+  it('Redis failing while the failures are forgotten: 503 and no completion', async () => {
+    mockRedis.del.mockRejectedValueOnce(new Error('redis down'));
+
+    const { status, body } = await post('123456', challenge().token);
+
+    expect(status).toBe(503);
+    expect(body).not.toHaveProperty('completionToken');
+  });
+
+  it('a right password gives no budget back: authorize() leaves the counter alone', async () => {
+    mockRedisStore.set(FAILURES, { value: '10', ttl: 900 });
+    mockUserFindUnique.mockResolvedValue({
+      ...twoFactorUser,
+      password: await bcrypt.hash('correct-password', 4),
+      isActive: true,
+      emailVerified: new Date('2026-01-01'),
+    });
+    const provider = authOptions.providers.find(
+      (p) => p.id === 'credentials'
+    ) as unknown as {
+      options: {
+        authorize: (c: { email: string; password: string }) => Promise<unknown>;
+      };
+    };
+
+    const signIn = await provider.options
+      .authorize({
+        email: twoFactorUser.email,
+        password: 'correct-password',
+      })
+      .catch((error: unknown) => (error as Error).message);
+
+    expect(signIn).toMatch(/^TWO_FACTOR_REQUIRED:/);
+    expect(mockRedisStore.get(FAILURES)).toEqual({ value: '10', ttl: 900 });
+    // The fresh challenge that sign-in gave is refused all the same.
+    const fresh = String(signIn).replace('TWO_FACTOR_REQUIRED:', '');
+    expect((await post('123456', fresh)).status).toBe(429);
   });
 });
