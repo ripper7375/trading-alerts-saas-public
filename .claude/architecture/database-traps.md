@@ -87,6 +87,7 @@ Some historical objects (`User.profile`, `MarketingAsset`, 2FA columns, `market_
 
 ## Role script (`prisma/roles/roles.sql`)
 
-- **Never re-run it on `<PROD_DB>` as it stands (2026-12-15):** it revokes every table privilege of `money_svc` and
-  `core_app` first, then grants only the tables it lists. Production holds grants the file does not list. Apply a new
-  grant as its own guarded migration.
+- **It revokes every table privilege of `money_svc` and `core_app`, then grants only what it lists** (one
+  transaction). A new grant goes in its own guarded migration **and** in the file and
+  `__tests__/prisma/roles-sql.test.ts`. Apply the migration to `<PROD_DB>`; do not re-run the script there. The
+  file matched production's table grants on 2026-12-16; column grants were not compared.

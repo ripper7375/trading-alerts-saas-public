@@ -34,13 +34,19 @@ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'core_app')
 GRANT CONNECT ON DATABASE railway TO money_svc, core_app;
 GRANT USAGE ON SCHEMA public TO money_svc, core_app;
 
+-- Steps 3 to 6 are one transaction: a running service never sees the grants
+-- revoked, and an error leaves the earlier grants in place.
+BEGIN;
+
 -- 3. Reset each role's table grants to a known-clean slate before re-applying.
 --    (Only affects money_svc/core_app — no other role's privileges are touched.)
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM money_svc;
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM core_app;
 
 -- The grants below match the table grants production held on 2026-12-16
--- (information_schema.role_table_grants: money_svc 28 tables, core_app 12).
+-- (information_schema.role_table_grants: money_svc 28 tables, core_app 12),
+-- plus what migration 20261216000000_grant_money_svc_stripe_write_tables adds
+-- to money_svc on "Notification", "Invoice" and "TrialGrant".
 -- Because step 3 revokes everything first, a grant that is not listed here is
 -- lost on the next run: add every new grant here as well as in its migration.
 -- __tests__/prisma/roles-sql.test.ts holds the same list.
@@ -83,12 +89,12 @@ TO money_svc;
 --     may not create or delete them.
 GRANT SELECT, UPDATE ON TABLE "User" TO money_svc;
 
--- 4c. Notification: add rows only. Without SELECT, an INSERT ... RETURNING (what
---     Prisma's create() sends) is refused.
-GRANT INSERT ON TABLE "Notification" TO money_svc;
+-- 4c. Notification: read and add rows, never change or delete them. SELECT is
+--     needed because Prisma's create() sends INSERT ... RETURNING.
+GRANT SELECT, INSERT ON TABLE "Notification" TO money_svc;
 
--- 4d. Read only.
-GRANT SELECT ON TABLE "Invoice", "TrialGrant" TO money_svc;
+-- 4d. Invoice and TrialGrant: the Stripe webhook upserts them. No DELETE.
+GRANT SELECT, INSERT, UPDATE ON TABLE "Invoice", "TrialGrant" TO money_svc;
 
 -- WS-12b: money-service refuses a revoked device by reading the row the token names. Read only.
 GRANT SELECT ON TABLE "user_sessions" TO money_svc;
@@ -114,3 +120,5 @@ TO core_app;
 --    read — never write — Subscription until cutover. Revoke this grant at
 --    cutover; see migration-cutover-table.md.
 GRANT SELECT ON TABLE "Subscription" TO core_app;
+
+COMMIT;

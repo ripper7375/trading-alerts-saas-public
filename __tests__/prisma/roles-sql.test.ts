@@ -5,7 +5,8 @@
 /**
  * `prisma/roles/roles.sql` revokes every table privilege of `money_svc` and `core_app` before it
  * grants, so a table missing from it is lost on the next run. This list is the table grants
- * production held on 2026-12-16; change it only together with the script.
+ * production held on 2026-12-16 plus migration `20261216000000_grant_money_svc_stripe_write_tables`;
+ * change it only together with the script.
  */
 
 import { readdirSync, readFileSync } from 'fs';
@@ -25,8 +26,8 @@ const EXPECTED: Record<string, Record<string, string>> = {
     DisbursementAuditLog: 'ALL',
     DisbursementTransaction: 'ALL',
     FraudAlert: 'ALL',
-    Invoice: 'SELECT',
-    Notification: 'INSERT',
+    Invoice: 'SELECT, INSERT, UPDATE',
+    Notification: 'SELECT, INSERT',
     OutboxEvent: 'ALL',
     Payment: 'ALL',
     PaymentBatch: 'ALL',
@@ -38,7 +39,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     SystemConfig: 'ALL',
     SystemConfigHistory: 'ALL',
     TransferOrder: 'ALL',
-    TrialGrant: 'SELECT',
+    TrialGrant: 'SELECT, INSERT, UPDATE',
     User: 'SELECT, UPDATE',
     WiseBatchGroup: 'ALL',
     WiseTransfer: 'ALL',
@@ -114,6 +115,53 @@ describe('prisma/roles/roles.sql', () => {
         table,
         true,
       ]);
+    }
+  });
+
+  it.each([
+    ['Notification', ['UPDATE', 'DELETE']],
+    ['Invoice', ['DELETE']],
+    ['TrialGrant', ['DELETE']],
+    ['User', ['INSERT', 'DELETE']],
+    ['user_sessions', ['INSERT', 'UPDATE', 'DELETE']],
+  ])('keeps money_svc refused on %s: %j', (table, refused) => {
+    const granted = tableGrants()
+      .filter((grant) => grant.role === 'money_svc' && grant.table === table)
+      .flatMap((grant) => grant.privileges.split(/\s*,\s*/));
+
+    expect(granted).toContain('SELECT');
+    for (const privilege of ['ALL', 'TRUNCATE', ...refused]) {
+      expect(granted).not.toContain(privilege);
+    }
+  });
+
+  it('has a migration that adds only the approved privileges, guarded by the role', () => {
+    const migration = read(
+      'prisma/migrations/20261216000000_grant_money_svc_stripe_write_tables/migration.sql'
+    ).replace(/--.*$/gm, '');
+
+    expect(migration).toMatch(
+      /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
+    );
+    expect(migration.match(/\bGRANT\b[^;]*;/g)).toEqual([
+      'GRANT SELECT ON TABLE "Notification" TO money_svc;',
+      'GRANT INSERT, UPDATE ON TABLE "Invoice", "TrialGrant" TO money_svc;',
+    ]);
+    expect(migration).not.toMatch(
+      /\b(DELETE|TRUNCATE|ALL|ALTER|DROP|CREATE|REVOKE)\b/
+    );
+  });
+
+  it('revokes and grants in one transaction', () => {
+    const begin = sql.indexOf('BEGIN;');
+    const commit = sql.indexOf('COMMIT;');
+
+    expect(begin).toBeGreaterThan(-1);
+    for (const role of Object.keys(EXPECTED)) {
+      expect(sql.indexOf(revoke(role))).toBeGreaterThan(begin);
+    }
+    for (const { index } of tableGrants()) {
+      expect(index).toBeLessThan(commit);
     }
   });
 

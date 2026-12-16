@@ -73,8 +73,12 @@ search it with `Grep` instead of bulk-reading.
   `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b **resolved** (built and pushed 2026-12-16; deploy check below), and
   go/no-go on WS-18 (nonce CSP) & WS-19 (Postgres TLS).
 - **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.
-  `roles.sql` reconciled with the `<PROD_DB>` table grants (2026-12-16, scratch-verified). **Open:** with
-  those grants `money_svc` is refused `notification.create`, `trialGrant.upsert`, `invoice.upsert`; check prod, then Davin decides.
+- **`money_svc` Stripe write grants (2026-12-16) — OPEN (Davin: commit, then apply):** Part A (`e3209e0d`) matched
+  `roles.sql` to the `<PROD_DB>` table grants. Part B (Davin approved: `Notification`, `Invoice`, `TrialGrant`) is
+  scratch-verified, ready for commit, **not on `<PROD_DB>`**: until then `notification.create`, `invoice.upsert` and
+  `trialGrant.upsert` are refused there. Apply `20261216000000_grant_money_svc_stripe_write_tables` **alone**:
+  `prisma db execute --file <its migration.sql>`, then `prisma migrate resolve --applied <name>`, both with
+  `--config prisma.production.config.ts`. Never `migrate deploy` (it would also apply `20261114000000`).
 - **WS-8b two-factor code limit (2026-12-16) — pushed, deploy check and smoke test OPEN (Davin):** after Vercel and operation-service
   (and its worker) are live: on a test account, 10 wrong codes over two sign-ins, then the next code of a third sign-in is refused (wait
   15 minutes afterwards). money-service untouched. Details in the security folder.
