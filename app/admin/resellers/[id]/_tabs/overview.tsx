@@ -74,6 +74,17 @@ export function OverviewTab({
   const [party, setParty] = useState<'COMPANY' | 'RESELLER'>('COMPANY');
   const [reason, setReason] = useState('');
   const [fraud, setFraud] = useState(false);
+  const [copiedHash, setCopiedHash] = useState<string | null>(null);
+
+  const copyHash = async (contract: ContractDto): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(contract.scheduleASha256);
+      setCopiedHash(contract.id);
+      window.setTimeout(() => setCopiedHash(null), 2000);
+    } catch {
+      setMessage('Copy was blocked: select the hash above and copy it by hand');
+    }
+  };
 
   const done = async (text: string): Promise<null> => {
     setMessage(text);
@@ -261,9 +272,52 @@ export function OverviewTab({
                 <span>Min geo {c.minGeoSharePct}%</span>
               </div>
               <div className="break-all font-mono text-xs text-muted-foreground">
-                Schedule A SHA-256: {c.scheduleASha256} · template{' '}
-                {c.agreementTemplateVersion} ({c.agreementLanguage})
+                Schedule A SHA-256:{' '}
+                <span data-testid="schedule-a-sha">{c.scheduleASha256}</span> ·
+                template {c.agreementTemplateVersion} ({c.agreementLanguage})
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void copyHash(c)}
+                >
+                  {copiedHash === c.id ? 'Copied' : 'Copy Schedule A SHA-256'}
+                </Button>
+                {c.status === 'DRAFT' ||
+                c.status === 'SCHEDULED' ||
+                c.status === 'ACTIVE' ? (
+                  <a
+                    className="rounded-md border px-3 py-1 text-sm"
+                    href={`${base}/contracts/${c.id}/draft-docx`}
+                    download
+                  >
+                    Download Filled Draft (.docx)
+                  </a>
+                ) : null}
+              </div>
+              {c.scheduleASummary.length > 0 ? (
+                <details className="rounded border bg-muted/30 px-3 py-2 text-xs">
+                  <summary className="cursor-pointer font-medium">
+                    Schedule A summary
+                  </summary>
+                  <table
+                    className="mt-2 w-full text-left"
+                    data-testid="schedule-a-summary"
+                  >
+                    <tbody>
+                      {c.scheduleASummary.map((line) => (
+                        <tr key={line.label} className="border-t">
+                          <th className="py-1 pr-4 font-normal text-muted-foreground">
+                            {line.label}
+                          </th>
+                          <td className="py-1">{line.value}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              ) : null}
               {c.signedAt ? (
                 <div className="text-xs">
                   Signed {fmtDateTime(c.signedAt)} by {c.signerName}
@@ -516,9 +570,21 @@ export function OverviewTab({
         }}
       >
         {dialog?.kind === 'activate' ? (
-          <p className="break-all font-mono text-xs text-muted-foreground">
-            Expected Schedule A SHA-256: {dialog.contract.scheduleASha256}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="break-all font-mono text-xs text-muted-foreground">
+              Expected Schedule A SHA-256: {dialog.contract.scheduleASha256}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              type="button"
+              onClick={() => void copyHash(dialog.contract)}
+            >
+              {copiedHash === dialog.contract.id
+                ? 'Copied'
+                : 'Copy Schedule A SHA-256'}
+            </Button>
+          </div>
         ) : null}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Field label="Signed on" htmlFor="a-date">

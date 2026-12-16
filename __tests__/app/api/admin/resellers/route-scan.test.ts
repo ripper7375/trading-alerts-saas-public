@@ -36,8 +36,10 @@ const read = (file: string): string =>
 
 const EXPECTED = [
   'app/api/admin/resellers/[id]/batches/route.ts',
+  'app/api/admin/resellers/[id]/codes/report-sold/route.ts',
   'app/api/admin/resellers/[id]/codes/route.ts',
   'app/api/admin/resellers/[id]/contracts/[contractId]/document/route.ts',
+  'app/api/admin/resellers/[id]/contracts/[contractId]/draft-docx/route.ts',
   'app/api/admin/resellers/[id]/contracts/[contractId]/serve-notice/route.ts',
   'app/api/admin/resellers/[id]/contracts/[contractId]/terminate-breach/route.ts',
   'app/api/admin/resellers/[id]/contracts/route.ts',
@@ -85,7 +87,7 @@ function dbTouchers(source: string): string[] {
 }
 
 describe('the route set', () => {
-  it('is exactly the 21 documented routes (15 from Milestone 3, 6 from Milestone 4)', () => {
+  it('is exactly the 23 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish)', () => {
     expect(ROUTES).toEqual(EXPECTED);
   });
 });
@@ -257,6 +259,66 @@ describe('Milestone 4 routes that read or write nothing privileged', () => {
         /forwardPrivileged|X-Payout-Step-Up|withStepUp|StepUp/
       );
     }
+  });
+});
+
+describe('the pre-merge polish routes', () => {
+  it('report-sold validates a strict body, passes the admin as actor and writes through reportCodesSold only', () => {
+    const source = read(
+      'app/api/admin/resellers/[id]/codes/report-sold/route.ts'
+    );
+    expect(source).toContain('parseJsonBody(request, reportSoldSchema)');
+    expect(source).toContain("actorRole: 'ADMIN'");
+    expect(source).toContain('resellerId: id');
+    expect(source).toContain('adminJson(result)');
+    expect(source).not.toMatch(/prisma|forwardPrivileged|StepUp/);
+    expect(source.indexOf('requireAdmin()')).toBeLessThan(
+      source.indexOf('parseJsonBody(')
+    );
+  });
+
+  it('draft-docx is GET only, scopes the contract to the reseller in the path, audits and never caches', () => {
+    const file =
+      'app/api/admin/resellers/[id]/contracts/[contractId]/draft-docx/route.ts';
+    const source = read(file)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    expect(source).toMatch(/export async function GET\b/);
+    expect(source).not.toMatch(
+      /export async function (POST|PATCH|PUT|DELETE)\b/
+    );
+    expect(source).toContain('contract.resellerId !== id');
+    expect(source).toContain('CONTRACT_DRAFT_DOWNLOADED');
+    expect(source).toContain('...NO_STORE');
+    expect(source).toContain(
+      "'application/vnd.openxmlformats-officedocument.wordprocessingml.document'"
+    );
+    expect(source).toMatch(/Content-Disposition.*attachment; filename=/);
+    // the stored hash must equal the recomputed one, and the audit row names no plaintext secret
+    expect(source).toContain(
+      'computeScheduleASha256(terms) !== contract.scheduleASha256'
+    );
+    expect(source).not.toMatch(/signedDocumentKey|decryptPaymentDetails/);
+    expect(source.indexOf('requireAdmin()')).toBeLessThan(
+      source.indexOf('prisma.')
+    );
+  });
+
+  it('the .docx templates are bundled and traced into the draft-docx function', () => {
+    for (const name of [
+      'DavinTrade_LLC_Reseller_Agreement_EN-v3.docx',
+      'DavinTrade_LLC_Reseller_Agreement_TH-v3.docx',
+    ]) {
+      expect(
+        fs.existsSync(path.join(ROOT, 'lib/reseller/templates', name))
+      ).toBe(true);
+    }
+    const config = read('next.config.js');
+    expect(config).toContain('outputFileTracingIncludes');
+    expect(config).toContain(
+      "'/api/admin/resellers/[id]/contracts/[contractId]/draft-docx'"
+    );
+    expect(config).toContain("'./lib/reseller/templates/*.docx'");
   });
 });
 

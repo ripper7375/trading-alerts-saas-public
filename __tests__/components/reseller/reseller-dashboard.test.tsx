@@ -70,6 +70,7 @@ const base = {
       pendingExpiresAt: '2027-01-01T00:00:00.000Z',
       settlementId: null,
       unlockedAt: null,
+      soldReportedAt: null,
     },
     {
       id: 'c2',
@@ -80,6 +81,7 @@ const base = {
       pendingExpiresAt: '2027-01-01T00:00:00.000Z',
       settlementId: null,
       unlockedAt: null,
+      soldReportedAt: null,
     },
     {
       id: 'c3',
@@ -90,6 +92,7 @@ const base = {
       pendingExpiresAt: '2027-01-01T00:00:00.000Z',
       settlementId: 's0',
       unlockedAt: '2026-12-02T00:00:00.000Z',
+      soldReportedAt: null,
     },
     {
       id: 'c4',
@@ -100,6 +103,7 @@ const base = {
       pendingExpiresAt: '2027-01-01T00:00:00.000Z',
       settlementId: 's0',
       unlockedAt: '2026-12-02T00:00:00.000Z',
+      soldReportedAt: null,
     },
   ],
   settlements: [
@@ -154,9 +158,25 @@ function reply(url: string, init?: RequestInit): Promise<unknown> {
       }),
     });
   }
+  if (url === '/api/reseller/codes/report-sold' && init?.method === 'POST') {
+    return Promise.resolve({
+      ok: reportReply.ok,
+      status: reportReply.status,
+      json: async () => reportReply.body,
+    });
+  }
   return Promise.reject(new Error(`unexpected ${url}`));
 }
 let checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_1';
+let reportReply: {
+  ok: boolean;
+  status: number;
+  body: Record<string, unknown>;
+} = {
+  ok: true,
+  status: 200,
+  body: { reported: 2, soldReportedAt: '2026-12-17T09:00:00.000Z' },
+};
 
 function mount() {
   return render(
@@ -171,6 +191,11 @@ beforeEach(() => {
   search = '';
   setPrefs();
   checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_1';
+  reportReply = {
+    ok: true,
+    status: 200,
+    body: { reported: 2, soldReportedAt: '2026-12-17T09:00:00.000Z' },
+  };
   fetchMock = jest.fn((url: string, init?: RequestInit) => reply(url, init));
   global.fetch = fetchMock as unknown as typeof fetch;
   Object.defineProperty(window, 'location', {
@@ -265,6 +290,115 @@ describe('codes and card checkout', () => {
     expect(screen.getByTestId('reseller-settlements')).toHaveTextContent(
       'Waiting for payment'
     );
+  });
+});
+
+describe('Mark Sold / Report Sale', () => {
+  const reportCall = () =>
+    fetchMock.mock.calls.find(
+      ([url]) => url === '/api/reseller/codes/report-sold'
+    );
+
+  async function openCodes(): Promise<void> {
+    mount();
+    await screen.findByTestId('reseller-contract');
+    fireEvent.click(screen.getByRole('tab', { name: 'Codes and payment' }));
+    await screen.findByTestId('reseller-codes');
+  }
+
+  it('keeps the button off until an unreported unpaid code is chosen, and states the SLA window', async () => {
+    await openCodes();
+
+    expect(
+      screen.getByRole('button', { name: 'Mark Sold / Report Sale' })
+    ).toBeDisabled();
+    expect(screen.getByTestId('reseller-report-sold-box')).toHaveTextContent(
+      '48-hour window'
+    );
+  });
+
+  it('reports only the chosen codes (ids only) and shows the confirmation', async () => {
+    await openCodes();
+
+    fireEvent.click(screen.getByLabelText('TON-001'));
+    fireEvent.click(screen.getByLabelText('TON-002'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mark Sold / Report Sale' })
+    );
+
+    await screen.findByText(/2 code\(s\) reported as sold/);
+    expect(
+      JSON.parse((reportCall()![1] as RequestInit).body as string)
+    ).toEqual({
+      codeIds: ['c1', 'c2'],
+    });
+    // the dashboard is reloaded so the SLA badge appears
+    expect(
+      fetchMock.mock.calls.filter(([u]) => u === '/api/reseller/dashboard')
+        .length
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it('sends the collection date and time the partner typed, as an ISO instant', async () => {
+    await openCodes();
+
+    fireEvent.click(screen.getByLabelText('TON-001'));
+    fireEvent.change(screen.getByLabelText(/Date and time you collected/), {
+      target: { value: '2026-12-16T08:30' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mark Sold / Report Sale' })
+    );
+
+    await screen.findByRole('status');
+    const body = JSON.parse((reportCall()![1] as RequestInit).body as string);
+    expect(body.codeIds).toEqual(['c1']);
+    expect(body.soldAt).toBe(new Date('2026-12-16T08:30').toISOString());
+  });
+
+  it.each([
+    ['ALREADY_REPORTED', 409, /already reported/],
+    ['INVALID_SOLD_AT', 400, /collection date must not be in the future/],
+    ['NOT_FOUND', 404, /already reported or are no longer unpaid/],
+  ])('shows a plain message for %s', async (code, status, message) => {
+    reportReply = { ok: false, status, body: { code } };
+    await openCodes();
+
+    fireEvent.click(screen.getByLabelText('TON-001'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mark Sold / Report Sale' })
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('shows a Sold badge, the report time and the pay-by time on a reported code, which cannot be reported twice', async () => {
+    const original = base.codes[0]!;
+    base.codes[0] = {
+      ...original,
+      soldReportedAt: '2026-12-16T10:00:00.000Z',
+    } as unknown as typeof original;
+    try {
+      await openCodes();
+
+      const row = screen.getByText('TON-001').closest('tr')!;
+      expect(within(row).getByTestId('reseller-code-sold')).toHaveTextContent(
+        'Sold'
+      );
+      expect(within(row).getByTestId('reseller-code-sold')).toHaveTextContent(
+        /Pay by/
+      );
+      // it can still be paid for, but choosing only it leaves "Report" disabled
+      fireEvent.click(screen.getByLabelText('TON-001'));
+      expect(
+        screen.getByRole('button', { name: 'Mark Sold / Report Sale' })
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: 'Pay now with card (Stripe)' })
+      ).toBeEnabled();
+    } finally {
+      base.codes[0] = original;
+    }
   });
 });
 

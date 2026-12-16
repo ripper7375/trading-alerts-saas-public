@@ -46,6 +46,8 @@ export interface PortalCodeDto {
   /** The checkout this code is bound to, while one is open. */
   settlementId: string | null;
   unlockedAt: string | null;
+  /** When the reseller reported the sale (the remittance-SLA anchor); null until reported. */
+  soldReportedAt: string | null;
 }
 
 export function serializePortalCode(row: {
@@ -57,6 +59,7 @@ export function serializePortalCode(row: {
   pendingExpiresAt: Date;
   settlementId: string | null;
   unlockedAt: Date | null;
+  soldReportedAt: Date | null;
 }): PortalCodeDto {
   return {
     id: row.id,
@@ -69,6 +72,9 @@ export function serializePortalCode(row: {
     pendingExpiresAt: row.pendingExpiresAt.toISOString(),
     settlementId: row.settlementId,
     unlockedAt: row.unlockedAt ? row.unlockedAt.toISOString() : null,
+    soldReportedAt: row.soldReportedAt
+      ? row.soldReportedAt.toISOString()
+      : null,
   };
 }
 
@@ -189,6 +195,7 @@ export async function buildResellerDashboard(
           pendingExpiresAt: true,
           settlementId: true,
           unlockedAt: true,
+          soldReportedAt: true,
         },
       }),
       prisma.resellerSettlement.findMany({

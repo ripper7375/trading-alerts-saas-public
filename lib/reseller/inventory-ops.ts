@@ -353,3 +353,166 @@ export async function revokeCode(
     return { id: codeId, status: 'REVOKED' as const };
   });
 }
+
+const SOLD_AT_FUTURE_SKEW_MS = 5 * 60_000;
+const SOLD_AT_MAX_AGE_DAYS = 90;
+const REPORT_SOLD_MAX_CODES = 50;
+
+export interface ReportCodesSoldInput {
+  resellerId: string;
+  /** Optional narrowing: every listed code must belong to this contract. */
+  contractId?: string;
+  codeIds: string[];
+  /** When the money was collected from the end user; defaults to now. */
+  soldAt?: Date;
+  actorId: string;
+  actorRole: 'ADMIN' | 'RESELLER';
+  ipAddress: string | null;
+  /** Test seam for the clock. */
+  now?: Date;
+}
+
+/**
+ * Stamps `ResellerCode.soldReportedAt` on unpaid stock: the reseller (or an admin on the
+ * reseller's behalf) reports that the codes were sold and the end user's money collected. That
+ * stamp is the anchor of the remittance SLA (Agreement 9.4): the watchlist and the
+ * `reseller-sla-alerts` cron flag a code still unpaid `remittanceSlaHours` after it.
+ *
+ * All-or-nothing: every code must belong to the reseller (a non-owner learns nothing: 404), be
+ * PENDING_PAYMENT and not reported yet (409), or nothing changes. `soldReportedAt` is not a sealed
+ * column of `reseller_code_guard`, so the update is legal exactly while the code is unpaid. The
+ * audit row carries sequence labels only, never a plaintext code.
+ */
+export async function reportCodesSold(input: ReportCodesSoldInput) {
+  const now = input.now ?? new Date();
+  const { resellerId, actorId, actorRole } = input;
+
+  const unique = [...new Set(input.codeIds)];
+  if (
+    unique.length !== input.codeIds.length ||
+    unique.length < 1 ||
+    unique.length > REPORT_SOLD_MAX_CODES
+  ) {
+    throw new AdminApiError(
+      400,
+      'INVALID_INPUT',
+      `Report 1 to ${REPORT_SOLD_MAX_CODES} distinct codes`
+    );
+  }
+
+  const soldAt = input.soldAt ?? now;
+  if (Number.isNaN(soldAt.getTime())) {
+    throw new AdminApiError(400, 'INVALID_SOLD_AT', 'The date is not valid');
+  }
+  if (soldAt.getTime() > now.getTime() + SOLD_AT_FUTURE_SKEW_MS) {
+    throw new AdminApiError(
+      400,
+      'INVALID_SOLD_AT',
+      'The collection date cannot be in the future'
+    );
+  }
+  if (soldAt.getTime() < now.getTime() - SOLD_AT_MAX_AGE_DAYS * DAY_MS) {
+    throw new AdminApiError(
+      400,
+      'INVALID_SOLD_AT',
+      `The collection date cannot be more than ${SOLD_AT_MAX_AGE_DAYS} days ago`
+    );
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const profile = await tx.resellerProfile.findUnique({
+      where: { id: resellerId },
+      select: { id: true, status: true },
+    });
+    if (!profile)
+      throw new AdminApiError(404, 'NOT_FOUND', 'Reseller not found');
+    if (actorRole === 'RESELLER' && profile.status !== 'ACTIVE') {
+      throw new AdminApiError(
+        409,
+        'RESELLER_NOT_ACTIVE',
+        'The reseller is not active'
+      );
+    }
+
+    const rows = await tx.resellerCode.findMany({
+      where: {
+        id: { in: unique },
+        resellerId,
+        ...(input.contractId ? { contractId: input.contractId } : {}),
+      },
+      select: {
+        id: true,
+        sequenceLabel: true,
+        status: true,
+        soldReportedAt: true,
+        contract: { select: { startDate: true } },
+      },
+    });
+    // a code of another reseller (or none at all) looks exactly like a missing one
+    if (rows.length !== unique.length) {
+      throw new AdminApiError(404, 'NOT_FOUND', 'Code not found');
+    }
+    if (rows.some((r) => r.status !== 'PENDING_PAYMENT')) {
+      throw new AdminApiError(
+        409,
+        'INVALID_STATE',
+        'Only unpaid codes can be reported as sold'
+      );
+    }
+    if (rows.some((r) => r.soldReportedAt !== null)) {
+      throw new AdminApiError(
+        409,
+        'ALREADY_REPORTED',
+        'A sale of one of these codes was already reported'
+      );
+    }
+    if (rows.some((r) => soldAt.getTime() < r.contract.startDate.getTime())) {
+      throw new AdminApiError(
+        400,
+        'INVALID_SOLD_AT',
+        'The collection date is before the contract started'
+      );
+    }
+
+    const moved = await tx.resellerCode.updateMany({
+      where: {
+        id: { in: unique },
+        resellerId,
+        status: 'PENDING_PAYMENT',
+        soldReportedAt: null,
+      },
+      data: { soldReportedAt: soldAt },
+    });
+    if (moved.count !== unique.length) {
+      // a concurrent change: the throw rolls the transaction back
+      throw new AdminApiError(
+        409,
+        'INVALID_STATE',
+        'The codes changed; reload and retry'
+      );
+    }
+
+    const sequenceLabels = rows.map((r) => r.sequenceLabel).sort();
+    await writeResellerAudit(tx, {
+      resellerId,
+      actorId,
+      actorRole,
+      action: RESELLER_ADMIN_ACTION.CODES_REPORTED_SOLD,
+      entityType: 'ResellerProfile',
+      entityId: resellerId,
+      // sequence labels only: never a plaintext code in the audit trail
+      metadata: {
+        count: unique.length,
+        sequenceLabels,
+        soldAt: soldAt.toISOString(),
+      },
+      ipAddress: input.ipAddress,
+    });
+
+    return {
+      reported: unique.length,
+      soldReportedAt: soldAt.toISOString(),
+      sequenceLabels,
+    };
+  });
+}

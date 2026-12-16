@@ -11,6 +11,8 @@
  *  - answers go through `portalJson` / `handlePortalError` (`Cache-Control: no-store`);
  *  - the dashboard shows no redeemer PII and no ciphertext: its builder never names them;
  *  - the checkout route has a budget, validates with zod and forwards (no local write, no Stripe SDK);
+ *  - the report-sold route has a budget, validates with a strict zod body and writes only through
+ *    `reportCodesSold` with the session reseller (never a reseller id from the client);
  *  - the admin-only video actions are not reachable from the portal schema.
  */
 
@@ -39,6 +41,7 @@ const PORTAL_ROUTES = walk(BASE)
   .sort();
 
 const EXPECTED = [
+  'app/api/reseller/codes/report-sold/route.ts',
   'app/api/reseller/dashboard/route.ts',
   'app/api/reseller/settlements/stripe-checkout/route.ts',
   'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
@@ -46,7 +49,7 @@ const EXPECTED = [
 ].sort();
 
 describe('self-serve reseller routes', () => {
-  it('are exactly the four of the design (plus the customer redeem route, which is not one of them)', () => {
+  it('are exactly the four of the design plus report-sold (and the customer redeem route, which is not one of them)', () => {
     expect(PORTAL_ROUTES).toEqual(EXPECTED);
     expect(walk(BASE)).toContain(`${BASE}/redeem/route.ts`);
   });
@@ -64,6 +67,8 @@ describe('self-serve reseller routes', () => {
         'submitVideo(',
         'patchVideo(',
         'submitBonusClaim(',
+        'reportCodesSold(',
+        'portalReportSoldSchema.parse(',
         'enforcePortalRateLimit(',
         'parseJsonBody(',
         'parseMultipart(',
@@ -121,6 +126,23 @@ describe('self-serve reseller routes', () => {
     expect(checkout).not.toMatch(
       /from 'stripe'|getStripeClient|prisma|resellerSettlement|resellerCode/
     );
+  });
+
+  it('report-sold takes its budget, parses a strict body and acts as the session reseller only', () => {
+    const src = read('app/api/reseller/codes/report-sold/route.ts');
+    expect(src).toContain('PORTAL_BUDGETS.reportSold');
+    expect(src).toContain('portalReportSoldSchema.parse(raw)');
+    expect(src).toContain('resellerId: reseller.id');
+    expect(src).toContain("actorRole: 'RESELLER'");
+    expect(src).not.toMatch(/prisma|forwardStripeCheckout|from 'stripe'/);
+    const schemas = read('lib/reseller/admin-schemas.ts');
+    const block = schemas.slice(
+      schemas.indexOf('export const reportSoldSchema')
+    );
+    expect(
+      block.slice(0, block.indexOf('export type ReportSoldInput'))
+    ).toContain('.strict()');
+    expect(schemas).not.toMatch(/reportSoldSchema[\s\S]{0,400}resellerId/);
   });
 
   it('the portal video schema refuses the admin-only actions before parsing', () => {

@@ -69,6 +69,7 @@ const codeRow = (over: Record<string, unknown>) => ({
   pendingExpiresAt: new Date('2027-01-01T00:00:00.000Z'),
   settlementId: null,
   unlockedAt: null,
+  soldReportedAt: null,
   ...over,
 });
 
@@ -112,6 +113,28 @@ describe('serializePortalCode', () => {
   ])('shows the code itself for %s: %s', (status, visible) => {
     const dto = serializePortalCode(codeRow({ status }));
     expect(dto.code).toBe(visible ? 'DAVIN-TON-ABCDEFGHJK' : null);
+  });
+
+  it('carries the sale-report time (the remittance SLA anchor) as ISO, or null until reported', () => {
+    expect(
+      serializePortalCode(codeRow({ status: 'PENDING_PAYMENT' })).soldReportedAt
+    ).toBeNull();
+    expect(
+      serializePortalCode(
+        codeRow({
+          status: 'PENDING_PAYMENT',
+          soldReportedAt: new Date('2026-12-16T10:00:00.000Z'),
+        })
+      ).soldReportedAt
+    ).toBe('2026-12-16T10:00:00.000Z');
+  });
+
+  it('the dashboard selects soldReportedAt for the session reseller codes', async () => {
+    await buildResellerDashboard(context, NOW);
+
+    expect(mock.codeMany.mock.calls[0]![0].select).toMatchObject({
+      soldReportedAt: true,
+    });
   });
 
   it('carries the redemption DATE only, and no redeemer field', () => {

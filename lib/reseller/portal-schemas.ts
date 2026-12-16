@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import {
   patchVideoSchema,
+  reportSoldSchema,
   submitVideoSchema,
   type PatchVideoInput,
   type SubmitVideoInput,
@@ -27,6 +28,9 @@ export const portalCheckoutSchema = z
     message: 'A code is listed twice',
     path: ['codeIds'],
   });
+
+/** `{ codeIds, soldAt? }`: the reseller reports unpaid codes as sold (starts the remittance SLA). */
+export const portalReportSoldSchema = reportSoldSchema;
 
 /** Everything a reseller may do to a video: draft it, publish it once approved, store ad codes. */
 export const PORTAL_VIDEO_ACTIONS = [

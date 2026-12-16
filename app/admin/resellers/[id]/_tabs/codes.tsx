@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
-import { adminApi, fmtDate } from '../../_lib/api';
+import { adminApi, fmtDate, fmtDateTime } from '../../_lib/api';
 import type { CodeDto, ContractDto } from '../../_lib/types';
 import { ActionDialog, Field, StatusBadge, selectClass } from '../../_lib/ui';
 
@@ -45,6 +45,9 @@ export function CodesTab({
   const [revoking, setRevoking] = useState<CodeDto | null>(null);
   const [reason, setReason] = useState('');
   const [basis, setBasis] = useState('UNPAID_STOCK');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [marking, setMarking] = useState(false);
+  const [soldAt, setSoldAt] = useState('');
 
   const load = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page) });
@@ -59,6 +62,19 @@ export function CodesTab({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Only unpaid codes whose sale was not reported yet can be marked sold.
+  const reportable = (list?.codes ?? []).filter(
+    (c) => c.status === 'PENDING_PAYMENT' && !c.soldReportedAt
+  );
+  const pickedIds = reportable.filter((c) => picked.has(c.id)).map((c) => c.id);
+  const toggle = (id: string): void =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <div className="space-y-4">
@@ -97,6 +113,16 @@ export function CodesTab({
             )
           )}
         </select>
+        <Button
+          variant="outline"
+          disabled={pickedIds.length === 0}
+          onClick={() => {
+            setSoldAt('');
+            setMarking(true);
+          }}
+        >
+          Mark sold{pickedIds.length > 0 ? ` (${pickedIds.length})` : ''}
+        </Button>
         {active.length === 0 ? (
           <span className="text-sm text-muted-foreground">
             An active contract is needed to issue codes.
@@ -119,9 +145,11 @@ export function CodesTab({
           <table className="w-full text-sm">
             <thead className="border-b text-left text-xs text-muted-foreground">
               <tr>
+                <th className="px-4 py-2" />
                 <th className="px-4 py-2">Label</th>
                 <th className="px-4 py-2">Code</th>
                 <th className="px-4 py-2">Status</th>
+                <th className="px-4 py-2">Sale reported</th>
                 <th className="px-4 py-2">Unpaid until</th>
                 <th className="px-4 py-2" />
               </tr>
@@ -129,10 +157,23 @@ export function CodesTab({
             <tbody>
               {(list?.codes ?? []).map((c) => (
                 <tr key={c.id} className="border-b last:border-0">
+                  <td className="px-4 py-2">
+                    {c.status === 'PENDING_PAYMENT' && !c.soldReportedAt ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${c.sequenceLabel}`}
+                        checked={picked.has(c.id)}
+                        onChange={() => toggle(c.id)}
+                      />
+                    ) : null}
+                  </td>
                   <td className="px-4 py-2 font-mono">{c.sequenceLabel}</td>
                   <td className="px-4 py-2 font-mono">{c.code}</td>
                   <td className="px-4 py-2">
                     <StatusBadge status={c.status} />
+                  </td>
+                  <td className="px-4 py-2" data-testid="admin-code-sold">
+                    {fmtDateTime(c.soldReportedAt)}
                   </td>
                   <td className="px-4 py-2">
                     {c.status === 'PENDING_PAYMENT'
@@ -165,7 +206,7 @@ export function CodesTab({
               {list && list.codes.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={7}
                     className="px-4 py-6 text-center text-muted-foreground"
                   >
                     No codes.
@@ -240,6 +281,41 @@ export function CodesTab({
             max={10}
             value={count}
             onChange={(e) => setCount(Number(e.target.value))}
+          />
+        </Field>
+      </ActionDialog>
+
+      <ActionDialog
+        open={marking}
+        title={`Mark ${pickedIds.length} code(s) as sold`}
+        description="Records that the reseller sold these codes and collected the money. It starts the remittance SLA clock for each of them."
+        submitLabel="Mark sold"
+        submitDisabled={pickedIds.length === 0}
+        onClose={() => setMarking(false)}
+        onSubmit={async () => {
+          const when = soldAt ? new Date(soldAt) : null;
+          if (when && Number.isNaN(when.getTime())) return 'Invalid date';
+          const r = await adminApi(`${base}/codes/report-sold`, {
+            json: when
+              ? { codeIds: pickedIds, soldAt: when.toISOString() }
+              : { codeIds: pickedIds },
+          });
+          if (!r.ok) return r.error;
+          setPicked(new Set());
+          await load();
+          await reload();
+          return null;
+        }}
+      >
+        <Field
+          label="Date and time the money was collected (optional, defaults to now)"
+          htmlFor="s-sold-at"
+        >
+          <Input
+            id="s-sold-at"
+            type="datetime-local"
+            value={soldAt}
+            onChange={(e) => setSoldAt(e.target.value)}
           />
         </Field>
       </ActionDialog>

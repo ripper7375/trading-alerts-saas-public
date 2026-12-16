@@ -45,6 +45,8 @@ export interface ContractDto {
   agreementTemplateVersion: string;
   agreementLanguage: string;
   scheduleASha256: string;
+  /** Plain-text Schedule A lines (`formatScheduleASummary`); empty if the figures are invalid. */
+  scheduleASummary: Array<{ label: string; value: string }>;
   signerName: string | null;
   signedAt: string | null;
   hasSignedDocument: boolean;
@@ -83,6 +85,8 @@ export interface CodeDto {
   status: string;
   durationDays: number;
   pendingExpiresAt: string;
+  /** When the sale was reported (starts the remittance SLA); null until reported. */
+  soldReportedAt: string | null;
   settlementId: string | null;
   redeemedAt: string | null;
 }

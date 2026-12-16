@@ -40,12 +40,16 @@ export function CodesTab({
   data: DashboardData;
   onChanged: () => void;
 }): React.ReactElement {
-  const { t, formatDate } = useLocale();
+  const { t, formatDate, formatDateTime } = useLocale();
   const [filter, setFilter] = useState<Filter>('ALL');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [soldAtInput, setSoldAtInput] = useState('');
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportMessage, setReportMessage] = useState<string | null>(null);
 
   const unitPrice = data.contract?.codePriceUsd ?? '0';
   const rows = useMemo(
@@ -60,6 +64,23 @@ export function CodesTab({
       ),
     [data.codes]
   );
+  // Unpaid codes whose sale was not reported yet: "Mark Sold / Report Sale" starts the SLA clock.
+  const reportable = useMemo(
+    () =>
+      data.codes.filter(
+        (c) => c.status === 'PENDING_PAYMENT' && !c.soldReportedAt
+      ),
+    [data.codes]
+  );
+  const slaHours = data.contract?.remittanceSlaHours ?? 48;
+  const payIds = useMemo(() => {
+    const ok = new Set(payable.map((c) => c.id));
+    return [...selected].filter((id) => ok.has(id));
+  }, [payable, selected]);
+  const reportIds = useMemo(() => {
+    const ok = new Set(reportable.map((c) => c.id));
+    return [...selected].filter((id) => ok.has(id));
+  }, [reportable, selected]);
 
   const toggle = (id: string): void =>
     setSelected((prev) => {
@@ -85,7 +106,7 @@ export function CodesTab({
     setError(null);
     const reply = await portalPost<{ checkoutUrl?: string }>(
       '/api/reseller/settlements/stripe-checkout',
-      { codeIds: [...selected] }
+      { codeIds: payIds }
     );
     if (reply.ok && isStripeUrl(reply.data.checkoutUrl)) {
       window.location.assign(reply.data.checkoutUrl);
@@ -114,6 +135,66 @@ export function CodesTab({
                 'The payment page could not be opened. Please try again.'
               )
     );
+    onChanged();
+  };
+
+  const reportSold = async (): Promise<void> => {
+    setReporting(true);
+    setReportError(null);
+    setReportMessage(null);
+    const soldAt = soldAtInput ? new Date(soldAtInput) : null;
+    if (soldAt && Number.isNaN(soldAt.getTime())) {
+      setReporting(false);
+      setReportError(
+        t(
+          'reseller.codes.report_error.date',
+          'The collection date must not be in the future, more than 90 days ago, or before your contract started.'
+        )
+      );
+      return;
+    }
+    const reply = await portalPost<{ reported?: number }>(
+      '/api/reseller/codes/report-sold',
+      soldAt
+        ? { codeIds: reportIds, soldAt: soldAt.toISOString() }
+        : { codeIds: reportIds }
+    );
+    setReporting(false);
+    if (reply.ok) {
+      setReportMessage(
+        t(
+          'reseller.codes.report_success',
+          '{count} code(s) reported as sold. Your payment window has started.'
+        ).replace('{count}', String(reply.data.reported ?? reportIds.length))
+      );
+      setSelected(new Set());
+      setSoldAtInput('');
+    } else {
+      const code = reply.data.code;
+      setReportError(
+        code === 'ALREADY_REPORTED' ||
+          code === 'INVALID_STATE' ||
+          code === 'NOT_FOUND'
+          ? t(
+              'reseller.codes.report_error.state',
+              'Some of these codes were already reported or are no longer unpaid. Refresh and choose again.'
+            )
+          : code === 'INVALID_SOLD_AT'
+            ? t(
+                'reseller.codes.report_error.date',
+                'The collection date must not be in the future, more than 90 days ago, or before your contract started.'
+              )
+            : reply.status === 429
+              ? t(
+                  'reseller.codes.report_error.rate',
+                  'Too many attempts. Please wait a while and try again.'
+                )
+              : t(
+                  'reseller.codes.report_error.generic',
+                  'The sale could not be reported. Please try again.'
+                )
+      );
+    }
     onChanged();
   };
 
@@ -165,6 +246,9 @@ export function CodesTab({
                     {t('reseller.codes.col_status', 'Status')}
                   </th>
                   <th className="p-2 text-start">
+                    {t('reseller.codes.col_sold', 'Sale reported')}
+                  </th>
+                  <th className="p-2 text-start">
                     {t('reseller.codes.col_redeemed', 'Redeemed on')}
                   </th>
                 </tr>
@@ -173,7 +257,7 @@ export function CodesTab({
                 {rows.map((row) => {
                   const canSelect =
                     row.status === 'PENDING_PAYMENT' &&
-                    row.settlementId === null;
+                    (row.settlementId === null || !row.soldReportedAt);
                   return (
                     <tr
                       key={row.id}
@@ -217,6 +301,36 @@ export function CodesTab({
                           ? ` (${t('reseller.codes.in_checkout', 'in checkout')})`
                           : ''}
                       </td>
+                      <td className="p-2" data-testid="reseller-code-sold">
+                        {row.soldReportedAt ? (
+                          <span className="inline-flex flex-col gap-0.5">
+                            <span className="inline-flex w-fit rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                              {t('reseller.codes.sold_badge', 'Sold')}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {formatDateTime(row.soldReportedAt)}
+                            </span>
+                            {row.status === 'PENDING_PAYMENT' ? (
+                              <span className="text-xs text-muted-foreground">
+                                {t(
+                                  'reseller.codes.pay_by',
+                                  'Pay by {date}'
+                                ).replace(
+                                  '{date}',
+                                  formatDateTime(
+                                    new Date(
+                                      new Date(row.soldReportedAt).getTime() +
+                                        slaHours * 3_600_000
+                                    )
+                                  )
+                                )}
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : (
+                          '-'
+                        )}
+                      </td>
                       <td className="p-2">
                         {row.redeemedAt ? formatDate(row.redeemedAt) : '-'}
                       </td>
@@ -238,13 +352,13 @@ export function CodesTab({
                 <p className="font-medium text-foreground">
                   {t('reseller.codes.selected', '{count} selected').replace(
                     '{count}',
-                    String(selected.size)
+                    String(payIds.length)
                   )}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {t('reseller.codes.total', 'Total: {total}').replace(
                     '{total}',
-                    formatUsd(totalUsd(unitPrice, selected.size))
+                    formatUsd(totalUsd(unitPrice, payIds.length))
                   )}
                 </p>
               </div>
@@ -258,7 +372,7 @@ export function CodesTab({
                 </Button>
                 <Button
                   type="button"
-                  disabled={selected.size === 0 || paying}
+                  disabled={payIds.length === 0 || paying}
                   onClick={pay}
                 >
                   {paying
@@ -279,6 +393,63 @@ export function CodesTab({
             {error ? (
               <p role="alert" className="text-sm text-destructive">
                 {error}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {reportable.length > 0 ? (
+          <div
+            className="mt-4 space-y-3 rounded-md bg-muted p-4"
+            data-testid="reseller-report-sold-box"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor="reseller-sold-at"
+                  className="block text-sm font-medium text-foreground"
+                >
+                  {t(
+                    'reseller.codes.report_date',
+                    'Date and time you collected the money (optional, defaults to now)'
+                  )}
+                </label>
+                <input
+                  id="reseller-sold-at"
+                  type="datetime-local"
+                  value={soldAtInput}
+                  onChange={(e) => setSoldAtInput(e.target.value)}
+                  className="rounded-md border border-border bg-background px-2 py-1 text-sm"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={reportIds.length === 0 || reporting}
+                onClick={reportSold}
+              >
+                {reporting
+                  ? t('reseller.codes.reporting', 'Reporting...')
+                  : t(
+                      'reseller.codes.report_button',
+                      'Mark Sold / Report Sale'
+                    )}
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                'reseller.codes.report_note',
+                'Reporting a sale starts your {hours}-hour window to pay for these codes.'
+              ).replace('{hours}', String(slaHours))}
+            </p>
+            {reportMessage ? (
+              <p role="status" className="text-sm text-foreground">
+                {reportMessage}
+              </p>
+            ) : null}
+            {reportError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {reportError}
               </p>
             ) : null}
           </div>

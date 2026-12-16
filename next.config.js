@@ -226,6 +226,14 @@ const nextConfig = {
     ];
   },
 
+  // The Reseller Agreement .docx templates are read with fs at request time (lib/reseller/
+  // agreement-docx.ts): ship them with the Draft download route's serverless function.
+  outputFileTracingIncludes: {
+    '/api/admin/resellers/[id]/contracts/[contractId]/draft-docx': [
+      './lib/reseller/templates/*.docx',
+    ],
+  },
+
   // Exclude test and prisma packages from the bundle
   serverExternalPackages: [
     '@playwright/test',

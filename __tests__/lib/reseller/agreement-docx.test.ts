@@ -1,0 +1,341 @@
+/**
+ * @jest-environment node
+ */
+/**
+ * lib/reseller/agreement-docx.ts — the dependency-free `.docx` ZIP/XML auto-fill, against the REAL
+ * bundled EN-v3 and TH-v3 templates (lib/reseller/templates/).
+ */
+
+import fs from 'fs';
+import path from 'path';
+
+import {
+  AGREEMENT_PLACEHOLDERS,
+  AGREEMENT_TEMPLATE_FILES,
+  assertNoPlaceholders,
+  buildAgreementValues,
+  coalesceSplitTokens,
+  crc32,
+  escapeXml,
+  fillAgreementDocx,
+  fillXmlPart,
+  generateDraftAgreement,
+  listPlaceholders,
+  loadAgreementTemplate,
+  readZip,
+  writeZip,
+  type AgreementValues,
+  type ZipEntry,
+} from '@/lib/reseller/agreement-docx';
+import {
+  AGREEMENT_TEMPLATE_VERSION,
+  computeScheduleASha256,
+  type AgreementLanguage,
+  type ScheduleATerms,
+} from '@/lib/reseller/agreement-template';
+
+// Fixture figures only; real ones come from the contract row.
+const venue = `Courts of Bangkok & "Sons" <Ltd> 'x'`;
+
+function termsOf(language: AgreementLanguage): ScheduleATerms {
+  return {
+    agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+    agreementLanguage: language,
+    pricingMode: 'CONTRACT_LOCKED',
+    startDate: new Date('2027-01-01T00:00:00.000Z'),
+    endDate: new Date('2027-12-31T00:00:00.000Z'),
+    wholesalePriceUsd: '8.5',
+    retailPriceUsd: 20,
+    codeDurationDays: 30,
+    initialBatchSize: 10,
+    maxUnpaidCodes: 12,
+    pendingCodeTtlDays: 90,
+    remittanceSlaHours: 48,
+    viewBonusRatePer1kUsd: '1.5',
+    viewBonusCapUsd: 30,
+    viewBonusWindowDays: 31,
+    minGeoSharePct: 55.25,
+    eligibleCountries: ['TH', 'MY', 'VN', 'my'],
+    governingJurisdiction: 'Wyoming, USA',
+    localCourtVenue: venue,
+  };
+}
+
+/** A small stack-based XML well-formedness check (no parser dependency). */
+function assertWellFormed(xml: string): void {
+  const stack: string[] = [];
+  const re = /<(\/?)([A-Za-z_][\w:.-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
+  const body = xml
+    .replace(/<\?[\s\S]*?\?>/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  let last = 0;
+  for (const m of body.matchAll(re)) {
+    // text between tags may not hold a bare '<'
+    const between = body.slice(last, m.index);
+    expect(between).not.toContain('<');
+    last = (m.index ?? 0) + m[0].length;
+    if (m[1]) expect(stack.pop()).toBe(m[2]);
+    else if (!m[4]) stack.push(m[2] as string);
+  }
+  expect(stack).toEqual([]);
+  // no unescaped ampersand in text
+  expect(
+    body.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, '')
+  ).not.toMatch(/&/);
+}
+
+const nameOf = (e: ZipEntry): string => e.name;
+
+describe('crc32', () => {
+  it('matches the standard check value', () => {
+    expect(crc32(Buffer.from('123456789'))).toBe(0xcbf43926);
+    expect(crc32(Buffer.alloc(0))).toBe(0);
+  });
+});
+
+describe('readZip / writeZip', () => {
+  it('round-trips Deflate and Stored entries, an empty file and a Thai name', () => {
+    const entries: ZipEntry[] = [
+      { name: '[Content_Types].xml', data: Buffer.from('<a>'.repeat(500)) },
+      { name: 'media/random.bin', data: Buffer.from([1, 2, 3, 250, 17, 99]) },
+      { name: 'empty.txt', data: Buffer.alloc(0) },
+      { name: 'word/สัญญา.xml', data: Buffer.from('สัญญา', 'utf8') },
+    ];
+    const zip = writeZip(entries);
+    expect(zip.readUInt32LE(0)).toBe(0x04034b50);
+    const back = readZip(zip);
+    expect(back.map(nameOf)).toEqual(entries.map(nameOf));
+    back.forEach((e, i) =>
+      expect(Buffer.compare(e.data, (entries[i] as ZipEntry).data)).toBe(0)
+    );
+  });
+
+  it('is deterministic', () => {
+    const entries = [
+      { name: 'a.xml', data: Buffer.from('<a>x</a>'.repeat(50)) },
+    ];
+    expect(Buffer.compare(writeZip(entries), writeZip(entries))).toBe(0);
+  });
+
+  it('refuses a corrupted entry (bad checksum) and a non-ZIP', () => {
+    const zip = writeZip([
+      { name: 'x.txt', data: Buffer.from('hello hello hello hello') },
+    ]);
+    // flip a byte of the stored body (name "x.txt" ends at 30 + 5)
+    const damaged = Buffer.from(zip);
+    damaged[40] = (damaged[40] as number) ^ 0xff;
+    expect(() => readZip(damaged)).toThrow();
+    expect(() =>
+      readZip(Buffer.from('not a zip at all, not even close'))
+    ).toThrow(/Not a ZIP/);
+  });
+});
+
+describe('escapeXml', () => {
+  it('escapes & < > " \' and refuses control characters', () => {
+    expect(escapeXml(`a&b<c>d"e'f`)).toBe('a&amp;b&lt;c&gt;d&quot;e&apos;f');
+    expect(() => escapeXml('bad\u0001')).toThrow(/control/);
+  });
+});
+
+describe('buildAgreementValues', () => {
+  it('derives the 18 values from the canonical Schedule A', () => {
+    const terms = termsOf('EN');
+    const v = buildAgreementValues('DT-2027-001', terms);
+    expect(Object.keys(v).sort()).toEqual([...AGREEMENT_PLACEHOLDERS].sort());
+    expect(v).toEqual({
+      contractNumber: 'DT-2027-001',
+      scheduleASha256: computeScheduleASha256(terms),
+      startDate: '2027-01-01',
+      endDate: '2027-12-31',
+      wholesalePriceUsd: '8.50',
+      retailPriceUsd: '20.00',
+      codeDurationDays: '30',
+      initialBatchSize: '10',
+      maxUnpaidCodes: '12',
+      pendingCodeTtlDays: '90',
+      remittanceSlaHours: '48',
+      viewBonusRatePer1kUsd: '1.50',
+      viewBonusCapUsd: '30.00',
+      viewBonusWindowDays: '31',
+      minGeoSharePct: '55.25',
+      eligibleCountries: 'MY, TH, VN',
+      governingJurisdiction: 'Wyoming, USA',
+      localCourtVenue: venue,
+    });
+  });
+
+  it('refuses an empty contract number and figures Schedule A refuses', () => {
+    expect(() => buildAgreementValues('  ', termsOf('EN'))).toThrow();
+    expect(() =>
+      buildAgreementValues('X', { ...termsOf('EN'), wholesalePriceUsd: '-1' })
+    ).toThrow();
+  });
+});
+
+describe('coalesceSplitTokens / fillXmlPart (synthetic runs)', () => {
+  const values = buildAgreementValues('DT-1', termsOf('EN'));
+
+  it('re-joins a token split over two and three runs, keeping the first run formatting', () => {
+    const p =
+      '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>No. {{contra</w:t></w:r>' +
+      '<w:proofErr w:type="spellStart"/><w:r><w:t>ctNum</w:t></w:r>' +
+      '<w:r><w:t>ber}} and {</w:t></w:r><w:r><w:t>{startDate}</w:t></w:r><w:r><w:t>}</w:t></w:r></w:p>';
+    const joined = coalesceSplitTokens(p);
+    expect(joined).toContain('{{contractNumber}}');
+    expect(joined).toContain('{{startDate}}');
+    // each token lands in the run it starts in; the first run keeps its formatting
+    expect(joined).toContain(
+      '<w:rPr><w:b/></w:rPr><w:t>No. {{contractNumber}}</w:t>'
+    );
+    expect(joined).toContain(
+      '<w:t xml:space="preserve"> and {{startDate}}</w:t>'
+    );
+    const filled = fillXmlPart(p, values);
+    expect(filled).toContain('<w:t>No. DT-1</w:t>');
+    expect(filled).toContain('<w:t xml:space="preserve"> and 2027-01-01</w:t>');
+    expect(filled).not.toMatch(/[{}]/);
+    assertWellFormed(`<root xmlns:w="w">${filled}</root>`);
+  });
+
+  it('leaves a paragraph without a split token byte-identical', () => {
+    const p = '<w:p><w:r><w:t>{{contractNumber}} stays</w:t></w:r></w:p>';
+    expect(coalesceSplitTokens(p)).toBe(p);
+  });
+
+  it('refuses an unknown placeholder and a stray brace pair', () => {
+    expect(() =>
+      fillXmlPart('<w:p><w:r><w:t>{{nope}}</w:t></w:r></w:p>', values)
+    ).toThrow(/Unknown placeholder/);
+    expect(() =>
+      assertNoPlaceholders([
+        { name: 'word/document.xml', data: Buffer.from('<w:t>{{ 12 }}</w:t>') },
+      ])
+    ).toThrow(/unreplaced/);
+    expect(() =>
+      assertNoPlaceholders([
+        { name: 'word/header1.xml', data: Buffer.from('<w:t>x }} y</w:t>') },
+      ])
+    ).toThrow(/unreplaced/);
+  });
+
+  it('fills a header and a footer part too', () => {
+    const docx = writeZip([
+      { name: '[Content_Types].xml', data: Buffer.from('<Types/>') },
+      {
+        name: 'word/document.xml',
+        data: Buffer.from(
+          '<w:document><w:p><w:r><w:t>{{contractNumber}}</w:t></w:r></w:p></w:document>'
+        ),
+      },
+      {
+        name: 'word/header1.xml',
+        data: Buffer.from(
+          '<w:hdr><w:p><w:r><w:t>H {{endDate}}</w:t></w:r></w:p></w:hdr>'
+        ),
+      },
+      {
+        name: 'word/footer1.xml',
+        data: Buffer.from(
+          '<w:ftr><w:p><w:r><w:t>{{scheduleASha256}}</w:t></w:r></w:p></w:ftr>'
+        ),
+      },
+    ]);
+    const out = readZip(fillAgreementDocx(docx, values));
+    const text = (n: string): string =>
+      (out.find((e) => e.name === n) as ZipEntry).data.toString('utf8');
+    expect(text('word/document.xml')).toContain('DT-1');
+    expect(text('word/header1.xml')).toContain('H 2027-12-31');
+    expect(text('word/footer1.xml')).toContain(values.scheduleASha256);
+  });
+});
+
+describe.each(['EN', 'TH'] as const)(
+  'the bundled %s-v3 template',
+  (language) => {
+    const file = path.join(
+      process.cwd(),
+      'lib',
+      'reseller',
+      'templates',
+      AGREEMENT_TEMPLATE_FILES[language]
+    );
+
+    it('is bundled and holds exactly the 18 documented placeholders', () => {
+      expect(fs.existsSync(file)).toBe(true);
+      expect(
+        listPlaceholders(readZip(loadAgreementTemplate(language))).sort()
+      ).toEqual([...AGREEMENT_PLACEHOLDERS].sort());
+    });
+
+    it('renders a valid .docx with all 18 values and no {{ or }} left in any XML part', () => {
+      const terms = termsOf(language);
+      const values: AgreementValues = buildAgreementValues(
+        'DT-2027-001',
+        terms
+      );
+      const source = loadAgreementTemplate(language);
+      const buffer = fillAgreementDocx(source, values);
+
+      // re-parse the output archive (every entry's CRC is verified on read)
+      const entries = readZip(buffer);
+      expect(entries.map(nameOf)).toEqual(readZip(source).map(nameOf));
+      expect(entries.map(nameOf)).toEqual(
+        expect.arrayContaining(['[Content_Types].xml', 'word/document.xml'])
+      );
+
+      for (const entry of entries.filter((e) => /\.(xml|rels)$/.test(e.name))) {
+        const xml = entry.data.toString('utf8');
+        expect(xml).not.toContain('{{');
+        expect(xml).not.toContain('}}');
+        assertWellFormed(xml);
+      }
+      for (const entry of entries.filter((e) =>
+        /^word\/.*\.xml$/.test(e.name)
+      )) {
+        expect(entry.data.toString('utf8')).not.toMatch(/\{\{|\}\}/);
+      }
+
+      const xml = (
+        entries.find((e) => e.name === 'word/document.xml') as ZipEntry
+      ).data.toString('utf8');
+      const visible = [...xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)]
+        .map((m) => m[1])
+        .join('\n');
+      for (const name of AGREEMENT_PLACEHOLDERS) {
+        expect({
+          name,
+          found: visible.includes(escapeXml(values[name])),
+        }).toEqual({
+          name,
+          found: true,
+        });
+      }
+      // the special characters of the venue are escaped, never raw
+      expect(visible).toContain(
+        'Courts of Bangkok &amp; &quot;Sons&quot; &lt;Ltd&gt; &apos;x&apos;'
+      );
+      expect(visible).toContain(values.scheduleASha256);
+      expect(visible).toContain('MY, TH, VN');
+      // binary parts are carried over untouched
+      const before = readZip(source).find(
+        (e) => e.name === 'docProps/thumbnail.jpeg'
+      );
+      const after = entries.find((e) => e.name === 'docProps/thumbnail.jpeg');
+      expect(before && after && Buffer.compare(before.data, after.data)).toBe(
+        0
+      );
+    });
+
+    it('generateDraftAgreement names the file by contract number and language', () => {
+      const draft = generateDraftAgreement({
+        contractNumber: 'DT/2027 001',
+        terms: termsOf(language),
+      });
+      expect(draft.filename).toBe(
+        `DavinTrade_Reseller_Agreement_DT_2027_001_${language}.docx`
+      );
+      expect(readZip(draft.buffer).length).toBeGreaterThan(5);
+    });
+  }
+);

@@ -351,6 +351,7 @@ describe('the reseller portal (Milestone 5)', () => {
     ].filter((f) => /reseller\/portal-ops|reseller\/guard/.test(strip(f)));
     expect(importers.sort()).toEqual(
       [
+        'app/api/reseller/codes/report-sold/route.ts',
         'app/api/reseller/dashboard/route.ts',
         'app/api/reseller/settlements/stripe-checkout/route.ts',
         'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',

@@ -19,6 +19,12 @@
 
 import { decryptPaymentDetails } from '@/lib/affiliate/payment-details-crypto';
 
+import {
+  formatScheduleASummary,
+  type ScheduleASummaryLine,
+  type ScheduleATerms,
+} from './agreement-template';
+
 /** The `select` that loads a profile for a DTO. Routes pass it; they never name a ciphertext. */
 export const RESELLER_PROFILE_SELECT = {
   id: true,
@@ -231,6 +237,43 @@ export interface ResellerContractRow {
   createdAt: Date;
 }
 
+/**
+ * The plain-text Schedule A summary the admin checks before activating (what the signer is bound
+ * to). A row whose figures Schedule A refuses yields an empty summary rather than breaking the page.
+ */
+function scheduleASummaryOf(row: ResellerContractRow): ScheduleASummaryLine[] {
+  try {
+    return formatScheduleASummary({
+      agreementTemplateVersion: row.agreementTemplateVersion,
+      agreementLanguage:
+        row.agreementLanguage as ScheduleATerms['agreementLanguage'],
+      pricingMode: 'CONTRACT_LOCKED',
+      startDate: row.startDate,
+      endDate: row.endDate,
+      wholesalePriceUsd: row.wholesalePriceUsd.toString(),
+      retailPriceUsd: row.retailPriceUsd.toString(),
+      codeDurationDays: row.codeDurationDays,
+      initialBatchSize: row.initialBatchSize,
+      maxUnpaidCodes: row.maxUnpaidCodes,
+      pendingCodeTtlDays: row.pendingCodeTtlDays,
+      remittanceSlaHours: row.remittanceSlaHours,
+      viewBonusRatePer1kUsd: row.viewBonusRatePer1kUsd.toString(),
+      viewBonusCapUsd: row.viewBonusCapUsd.toString(),
+      viewBonusWindowDays: row.viewBonusWindowDays,
+      minGeoSharePct: row.minGeoSharePct.toString(),
+      eligibleCountries: Array.isArray(row.eligibleCountries)
+        ? (row.eligibleCountries as unknown[]).filter(
+            (c): c is string => typeof c === 'string'
+          )
+        : [],
+      governingJurisdiction: row.governingJurisdiction,
+      localCourtVenue: row.localCourtVenue,
+    });
+  } catch {
+    return [];
+  }
+}
+
 export function serializeResellerContract(row: ResellerContractRow) {
   return {
     id: row.id,
@@ -261,6 +304,7 @@ export function serializeResellerContract(row: ResellerContractRow) {
     agreementTemplateVersion: row.agreementTemplateVersion,
     agreementLanguage: row.agreementLanguage,
     scheduleASha256: row.scheduleASha256,
+    scheduleASummary: scheduleASummaryOf(row),
     signerName: row.signerName,
     signerEmail: row.signerEmail,
     signedAt: iso(row.signedAt),

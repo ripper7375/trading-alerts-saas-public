@@ -39,6 +39,10 @@ jest.mock('@/lib/reseller/video-ops', () => ({
   submitVideo: (...a: unknown[]) => mockSubmitVideo(...a),
   patchVideo: (...a: unknown[]) => mockPatchVideo(...a),
 }));
+const mockReportSold = jest.fn();
+jest.mock('@/lib/reseller/inventory-ops', () => ({
+  reportCodesSold: (...a: unknown[]) => mockReportSold(...a),
+}));
 const mockSubmitClaim = jest.fn();
 jest.mock('@/lib/reseller/bonus-ops', () => ({
   submitBonusClaim: (...a: unknown[]) => mockSubmitClaim(...a),
@@ -53,6 +57,7 @@ jest.mock('@/lib/reseller/portal-ops', () => ({
 import { NextRequest } from 'next/server';
 
 import { GET as dashboardGET } from '@/app/api/reseller/dashboard/route';
+import { POST as reportSoldPOST } from '@/app/api/reseller/codes/report-sold/route';
 import { POST as checkoutPOST } from '@/app/api/reseller/settlements/stripe-checkout/route';
 import { POST as claimPOST } from '@/app/api/reseller/videos/[videoId]/bonus-claim/route';
 import { POST as videosPOST } from '@/app/api/reseller/videos/route';
@@ -103,6 +108,9 @@ describe('every route refuses before doing anything when the guard refuses', () 
           json('/api/reseller/settlements/stripe-checkout', { codeIds: ['c1'] })
         ),
         await videosPOST(json('/api/reseller/videos', {})),
+        await reportSoldPOST(
+          json('/api/reseller/codes/report-sold', { codeIds: ['c1'] })
+        ),
         await claimPOST(json('/api/reseller/videos/v1/bonus-claim', {}), {
           params,
         }),
@@ -115,9 +123,106 @@ describe('every route refuses before doing anything when the guard refuses', () 
       expect(mockForward).not.toHaveBeenCalled();
       expect(mockSubmitVideo).not.toHaveBeenCalled();
       expect(mockSubmitClaim).not.toHaveBeenCalled();
+      expect(mockReportSold).not.toHaveBeenCalled();
       expect(mockDashboard).not.toHaveBeenCalled();
     }
   );
+});
+
+describe('POST /api/reseller/codes/report-sold', () => {
+  const url = '/api/reseller/codes/report-sold';
+  const reported = {
+    reported: 2,
+    soldReportedAt: '2026-12-17T09:00:00.000Z',
+    sequenceLabels: ['TON-001', 'TON-002'],
+  };
+
+  it('reports the codes for the SESSION reseller, as the reseller, and is never cached', async () => {
+    mockReportSold.mockResolvedValue(reported);
+
+    const response = await reportSoldPOST(
+      json(url, { codeIds: ['c1', 'c2'], soldAt: '2026-12-16T08:30:00.000Z' })
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual(reported);
+    expect(mockReportSold).toHaveBeenCalledWith({
+      resellerId: 'rs1',
+      codeIds: ['c1', 'c2'],
+      soldAt: new Date('2026-12-16T08:30:00.000Z'),
+      actorId: 'u1',
+      actorRole: 'RESELLER',
+      ipAddress: null,
+    });
+  });
+
+  it('defaults the collection time to now (no soldAt is passed down)', async () => {
+    mockReportSold.mockResolvedValue(reported);
+
+    await reportSoldPOST(json(url, { codeIds: ['c1'] }));
+
+    expect(mockReportSold.mock.calls[0]![0]).not.toHaveProperty('soldAt');
+  });
+
+  it.each([
+    [{ codeIds: ['c1'], resellerId: 'rs-other' }],
+    [{ codeIds: ['c1'], actorRole: 'ADMIN' }],
+    [{ codeIds: [] }],
+    [{ codeIds: ['c1', 'c1'] }],
+    [{ codeIds: ['c1'], soldAt: '' }],
+    [{ codeIds: ['c1'], soldAt: 'not a date' }],
+    [{ codeIds: Array.from({ length: 51 }, (_, i) => `c${i}`) }],
+    [{}],
+  ])('refuses the body %j with 400 and reports nothing', async (body) => {
+    const response = await reportSoldPOST(json(url, body));
+
+    expect(response.status).toBe(400);
+    expect(mockReportSold).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a code of another reseller and 409 for a duplicate or non-pending code', async () => {
+    const { AdminApiError } = jest.requireActual('@/lib/reseller/admin-api');
+    mockReportSold.mockRejectedValueOnce(
+      new AdminApiError(404, 'NOT_FOUND', 'Code not found')
+    );
+    const other = await reportSoldPOST(
+      json(url, { codeIds: ['c-of-another'] })
+    );
+    expect(other.status).toBe(404);
+    expect(mockReportSold.mock.calls[0]![0].resellerId).toBe('rs1');
+
+    mockReportSold.mockRejectedValueOnce(
+      new AdminApiError(409, 'ALREADY_REPORTED', 'Already reported')
+    );
+    const duplicate = await reportSoldPOST(json(url, { codeIds: ['c1'] }));
+    expect(duplicate.status).toBe(409);
+    expect((await duplicate.json()).code).toBe('ALREADY_REPORTED');
+
+    mockReportSold.mockRejectedValueOnce(
+      new AdminApiError(409, 'INVALID_STATE', 'Only unpaid codes')
+    );
+    expect((await reportSoldPOST(json(url, { codeIds: ['c1'] }))).status).toBe(
+      409
+    );
+  });
+
+  it('is rate limited (429) and fails closed (503) before anything is reported', async () => {
+    mockRate.mockResolvedValueOnce({
+      success: false,
+      limit: 30,
+      remaining: 0,
+      reset: 5,
+    });
+    expect((await reportSoldPOST(json(url, { codeIds: ['c1'] }))).status).toBe(
+      429
+    );
+    mockRate.mockRejectedValueOnce(new Error('redis down'));
+    expect((await reportSoldPOST(json(url, { codeIds: ['c1'] }))).status).toBe(
+      503
+    );
+    expect(mockReportSold).not.toHaveBeenCalled();
+  });
 });
 
 describe('GET /api/reseller/dashboard', () => {

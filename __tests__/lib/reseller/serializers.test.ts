@@ -155,6 +155,73 @@ describe('the other DTOs hide private keys and addresses', () => {
     expect(JSON.stringify(dto)).not.toContain('reseller-contracts/');
   });
 
+  describe('contract: the Schedule A summary for the admin screen', () => {
+    const contractRow = (over: Record<string, unknown> = {}) =>
+      ({
+        id: 'c1',
+        contractNumber: 'DT-RSL-2026-0001',
+        resellerId: 'res1',
+        startDate: new Date('2027-01-01T00:00:00.000Z'),
+        endDate: new Date('2027-12-31T00:00:00.000Z'),
+        status: 'DRAFT',
+        pricingMode: 'CONTRACT_LOCKED',
+        wholesalePriceUsd: D('8'),
+        retailPriceUsd: D('20.5'),
+        codeDurationDays: 30,
+        initialBatchSize: 5,
+        maxUnpaidCodes: 10,
+        pendingCodeTtlDays: 30,
+        remittanceSlaHours: 48,
+        viewBonusRatePer1kUsd: D('1.00'),
+        viewBonusCapUsd: D('50.00'),
+        viewBonusWindowDays: 30,
+        minGeoSharePct: D('70.00'),
+        eligibleCountries: ['TH', 'my', 7],
+        governingJurisdiction: 'Wyoming',
+        localCourtVenue: 'Bangkok',
+        agreementTemplateVersion: 'v3.1',
+        agreementLanguage: 'EN',
+        scheduleASha256: 'a'.repeat(64),
+        signerName: null,
+        signerEmail: null,
+        signedAt: null,
+        signedDocumentKey: null,
+        compProGrantedAt: null,
+        compProRevokedAt: null,
+        renewedFromContractId: null,
+        addendumRef: null,
+        activatedAt: null,
+        terminationNoticeAt: null,
+        terminationEffectiveAt: null,
+        terminatingParty: null,
+        terminatedAt: null,
+        terminationReason: null,
+        createdAt: NOW,
+        ...over,
+      }) as never;
+
+    it('is formatScheduleASummary of the stored figures, in canonical form', () => {
+      const dto = serializeResellerContract(contractRow());
+      const byLabel = Object.fromEntries(
+        dto.scheduleASummary.map((l) => [l.label, l.value])
+      );
+      expect(dto.scheduleASummary).toHaveLength(17);
+      expect(byLabel['Term']).toBe('2027-01-01 to 2027-12-31 (UTC)');
+      expect(byLabel['Wholesale price per code']).toBe('USD 8.00');
+      expect(byLabel['Retail MSRP floor']).toBe('USD 20.50');
+      expect(byLabel['Eligible countries']).toBe('MY, TH');
+      expect(byLabel['Template']).toBe('v3.1 (EN)');
+      expect(dto.scheduleASha256).toBe('a'.repeat(64));
+    });
+
+    it('is empty (never an error) when the stored figures are not a valid Schedule A', () => {
+      const dto = serializeResellerContract(
+        contractRow({ endDate: new Date('2026-01-01T00:00:00.000Z') })
+      );
+      expect(dto.scheduleASummary).toEqual([]);
+    });
+  });
+
   it('settlement: slip key becomes a boolean', () => {
     const dto = serializeResellerSettlement({
       id: 's1',

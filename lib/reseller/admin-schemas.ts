@@ -221,6 +221,40 @@ export const revokeCodeSchema = z
   })
   .strict();
 
+/** A report-sold call covers 1 to this many codes (the same cap as a checkout). */
+export const REPORT_SOLD_MAX_CODES = 50;
+
+/**
+ * "These codes were sold and the money is in my hands": starts the remittance-SLA clock
+ * (`ResellerCode.soldReportedAt`). `soldAt` is the collection date/time and defaults to now; the
+ * range check (not in the future, not older than 90 days / the contract start) is made in
+ * `reportCodesSold`, which knows the clock and the contract.
+ */
+export const reportSoldSchema = z
+  .object({
+    codeIds: z
+      .array(z.string().trim().min(1).max(64))
+      .min(1)
+      .max(REPORT_SOLD_MAX_CODES),
+    soldAt: z
+      .string()
+      .trim()
+      .min(1)
+      .pipe(z.coerce.date())
+      // a dirty (empty) string can reach here un-piped: never call a Date method on it
+      .refine((d) => d instanceof Date && !Number.isNaN(d.getTime()), {
+        message: 'Invalid date',
+      })
+      .optional(),
+  })
+  .strict()
+  .refine((value) => new Set(value.codeIds).size === value.codeIds.length, {
+    message: 'A code is listed twice',
+    path: ['codeIds'],
+  });
+
+export type ReportSoldInput = z.infer<typeof reportSoldSchema>;
+
 // ─── Milestone 4: video compliance, ad codes and the Day-30 View Bonus ──────────────────────────
 
 export const VIDEO_PLATFORMS = PRIMARY_PLATFORMS;

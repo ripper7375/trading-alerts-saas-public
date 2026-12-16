@@ -82,6 +82,11 @@ export const PORTAL_BUDGETS = {
     limit: 10,
     windowSeconds: 3600,
   },
+  reportSold: {
+    prefix: 'reseller:report-sold',
+    limit: 30,
+    windowSeconds: 3600,
+  },
 } as const satisfies Record<string, PortalRateLimit>;
 
 /** What money-service answers to `POST /v1/reseller/stripe-checkout`. */
