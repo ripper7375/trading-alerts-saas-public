@@ -831,6 +831,76 @@ describe('StripeWebhookService', () => {
       );
     });
 
+    describe.each(['RESELLER_CODE', 'RESELLER_COMP'])(
+      'a %s row with a leftover stripeCustomerId (H-12)',
+      (billingProvider) => {
+        it('emits no PAYMENT_FAILED (so no price can leave) and is never moved to PAST_DUE', async () => {
+          prismaMock.subscription.findFirst.mockResolvedValue({
+            id: 'sub-row-1',
+            userId: 'user-1',
+            stripeCustomerId: 'cus_123',
+            stripeSubscriptionId: null,
+            billingProvider,
+            planType: 'MONTHLY',
+            amountUsd: 0,
+          } as never);
+
+          await service.handleInvoiceFailed(failedInvoice);
+
+          expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+          expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+        });
+
+        it('is still skipped when the invoice names a Stripe subscription that no row holds', async () => {
+          prismaMock.subscription.findFirst
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce({
+              id: 'sub-row-1',
+              userId: 'user-1',
+              stripeCustomerId: 'cus_123',
+              stripeSubscriptionId: null,
+              billingProvider,
+              amountUsd: 0,
+            } as never);
+
+          await service.handleInvoiceFailed({
+            ...failedInvoice,
+            subscription: 'sub_gone',
+          } as unknown as Stripe.Invoice);
+
+          expect(prismaMock.subscription.findFirst).toHaveBeenNthCalledWith(1, {
+            where: { stripeSubscriptionId: 'sub_gone' },
+          });
+          expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+          expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+        });
+      }
+    );
+
+    it('resolves by the invoice subscription id first', async () => {
+      prismaMock.subscription.findFirst.mockResolvedValueOnce({
+        id: 'sub-row-1',
+        userId: 'user-1',
+        stripeSubscriptionId: 'sub_live',
+        planType: 'MONTHLY',
+        amountUsd: 29,
+      } as never);
+
+      await service.handleInvoiceFailed({
+        ...failedInvoice,
+        subscription: 'sub_live',
+      } as unknown as Stripe.Invoice);
+
+      expect(prismaMock.subscription.findFirst).toHaveBeenCalledTimes(1);
+      expect(prismaMock.subscription.findFirst).toHaveBeenCalledWith({
+        where: { stripeSubscriptionId: 'sub_live' },
+      });
+      expect(prismaMock.subscription.update).toHaveBeenCalledWith({
+        where: { id: 'sub-row-1' },
+        data: { status: 'PAST_DUE' },
+      });
+    });
+
     describe('a monthly plan that is no longer on sale', () => {
       const original = process.env['PRICING_V2_ENABLED'];
 
@@ -986,6 +1056,34 @@ describe('StripeWebhookService', () => {
         },
       ],
     });
+
+    describe.each(['RESELLER_CODE', 'RESELLER_COMP'])(
+      'a %s row with a leftover stripeCustomerId (H-12)',
+      (billingProvider) => {
+        it('is never overwritten by a paid Stripe invoice and emits no PAYMENT_SUCCEEDED', async () => {
+          prismaMock.subscription.findFirst.mockResolvedValue({
+            id: 'sub-row-1',
+            userId: 'user-1',
+            stripeCustomerId: 'cus_123',
+            stripeSubscriptionId: null,
+            billingProvider,
+            planType: 'MONTHLY',
+            amountUsd: 0,
+          } as never);
+
+          await service.handleInvoiceSucceeded({
+            ...baseInvoice,
+            amount_paid: 2900,
+            lines: priceLine(2900, 'month'),
+          } as unknown as Stripe.Invoice);
+
+          expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+          expect(prismaMock.user.update).not.toHaveBeenCalled();
+          expect(prismaMock.invoice.upsert).not.toHaveBeenCalled();
+          expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+        });
+      }
+    );
 
     it('renews monthly and emits PAYMENT_SUCCEEDED for a $29 invoice', async () => {
       prismaMock.subscription.findFirst.mockResolvedValue({

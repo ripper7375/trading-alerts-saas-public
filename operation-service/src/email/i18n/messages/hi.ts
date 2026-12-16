@@ -291,4 +291,11 @@ export const hi: EmailMessages = {
   'reminder.otherwise':
     'अगर आप कुछ नहीं करते, तो आपका खाता FREE प्लान पर लौट आएगा। कोई शुल्क नहीं लिया जाएगा।',
   'reminder.payLink': 'भुगतान पेज खोलें',
+  'resellerRedeemed.subject': 'आपका PRO पास सक्रिय हो गया है - Trading Alerts',
+  'resellerRedeemed.heading': 'PRO पास सक्रिय',
+  'resellerRedeemed.body':
+    'आपका कोड रिडीम हो गया और आपके खाते में PRO के **{days} दिन** जोड़े गए।',
+  'resellerRedeemed.expires':
+    '**आपका PRO पास इस तारीख तक सक्रिय है:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'बिलिंग सेटिंग खोलें',
 };

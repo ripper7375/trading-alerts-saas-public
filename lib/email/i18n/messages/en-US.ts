@@ -315,6 +315,12 @@ export const enUS = {
   'reminder.otherwise':
     'If you do nothing, your account returns to the FREE plan. Nothing is charged.',
   'reminder.payLink': 'Open the payment page',
+  'resellerRedeemed.subject': 'Your PRO pass is active - Trading Alerts',
+  'resellerRedeemed.heading': 'PRO Pass Activated',
+  'resellerRedeemed.body':
+    'Your code was redeemed and **{days} days** of PRO were added to your account.',
+  'resellerRedeemed.expires': '**Your PRO pass is active until:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'Open billing settings',
 } as const;
 
 export type EmailMessageKey = keyof typeof enUS;

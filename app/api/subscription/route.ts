@@ -26,6 +26,7 @@ import {
   displayStateOf,
   effectivePendingPlan,
   isPaymentProblem,
+  isResellerSubscriptionProvider,
   liveIntervalCountOf,
   liveIntervalOf,
   planTypeForInterval,
@@ -58,7 +59,7 @@ interface SubscriptionResponse {
   subscription: {
     id: string;
     status: string;
-    provider: SubscriptionProvider; // Payment provider (prepaid ones: DLOCAL, BANK_TRANSFER, SKRILL)
+    provider: SubscriptionProvider; // Payment provider (prepaid ones: DLOCAL, BANK_TRANSFER, SKRILL, RESELLER_CODE, RESELLER_COMP)
     planType: string | null; // MONTHLY, YEARLY, THREE_DAY
     /** This subscriber's own price per billing period (USD), as charged */
     amountUsd: number | null;
@@ -377,8 +378,13 @@ export async function GET(
         status: userSubscription.status,
         provider,
         planType,
+        // A reseller plan never exposes a price (Clause 8.2): masked here even
+        // though its stored amountUsd is already 0.
         amountUsd:
-          userSubscription.amountUsd > 0 ? userSubscription.amountUsd : null,
+          isResellerSubscriptionProvider(provider) ||
+          !(userSubscription.amountUsd > 0)
+            ? null
+            : userSubscription.amountUsd,
         currentPeriodEnd: currentPeriodEnd?.toISOString() || null,
         expiresAt: userSubscription.expiresAt?.toISOString() || null,
         renewsAutomatically: renewsAutomatically(actionFacts),

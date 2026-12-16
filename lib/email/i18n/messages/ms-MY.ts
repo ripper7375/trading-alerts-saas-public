@@ -323,4 +323,10 @@ export const msMY: EmailMessages = {
   'reminder.otherwise':
     'Jika anda tidak berbuat apa-apa, akaun anda akan kembali ke pelan FREE. Tiada caj dikenakan.',
   'reminder.payLink': 'Buka halaman pembayaran',
+  'resellerRedeemed.subject': 'Pas PRO anda telah aktif - Trading Alerts',
+  'resellerRedeemed.heading': 'Pas PRO diaktifkan',
+  'resellerRedeemed.body':
+    'Kod anda telah ditebus dan **{days} hari** PRO telah ditambah ke akaun anda.',
+  'resellerRedeemed.expires': '**Pas PRO anda aktif sehingga:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'Buka tetapan pengebilan',
 };

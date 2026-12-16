@@ -26,6 +26,7 @@ import {
   buildPaymentReceiptEmail,
   buildPayoutDetailsChangedEmail,
   buildPlanSwitchScheduledEmail,
+  buildResellerCodeRedeemedEmail,
   buildSubscriptionCanceledEmail,
   buildSubscriptionConfirmationEmail,
   buildSubscriptionResumedEmail,
@@ -50,6 +51,12 @@ const details = {
 
 const BUILDERS: Record<string, (locale: EmailLocale) => BuiltEmail> = {
   welcome: (l) => buildWelcomeEmail(l, { name: 'Ada' }),
+  resellerRedeemed: (l) =>
+    buildResellerCodeRedeemedEmail(l, {
+      name: 'Ada',
+      days: 30,
+      expiresAt: new Date('2027-01-15T12:00:00.000Z'),
+    }),
   affiliateWelcome: (l) =>
     buildAffiliateWelcomeEmail(l, { name: 'Ada', codesDistributed: 12 }),
   verification: (l) =>
@@ -736,6 +743,55 @@ describe("the reader's formats reach the message", () => {
     expect(known.html).toContain('25% of subscription revenue');
     expect(unknown.html).not.toContain('Commission Rate');
     expect(unknown.html).not.toContain('20%');
+  });
+});
+
+describe('the reseller pass activated e-mail (Reseller M2b)', () => {
+  const ends = new Date('2027-01-15T12:00:00.000Z');
+
+  it.each([...EMAIL_LANGUAGES])(
+    'in %s prints the days and the date, and no price, money sign, wholesale figure or code',
+    (language) => {
+      const locale = { language } as EmailLocale;
+      const mail = buildResellerCodeRedeemedEmail(locale, {
+        name: 'Ada',
+        days: 30,
+        expiresAt: ends,
+      });
+      const all = `${mail.subject}\n${mail.html}\n${mail.text}`;
+      expect(all).toContain('30');
+      expect(all).toMatch(/2027|15/);
+      expect(all).not.toMatch(
+        /\$|USD|usd|wholesale|DAVIN-|\{days\}|\{expiresAt\}/
+      );
+      expect(mail.subject).toContain('Trading Alerts');
+    }
+  );
+
+  it('uses only {days} and {expiresAt} as placeholders in every locale', () => {
+    for (const language of EMAIL_LANGUAGES) {
+      const catalog = EMAIL_CATALOGS[language] as Record<string, string>;
+      for (const key of Object.keys(catalog).filter((k) =>
+        k.startsWith('resellerRedeemed.')
+      )) {
+        const found = (catalog[key]!.match(/\{[A-Za-z]+\}/g) ?? []).filter(
+          (p) => p !== '{days}' && p !== '{expiresAt}'
+        );
+        expect({ language, key, found }).toEqual({ language, key, found: [] });
+      }
+    }
+  });
+
+  it('escapes the recipient name', () => {
+    const mail = buildResellerCodeRedeemedEmail(
+      { language: 'en-US' } as EmailLocale,
+      {
+        name: '<b>Ada</b>',
+        days: 30,
+        expiresAt: ends,
+      }
+    );
+    expect(mail.html).not.toContain('<b>Ada</b>');
   });
 });
 

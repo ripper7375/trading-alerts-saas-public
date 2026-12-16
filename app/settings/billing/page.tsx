@@ -36,7 +36,7 @@ import {
 import { isPrepaidProvider } from '@/lib/billing/prepaid';
 import { withViewAsQuery } from '@/lib/admin/user-view-as-paths';
 import { formatChargedAmount } from '@/lib/billing/invoice-amounts';
-import { renewCheckoutHref } from '@/lib/billing/renew';
+import { renewHrefFor } from '@/lib/billing/renew';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import type {
   SubscriptionAction,
@@ -103,7 +103,14 @@ interface SubscriptionData {
   subscription: {
     id: string;
     status: string;
-    provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER' | 'SKRILL' | null;
+    provider:
+      | 'STRIPE'
+      | 'DLOCAL'
+      | 'BANK_TRANSFER'
+      | 'SKRILL'
+      | 'RESELLER_CODE'
+      | 'RESELLER_COMP'
+      | null;
     planType: string | null;
     /** The subscriber's own price per billing period (USD), as charged */
     amountUsd?: number | null;
@@ -452,13 +459,19 @@ export default function BillingSettingsPage(): React.ReactElement {
   // (existing subscribers keep theirs), else today's SystemConfig price.
   const isYearlyPlan = subscription?.planType === 'YEARLY';
   const isFourMonthPlan = subscription?.planType === 'FOUR_MONTH';
-  const planPriceUsd =
-    subscription?.amountUsd ??
-    (isYearlyPlan
-      ? annualPrice
-      : isFourMonthPlan
-        ? fourMonthPrice
-        : regularPrice);
+  // A reseller plan never shows a price (Clause 8.2): the API sends none, and
+  // the public list price below must never stand in for it.
+  const isResellerPlan =
+    subscription?.provider === 'RESELLER_CODE' ||
+    subscription?.provider === 'RESELLER_COMP';
+  const planPriceUsd = isResellerPlan
+    ? 0
+    : (subscription?.amountUsd ??
+      (isYearlyPlan
+        ? annualPrice
+        : isFourMonthPlan
+          ? fourMonthPrice
+          : regularPrice));
   // When a cancellation is scheduled: the date PRO ends (the end of the paid
   // period, or of the trial). The server sends Stripe's own date.
   const periodEndText = subscription?.currentPeriodEnd
@@ -478,10 +491,19 @@ export default function BillingSettingsPage(): React.ReactElement {
   const inTrial = trial?.status === 'ACTIVE' && Boolean(subscription?.trialEnd);
   // W6: where "Renew now" goes, and the date the prepaid plan ends. A transfer
   // is renewed with another transfer.
+  // A reseller pass is renewed with another code, on /redeem.
   const renewHref =
     subscription?.provider === 'BANK_TRANSFER'
       ? '/checkout/transfer'
-      : renewCheckoutHref(subscription?.planType, subscription?.dLocalCountry);
+      : renewHrefFor(
+          subscription?.provider,
+          subscription?.planType,
+          subscription?.dLocalCountry
+        );
+  const renewLabel =
+    subscription?.provider === 'RESELLER_CODE'
+      ? t('billing.redeem_another_code', 'Redeem another code')
+      : t('billing.action.renew_now', 'Renew now');
   const expiresText = subscription?.expiresAt
     ? formatDate(subscription.expiresAt)
     : '';
@@ -738,9 +760,7 @@ export default function BillingSettingsPage(): React.ReactElement {
               {can('renew_now') && (
                 <div className="mt-3">
                   <Button asChild size="sm">
-                    <Link href={renewHref}>
-                      {t('billing.action.renew_now', 'Renew now')}
-                    </Link>
+                    <Link href={renewHref}>{renewLabel}</Link>
                   </Button>
                 </div>
               )}
@@ -918,34 +938,64 @@ export default function BillingSettingsPage(): React.ReactElement {
               : t('billing.free_plan', 'Free Plan')}
           </h3>
 
-          <div className="mb-4 flex items-baseline gap-2">
-            <span className="text-4xl font-bold text-foreground">
-              {userTier === 'PRO'
-                ? formatCurrency(planPriceUsd)
-                : formatCurrency(0)}
-            </span>
-            <span className="text-muted-foreground">
-              /
-              {userTier === 'PRO' && isYearlyPlan
-                ? t('billing.year', 'year')
-                : userTier === 'PRO' && isFourMonthPlan
-                  ? t('checkout.four_months', '4 months')
-                  : t('billing.month', 'month')}
-            </span>
-          </div>
-          {userTier === 'PRO' && displayCurrency !== 'USD' && (
-            <p className="-mt-2 mb-4 text-xs text-muted-foreground">
-              {t(
-                'billing.price_indicative_note',
-                'Approximate price in {currency}. The plan is priced at {usdPrice} USD; the amount you pay depends on the exchange rate of your payment method.'
-              )
-                .replace('{currency}', displayCurrency)
-                .replace(
-                  '{usdPrice}',
-                  formatChargedAmount(planPriceUsd, 'USD', language)
-                )}
-            </p>
+          {userTier === 'PRO' && isResellerPlan ? (
+            // No price block at all for a reseller plan (Clause 8.2).
+            <div className="mb-4">
+              <span className="text-2xl font-bold text-foreground">
+                {subscription?.provider === 'RESELLER_COMP'
+                  ? t(
+                      'billing.reseller_partner_comp',
+                      'Complimentary PRO for DavinTrade partners'
+                    )
+                  : t('billing.reseller_pass_title', 'PRO pass')}
+              </span>
+              {expiresText && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {(subscription?.provider === 'RESELLER_COMP'
+                    ? t(
+                        'billing.reseller_comp_ends',
+                        'Included with your partner agreement until {date}.'
+                      )
+                    : t(
+                        'billing.reseller_pass_ends',
+                        'Active until {date}. A pass does not renew by itself.'
+                      )
+                  ).replace('{date}', expiresText)}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="mb-4 flex items-baseline gap-2">
+              <span className="text-4xl font-bold text-foreground">
+                {userTier === 'PRO'
+                  ? formatCurrency(planPriceUsd)
+                  : formatCurrency(0)}
+              </span>
+              <span className="text-muted-foreground">
+                /
+                {userTier === 'PRO' && isYearlyPlan
+                  ? t('billing.year', 'year')
+                  : userTier === 'PRO' && isFourMonthPlan
+                    ? t('checkout.four_months', '4 months')
+                    : t('billing.month', 'month')}
+              </span>
+            </div>
           )}
+          {userTier === 'PRO' &&
+            !isResellerPlan &&
+            displayCurrency !== 'USD' && (
+              <p className="-mt-2 mb-4 text-xs text-muted-foreground">
+                {t(
+                  'billing.price_indicative_note',
+                  'Approximate price in {currency}. The plan is priced at {usdPrice} USD; the amount you pay depends on the exchange rate of your payment method.'
+                )
+                  .replace('{currency}', displayCurrency)
+                  .replace(
+                    '{usdPrice}',
+                    formatChargedAmount(planPriceUsd, 'USD', language)
+                  )}
+              </p>
+            )}
 
           <ul className="mb-6 space-y-2">
             <li className="flex items-center gap-2 text-sm text-foreground">
@@ -1026,9 +1076,7 @@ export default function BillingSettingsPage(): React.ReactElement {
               )}
               {can('renew_now') && (
                 <Button asChild>
-                  <Link href={renewHref}>
-                    {t('billing.action.renew_now', 'Renew now')}
-                  </Link>
+                  <Link href={renewHref}>{renewLabel}</Link>
                 </Button>
               )}
               {(can('upgrade_to_yearly') || can('switch_to_monthly')) && (
@@ -1049,7 +1097,7 @@ export default function BillingSettingsPage(): React.ReactElement {
                   </Link>
                 </Button>
               )}
-              {prepaidEndsOn && (
+              {prepaidEndsOn && !isResellerPlan && (
                 <p className="text-sm text-muted-foreground">
                   {t(
                     'billing.dlocal_prepaid_note',
@@ -1192,6 +1240,20 @@ export default function BillingSettingsPage(): React.ReactElement {
                     {t(
                       'billing.paid_via_transfer',
                       'Paid by bank transfer or PromptPay'
+                    )}
+                  </p>
+                ) : subscription.provider === 'RESELLER_CODE' ? (
+                  <p className="font-semibold text-foreground">
+                    {t(
+                      'billing.paid_via_reseller_code',
+                      'Activated with a PRO pass code'
+                    )}
+                  </p>
+                ) : subscription.provider === 'RESELLER_COMP' ? (
+                  <p className="font-semibold text-foreground">
+                    {t(
+                      'billing.reseller_partner_comp',
+                      'Complimentary PRO for DavinTrade partners'
                     )}
                   </p>
                 ) : subscription.paymentMethod ? (

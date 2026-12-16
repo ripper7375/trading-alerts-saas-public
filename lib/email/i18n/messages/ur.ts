@@ -297,4 +297,10 @@ export const ur: EmailMessages = {
   'reminder.otherwise':
     'اگر آپ کچھ نہ کریں تو آپ کا اکاؤنٹ FREE پلان پر واپس آ جائے گا۔ کوئی رقم وصول نہیں کی جائے گی۔',
   'reminder.payLink': 'ادائیگی کا صفحہ کھولیں',
+  'resellerRedeemed.subject': 'آپ کا PRO پاس فعال ہو گیا - Trading Alerts',
+  'resellerRedeemed.heading': 'PRO پاس فعال',
+  'resellerRedeemed.body':
+    'آپ کا کوڈ ریڈیم ہو گیا اور آپ کے اکاؤنٹ میں PRO کے **{days} دن** شامل کر دیے گئے۔',
+  'resellerRedeemed.expires': '**PRO پاس کی میعاد:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'بلنگ کی سیٹنگز کھولیں',
 };

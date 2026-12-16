@@ -283,4 +283,10 @@ export const ko: EmailMessages = {
   'reminder.otherwise':
     '아무것도 하지 않으면 계정은 FREE 요금제로 돌아갑니다. 요금은 청구되지 않습니다.',
   'reminder.payLink': '결제 페이지 열기',
+  'resellerRedeemed.subject': 'PRO 패스가 활성화되었습니다 - Trading Alerts',
+  'resellerRedeemed.heading': 'PRO 패스 활성화됨',
+  'resellerRedeemed.body':
+    '코드가 사용되어 계정에 PRO **{days}일**이 추가되었습니다.',
+  'resellerRedeemed.expires': '**PRO 패스 만료일:** {expiresAt}',
+  'resellerRedeemed.manageLink': '결제 설정 열기',
 };

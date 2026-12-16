@@ -36,7 +36,7 @@ import { clearedPrepaidFields } from '@/lib/billing/prepaid';
 import { prisma } from '@/lib/db/prisma';
 import { currentExpiryOf } from '@/lib/dlocal/stacked-expiry';
 
-const LIVE_CARD_STATUSES = ['ACTIVE', 'TRIALING', 'PAST_DUE'];
+const LIVE_CARD_STATUSES = ['ACTIVE', 'TRIALING', 'PAST_DUE', 'UNPAID'];
 /** Orders an admin may still decide: a slip in review, or money that arrived late. */
 const OPEN_FOR_DECISION = ['PENDING_REVIEW', 'EXPIRED'];
 const MAX_REASON = 500;

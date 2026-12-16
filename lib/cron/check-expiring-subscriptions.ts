@@ -12,7 +12,7 @@
  * @module lib/cron/check-expiring-subscriptions
  */
 
-import { prepaidRowsWhere } from '@/lib/billing/prepaid';
+import { customerPrepaidRowsWhere } from '@/lib/billing/prepaid';
 import { prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/logger';
 
@@ -80,9 +80,10 @@ export async function checkExpiringSubscriptions(
       where: {
         status: 'ACTIVE',
         renewalReminderSent: false,
-        // Only prepaid subscriptions - dLocal, or bank transfer/Skrill with no
-        // Stripe subscription (WP-P1)
-        ...prepaidRowsWhere(),
+        // Only prepaid subscriptions a customer is reminded about - dLocal, or
+        // bank transfer/Skrill/reseller code with no Stripe subscription
+        // (WP-P1). A partner's RESELLER_COMP plan is never reminded.
+        ...customerPrepaidRowsWhere(),
         expiresAt: {
           gte: windowStart,
           lte: windowEnd,

@@ -312,4 +312,11 @@ export const fr: EmailMessages = {
   'reminder.otherwise':
     "Si vous ne faites rien, votre compte repasse à l'offre FREE. Rien n'est débité.",
   'reminder.payLink': 'Ouvrir la page de paiement',
+  'resellerRedeemed.subject': 'Votre pass PRO est actif - Trading Alerts',
+  'resellerRedeemed.heading': 'Pass PRO activé',
+  'resellerRedeemed.body':
+    'Votre code a été utilisé et **{days} jours** de PRO ont été ajoutés à votre compte.',
+  'resellerRedeemed.expires':
+    "**Votre pass PRO est actif jusqu'au :** {expiresAt}",
+  'resellerRedeemed.manageLink': 'Ouvrir les paramètres de facturation',
 };

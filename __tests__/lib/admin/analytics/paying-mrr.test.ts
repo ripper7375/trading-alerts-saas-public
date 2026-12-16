@@ -251,6 +251,43 @@ describe('computePayingMrr', () => {
     });
   });
 
+  describe('reseller plans carry no price, so they never enter MRR (Reseller M2)', () => {
+    it.each([
+      ['a redeemed reseller code', 'RESELLER_CODE'],
+      ["a partner's complimentary plan", 'RESELLER_COMP'],
+    ])(
+      'leaves out %s (amountUsd = 0) and does not disturb the card row',
+      async (_label, billingProvider) => {
+        const { db } = fakeDb([
+          sub('reseller', 'MONTHLY', 0, {
+            stripeSubscriptionId: null,
+            billingProvider,
+            expiresAt: new Date(NOW.getTime() + 30 * DAY),
+          }),
+          sub('card', 'MONTHLY', 20),
+        ]);
+        expect(await computePayingMrr(db, NOW)).toMatchObject({
+          mrr: 20,
+          payingUsers: 1,
+        });
+      }
+    );
+
+    it('leaves out a reseller row even when its price is accidentally non-zero only after the plan expired', async () => {
+      const { db } = fakeDb([
+        sub('reseller', 'MONTHLY', 0, {
+          stripeSubscriptionId: null,
+          billingProvider: 'RESELLER_CODE',
+          expiresAt: new Date(NOW.getTime() - DAY),
+        }),
+      ]);
+      expect(await computePayingMrr(db, NOW)).toMatchObject({
+        mrr: 0,
+        payingUsers: 0,
+      });
+    });
+  });
+
   describe('a card subscription whose period ended long ago is stale', () => {
     it.each([
       [

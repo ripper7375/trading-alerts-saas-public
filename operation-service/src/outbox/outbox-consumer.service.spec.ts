@@ -17,6 +17,7 @@ import {
   sendPaymentReceiptEmail,
   sendPrepaidExpiringReminderEmail,
   sendPlanSwitchScheduledEmail,
+  sendResellerCodeRedeemedEmail,
   sendSubscriptionCanceledEmail,
   sendSubscriptionResumedEmail,
   sendSubscriptionUpgradedEmail,
@@ -37,6 +38,7 @@ jest.mock('../email/subscription-email.util', () => ({
   sendPaymentReceiptEmail: jest.fn(),
   sendPlanSwitchScheduledEmail: jest.fn(),
   sendSubscriptionCanceledEmail: jest.fn(),
+  sendResellerCodeRedeemedEmail: jest.fn(),
   sendSubscriptionResumedEmail: jest.fn(),
   sendSubscriptionUpgradedEmail: jest.fn(),
   sendTrialEndingReminderEmail: jest.fn(),
@@ -63,6 +65,10 @@ const mockSendPaymentReceiptEmail =
 const mockSendSubscriptionCanceledEmail =
   sendSubscriptionCanceledEmail as jest.MockedFunction<
     typeof sendSubscriptionCanceledEmail
+  >;
+const mockSendResellerCodeRedeemedEmail =
+  sendResellerCodeRedeemedEmail as jest.MockedFunction<
+    typeof sendResellerCodeRedeemedEmail
   >;
 const mockSendSubscriptionResumedEmail =
   sendSubscriptionResumedEmail as jest.MockedFunction<
@@ -172,6 +178,7 @@ describe('OutboxConsumerService', () => {
     mockSendPaymentReceiptEmail.mockResolvedValue({ success: true });
     mockSendSubscriptionCanceledEmail.mockResolvedValue({ success: true });
     mockSendSubscriptionResumedEmail.mockResolvedValue({ success: true });
+    mockSendResellerCodeRedeemedEmail.mockResolvedValue({ success: true });
     mockSendSubscriptionUpgradedEmail.mockResolvedValue({ success: true });
     mockSendPlanSwitchScheduledEmail.mockResolvedValue({ success: true });
     mockSendAffiliateCommissionEmail.mockResolvedValue({ success: true });
@@ -401,6 +408,98 @@ describe('OutboxConsumerService', () => {
 
       expect(result).toEqual({ status: 'skipped', reason: 'user-not-found' });
       expect(mockSendSubscriptionResumedEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('RESELLER_CODE_REDEEMED (Reseller M2b)', () => {
+    const payload = (over: Record<string, unknown> = {}) => ({
+      expiresAt: '2027-01-15T12:00:00.000Z',
+      durationDays: 30,
+      codeLast4: 'GHJK',
+      ...over,
+    });
+
+    it('dispatches to the localized pass e-mail with the days and the end date, and nothing else', async () => {
+      const result = await service.processEvent(
+        makeEvent('RESELLER_CODE_REDEEMED', payload())
+      );
+      expect(result).toEqual({ status: 'processed' });
+      expect(mockSendResellerCodeRedeemedEmail).toHaveBeenCalledWith(
+        'ada@example.com',
+        'Ada',
+        30,
+        new Date('2027-01-15T12:00:00.000Z')
+      );
+    });
+
+    it('is a known event type and NOT a priced one: it sends with no priceUsd', async () => {
+      const result = await service.processEvent(
+        makeEvent('RESELLER_CODE_REDEEMED', payload())
+      );
+      expect(result).not.toEqual({
+        status: 'skipped',
+        reason: 'unrecognized-event-type',
+      });
+      expect(result).not.toEqual({
+        status: 'skipped',
+        reason: 'missing-price',
+      });
+    });
+
+    it.each([
+      ['no payload', {}],
+      ['expiresAt is a number', payload({ expiresAt: 1800000000 })],
+      ['expiresAt is not a date', payload({ expiresAt: 'soon' })],
+      ['durationDays is missing', payload({ durationDays: undefined })],
+      ['durationDays is a string', payload({ durationDays: '30' })],
+      ['durationDays is 0', payload({ durationDays: 0 })],
+      ['durationDays is fractional', payload({ durationDays: 1.5 })],
+      ['durationDays is above 365', payload({ durationDays: 366 })],
+    ])(
+      'skips cleanly, without sending or claiming, when %s',
+      async (_label, body) => {
+        const result = await service.processEvent(
+          makeEvent('RESELLER_CODE_REDEEMED', body)
+        );
+        expect(result).toEqual({
+          status: 'skipped',
+          reason: 'invalid-payload',
+        });
+        expect(mockSendResellerCodeRedeemedEmail).not.toHaveBeenCalled();
+        expect(findUnique).not.toHaveBeenCalled();
+        expect(redis.set).not.toHaveBeenCalled();
+      }
+    );
+
+    it('sends once when the publisher delivers the same event again', async () => {
+      const event = makeEvent('RESELLER_CODE_REDEEMED', payload());
+      expect(await service.processEvent(event)).toEqual({
+        status: 'processed',
+      });
+      expect(await service.processEvent(event)).toEqual({
+        status: 'skipped',
+        reason: 'duplicate',
+      });
+      expect(mockSendResellerCodeRedeemedEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets the publisher retry when the send fails', async () => {
+      mockSendResellerCodeRedeemedEmail.mockResolvedValue({
+        success: false,
+        error: 'resend down',
+      });
+      await expect(
+        service.processEvent(makeEvent('RESELLER_CODE_REDEEMED', payload()))
+      ).rejects.toBeInstanceOf(InternalServerErrorException);
+    });
+
+    it('skips when the user cannot be found', async () => {
+      findUnique.mockResolvedValue(null);
+      const result = await service.processEvent(
+        makeEvent('RESELLER_CODE_REDEEMED', payload())
+      );
+      expect(result).toEqual({ status: 'skipped', reason: 'user-not-found' });
+      expect(mockSendResellerCodeRedeemedEmail).not.toHaveBeenCalled();
     });
   });
 

@@ -1,0 +1,129 @@
+/**
+ * @jest-environment node
+ */
+
+/**
+ * Wholesale price confidentiality (Agreement 8.2, Reseller M2): a source guard.
+ *
+ *  1. Outside the admin console, no page, route or component may mention a
+ *     wholesale figure (`settledWholesalePriceUsd`, `retailReferencePriceUsd`,
+ *     `unitWholesalePriceUsd`, `wholesalePriceUsd`) or a `reseller_*` money key.
+ *  2. `amountUsd` may appear only in the files that already handled it before
+ *     the reseller program, each reviewed: a new file that reads it fails here
+ *     and must be reviewed for the `RESELLER_*` providers (their `amountUsd` is
+ *     0 and must stay out of every customer surface).
+ *  3. The reseller pass files never reach Meta Pixel / CAPI code and carry no
+ *     `value` for an ad event (`RESELLER_*` activations are not purchases).
+ *
+ * @module __tests__/lib/reseller/confidentiality-guard.test
+ */
+
+import fs from 'fs';
+import path from 'path';
+
+const ROOT = process.cwd();
+
+function walk(dir: string, out: string[] = []): string[] {
+  const abs = path.join(ROOT, dir);
+  if (!fs.existsSync(abs)) return out;
+  for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === '.next') continue;
+      walk(rel, out);
+    } else if (/\.(ts|tsx)$/.test(entry.name)) {
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
+const NON_ADMIN = [...walk('app'), ...walk('components')].filter(
+  (f) => !f.startsWith('app/admin/') && !f.startsWith('app/api/admin/')
+);
+
+const read = (file: string): string =>
+  fs.readFileSync(path.join(ROOT, file), 'utf8');
+
+const WHOLESALE_FIGURES =
+  /settledWholesalePriceUsd|retailReferencePriceUsd|unitWholesalePriceUsd|wholesalePriceUsd|reseller_(wholesale|retail|view_bonus)/;
+
+describe('wholesale figures stay in the admin console', () => {
+  it('scans a real set of files', () => {
+    expect(NON_ADMIN.length).toBeGreaterThan(200);
+    expect(NON_ADMIN).toContain('app/api/reseller/redeem/route.ts');
+    expect(NON_ADMIN).toContain('components/reseller/redeem-view.tsx');
+  });
+
+  it('no non-admin page, route or component mentions one', () => {
+    const offenders = NON_ADMIN.filter((f) => WHOLESALE_FIGURES.test(read(f)));
+    expect(offenders).toEqual([]);
+  });
+});
+
+/** Files outside the admin console that read or write `amountUsd`, each reviewed. */
+const AMOUNT_USD_ALLOWLIST: Record<string, string> = {
+  'app/api/subscription/route.ts':
+    'returns the subscriber price; masked to null for RESELLER_CODE / RESELLER_COMP',
+  'app/api/subscription/change-plan/route.ts':
+    'Stripe plan change; refused for any non-Stripe provider',
+  'app/api/webhooks/dlocal/route.ts': 'dLocal purchase row',
+  'app/api/invoices/route.ts':
+    'Payment/Invoice rows; a reseller redemption creates neither',
+  'app/settings/billing/page.tsx':
+    'hides the whole price block for RESELLER_*; never falls back to the list price',
+  'components/billing/invoice-list.tsx': 'invoice rows',
+};
+
+describe('amountUsd outside the admin console', () => {
+  it('appears only in the reviewed files', () => {
+    const found = NON_ADMIN.filter((f) => /amountUsd/.test(read(f))).sort();
+    expect(found).toEqual(Object.keys(AMOUNT_USD_ALLOWLIST).sort());
+  });
+
+  it('the subscription API masks it for both reseller providers', () => {
+    const src = read('app/api/subscription/route.ts');
+    expect(src).toContain('isResellerSubscriptionProvider(provider)');
+  });
+
+  it('the billing page never shows the public list price for a reseller plan', () => {
+    const src = read('app/settings/billing/page.tsx');
+    expect(src).toMatch(/const planPriceUsd = isResellerPlan\s*\? 0/);
+    expect(src).toContain("subscription?.provider === 'RESELLER_CODE'");
+  });
+});
+
+describe('the reseller pass files and ad tracking', () => {
+  const FILES = [
+    ...walk('lib/reseller'),
+    ...walk('app/api/reseller'),
+    ...walk('app/redeem'),
+    ...walk('components/reseller'),
+  ];
+
+  it('finds the M2 files', () => {
+    for (const f of [
+      'lib/reseller/redeem.ts',
+      'lib/reseller/redeem-throttle.ts',
+      'lib/reseller/code-generator.ts',
+      'app/api/reseller/redeem/route.ts',
+      'app/redeem/page.tsx',
+      'components/reseller/redeem-view.tsx',
+    ]) {
+      expect(FILES).toContain(f);
+    }
+  });
+
+  it('none imports the tracking code or calls Pixel / CAPI', () => {
+    const offenders = FILES.filter((f) =>
+      /lib\/tracking|\bfbq\b|trackCustom|\bsendCapi\b|\bcapi\b|meta-pixel/i.test(
+        read(f)
+      )
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('/redeem is a Pixel-free root', () => {
+    expect(read('lib/consent/paths.ts')).toContain("'/redeem'");
+  });
+});

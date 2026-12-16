@@ -261,4 +261,9 @@ export const zhTW: EmailMessages = {
   'reminder.otherwise':
     '如果您不進行任何操作，帳戶將恢復為 FREE 方案，不會扣款。',
   'reminder.payLink': '開啟付款頁面',
+  'resellerRedeemed.subject': '你的 PRO 通行證已啟用 - Trading Alerts',
+  'resellerRedeemed.heading': 'PRO 通行證已啟用',
+  'resellerRedeemed.body': '你的代碼已兌換，你的帳戶已新增 **{days} 天** PRO。',
+  'resellerRedeemed.expires': '**PRO 通行證有效至：** {expiresAt}',
+  'resellerRedeemed.manageLink': '開啟帳單設定',
 };

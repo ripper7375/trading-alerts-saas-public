@@ -288,4 +288,10 @@ export const ar: EmailMessages = {
   'reminder.otherwise':
     'إذا لم تفعل شيئًا، يعود حسابك إلى خطة FREE. ولن يُخصم منك أي مبلغ.',
   'reminder.payLink': 'افتح صفحة الدفع',
+  'resellerRedeemed.subject': 'باقة PRO الخاصة بك مفعّلة - Trading Alerts',
+  'resellerRedeemed.heading': 'تم تفعيل باقة PRO',
+  'resellerRedeemed.body':
+    'تم استرداد الرمز الخاص بك وإضافة **{days} يومًا** من PRO إلى حسابك.',
+  'resellerRedeemed.expires': '**باقة PRO مفعّلة حتى:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'افتح إعدادات الفوترة',
 };

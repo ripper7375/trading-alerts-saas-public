@@ -41,7 +41,11 @@ import {
 import { clearedPrepaidFields } from './prepaid';
 import { StripeService, TRIAL_PERIOD_DAYS } from './stripe.service';
 import { isPricingV2Enabled } from './pricing-flag';
-import { providerOf, scheduleIdOf } from './subscription-actions';
+import {
+  isResellerSubscriptionProvider,
+  providerOf,
+  scheduleIdOf,
+} from './subscription-actions';
 import { tierForStripeStatus } from './tier-rule';
 
 type SubscriptionStatusValue =
@@ -473,6 +477,31 @@ export class StripeWebhookService {
     }
   }
 
+  /**
+   * The subscription row an invoice belongs to (H-12), as
+   * lib/stripe/webhook-handlers.ts: by the invoice's own Stripe subscription id
+   * first, else by Stripe customer id, where the caller's provider guard then
+   * skips a reseller row.
+   */
+  private async findSubscriptionForInvoice(
+    invoice: Stripe.Invoice,
+    customerId: string
+  ) {
+    const stripeSubscriptionId =
+      typeof invoice.subscription === 'string'
+        ? invoice.subscription
+        : (invoice.subscription?.id ?? null);
+    if (stripeSubscriptionId) {
+      const bySubscription = await this.prisma.subscription.findFirst({
+        where: { stripeSubscriptionId },
+      });
+      if (bySubscription) return bySubscription;
+    }
+    return this.prisma.subscription.findFirst({
+      where: { stripeCustomerId: customerId },
+    });
+  }
+
   async handleInvoiceFailed(invoice: Stripe.Invoice): Promise<void> {
     const customerId = invoice.customer as string;
 
@@ -482,13 +511,24 @@ export class StripeWebhookService {
     }
 
     try {
-      const dbSubscription = await this.prisma.subscription.findFirst({
-        where: { stripeCustomerId: customerId },
-      });
+      const dbSubscription = await this.findSubscriptionForInvoice(
+        invoice,
+        customerId
+      );
 
       if (!dbSubscription) {
         logger.error('[Webhook] Subscription not found for customer', {
           customerId,
+        });
+        return;
+      }
+
+      // A reseller plan is never billed by Stripe: a leftover stripeCustomerId
+      // on a RESELLER_* row must not receive a PAYMENT_FAILED outbox event
+      // (which would carry a price) or be moved to PAST_DUE (H-12).
+      if (isResellerSubscriptionProvider(providerOf(dbSubscription))) {
+        logger.warn('[Webhook] Ignoring a Stripe invoice for a reseller plan', {
+          userId: dbSubscription.userId,
         });
         return;
       }
@@ -566,13 +606,23 @@ export class StripeWebhookService {
     }
 
     try {
-      const dbSubscription = await this.prisma.subscription.findFirst({
-        where: { stripeCustomerId: customerId },
-      });
+      const dbSubscription = await this.findSubscriptionForInvoice(
+        invoice,
+        customerId
+      );
 
       if (!dbSubscription) {
         logger.error('[Webhook] Subscription not found for customer', {
           customerId,
+        });
+        return;
+      }
+
+      // A reseller plan is never billed by Stripe: never overwrite its expiry,
+      // price or status from a Stripe invoice (H-12).
+      if (isResellerSubscriptionProvider(providerOf(dbSubscription))) {
+        logger.warn('[Webhook] Ignoring a Stripe invoice for a reseller plan', {
+          userId: dbSubscription.userId,
         });
         return;
       }

@@ -236,6 +236,10 @@ describe('Reseller SystemConfig keys stay in admin / reseller server modules', (
     for (const file of resellerFiles) {
       if (allowedFiles.has(file)) continue;
       for (const [n, line] of codeLines(file)) {
+        // `amountUsd: 0` is not a price: it is the confidentiality sentinel a
+        // redeemed pass is stored with (Agreement 8.2), so MRR and every customer
+        // surface read "no price". Any other figure still fails.
+        if (/\bamountUsd:\s*0,?\s*$/.test(line)) continue;
         if (literalMoney.test(line)) hits.push(`${file}:${n}: ${line.trim()}`);
       }
     }

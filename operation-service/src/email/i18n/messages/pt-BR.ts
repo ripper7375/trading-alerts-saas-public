@@ -308,4 +308,10 @@ export const ptBR: EmailMessages = {
   'reminder.otherwise':
     'Se você não fizer nada, sua conta volta ao plano FREE. Nada é cobrado.',
   'reminder.payLink': 'Abrir a página de pagamento',
+  'resellerRedeemed.subject': 'Seu passe PRO está ativo - Trading Alerts',
+  'resellerRedeemed.heading': 'Passe PRO ativado',
+  'resellerRedeemed.body':
+    'Seu código foi resgatado e **{days} dias** de PRO foram adicionados à sua conta.',
+  'resellerRedeemed.expires': '**Seu passe PRO está ativo até:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'Abrir as configurações de cobrança',
 };

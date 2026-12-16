@@ -15,8 +15,10 @@ import fs from 'fs';
 import path from 'path';
 
 import {
+  CUSTOMER_PREPAID_PROVIDERS,
   PREPAID_PROVIDERS,
   clearedPrepaidFields,
+  customerPrepaidRowsWhere,
   isPrepaidProvider,
   prepaidProviderOf,
   prepaidRowsWhere,
@@ -24,7 +26,13 @@ import {
 } from '@/lib/billing/prepaid';
 
 describe('isPrepaidProvider', () => {
-  it.each(['DLOCAL', 'BANK_TRANSFER', 'SKRILL'])('%s is prepaid', (value) => {
+  it.each([
+    'DLOCAL',
+    'BANK_TRANSFER',
+    'SKRILL',
+    'RESELLER_CODE',
+    'RESELLER_COMP',
+  ])('%s is prepaid', (value) => {
     expect(isPrepaidProvider(value)).toBe(true);
   });
 
@@ -35,11 +43,22 @@ describe('isPrepaidProvider', () => {
     }
   );
 
-  it('lists exactly the three providers', () => {
+  it('lists exactly the five providers', () => {
     expect([...PREPAID_PROVIDERS]).toEqual([
       'DLOCAL',
       'BANK_TRANSFER',
       'SKRILL',
+      'RESELLER_CODE',
+      'RESELLER_COMP',
+    ]);
+  });
+
+  it('a customer is reminded about every prepaid provider except RESELLER_COMP', () => {
+    expect([...CUSTOMER_PREPAID_PROVIDERS]).toEqual([
+      'DLOCAL',
+      'BANK_TRANSFER',
+      'SKRILL',
+      'RESELLER_CODE',
     ]);
   });
 });
@@ -60,6 +79,15 @@ describe('prepaidProviderOf', () => {
       'BANK_TRANSFER'
     );
     expect(prepaidProviderOf({ billingProvider: 'SKRILL' })).toBe('SKRILL');
+  });
+
+  it('reads billingProvider for a reseller code or a partner comp row', () => {
+    expect(prepaidProviderOf({ billingProvider: 'RESELLER_CODE' })).toBe(
+      'RESELLER_CODE'
+    );
+    expect(prepaidProviderOf({ billingProvider: 'RESELLER_COMP' })).toBe(
+      'RESELLER_COMP'
+    );
   });
 
   it('a live Stripe subscription outranks a non-dLocal prepaid marker', () => {
@@ -85,17 +113,57 @@ describe('prepaidRowsWhere', () => {
       OR: [
         { dLocalPaymentId: { not: null } },
         {
-          billingProvider: { in: ['BANK_TRANSFER', 'SKRILL'] },
+          billingProvider: {
+            in: ['BANK_TRANSFER', 'SKRILL', 'RESELLER_CODE', 'RESELLER_COMP'],
+          },
           stripeSubscriptionId: null,
         },
       ],
     });
   });
 
+  it('expires both reseller providers (the downgrade cron uses this fragment)', () => {
+    const second = prepaidRowsWhere().OR[1] as {
+      billingProvider: { in: string[] };
+    };
+    expect(second.billingProvider.in).toEqual(
+      expect.arrayContaining(['RESELLER_CODE', 'RESELLER_COMP'])
+    );
+  });
+
   it('returns a new object each call, so a caller cannot change the next one', () => {
     const first = prepaidRowsWhere();
     first.OR.length = 0;
     expect(prepaidRowsWhere().OR).toHaveLength(2);
+  });
+});
+
+describe('customerPrepaidRowsWhere (renewal reminders)', () => {
+  it('matches the same rows as prepaidRowsWhere except RESELLER_COMP', () => {
+    expect(customerPrepaidRowsWhere()).toEqual({
+      OR: [
+        { dLocalPaymentId: { not: null } },
+        {
+          billingProvider: {
+            in: ['BANK_TRANSFER', 'SKRILL', 'RESELLER_CODE'],
+          },
+          stripeSubscriptionId: null,
+        },
+      ],
+    });
+  });
+
+  it('never lists RESELLER_COMP, so a partner is not sent a renewal reminder', () => {
+    const second = customerPrepaidRowsWhere().OR[1] as {
+      billingProvider: { in: string[] };
+    };
+    expect(second.billingProvider.in).not.toContain('RESELLER_COMP');
+  });
+
+  it('returns a new object each call', () => {
+    const first = customerPrepaidRowsWhere();
+    first.OR.length = 0;
+    expect(customerPrepaidRowsWhere().OR).toHaveLength(2);
   });
 });
 

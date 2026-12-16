@@ -50,7 +50,11 @@ import { clearedPrepaidFields } from '@/lib/billing/prepaid';
 import { enforceOneTrialPerCard } from '@/lib/stripe/card-trial-guard';
 import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { invoicePlan } from '@/lib/stripe/invoice-plan';
-import { providerOf, scheduleIdOf } from '@/lib/stripe/subscription-actions';
+import {
+  isResellerSubscriptionProvider,
+  providerOf,
+  scheduleIdOf,
+} from '@/lib/stripe/subscription-actions';
 import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import { tierForStripeStatus } from '@/lib/stripe/tier-rule';
 import { TRIAL_CONFIG } from '@/lib/tier-config';
@@ -484,6 +488,32 @@ export async function handleSubscriptionDeleted(
   }
 }
 
+/**
+ * The subscription row an invoice belongs to (H-12). An invoice that names its
+ * Stripe subscription resolves by that id first, so a stale `stripeCustomerId`
+ * on another row cannot be picked; otherwise, and when no row holds that id
+ * (a redeemed reseller code clears it), by Stripe customer id, where the
+ * provider guard in the caller then skips a reseller row.
+ */
+async function findSubscriptionForInvoice(
+  invoice: Stripe.Invoice,
+  customerId: string
+) {
+  const stripeSubscriptionId =
+    typeof invoice.subscription === 'string'
+      ? invoice.subscription
+      : (invoice.subscription?.id ?? null);
+  if (stripeSubscriptionId) {
+    const bySubscription = await prisma.subscription.findFirst({
+      where: { stripeSubscriptionId },
+    });
+    if (bySubscription) return bySubscription;
+  }
+  return prisma.subscription.findFirst({
+    where: { stripeCustomerId: customerId },
+  });
+}
+
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // INVOICE PAYMENT FAILED
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -507,15 +537,28 @@ export async function handleInvoiceFailed(
   }
 
   try {
-    // Find subscription by Stripe customer ID
-    const dbSubscription = await prisma.subscription.findFirst({
-      where: { stripeCustomerId: customerId },
-    });
+    // Find the subscription by the invoice's own Stripe subscription id when
+    // it has one, else by Stripe customer ID (H-12).
+    const dbSubscription = await findSubscriptionForInvoice(
+      invoice,
+      customerId
+    );
 
     if (!dbSubscription) {
       console.error(
         '[Webhook] Subscription not found for customer:',
         customerId
+      );
+      return;
+    }
+
+    // A reseller plan is never billed by Stripe: a leftover stripeCustomerId on
+    // a RESELLER_* row must not receive a payment-failed e-mail (which would
+    // carry a price) or be moved to PAST_DUE (H-12).
+    if (isResellerSubscriptionProvider(providerOf(dbSubscription))) {
+      console.warn(
+        '[Webhook] Ignoring a Stripe invoice for a reseller plan:',
+        dbSubscription.userId
       );
       return;
     }
@@ -599,15 +642,27 @@ export async function handleInvoiceSucceeded(
   }
 
   try {
-    // Find subscription by Stripe customer ID
-    const dbSubscription = await prisma.subscription.findFirst({
-      where: { stripeCustomerId: customerId },
-    });
+    // Find the subscription by the invoice's own Stripe subscription id when
+    // it has one, else by Stripe customer ID (H-12).
+    const dbSubscription = await findSubscriptionForInvoice(
+      invoice,
+      customerId
+    );
 
     if (!dbSubscription) {
       console.error(
         '[Webhook] Subscription not found for customer:',
         customerId
+      );
+      return;
+    }
+
+    // A reseller plan is never billed by Stripe: never overwrite its expiry,
+    // price or status from a Stripe invoice (H-12).
+    if (isResellerSubscriptionProvider(providerOf(dbSubscription))) {
+      console.warn(
+        '[Webhook] Ignoring a Stripe invoice for a reseller plan:',
+        dbSubscription.userId
       );
       return;
     }

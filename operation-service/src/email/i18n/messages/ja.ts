@@ -297,4 +297,10 @@ export const ja: EmailMessages = {
   'reminder.otherwise':
     '何も操作しない場合、アカウントは FREE プランに戻ります。料金は請求されません。',
   'reminder.payLink': 'お支払いページを開く',
+  'resellerRedeemed.subject': 'PROパスが有効になりました - Trading Alerts',
+  'resellerRedeemed.heading': 'PROパスを有効にしました',
+  'resellerRedeemed.body':
+    'コードが利用され、アカウントにPROの**{days}日分**が追加されました。',
+  'resellerRedeemed.expires': '**PROパスの有効期限：** {expiresAt}',
+  'resellerRedeemed.manageLink': 'お支払い設定を開く',
 };

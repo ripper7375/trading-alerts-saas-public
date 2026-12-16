@@ -299,4 +299,11 @@ export const vi: EmailMessages = {
   'reminder.otherwise':
     'Nếu bạn không làm gì, tài khoản sẽ trở về gói FREE. Bạn không bị tính phí.',
   'reminder.payLink': 'Mở trang thanh toán',
+  'resellerRedeemed.subject':
+    'Thẻ PRO của bạn đã được kích hoạt - Trading Alerts',
+  'resellerRedeemed.heading': 'Đã kích hoạt thẻ PRO',
+  'resellerRedeemed.body':
+    'Mã của bạn đã được đổi và **{days} ngày** PRO đã được cộng vào tài khoản.',
+  'resellerRedeemed.expires': '**Thẻ PRO có hiệu lực đến:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'Mở cài đặt thanh toán',
 };

@@ -1,0 +1,736 @@
+/**
+ * @jest-environment node
+ */
+
+/**
+ * Self-serve redemption of a reseller pass code (Reseller M2): the order of the
+ * checks, every refusal, the stacked expiry and the 365-day cap, the atomic
+ * claim, what is written, and what is never written (price, code).
+ *
+ * The transaction is a mock: the real serialisation (`FOR UPDATE`) and the
+ * database triggers are covered by `redeem.pg.spec.ts` on a scratch Postgres.
+ *
+ * @module __tests__/lib/reseller/redeem.test
+ */
+
+const mockGetSettings = jest.fn();
+const mockReserve = jest.fn();
+const mockRelease = jest.fn();
+const mockRecordFailure = jest.fn();
+
+jest.mock('server-only', () => ({}));
+jest.mock('@/lib/db/prisma', () => ({
+  prisma: {
+    user: { findUnique: jest.fn(), update: jest.fn() },
+    resellerCode: {
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+      update: jest.fn(),
+    },
+    subscription: { findUnique: jest.fn(), upsert: jest.fn() },
+    trialGrant: { findUnique: jest.fn() },
+    notification: { create: jest.fn() },
+    resellerAuditLog: { create: jest.fn() },
+    outboxEvent: { create: jest.fn() },
+    $queryRaw: jest.fn(),
+    $transaction: jest.fn(),
+  },
+}));
+jest.mock('@/lib/reseller/config', () => ({
+  getResellerSettings: (...a: unknown[]) => mockGetSettings(...a),
+}));
+jest.mock('@/lib/reseller/redeem-throttle', () => {
+  class RedeemThrottleUnavailableError extends Error {}
+  return {
+    RedeemThrottleUnavailableError,
+    reserveRedeemAttempt: (...a: unknown[]) => mockReserve(...a),
+    releaseRedeemAttempt: (...a: unknown[]) => mockRelease(...a),
+    recordRedeemFailure: (...a: unknown[]) => mockRecordFailure(...a),
+  };
+});
+
+import { prisma } from '@/lib/db/prisma';
+import { RedeemThrottleUnavailableError } from '@/lib/reseller/redeem-throttle';
+import {
+  MAX_STACK_DAYS,
+  REDEEM_TRANSACTION_TIMEOUT_MS,
+  redeemResellerCode,
+} from '@/lib/reseller/redeem';
+
+const mockDb = prisma as any;
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = new Date('2026-12-16T12:00:00.000Z');
+const CODE = 'DAVIN-TON-ABCDEFGHJK';
+const RESERVATION = { keys: ['k1', 'k2'] };
+
+function codeRow(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 'code-1',
+    code: CODE,
+    status: 'ACTIVE',
+    durationDays: 30,
+    resellerId: 'res-1',
+    reseller: { userId: 'creator-1' },
+    ...over,
+  };
+}
+
+const user = (over: Record<string, unknown> = {}) => ({
+  id: 'u1',
+  isActive: true,
+  deletedAt: null,
+  trialStatus: 'NOT_STARTED',
+  ...over,
+});
+
+function redeem(over: Record<string, unknown> = {}) {
+  return redeemResellerCode({
+    userId: 'u1',
+    rawCode: CODE,
+    ip: '203.0.113.9',
+    country: 'TH',
+    now: NOW,
+    ...over,
+  });
+}
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  mockGetSettings.mockResolvedValue({ effectiveEnabled: true });
+  mockReserve.mockResolvedValue({ blocked: false, reservation: RESERVATION });
+  mockRelease.mockResolvedValue(undefined);
+  mockRecordFailure.mockResolvedValue(undefined);
+  mockDb.user.findUnique.mockResolvedValue(user());
+  mockDb.resellerCode.findUnique.mockImplementation(
+    async (args: { where: { code?: string; id?: string } }) =>
+      args.where.code !== undefined
+        ? { id: 'code-1', status: 'ACTIVE' }
+        : codeRow()
+  );
+  mockDb.subscription.findUnique.mockResolvedValue(null);
+  mockDb.trialGrant.findUnique.mockResolvedValue(null);
+  mockDb.resellerCode.updateMany.mockResolvedValue({ count: 1 });
+  mockDb.resellerCode.update.mockResolvedValue({});
+  mockDb.subscription.upsert.mockResolvedValue({ id: 'sub-1' });
+  mockDb.user.update.mockResolvedValue({});
+  mockDb.notification.create.mockResolvedValue({});
+  mockDb.resellerAuditLog.create.mockResolvedValue({});
+  mockDb.outboxEvent.create.mockResolvedValue({});
+  mockDb.$queryRaw.mockResolvedValue([{ id: 'u1' }]);
+  mockDb.$transaction.mockImplementation(
+    async (cb: (tx: typeof mockDb) => unknown) => cb(mockDb)
+  );
+});
+
+describe('the master switch (A-07, B-12)', () => {
+  it('refuses with 503 when the program is off, before touching the account or counting', async () => {
+    mockGetSettings.mockResolvedValue({ effectiveEnabled: false });
+    expect(await redeem()).toMatchObject({
+      ok: false,
+      code: 'RESELLER_PROGRAM_DISABLED',
+      status: 503,
+    });
+    expect(mockDb.user.findUnique).not.toHaveBeenCalled();
+    expect(mockReserve).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the settings cannot be read', async () => {
+    mockGetSettings.mockRejectedValue(new Error('mockDb down'));
+    expect(await redeem()).toMatchObject({
+      code: 'RESELLER_PROGRAM_DISABLED',
+      status: 503,
+    });
+  });
+});
+
+describe('the account (C-04)', () => {
+  it.each([
+    ['missing', null],
+    ['deactivated', user({ isActive: false })],
+    ['soft-deleted', user({ deletedAt: new Date('2026-12-01T00:00:00Z') })],
+  ])('refuses a %s user with 403 and counts nothing', async (_l, row) => {
+    mockDb.user.findUnique.mockResolvedValue(row);
+    expect(await redeem()).toMatchObject({
+      code: 'ACCOUNT_INACTIVE',
+      status: 403,
+    });
+    expect(mockReserve).not.toHaveBeenCalled();
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('the throttle (C-02)', () => {
+  it('reserves the attempt BEFORE the code is looked up', async () => {
+    const order: string[] = [];
+    mockReserve.mockImplementation(async () => {
+      order.push('reserve');
+      return { blocked: false, reservation: RESERVATION };
+    });
+    mockDb.resellerCode.findUnique.mockImplementation(async () => {
+      order.push('lookup');
+      return null;
+    });
+    await redeem();
+    expect(order).toEqual(['reserve', 'lookup']);
+  });
+
+  it('answers 429 with Retry-After seconds and never looks the code up', async () => {
+    mockReserve.mockResolvedValue({
+      blocked: true,
+      retryAfterSeconds: 600,
+      reservation: RESERVATION,
+    });
+    expect(await redeem()).toMatchObject({
+      ok: false,
+      code: 'RATE_LIMITED',
+      status: 429,
+      retryAfterSeconds: 600,
+    });
+    expect(mockDb.resellerCode.findUnique).not.toHaveBeenCalled();
+    expect(mockRelease).not.toHaveBeenCalled();
+    expect(mockRecordFailure).not.toHaveBeenCalled();
+  });
+
+  it('FAILS CLOSED with 503 RATE_LIMIT_UNAVAILABLE when Redis is down', async () => {
+    mockReserve.mockRejectedValue(new RedeemThrottleUnavailableError('x'));
+    expect(await redeem()).toMatchObject({
+      code: 'RATE_LIMIT_UNAVAILABLE',
+      status: 503,
+    });
+    expect(mockDb.resellerCode.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rethrows an unexpected error from the throttle', async () => {
+    mockReserve.mockRejectedValue(new TypeError('bug'));
+    await expect(redeem()).rejects.toThrow('bug');
+  });
+});
+
+describe('failures that count (pre-transaction refusals)', () => {
+  it.each([
+    [
+      'garbage that is not a code',
+      'hello',
+      null,
+      'CODE_INVALID',
+      404,
+      'INVALID',
+    ],
+    ['no body code', undefined, null, 'CODE_INVALID', 404, 'INVALID'],
+    ['an unknown code', CODE, null, 'CODE_INVALID', 404, 'INVALID'],
+    [
+      'a code not activated yet',
+      CODE,
+      { id: 'c', status: 'PENDING_PAYMENT' },
+      'CODE_NOT_ACTIVATED',
+      409,
+      'NOT_ACTIVATED',
+    ],
+    [
+      'a used code',
+      CODE,
+      { id: 'c', status: 'REDEEMED' },
+      'CODE_ALREADY_REDEEMED',
+      409,
+      'ALREADY_REDEEMED',
+    ],
+    [
+      'a revoked code',
+      CODE,
+      { id: 'c', status: 'REVOKED' },
+      'CODE_UNAVAILABLE',
+      410,
+      'UNAVAILABLE',
+    ],
+    [
+      'an expired code',
+      CODE,
+      { id: 'c', status: 'EXPIRED' },
+      'CODE_UNAVAILABLE',
+      410,
+      'UNAVAILABLE',
+    ],
+  ])(
+    '%s -> %s: recorded as a failure, outside the transaction',
+    async (_l, raw, found, code, status, kind) => {
+      mockDb.resellerCode.findUnique.mockResolvedValue(found);
+      expect(await redeem({ rawCode: raw })).toMatchObject({
+        ok: false,
+        code,
+        status,
+      });
+      expect(mockRecordFailure).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'u1', kind })
+      );
+      expect(mockRelease).not.toHaveBeenCalled();
+      expect(mockDb.$transaction).not.toHaveBeenCalled();
+    }
+  );
+
+  it('never passes the typed code to the failure record', async () => {
+    mockDb.resellerCode.findUnique.mockResolvedValue(null);
+    await redeem();
+    expect(JSON.stringify(mockRecordFailure.mock.calls)).not.toContain('DAVIN');
+  });
+
+  it('looks up the NORMALISED code (spaces, case, dashes undone)', async () => {
+    mockDb.resellerCode.findUnique.mockResolvedValue(null);
+    await redeem({ rawCode: ' davin \u2013 ton \u2013 abcde fghjk ' });
+    expect(mockDb.resellerCode.findUnique).toHaveBeenCalledWith({
+      where: { code: CODE },
+      select: { id: true, status: true },
+    });
+  });
+});
+
+describe('a clean redemption', () => {
+  it('runs inside a 10 s transaction that first locks the User row (H-11)', async () => {
+    const order: string[] = [];
+    mockDb.$queryRaw.mockImplementation(
+      async (strings: TemplateStringsArray) => {
+        order.push(strings.join('?'));
+        return [];
+      }
+    );
+    mockDb.resellerCode.updateMany.mockImplementation(async () => {
+      order.push('claim');
+      return { count: 1 };
+    });
+    const result = await redeem();
+    expect(result.ok).toBe(true);
+    expect(mockDb.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      timeout: REDEEM_TRANSACTION_TIMEOUT_MS,
+    });
+    expect(REDEEM_TRANSACTION_TIMEOUT_MS).toBe(10_000);
+    expect(order[0]).toBe('SELECT "id" FROM "User" WHERE "id" = ? FOR UPDATE');
+    expect(order[1]).toBe('claim');
+    expect(mockDb.$queryRaw.mock.calls[0]?.[1]).toBe('u1');
+  });
+
+  it('grants PRO for the code duration from now when nothing is running', async () => {
+    const result = await redeem();
+    expect(result).toEqual({
+      ok: true,
+      tier: 'PRO',
+      expiresAt: new Date(NOW.getTime() + 30 * DAY),
+      durationDays: 30,
+      stacked: false,
+    });
+  });
+
+  it('claims the code atomically: ACTIVE -> REDEEMED with the redeemer and country', async () => {
+    await redeem();
+    expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith({
+      where: { id: 'code-1', status: 'ACTIVE' },
+      data: {
+        status: 'REDEEMED',
+        redeemedByUserId: 'u1',
+        redeemedAt: NOW,
+        redeemerCountry: 'TH',
+      },
+    });
+  });
+
+  it('writes a RESELLER_CODE plan with amountUsd 0 and every card column cleared', async () => {
+    await redeem();
+    const call = mockDb.subscription.upsert.mock.calls[0]?.[0] as {
+      where: unknown;
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    };
+    expect(call.where).toEqual({ userId: 'u1' });
+    for (const side of [call.update, call.create]) {
+      expect(side).toMatchObject({
+        status: 'ACTIVE',
+        planType: 'MONTHLY',
+        amountUsd: 0,
+        billingProvider: 'RESELLER_CODE',
+        prepaidReference: CODE,
+        expiresAt: new Date(NOW.getTime() + 30 * DAY),
+        renewalReminderSent: false,
+        stripeSubscriptionId: null,
+        stripePriceId: null,
+        stripeCurrentPeriodEnd: null,
+        stripeScheduleId: null,
+        cancelAtPeriodEnd: false,
+        cancelRequestedAt: null,
+        cancellationReason: null,
+        pendingPlanType: null,
+        pendingPlanEffectiveAt: null,
+        dLocalPaymentId: null,
+        dLocalPaymentMethod: null,
+        dLocalCountry: null,
+        dLocalCurrency: null,
+      });
+    }
+    expect(call.create).toMatchObject({ userId: 'u1' });
+  });
+
+  it('stamps the subscription id back on the code and promotes the user', async () => {
+    await redeem();
+    expect(mockDb.resellerCode.update).toHaveBeenCalledWith({
+      where: { id: 'code-1' },
+      data: { subscriptionId: 'sub-1' },
+    });
+    expect(mockDb.user.update).toHaveBeenCalledWith({
+      where: { id: 'u1' },
+      data: { tier: 'PRO', hasUsedFreeTrial: true },
+    });
+  });
+
+  it('converts an active no-card trial', async () => {
+    mockDb.user.findUnique.mockResolvedValue(user({ trialStatus: 'ACTIVE' }));
+    await redeem();
+    expect(mockDb.user.update).toHaveBeenCalledWith({
+      where: { id: 'u1' },
+      data: {
+        tier: 'PRO',
+        hasUsedFreeTrial: true,
+        trialStatus: 'CONVERTED',
+        trialConvertedAt: NOW,
+      },
+    });
+  });
+
+  it('does not spend the failure budget: the attempt is released, not recorded', async () => {
+    await redeem();
+    expect(mockRelease).toHaveBeenCalledWith(RESERVATION);
+    expect(mockRecordFailure).not.toHaveBeenCalled();
+  });
+
+  it('emits one RESELLER_CODE_REDEEMED outbox event with the end, the days and the last 4 only (M2b)', async () => {
+    await redeem();
+    expect(mockDb.outboxEvent.create).toHaveBeenCalledTimes(1);
+    expect(mockDb.outboxEvent.create).toHaveBeenCalledWith({
+      data: {
+        aggregateType: 'User',
+        aggregateId: 'u1',
+        eventType: 'RESELLER_CODE_REDEEMED',
+        payload: {
+          expiresAt: new Date(NOW.getTime() + 30 * DAY).toISOString(),
+          durationDays: 30,
+          codeLast4: 'GHJK',
+        },
+      },
+    });
+    expect(JSON.stringify(mockDb.outboxEvent.create.mock.calls)).not.toMatch(
+      /DAVIN|price|usd|wholesale/i
+    );
+  });
+
+  it('emits no event for a refusal', async () => {
+    mockDb.resellerCode.updateMany.mockResolvedValue({ count: 0 });
+    await redeem();
+    expect(mockDb.outboxEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('writes an English notice and an audit row that hold no price and no code', async () => {
+    await redeem();
+    const notice = mockDb.notification.create.mock.calls[0]?.[0] as {
+      data: Record<string, string>;
+    };
+    expect(notice.data).toMatchObject({
+      userId: 'u1',
+      type: 'SUBSCRIPTION',
+      priority: 'HIGH',
+    });
+    const audit = mockDb.resellerAuditLog.create.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(audit.data).toMatchObject({
+      resellerId: 'res-1',
+      actorId: 'u1',
+      actorRole: 'USER',
+      action: 'CODE_REDEEMED',
+      entityType: 'ResellerCode',
+      entityId: 'code-1',
+      ipAddress: '203.0.113.9',
+      metadata: { codeLast4: 'GHJK', redeemerCountry: 'TH' },
+    });
+    const written = JSON.stringify([notice, audit]);
+    expect(written).not.toContain(CODE);
+    expect(written).not.toMatch(/\$|price|usd|wholesale/i);
+  });
+});
+
+describe('stacked expiry (D2, H-14)', () => {
+  it('starts after a running RESELLER_CODE pass: 30 days left + 30', async () => {
+    mockDb.subscription.findUnique.mockResolvedValue({
+      id: 'sub-1',
+      status: 'ACTIVE',
+      billingProvider: 'RESELLER_CODE',
+      stripeSubscriptionId: null,
+      dLocalPaymentId: null,
+      expiresAt: new Date(NOW.getTime() + 30 * DAY),
+    });
+    const result = await redeem();
+    expect(result).toMatchObject({
+      ok: true,
+      stacked: true,
+      expiresAt: new Date(NOW.getTime() + 60 * DAY),
+    });
+  });
+
+  it('starts after a running no-card trial', async () => {
+    mockDb.trialGrant.findUnique.mockResolvedValue({
+      endsAt: new Date(NOW.getTime() + 5 * DAY),
+    });
+    expect(await redeem()).toMatchObject({
+      ok: true,
+      stacked: true,
+      expiresAt: new Date(NOW.getTime() + 35 * DAY),
+    });
+  });
+
+  it('ignores a trial that has ended and a lapsed pass', async () => {
+    mockDb.trialGrant.findUnique.mockResolvedValue({
+      endsAt: new Date(NOW.getTime() - 2 * DAY),
+    });
+    mockDb.subscription.findUnique.mockResolvedValue({
+      id: 'sub-1',
+      status: 'EXPIRED',
+      billingProvider: 'RESELLER_CODE',
+      stripeSubscriptionId: null,
+      dLocalPaymentId: null,
+      expiresAt: new Date(NOW.getTime() + 10 * DAY),
+    });
+    expect(await redeem()).toMatchObject({
+      ok: true,
+      stacked: false,
+      expiresAt: new Date(NOW.getTime() + 30 * DAY),
+    });
+  });
+
+  it('takes the later of the trial end and the pass end', async () => {
+    mockDb.trialGrant.findUnique.mockResolvedValue({
+      endsAt: new Date(NOW.getTime() + 5 * DAY),
+    });
+    mockDb.subscription.findUnique.mockResolvedValue({
+      id: 'sub-1',
+      status: 'ACTIVE',
+      billingProvider: 'RESELLER_CODE',
+      stripeSubscriptionId: null,
+      dLocalPaymentId: null,
+      expiresAt: new Date(NOW.getTime() + 20 * DAY),
+    });
+    expect(await redeem()).toMatchObject({
+      expiresAt: new Date(NOW.getTime() + 50 * DAY),
+    });
+  });
+
+  describe('the 365-day cap', () => {
+    it('allows exactly 365 days ahead', async () => {
+      mockDb.subscription.findUnique.mockResolvedValue({
+        id: 'sub-1',
+        status: 'ACTIVE',
+        billingProvider: 'RESELLER_CODE',
+        stripeSubscriptionId: null,
+        dLocalPaymentId: null,
+        expiresAt: new Date(NOW.getTime() + 335 * DAY),
+      });
+      expect(await redeem()).toMatchObject({
+        ok: true,
+        expiresAt: new Date(NOW.getTime() + MAX_STACK_DAYS * DAY),
+      });
+    });
+
+    it('refuses beyond it with 409 MAX_STACK_EXCEEDED and the first moment that fits', async () => {
+      mockDb.subscription.findUnique.mockResolvedValue({
+        id: 'sub-1',
+        status: 'ACTIVE',
+        billingProvider: 'RESELLER_CODE',
+        stripeSubscriptionId: null,
+        dLocalPaymentId: null,
+        expiresAt: new Date(NOW.getTime() + 340 * DAY),
+      });
+      const result = await redeem();
+      expect(result).toMatchObject({
+        ok: false,
+        code: 'MAX_STACK_EXCEEDED',
+        status: 409,
+        // the pass would end at +370 days; the code fits from 5 days from now
+        earliestRedeemAt: new Date(NOW.getTime() + 5 * DAY),
+      });
+      expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+      expect(mockDb.subscription.upsert).not.toHaveBeenCalled();
+    });
+
+    it('is not a guess: the attempt is released, not recorded', async () => {
+      mockDb.subscription.findUnique.mockResolvedValue({
+        id: 'sub-1',
+        status: 'ACTIVE',
+        billingProvider: 'RESELLER_CODE',
+        stripeSubscriptionId: null,
+        dLocalPaymentId: null,
+        expiresAt: new Date(NOW.getTime() + 340 * DAY),
+      });
+      await redeem();
+      expect(mockRelease).toHaveBeenCalledWith(RESERVATION);
+      expect(mockRecordFailure).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('conflict guards (H-12, H-14)', () => {
+  const sub = (over: Record<string, unknown>) => ({
+    id: 'sub-1',
+    status: 'ACTIVE',
+    billingProvider: null,
+    stripeSubscriptionId: null,
+    dLocalPaymentId: null,
+    expiresAt: new Date(NOW.getTime() + 10 * DAY),
+    ...over,
+  });
+
+  it('refuses the creator redeeming their own code with 403', async () => {
+    mockDb.resellerCode.findUnique.mockImplementation(
+      async (args: { where: { code?: string } }) =>
+        args.where.code !== undefined
+          ? { id: 'code-1', status: 'ACTIVE' }
+          : codeRow({ reseller: { userId: 'u1' } })
+    );
+    expect(await redeem()).toMatchObject({
+      code: 'SELF_REDEMPTION_FORBIDDEN',
+      status: 403,
+    });
+    expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['ACTIVE', 'TRIALING', 'PAST_DUE', 'UNPAID'])(
+    'refuses a %s card subscription with 409 LIVE_CARD_SUBSCRIPTION',
+    async (status) => {
+      mockDb.subscription.findUnique.mockResolvedValue(
+        sub({ status, stripeSubscriptionId: 'sub_live' })
+      );
+      expect(await redeem()).toMatchObject({
+        code: 'LIVE_CARD_SUBSCRIPTION',
+        status: 409,
+      });
+      expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses a cancelled card plan whose paid period is still running', async () => {
+    mockDb.subscription.findUnique.mockResolvedValue(
+      sub({ status: 'CANCELED', stripeSubscriptionId: 'sub_live' })
+    );
+    expect(await redeem()).toMatchObject({ code: 'LIVE_CARD_SUBSCRIPTION' });
+  });
+
+  it('allows a dead card subscription (cancelled, period over)', async () => {
+    mockDb.subscription.findUnique.mockResolvedValue(
+      sub({
+        status: 'CANCELED',
+        stripeSubscriptionId: 'sub_dead',
+        expiresAt: new Date(NOW.getTime() - DAY),
+      })
+    );
+    expect(await redeem()).toMatchObject({ ok: true });
+  });
+
+  it('refuses an active partner comp plan with 409 COMP_ACCOUNT_BLOCKED', async () => {
+    mockDb.subscription.findUnique.mockResolvedValue(
+      sub({ billingProvider: 'RESELLER_COMP' })
+    );
+    expect(await redeem()).toMatchObject({
+      code: 'COMP_ACCOUNT_BLOCKED',
+      status: 409,
+    });
+  });
+
+  it('allows a partner comp plan that has ended', async () => {
+    mockDb.subscription.findUnique.mockResolvedValue(
+      sub({ billingProvider: 'RESELLER_COMP', status: 'CANCELED' })
+    );
+    expect(await redeem()).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ['BANK_TRANSFER', {}],
+    ['SKRILL', {}],
+    ['DLOCAL', {}],
+    ['a dLocal payment id', { billingProvider: null, dLocalPaymentId: 'dl_1' }],
+  ])(
+    'refuses an active %s plan with 409 OTHER_PREPAID_PLAN_ACTIVE',
+    async (provider, extra) => {
+      mockDb.subscription.findUnique.mockResolvedValue(
+        sub({ billingProvider: provider, ...extra })
+      );
+      expect(await redeem()).toMatchObject({
+        code: 'OTHER_PREPAID_PLAN_ACTIVE',
+        status: 409,
+      });
+      expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+    }
+  );
+
+  it('allows an other-prepaid plan that ran out and was not downgraded yet', async () => {
+    mockDb.subscription.findUnique.mockResolvedValue(
+      sub({
+        billingProvider: 'BANK_TRANSFER',
+        expiresAt: new Date(NOW.getTime() - 1000),
+      })
+    );
+    expect(await redeem()).toMatchObject({ ok: true });
+  });
+
+  it('none of these refusals is a guess: each releases the attempt', async () => {
+    mockDb.subscription.findUnique.mockResolvedValue(
+      sub({ billingProvider: 'SKRILL' })
+    );
+    await redeem();
+    expect(mockRelease).toHaveBeenCalledWith(RESERVATION);
+    expect(mockRecordFailure).not.toHaveBeenCalled();
+  });
+});
+
+describe('races under the lock', () => {
+  it('a code taken between the look-up and the lock is ALREADY_REDEEMED (a counted failure)', async () => {
+    mockDb.resellerCode.findUnique.mockImplementation(
+      async (args: { where: { code?: string } }) =>
+        args.where.code !== undefined
+          ? { id: 'code-1', status: 'ACTIVE' }
+          : codeRow({ status: 'REDEEMED' })
+    );
+    expect(await redeem()).toMatchObject({ code: 'CODE_ALREADY_REDEEMED' });
+    expect(mockRecordFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'ALREADY_REDEEMED' })
+    );
+    expect(mockDb.subscription.upsert).not.toHaveBeenCalled();
+  });
+
+  it('a lost claim (count 0) writes nothing else', async () => {
+    mockDb.resellerCode.updateMany.mockResolvedValue({ count: 0 });
+    expect(await redeem()).toMatchObject({
+      code: 'CODE_ALREADY_REDEEMED',
+      status: 409,
+    });
+    expect(mockDb.subscription.upsert).not.toHaveBeenCalled();
+    expect(mockDb.user.update).not.toHaveBeenCalled();
+    expect(mockDb.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('an account deactivated before the lock is refused inside the transaction', async () => {
+    mockDb.user.findUnique
+      .mockResolvedValueOnce(user())
+      .mockResolvedValueOnce(user({ isActive: false }));
+    expect(await redeem()).toMatchObject({ code: 'ACCOUNT_INACTIVE' });
+    expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('failures of ours', () => {
+  it('releases the attempt and rethrows when the transaction fails', async () => {
+    mockDb.$transaction.mockRejectedValue(new Error('deadlock'));
+    await expect(redeem()).rejects.toThrow('deadlock');
+    expect(mockRelease).toHaveBeenCalledWith(RESERVATION);
+    expect(mockRecordFailure).not.toHaveBeenCalled();
+  });
+
+  it('releases the attempt and rethrows when the look-up fails', async () => {
+    mockDb.resellerCode.findUnique.mockRejectedValue(new Error('mockDb down'));
+    await expect(redeem()).rejects.toThrow('mockDb down');
+    expect(mockRelease).toHaveBeenCalledWith(RESERVATION);
+  });
+});
