@@ -42,8 +42,8 @@ Full historical details of earlier builds live in
   [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553)).
 - **Session hardening (2026-12-15..16):** WS-12b, WS-20 (second step for OAuth sign-ins) and WS-21 (server-side sign-in alerts,
   "session ended" notice), WS-22 (two-device limit) and WS-8b (limit on wrong two-factor codes per account) are deployed and
-  verified. WS-23 (the support-chat socket ends with the session) is pushed (`81641cfc`); its server cap waits for the chat VPS.
-  WS-18 Stage 1 (nonce CSP, Report-Only) is committed (`6ab9b88c`), not pushed.
+  verified. WS-23 (the support-chat socket ends with the session) is pushed (`81641cfc`, reconnect fix `e32598b5`); its server cap waits for
+  the chat VPS. WS-18 (nonce CSP): Stage 1 deployed; Stage 2, enforced (`d7569d18`), is on local `main`, not pushed.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -69,6 +69,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-16 ws-18-csp-enforced -->
+
+> **Nonce CSP enforced, WS-18 Stage 2 (2026-12-16), `d7569d18` fast-forwarded to local `main`; `main` NOT pushed.**
+> **Needs from Davin:** the push of `main`; then on Production, `view-source` of `/pricing` (every `/_next/static` script has
+> `nonce=`) and the DevTools console, signed out and signed in.
+> **Changed & verified:** pages get `Content-Security-Policy` with a per-request nonce from `proxy.ts`; `next.config.js` keeps the
+> static policy only for `/api/**` and the paths the proxy matcher skips. No migration, variable, dependency or text change.
+> `test:ci` 25219 (25152 passed, 67 skipped); `tsc` and lint exit 0; 27 of 27 mutants killed; local `next build` + headless Chromium:
+> 0 violations on 13 public pages. Davin checked the Vercel Preview: passed, 0 app CSP errors.
+> **Unconfirmed / found:** which pages and browsers the Preview check covered is not recorded; signed-in pages, Firefox and Safari were
+> not checked by the Executor. Known gaps are in the gitignored security plan, §5 WS-18 Stage 2 Deviations 3 to 5. WS-23 Deviation 8
+> (the chat token replayed on reconnect) is fixed in `e32598b5`, on `origin/main`; not tried against a live chat server (VPS paused).
+
 <!-- session 2026-12-16 ws-18-csp-report-only -->
 
 > **Nonce CSP, Report-Only, WS-18 Stage 1 (2026-12-16), on `main`; committed (`6ab9b88c`), NOT pushed or deployed.**
@@ -81,15 +94,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** signed-in pages, Firefox, Safari, `next dev` and Vercel not run. Stage 2 must keep a static CSP for `/api/**` and
 > static image files, which never get the nonce policy. React error #418 on seven public pages in a local build, with and without this
 > change; production not checked (waiting-on.md).
-
-<!-- session 2026-12-16 ws-23-chat-socket-session-end -->
-
-> **Support chat ends with the session, WS-23 (2026-12-16), on `main`; committed (`bff94805`), NOT pushed or deployed.**
-> **Needs from Davin:** the push; then check the Vercel deploy. The 15-minute server cap needs the paused chat VPS restored from its snapshot and
-> the chat stack rebuilt; the smoke test is in the handoff (gitignored security folder).
-> **Changed & verified:** the browser closes the chat socket on every sign-out path, on a session end or account switch and on an `/api/` `401`
-> (the refresh probe's no-op answer is ignored), and re-opens it only when the user opens the chat or sends; the chat server closes an
-> authenticated socket after 15 minutes. No migration, variable, dependency or text change. `test:ci` 25049 (24982 passed, 67 skipped); `tsc`,
-> lint, chat server typecheck and build exit 0; 58 of 58 mutants killed; local round trip with a real Socket.IO server 10 of 10.
-> **Unconfirmed / found:** the app was not run in a browser and nothing ran on a VPS; a reconnect after a dropped network more than 5 minutes
-> after connecting replays the expired token (backlog in waiting-on.md); Davin accepted Deviations 0 to 11.

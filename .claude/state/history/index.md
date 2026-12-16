@@ -30,6 +30,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-16 ws-23-chat-socket-session-end: the support-chat socket ends with the session, with a 15-minute server cap; pushed                                                                             |
 | ad-hoc      | 2026-12-16 ws-22-two-device-limit: at most two signed-in devices per account in both stacks; later deployed and verified                                                                                 |
 | ad-hoc      | 2026-12-16 ws-21-sign-in-alerts: server-side sign-in alerts and session-ended notice; later deployed and verified                                                                                        |
 | ad-hoc      | 2026-12-15 ws-20-sign-in-second-step: second step for OAuth sign-ins and per-session proof for admin access; later deployed and verified                                                                 |

@@ -10,6 +10,18 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-16 ws-23-chat-socket-session-end -->
+
+> **Support chat ends with the session, WS-23 (2026-12-16), on `main`; committed (`bff94805`), NOT pushed or deployed.**
+> **Needs from Davin:** the push; then check the Vercel deploy. The 15-minute server cap needs the paused chat VPS restored from its snapshot and
+> the chat stack rebuilt; the smoke test is in the handoff (gitignored security folder).
+> **Changed & verified:** the browser closes the chat socket on every sign-out path, on a session end or account switch and on an `/api/` `401`
+> (the refresh probe's no-op answer is ignored), and re-opens it only when the user opens the chat or sends; the chat server closes an
+> authenticated socket after 15 minutes. No migration, variable, dependency or text change. `test:ci` 25049 (24982 passed, 67 skipped); `tsc`,
+> lint, chat server typecheck and build exit 0; 58 of 58 mutants killed; local round trip with a real Socket.IO server 10 of 10.
+> **Unconfirmed / found:** the app was not run in a browser and nothing ran on a VPS; a reconnect after a dropped network more than 5 minutes
+> after connecting replays the expired token (backlog in waiting-on.md); Davin accepted Deviations 0 to 11.
+
 <!-- session 2026-12-16 ws-8b-two-factor-code-limit -->
 
 > **Two-factor code limit WS-8b (2026-12-16), on `main`; committed (`5f1d9124` operation-service, `2ea4ed44` monolith) and pushed with this entry; money-service untouched.**

@@ -76,15 +76,13 @@ search it with `Grep` instead of bulk-reading.
 - **WS-23 support chat ends with the session (2026-12-16) — pushed (`81641cfc`), OPEN (Davin):** the chat server's 15-minute
   socket cap applies once the paused chat VPS is restored and the stack rebuilt; then run the smoke test in the handoff
   (gitignored security folder).
-- **WS-18 nonce CSP, Stage 1 Report-Only (2026-12-16) — committed (`6ab9b88c`), OPEN (Davin):** push; then check the browser
-  console for `script-src` Report-Only messages on the deployment, signed out and signed in (no report is collected anywhere).
-  Stage 2 (enforce) needs a new approval and must keep a static CSP for `/api/**` and static image files.
+- **WS-18 nonce CSP, Stage 2 enforced (2026-12-16) — on local `main` (`d7569d18`), OPEN (Davin):** passed on the Vercel
+  Preview (Davin, 0 app CSP errors). Push `main`; then on Production check `view-source` of `/pricing` for `nonce=` on every
+  `/_next/static` script, and the console signed out and signed in (no report is collected anywhere). Rollback: revert
+  `d7569d18` and redeploy. Known gaps: gitignored security plan, §5 WS-18 Stage 2 Deviations 3 to 5.
 - **React #418 hydration error on public pages (found 2026-12-16) — UNVERIFIED, not to be investigated now (Davin):** seen on
   `/`, `/pricing`, `/terms`, `/help`, `/academy`, `/econ-news`, `/th` in a local production build without a database, with and
   without WS-18. Production not checked.
-- **Chat reconnect replays an expired token (found 2026-12-16) — BACKLOG, no order:** older than WS-23. After a dropped network more
-  than 5 minutes after connecting, Socket.IO sends the first token again, the chat server refuses it and a signed-in user continues
-  as a guest (read in the code, not reproduced). Likely fix: fetch a fresh token on every connection attempt (`lib/socket-client.ts`).
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
   Developer machine and all four Railway services are on `24.22.3`; details moved 2026-12-15 to
   [resolved-waiting-on.md](./history/resolved-waiting-on.md).

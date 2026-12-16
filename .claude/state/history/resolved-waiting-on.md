@@ -565,3 +565,13 @@ deployed and smoke-tested 2026-12-16 (status register of the gitignored security
 - **WS-8b two-factor code limit (2026-12-16) — pushed, deploy check and smoke test OPEN (Davin):** after Vercel and operation-service
   (and its worker) are live: on a test account, 10 wrong codes over two sign-ins, then the next code of a third sign-in is refused (wait
   15 minutes afterwards). money-service untouched. Details in the security folder.
+
+## Resolved 2026-12-16: chat reconnect replayed an expired token (WS-23 Deviation 8)
+
+Moved from `waiting-on.md`. Fixed in `e32598b5` (`lib/socket-client.ts`: a fresh token on every reconnect), on
+`origin/main`; tests include a local Socket.IO server with the chat stack's own verifier. Not tried against a live chat
+server (the chat VPS is paused). Original text:
+
+- **Chat reconnect replays an expired token (found 2026-12-16) — BACKLOG, no order:** older than WS-23. After a dropped network more
+  than 5 minutes after connecting, Socket.IO sends the first token again, the chat server refuses it and a signed-in user continues
+  as a guest (read in the code, not reproduced). Likely fix: fetch a fresh token on every connection attempt (`lib/socket-client.ts`).
