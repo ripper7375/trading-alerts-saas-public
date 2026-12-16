@@ -15,6 +15,8 @@ import {
   TwoFactorUnavailableError,
   USER_TWO_FACTOR_FAILURE_LIMIT,
   USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS,
+  DISABLE_TWO_FACTOR_ATTEMPT_LIMIT,
+  DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS,
   clearUserTwoFactorFailures,
   consumeOnce,
   isConsumed,
@@ -48,11 +50,14 @@ const CONTRACT = {
   maxCodeAttempts: 5,
   // WS-8b: the wrong codes ONE user gets across all challenges, in both stacks together.
   userFailureBudget: { limit: 10, windowSeconds: 900 },
+  // The attempts ONE user gets to switch 2FA off (password + code), in both stacks together.
+  disableBudget: { limit: 5, windowSeconds: 900 },
   keys: {
     attempts: '2fa:attempts:J1',
     used: '2fa:used:J1',
     totp: '2fa:totp:U1:123456',
     userFailures: '2fa:fail:U1',
+    disableAttempts: '2fa:disable:fail:U1',
   },
 };
 
@@ -162,6 +167,7 @@ describe('two-factor-token.util', () => {
         used: twoFactorKeys.used('J1'),
         totp: twoFactorKeys.totp('U1', '123456'),
         userFailures: twoFactorKeys.userFailures('U1'),
+        disableAttempts: twoFactorKeys.disableAttempts('U1'),
       }).toEqual(CONTRACT.keys);
     });
 
@@ -170,6 +176,13 @@ describe('two-factor-token.util', () => {
         limit: USER_TWO_FACTOR_FAILURE_LIMIT,
         windowSeconds: USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS,
       }).toEqual(CONTRACT.userFailureBudget);
+    });
+
+    it('exports the agreed per-user budget of 2FA switch-off attempts', () => {
+      expect({
+        limit: DISABLE_TWO_FACTOR_ATTEMPT_LIMIT,
+        windowSeconds: DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS,
+      }).toEqual(CONTRACT.disableBudget);
     });
 
     it('signs HS256 tokens with the agreed issuer, subject and lifetimes', () => {

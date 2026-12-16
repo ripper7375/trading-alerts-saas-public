@@ -43,12 +43,21 @@ export const MAX_CODE_ATTEMPTS = 5;
  */
 export const USER_TWO_FACTOR_FAILURE_LIMIT = 10;
 export const USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS = 15 * 60;
+/**
+ * The attempts ONE user gets to switch 2FA off (current password + TOTP code) before every
+ * further one is refused until the window ends (WS-8b Deviation 8(d)). Its own counter: a typo
+ * on the settings page never locks the sign-in, and a used-up sign-in budget never locks the
+ * settings. Only a right password AND code give it back.
+ */
+export const DISABLE_TWO_FACTOR_ATTEMPT_LIMIT = 5;
+export const DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 
 export const twoFactorKeys = {
   attempts: (challengeJti: string): string => `2fa:attempts:${challengeJti}`,
   used: (jti: string): string => `2fa:used:${jti}`,
   totp: (userId: string, code: string): string => `2fa:totp:${userId}:${code}`,
   userFailures: (userId: string): string => `2fa:fail:${userId}`,
+  disableAttempts: (userId: string): string => `2fa:disable:fail:${userId}`,
 } as const;
 
 export type TwoFactorPurpose =
@@ -221,6 +230,46 @@ export function clearUserTwoFactorFailures(
 ): Promise<void> {
   return withRedis(async () => {
     await redis.del(twoFactorKeys.userFailures(userId));
+  });
+}
+
+export interface DisableAttemptVerdict {
+  blocked: boolean;
+  /** Seconds until the window ends; 0 when not blocked. */
+  retryAfterSeconds: number;
+}
+
+/**
+ * Counts one attempt of a user to switch 2FA off and says whether the budget is used up.
+ * COUNTED FIRST, so a parallel burst cannot all look at a counter still under the limit; a right
+ * password and code give the budget back with `clearDisableTwoFactorAttempts`. Fails CLOSED when
+ * Redis is down.
+ */
+export function reserveDisableTwoFactorAttempt(
+  redis: TwoFactorRedis,
+  userId: string
+): Promise<DisableAttemptVerdict> {
+  return withRedis(async () => {
+    const key = twoFactorKeys.disableAttempts(userId);
+    const count = await redis.incr(key);
+    let ttl = await redis.ttl(key);
+    if (ttl < 0) {
+      // A new counter, or one that lost its EXPIRE: the window starts here and is not extended.
+      await redis.expire(key, DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS);
+      ttl = DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS;
+    }
+    const blocked = count > DISABLE_TWO_FACTOR_ATTEMPT_LIMIT;
+    return { blocked, retryAfterSeconds: blocked ? Math.max(1, ttl) : 0 };
+  });
+}
+
+/** Forgets the failed switch-off attempts of a user. Not best-effort: a Redis failure throws. */
+export function clearDisableTwoFactorAttempts(
+  redis: TwoFactorRedis,
+  userId: string
+): Promise<void> {
+  return withRedis(async () => {
+    await redis.del(twoFactorKeys.disableAttempts(userId));
   });
 }
 

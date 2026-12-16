@@ -14,6 +14,7 @@ import {
   sendTwoFactorDisabledEmail,
   sendTwoFactorEnabledEmail,
 } from '../email/email.util';
+import { RetryAfterException } from '../common/filters/retry-after.exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { formatLocation, getGeoLocation } from '../security/geo-location.util';
@@ -23,10 +24,12 @@ import {
   TOTP_REPLAY_TTL_SECONDS,
   TWO_FACTOR_CHALLENGE,
   TwoFactorUnavailableError,
+  clearDisableTwoFactorAttempts,
   clearUserTwoFactorFailures,
   consumeOnce,
   isConsumed,
   registerAttempt,
+  reserveDisableTwoFactorAttempt,
   reserveUserTwoFactorAttempt,
   signCompletion,
   twoFactorKeys,
@@ -59,6 +62,11 @@ function tooManyAttempts(): HttpException {
     },
     HttpStatus.TOO_MANY_REQUESTS
   );
+}
+
+/** Redis could not answer: the step must not go ahead (503, fails closed). */
+function stateUnavailable(message: string): ServiceUnavailableException {
+  return new ServiceUnavailableException({ error: message, message });
 }
 
 // Ported from app/api/user/2fa/{setup,verify-setup,verify,backup-codes,
@@ -265,10 +273,9 @@ export class TwoFactorService {
       return await this.verifyCode(code, token);
     } catch (error) {
       if (error instanceof TwoFactorUnavailableError) {
-        throw new ServiceUnavailableException({
-          error: 'Verification is temporarily unavailable. Please try again.',
-          message: 'Verification is temporarily unavailable. Please try again.',
-        });
+        throw stateUnavailable(
+          'Verification is temporarily unavailable. Please try again.'
+        );
       }
       throw error;
     }
@@ -484,7 +491,37 @@ export class TwoFactorService {
     };
   }
 
+  /**
+   * Switches 2FA off: the current password AND a TOTP code, DISABLE_TWO_FACTOR_ATTEMPT_LIMIT
+   * attempts per user per window (then 429 with `Retry-After`), the same budget as the
+   * monolith's own route. Redis down: 503, 2FA stays on.
+   */
   async disable(
+    userId: string,
+    password: string,
+    code: string,
+    context: TwoFactorRequestContext = {},
+    email?: string
+  ) {
+    try {
+      return await this.disableTwoFactor(
+        userId,
+        password,
+        code,
+        context,
+        email
+      );
+    } catch (error) {
+      if (error instanceof TwoFactorUnavailableError) {
+        throw stateUnavailable(
+          'Service temporarily unavailable. Please try again later.'
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async disableTwoFactor(
     userId: string,
     password: string,
     code: string,
@@ -512,9 +549,6 @@ export class TwoFactorService {
     if (!user.password) {
       throw new BadRequestException('Password verification required');
     }
-    if (!(await bcrypt.compare(password, user.password))) {
-      throw new UnauthorizedException('Incorrect password');
-    }
     if (!user.twoFactorSecret) {
       throw new InternalServerErrorException('Invalid 2FA configuration');
     }
@@ -526,9 +560,30 @@ export class TwoFactorService {
       throw new InternalServerErrorException('Invalid 2FA configuration');
     }
 
+    // Counted before the password or the code is looked at. A request that could never switch
+    // 2FA off (rejected above) spends nothing.
+    const redis = this.redis.getClient();
+    const attempt = await reserveDisableTwoFactorAttempt(redis, user.id);
+    if (attempt.blocked) {
+      const message = 'Too many failed attempts. Please try again later.';
+      throw new RetryAfterException(
+        { error: message, message },
+        HttpStatus.TOO_MANY_REQUESTS,
+        attempt.retryAfterSeconds
+      );
+    }
+
+    if (!(await bcrypt.compare(password, user.password))) {
+      throw new UnauthorizedException('Incorrect password');
+    }
     if (!verifyTOTP(code, secret)) {
       throw new BadRequestException('Invalid verification code');
     }
+
+    // Cleared BEFORE the change: if Redis cannot, the request fails with 2FA still on. The other
+    // way round a 503 could follow a switch-off that did happen. (If the change below then fails,
+    // only the counter is lost, after both factors were proved.)
+    await clearDisableTwoFactorAttempts(redis, user.id);
 
     // Every session of the account ends with it (CODE-02B): the change, the new session version
     // and the deleted refresh tokens commit together.

@@ -9,6 +9,7 @@ import type { Request, Response } from 'express';
 
 import { getCorrelationId } from '../context/log-context';
 import { rootPinoLogger } from '../logging/pino-instance';
+import { RetryAfterException } from './retry-after.exception';
 
 interface ErrorResponseBody {
   statusCode: number;
@@ -67,6 +68,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       rootPinoLogger.warn(logPayload, logMessage);
     }
 
+    if (exception instanceof RetryAfterException) {
+      response.setHeader('Retry-After', String(exception.retryAfterSeconds));
+    }
     response.status(statusCode).json(body);
   }
 
