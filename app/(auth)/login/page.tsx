@@ -9,6 +9,7 @@ import LoginForm from '@/components/auth/login-form';
 import { Button } from '@/components/ui/button';
 import { isAuthBridgeEnabled } from '@/lib/auth/auth-bridge-flag';
 import { useLocale } from '@/lib/context/locale-context';
+import { chatSocketManager } from '@/lib/socket-client';
 
 // Same bridge-aware logout as components/layout/app-header.tsx — calling
 // next-auth/react's signOut() alone leaves the operation-service refresh-
@@ -17,6 +18,7 @@ import { useLocale } from '@/lib/context/locale-context';
 // no longer reach) uncleared, so this screen kept showing "Already Signed
 // In" no matter how many times Sign Out was clicked.
 async function handleSignOut(): Promise<void> {
+  chatSocketManager.disconnect();
   if (isAuthBridgeEnabled()) {
     await fetch('/api/auth/token-logout', { method: 'POST' });
   }

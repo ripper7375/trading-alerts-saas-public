@@ -20,6 +20,7 @@ import { isAuthBridgeEnabled } from '@/lib/auth/auth-bridge-flag';
 import { navigateAfterLogin } from '@/lib/auth/post-login-navigation';
 import { safeCallbackUrl } from '@/lib/auth/safe-callback-url';
 import { useLocale } from '@/lib/context/locale-context';
+import { chatSocketManager } from '@/lib/socket-client';
 import { Button } from '@/components/ui/button';
 
 interface SafeUserSession {
@@ -46,6 +47,7 @@ function TwoFactorVerificationContent(): React.JSX.Element {
   // no longer reach) uncleared, so this screen kept showing "Already
   // Authenticated" no matter how many times Sign Out was clicked.
   const handleSignOut = async (): Promise<void> => {
+    chatSocketManager.disconnect();
     if (isAuthBridgeEnabled()) {
       await fetch('/api/auth/token-logout', { method: 'POST' });
     }

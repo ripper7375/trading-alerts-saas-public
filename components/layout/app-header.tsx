@@ -34,6 +34,7 @@ import {
 import { isAuthBridgeEnabled } from '@/lib/auth/auth-bridge-flag';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { chatSocketManager } from '@/lib/socket-client';
 import { SUPPORTED_COUNTRIES } from '@/lib/country-config';
 
 interface AppHeaderProps {
@@ -79,6 +80,7 @@ export default function AppHeader({
   // this file retires) -- see that file's own comment for why both the
   // token-logout endpoint AND next-auth's own signOut() are called.
   const handleLogout = async (): Promise<void> => {
+    chatSocketManager.disconnect();
     if (isAuthBridgeEnabled()) {
       await fetch('/api/auth/token-logout', { method: 'POST' });
       await signOut({ redirect: false });

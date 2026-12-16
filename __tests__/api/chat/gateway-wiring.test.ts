@@ -383,3 +383,53 @@ describe('client_message', () => {
     );
   });
 });
+
+describe('authenticated socket lifetime (WS-23)', () => {
+  afterEach(() => jest.useRealTimers());
+
+  async function connectedAs(tier: 'FREE' | 'PRO' | null) {
+    if (tier) mockVerifyChatToken.mockReturnValue({ userId: 'user-1', tier });
+    const disconnect = jest.fn();
+    const socket = Object.assign(
+      fakeSocket(undefined, tier ? { token: 'signed' } : {}),
+      { disconnect }
+    );
+    await handshake(socket);
+    jest.useFakeTimers();
+    mockState.onConnection!(socket);
+    return socket;
+  }
+
+  it.each(['FREE', 'PRO'] as const)(
+    'closes a %s socket 15 minutes after it connected',
+    async (tier) => {
+      const socket = await connectedAs(tier);
+
+      jest.advanceTimersByTime(15 * 60 * 1000 - 1);
+      expect(socket.disconnect).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+
+      expect(socket.emit).toHaveBeenCalledWith(
+        'chat_error',
+        expect.objectContaining({ code: 'UNAUTHORIZED' })
+      );
+      expect(socket.disconnect).toHaveBeenCalledWith(true);
+    }
+  );
+
+  it('leaves a guest socket open', async () => {
+    const socket = await connectedAs(null);
+
+    jest.advanceTimersByTime(24 * 60 * 60 * 1000);
+
+    expect(socket.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('clears the timer of a socket that leaves early', async () => {
+    const socket = await connectedAs('PRO');
+
+    socket.handlers['disconnect']!('client namespace disconnect');
+
+    expect(jest.getTimerCount()).toBe(0);
+  });
+});

@@ -13,6 +13,7 @@ import {
   isValidClientMessagePayload,
   pickClientMessage,
 } from './security';
+import { capAuthenticatedSocketLifetime } from './session-lifetime';
 import type {
   ChatIdentity,
   ChatJobData,
@@ -90,6 +91,8 @@ io.use(async (socket, next) => {
 
 io.on('connection', (socket: Socket) => {
   const { identity, tokenWasInvalid } = socket.data as SocketAuthState;
+
+  capAuthenticatedSocketLifetime(socket, identity.tier);
 
   if (tokenWasInvalid) {
     socket.emit('chat_error', {

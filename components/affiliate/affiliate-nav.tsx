@@ -22,6 +22,7 @@ import { LogOut, ChevronRight } from 'lucide-react';
 
 import { isAuthBridgeEnabled } from '@/lib/auth/auth-bridge-flag';
 import { useLocale } from '@/lib/context/locale-context';
+import { chatSocketManager } from '@/lib/socket-client';
 
 import { useAffiliateViewAs } from './view-as-context';
 
@@ -86,6 +87,7 @@ export default function AffiliateNav(): React.ReactElement {
 
   // Same bridge-aware logout as components/layout/app-header.tsx.
   const handleLogout = async (): Promise<void> => {
+    chatSocketManager.disconnect();
     if (isAuthBridgeEnabled()) {
       await fetch('/api/auth/token-logout', { method: 'POST' });
     }

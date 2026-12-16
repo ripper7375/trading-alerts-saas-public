@@ -42,10 +42,37 @@ export interface ChatSocketCallbacks {
 
 const SOCKET_SERVER_URL = process.env['NEXT_PUBLIC_SOCKET_CHAT_URL'] ?? '';
 
+export interface ChatSocketStatus {
+  /** `initSocket()` ran and nothing has closed the socket since. */
+  initialized: boolean;
+  connected: boolean;
+  /** The current socket was opened with a signed-in user's token. */
+  authenticated: boolean;
+}
+
+/** A message sent while a closed socket is being re-opened. */
+interface PendingMessage {
+  message: ChatMessage;
+  onFallbackReply?: (reply: ChatMessage) => void;
+}
+
+/** `client_message` carries no client-asserted `sender` -- the server stamps
+ * socket.data.user from the handshake token (Session 14-0 §4). */
+function clientMessagePayload({ id, text, topic, timestamp }: ChatMessage) {
+  return { id, text, topic, timestamp };
+}
+
 class ChatSocketManager {
   private socket: Socket | null = null;
   private isConnected = false;
   private initStarted = false;
+  private isAuthenticatedSocket = false;
+  /** Bumped whenever the socket is closed, so an older `initSocket()` stops. */
+  private generation = 0;
+  /** A socket was closed; the next user action opens a new one. */
+  private needsReconnect = false;
+  private callbacks: ChatSocketCallbacks | null = null;
+  private pending: PendingMessage[] = [];
 
   /**
    * Fetches the BFF handshake token (GET /api/chat/token) then connects.
@@ -54,8 +81,9 @@ class ChatSocketManager {
    * generator and nothing here throws or logs noise for that case.
    */
   public async initSocket(
-    callbacks: ChatSocketCallbacks = {}
+    callbacks?: ChatSocketCallbacks
   ): Promise<Socket | null> {
+    if (callbacks) this.callbacks = callbacks;
     if (this.initStarted) return this.socket;
     this.initStarted = true;
 
@@ -63,6 +91,7 @@ class ChatSocketManager {
       return null;
     }
 
+    const generation = this.generation;
     let token: string | null = null;
     try {
       const res = await fetch('/api/chat/token');
@@ -77,41 +106,84 @@ class ChatSocketManager {
       );
     }
 
+    // disconnect() was called while the token was on its way: that session is
+    // over, so its token must not open a socket.
+    if (generation !== this.generation) return null;
+
     try {
-      this.socket = io(SOCKET_SERVER_URL, {
+      const socket = io(SOCKET_SERVER_URL, {
         auth: { token },
         transports: ['websocket', 'polling'],
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
       });
+      this.socket = socket;
+      this.isAuthenticatedSocket = Boolean(token);
 
-      this.socket.on('connect', () => {
+      socket.on('connect', () => {
         this.isConnected = true;
-        callbacks.onConnectionChange?.(true);
+        this.needsReconnect = false;
+        this.callbacks?.onConnectionChange?.(true);
+        this.sendPending(socket);
       });
 
-      this.socket.on('disconnect', () => {
+      socket.on('disconnect', (reason) => {
         this.isConnected = false;
-        callbacks.onConnectionChange?.(false);
+        this.callbacks?.onConnectionChange?.(false);
+        // Closed by the server (the 15-minute cap of an authenticated socket):
+        // socket.io does not retry, and neither does this class until the user
+        // opens the chat or sends again.
+        if (reason === 'io server disconnect') this.releaseSocket();
       });
 
-      this.socket.on('support_message', (data: ChatMessage) => {
-        callbacks.onMessage?.(data);
+      socket.on('support_message', (data: ChatMessage) => {
+        this.callbacks?.onMessage?.(data);
       });
 
-      this.socket.on('bot_typing', (data: { isTyping: boolean }) => {
-        callbacks.onTyping?.(data.isTyping);
+      socket.on('bot_typing', (data: { isTyping: boolean }) => {
+        this.callbacks?.onTyping?.(data.isTyping);
       });
 
-      this.socket.on('chat_error', (data: ChatError) => {
-        callbacks.onError?.(data);
+      socket.on('chat_error', (data: ChatError) => {
+        this.callbacks?.onError?.(data);
       });
+
+      // Only a re-opened socket has messages waiting on it.
+      if (this.needsReconnect) {
+        socket.on('connect_error', () => {
+          this.answerPendingOffline();
+          this.needsReconnect = false;
+          // `active` is false when the server refused the handshake.
+          if (!socket.active) this.releaseSocket();
+        });
+      }
     } catch (err) {
       console.warn('[Socket.io] Initialization fallback mode active:', err);
-      this.socket = null;
+      this.answerPendingOffline();
+      this.releaseSocket();
     }
 
     return this.socket;
+  }
+
+  /**
+   * Closes the socket because the session it was opened for is over (sign-out,
+   * another account, or a 401). Messages still waiting for a connection are
+   * dropped: they must never be sent under the next session.
+   */
+  public disconnect(): void {
+    this.pending = [];
+    this.releaseSocket();
+    this.callbacks?.onTyping?.(false);
+    this.callbacks?.onConnectionChange?.(false);
+  }
+
+  public getStatus(): ChatSocketStatus {
+    return {
+      initialized: this.initStarted,
+      connected: this.isConnected,
+      authenticated: this.isAuthenticatedSocket,
+    };
   }
 
   public sendMessage(
@@ -128,21 +200,50 @@ class ChatSocketManager {
     };
 
     if (this.socket && this.isConnected) {
-      // client_message carries no client-asserted `sender` -- the server
-      // stamps socket.data.user from the handshake token (Session 14-0 §4).
-      this.socket.emit('client_message', {
-        id: userMessage.id,
-        text: userMessage.text,
-        topic: userMessage.topic,
-        timestamp: userMessage.timestamp,
-      });
+      this.socket.emit('client_message', clientMessagePayload(userMessage));
+    } else if (SOCKET_SERVER_URL && this.needsReconnect && this.callbacks) {
+      this.pending.push({ message: userMessage, onFallbackReply });
+      void this.initSocket();
     } else {
-      setTimeout(() => {
-        onFallbackReply?.(this.generateFallbackResponse(text, topic));
-      }, 1000);
+      this.replyOffline(userMessage, onFallbackReply);
     }
 
     return userMessage;
+  }
+
+  private releaseSocket(): void {
+    const socket = this.socket;
+    this.generation += 1;
+    this.socket = null;
+    this.isConnected = false;
+    this.initStarted = false;
+    this.isAuthenticatedSocket = false;
+    this.needsReconnect = true;
+    socket?.removeAllListeners();
+    socket?.disconnect();
+  }
+
+  private sendPending(socket: Socket): void {
+    for (const { message } of this.pending.splice(0)) {
+      socket.emit('client_message', clientMessagePayload(message));
+    }
+  }
+
+  private answerPendingOffline(): void {
+    for (const { message, onFallbackReply } of this.pending.splice(0)) {
+      this.replyOffline(message, onFallbackReply);
+    }
+  }
+
+  private replyOffline(
+    message: ChatMessage,
+    onFallbackReply?: (reply: ChatMessage) => void
+  ): void {
+    setTimeout(() => {
+      onFallbackReply?.(
+        this.generateFallbackResponse(message.text, message.topic)
+      );
+    }, 1000);
   }
 
   private generateFallbackResponse(

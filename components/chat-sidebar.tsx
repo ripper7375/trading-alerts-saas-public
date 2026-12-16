@@ -46,6 +46,7 @@ import {
 } from '@/lib/charts/zoom-profiles';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { chatSocketManager } from '@/lib/socket-client';
 import { previewLoginHref } from '@/lib/ads/preview-links';
 import { trackPreviewEvent } from '@/lib/tracking/preview-tracking';
 
@@ -131,6 +132,7 @@ export function ChatSidebar({
 
   // Same bridge-aware logout as components/layout/header.tsx.
   const handleLogout = async (): Promise<void> => {
+    chatSocketManager.disconnect();
     if (isAuthBridgeEnabled()) {
       await fetch('/api/auth/token-logout', { method: 'POST' });
       await signOut({ redirect: false });

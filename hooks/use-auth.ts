@@ -4,6 +4,7 @@ import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useCallback } from 'react';
 
+import { chatSocketManager } from '@/lib/socket-client';
 import type { Tier } from '@/lib/tier-config';
 import {
   FREE_SYMBOLS,
@@ -106,6 +107,7 @@ export function useAuth(): UseAuthResult {
    * Sign out and redirect to login
    */
   const logout = useCallback(async (): Promise<void> => {
+    chatSocketManager.disconnect();
     await signOut({ redirect: false });
     router.push('/login');
   }, [router]);

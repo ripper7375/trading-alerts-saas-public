@@ -6,14 +6,24 @@
 // version didn't have -- lib/socket-client.ts (Session 14-2, Decision 2) now
 // exposes those as real callbacks instead of only support_message.
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { usePathname } from 'next/navigation';
+import { SessionContext } from 'next-auth/react';
 
 import { isTerminalAdsPath } from '@/lib/ads/preview-links';
+import { observeUnauthorizedResponses } from '@/lib/chat/unauthorized-observer';
 import {
   chatSocketManager,
   type ChatMessage,
   type ChatError,
+  type ChatSocketCallbacks,
 } from '@/lib/socket-client';
 
 interface SupportChatContextType {
@@ -65,12 +75,11 @@ export function SupportChatProvider({
 
   // `/terminal-ads` (plan TA-P5) has no support chat: its visitor is signed out and the button is not
   // shown (`FloatingChatTrigger`), so no token is asked for and no socket is opened there. Leaving the
-  // route connects as usual; `initSocket` itself only ever starts once.
+  // route connects as usual; `initSocket` does nothing while a socket is already there.
   const onAdRoute = isTerminalAdsPath(usePathname());
 
-  useEffect(() => {
-    if (onAdRoute) return;
-    void chatSocketManager.initSocket({
+  const socketCallbacks = useMemo<ChatSocketCallbacks>(
+    () => ({
       onMessage: (incomingMsg) => {
         setMessages((prev) => [...prev, incomingMsg]);
         setIsTyping(false);
@@ -82,10 +91,70 @@ export function SupportChatProvider({
         setChatError(error);
         setIsTyping(false);
       },
-    });
-  }, [onAdRoute]);
+      onConnectionChange: (connected) => {
+        // the "session expired" error is answered by the new connection
+        if (connected) {
+          setChatError((error) =>
+            error?.code === 'UNAUTHORIZED' ? null : error
+          );
+        }
+      },
+    }),
+    []
+  );
+
+  useEffect(() => {
+    if (onAdRoute) return;
+    void chatSocketManager.initSocket(socketCallbacks);
+  }, [onAdRoute, socketCallbacks]);
+
+  // WS-23 (D-25): an open socket keeps its account's chat quota, so it is closed
+  // as soon as that session is over. The context is read directly because
+  // `useSession()` throws where there is no `<SessionProvider>`.
+  const session = useContext(SessionContext);
+  const sessionStatus = session?.status;
+  const sessionUserId = session?.data?.user?.id;
+  const hasSessionProvider = session !== undefined;
+  /** The signed-in account last seen; `loading` in between changes nothing. */
+  const signedInUser = useRef<string | null>(null);
+  const signedIn = useRef(false);
+
+  useEffect(() => {
+    signedIn.current = sessionStatus === 'authenticated';
+    if (sessionStatus === undefined || sessionStatus === 'loading') return;
+
+    const userId =
+      sessionStatus === 'authenticated' ? (sessionUserId ?? '') : null;
+    const previous = signedInUser.current;
+    signedInUser.current = userId;
+    if (previous !== null && previous !== userId) {
+      chatSocketManager.disconnect();
+    }
+  }, [sessionStatus, sessionUserId]);
+
+  useEffect(() => {
+    if (!hasSessionProvider) return undefined;
+    return () => chatSocketManager.disconnect();
+  }, [hasSessionProvider]);
+
+  useEffect(
+    () =>
+      observeUnauthorizedResponses(() => {
+        // A visitor's guest socket has no session to lose.
+        if (signedIn.current || chatSocketManager.getStatus().authenticated) {
+          chatSocketManager.disconnect();
+        }
+      }),
+    []
+  );
+
+  /** Opening the chat re-opens a socket that was closed. */
+  const reconnect = () => {
+    if (!onAdRoute) void chatSocketManager.initSocket(socketCallbacks);
+  };
 
   const openChat = () => {
+    reconnect();
     setIsOpen(true);
     setIsMinimized(false);
   };
@@ -96,6 +165,7 @@ export function SupportChatProvider({
 
   const toggleChat = () => {
     if (!isOpen) {
+      reconnect();
       setIsOpen(true);
       setIsMinimized(false);
     } else {

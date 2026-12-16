@@ -175,3 +175,394 @@ describe('chatSocketManager — connected', () => {
     expect(typeof payload.timestamp).toBe('string');
   });
 });
+
+/**
+ * WS-23 (D-25): the socket is closed when the session ends, and re-opened only by
+ * a user action, always with a fresh handshake token.
+ */
+interface SessionSocket {
+  handlers: Record<string, (...args: unknown[]) => void>;
+  on: jest.Mock;
+  emit: jest.Mock;
+  removeAllListeners: jest.Mock;
+  disconnect: jest.Mock;
+  active: boolean;
+}
+
+describe('chatSocketManager — session end (WS-23)', () => {
+  let sockets: SessionSocket[];
+  let tokens: Array<string | null>;
+  let fetchMock: jest.Mock;
+
+  function sessionSocket(): SessionSocket {
+    const socket: SessionSocket = {
+      handlers: {},
+      on: jest.fn(),
+      emit: jest.fn(),
+      removeAllListeners: jest.fn(),
+      disconnect: jest.fn(),
+      active: true,
+    };
+    socket.on.mockImplementation(
+      (event: string, handler: (...args: unknown[]) => void) => {
+        socket.handlers[event] = handler;
+      }
+    );
+    socket.removeAllListeners.mockImplementation(() => {
+      socket.handlers = {};
+    });
+    return socket;
+  }
+
+  const tokenResponse = (token: string | null) => ({
+    ok: true,
+    json: async () => ({ token }),
+  });
+
+  // microtasks only, so it works under fake timers too
+  const flush = async () => {
+    for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+  };
+
+  const callbacks = () => ({
+    onMessage: jest.fn(),
+    onTyping: jest.fn(),
+    onError: jest.fn(),
+    onConnectionChange: jest.fn(),
+  });
+
+  async function load() {
+    const { chatSocketManager } = await import('@/lib/socket-client');
+    return chatSocketManager;
+  }
+
+  beforeEach(() => {
+    jest.resetModules();
+    jest.clearAllMocks();
+    process.env = {
+      ...originalEnv,
+      NEXT_PUBLIC_SOCKET_CHAT_URL: 'https://chat-api.davintrade.app',
+    };
+    sockets = [];
+    tokens = ['token-1', 'token-2', 'token-3'];
+    mockIo.mockImplementation(() => {
+      const socket = sessionSocket();
+      sockets.push(socket);
+      return socket;
+    });
+    fetchMock = jest.fn(async () => tokenResponse(tokens.shift() ?? null));
+    global.fetch = fetchMock as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  afterAll(() => {
+    global.fetch = originalFetch;
+    process.env = originalEnv;
+  });
+
+  it('disconnect() closes the open socket and reports the manager as idle', async () => {
+    const manager = await load();
+    const spies = callbacks();
+    await manager.initSocket(spies);
+    sockets[0]!.handlers['connect']!();
+    expect(manager.getStatus()).toEqual({
+      initialized: true,
+      connected: true,
+      authenticated: true,
+    });
+    spies.onConnectionChange.mockClear();
+
+    manager.disconnect();
+
+    expect(sockets[0]!.removeAllListeners).toHaveBeenCalled();
+    expect(sockets[0]!.disconnect).toHaveBeenCalledTimes(1);
+    expect(
+      sockets[0]!.removeAllListeners.mock.invocationCallOrder[0]
+    ).toBeLessThan(sockets[0]!.disconnect.mock.invocationCallOrder[0]!);
+    expect(spies.onConnectionChange).toHaveBeenCalledWith(false);
+    expect(spies.onTyping).toHaveBeenCalledWith(false);
+    expect(manager.getStatus()).toEqual({
+      initialized: false,
+      connected: false,
+      authenticated: false,
+    });
+  });
+
+  it('a guest socket is not an authenticated one', async () => {
+    tokens = [null];
+    const manager = await load();
+    await manager.initSocket(callbacks());
+
+    expect(manager.getStatus()).toEqual({
+      initialized: true,
+      connected: false,
+      authenticated: false,
+    });
+  });
+
+  it('opens no socket when disconnect() lands before the token fetch settles', async () => {
+    let answer!: (value: unknown) => void;
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve))
+    );
+    const manager = await load();
+    const pending = manager.initSocket(callbacks());
+
+    manager.disconnect();
+    answer(tokenResponse('stale-token'));
+
+    await expect(pending).resolves.toBeNull();
+    expect(mockIo).not.toHaveBeenCalled();
+    expect(manager.getStatus().authenticated).toBe(false);
+  });
+
+  it('only the newer connection opens when a stale token fetch settles last', async () => {
+    let answerStale!: (value: unknown) => void;
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => (answerStale = resolve))
+    );
+    const manager = await load();
+    const stale = manager.initSocket(callbacks());
+    manager.disconnect();
+    await manager.initSocket();
+    answerStale(tokenResponse('stale-token'));
+    await stale;
+
+    expect(mockIo).toHaveBeenCalledTimes(1);
+    expect(mockIo.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ auth: { token: 'token-1' } })
+    );
+  });
+
+  it('initSocket() after disconnect() reconnects with a fresh token and the saved callbacks', async () => {
+    const manager = await load();
+    const spies = callbacks();
+    await manager.initSocket(spies);
+    manager.disconnect();
+
+    await manager.initSocket();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(mockIo.mock.calls[1][1]).toEqual(
+      expect.objectContaining({ auth: { token: 'token-2' } })
+    );
+    sockets[1]!.handlers['support_message']!({ id: 'bot-2' });
+    expect(spies.onMessage).toHaveBeenCalledWith({ id: 'bot-2' });
+  });
+
+  it('forwards events to the latest callbacks when initSocket() is called again', async () => {
+    const manager = await load();
+    const first = callbacks();
+    const second = callbacks();
+    await manager.initSocket(first);
+    await manager.initSocket(second);
+
+    sockets[0]!.handlers['support_message']!({ id: 'bot-3' });
+
+    expect(mockIo).toHaveBeenCalledTimes(1);
+    expect(second.onMessage).toHaveBeenCalledWith({ id: 'bot-3' });
+    expect(first.onMessage).not.toHaveBeenCalled();
+  });
+
+  it('sendMessage() after disconnect() reconnects and delivers that message once connected', async () => {
+    const manager = await load();
+    await manager.initSocket(callbacks());
+    manager.disconnect();
+    const onFallbackReply = jest.fn();
+
+    jest.useFakeTimers();
+    const sent = manager.sendMessage(
+      'Still there?',
+      'Billing',
+      onFallbackReply
+    );
+    await flush();
+
+    expect(mockIo).toHaveBeenCalledTimes(2);
+    expect(sockets[1]!.emit).not.toHaveBeenCalled();
+    sockets[1]!.handlers['connect']!();
+
+    expect(sockets[1]!.emit).toHaveBeenCalledTimes(1);
+    expect(sockets[1]!.emit).toHaveBeenCalledWith('client_message', {
+      id: sent.id,
+      text: 'Still there?',
+      topic: 'Billing',
+      timestamp: sent.timestamp,
+    });
+    jest.advanceTimersByTime(5000);
+    expect(onFallbackReply).not.toHaveBeenCalled();
+
+    // the queue is emptied: a later reconnect of the same socket sends nothing again
+    sockets[1]!.handlers['connect']!();
+    expect(sockets[1]!.emit).toHaveBeenCalledTimes(1);
+  });
+
+  it('never carries a queued message over to the next session', async () => {
+    const manager = await load();
+    await manager.initSocket(callbacks());
+    manager.disconnect();
+    manager.sendMessage('private question of the first account');
+    await flush();
+
+    manager.disconnect();
+    await manager.initSocket();
+    sockets[sockets.length - 1]!.handlers['connect']!();
+
+    for (const socket of sockets) {
+      expect(socket.emit).not.toHaveBeenCalled();
+    }
+  });
+
+  it('gives the canned reply when the lazy reconnect cannot connect, and sends nothing later', async () => {
+    const manager = await load();
+    await manager.initSocket(callbacks());
+    manager.disconnect();
+    jest.useFakeTimers();
+    const onFallbackReply = jest.fn();
+    manager.sendMessage('billing question', undefined, onFallbackReply);
+    await flush();
+
+    sockets[1]!.handlers['connect_error']!(new Error('transport error'));
+    jest.advanceTimersByTime(1000);
+
+    expect(onFallbackReply).toHaveBeenCalledTimes(1);
+    expect(onFallbackReply.mock.calls[0][0].sender).toBe('bot');
+    sockets[1]!.handlers['connect']!();
+    expect(sockets[1]!.emit).not.toHaveBeenCalled();
+  });
+
+  it('while socket.io is still retrying, later messages get the canned reply as before', async () => {
+    const manager = await load();
+    await manager.initSocket(callbacks());
+    manager.disconnect();
+    jest.useFakeTimers();
+    manager.sendMessage('first');
+    await flush();
+    sockets[1]!.handlers['connect_error']!(new Error('transport error'));
+
+    const onFallbackReply = jest.fn();
+    manager.sendMessage('second', undefined, onFallbackReply);
+    jest.advanceTimersByTime(1000);
+
+    expect(onFallbackReply).toHaveBeenCalledTimes(1);
+    expect(mockIo).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries on the next message when the server refused the reconnect', async () => {
+    const manager = await load();
+    await manager.initSocket(callbacks());
+    manager.disconnect();
+    manager.sendMessage('first');
+    await flush();
+    sockets[1]!.active = false;
+    sockets[1]!.handlers['connect_error']!(new Error('RATE_LIMIT_EXCEEDED'));
+    await flush();
+    expect(mockIo).toHaveBeenCalledTimes(2);
+
+    manager.sendMessage('second');
+    await flush();
+
+    expect(mockIo).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives the canned reply when io() itself throws during a lazy reconnect, and can retry', async () => {
+    const manager = await load();
+    await manager.initSocket(callbacks());
+    manager.disconnect();
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockIo.mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    jest.useFakeTimers();
+    const onFallbackReply = jest.fn();
+
+    manager.sendMessage('first', undefined, onFallbackReply);
+    await flush();
+    jest.advanceTimersByTime(1000);
+    expect(onFallbackReply).toHaveBeenCalledTimes(1);
+
+    manager.sendMessage('second');
+    await flush();
+    expect(sockets).toHaveLength(2);
+  });
+
+  it('a server disconnect releases the socket without reconnecting by itself', async () => {
+    const manager = await load();
+    const spies = callbacks();
+    await manager.initSocket(spies);
+    sockets[0]!.handlers['connect']!();
+    const handlers = { ...sockets[0]!.handlers };
+    jest.useFakeTimers();
+
+    handlers['chat_error']!({ code: 'UNAUTHORIZED', message: 'expired' });
+    handlers['disconnect']!('io server disconnect');
+    jest.advanceTimersByTime(60 * 60 * 1000);
+    await flush();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(mockIo).toHaveBeenCalledTimes(1);
+    expect(spies.onError).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'UNAUTHORIZED' })
+    );
+    expect(spies.onConnectionChange).toHaveBeenLastCalledWith(false);
+    expect(manager.getStatus()).toEqual({
+      initialized: false,
+      connected: false,
+      authenticated: false,
+    });
+
+    manager.sendMessage('hello again');
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(mockIo.mock.calls[1][1]).toEqual(
+      expect.objectContaining({ auth: { token: 'token-2' } })
+    );
+  });
+
+  it('chat_error UNAUTHORIZED alone opens and closes nothing', async () => {
+    const manager = await load();
+    await manager.initSocket(callbacks());
+
+    sockets[0]!.handlers['chat_error']!({ code: 'UNAUTHORIZED', message: '' });
+    await flush();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sockets[0]!.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('leaves a dropped transport to socket.io and keeps the canned reply', async () => {
+    const manager = await load();
+    await manager.initSocket(callbacks());
+    sockets[0]!.handlers['connect']!();
+    sockets[0]!.handlers['disconnect']!('transport close');
+    jest.useFakeTimers();
+    const onFallbackReply = jest.fn();
+
+    manager.sendMessage('billing', undefined, onFallbackReply);
+    jest.advanceTimersByTime(1000);
+
+    expect(sockets[0]!.disconnect).not.toHaveBeenCalled();
+    expect(manager.getStatus().initialized).toBe(true);
+    expect(onFallbackReply).toHaveBeenCalledTimes(1);
+    expect(mockIo).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays in the offline canned-reply mode after disconnect() when no chat URL is set', async () => {
+    process.env['NEXT_PUBLIC_SOCKET_CHAT_URL'] = '';
+    const manager = await load();
+    await manager.initSocket(callbacks());
+    manager.disconnect();
+    jest.useFakeTimers();
+    const onFallbackReply = jest.fn();
+
+    manager.sendMessage('billing', undefined, onFallbackReply);
+    jest.advanceTimersByTime(1000);
+
+    expect(onFallbackReply).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockIo).not.toHaveBeenCalled();
+  });
+});
