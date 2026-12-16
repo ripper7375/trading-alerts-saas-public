@@ -42,7 +42,8 @@ Full historical details of earlier builds live in
   [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553)).
 - **Session hardening (2026-12-15..16):** WS-12b, WS-20 (second step for OAuth sign-ins) and WS-21 (server-side sign-in alerts,
   "session ended" notice), WS-22 (two-device limit) and WS-8b (limit on wrong two-factor codes per account) are deployed and
-  verified. WS-23 (the support-chat socket ends with the session) is committed, not pushed.
+  verified. WS-23 (the support-chat socket ends with the session) is pushed (`81641cfc`); its server cap waits for the chat VPS.
+  WS-18 Stage 1 (nonce CSP, Report-Only) is committed (`6ab9b88c`), not pushed.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -68,6 +69,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-16 ws-18-csp-report-only -->
+
+> **Nonce CSP, Report-Only, WS-18 Stage 1 (2026-12-16), on `main`; committed (`6ab9b88c`), NOT pushed or deployed.**
+> **Needs from Davin:** the push; then, on the deployment, the DevTools console check of the signed-out and signed-in pages (list in the
+> handoff, gitignored security folder). Stage 2 (enforce) is not approved.
+> **Changed & verified:** `proxy.ts`, `app/layout.tsx`, new `lib/security/csp.ts`: non-API responses also carry
+> `Content-Security-Policy-Report-Only` with a per-request nonce; the enforced policy in `next.config.js` is unchanged, so nothing is blocked.
+> No migration, variable, dependency or text change. `test:ci` 25102 (25035 passed, 67 skipped); `tsc` and lint exit 0; 25 of 25 mutants
+> killed; local `next build` + headless Chrome: every script tag carries the nonce, 0 violations on 13 public pages.
+> **Unconfirmed / found:** signed-in pages, Firefox, Safari, `next dev` and Vercel not run. Stage 2 must keep a static CSP for `/api/**` and
+> static image files, which never get the nonce policy. React error #418 on seven public pages in a local build, with and without this
+> change; production not checked (waiting-on.md).
+
 <!-- session 2026-12-16 ws-23-chat-socket-session-end -->
 
 > **Support chat ends with the session, WS-23 (2026-12-16), on `main`; committed (`bff94805`), NOT pushed or deployed.**
@@ -79,14 +93,3 @@ Full historical details of earlier builds live in
 > lint, chat server typecheck and build exit 0; 58 of 58 mutants killed; local round trip with a real Socket.IO server 10 of 10.
 > **Unconfirmed / found:** the app was not run in a browser and nothing ran on a VPS; a reconnect after a dropped network more than 5 minutes
 > after connecting replays the expired token (backlog in waiting-on.md); Davin accepted Deviations 0 to 11.
-
-<!-- session 2026-12-16 ws-8b-two-factor-code-limit -->
-
-> **Two-factor code limit WS-8b (2026-12-16), on `main`; committed (`5f1d9124` operation-service, `2ea4ed44` monolith) and pushed with this entry; money-service untouched.**
-> **Needs from Davin:** after Vercel, operation-service and its worker are deployed and checked, the smoke test (order, deviations and handoff are in the
-> gitignored security folder): on a test account enter 10 wrong codes over two sign-ins; on a third sign-in the next code is refused.
-> **Changed & verified:** wrong two-factor codes are now limited per account (10 in 15 minutes, one shared counter for both stacks); only a right code
-> resets it. No migration, variable, dependency or text change. `test:ci` 24965 (24898 passed, 67 skipped), operation-service 1250 (1242 passed,
-> 8 skipped); `tsc`, lint, build exit 0; 55 of 55 mutants killed.
-> **Unconfirmed / found:** not checked on a deployment, in a browser or against a real Redis; the refusal text says to log in again although the wait can
-> be up to 15 minutes.

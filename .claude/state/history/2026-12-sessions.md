@@ -10,6 +10,17 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-16 ws-8b-two-factor-code-limit -->
+
+> **Two-factor code limit WS-8b (2026-12-16), on `main`; committed (`5f1d9124` operation-service, `2ea4ed44` monolith) and pushed with this entry; money-service untouched.**
+> **Needs from Davin:** after Vercel, operation-service and its worker are deployed and checked, the smoke test (order, deviations and handoff are in the
+> gitignored security folder): on a test account enter 10 wrong codes over two sign-ins; on a third sign-in the next code is refused.
+> **Changed & verified:** wrong two-factor codes are now limited per account (10 in 15 minutes, one shared counter for both stacks); only a right code
+> resets it. No migration, variable, dependency or text change. `test:ci` 24965 (24898 passed, 67 skipped), operation-service 1250 (1242 passed,
+> 8 skipped); `tsc`, lint, build exit 0; 55 of 55 mutants killed.
+> **Unconfirmed / found:** not checked on a deployment, in a browser or against a real Redis; the refusal text says to log in again although the wait can
+> be up to 15 minutes.
+
 <!-- session 2026-12-16 ws-22-two-device-limit -->
 
 > **Two-device limit WS-22 (2026-12-16), on `main`; committed (`80d36a89` operation-service, `200c652b` monolith) and pushed with this entry; money-service untouched.**

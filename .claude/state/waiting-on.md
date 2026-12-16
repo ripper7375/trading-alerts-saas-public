@@ -71,11 +71,17 @@ search it with `Grep` instead of bulk-reading.
   Open: Phase 0 ops items, Deviations/deploy waves for WS-1..15 (`20261024000000`, `20261025000000`,
   `20261026000000` are already applied in prod per `main` CI check and on `davintrade-dev-db` 2026-11-28; check
   `PAYMENT_DETAILS_ENCRYPTION_KEY` + backfill status before affiliate writes), follow-up WS-8b **resolved** (deployed and smoke-tested 2026-12-16), and
-  go/no-go on WS-18 (nonce CSP) & WS-19 (Postgres TLS).
+  go/no-go on WS-19 (Postgres TLS).
 - **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.
-- **WS-23 support chat ends with the session (2026-12-16) — committed (`bff94805`), OPEN (Davin):** push, then check the Vercel
-  deploy. The chat server's 15-minute socket cap applies once the paused chat VPS is restored and the stack rebuilt; then run the
-  smoke test in the handoff (gitignored security folder).
+- **WS-23 support chat ends with the session (2026-12-16) — pushed (`81641cfc`), OPEN (Davin):** the chat server's 15-minute
+  socket cap applies once the paused chat VPS is restored and the stack rebuilt; then run the smoke test in the handoff
+  (gitignored security folder).
+- **WS-18 nonce CSP, Stage 1 Report-Only (2026-12-16) — committed (`6ab9b88c`), OPEN (Davin):** push; then check the browser
+  console for `script-src` Report-Only messages on the deployment, signed out and signed in (no report is collected anywhere).
+  Stage 2 (enforce) needs a new approval and must keep a static CSP for `/api/**` and static image files.
+- **React #418 hydration error on public pages (found 2026-12-16) — UNVERIFIED, not to be investigated now (Davin):** seen on
+  `/`, `/pricing`, `/terms`, `/help`, `/academy`, `/econ-news`, `/th` in a local production build without a database, with and
+  without WS-18. Production not checked.
 - **Chat reconnect replays an expired token (found 2026-12-16) — BACKLOG, no order:** older than WS-23. After a dropped network more
   than 5 minutes after connecting, Socket.IO sends the first token again, the chat server refuses it and a signed-in user continues
   as a guest (read in the code, not reproduced). Likely fix: fetch a fresh token on every connection attempt (`lib/socket-client.ts`).
