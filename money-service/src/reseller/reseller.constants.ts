@@ -32,6 +32,14 @@ export const SETTLEMENT_STATUS = {
   NEEDS_REVIEW: 'NEEDS_REVIEW',
 } as const;
 
+export const BONUS_CLAIM_STATUS = {
+  SUBMITTED: 'SUBMITTED',
+  UNDER_REVIEW: 'UNDER_REVIEW',
+  APPROVED: 'APPROVED',
+  PAID: 'PAID',
+  REJECTED: 'REJECTED',
+} as const;
+
 /** The only `Subscription.billingProvider` value the contract lifecycle ever touches. */
 export const RESELLER_COMP_PROVIDER = 'RESELLER_COMP';
 
@@ -41,6 +49,28 @@ export const REFUND_REASONS = [
   'ADMIN_ERROR',
 ] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
+
+/** Clause 5.3: an approved View Bonus is paid within 7 business days (Mon to Fri, UTC). */
+export const BONUS_PAYOUT_BUSINESS_DAYS = 7;
+
+/** The Skrill / Wise rails a View Bonus can be paid through (Clause 5.3). */
+export const BONUS_PAYOUT_METHODS = ['SKRILL', 'WISE'] as const;
+
+/** W-8BEN states under which a bonus may be paid (`ResellerProfile.taxDocStatus`). */
+export const TAX_DOC_PAYABLE = ['VERIFIED', 'NOT_REQUIRED'] as const;
+
+/** SLA alert windows: an APPROVED bonus is flagged this many business days before it is due. */
+export const SLA_BONUS_LEAD_BUSINESS_DAYS = 2;
+/** SLA alert window: an ACTIVE contract is flagged this many days before its end date. */
+export const SLA_CONTRACT_EXPIRY_DAYS = 7;
+
+/** `ReminderSend.kind` values written by the `reseller-sla-alerts` job (one row per alert). */
+export const SLA_ALERT_KIND = {
+  REMITTANCE: 'RESELLER_SLA_REMITTANCE',
+  BONUS_PAYOUT: 'RESELLER_SLA_BONUS_PAYOUT',
+  BONUS_PAYOUT_OVERDUE: 'RESELLER_SLA_BONUS_PAYOUT_OVERDUE',
+  CONTRACT_EXPIRY: 'RESELLER_SLA_CONTRACT_EXPIRY',
+} as const;
 
 /** Clause 9.3: a convenience termination takes effect 7 days after the notice. */
 export const CONVENIENCE_NOTICE_DAYS = 7;
@@ -63,6 +93,11 @@ export const RESELLER_AUDIT_ACTION = {
   CONTRACT_NOTICE_SERVED_ACCOUNT_DELETED:
     'CONTRACT_NOTICE_SERVED_ACCOUNT_DELETED',
   CODES_EXPIRED: 'CODES_EXPIRED',
+  BONUS_CLAIM_UNDER_REVIEW: 'BONUS_CLAIM_UNDER_REVIEW',
+  BONUS_CLAIM_APPROVED: 'BONUS_CLAIM_APPROVED',
+  BONUS_CLAIM_PAID: 'BONUS_CLAIM_PAID',
+  BONUS_CLAIM_REJECTED: 'BONUS_CLAIM_REJECTED',
+  SLA_ALERT_TRIGGERED: 'SLA_ALERT_TRIGGERED',
 } as const;
 
 /** Interactive-transaction limits for the multi-row unlock / expiry work. */

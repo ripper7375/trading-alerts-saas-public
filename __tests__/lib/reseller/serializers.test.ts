@@ -227,3 +227,156 @@ describe('the other DTOs hide private keys and addresses', () => {
     expect(JSON.stringify(audit)).not.toContain('203.0.113.9');
   });
 });
+
+// ─── Milestone 4: video and bonus claim DTOs ─────────────────────────────────────────────────────
+
+import {
+  RESELLER_BONUS_CLAIM_SELECT,
+  RESELLER_VIDEO_SELECT,
+  serializeResellerBonusClaim,
+  serializeResellerVideo,
+  type ResellerBonusClaimRow,
+  type ResellerVideoRow,
+} from '@/lib/reseller/serializers';
+
+describe('serializeResellerVideo (Milestone 4)', () => {
+  const row = (over: Partial<ResellerVideoRow> = {}): ResellerVideoRow => ({
+    id: 'vid-1',
+    resellerId: 'res1',
+    contractId: 'con1',
+    platform: 'TIKTOK',
+    title: 'Gold basics',
+    captionText: null,
+    draftUrl: 'https://example.com/draft',
+    publishedUrl: null,
+    publishedAt: null,
+    status: 'PUBLISHED',
+    prePublishApproved: true,
+    checkEducationalFraming: true,
+    checkNoProfitGuarantee: true,
+    checkNoExactSlCalls: true,
+    checkNoFakeBalancesOrAi: true,
+    checkCommercialDisclosed: true,
+    checkAge18PlusTargeted: true,
+    checkUtmLinkPlaced: true,
+    reviewedBy: 'admin-1',
+    reviewedAt: NOW,
+    reviewNotes: null,
+    sparkAdsRequestedAt: NOW,
+    sparkAdsAuthCodeEncrypted: encryptPaymentDetails({
+      code: 'SPARK-SECRET-123',
+    }),
+    sparkAdsExpiresAt: NOW,
+    metaPartnershipCodeEncrypted: encryptPaymentDetails({
+      code: 'META-SECRET-456',
+    }),
+    metaPartnershipExpiresAt: NOW,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...over,
+  });
+
+  it('carries booleans and expiry dates for the ad codes, never the ciphertext or the plaintext', () => {
+    const dto = serializeResellerVideo(row());
+    expect(dto).toMatchObject({
+      hasSparkAdsCode: true,
+      hasMetaPartnershipCode: true,
+      sparkAdsExpiresAt: NOW.toISOString(),
+      metaPartnershipExpiresAt: NOW.toISOString(),
+    });
+    const text = JSON.stringify(dto);
+    expect(text).not.toContain('SECRET');
+    expect(text).not.toMatch(/v1:|Encrypted/);
+    expect(Object.keys(dto)).not.toEqual(
+      expect.arrayContaining(['sparkAdsAuthCodeEncrypted'])
+    );
+  });
+
+  it('says false once the retention job has nulled a code', () => {
+    const dto = serializeResellerVideo(
+      row({
+        sparkAdsAuthCodeEncrypted: null,
+        metaPartnershipCodeEncrypted: null,
+      })
+    );
+    expect(dto.hasSparkAdsCode).toBe(false);
+    expect(dto.hasMetaPartnershipCode).toBe(false);
+  });
+
+  it('the select loads exactly the DTO source fields (no spread of the row)', () => {
+    expect(Object.keys(RESELLER_VIDEO_SELECT).sort()).toEqual(
+      Object.keys(row()).sort()
+    );
+  });
+});
+
+describe('serializeResellerBonusClaim (Milestone 4)', () => {
+  const claim = (
+    over: Partial<ResellerBonusClaimRow> = {}
+  ): ResellerBonusClaimRow => ({
+    id: 'clm-1',
+    videoSubmissionId: 'vid-1',
+    resellerId: 'res1',
+    contractId: 'con1',
+    analyticsCapturedAt: NOW,
+    screenshotKey: 'reseller-analytics/vid-1/0123456789abcdef.png',
+    retentionPurgedAt: null,
+    reportedOrganicViews: 12_000,
+    verifiedOrganicViews: 11_500,
+    targetGeoSharePct: D('72.50'),
+    geoVerified: true,
+    botCheckPassed: true,
+    ratePer1kUsd: D('1.50'),
+    capUsd: D('30.00'),
+    calculatedBonusUsd: D('16.50'),
+    status: 'APPROVED',
+    reviewedBy: 'admin-1',
+    reviewedAt: NOW,
+    rejectReason: null,
+    payoutDueAt: NOW,
+    payoutMethod: null,
+    payoutReference: null,
+    paidAt: null,
+    paidBy: null,
+    createdAt: NOW,
+    videoSubmission: { title: 'Gold basics', platform: 'TIKTOK' },
+    ...over,
+  });
+
+  it('turns the R2 key into hasScreenshot and never shows the key', () => {
+    const dto = serializeResellerBonusClaim(claim());
+    expect(dto).toMatchObject({
+      hasScreenshot: true,
+      screenshotPurged: false,
+      calculatedBonusUsd: '16.50',
+      targetGeoSharePct: '72.50',
+      ratePer1kUsd: '1.50',
+      capUsd: '30.00',
+      videoTitle: 'Gold basics',
+    });
+    expect(JSON.stringify(dto)).not.toMatch(
+      /reseller-analytics|screenshotKey|Sha256/
+    );
+  });
+
+  it('marks a purged screenshot and keeps money as strings', () => {
+    const dto = serializeResellerBonusClaim(
+      claim({
+        screenshotKey: null,
+        retentionPurgedAt: NOW,
+        calculatedBonusUsd: null,
+      })
+    );
+    expect(dto).toMatchObject({
+      hasScreenshot: false,
+      screenshotPurged: true,
+      calculatedBonusUsd: null,
+    });
+    expect(typeof dto.capUsd).toBe('string');
+  });
+
+  it('the select asks for the key only to build the boolean, and never for the hash', () => {
+    expect(RESELLER_BONUS_CLAIM_SELECT).not.toHaveProperty('screenshotSha256');
+    expect(RESELLER_BONUS_CLAIM_SELECT).toHaveProperty('screenshotKey');
+  });
+});

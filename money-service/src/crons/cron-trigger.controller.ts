@@ -50,6 +50,11 @@ export class CronTriggerController {
     return this.scheduler.handleExpirePendingResellerCodes();
   }
 
+  @Post('reseller-sla-alerts')
+  resellerSlaAlerts() {
+    return this.scheduler.handleResellerSlaAlerts();
+  }
+
   @Post('daily-maintenance')
   dailyMaintenance() {
     return this.scheduler.handleDailyMaintenance();

@@ -371,6 +371,7 @@ describe('ResellerAdminService', () => {
       prisma.resellerContract.update.mockResolvedValue({} as never);
       prisma.resellerCode.updateMany.mockResolvedValue({ count: 3 });
       prisma.resellerSettlement.updateMany.mockResolvedValue({ count: 0 });
+      prisma.resellerViewBonusClaim.updateMany.mockResolvedValue({ count: 2 });
       prisma.subscription.findFirst.mockResolvedValue(
         (opts.comp === false ? null : { id: 'sub-1' }) as never
       );
@@ -378,6 +379,25 @@ describe('ResellerAdminService', () => {
       prisma.user.update.mockResolvedValue({} as never);
       prisma.resellerAuditLog.create.mockResolvedValue({} as never);
     }
+
+    it('holds unpaid View Bonus claims in UNDER_REVIEW and never touches a PAID or REJECTED one', async () => {
+      arrange();
+      const result = await service.terminateForBreach(input);
+
+      expect(result.bonusClaimsHeld).toBe(2);
+      expect(prisma.resellerViewBonusClaim.updateMany).toHaveBeenCalledWith({
+        where: {
+          contractId: 'con-1',
+          status: { in: ['SUBMITTED', 'APPROVED'] },
+        },
+        data: { status: 'UNDER_REVIEW' },
+      });
+      expect(prisma.resellerAuditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          metadata: expect.objectContaining({ bonusClaimsHeld: 2 }),
+        }),
+      });
+    });
 
     it('terminates, revokes unfunded stock, ends the comp plan and queues TIER_DOWNGRADED', async () => {
       arrange();

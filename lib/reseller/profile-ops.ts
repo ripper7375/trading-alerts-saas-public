@@ -243,3 +243,43 @@ export async function uploadTaxDocument(
   });
   return serializeResellerProfile(row);
 }
+
+/**
+ * Retention (design 8, Milestone 4): clears `payoutDetailsEncrypted` 90 days after a reseller's
+ * final close. A profile qualifies when it is TERMINATED, has no ACTIVE or SCHEDULED contract, no
+ * settlement still open, no bonus claim still unpaid, its latest contract ended (terminated, else
+ * its end date) at or before `cutoff` and its latest bonus payout was made at or before `cutoff`.
+ * Write-only: the ciphertext is never read here. Returns the number of profiles cleared.
+ */
+export async function purgeTerminatedPayoutDetails(
+  cutoff: Date
+): Promise<number> {
+  const cleared = await prisma.resellerProfile.updateMany({
+    where: {
+      status: 'TERMINATED',
+      payoutDetailsEncrypted: { not: null },
+      contracts: {
+        none: {
+          OR: [
+            { status: { in: ['ACTIVE', 'SCHEDULED'] } },
+            { terminatedAt: { gt: cutoff } },
+            { terminatedAt: null, endDate: { gt: cutoff } },
+          ],
+        },
+      },
+      settlements: {
+        none: { status: { in: ['PENDING_VERIFICATION', 'NEEDS_REVIEW'] } },
+      },
+      bonusClaims: {
+        none: {
+          OR: [
+            { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'] } },
+            { paidAt: { gt: cutoff } },
+          ],
+        },
+      },
+    },
+    data: { payoutDetailsEncrypted: null },
+  });
+  return cleared.count;
+}

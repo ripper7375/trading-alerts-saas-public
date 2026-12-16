@@ -4,6 +4,12 @@
  * The one place that may read the ciphertext columns of `ResellerProfile`
  * (`payoutDetailsEncrypted`, `taxIdEncrypted`): it opens them only to build a MASKED display
  * string, and never copies them (or an object key, or a spread of the row) into a response.
+ * Milestone 4 adds the Spark Ads / Partnership Ads columns of `ResellerVideoSubmission`
+ * (`sparkAdsAuthCodeEncrypted`, `metaPartnershipCodeEncrypted`): the video DTO carries only the
+ * booleans `hasSparkAdsCode` / `hasMetaPartnershipCode` and the expiry timestamps, and the
+ * Day-30 claim DTO carries `hasScreenshot`, never the R2 key. `video-ops.ts` is the only other
+ * file that names the ad-code columns (it encrypts into them and reveals one on an explicit,
+ * audited request), and `retention.ts` nulls them after expiry.
  * `__tests__/lib/reseller/confidentiality-guard.test.ts` fails if any other file under `app/`,
  * `lib/` or `components/` names those columns, and these tests prove the DTOs hold none.
  *
@@ -405,6 +411,203 @@ export function serializeResellerAudit(row: ResellerAuditRow) {
     entityType: row.entityType,
     entityId: row.entityId,
     metadata: row.metadata ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+// ─── video submission (Milestone 4) ──────────────────────────────────────────────────────────
+
+/** The `select` that loads a video for a DTO. Routes pass it; they never name a ciphertext. */
+export const RESELLER_VIDEO_SELECT = {
+  id: true,
+  resellerId: true,
+  contractId: true,
+  platform: true,
+  title: true,
+  captionText: true,
+  draftUrl: true,
+  publishedUrl: true,
+  publishedAt: true,
+  status: true,
+  prePublishApproved: true,
+  checkEducationalFraming: true,
+  checkNoProfitGuarantee: true,
+  checkNoExactSlCalls: true,
+  checkNoFakeBalancesOrAi: true,
+  checkCommercialDisclosed: true,
+  checkAge18PlusTargeted: true,
+  checkUtmLinkPlaced: true,
+  reviewedBy: true,
+  reviewedAt: true,
+  reviewNotes: true,
+  sparkAdsRequestedAt: true,
+  sparkAdsAuthCodeEncrypted: true,
+  sparkAdsExpiresAt: true,
+  metaPartnershipCodeEncrypted: true,
+  metaPartnershipExpiresAt: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+export interface ResellerVideoRow {
+  id: string;
+  resellerId: string;
+  contractId: string;
+  platform: string;
+  title: string;
+  captionText: string | null;
+  draftUrl: string | null;
+  publishedUrl: string | null;
+  publishedAt: Date | null;
+  status: string;
+  prePublishApproved: boolean;
+  checkEducationalFraming: boolean;
+  checkNoProfitGuarantee: boolean;
+  checkNoExactSlCalls: boolean;
+  checkNoFakeBalancesOrAi: boolean;
+  checkCommercialDisclosed: boolean;
+  checkAge18PlusTargeted: boolean;
+  checkUtmLinkPlaced: boolean;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  reviewNotes: string | null;
+  sparkAdsRequestedAt: Date | null;
+  sparkAdsAuthCodeEncrypted: string | null;
+  sparkAdsExpiresAt: Date | null;
+  metaPartnershipCodeEncrypted: string | null;
+  metaPartnershipExpiresAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * The video as the console sees it. The two ad-authorization ciphertexts become the booleans
+ * `hasSparkAdsCode` / `hasMetaPartnershipCode` (an expired code is nulled by the retention job, so
+ * a `true` is a code that is still on file); the plaintext is only ever returned by the explicit,
+ * audited reveal route.
+ */
+export function serializeResellerVideo(row: ResellerVideoRow) {
+  return {
+    id: row.id,
+    resellerId: row.resellerId,
+    contractId: row.contractId,
+    platform: row.platform,
+    title: row.title,
+    captionText: row.captionText,
+    draftUrl: row.draftUrl,
+    publishedUrl: row.publishedUrl,
+    publishedAt: iso(row.publishedAt),
+    status: row.status,
+    prePublishApproved: row.prePublishApproved,
+    checkEducationalFraming: row.checkEducationalFraming,
+    checkNoProfitGuarantee: row.checkNoProfitGuarantee,
+    checkNoExactSlCalls: row.checkNoExactSlCalls,
+    checkNoFakeBalancesOrAi: row.checkNoFakeBalancesOrAi,
+    checkCommercialDisclosed: row.checkCommercialDisclosed,
+    checkAge18PlusTargeted: row.checkAge18PlusTargeted,
+    checkUtmLinkPlaced: row.checkUtmLinkPlaced,
+    reviewedBy: row.reviewedBy,
+    reviewedAt: iso(row.reviewedAt),
+    reviewNotes: row.reviewNotes,
+    sparkAdsRequestedAt: iso(row.sparkAdsRequestedAt),
+    hasSparkAdsCode: row.sparkAdsAuthCodeEncrypted !== null,
+    sparkAdsExpiresAt: iso(row.sparkAdsExpiresAt),
+    hasMetaPartnershipCode: row.metaPartnershipCodeEncrypted !== null,
+    metaPartnershipExpiresAt: iso(row.metaPartnershipExpiresAt),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+// ─── Day-30 View Bonus claim (Milestone 4) ───────────────────────────────────────────────────
+
+export const RESELLER_BONUS_CLAIM_SELECT = {
+  id: true,
+  videoSubmissionId: true,
+  resellerId: true,
+  contractId: true,
+  analyticsCapturedAt: true,
+  screenshotKey: true,
+  retentionPurgedAt: true,
+  reportedOrganicViews: true,
+  verifiedOrganicViews: true,
+  targetGeoSharePct: true,
+  geoVerified: true,
+  botCheckPassed: true,
+  ratePer1kUsd: true,
+  capUsd: true,
+  calculatedBonusUsd: true,
+  status: true,
+  reviewedBy: true,
+  reviewedAt: true,
+  rejectReason: true,
+  payoutDueAt: true,
+  payoutMethod: true,
+  payoutReference: true,
+  paidAt: true,
+  paidBy: true,
+  createdAt: true,
+  videoSubmission: { select: { title: true, platform: true } },
+} as const;
+
+export interface ResellerBonusClaimRow {
+  id: string;
+  videoSubmissionId: string;
+  resellerId: string;
+  contractId: string;
+  analyticsCapturedAt: Date;
+  screenshotKey: string | null;
+  retentionPurgedAt: Date | null;
+  reportedOrganicViews: number;
+  verifiedOrganicViews: number | null;
+  targetGeoSharePct: DecimalLike | null;
+  geoVerified: boolean;
+  botCheckPassed: boolean;
+  ratePer1kUsd: DecimalLike;
+  capUsd: DecimalLike;
+  calculatedBonusUsd: DecimalLike | null;
+  status: string;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  rejectReason: string | null;
+  payoutDueAt: Date | null;
+  payoutMethod: string | null;
+  payoutReference: string | null;
+  paidAt: Date | null;
+  paidBy: string | null;
+  createdAt: Date;
+  videoSubmission?: { title: string; platform: string } | null;
+}
+
+/** The claim without its R2 key (`hasScreenshot`) and without the screenshot hash. */
+export function serializeResellerBonusClaim(row: ResellerBonusClaimRow) {
+  return {
+    id: row.id,
+    videoSubmissionId: row.videoSubmissionId,
+    videoTitle: row.videoSubmission?.title ?? null,
+    videoPlatform: row.videoSubmission?.platform ?? null,
+    resellerId: row.resellerId,
+    contractId: row.contractId,
+    analyticsCapturedAt: row.analyticsCapturedAt.toISOString(),
+    hasScreenshot: row.screenshotKey !== null,
+    screenshotPurged: row.retentionPurgedAt !== null,
+    reportedOrganicViews: row.reportedOrganicViews,
+    verifiedOrganicViews: row.verifiedOrganicViews,
+    targetGeoSharePct: money(row.targetGeoSharePct),
+    geoVerified: row.geoVerified,
+    botCheckPassed: row.botCheckPassed,
+    ratePer1kUsd: money(row.ratePer1kUsd),
+    capUsd: money(row.capUsd),
+    calculatedBonusUsd: money(row.calculatedBonusUsd),
+    status: row.status,
+    reviewedBy: row.reviewedBy,
+    reviewedAt: iso(row.reviewedAt),
+    rejectReason: row.rejectReason,
+    payoutDueAt: iso(row.payoutDueAt),
+    payoutMethod: row.payoutMethod,
+    payoutReference: row.payoutReference,
+    paidAt: iso(row.paidAt),
+    paidBy: row.paidBy,
     createdAt: row.createdAt.toISOString(),
   };
 }

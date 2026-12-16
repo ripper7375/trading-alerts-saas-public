@@ -3,7 +3,7 @@
  */
 
 /**
- * The two Reseller crons (Milestone 3) are registered everywhere an admin or the platform needs
+ * The three Reseller crons (Milestones 3 and 4) are registered everywhere an admin or the platform needs
  * them: the `/admin/system/jobs` registry, money-service's trigger controller and scheduler, the
  * generated money-api client, and (for the retention route) `vercel.json` on a free minute.
  */
@@ -28,6 +28,12 @@ const RESELLER_JOBS: Array<[string, string, string, string]> = [
     'handleExpirePendingResellerCodes',
     'scheduledExpirePendingResellerCodes',
     '45 0 * * *',
+  ],
+  [
+    'reseller-sla-alerts',
+    'handleResellerSlaAlerts',
+    'scheduledResellerSlaAlerts',
+    '0 8 * * *',
   ],
 ];
 
@@ -77,12 +83,13 @@ describe('every registered job has a trigger endpoint', () => {
   });
 });
 
-describe('the generated client carries the four Step-Up paths', () => {
+describe('the generated client carries the five Step-Up paths', () => {
   it.each([
     '/v1/reseller/settlements/{settlementId}/confirm',
     '/v1/reseller/settlements/{settlementId}/refund',
     '/v1/reseller/contracts/{contractId}/terminate-breach',
     '/v1/reseller/resellers/{id}/payout-details/reveal',
+    '/v1/reseller/bonus-claims/{claimId}/decide',
   ])('%s', (route) => {
     expect(read('lib/api/generated/money-api/schema.ts')).toContain(route);
     expect(

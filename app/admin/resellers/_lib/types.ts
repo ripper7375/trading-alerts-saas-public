@@ -18,6 +18,7 @@ export interface ProfileDto {
   taxDocStatus: string;
   taxIdMasked: string | null;
   hasTaxDocument: boolean;
+  complianceStrikes: number;
   status: string;
   suspensionReason: string | null;
   notes: string | null;
@@ -102,4 +103,66 @@ export interface DetailResponse {
   settlements: SettlementDto[];
   codeCounts: Record<string, number>;
   audit: AuditDto[];
+}
+
+// ─── Milestone 4: videos and Day-30 View Bonus (lib/reseller/serializers.ts) ───────────────────
+
+export interface VideoDto {
+  id: string;
+  contractId: string;
+  platform: string;
+  title: string;
+  captionText: string | null;
+  draftUrl: string | null;
+  publishedUrl: string | null;
+  publishedAt: string | null;
+  status: string;
+  prePublishApproved: boolean;
+  checkEducationalFraming: boolean;
+  checkNoProfitGuarantee: boolean;
+  checkNoExactSlCalls: boolean;
+  checkNoFakeBalancesOrAi: boolean;
+  checkCommercialDisclosed: boolean;
+  checkAge18PlusTargeted: boolean;
+  checkUtmLinkPlaced: boolean;
+  reviewedAt: string | null;
+  reviewNotes: string | null;
+  sparkAdsRequestedAt: string | null;
+  hasSparkAdsCode: boolean;
+  sparkAdsExpiresAt: string | null;
+  hasMetaPartnershipCode: boolean;
+  metaPartnershipExpiresAt: string | null;
+  createdAt: string;
+}
+
+export interface BonusClaimDto {
+  id: string;
+  videoSubmissionId: string;
+  videoTitle: string | null;
+  contractId: string;
+  analyticsCapturedAt: string;
+  hasScreenshot: boolean;
+  screenshotPurged: boolean;
+  reportedOrganicViews: number;
+  verifiedOrganicViews: number | null;
+  targetGeoSharePct: string | null;
+  geoVerified: boolean;
+  botCheckPassed: boolean;
+  ratePer1kUsd: string;
+  capUsd: string;
+  calculatedBonusUsd: string | null;
+  status: string;
+  rejectReason: string | null;
+  payoutDueAt: string | null;
+  payoutMethod: string | null;
+  payoutReference: string | null;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export interface VideosResponse {
+  videos: VideoDto[];
+  bonusClaims: BonusClaimDto[];
+  taxDocStatus: string;
+  complianceStrikes: number;
 }

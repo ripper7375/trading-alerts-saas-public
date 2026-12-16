@@ -220,3 +220,216 @@ export const revokeCodeSchema = z
       .default('UNPAID_STOCK'),
   })
   .strict();
+
+// ─── Milestone 4: video compliance, ad codes and the Day-30 View Bonus ──────────────────────────
+
+export const VIDEO_PLATFORMS = PRIMARY_PLATFORMS;
+export const VIDEO_REVIEW_DECISIONS = [
+  'APPROVE',
+  'REQUEST_CHANGES',
+  'REJECT',
+] as const;
+/** The four decisions of the Step-Up View Bonus endpoint (money-service re-validates the same). */
+export const BONUS_ACTIONS = [
+  'UNDER_REVIEW',
+  'APPROVE',
+  'PAY',
+  'REJECT',
+] as const;
+export const AD_CODE_KINDS = ['SPARK', 'META_PARTNERSHIP'] as const;
+
+/** A date typed as text: `null` and `''` are refused (a bare `z.coerce.date()` turns null into 1970). */
+const isoDateText = z.string().trim().min(1).pipe(z.coerce.date());
+
+const wholeCount = (max: number) => z.number().int().min(0).max(max);
+
+export const submitVideoSchema = z
+  .object({
+    platform: z.enum(VIDEO_PLATFORMS),
+    title: text(200),
+    captionText: optionalText(5000),
+    draftUrl: httpsUrl,
+  })
+  .strict();
+export type SubmitVideoInput = z.infer<typeof submitVideoSchema>;
+
+/** The 7 pre-publish checks of Clauses 5.1 and 7 (every one must be true to approve). */
+export const VIDEO_CHECK_KEYS = [
+  'checkEducationalFraming',
+  'checkNoProfitGuarantee',
+  'checkNoExactSlCalls',
+  'checkNoFakeBalancesOrAi',
+  'checkCommercialDisclosed',
+  'checkAge18PlusTargeted',
+  'checkUtmLinkPlaced',
+] as const;
+export type VideoCheckKey = (typeof VIDEO_CHECK_KEYS)[number];
+
+const reviewVideoSchema = z
+  .object({
+    action: z.literal('review'),
+    videoId: text(60),
+    decision: z.enum(VIDEO_REVIEW_DECISIONS),
+    checkEducationalFraming: z.boolean(),
+    checkNoProfitGuarantee: z.boolean(),
+    checkNoExactSlCalls: z.boolean(),
+    checkNoFakeBalancesOrAi: z.boolean(),
+    checkCommercialDisclosed: z.boolean(),
+    checkAge18PlusTargeted: z.boolean(),
+    checkUtmLinkPlaced: z.boolean(),
+    reviewNotes: optionalText(2000),
+  })
+  .strict();
+
+const publishVideoSchema = z
+  .object({
+    action: z.literal('publish'),
+    videoId: text(60),
+    publishedUrl: httpsUrl,
+    publishedAt: isoDateText,
+  })
+  .strict();
+
+const adCodesSchema = z
+  .object({
+    action: z.literal('set_ad_codes'),
+    videoId: text(60),
+    sparkAdsAuthCode: z.string().trim().min(6).max(500).optional(),
+    sparkAdsRequestedAt: isoDateText.optional(),
+    sparkAdsExpiresAt: isoDateText.optional(),
+    metaPartnershipCode: z.string().trim().min(6).max(500).optional(),
+    metaPartnershipExpiresAt: isoDateText.optional(),
+  })
+  .strict();
+
+const strikeVideoSchema = z
+  .object({
+    action: z.literal('strike'),
+    videoId: text(60),
+    reason: z.string().trim().min(10).max(1000),
+  })
+  .strict();
+
+export const patchVideoSchema = z
+  .discriminatedUnion('action', [
+    reviewVideoSchema,
+    publishVideoSchema,
+    adCodesSchema,
+    strikeVideoSchema,
+  ])
+  .superRefine((value, ctx) => {
+    if (value.action === 'review') {
+      const allChecked = VIDEO_CHECK_KEYS.every((key) => value[key] === true);
+      if (value.decision === 'APPROVE' && !allChecked) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['decision'],
+          message:
+            'All 7 compliance checks must pass before a video is approved',
+        });
+      }
+      if (
+        value.decision !== 'APPROVE' &&
+        (value.reviewNotes ?? '').length < 10
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['reviewNotes'],
+          message: 'Say what has to change (at least 10 characters)',
+        });
+      }
+    }
+    if (value.action === 'set_ad_codes') {
+      const spark = value.sparkAdsAuthCode !== undefined;
+      const meta = value.metaPartnershipCode !== undefined;
+      if (!spark && !meta) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['sparkAdsAuthCode'],
+          message: 'Enter a Spark Ads or a Partnership Ads code',
+        });
+      }
+      if (spark && value.sparkAdsExpiresAt === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['sparkAdsExpiresAt'],
+          message: 'The Spark Ads code needs its expiry date',
+        });
+      }
+      if (meta && value.metaPartnershipExpiresAt === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['metaPartnershipExpiresAt'],
+          message: 'The Partnership Ads code needs its expiry date',
+        });
+      }
+    }
+  });
+export type PatchVideoInput = z.infer<typeof patchVideoSchema>;
+
+export const revealAdCodeSchema = z
+  .object({ kind: z.enum(AD_CODE_KINDS) })
+  .strict();
+
+/** The text fields of the multipart Day-30 claim upload (the screenshot is the `file` part). */
+export const submitBonusClaimSchema = z
+  .object({
+    reportedOrganicViews: z
+      .string()
+      .trim()
+      .regex(/^\d{1,10}$/, 'A whole number of views')
+      .transform(Number)
+      .pipe(wholeCount(2_000_000_000)),
+    analyticsCapturedAt: isoDateText,
+  })
+  .strict();
+export type SubmitBonusClaimInput = z.infer<typeof submitBonusClaimSchema>;
+
+const sharePct = z
+  .number()
+  .finite()
+  .min(0)
+  .max(100)
+  .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, {
+    message: 'At most 2 decimals',
+  });
+
+/**
+ * The body of `PATCH /api/admin/resellers/bonus-claims/[claimId]`, validated here and then forwarded
+ * (validated) to money-service, which re-validates the same rules and owns the decision.
+ */
+export const bonusDecisionSchema = z
+  .object({
+    action: z.enum(BONUS_ACTIONS),
+    verifiedOrganicViews: wholeCount(2_000_000_000).optional(),
+    targetGeoSharePct: sharePct.optional(),
+    botCheckPassed: z.boolean().optional(),
+    payoutMethod: z.enum(PAYOUT_METHODS).optional(),
+    payoutReference: z.string().trim().min(3).max(120).optional(),
+    paidAt: isoDateText.optional(),
+    rejectReason: z.string().trim().min(10).max(1000).optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const need = (field: keyof typeof value) => {
+      if (value[field] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} is required for ${value.action}`,
+        });
+      }
+    };
+    if (value.action === 'APPROVE') {
+      need('verifiedOrganicViews');
+      need('targetGeoSharePct');
+      need('botCheckPassed');
+    }
+    if (value.action === 'PAY') {
+      need('payoutMethod');
+      need('payoutReference');
+      need('paidAt');
+    }
+    if (value.action === 'REJECT') need('rejectReason');
+  });
+export type BonusDecisionInput = z.infer<typeof bonusDecisionSchema>;

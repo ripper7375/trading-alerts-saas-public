@@ -102,6 +102,14 @@ export const SYSTEM_CRON_JOBS: SystemCronJob[] = [
     descriptionKey: 'admin.system.job_expire_pending_reseller_codes_desc',
   },
   {
+    id: 'reseller-sla-alerts',
+    label: 'Reseller SLA Alerts',
+    labelKey: 'admin.system.job_reseller_sla_alerts',
+    description:
+      'Daily (08:00 UTC): flags unpaid Reseller codes past the remittance SLA, approved View Bonus claims due within 2 business days or overdue, and contracts ending within 7 days. Writes an audit row per alert; each alert is sent once.',
+    descriptionKey: 'admin.system.job_reseller_sla_alerts_desc',
+  },
+  {
     id: 'sync-riseworks-accounts',
     label: 'Sync RiseWorks Accounts',
     labelKey: 'admin.system.job_sync_riseworks_accounts',

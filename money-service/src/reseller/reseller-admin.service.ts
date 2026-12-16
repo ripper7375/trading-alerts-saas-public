@@ -31,6 +31,7 @@ import { PrismaService } from '../prisma/prisma.service';
 
 import { ResellerCompService } from './reseller-comp.service';
 import {
+  BONUS_CLAIM_STATUS,
   CODE_STATUS,
   CONTRACT_STATUS,
   MIN_REFUND_EVIDENCE_CHARS,
@@ -329,7 +330,8 @@ export class ResellerAdminService {
   /**
    * Clause 9.4: immediate TERMINATED_BREACH. Unfunded stock is revoked, REDEEMED users and funded
    * ACTIVE codes stay (unless the fraud override is set), and the creator's comp PRO plan ends.
-   * Bonus claims belong to Milestone 4 and are not touched here.
+   * Unpaid View Bonus claims (SUBMITTED / APPROVED) are held in UNDER_REVIEW for an admin decision
+   * (design L10, Milestone 4); a PAID or REJECTED claim is final and untouched.
    */
   async terminateForBreach(input: TerminateBreachInput): Promise<{
     contractId: string;
@@ -337,6 +339,7 @@ export class ResellerAdminService {
     revokedPendingCodes: number;
     revokedActiveCodes: number;
     settlementsFlagged: number;
+    bonusClaimsHeld: number;
     compRevoked: boolean;
   }> {
     const now = new Date();
@@ -424,6 +427,18 @@ export class ResellerAdminService {
         },
       });
 
+      // Design L10: unpaid bonus claims wait for an admin decision (APPROVE / PAY / REJECT all
+      // start from UNDER_REVIEW); a PAID or REJECTED claim is final.
+      const held = await tx.resellerViewBonusClaim.updateMany({
+        where: {
+          contractId: contract.id,
+          status: {
+            in: [BONUS_CLAIM_STATUS.SUBMITTED, BONUS_CLAIM_STATUS.APPROVED],
+          },
+        },
+        data: { status: BONUS_CLAIM_STATUS.UNDER_REVIEW },
+      });
+
       const compRevoked = await this.comp.revokeInTransaction(
         tx,
         {
@@ -448,6 +463,7 @@ export class ResellerAdminService {
             revokedActiveCodes: activeRevoked,
             fraudOverride: input.revokeUnredeemedActive,
             settlementsFlagged: flagged.count,
+            bonusClaimsHeld: held.count,
             compRevoked,
           },
         },
@@ -459,6 +475,7 @@ export class ResellerAdminService {
         revokedPendingCodes: pending.count,
         revokedActiveCodes: activeRevoked,
         settlementsFlagged: flagged.count,
+        bonusClaimsHeld: held.count,
         compRevoked,
       };
     }, RESELLER_TX_OPTIONS);

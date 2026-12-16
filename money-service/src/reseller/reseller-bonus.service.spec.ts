@@ -1,0 +1,548 @@
+/**
+ * ResellerBonusService (Milestone 4): the Step-Up View Bonus decision. Unit level, no database;
+ * the same rules run against a real PostgreSQL (CHECKs, partial unique indexes and the
+ * least-privilege `money_svc` grants in force) in reseller.pg.spec.ts.
+ */
+import { Test } from '@nestjs/testing';
+
+import { PrismaService } from '../prisma/prisma.service';
+import { createPrismaMock } from '../test-utils/prisma-mock';
+
+import { addBusinessDaysUtc } from './business-days';
+import {
+  ResellerBonusService,
+  computeBonusCents,
+} from './reseller-bonus.service';
+
+type PrismaMock = ReturnType<typeof createPrismaMock>;
+
+describe('addBusinessDaysUtc', () => {
+  it('skips Saturday and Sunday and keeps the time of day', () => {
+    // Wed 2026-12-16 09:30 UTC + 7 business days = Fri 2026-12-25 09:30 UTC
+    expect(
+      addBusinessDaysUtc(new Date('2026-12-16T09:30:00.000Z'), 7).toISOString()
+    ).toBe('2026-12-25T09:30:00.000Z');
+    // Fri + 1 = Mon
+    expect(
+      addBusinessDaysUtc(new Date('2026-12-18T12:00:00.000Z'), 1).toISOString()
+    ).toBe('2026-12-21T12:00:00.000Z');
+    // Sat + 1 = Mon (Sunday does not count)
+    expect(
+      addBusinessDaysUtc(new Date('2026-12-19T08:00:00.000Z'), 1).toISOString()
+    ).toBe('2026-12-21T08:00:00.000Z');
+    // Fri + 7 = Tue of the week after next
+    expect(
+      addBusinessDaysUtc(new Date('2026-12-18T00:00:00.000Z'), 7).toISOString()
+    ).toBe('2026-12-29T00:00:00.000Z');
+  });
+
+  it('returns the same instant for 0 days and refuses a negative or fractional count', () => {
+    const from = new Date('2026-12-19T08:00:00.000Z');
+    expect(addBusinessDaysUtc(from, 0).getTime()).toBe(from.getTime());
+    expect(() => addBusinessDaysUtc(from, -1)).toThrow(RangeError);
+    expect(() => addBusinessDaysUtc(from, 1.5)).toThrow(RangeError);
+  });
+});
+
+describe('computeBonusCents', () => {
+  it('pays one rate per FULL 1,000 views (floor), in integer cents', () => {
+    expect(
+      computeBonusCents({
+        verifiedOrganicViews: 25_999,
+        rateCents: 100,
+        capCents: 1_000_000,
+      })
+    ).toBe(2_500);
+    expect(
+      computeBonusCents({
+        verifiedOrganicViews: 999,
+        rateCents: 100,
+        capCents: 1_000_000,
+      })
+    ).toBe(0);
+    expect(
+      computeBonusCents({
+        verifiedOrganicViews: 1_000,
+        rateCents: 100,
+        capCents: 1_000_000,
+      })
+    ).toBe(100);
+  });
+
+  it('is capped at the stamped cap', () => {
+    expect(
+      computeBonusCents({
+        verifiedOrganicViews: 900_000,
+        rateCents: 100,
+        capCents: 4_321,
+      })
+    ).toBe(4_321);
+  });
+
+  it('never goes through a float USD product (a 7-cent rate times 3 is exactly 21 cents)', () => {
+    expect(
+      computeBonusCents({
+        verifiedOrganicViews: 3_000,
+        rateCents: 7,
+        capCents: 10_000,
+      })
+    ).toBe(21);
+  });
+
+  it('refuses negative or fractional views', () => {
+    expect(() =>
+      computeBonusCents({
+        verifiedOrganicViews: -1,
+        rateCents: 100,
+        capCents: 100,
+      })
+    ).toThrow(RangeError);
+    expect(() =>
+      computeBonusCents({
+        verifiedOrganicViews: 10.5,
+        rateCents: 100,
+        capCents: 100,
+      })
+    ).toThrow(RangeError);
+  });
+});
+
+describe('ResellerBonusService.decideBonusClaim', () => {
+  let service: ResellerBonusService;
+  let prisma: PrismaMock;
+
+  const claim = (over: Record<string, unknown> = {}) => ({
+    id: 'claim-1',
+    videoSubmissionId: 'vid-1',
+    resellerId: 'res-1',
+    contractId: 'con-1',
+    status: 'SUBMITTED',
+    verifiedOrganicViews: null,
+    targetGeoSharePct: null,
+    geoVerified: false,
+    botCheckPassed: false,
+    ratePer1kUsd: { toString: () => '5.00' },
+    capUsd: { toString: () => '50.00' },
+    reviewedBy: null,
+    reviewedAt: null,
+    payoutDueAt: null,
+    ...over,
+  });
+
+  const approveInput = {
+    claimId: 'claim-1',
+    adminId: 'admin-1',
+    action: 'APPROVE' as const,
+    verifiedOrganicViews: 12_345,
+    targetGeoSharePct: 70,
+    botCheckPassed: true,
+  };
+  const payInput = {
+    claimId: 'claim-1',
+    adminId: 'admin-1',
+    action: 'PAY' as const,
+    payoutMethod: 'SKRILL' as const,
+    payoutReference: 'SK-998877',
+    paidAt: new Date('2026-12-20T10:00:00.000Z'),
+  };
+
+  function arrange(opts: {
+    claim?: Record<string, unknown> | null;
+    tax?: string;
+    minGeo?: string;
+    moved?: number;
+  }) {
+    prisma.resellerViewBonusClaim.findUnique.mockResolvedValue(
+      (opts.claim === null ? null : claim(opts.claim ?? {})) as never
+    );
+    prisma.resellerContract.findUnique.mockResolvedValue({
+      id: 'con-1',
+      resellerId: 'res-1',
+      minGeoSharePct: { toString: () => opts.minGeo ?? '60.00' },
+    } as never);
+    prisma.resellerProfile.findUnique.mockResolvedValue({
+      id: 'res-1',
+      taxDocStatus: opts.tax ?? 'VERIFIED',
+    } as never);
+    prisma.resellerViewBonusClaim.updateMany.mockResolvedValue({
+      count: opts.moved ?? 1,
+    });
+    prisma.resellerAuditLog.create.mockResolvedValue({} as never);
+  }
+
+  beforeEach(async () => {
+    prisma = createPrismaMock();
+    prisma.$transaction.mockImplementation((async (fn: unknown) =>
+      (fn as (tx: unknown) => unknown)(prisma)) as never);
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ResellerBonusService,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+    service = moduleRef.get(ResellerBonusService);
+  });
+
+  it('answers 404 for an unknown claim', async () => {
+    arrange({ claim: null });
+    await expect(service.decideBonusClaim(approveInput)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it.each([
+    ['UNDER_REVIEW', 'UNDER_REVIEW'],
+    ['APPROVE', 'PAID'],
+    ['APPROVE', 'REJECTED'],
+    ['PAY', 'PAID'],
+    ['PAY', 'REJECTED'],
+    ['REJECT', 'PAID'],
+    ['REJECT', 'REJECTED'],
+  ])(
+    'refuses %s from %s with 409 CLAIM_STATE_INVALID',
+    async (action, from) => {
+      arrange({ claim: { status: from } });
+      await expect(
+        service.decideBonusClaim({
+          ...approveInput,
+          ...payInput,
+          action: action as never,
+          rejectReason: 'Screenshot shows paid views',
+        })
+      ).rejects.toMatchObject({
+        status: 409,
+        response: expect.objectContaining({ code: 'CLAIM_STATE_INVALID' }),
+      });
+      expect(prisma.resellerViewBonusClaim.updateMany).not.toHaveBeenCalled();
+    }
+  );
+
+  it('UNDER_REVIEW moves SUBMITTED only and audits it', async () => {
+    arrange({});
+    const result = await service.decideBonusClaim({
+      claimId: 'claim-1',
+      adminId: 'admin-1',
+      action: 'UNDER_REVIEW',
+    });
+    expect(result.status).toBe('UNDER_REVIEW');
+    expect(prisma.resellerViewBonusClaim.updateMany).toHaveBeenCalledWith({
+      where: { id: 'claim-1', status: { in: ['SUBMITTED'] } },
+      data: { status: 'UNDER_REVIEW' },
+    });
+    expect(prisma.resellerAuditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'BONUS_CLAIM_UNDER_REVIEW',
+        entityType: 'ResellerViewBonusClaim',
+        entityId: 'claim-1',
+        actorId: 'admin-1',
+      }),
+    });
+  });
+
+  describe('APPROVE', () => {
+    it('computes the bonus in integer cents from the claim snapshot and sets the 7-business-day due date', async () => {
+      arrange({});
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-16T09:30:00.000Z'));
+      try {
+        const result = await service.decideBonusClaim(approveInput);
+        // floor(12345 / 1000) = 12 blocks * 500 cents = 6000, capped at 5000
+        expect(result).toEqual({
+          claimId: 'claim-1',
+          status: 'APPROVED',
+          calculatedBonusUsd: '50.00',
+          geoVerified: true,
+          botCheckPassed: true,
+          payoutDueAt: '2026-12-25T09:30:00.000Z',
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+      expect(prisma.resellerViewBonusClaim.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'claim-1',
+          status: { in: ['SUBMITTED', 'UNDER_REVIEW'] },
+        },
+        data: expect.objectContaining({
+          status: 'APPROVED',
+          verifiedOrganicViews: 12_345,
+          targetGeoSharePct: '70.00',
+          geoVerified: true,
+          botCheckPassed: true,
+          calculatedBonusUsd: '50.00',
+          reviewedBy: 'admin-1',
+        }),
+      });
+      expect(prisma.resellerAuditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ action: 'BONUS_CLAIM_APPROVED' }),
+      });
+    });
+
+    it('pays one rate per full thousand below the cap', async () => {
+      arrange({});
+      const result = await service.decideBonusClaim({
+        ...approveInput,
+        verifiedOrganicViews: 4_999,
+      });
+      expect(result.calculatedBonusUsd).toBe('20.00');
+    });
+
+    it('refuses a geo share below the contract minimum with 422 BONUS_NOT_ELIGIBLE and writes nothing', async () => {
+      arrange({ minGeo: '60.00' });
+      await expect(
+        service.decideBonusClaim({ ...approveInput, targetGeoSharePct: 59.99 })
+      ).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({
+          code: 'BONUS_NOT_ELIGIBLE',
+          geoVerified: false,
+        }),
+      });
+      expect(prisma.resellerViewBonusClaim.updateMany).not.toHaveBeenCalled();
+      expect(prisma.resellerAuditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('accepts a geo share exactly at the minimum', async () => {
+      arrange({ minGeo: '60.00' });
+      await expect(
+        service.decideBonusClaim({ ...approveInput, targetGeoSharePct: 60 })
+      ).resolves.toMatchObject({ status: 'APPROVED', geoVerified: true });
+    });
+
+    it('refuses a failed bot check with 422 BONUS_NOT_ELIGIBLE', async () => {
+      arrange({});
+      await expect(
+        service.decideBonusClaim({ ...approveInput, botCheckPassed: false })
+      ).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({
+          code: 'BONUS_NOT_ELIGIBLE',
+          botCheckPassed: false,
+        }),
+      });
+    });
+
+    it('refuses views that earn nothing with 422 NO_BONUS_PAYABLE', async () => {
+      arrange({});
+      await expect(
+        service.decideBonusClaim({
+          ...approveInput,
+          verifiedOrganicViews: 999,
+        })
+      ).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({ code: 'NO_BONUS_PAYABLE' }),
+      });
+    });
+
+    it('needs the three reviewed numbers (400)', async () => {
+      arrange({});
+      await expect(
+        service.decideBonusClaim({
+          ...approveInput,
+          botCheckPassed: undefined,
+        })
+      ).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('rolls back on a lost race (count 0)', async () => {
+      arrange({ moved: 0 });
+      await expect(
+        service.decideBonusClaim(approveInput)
+      ).rejects.toMatchObject({ status: 409 });
+      expect(prisma.resellerAuditLog.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('PAY', () => {
+    it.each(['PENDING', 'REJECTED', 'UNKNOWN'])(
+      'refuses the W-8BEN status %s with 422 TAX_DOC_UNVERIFIED before anything else',
+      async (tax) => {
+        arrange({
+          tax,
+          claim: {
+            status: 'APPROVED',
+            verifiedOrganicViews: 12_000,
+            targetGeoSharePct: { toString: () => '70.00' },
+            botCheckPassed: true,
+          },
+        });
+        await expect(service.decideBonusClaim(payInput)).rejects.toMatchObject({
+          status: 422,
+          response: expect.objectContaining({ code: 'TAX_DOC_UNVERIFIED' }),
+        });
+        expect(prisma.resellerViewBonusClaim.updateMany).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['VERIFIED', 'NOT_REQUIRED'])(
+      'pays an APPROVED claim from its stored numbers when the W-8BEN status is %s',
+      async (tax) => {
+        const reviewedAt = new Date('2026-12-16T09:30:00.000Z');
+        const payoutDueAt = new Date('2026-12-25T09:30:00.000Z');
+        arrange({
+          tax,
+          claim: {
+            status: 'APPROVED',
+            verifiedOrganicViews: 4_000,
+            targetGeoSharePct: { toString: () => '70.00' },
+            botCheckPassed: true,
+            reviewedBy: 'admin-0',
+            reviewedAt,
+            payoutDueAt,
+          },
+        });
+        const result = await service.decideBonusClaim(payInput);
+        expect(result).toEqual({
+          claimId: 'claim-1',
+          status: 'PAID',
+          calculatedBonusUsd: '20.00',
+          geoVerified: true,
+          botCheckPassed: true,
+          payoutDueAt: payoutDueAt.toISOString(),
+        });
+        expect(prisma.resellerViewBonusClaim.updateMany).toHaveBeenCalledWith({
+          where: {
+            id: 'claim-1',
+            status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'] },
+          },
+          data: expect.objectContaining({
+            status: 'PAID',
+            payoutMethod: 'SKRILL',
+            payoutReference: 'SK-998877',
+            paidAt: payInput.paidAt,
+            paidBy: 'admin-1',
+            // the original reviewer is kept
+            reviewedBy: 'admin-0',
+            reviewedAt,
+            calculatedBonusUsd: '20.00',
+          }),
+        });
+        expect(prisma.resellerAuditLog.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ action: 'BONUS_CLAIM_PAID' }),
+        });
+      }
+    );
+
+    it('can pay straight from SUBMITTED with the reviewed numbers in the same call', async () => {
+      arrange({});
+      const result = await service.decideBonusClaim({
+        ...payInput,
+        verifiedOrganicViews: 3_000,
+        targetGeoSharePct: 65,
+        botCheckPassed: true,
+      });
+      expect(result.calculatedBonusUsd).toBe('15.00');
+      expect(prisma.resellerViewBonusClaim.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            reviewedBy: 'admin-1',
+            status: 'PAID',
+          }),
+        })
+      );
+    });
+
+    it('refuses to pay a claim whose stored bot check failed and that carries no new review (422)', async () => {
+      arrange({
+        claim: {
+          status: 'UNDER_REVIEW',
+          verifiedOrganicViews: 5_000,
+          targetGeoSharePct: { toString: () => '80.00' },
+          botCheckPassed: false,
+        },
+      });
+      await expect(service.decideBonusClaim(payInput)).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({ code: 'BONUS_NOT_ELIGIBLE' }),
+      });
+    });
+
+    it('needs the verified numbers when the claim has none stored (400)', async () => {
+      arrange({});
+      await expect(service.decideBonusClaim(payInput)).rejects.toMatchObject({
+        status: 400,
+      });
+    });
+
+    it('maps a duplicate payout reference (P2002) to 409 DUPLICATE_PAYOUT_REFERENCE', async () => {
+      arrange({
+        claim: {
+          status: 'APPROVED',
+          verifiedOrganicViews: 4_000,
+          targetGeoSharePct: { toString: () => '70.00' },
+          botCheckPassed: true,
+        },
+      });
+      prisma.resellerViewBonusClaim.updateMany.mockRejectedValue(
+        Object.assign(new Error('unique'), { code: 'P2002' })
+      );
+      await expect(service.decideBonusClaim(payInput)).rejects.toMatchObject({
+        status: 409,
+        response: expect.objectContaining({
+          code: 'DUPLICATE_PAYOUT_REFERENCE',
+        }),
+      });
+    });
+
+    it('needs the payout method, reference and date even if the controller let them through', async () => {
+      arrange({
+        claim: {
+          status: 'APPROVED',
+          verifiedOrganicViews: 4_000,
+          targetGeoSharePct: { toString: () => '70.00' },
+          botCheckPassed: true,
+        },
+      });
+      await expect(
+        service.decideBonusClaim({ ...payInput, payoutReference: undefined })
+      ).rejects.toMatchObject({ status: 400 });
+    });
+  });
+
+  describe('REJECT', () => {
+    it('needs a reason and clears the bonus', async () => {
+      arrange({
+        claim: {
+          status: 'APPROVED',
+          verifiedOrganicViews: 4_000,
+          botCheckPassed: true,
+          payoutDueAt: new Date('2026-12-25T09:30:00.000Z'),
+        },
+      });
+      await expect(
+        service.decideBonusClaim({
+          claimId: 'claim-1',
+          adminId: 'admin-1',
+          action: 'REJECT',
+        })
+      ).rejects.toMatchObject({ status: 400 });
+
+      const result = await service.decideBonusClaim({
+        claimId: 'claim-1',
+        adminId: 'admin-1',
+        action: 'REJECT',
+        rejectReason: 'Screenshot shows paid views',
+      });
+      expect(result).toMatchObject({
+        status: 'REJECTED',
+        calculatedBonusUsd: null,
+        payoutDueAt: null,
+      });
+      expect(prisma.resellerViewBonusClaim.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'claim-1',
+          status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'] },
+        },
+        data: expect.objectContaining({
+          status: 'REJECTED',
+          calculatedBonusUsd: null,
+          rejectReason: 'Screenshot shows paid views',
+          payoutDueAt: null,
+        }),
+      });
+      expect(prisma.resellerAuditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ action: 'BONUS_CLAIM_REJECTED' }),
+      });
+    });
+  });
+});

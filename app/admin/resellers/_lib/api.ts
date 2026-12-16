@@ -70,7 +70,8 @@ export async function adminApi<T = Record<string, unknown>>(
 export async function withStepUp<T = Record<string, unknown>>(
   code: string,
   path: string,
-  json?: unknown
+  json?: unknown,
+  method: 'POST' | 'PATCH' = 'POST'
 ): Promise<ApiResult<T>> {
   let token: string;
   try {
@@ -88,7 +89,7 @@ export async function withStepUp<T = Record<string, unknown>>(
     };
   }
   return adminApi<T>(path, {
-    method: 'POST',
+    method,
     ...(json === undefined ? {} : { json }),
     headers: { [PAYOUT_STEP_UP_HEADER]: token },
   });
@@ -110,6 +111,14 @@ export const usd = (value: string | number | null | undefined): string =>
     : `$${Number(value).toFixed(2)}`;
 
 export const STATUS_TONE: Record<string, string> = {
+  DRAFT_SUBMITTED: 'bg-slate-100 text-slate-700',
+  CHANGES_REQUESTED: 'bg-amber-100 text-amber-800',
+  APPROVED: 'bg-green-100 text-green-800',
+  PUBLISHED: 'bg-blue-100 text-blue-800',
+  COMPLIANCE_STRIKE: 'bg-red-100 text-red-800',
+  SUBMITTED: 'bg-amber-100 text-amber-800',
+  UNDER_REVIEW: 'bg-orange-100 text-orange-800',
+  PAID: 'bg-green-100 text-green-800',
   ACTIVE: 'bg-green-100 text-green-800',
   CONFIRMED: 'bg-green-100 text-green-800',
   REDEEMED: 'bg-blue-100 text-blue-800',

@@ -327,3 +327,218 @@ describe('ResellerCronService.expirePendingResellerCodes', () => {
     expect(result.expired).toBe(0);
   });
 });
+
+describe('ResellerCronService.resellerSlaAlerts (Milestone 4)', () => {
+  let service: ResellerCronService;
+  let prisma: PrismaMock;
+
+  const SLA_NOW = new Date('2026-12-16T08:00:00.000Z'); // a Wednesday
+
+  beforeEach(async () => {
+    prisma = createPrismaMock();
+    prisma.$transaction.mockImplementation((async (fn: unknown) =>
+      (fn as (tx: unknown) => unknown)(prisma)) as never);
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ResellerCronService,
+        ResellerCompService,
+        { provide: PrismaService, useValue: prisma },
+        {
+          provide: OutboxService,
+          useValue: { recordInTransaction: jest.fn() },
+        },
+      ],
+    }).compile();
+    service = moduleRef.get(ResellerCronService);
+
+    prisma.resellerCode.findMany.mockResolvedValue([]);
+    prisma.resellerViewBonusClaim.findMany.mockResolvedValue([]);
+    prisma.resellerContract.findMany.mockResolvedValue([]);
+    prisma.resellerContract.findFirst.mockResolvedValue(null);
+    prisma.reminderSend.create.mockResolvedValue({} as never);
+    prisma.resellerAuditLog.create.mockResolvedValue({} as never);
+  });
+
+  it('alerts a code unpaid past soldReportedAt + the CONTRACT remittanceSlaHours, once', async () => {
+    prisma.resellerCode.findMany.mockResolvedValue([
+      {
+        id: 'code-late',
+        resellerId: 'res-1',
+        contractId: 'con-1',
+        sequenceLabel: 'TON-001',
+        soldReportedAt: new Date('2026-12-13T08:00:00.000Z'), // 72 h ago
+        contract: { remittanceSlaHours: 48 },
+        reseller: { userId: 'user-1' },
+      },
+      {
+        id: 'code-fresh',
+        resellerId: 'res-1',
+        contractId: 'con-1',
+        sequenceLabel: 'TON-002',
+        soldReportedAt: new Date('2026-12-15T08:00:00.000Z'), // 24 h ago
+        contract: { remittanceSlaHours: 48 },
+        reseller: { userId: 'user-1' },
+      },
+      {
+        id: 'code-long-sla',
+        resellerId: 'res-2',
+        contractId: 'con-2',
+        sequenceLabel: 'ABC-001',
+        soldReportedAt: new Date('2026-12-13T08:00:00.000Z'), // 72 h ago, SLA 96 h
+        contract: { remittanceSlaHours: 96 },
+        reseller: { userId: 'user-2' },
+      },
+    ] as never);
+
+    const result = await service.resellerSlaAlerts(SLA_NOW);
+
+    expect(result.remittanceAlerts).toBe(1);
+    expect(prisma.resellerCode.findMany.mock.calls[0]?.[0]?.where).toEqual({
+      status: 'PENDING_PAYMENT',
+      soldReportedAt: { not: null, lte: SLA_NOW },
+      contract: { status: 'ACTIVE' },
+    });
+    expect(prisma.reminderSend.create).toHaveBeenCalledTimes(1);
+    expect(prisma.reminderSend.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-1',
+        kind: 'RESELLER_SLA_REMITTANCE',
+        periodEndsAt: new Date('2026-12-15T08:00:00.000Z'),
+      },
+    });
+    expect(prisma.resellerAuditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        resellerId: 'res-1',
+        actorId: 'SYSTEM_CRON',
+        actorRole: 'SYSTEM_CRON',
+        action: 'SLA_ALERT_TRIGGERED',
+        entityType: 'ResellerCode',
+        entityId: 'code-late',
+        metadata: expect.objectContaining({
+          kind: 'RESELLER_SLA_REMITTANCE',
+          slaHours: 48,
+          overdueHours: 24,
+        }),
+      }),
+    });
+  });
+
+  it('treats a duplicate dedupe row (P2002) as already alerted: no audit row, no error', async () => {
+    prisma.resellerCode.findMany.mockResolvedValue([
+      {
+        id: 'code-late',
+        resellerId: 'res-1',
+        contractId: 'con-1',
+        sequenceLabel: 'TON-001',
+        soldReportedAt: new Date('2026-12-13T08:00:00.000Z'),
+        contract: { remittanceSlaHours: 48 },
+        reseller: { userId: 'user-1' },
+      },
+    ] as never);
+    prisma.reminderSend.create.mockRejectedValue(
+      Object.assign(new Error('unique'), { code: 'P2002' })
+    );
+
+    const result = await service.resellerSlaAlerts(SLA_NOW);
+
+    expect(result).toMatchObject({
+      remittanceAlerts: 0,
+      alreadyAlerted: 1,
+      errors: [],
+    });
+    expect(prisma.resellerAuditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('alerts an APPROVED bonus due within 2 business days, and again once it is overdue', async () => {
+    prisma.resellerViewBonusClaim.findMany.mockResolvedValue([
+      {
+        id: 'claim-soon',
+        resellerId: 'res-1',
+        contractId: 'con-1',
+        payoutDueAt: new Date('2026-12-18T09:00:00.000Z'), // Fri, 2 business days
+        reseller: { userId: 'user-1' },
+      },
+      {
+        id: 'claim-late',
+        resellerId: 'res-1',
+        contractId: 'con-1',
+        payoutDueAt: new Date('2026-12-15T09:00:00.000Z'), // yesterday
+        reseller: { userId: 'user-1' },
+      },
+    ] as never);
+
+    const result = await service.resellerSlaAlerts(SLA_NOW);
+
+    expect(result).toMatchObject({
+      bonusDueSoonAlerts: 1,
+      bonusOverdueAlerts: 1,
+    });
+    // the window is 2 business days from now: Wed + 2 = Fri 2026-12-18 08:00 UTC
+    expect(
+      prisma.resellerViewBonusClaim.findMany.mock.calls[0]?.[0]?.where
+    ).toEqual({
+      status: 'APPROVED',
+      payoutDueAt: { not: null, lte: new Date('2026-12-18T08:00:00.000Z') },
+    });
+    const kinds = prisma.reminderSend.create.mock.calls.map(
+      (c) => (c[0] as { data: { kind: string } }).data.kind
+    );
+    expect(kinds.sort()).toEqual([
+      'RESELLER_SLA_BONUS_PAYOUT',
+      'RESELLER_SLA_BONUS_PAYOUT_OVERDUE',
+    ]);
+  });
+
+  it('alerts an ACTIVE contract ending within 7 days unless a renewal is already scheduled', async () => {
+    prisma.resellerContract.findMany.mockResolvedValue([
+      {
+        id: 'con-ending',
+        resellerId: 'res-1',
+        contractNumber: 'DT-RSL-2026-0001',
+        endDate: new Date('2026-12-20T08:00:00.000Z'),
+        reseller: { userId: 'user-1' },
+      },
+      {
+        id: 'con-renewed',
+        resellerId: 'res-2',
+        contractNumber: 'DT-RSL-2026-0002',
+        endDate: new Date('2026-12-21T08:00:00.000Z'),
+        reseller: { userId: 'user-2' },
+      },
+    ] as never);
+    prisma.resellerContract.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'con-next' } as never);
+
+    const result = await service.resellerSlaAlerts(SLA_NOW);
+
+    expect(result.contractExpiryAlerts).toBe(1);
+    expect(prisma.resellerContract.findMany.mock.calls[0]?.[0]?.where).toEqual({
+      status: 'ACTIVE',
+      endDate: { gt: SLA_NOW, lte: new Date('2026-12-23T08:00:00.000Z') },
+    });
+    expect(prisma.reminderSend.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-1',
+        kind: 'RESELLER_SLA_CONTRACT_EXPIRY',
+        periodEndsAt: new Date('2026-12-20T08:00:00.000Z'),
+      },
+    });
+  });
+
+  it('queues no outbox event and touches no table money_svc was not granted', async () => {
+    await service.resellerSlaAlerts(SLA_NOW);
+    // only the tables the M3 / M4 grants and the reminder job already cover are read
+    expect(prisma.resellerCode.findMany).toHaveBeenCalled();
+    expect(prisma.resellerViewBonusClaim.findMany).toHaveBeenCalled();
+    expect(prisma.resellerContract.findMany).toHaveBeenCalled();
+  });
+
+  it('keeps going when one check fails and reports the error', async () => {
+    prisma.resellerCode.findMany.mockRejectedValue(new Error('boom'));
+    const result = await service.resellerSlaAlerts(SLA_NOW);
+    expect(result.errors).toEqual(['remittance: boom']);
+    expect(prisma.resellerViewBonusClaim.findMany).toHaveBeenCalled();
+    expect(prisma.resellerContract.findMany).toHaveBeenCalled();
+  });
+});

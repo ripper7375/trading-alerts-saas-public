@@ -132,6 +132,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/cron-trigger/reseller-sla-alerts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['CronTriggerController_resellerSlaAlerts'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/cron-trigger/daily-maintenance': {
     parameters: {
       query?: never;
@@ -916,6 +932,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/reseller/bonus-claims/{claimId}/decide': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['ResellerAdminController_decideBonusClaim'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1048,6 +1080,23 @@ export interface operations {
     };
   };
   CronTriggerController_expirePendingResellerCodes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  CronTriggerController_resellerSlaAlerts: {
     parameters: {
       query?: never;
       header?: never;
@@ -1965,6 +2014,25 @@ export interface operations {
       header?: never;
       path: {
         id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ResellerAdminController_decideBonusClaim: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        claimId: string;
       };
       cookie?: never;
     };

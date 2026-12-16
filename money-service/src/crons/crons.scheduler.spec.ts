@@ -41,6 +41,7 @@ describe('CronsScheduler', () => {
   let resellerCronMock: {
     expireResellerContracts: jest.Mock;
     expirePendingResellerCodes: jest.Mock;
+    resellerSlaAlerts: jest.Mock;
   };
   let affiliateCronMock: { runMonthlyDistribution: jest.Mock };
   let disbursementProcessorMock: {
@@ -78,6 +79,14 @@ describe('CronsScheduler', () => {
       expirePendingResellerCodes: jest
         .fn()
         .mockResolvedValue({ expired: 0, contracts: 0, errors: [] }),
+      resellerSlaAlerts: jest.fn().mockResolvedValue({
+        remittanceAlerts: 0,
+        bonusDueSoonAlerts: 0,
+        bonusOverdueAlerts: 0,
+        contractExpiryAlerts: 0,
+        alreadyAlerted: 0,
+        errors: [],
+      }),
     };
     affiliateCronMock = {
       runMonthlyDistribution: jest.fn().mockResolvedValue({
@@ -540,6 +549,11 @@ describe('CronsScheduler', () => {
         'handleExpirePendingResellerCodes',
         'expire-pending-reseller-codes',
       ],
+      [
+        'scheduledResellerSlaAlerts',
+        'handleResellerSlaAlerts',
+        'reseller-sla-alerts',
+      ],
     ];
 
     it('covers every @Cron entry point', () => {
@@ -658,9 +672,15 @@ describe('CronsScheduler', () => {
       );
     });
 
+    it('reseller-sla-alerts runs daily at 08:00 UTC (Milestone 4)', () => {
+      expect(cronTimeOf('scheduledResellerSlaAlerts')).toBe('0 8 * * *');
+    });
+
     it('the manual handlers delegate to the Reseller cron service', async () => {
       await scheduler.handleExpireResellerContracts();
       await scheduler.handleExpirePendingResellerCodes();
+      await scheduler.handleResellerSlaAlerts();
+      expect(resellerCronMock.resellerSlaAlerts).toHaveBeenCalledTimes(1);
       expect(resellerCronMock.expireResellerContracts).toHaveBeenCalledTimes(1);
       expect(resellerCronMock.expirePendingResellerCodes).toHaveBeenCalledTimes(
         1

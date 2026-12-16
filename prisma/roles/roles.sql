@@ -102,11 +102,15 @@ GRANT SELECT ON TABLE "user_sessions" TO money_svc;
 -- Reseller program, Milestone 3: least-privilege grants for money-service (Step-Up confirm / refund /
 -- breach / payout reveal and the two contract crons). Mirrors
 -- prisma/migrations/20261216010000_grant_money_svc_reseller_m3/migration.sql exactly; never GRANT ALL.
--- No grant on "ResellerCodeBatch", "ResellerVideoSubmission" or "ResellerViewBonusClaim".
+-- Milestone 4 adds one table (Step-Up View Bonus decision + SLA alert cron); mirrors
+-- prisma/migrations/20261216030000_grant_money_svc_reseller_m4/migration.sql exactly.
+-- No grant on "ResellerCodeBatch" or "ResellerVideoSubmission" (the latter holds the encrypted Spark
+-- Ads / Partnership Ads codes; only the monolith opens them).
 GRANT SELECT ON TABLE "ResellerProfile" TO money_svc;
 GRANT SELECT, UPDATE ON TABLE "ResellerContract", "ResellerCode" TO money_svc;
 GRANT SELECT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;
 GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;
+GRANT SELECT, UPDATE ON TABLE "ResellerViewBonusClaim" TO money_svc;
 
 -- 5. core_app: ALL privileges on the account, session, alert and notification
 --    tables. "Watchlist" and "WatchlistItem" are deliberately absent: production

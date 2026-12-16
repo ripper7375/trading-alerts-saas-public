@@ -1074,21 +1074,24 @@ model UserSession {
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// RESELLER PROGRAM (Milestone 3 subset, design 4.1 / H-01)
+// RESELLER PROGRAM (Milestone 3 + 4 subset, design 4.1 / H-01)
 //
 // Hand-mirrored from prisma/non-market-data/schema.prisma, which owns the tables, the CHECKs
 // and the triggers (this file is NEVER a migration source). Only what money-service reads or
-// writes in Milestone 3 is declared: the Step-Up confirm / refund / breach-termination /
-// payout-reveal endpoints and the two contract crons. Every field line is identical to the
-// root line; `__tests__/lib/reseller/reseller-schema-sync.test.ts` holds it, with the exact
-// list of dropped fields and relations:
+// writes is declared: the Step-Up confirm / refund / breach-termination / payout-reveal
+// endpoints, the contract crons (Milestone 3) and the Step-Up View Bonus decision endpoint and
+// the SLA alert cron (Milestone 4). Every field line is identical to the root line;
+// `__tests__/lib/reseller/reseller-schema-sync.test.ts` holds it, with the exact list of dropped
+// fields and relations:
 //   ResellerProfile  keeps id, userId, partnerHandle, status, payoutMethod,
-//                    payoutDetailsEncrypted, payoutDetailsUpdatedAt (a narrow subset); drops the
-//                    relations batches, videoSubmissions, bonusClaims.
-//   ResellerContract drops the relations batches, videoSubmissions, bonusClaims.
+//                    payoutDetailsEncrypted, payoutDetailsUpdatedAt, taxDocStatus (a narrow
+//                    subset); drops the relations batches, videoSubmissions.
+//   ResellerContract drops the relations batches, videoSubmissions.
 //   ResellerCode     drops the relation batch (ResellerCodeBatch is not mirrored; batchId stays).
-// ResellerCodeBatch, ResellerVideoSubmission and ResellerViewBonusClaim are NOT mirrored (and
-// money_svc gets no grant on them); the claims arrive in Milestone 4.
+//   ResellerViewBonusClaim  drops the relation videoSubmission; videoSubmissionId stays a plain
+//                    scalar (ResellerVideoSubmission is not mirrored).
+// ResellerCodeBatch and ResellerVideoSubmission are NOT mirrored (and money_svc gets no grant on
+// them): the Spark / Partnership Ads ciphertext lives on ResellerVideoSubmission.
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 model ResellerProfile {
@@ -1100,12 +1103,14 @@ model ResellerProfile {
   payoutMethod           String // 'SKRILL' | 'WISE'
   payoutDetailsEncrypted String?
   payoutDetailsUpdatedAt DateTime?
+  taxDocStatus           String    @default("PENDING") // 'NOT_REQUIRED' | 'PENDING' | 'VERIFIED'
 
   status String @default("PENDING_ONBOARDING") // 'PENDING_ONBOARDING' | 'ACTIVE' | 'SUSPENDED' | 'TERMINATED'
 
   contracts   ResellerContract[]
   codes       ResellerCode[]
   settlements ResellerSettlement[]
+  bonusClaims ResellerViewBonusClaim[]
   auditLogs   ResellerAuditLog[]
 }
 
@@ -1166,6 +1171,7 @@ model ResellerContract {
 
   codes       ResellerCode[]
   settlements ResellerSettlement[]
+  bonusClaims ResellerViewBonusClaim[]
 
   @@unique([id, resellerId]) // composite FK target for ResellerCode
   @@index([resellerId, status])
@@ -1285,6 +1291,52 @@ model ResellerSettlement {
   @@index([resellerId, status])
   @@index([contractId])
   @@index([status, paidAt])
+}
+
+/// A Day-30 organic-views View Bonus claim (Milestone 4). money-service decides it (Step-Up) and
+/// never reads or writes the video row: `videoSubmissionId` is a plain scalar here.
+model ResellerViewBonusClaim {
+  id                String @id @default(cuid())
+  videoSubmissionId String
+
+  resellerId String
+  reseller   ResellerProfile  @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+  contractId String
+  contract   ResellerContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  analyticsCapturedAt DateTime
+  screenshotKey       String? // private R2 key (nulled after 90 days)
+  screenshotSha256    String
+  retentionPurgedAt   DateTime?
+
+  reportedOrganicViews Int
+  verifiedOrganicViews Int?
+  targetGeoSharePct    Decimal? @db.Decimal(5, 2)
+  geoVerified          Boolean  @default(false)
+  botCheckPassed       Boolean  @default(false)
+
+  // Snapshotted bonus math (Clause 5.2; computed in integer cents)
+  ratePer1kUsd       Decimal  @db.Decimal(10, 2)
+  capUsd             Decimal  @db.Decimal(10, 2)
+  calculatedBonusUsd Decimal? @db.Decimal(10, 2)
+
+  status       String    @default("SUBMITTED") // 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'PAID' | 'REJECTED'
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  rejectReason String?
+
+  // Payout tracking (Clause 5.3: within 7 business days via Skrill or Wise)
+  payoutDueAt     DateTime?
+  payoutMethod    String? // 'SKRILL' | 'WISE'
+  payoutReference String?
+  paidAt          DateTime?
+  paidBy          String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([resellerId, status])
+  @@index([status, payoutDueAt])
 }
 
 model ResellerAuditLog {

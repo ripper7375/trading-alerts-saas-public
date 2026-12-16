@@ -3,12 +3,12 @@
  */
 
 /**
- * Reseller admin routes (Milestone 3): a source scan plus the forwarding helper's behaviour.
+ * Reseller admin routes (Milestones 3 and 4): a source scan plus the forwarding helper's behaviour.
  *
  *  - every `/api/admin/resellers/**` route calls `requireAdmin()` BEFORE any database or ops call;
- *  - the four Step-Up routes (payout reveal, settlement confirm / refund, breach termination)
- *    validate the body first, forward to money-service, and have NO local fallback (no write,
- *    no feature-flag branch);
+ *  - the five Step-Up routes (payout reveal, settlement confirm / refund, breach termination, and
+ *    the View Bonus decision `bonus-claims/[claimId]`) validate the body first, forward to
+ *    money-service, and have NO local fallback (no write, no feature-flag branch, no ops import);
  *  - settlement creation (step 1) never touches Step-Up;
  *  - answers are `no-store`.
  */
@@ -44,12 +44,18 @@ const EXPECTED = [
   'app/api/admin/resellers/[id]/payout-details/reveal/route.ts',
   'app/api/admin/resellers/[id]/route.ts',
   'app/api/admin/resellers/[id]/settlements/route.ts',
+  'app/api/admin/resellers/[id]/videos/route.ts',
+  'app/api/admin/resellers/bonus-claims/[claimId]/route.ts',
+  'app/api/admin/resellers/bonus-claims/[claimId]/screenshot/route.ts',
   'app/api/admin/resellers/codes/[codeId]/revoke/route.ts',
+  'app/api/admin/resellers/reports/summary/route.ts',
   'app/api/admin/resellers/route.ts',
   'app/api/admin/resellers/settlements/[settlementId]/confirm/route.ts',
   'app/api/admin/resellers/settlements/[settlementId]/refund/route.ts',
   'app/api/admin/resellers/settlements/[settlementId]/reject/route.ts',
   'app/api/admin/resellers/settlements/[settlementId]/slip/route.ts',
+  'app/api/admin/resellers/videos/[videoId]/ad-code/reveal/route.ts',
+  'app/api/admin/resellers/videos/[videoId]/bonus-claim/route.ts',
 ].sort();
 
 /** Names that reach the database: prisma itself and everything imported from an `*-ops` module. */
@@ -79,7 +85,7 @@ function dbTouchers(source: string): string[] {
 }
 
 describe('the route set', () => {
-  it('is exactly the 15 documented routes', () => {
+  it('is exactly the 21 documented routes (15 from Milestone 3, 6 from Milestone 4)', () => {
     expect(ROUTES).toEqual(EXPECTED);
   });
 });
@@ -134,6 +140,11 @@ const PRIVILEGED: Array<[string, string, boolean]> = [
     '/v1/reseller/contracts/',
     true,
   ],
+  [
+    'app/api/admin/resellers/bonus-claims/[claimId]/route.ts',
+    '/v1/reseller/bonus-claims/',
+    true,
+  ],
 ];
 
 describe.each(PRIVILEGED)('Step-Up route %s', (file, moneyPath, hasBody) => {
@@ -161,6 +172,91 @@ describe.each(PRIVILEGED)('Step-Up route %s', (file, moneyPath, hasBody) => {
     expect(source.indexOf('parseJsonBody(')).toBeLessThan(
       source.indexOf('forwardPrivileged(')
     );
+  });
+});
+
+describe('the View Bonus decision route (Milestone 4)', () => {
+  const file = 'app/api/admin/resellers/bonus-claims/[claimId]/route.ts';
+  const source = read(file)
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+
+  it('is a PATCH only, and forwards to the money-service decide endpoint with the encoded claim id', () => {
+    expect(source).toMatch(/export async function PATCH\b/);
+    expect(source).not.toMatch(/export async function (GET|POST|PUT|DELETE)\b/);
+    expect(source).toContain(
+      '`/v1/reseller/bonus-claims/${encodeURIComponent(claimId)}/decide`'
+    );
+  });
+
+  it('has NO local fallback: no prisma, no ops module, no storage, no audit write', () => {
+    expect(source).not.toMatch(/prisma|@\/lib\/db/);
+    expect(source).not.toMatch(/-ops'|reseller\/(storage|audit)'/);
+    expect(source).not.toMatch(
+      /\.(update|updateMany|create|createMany|delete|deleteMany|upsert|\$transaction)\(/
+    );
+  });
+
+  it('validates with the bonus decision schema before forwarding the VALIDATED value', () => {
+    expect(source).toContain('parseJsonBody(request, bonusDecisionSchema)');
+    expect(source).toMatch(
+      /forwardPrivileged\(\s*request,\s*`[^`]+`,\s*input\s*\)/
+    );
+    expect(source.indexOf('requireAdmin()')).toBeLessThan(
+      source.indexOf('parseJsonBody(')
+    );
+  });
+});
+
+describe('Milestone 4 routes that read or write nothing privileged', () => {
+  it('the ad-code reveal route reveals through video-ops only and answers via adminJson (no-store)', () => {
+    const source = read(
+      'app/api/admin/resellers/videos/[videoId]/ad-code/reveal/route.ts'
+    );
+    expect(source).toContain('revealAdCode(');
+    expect(source).not.toMatch(/decryptPaymentDetails|prisma\./);
+    expect(source).toContain('adminJson(revealed)');
+    // POST only: a plaintext secret never sits behind a cacheable GET
+    expect(source).not.toMatch(/export async function GET\b/);
+  });
+
+  it('the reveal is reachable from exactly one route', () => {
+    const users = ROUTES.filter((f) => /revealAdCode\(/.test(read(f)));
+    expect(users).toEqual([
+      'app/api/admin/resellers/videos/[videoId]/ad-code/reveal/route.ts',
+    ]);
+  });
+
+  it('the screenshot route signs through the analytics prefix helper (no raw key leaves)', () => {
+    const source = read(
+      'app/api/admin/resellers/bonus-claims/[claimId]/screenshot/route.ts'
+    );
+    expect(source).toContain('signBonusScreenshot(');
+    expect(source).not.toMatch(/screenshotKey/);
+  });
+
+  it('the report route only reads', () => {
+    const source = read(
+      'app/api/admin/resellers/reports/summary/route.ts'
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(source).toContain('buildResellerReport(');
+    expect(source).not.toMatch(
+      /export async function (POST|PATCH|PUT|DELETE)\b/
+    );
+    expect(source).not.toMatch(
+      /\.(update|updateMany|create|createMany|delete|deleteMany|upsert|\$transaction)\(/
+    );
+  });
+
+  it('the bonus-claim upload and the videos route spend no Step-Up token', () => {
+    for (const f of [
+      'app/api/admin/resellers/videos/[videoId]/bonus-claim/route.ts',
+      'app/api/admin/resellers/[id]/videos/route.ts',
+    ]) {
+      expect(read(f)).not.toMatch(
+        /forwardPrivileged|X-Payout-Step-Up|withStepUp|StepUp/
+      );
+    }
   });
 });
 

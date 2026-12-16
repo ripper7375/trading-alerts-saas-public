@@ -10,6 +10,12 @@
  *  - `expire-pending-reseller-codes` (00:45 UTC): reclaims stale, never-funded PENDING_PAYMENT
  *    codes past `pendingExpiresAt`. A funded ACTIVE code never expires (Clause 4.2).
  *
+ *  - `reseller-sla-alerts` (08:00 UTC, Milestone 4): flags three SLA breaches to the operator through
+ *    a `ReminderSend` dedupe row plus a `ResellerAuditLog` `SLA_ALERT_TRIGGERED` row (no outbox
+ *    event: operation-service handles no reseller alert type): unpaid codes past the remittance SLA,
+ *    APPROVED View Bonus claims due within 2 business days or overdue, ACTIVE contracts ending in
+ *    7 days or less with no renewal scheduled.
+ *
  * Each contract and each code chunk is its own transaction, so one bad row never blocks the rest
  * and a failure rolls back only itself. Every figure comes from a stamped column, never a constant.
  */
@@ -19,14 +25,19 @@ import { Injectable } from '@nestjs/common';
 import { logger } from '../common/logger.util';
 import { PrismaService } from '../prisma/prisma.service';
 
+import { addBusinessDaysUtc } from './business-days';
 import { ResellerCompService } from './reseller-comp.service';
 import {
+  BONUS_CLAIM_STATUS,
   CODE_STATUS,
   CONTRACT_STATUS,
   CONVENIENCE_NOTICE_DAYS,
   RESELLER_AUDIT_ACTION,
   RESELLER_TX_OPTIONS,
   SETTLEMENT_STATUS,
+  SLA_ALERT_KIND,
+  SLA_BONUS_LEAD_BUSINESS_DAYS,
+  SLA_CONTRACT_EXPIRY_DAYS,
   SYSTEM_CRON_ACTOR,
 } from './reseller.constants';
 
@@ -49,6 +60,22 @@ export interface ExpirePendingResellerCodesResult {
   expired: number;
   contracts: number;
   errors: string[];
+}
+
+export interface ResellerSlaAlertsResult {
+  remittanceAlerts: number;
+  bonusDueSoonAlerts: number;
+  bonusOverdueAlerts: number;
+  contractExpiryAlerts: number;
+  alreadyAlerted: number;
+  errors: string[];
+}
+
+/** Rows one run examines per check; the rest is taken the next day (alerts are idempotent). */
+const SLA_SCAN_LIMIT = 500;
+
+function isDuplicate(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'P2002';
 }
 
 @Injectable()
@@ -431,6 +458,227 @@ export class ResellerCronService {
     logger.info('[reseller-cron] expire-pending-reseller-codes done', {
       expired: result.expired,
       contracts: result.contracts,
+      errors: result.errors.length,
+    });
+    return result;
+  }
+
+  /**
+   * `reseller-sla-alerts` (design 5.3.D, Milestone 4). Each alert is one transaction holding the
+   * dedupe row (`ReminderSend`, unique on user + kind + the deadline it is about) and the audit row
+   * the operator reads in the reseller's Audit Trail; a retried or doubled run alerts nothing twice.
+   * Every window comes from a stamped column (`remittanceSlaHours`, `payoutDueAt`, `endDate`).
+   */
+  async resellerSlaAlerts(
+    now: Date = new Date()
+  ): Promise<ResellerSlaAlertsResult> {
+    const result: ResellerSlaAlertsResult = {
+      remittanceAlerts: 0,
+      bonusDueSoonAlerts: 0,
+      bonusOverdueAlerts: 0,
+      contractExpiryAlerts: 0,
+      alreadyAlerted: 0,
+      errors: [],
+    };
+
+    const alert = async (input: {
+      userId: string;
+      resellerId: string;
+      kind: string;
+      deadline: Date;
+      entityType: string;
+      entityId: string;
+      metadata: Record<string, string | number | boolean | null>;
+    }): Promise<boolean> => {
+      try {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.reminderSend.create({
+            data: {
+              userId: input.userId,
+              kind: input.kind,
+              periodEndsAt: input.deadline,
+            },
+          });
+          await tx.resellerAuditLog.create({
+            data: {
+              resellerId: input.resellerId,
+              actorId: SYSTEM_CRON_ACTOR,
+              actorRole: 'SYSTEM_CRON',
+              action: RESELLER_AUDIT_ACTION.SLA_ALERT_TRIGGERED,
+              entityType: input.entityType,
+              entityId: input.entityId,
+              metadata: {
+                kind: input.kind,
+                deadline: input.deadline.toISOString(),
+                ...input.metadata,
+              },
+            },
+          });
+        }, RESELLER_TX_OPTIONS);
+        return true;
+      } catch (error) {
+        if (isDuplicate(error)) {
+          result.alreadyAlerted += 1;
+          return false;
+        }
+        const message = error instanceof Error ? error.message : 'unknown';
+        logger.error('[reseller-sla] alert could not be recorded', {
+          kind: input.kind,
+          entityId: input.entityId,
+          error: message,
+        });
+        result.errors.push(`${input.kind}:${input.entityId}: ${message}`);
+        return false;
+      }
+    };
+
+    // 1. Remittance SLA: stock reported sold but still unpaid after `remittanceSlaHours`.
+    try {
+      const unpaid = await this.prisma.resellerCode.findMany({
+        where: {
+          status: CODE_STATUS.PENDING_PAYMENT,
+          soldReportedAt: { not: null, lte: now },
+          contract: { status: CONTRACT_STATUS.ACTIVE },
+        },
+        orderBy: { soldReportedAt: 'asc' },
+        take: SLA_SCAN_LIMIT,
+        select: {
+          id: true,
+          resellerId: true,
+          contractId: true,
+          sequenceLabel: true,
+          soldReportedAt: true,
+          contract: { select: { remittanceSlaHours: true } },
+          reseller: { select: { userId: true } },
+        },
+      });
+      for (const code of unpaid) {
+        if (!code.soldReportedAt) continue;
+        const deadline = new Date(
+          code.soldReportedAt.getTime() +
+            code.contract.remittanceSlaHours * 3_600_000
+        );
+        if (deadline.getTime() > now.getTime()) continue;
+        const sent = await alert({
+          userId: code.reseller.userId,
+          resellerId: code.resellerId,
+          kind: SLA_ALERT_KIND.REMITTANCE,
+          deadline,
+          entityType: 'ResellerCode',
+          entityId: code.id,
+          metadata: {
+            sequenceLabel: code.sequenceLabel,
+            contractId: code.contractId,
+            slaHours: code.contract.remittanceSlaHours,
+            overdueHours: Math.floor(
+              (now.getTime() - deadline.getTime()) / 3_600_000
+            ),
+          },
+        });
+        if (sent) result.remittanceAlerts += 1;
+      }
+    } catch (error) {
+      result.errors.push(
+        `remittance: ${error instanceof Error ? error.message : 'unknown'}`
+      );
+    }
+
+    // 2. Bonus payout SLA (Clause 5.3): APPROVED claims due soon, then again once overdue.
+    try {
+      const dueBefore = addBusinessDaysUtc(now, SLA_BONUS_LEAD_BUSINESS_DAYS);
+      const claims = await this.prisma.resellerViewBonusClaim.findMany({
+        where: {
+          status: BONUS_CLAIM_STATUS.APPROVED,
+          payoutDueAt: { not: null, lte: dueBefore },
+        },
+        orderBy: { payoutDueAt: 'asc' },
+        take: SLA_SCAN_LIMIT,
+        select: {
+          id: true,
+          resellerId: true,
+          contractId: true,
+          payoutDueAt: true,
+          reseller: { select: { userId: true } },
+        },
+      });
+      for (const claim of claims) {
+        if (!claim.payoutDueAt) continue;
+        const overdue = claim.payoutDueAt.getTime() <= now.getTime();
+        const sent = await alert({
+          userId: claim.reseller.userId,
+          resellerId: claim.resellerId,
+          kind: overdue
+            ? SLA_ALERT_KIND.BONUS_PAYOUT_OVERDUE
+            : SLA_ALERT_KIND.BONUS_PAYOUT,
+          deadline: claim.payoutDueAt,
+          entityType: 'ResellerViewBonusClaim',
+          entityId: claim.id,
+          metadata: { contractId: claim.contractId, overdue },
+        });
+        if (sent) {
+          if (overdue) result.bonusOverdueAlerts += 1;
+          else result.bonusDueSoonAlerts += 1;
+        }
+      }
+    } catch (error) {
+      result.errors.push(
+        `bonus: ${error instanceof Error ? error.message : 'unknown'}`
+      );
+    }
+
+    // 3. Contracts ending within the window with no renewal scheduled.
+    try {
+      const endingBefore = new Date(
+        now.getTime() + SLA_CONTRACT_EXPIRY_DAYS * DAY_MS
+      );
+      const ending = await this.prisma.resellerContract.findMany({
+        where: {
+          status: CONTRACT_STATUS.ACTIVE,
+          endDate: { gt: now, lte: endingBefore },
+        },
+        orderBy: { endDate: 'asc' },
+        take: SLA_SCAN_LIMIT,
+        select: {
+          id: true,
+          resellerId: true,
+          contractNumber: true,
+          endDate: true,
+          reseller: { select: { userId: true } },
+        },
+      });
+      for (const contract of ending) {
+        const renewal = await this.prisma.resellerContract.findFirst({
+          where: {
+            resellerId: contract.resellerId,
+            status: CONTRACT_STATUS.SCHEDULED,
+          },
+          select: { id: true },
+        });
+        if (renewal) continue;
+        const sent = await alert({
+          userId: contract.reseller.userId,
+          resellerId: contract.resellerId,
+          kind: SLA_ALERT_KIND.CONTRACT_EXPIRY,
+          deadline: contract.endDate,
+          entityType: 'ResellerContract',
+          entityId: contract.id,
+          metadata: {
+            contractNumber: contract.contractNumber,
+            daysLeft: Math.ceil(
+              (contract.endDate.getTime() - now.getTime()) / DAY_MS
+            ),
+          },
+        });
+        if (sent) result.contractExpiryAlerts += 1;
+      }
+    } catch (error) {
+      result.errors.push(
+        `contracts: ${error instanceof Error ? error.message : 'unknown'}`
+      );
+    }
+
+    logger.info('[reseller-cron] reseller-sla-alerts done', {
+      ...result,
       errors: result.errors.length,
     });
     return result;

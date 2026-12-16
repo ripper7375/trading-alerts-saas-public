@@ -129,7 +129,12 @@ export default function AdminResellersPage(): React.ReactElement {
             stay inactive until DavinTrade has been paid.
           </p>
         </div>
-        <Button onClick={() => setOnboarding(true)}>Onboard reseller</Button>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline">
+            <Link href="/admin/resellers/reports">Program reports</Link>
+          </Button>
+          <Button onClick={() => setOnboarding(true)}>Onboard reseller</Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">

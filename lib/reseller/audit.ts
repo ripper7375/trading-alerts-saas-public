@@ -4,7 +4,10 @@ import type { Prisma } from '.prisma/non-market-client';
 
 type Writer = Pick<Prisma.TransactionClient, 'resellerAuditLog'>;
 
-/** Audit `action` values the monolith writes in Milestone 3 (money-service writes its own). */
+/**
+ * Audit `action` values the monolith writes (Milestones 3 and 4; money-service writes its own:
+ * the settlement, breach, payout-reveal, `BONUS_CLAIM_*` decisions and `SLA_ALERT_TRIGGERED`).
+ */
 export const RESELLER_ADMIN_ACTION = {
   RESELLER_ONBOARDED: 'RESELLER_ONBOARDED',
   RESELLER_SUSPENDED: 'RESELLER_SUSPENDED',
@@ -21,6 +24,14 @@ export const RESELLER_ADMIN_ACTION = {
   SETTLEMENT_CREATED: 'SETTLEMENT_CREATED',
   SETTLEMENT_REJECTED: 'SETTLEMENT_REJECTED',
   SLIP_VIEWED: 'SLIP_VIEWED',
+  VIDEO_SUBMITTED: 'VIDEO_SUBMITTED',
+  VIDEO_REVIEWED: 'VIDEO_REVIEWED',
+  VIDEO_PUBLISHED: 'VIDEO_PUBLISHED',
+  VIDEO_STRIKE: 'VIDEO_STRIKE',
+  AD_CODE_SUBMITTED: 'AD_CODE_SUBMITTED',
+  AD_CODE_REVEALED: 'AD_CODE_REVEALED',
+  BONUS_CLAIM_SUBMITTED: 'BONUS_CLAIM_SUBMITTED',
+  ANALYTICS_VIEWED: 'ANALYTICS_VIEWED',
 } as const;
 
 export interface AuditInput {

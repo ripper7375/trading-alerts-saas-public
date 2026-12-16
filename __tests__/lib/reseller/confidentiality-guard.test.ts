@@ -166,11 +166,14 @@ describe('ResellerProfile ciphertext columns', () => {
     expect(src).toContain('encryptPaymentDetails');
   });
 
-  it('only the serializer opens a ciphertext, and only to mask it', () => {
+  it('only the serializer (to mask) and the ad-code reveal in video-ops open a ciphertext', () => {
     const decryptors = walk('lib/reseller')
       .concat(walk('app/api/admin/resellers'), walk('app/admin/resellers'))
       .filter((f) => /decryptPaymentDetails/.test(read(f)));
-    expect(decryptors).toEqual(['lib/reseller/serializers.ts']);
+    expect(decryptors.sort()).toEqual([
+      'lib/reseller/serializers.ts',
+      'lib/reseller/video-ops.ts',
+    ]);
   });
 
   it('the money-service reveal is the only place that returns a decrypted payout', () => {
@@ -180,5 +183,109 @@ describe('ResellerProfile ciphertext columns', () => {
     );
     expect(src).toContain('decryptPaymentDetails');
     expect(src).not.toMatch(/paymentDetailsForWrite/);
+  });
+});
+
+/**
+ * Milestone 4 (C-11, C-14): the Spark Ads / Partnership Ads authorization codes of
+ * ResellerVideoSubmission follow the SAME rules as the payout and tax ciphertexts. Only the
+ * serializer (which turns them into the booleans `hasSparkAdsCode` / `hasMetaPartnershipCode`) and
+ * `video-ops.ts` (which encrypts into them, nulls the expired ones and reveals one on an explicit,
+ * audited request) may name the columns. money-service holds no grant on the table and no mirror of
+ * it, so it never names them either.
+ */
+describe('ResellerVideoSubmission ad-code ciphertext columns', () => {
+  const AD_CIPHERTEXT =
+    /sparkAdsAuthCodeEncrypted|metaPartnershipCodeEncrypted/;
+  const ALLOWED = new Set([
+    'lib/reseller/serializers.ts',
+    'lib/reseller/video-ops.ts',
+  ]);
+  const SCANNED = [
+    ...walk('app'),
+    ...walk('components'),
+    ...walk('lib'),
+    ...walk('operation-service/src'),
+    ...walk('money-service/src'),
+  ];
+
+  it('scans a real set of files and finds the two allowed ones', () => {
+    expect(SCANNED.length).toBeGreaterThan(600);
+    for (const f of ALLOWED) expect(SCANNED).toContain(f);
+  });
+
+  it('no other app, component, lib, operation-service or money-service file names them', () => {
+    const offenders = SCANNED.filter(
+      (f) => !ALLOWED.has(f) && AD_CIPHERTEXT.test(read(f))
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('the money-service schema does not mirror the video table or the ad-code columns', () => {
+    const schema = read('money-service/prisma/schema.prisma')
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((line) => line.replace(/\/\/.*$/, ''))
+      .join('\n');
+    expect(schema).not.toMatch(
+      /ResellerVideoSubmission|sparkAds|metaPartnership/
+    );
+  });
+
+  it('video-ops decrypts in exactly one function, revealAdCode, and never selects an ad code for a list', () => {
+    const src = read('lib/reseller/video-ops.ts');
+    expect(src.match(/decryptPaymentDetails\(/g)).toHaveLength(1);
+    const start = src.indexOf('export async function revealAdCode');
+    const end = src.indexOf('\n}\n', start);
+    expect(start).toBeGreaterThan(-1);
+    const reveal = src.slice(start, end);
+    expect(reveal).toContain('decryptPaymentDetails(');
+    expect(src.slice(0, start)).not.toContain('decryptPaymentDetails(');
+    // the audit row is written before the plaintext is returned
+    expect(reveal.indexOf('writeResellerAudit(')).toBeGreaterThan(
+      reveal.indexOf('decryptPaymentDetails(')
+    );
+    expect(reveal.indexOf('writeResellerAudit(')).toBeLessThan(
+      reveal.lastIndexOf('return {')
+    );
+    // a list goes through the serializer's select, not a hand-written one
+    const listStart = src.indexOf('export async function listResellerVideos');
+    const list = src.slice(listStart, src.indexOf('\n}\n', listStart));
+    expect(list).toContain('RESELLER_VIDEO_SELECT');
+    expect(list).not.toMatch(AD_CIPHERTEXT);
+  });
+
+  it('the plaintext code is never put in an audit row, a log line or a thrown message', () => {
+    const src = read('lib/reseller/video-ops.ts');
+    expect(src).not.toMatch(/console\.(log|error|warn|info)/);
+    const reveal = src.slice(src.indexOf('export async function revealAdCode'));
+    const audit =
+      /writeResellerAudit\(prisma, \{[\s\S]*?\}\);/.exec(reveal)?.[0] ?? '';
+    expect(audit).toContain('metadata: { kind: input.kind }');
+    expect(audit).not.toMatch(/\bcode\b/);
+  });
+
+  it('retention nulls expired codes through video-ops only (no file names the column to read it)', () => {
+    const src = read('lib/reseller/retention.ts');
+    expect(src).toContain('purgeExpiredAdCodes');
+    expect(src).not.toMatch(AD_CIPHERTEXT);
+    const purge = read('lib/reseller/video-ops.ts');
+    expect(purge).toMatch(/data: \{ sparkAdsAuthCodeEncrypted: null \}/);
+    expect(purge).toMatch(/data: \{ metaPartnershipCodeEncrypted: null \}/);
+  });
+});
+
+describe('ResellerViewBonusClaim R2 key', () => {
+  it('only the serializer, bonus-ops and retention name screenshotKey', () => {
+    const files = [
+      ...walk('app'),
+      ...walk('components'),
+      ...walk('lib'),
+    ].filter((f) => /screenshotKey/.test(read(f)));
+    expect(files.sort()).toEqual([
+      'lib/reseller/bonus-ops.ts',
+      'lib/reseller/retention.ts',
+      'lib/reseller/serializers.ts',
+    ]);
   });
 });

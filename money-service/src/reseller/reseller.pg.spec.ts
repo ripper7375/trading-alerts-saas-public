@@ -1,6 +1,6 @@
 /**
- * Reseller Milestone 3 against a REAL PostgreSQL, connected as the least-privilege `money_svc`
- * role (the Milestone 1 tables, triggers and CHECKs are all in force).
+ * Reseller Milestones 3 and 4 against a REAL PostgreSQL, connected as the least-privilege
+ * `money_svc` role (the Milestone 1 tables, triggers and CHECKs are all in force).
  *
  * What it proves that the unit specs cannot:
  *  - the grant migration is enough: the real services run (confirm, refund, breach, reveal, both
@@ -11,12 +11,16 @@
  *  - the conditional RESELLER_COMP downgrade only touches the comp row (a paid plan is safe);
  *  - the crons finish contracts, hand over to a renewal, serve the deleted-owner notice and reclaim
  *    stale stock without touching funded codes;
- *  - the retention migration lets exactly one more UPDATE through the append-only trigger.
+ *  - the retention migration lets exactly one more UPDATE through the append-only trigger;
+ *  - Milestone 4: the View Bonus decision (integer-cent bonus, geo / bot gate, W-8BEN gate,
+ *    duplicate payout reference, atomic audit row) runs as `money_svc` holding only SELECT and
+ *    UPDATE on "ResellerViewBonusClaim"; a breach holds unpaid claims; the SLA alert cron dedupes
+ *    through "ReminderSend" and writes the audit row. money_svc never sees the video table.
  *
  * SKIPPED unless both are set (see __tests__/lib/reseller/reseller-migration.pg.spec.ts for the
  * scratch-cluster recipe; apply the monolith schema DDL, the hand-written part of the Milestone 1
  * migration and create the role `money_svc` WITH LOGIN, granting it the tables it already holds in
- * production: "User", "Subscription", "OutboxEvent"):
+ * production: "User", "Subscription", "OutboxEvent", "ReminderSend"):
  *   CYCLE_PG_URL         postgres URL of a localhost / 127.0.0.1 superuser connection
  *   CYCLE_PG_ALLOW_WIPE  "yes" (it INSERTS rows tagged with a random run id; it never deletes)
  *   CYCLE_PG_MONEY_URL   (optional) the money_svc URL; defaults to the same host with user money_svc
@@ -37,6 +41,7 @@ import { OutboxService } from '../outbox/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { ResellerAdminService } from './reseller-admin.service';
+import { ResellerBonusService } from './reseller-bonus.service';
 import { ResellerCompService } from './reseller-comp.service';
 import { ResellerCronService } from './reseller-cron.service';
 
@@ -65,6 +70,7 @@ type Row = Record<string, unknown>;
 let admin: Client;
 let prisma: PrismaClient;
 let adminSvc: ResellerAdminService;
+let bonusSvc: ResellerBonusService;
 let cron: ResellerCronService;
 let seq = 0;
 const uid = (kind: string): string => `${RUN}-${kind}-${++seq}`;
@@ -267,6 +273,60 @@ async function settlement(
   return id;
 }
 
+/** A draft video row (only so a claim has something to point at; money_svc never reads it). */
+async function video(w: World): Promise<string> {
+  const id = uid('vid');
+  await insert('ResellerVideoSubmission', {
+    id,
+    resellerId: w.resellerId,
+    contractId: w.contractId,
+    platform: 'TIKTOK',
+    title: 'Test video',
+    updatedAt: NOW,
+  });
+  return id;
+}
+
+/** A Day-30 bonus claim stamped with the contract's rate and cap (the monolith does the same). */
+async function claim(w: World, over: Row = {}): Promise<string> {
+  const id = uid('clm');
+  await insert('ResellerViewBonusClaim', {
+    id,
+    videoSubmissionId: await video(w),
+    resellerId: w.resellerId,
+    contractId: w.contractId,
+    analyticsCapturedAt: NOW,
+    screenshotKey: `reseller-analytics/${id}/aaaaaaaaaaaaaaaa.png`,
+    screenshotSha256: uid('sha').padEnd(64, '0'),
+    reportedOrganicViews: 10_000,
+    ratePer1kUsd: '5.00',
+    capUsd: '50.00',
+    updatedAt: NOW,
+    ...over,
+  });
+  return id;
+}
+
+const approveBonus = (id: string, over: Record<string, unknown> = {}) => ({
+  claimId: id,
+  adminId: 'admin-9',
+  action: 'APPROVE' as const,
+  verifiedOrganicViews: 7_400,
+  targetGeoSharePct: 72.5,
+  botCheckPassed: true,
+  ...over,
+});
+
+const payBonus = (id: string, over: Record<string, unknown> = {}) => ({
+  claimId: id,
+  adminId: 'admin-9',
+  action: 'PAY' as const,
+  payoutMethod: 'WISE' as const,
+  payoutReference: uid('wise'),
+  paidAt: new Date(Date.now() - 3_600_000),
+  ...over,
+});
+
 const status = async (table: string, id: string): Promise<string> =>
   (await one(`SELECT "status" FROM "${table}" WHERE "id" = $1`, [id]))[
     'status'
@@ -282,7 +342,7 @@ const confirmInput = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-suite('Reseller Milestone 3 on a real PostgreSQL, as money_svc', () => {
+suite('Reseller Milestones 3 and 4 on a real PostgreSQL, as money_svc', () => {
   beforeAll(async () => {
     admin = new Client({ connectionString: URL });
     await admin.connect();
@@ -300,13 +360,23 @@ suite('Reseller Milestone 3 on a real PostgreSQL, as money_svc', () => {
         params?.map((p) => (p instanceof Date ? p.toISOString() : p))
       );
 
-    // apply the two Milestone 3 migration FILES themselves (guarded DO block / CREATE OR REPLACE)
+    // apply the Milestone 3 and 4 migration FILES themselves (guarded DO block / CREATE OR REPLACE)
     const root = join(__dirname, '..', '..', '..', 'prisma', 'migrations');
     await admin.query(
       readFileSync(
         join(
           root,
           '20261216010000_grant_money_svc_reseller_m3',
+          'migration.sql'
+        ),
+        'utf8'
+      )
+    );
+    await admin.query(
+      readFileSync(
+        join(
+          root,
+          '20261216030000_grant_money_svc_reseller_m4',
           'migration.sql'
         ),
         'utf8'
@@ -322,6 +392,7 @@ suite('Reseller Milestone 3 on a real PostgreSQL, as money_svc', () => {
       prisma as unknown as PrismaService,
       comp
     );
+    bonusSvc = new ResellerBonusService(prisma as unknown as PrismaService);
     cron = new ResellerCronService(prisma as unknown as PrismaService, comp);
   });
   afterAll(async () => {
@@ -343,7 +414,7 @@ suite('Reseller Milestone 3 on a real PostgreSQL, as money_svc', () => {
       }
     };
 
-    it('grants exactly the M3 set on the five tables and nothing else', async () => {
+    it('grants exactly the M3 set and the one M4 table, nothing else', async () => {
       const { rows } = await admin.query(
         `SELECT table_name, privilege_type FROM information_schema.role_table_grants
           WHERE grantee = 'money_svc' AND table_name LIKE 'Reseller%' ORDER BY 1, 2`
@@ -358,6 +429,8 @@ suite('Reseller Milestone 3 on a real PostgreSQL, as money_svc', () => {
         'ResellerProfile:SELECT',
         'ResellerSettlement:SELECT',
         'ResellerSettlement:UPDATE',
+        'ResellerViewBonusClaim:SELECT',
+        'ResellerViewBonusClaim:UPDATE',
       ]);
     });
 
@@ -370,8 +443,12 @@ suite('Reseller Milestone 3 on a real PostgreSQL, as money_svc', () => {
         await money(`SELECT 1 FROM "ResellerVideoSubmission" LIMIT 1`)
       ).toBe(denied);
       expect(
-        await money(`SELECT 1 FROM "ResellerViewBonusClaim" LIMIT 1`)
+        await money(`INSERT INTO "ResellerViewBonusClaim" ("id") VALUES ('x')`)
       ).toBe(denied);
+      expect(
+        await money(`DELETE FROM "ResellerViewBonusClaim" WHERE false`)
+      ).toBe(denied);
+      expect(await money(`TRUNCATE "ResellerViewBonusClaim"`)).toBe(denied);
       expect(await money(`DELETE FROM "ResellerCode" WHERE false`)).toBe(
         denied
       );
@@ -399,6 +476,14 @@ suite('Reseller Milestone 3 on a real PostgreSQL, as money_svc', () => {
       ).toBe('ok');
       expect(
         await money(`UPDATE "ResellerSettlement" SET "notes" = 'x' WHERE false`)
+      ).toBe('ok');
+      expect(
+        await money(`SELECT 1 FROM "ResellerViewBonusClaim" LIMIT 1`)
+      ).toBe('ok');
+      expect(
+        await money(
+          `UPDATE "ResellerViewBonusClaim" SET "rejectReason" = 'x' WHERE false`
+        )
       ).toBe('ok');
     });
   });
@@ -817,6 +902,326 @@ suite('Reseller Milestone 3 on a real PostgreSQL, as money_svc', () => {
         [w.contractId]
       );
       expect(audit['n']).toBe(1);
+    });
+  });
+
+  describe('decideBonusClaim (Milestone 4)', () => {
+    it('approves in integer cents from the claim snapshot and sets a Monday-to-Friday due date', async () => {
+      const w = await world();
+      const id = await claim(w);
+
+      const result = await bonusSvc.decideBonusClaim(approveBonus(id));
+
+      // floor(7400 / 1000) = 7 blocks * 500 cents = 3500 (cap 5000 not reached)
+      expect(result).toMatchObject({
+        status: 'APPROVED',
+        calculatedBonusUsd: '35.00',
+        geoVerified: true,
+        botCheckPassed: true,
+      });
+      const row = await one(
+        `SELECT "status", "calculatedBonusUsd"::text AS bonus, "verifiedOrganicViews", "targetGeoSharePct"::text AS geo,
+                "reviewedBy", "payoutDueAt", extract(isodow FROM "payoutDueAt")::int AS dow
+           FROM "ResellerViewBonusClaim" WHERE "id" = $1`,
+        [id]
+      );
+      expect(row).toMatchObject({
+        status: 'APPROVED',
+        bonus: '35.00',
+        verifiedOrganicViews: 7_400,
+        geo: '72.50',
+        reviewedBy: 'admin-9',
+      });
+      expect(row['dow']).toBeLessThanOrEqual(5); // never a Saturday or Sunday
+      const days = ((row['payoutDueAt'] as Date).getTime() - Date.now()) / DAY;
+      expect(days).toBeGreaterThan(8.5); // 7 business days is at least 9 calendar days away
+      expect(days).toBeLessThan(11);
+      const audit = await one(
+        `SELECT count(*)::int AS n FROM "ResellerAuditLog" WHERE "entityId" = $1 AND "action" = 'BONUS_CLAIM_APPROVED'`,
+        [id]
+      );
+      expect(audit['n']).toBe(1);
+    });
+
+    it('caps the bonus at the stamped cap (cap_chk would refuse anything above it)', async () => {
+      const w = await world();
+      const id = await claim(w);
+      const result = await bonusSvc.decideBonusClaim(
+        approveBonus(id, { verifiedOrganicViews: 900_000 })
+      );
+      expect(result.calculatedBonusUsd).toBe('50.00');
+    });
+
+    it('refuses a geo share under the contract minimum and a failed bot check, writing nothing', async () => {
+      const w = await world(); // minGeoSharePct 60.00
+      const id = await claim(w);
+      await expect(
+        bonusSvc.decideBonusClaim(
+          approveBonus(id, { targetGeoSharePct: 59.99 })
+        )
+      ).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({ code: 'BONUS_NOT_ELIGIBLE' }),
+      });
+      await expect(
+        bonusSvc.decideBonusClaim(approveBonus(id, { botCheckPassed: false }))
+      ).rejects.toMatchObject({ status: 422 });
+      expect(await status('ResellerViewBonusClaim', id)).toBe('SUBMITTED');
+      const audit = await one(
+        `SELECT count(*)::int AS n FROM "ResellerAuditLog" WHERE "entityId" = $1`,
+        [id]
+      );
+      expect(audit['n']).toBe(0);
+    });
+
+    it('blocks PAY with 422 TAX_DOC_UNVERIFIED until the W-8BEN is VERIFIED or NOT_REQUIRED', async () => {
+      const w = await world(); // taxDocStatus defaults to PENDING
+      const id = await claim(w);
+      await bonusSvc.decideBonusClaim(approveBonus(id));
+
+      await expect(
+        bonusSvc.decideBonusClaim(payBonus(id))
+      ).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({ code: 'TAX_DOC_UNVERIFIED' }),
+      });
+      expect(await status('ResellerViewBonusClaim', id)).toBe('APPROVED');
+
+      await admin.query(
+        `UPDATE "ResellerProfile" SET "taxDocStatus" = 'VERIFIED' WHERE "id" = $1`,
+        [w.resellerId]
+      );
+      const reference = uid('wise');
+      const paid = await bonusSvc.decideBonusClaim(
+        payBonus(id, { payoutReference: reference })
+      );
+      expect(paid).toMatchObject({
+        status: 'PAID',
+        calculatedBonusUsd: '35.00',
+      });
+      const row = await one(
+        `SELECT "status", "payoutMethod", "payoutReference", "paidBy", "paidAt" IS NOT NULL AS has_paid_at
+           FROM "ResellerViewBonusClaim" WHERE "id" = $1`,
+        [id]
+      );
+      expect(row).toMatchObject({
+        status: 'PAID',
+        payoutMethod: 'WISE',
+        payoutReference: reference,
+        paidBy: 'admin-9',
+        has_paid_at: true,
+      });
+
+      // NOT_REQUIRED is payable too
+      const w2 = await world();
+      await admin.query(
+        `UPDATE "ResellerProfile" SET "taxDocStatus" = 'NOT_REQUIRED' WHERE "id" = $1`,
+        [w2.resellerId]
+      );
+      const id2 = await claim(w2);
+      await expect(
+        bonusSvc.decideBonusClaim(
+          payBonus(id2, {
+            verifiedOrganicViews: 3_000,
+            targetGeoSharePct: 80,
+            botCheckPassed: true,
+          })
+        )
+      ).resolves.toMatchObject({ status: 'PAID', calculatedBonusUsd: '15.00' });
+    });
+
+    it('refuses a payout reference another claim already used (409) and rolls the whole decision back', async () => {
+      const w = await world();
+      await admin.query(
+        `UPDATE "ResellerProfile" SET "taxDocStatus" = 'VERIFIED' WHERE "id" = $1`,
+        [w.resellerId]
+      );
+      const first = await claim(w);
+      const second = await claim(w);
+      const reference = uid('skrill');
+      await bonusSvc.decideBonusClaim(approveBonus(first));
+      await bonusSvc.decideBonusClaim(
+        payBonus(first, { payoutReference: reference })
+      );
+      await bonusSvc.decideBonusClaim(approveBonus(second));
+
+      await expect(
+        bonusSvc.decideBonusClaim(
+          payBonus(second, { payoutReference: reference })
+        )
+      ).rejects.toMatchObject({
+        status: 409,
+        response: expect.objectContaining({
+          code: 'DUPLICATE_PAYOUT_REFERENCE',
+        }),
+      });
+      expect(await status('ResellerViewBonusClaim', second)).toBe('APPROVED');
+      const audit = await one(
+        `SELECT count(*)::int AS n FROM "ResellerAuditLog" WHERE "entityId" = $1 AND "action" = 'BONUS_CLAIM_PAID'`,
+        [second]
+      );
+      expect(audit['n']).toBe(0);
+    });
+
+    it('moves nothing out of a final state and rejects with a reason', async () => {
+      const w = await world();
+      const id = await claim(w);
+      await bonusSvc.decideBonusClaim({
+        claimId: id,
+        adminId: 'admin-9',
+        action: 'REJECT',
+        rejectReason: 'Views are mostly paid promotion',
+      });
+      const row = await one(
+        `SELECT "status", "calculatedBonusUsd", "rejectReason" FROM "ResellerViewBonusClaim" WHERE "id" = $1`,
+        [id]
+      );
+      expect(row).toMatchObject({
+        status: 'REJECTED',
+        calculatedBonusUsd: null,
+        rejectReason: 'Views are mostly paid promotion',
+      });
+      await expect(
+        bonusSvc.decideBonusClaim(approveBonus(id))
+      ).rejects.toMatchObject({ status: 409 });
+    });
+
+    it('lets the screenshot hash be used again only after a REJECTED claim (partial unique index)', async () => {
+      const w = await world();
+      const sha = uid('shared').padEnd(64, '0');
+      const id = await claim(w, { screenshotSha256: sha });
+      await bonusSvc.decideBonusClaim({
+        claimId: id,
+        adminId: 'admin-9',
+        action: 'REJECT',
+        rejectReason: 'Wrong period on the screenshot',
+      });
+      await expect(claim(w, { screenshotSha256: sha })).resolves.toEqual(
+        expect.any(String)
+      );
+    });
+  });
+
+  describe('breach termination holds unpaid bonus claims (Milestone 4, L10)', () => {
+    it('moves SUBMITTED and APPROVED to UNDER_REVIEW and leaves PAID and REJECTED alone', async () => {
+      const w = await world();
+      await admin.query(
+        `UPDATE "ResellerProfile" SET "taxDocStatus" = 'VERIFIED' WHERE "id" = $1`,
+        [w.resellerId]
+      );
+      const submitted = await claim(w);
+      const approved = await claim(w);
+      const paid = await claim(w);
+      const rejected = await claim(w);
+      await bonusSvc.decideBonusClaim(approveBonus(approved));
+      await bonusSvc.decideBonusClaim(approveBonus(paid));
+      await bonusSvc.decideBonusClaim(payBonus(paid));
+      await bonusSvc.decideBonusClaim({
+        claimId: rejected,
+        adminId: 'admin-9',
+        action: 'REJECT',
+        rejectReason: 'Views are mostly paid promotion',
+      });
+
+      const result = await adminSvc.terminateForBreach({
+        contractId: w.contractId,
+        adminId: 'adm',
+        reason: 'Posted a profit guarantee video',
+        revokeUnredeemedActive: false,
+      });
+
+      expect(result.bonusClaimsHeld).toBe(2);
+      expect(await status('ResellerViewBonusClaim', submitted)).toBe(
+        'UNDER_REVIEW'
+      );
+      expect(await status('ResellerViewBonusClaim', approved)).toBe(
+        'UNDER_REVIEW'
+      );
+      expect(await status('ResellerViewBonusClaim', paid)).toBe('PAID');
+      expect(await status('ResellerViewBonusClaim', rejected)).toBe('REJECTED');
+
+      // an admin can still decide a held claim
+      await expect(
+        bonusSvc.decideBonusClaim({
+          claimId: submitted,
+          adminId: 'admin-9',
+          action: 'REJECT',
+          rejectReason: 'Contract terminated for breach',
+        })
+      ).resolves.toMatchObject({ status: 'REJECTED' });
+    });
+  });
+
+  describe('reseller-sla-alerts (Milestone 4)', () => {
+    const alertCount = async (entityId: string): Promise<number> =>
+      (
+        await one(
+          `SELECT count(*)::int AS n FROM "ResellerAuditLog" WHERE "entityId" = $1 AND "action" = 'SLA_ALERT_TRIGGERED'`,
+          [entityId]
+        )
+      )['n'] as number;
+
+    it('alerts a code unpaid past soldReportedAt + remittanceSlaHours, once, through ReminderSend', async () => {
+      const w = await world(); // remittanceSlaHours 48
+      const [late, fresh] = await codes(w, 2).then(async (ids) => {
+        await admin.query(
+          `UPDATE "ResellerCode" SET "soldReportedAt" = $2 WHERE "id" = $1`,
+          [ids[0], new Date(Date.now() - 72 * 3_600_000)]
+        );
+        await admin.query(
+          `UPDATE "ResellerCode" SET "soldReportedAt" = $2 WHERE "id" = $1`,
+          [ids[1], new Date(Date.now() - 24 * 3_600_000)]
+        );
+        return ids;
+      });
+
+      const first = await cron.resellerSlaAlerts();
+      expect(first.errors).toEqual([]);
+      expect(first.remittanceAlerts).toBeGreaterThanOrEqual(1);
+      expect(await alertCount(late!)).toBe(1);
+      expect(await alertCount(fresh!)).toBe(0);
+      const reminder = await one(
+        `SELECT count(*)::int AS n FROM "ReminderSend" WHERE "userId" = $1 AND "kind" = 'RESELLER_SLA_REMITTANCE'`,
+        [w.userId]
+      );
+      expect(reminder['n']).toBe(1);
+
+      const second = await cron.resellerSlaAlerts();
+      expect(second.errors).toEqual([]);
+      expect(await alertCount(late!)).toBe(1); // not alerted twice
+      expect(second.alreadyAlerted).toBeGreaterThanOrEqual(1);
+    });
+
+    it('alerts an APPROVED bonus that is overdue and a contract ending within 7 days, never a PAID claim', async () => {
+      const w = await world({ endDate: new Date(Date.now() + 3 * DAY) });
+      await admin.query(
+        `UPDATE "ResellerProfile" SET "taxDocStatus" = 'VERIFIED' WHERE "id" = $1`,
+        [w.resellerId]
+      );
+      const overdue = await claim(w);
+      const paid = await claim(w);
+      await bonusSvc.decideBonusClaim(approveBonus(overdue));
+      await bonusSvc.decideBonusClaim(approveBonus(paid));
+      await bonusSvc.decideBonusClaim(payBonus(paid));
+      await admin.query(
+        `UPDATE "ResellerViewBonusClaim" SET "payoutDueAt" = $2 WHERE "id" = $1`,
+        [overdue, new Date(Date.now() - DAY)]
+      );
+
+      const result = await cron.resellerSlaAlerts();
+
+      expect(result.errors).toEqual([]);
+      expect(await alertCount(overdue)).toBe(1);
+      expect(await alertCount(paid)).toBe(0);
+      expect(await alertCount(w.contractId)).toBe(1);
+      const kinds = await admin.query(
+        `SELECT "kind" FROM "ReminderSend" WHERE "userId" = $1 ORDER BY 1`,
+        [w.userId]
+      );
+      expect(kinds.rows.map((r) => r.kind)).toEqual([
+        'RESELLER_SLA_BONUS_PAYOUT_OVERDUE',
+        'RESELLER_SLA_CONTRACT_EXPIRY',
+      ]);
     });
   });
 

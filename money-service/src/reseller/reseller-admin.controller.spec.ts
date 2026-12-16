@@ -1,5 +1,5 @@
 /**
- * ResellerAdminController (Milestone 3): the guard stack on every route, and the body checks.
+ * ResellerAdminController (Milestones 3 and 4): the guard stack on every route, and the body checks.
  * The metadata assertions are the "no route without a Step-Up" test: a new route added to this
  * controller without StepUpGuard + RequireStepUp fails here.
  */
@@ -20,14 +20,22 @@ import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interc
 
 import {
   ResellerAdminController,
+  bonusDecisionBodySchema,
   confirmBodySchema,
   refundBodySchema,
   terminateBreachBodySchema,
 } from './reseller-admin.controller';
 import type { ResellerAdminService } from './reseller-admin.service';
+import type { ResellerBonusService } from './reseller-bonus.service';
 
 const proto = ResellerAdminController.prototype;
-const ROUTES = ['confirm', 'refund', 'terminateBreach', 'reveal'] as const;
+const ROUTES = [
+  'confirm',
+  'refund',
+  'terminateBreach',
+  'reveal',
+  'decideBonusClaim',
+] as const;
 
 describe('ResellerAdminController guards', () => {
   it('is JwtAuthGuard then AdminGuard at the class level', () => {
@@ -48,29 +56,33 @@ describe('ResellerAdminController guards', () => {
     }
   );
 
-  it('exposes exactly four routes (a fifth must be added to this test on purpose)', () => {
+  it('exposes exactly five routes (a sixth must be added to this test on purpose)', () => {
     const routes = Object.getOwnPropertyNames(proto).filter(
       (n) => n !== 'constructor'
     );
     expect(routes.sort()).toEqual([...ROUTES].sort());
   });
 
-  it('puts the idempotency interceptor on confirm only, never on the plaintext reveal', () => {
+  it('puts the idempotency interceptor on confirm and the bonus decision, never on the plaintext reveal', () => {
     expect(Reflect.getMetadata(INTERCEPTORS_METADATA, proto.confirm)).toEqual([
       IdempotencyInterceptor,
     ]);
+    expect(
+      Reflect.getMetadata(INTERCEPTORS_METADATA, proto.decideBonusClaim)
+    ).toEqual([IdempotencyInterceptor]);
     expect(
       Reflect.getMetadata(INTERCEPTORS_METADATA, proto.reveal)
     ).toBeUndefined();
   });
 
-  it('declares the four Nest paths', () => {
+  it('declares the five Nest paths', () => {
     const paths = ROUTES.map((r) => Reflect.getMetadata('path', proto[r]));
     expect(paths).toEqual([
       'settlements/:settlementId/confirm',
       'settlements/:settlementId/refund',
       'contracts/:contractId/terminate-breach',
       'resellers/:id/payout-details/reveal',
+      'bonus-claims/:claimId/decide',
     ]);
     expect(Reflect.getMetadata('path', ResellerAdminController)).toBe(
       'reseller'
@@ -85,8 +97,12 @@ describe('ResellerAdminController bodies', () => {
     terminateForBreach: jest.fn().mockResolvedValue({ ok: 3 }),
     revealPayoutDetails: jest.fn().mockResolvedValue({ ok: 4 }),
   };
+  const bonus = {
+    decideBonusClaim: jest.fn().mockResolvedValue({ ok: 5 }),
+  };
   const controller = new ResellerAdminController(
-    service as unknown as ResellerAdminService
+    service as unknown as ResellerAdminService,
+    bonus as unknown as ResellerBonusService
   );
   const req = { user: { id: 'admin-1' } } as never;
   const goodConfirm = {
@@ -168,5 +184,116 @@ describe('ResellerAdminController bodies', () => {
       resellerId: 'res-7',
       adminId: 'admin-1',
     });
+  });
+});
+
+describe('bonusDecisionBodySchema (Milestone 4)', () => {
+  const approve = {
+    action: 'APPROVE',
+    verifiedOrganicViews: 25_000,
+    targetGeoSharePct: 71.5,
+    botCheckPassed: true,
+  };
+  const pay = {
+    action: 'PAY',
+    payoutMethod: 'WISE',
+    payoutReference: 'WISE-123456',
+    paidAt: new Date(Date.now() - 1000).toISOString(),
+  };
+
+  it('accepts a complete body for each of the four actions', () => {
+    expect(bonusDecisionBodySchema.safeParse(approve).success).toBe(true);
+    expect(bonusDecisionBodySchema.safeParse(pay).success).toBe(true);
+    expect(
+      bonusDecisionBodySchema.safeParse({ action: 'UNDER_REVIEW' }).success
+    ).toBe(true);
+    expect(
+      bonusDecisionBodySchema.safeParse({
+        action: 'REJECT',
+        rejectReason: 'Screenshot shows paid views',
+      }).success
+    ).toBe(true);
+  });
+
+  it.each([
+    ['an unknown key', { ...approve, adminId: 'evil' }],
+    ['an unknown action', { action: 'REFUND' }],
+    ['APPROVE without views', { ...approve, verifiedOrganicViews: undefined }],
+    ['APPROVE without geo', { ...approve, targetGeoSharePct: undefined }],
+    [
+      'APPROVE without the bot check',
+      { ...approve, botCheckPassed: undefined },
+    ],
+    ['fractional views', { ...approve, verifiedOrganicViews: 1000.5 }],
+    ['negative views', { ...approve, verifiedOrganicViews: -1 }],
+    ['a geo share above 100', { ...approve, targetGeoSharePct: 100.01 }],
+    ['a geo share with 3 decimals', { ...approve, targetGeoSharePct: 70.123 }],
+    ['PAY without a method', { ...pay, payoutMethod: undefined }],
+    ['PAY with a card method', { ...pay, payoutMethod: 'STRIPE' }],
+    ['PAY without a reference', { ...pay, payoutReference: undefined }],
+    ['PAY with a 2-character reference', { ...pay, payoutReference: 'ab' }],
+    ['PAY without a date', { ...pay, paidAt: undefined }],
+    ['PAY with a non-date', { ...pay, paidAt: 'yesterday-ish' }],
+    ['REJECT without a reason', { action: 'REJECT' }],
+    ['REJECT with a short reason', { action: 'REJECT', rejectReason: 'no' }],
+  ])('rejects %s', (_name, body) => {
+    expect(bonusDecisionBodySchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('ResellerAdminController.decideBonusClaim', () => {
+  const bonus = {
+    decideBonusClaim: jest.fn().mockResolvedValue({ ok: 5 }),
+  };
+  const controller = new ResellerAdminController(
+    {} as unknown as ResellerAdminService,
+    bonus as unknown as ResellerBonusService
+  );
+  const req = { user: { id: 'admin-1' } } as never;
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('takes the admin id from the token and the claim id from the path', async () => {
+    await controller.decideBonusClaim(
+      'claim-1',
+      {
+        action: 'APPROVE',
+        verifiedOrganicViews: 12_000,
+        targetGeoSharePct: 80,
+        botCheckPassed: true,
+      },
+      req
+    );
+    expect(bonus.decideBonusClaim).toHaveBeenCalledWith({
+      claimId: 'claim-1',
+      adminId: 'admin-1',
+      action: 'APPROVE',
+      verifiedOrganicViews: 12_000,
+      targetGeoSharePct: 80,
+      botCheckPassed: true,
+    });
+  });
+
+  it('refuses a body that names an admin, and a paidAt in the future', () => {
+    expect(() =>
+      controller.decideBonusClaim(
+        'claim-1',
+        { action: 'UNDER_REVIEW', adminId: 'evil' },
+        req
+      )
+    ).toThrow(BadRequestException);
+    expect(() =>
+      controller.decideBonusClaim(
+        'claim-1',
+        {
+          action: 'PAY',
+          payoutMethod: 'SKRILL',
+          payoutReference: 'SK-1234',
+          paidAt: new Date(Date.now() + 3_600_000).toISOString(),
+        },
+        req
+      )
+    ).toThrow(BadRequestException);
+    expect(bonus.decideBonusClaim).not.toHaveBeenCalled();
   });
 });

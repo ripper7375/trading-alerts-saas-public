@@ -6,7 +6,7 @@
  * somebody else's object (C-07, C-08).
  *
  *   reseller-slips/       payment proof images (<= 4 MB JPEG / PNG / WebP; deleted after 90 days)
- *   reseller-analytics/   Day-30 Audience Analytics screenshots (Milestone 4)
+ *   reseller-analytics/   Day-30 Audience Analytics screenshots (Milestone 4; deleted 90 days after the decision)
  *   reseller-contracts/   signed agreement PDFs (kept 7 years)
  *   reseller-tax-docs/    W-8BEN PDFs (kept 7 years)
  *
@@ -93,6 +93,15 @@ export function slipKey(
   extension: string
 ): string {
   return `${RESELLER_PREFIXES.slips}${settlementReference}/${sha16(bytes)}.${extension}`;
+}
+
+/** `reseller-analytics/<videoId>/<sha16>.<ext>` (a Day-30 Audience Analytics screenshot). */
+export function analyticsKey(
+  videoId: string,
+  bytes: Uint8Array,
+  extension: string
+): string {
+  return `${RESELLER_PREFIXES.analytics}${videoId}/${sha16(bytes)}.${extension}`;
 }
 
 /** `reseller-contracts/<contractId>/<sha16>.pdf` */

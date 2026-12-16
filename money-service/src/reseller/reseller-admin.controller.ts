@@ -5,6 +5,7 @@
  *   POST /v1/reseller/settlements/:settlementId/refund
  *   POST /v1/reseller/contracts/:contractId/terminate-breach
  *   POST /v1/reseller/resellers/:id/payout-details/reveal
+ *   POST /v1/reseller/bonus-claims/:claimId/decide            (Milestone 4)
  *
  * Each runs behind JwtAuthGuard + AdminGuard + StepUpGuard (`money-service:payout-approval`, one
  * token, one call). The monolith (`app/api/admin/resellers/**`) validates the body first and
@@ -38,7 +39,8 @@ import {
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 
 import { ResellerAdminService } from './reseller-admin.service';
-import { REFUND_REASONS } from './reseller.constants';
+import { ResellerBonusService } from './reseller-bonus.service';
+import { BONUS_PAYOUT_METHODS, REFUND_REASONS } from './reseller.constants';
 
 /** A USD amount with at most 2 decimals, as a JSON number. */
 const usdAmount = z
@@ -76,6 +78,58 @@ export const terminateBreachBodySchema = z
   })
   .strict();
 
+/** A percentage with at most 2 decimals, as a JSON number. */
+const percent = z
+  .number()
+  .finite()
+  .min(0)
+  .max(100)
+  .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, {
+    message: 'At most 2 decimals',
+  });
+
+const isoDate = z.string().trim().min(1).pipe(z.coerce.date());
+
+/**
+ * The View Bonus decision body (Milestone 4). `APPROVE` carries the three reviewed numbers; `PAY`
+ * carries the payout details (the reviewed numbers are optional there and default to the stored
+ * ones of an already approved claim); `REJECT` carries the reason. Strict: unknown keys are refused.
+ */
+export const bonusDecisionBodySchema = z
+  .object({
+    action: z.enum(['UNDER_REVIEW', 'APPROVE', 'PAY', 'REJECT']),
+    verifiedOrganicViews: z.number().int().min(0).max(2_000_000_000).optional(),
+    targetGeoSharePct: percent.optional(),
+    botCheckPassed: z.boolean().optional(),
+    payoutMethod: z.enum(BONUS_PAYOUT_METHODS).optional(),
+    payoutReference: z.string().trim().min(3).max(120).optional(),
+    paidAt: isoDate.optional(),
+    rejectReason: z.string().trim().min(10).max(1000).optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const need = (field: keyof typeof value) => {
+      if (value[field] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} is required for ${value.action}`,
+        });
+      }
+    };
+    if (value.action === 'APPROVE') {
+      need('verifiedOrganicViews');
+      need('targetGeoSharePct');
+      need('botCheckPassed');
+    }
+    if (value.action === 'PAY') {
+      need('payoutMethod');
+      need('payoutReference');
+      need('paidAt');
+    }
+    if (value.action === 'REJECT') need('rejectReason');
+  });
+
 function parseBody<T>(
   schema: z.ZodType<T, z.ZodTypeDef, unknown>,
   body: unknown
@@ -97,7 +151,10 @@ function parseBody<T>(
 @Controller('reseller')
 @UseGuards(JwtAuthGuard, AdminGuard)
 export class ResellerAdminController {
-  constructor(private readonly service: ResellerAdminService) {}
+  constructor(
+    private readonly service: ResellerAdminService,
+    private readonly bonus: ResellerBonusService
+  ) {}
 
   @Post('settlements/:settlementId/confirm')
   @HttpCode(200)
@@ -168,6 +225,34 @@ export class ResellerAdminController {
     return this.service.revealPayoutDetails({
       resellerId: id,
       adminId: request.user.id,
+    });
+  }
+
+  /**
+   * Milestone 4: one Step-Up decision on a Day-30 View Bonus claim (design 5.3.C). Money is moved
+   * only by `action: 'PAY'`, which records the Skrill / Wise payout reference.
+   */
+  @Post('bonus-claims/:claimId/decide')
+  @HttpCode(200)
+  @UseGuards(StepUpGuard)
+  @RequireStepUp(PAYOUT_STEP_UP_AUDIENCE_APPROVAL)
+  @UseInterceptors(IdempotencyInterceptor)
+  decideBonusClaim(
+    @Param('claimId') claimId: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest
+  ) {
+    const input = parseBody(bonusDecisionBodySchema, body);
+    if (input.paidAt && input.paidAt.getTime() > Date.now() + 5 * 60_000) {
+      throw new BadRequestException({
+        error: 'paidAt cannot be in the future',
+        code: 'INVALID_INPUT',
+      });
+    }
+    return this.bonus.decideBonusClaim({
+      claimId,
+      adminId: request.user.id,
+      ...input,
     });
   }
 }

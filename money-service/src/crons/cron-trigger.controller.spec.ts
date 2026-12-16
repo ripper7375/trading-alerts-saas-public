@@ -31,6 +31,7 @@ describe('CronTriggerController', () => {
       handleExpireTransferOrders: jest.fn().mockResolvedValue({ ok: 11 }),
       handleExpireResellerContracts: jest.fn().mockResolvedValue({ ok: 12 }),
       handleExpirePendingResellerCodes: jest.fn().mockResolvedValue({ ok: 13 }),
+      handleResellerSlaAlerts: jest.fn().mockResolvedValue({ ok: 14 }),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -63,6 +64,11 @@ describe('CronTriggerController', () => {
     expect(
       schedulerMock.handleExpirePendingResellerCodes
     ).toHaveBeenCalledTimes(1);
+  });
+
+  it('resellerSlaAlerts calls the scheduler', async () => {
+    await expect(controller.resellerSlaAlerts()).resolves.toEqual({ ok: 14 });
+    expect(schedulerMock.handleResellerSlaAlerts).toHaveBeenCalledTimes(1);
   });
 
   it('dailyMaintenance calls the scheduler', async () => {

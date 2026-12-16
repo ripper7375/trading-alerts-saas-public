@@ -896,6 +896,8 @@
   "admin.system.job_expire_codes_desc": "將超過 expiresAt 日期的聯盟程式碼標記為 EXPIRED。",
   "admin.system.job_expire_pending_reseller_codes": "Expire Stale Reseller Codes",
   "admin.system.job_expire_pending_reseller_codes_desc": "Daily (00:45 UTC): reclaims never-funded Reseller codes past their pending-payment TTL. A paid, active code never expires.",
+  "admin.system.job_reseller_sla_alerts": "Reseller SLA Alerts",
+  "admin.system.job_reseller_sla_alerts_desc": "Daily (08:00 UTC): flags unpaid Reseller codes past the remittance SLA, approved View Bonus claims due within 2 business days or overdue, and contracts ending within 7 days. Writes an audit row per alert; each alert is sent once.",
   "admin.system.job_expire_reseller_contracts": "Expire Reseller Contracts",
   "admin.system.job_expire_reseller_contracts_desc": "Daily (00:30 UTC): finalizes ended or noticed Reseller contracts, revokes their unpaid codes, and hands over to a due renewal or ends the creator's complimentary PRO plan.",
   "admin.system.job_process_pending_disbursements": "處理待處理付款",

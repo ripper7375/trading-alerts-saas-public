@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Admin: one reseller (Reseller Milestone 3). Tabs: Overview & Contract, Codes & Batches,
- * Wholesale Settlements & Unlock, Audit Trail. The Video and Day-30 View Bonus tabs arrive with
- * Milestone 4. Privileged actions (payout reveal, confirm, refund, breach) ask for a fresh
+ * Admin: one reseller (Reseller Milestones 3 and 4). Tabs: Overview & Contract, Codes & Batches,
+ * Wholesale Settlements & Unlock, Video Compliance & Spark Ads, Day-30 View Bonuses, Audit Trail.
+ * Privileged actions (payout reveal, confirm, refund, breach, View Bonus decisions) ask for a fresh
  * authenticator code through the same Step-Up as payout batches.
  *
  * @module app/admin/resellers/[id]/page
@@ -16,27 +16,34 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import { adminApi } from '../_lib/api';
-import type { DetailResponse } from '../_lib/types';
+import type { DetailResponse, VideosResponse } from '../_lib/types';
 import { StatusBadge } from '../_lib/ui';
 
 import { AuditTab } from './_tabs/audit';
+import { BonusesTab } from './_tabs/bonuses';
 import { CodesTab } from './_tabs/codes';
 import { OverviewTab } from './_tabs/overview';
 import { SettlementsTab } from './_tabs/settlements';
+import { VideosTab } from './_tabs/videos';
 
 export default function AdminResellerDetailPage(): React.ReactElement {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? '';
   const [detail, setDetail] = useState<DetailResponse | null>(null);
+  const [videoData, setVideoData] = useState<VideosResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
-    const r = await adminApi<DetailResponse>(`/api/admin/resellers/${id}`);
+    const [r, v] = await Promise.all([
+      adminApi<DetailResponse>(`/api/admin/resellers/${id}`),
+      adminApi<VideosResponse>(`/api/admin/resellers/${id}/videos`),
+    ]);
     if (r.ok && r.data) {
       setDetail(r.data);
       setError(null);
     } else setError(r.error);
+    if (v.ok && v.data) setVideoData(v.data);
   }, [id]);
 
   useEffect(() => {
@@ -89,6 +96,10 @@ export default function AdminResellerDetailPage(): React.ReactElement {
           <TabsTrigger value="settlements">
             Wholesale Settlements &amp; Unlock
           </TabsTrigger>
+          <TabsTrigger value="videos">
+            Video Compliance &amp; Spark Ads
+          </TabsTrigger>
+          <TabsTrigger value="bonuses">Day-30 View Bonuses</TabsTrigger>
           <TabsTrigger value="audit">Audit Trail</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
@@ -110,6 +121,36 @@ export default function AdminResellerDetailPage(): React.ReactElement {
             resellerId={id}
             contracts={detail.contracts}
             settlements={detail.settlements}
+            reload={load}
+          />
+        </TabsContent>
+        <TabsContent value="videos">
+          <VideosTab
+            resellerId={id}
+            videos={videoData?.videos ?? []}
+            complianceStrikes={
+              videoData?.complianceStrikes ?? detail.reseller.complianceStrikes
+            }
+            canSubmit={
+              detail.reseller.status === 'ACTIVE' &&
+              detail.contracts.some(
+                (c) =>
+                  c.status === 'ACTIVE' &&
+                  new Date(c.startDate).getTime() <= Date.now() &&
+                  new Date(c.endDate).getTime() > Date.now()
+              )
+            }
+            reload={load}
+          />
+        </TabsContent>
+        <TabsContent value="bonuses">
+          <BonusesTab
+            contracts={detail.contracts}
+            videos={videoData?.videos ?? []}
+            claims={videoData?.bonusClaims ?? []}
+            taxDocStatus={
+              videoData?.taxDocStatus ?? detail.reseller.taxDocStatus
+            }
             reload={load}
           />
         </TabsContent>

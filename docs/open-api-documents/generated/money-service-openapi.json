@@ -113,6 +113,20 @@
         ]
       }
     },
+    "/v1/cron-trigger/reseller-sla-alerts": {
+      "post": {
+        "operationId": "CronTriggerController_resellerSlaAlerts",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CronTrigger"
+        ]
+      }
+    },
     "/v1/cron-trigger/daily-maintenance": {
       "post": {
         "operationId": "CronTriggerController_dailyMaintenance",
@@ -953,6 +967,29 @@
         "parameters": [
           {
             "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ResellerAdmin"
+        ]
+      }
+    },
+    "/v1/reseller/bonus-claims/{claimId}/decide": {
+      "post": {
+        "operationId": "ResellerAdminController_decideBonusClaim",
+        "parameters": [
+          {
+            "name": "claimId",
             "required": true,
             "in": "path",
             "schema": {

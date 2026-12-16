@@ -12,8 +12,9 @@
  *  - the composite unique targets the hand-written foreign keys need;
  *  - the migration header (NOT APPLIED, rollout order, pre-check, rollback), its objects, and
  *    that it touches no existing table, grants nothing and creates no type;
- *  - operation-service declares ZERO Reseller models; money-service mirrors only the Milestone 3
- *    subset (design 4.1, H-01) and prisma/roles/roles.sql grants only the least-privilege M3 set.
+ *  - operation-service declares ZERO Reseller models; money-service mirrors only the Milestone 3 + 4
+ *    subset (design 4.1, H-01: six models, never the video or batch table) and prisma/roles/roles.sql
+ *    grants only the least-privilege M3 + M4 set.
  */
 
 import { readFileSync, readdirSync } from 'fs';
@@ -381,7 +382,7 @@ describe('the other services keep the Reseller models out (or hold only the Mile
   });
 });
 
-// ─── Milestone 3: the money-service mirror subset (design 4.1, H-01) ────────────────────────────
+// ─── Milestones 3 + 4: the money-service mirror subset (design 4.1, H-01) ───────────────────────
 
 const moneySchema = read('money-service/prisma/schema.prisma');
 
@@ -418,13 +419,14 @@ const M3_MIRRORED = [
   'ResellerContract',
   'ResellerCode',
   'ResellerSettlement',
+  'ResellerViewBonusClaim',
   'ResellerAuditLog',
 ] as const;
 
+/** Never mirrored: the video table holds the encrypted Spark / Partnership Ads codes. */
 const M3_NOT_MIRRORED = [
   'ResellerCodeBatch',
   'ResellerVideoSubmission',
-  'ResellerViewBonusClaim',
 ] as const;
 
 const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
@@ -439,7 +441,6 @@ const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
     'messagingChannel',
     'messagingHandle',
     'utmUrl',
-    'taxDocStatus',
     'taxIdEncrypted',
     'taxDocKey',
     'complianceStrikes',
@@ -452,16 +453,17 @@ const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
     // relations to models that are not mirrored
     'batches',
     'videoSubmissions',
-    'bonusClaims',
   ],
-  ResellerContract: ['batches', 'videoSubmissions', 'bonusClaims'],
+  ResellerContract: ['batches', 'videoSubmissions'],
   ResellerCode: ['batch'],
   ResellerSettlement: [],
+  // the one relation to an unmirrored model; `videoSubmissionId` stays a plain scalar
+  ResellerViewBonusClaim: ['videoSubmission'],
   ResellerAuditLog: [],
 };
 
-describe('Milestone 3: the money-service mirror subset', () => {
-  it('declares exactly the 5 mirrored models and none of the other three', () => {
+describe('Milestones 3 + 4: the money-service mirror subset', () => {
+  it('declares exactly the 6 mirrored models and neither the video nor the batch table', () => {
     const declared = [...moneySchema.matchAll(/\nmodel (Reseller\w*) \{/g)].map(
       (m) => m[1]
     );
@@ -504,6 +506,66 @@ describe('Milestone 3: the money-service mirror subset', () => {
     }
   );
 
+  it('mirrors taxDocStatus on ResellerProfile with the same default as the root (the W-8BEN gate reads it)', () => {
+    const root = fieldMap(modelBlock(schema, 'ResellerProfile')).get(
+      'taxDocStatus'
+    );
+    const mirror = fieldMap(modelBlock(moneySchema, 'ResellerProfile')).get(
+      'taxDocStatus'
+    );
+    expect(mirror).toBe('taxDocStatus String @default("PENDING")');
+    expect(mirror).toBe(root);
+  });
+
+  it('mirrors bonusClaims on ResellerProfile and ResellerContract', () => {
+    for (const name of ['ResellerProfile', 'ResellerContract']) {
+      expect(fieldMap(modelBlock(moneySchema, name)).get('bonusClaims')).toBe(
+        'bonusClaims ResellerViewBonusClaim[]'
+      );
+    }
+  });
+
+  it('keeps ResellerViewBonusClaim.videoSubmissionId a plain scalar with no relation to the video table', () => {
+    const claim = modelBlock(moneySchema, 'ResellerViewBonusClaim');
+    expect(fieldMap(claim).get('videoSubmissionId')).toBe(
+      'videoSubmissionId String'
+    );
+    expect(claim).not.toMatch(/ResellerVideoSubmission/);
+    expect(claim).not.toMatch(/videoSubmission\s+\w+\s+@relation/);
+    const withoutComments = moneySchema
+      .split('\n')
+      .map((line) => line.replace(/\/\/.*$/, ''))
+      .join('\n');
+    expect(withoutComments).not.toMatch(/ResellerVideoSubmission/);
+  });
+
+  it('declares the same indexes on ResellerViewBonusClaim as the root (the partial uniques live in the migration)', () => {
+    expect(
+      blockAttributes(modelBlock(moneySchema, 'ResellerViewBonusClaim'))
+    ).toEqual(
+      ['@@index([resellerId, status])', '@@index([status, payoutDueAt])'].sort()
+    );
+    expect(
+      blockAttributes(modelBlock(schema, 'ResellerViewBonusClaim'))
+    ).toEqual(
+      blockAttributes(modelBlock(moneySchema, 'ResellerViewBonusClaim'))
+    );
+    for (const index of [
+      'ResellerViewBonusClaim_one_active_per_video_idx',
+      'ResellerViewBonusClaim_screenshot_sha_unique_idx',
+      'ResellerViewBonusClaim_payout_ref_unique_idx',
+    ]) {
+      expect(sql).toContain(`CREATE UNIQUE INDEX "${index}"`);
+    }
+    for (const check of [
+      'ResellerViewBonusClaim_cap_chk',
+      'ResellerViewBonusClaim_paid_chk',
+      'ResellerVideoSubmission_published_approved_chk',
+    ]) {
+      expect(sql).toContain(`CONSTRAINT "${check}"`);
+    }
+  });
+
   it('has no relation field pointing at a model money-service does not declare', () => {
     const declaredModels = new Set(
       [...moneySchema.matchAll(/\nmodel (\w+) \{/g)].map((m) => m[1])
@@ -530,9 +592,13 @@ describe('Milestone 3: the money-service mirror subset', () => {
   });
 });
 
-describe('Milestone 3: the money_svc grants (migration and roles.sql agree, never GRANT ALL)', () => {
+describe('Milestones 3 + 4: the money_svc grants (migrations and roles.sql agree, never GRANT ALL)', () => {
   const GRANT_MIGRATION = '20261216010000_grant_money_svc_reseller_m3';
+  const GRANT_MIGRATION_M4 = '20261216030000_grant_money_svc_reseller_m4';
   const grantSql = read(`prisma/migrations/${GRANT_MIGRATION}/migration.sql`);
+  const grantSqlM4 = read(
+    `prisma/migrations/${GRANT_MIGRATION_M4}/migration.sql`
+  );
   const roles = read('prisma/roles/roles.sql');
 
   /** Normalized GRANT statements that mention a Reseller table. */
@@ -546,20 +612,41 @@ describe('Milestone 3: the money_svc grants (migration and roles.sql agree, neve
       .sort();
   }
 
-  const EXPECTED = [
+  const EXPECTED_M3 = [
     'GRANT SELECT ON TABLE "ResellerProfile" TO money_svc;',
     'GRANT SELECT, UPDATE ON TABLE "ResellerContract", "ResellerCode" TO money_svc;',
     'GRANT SELECT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;',
     'GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;',
   ].sort();
+  const EXPECTED_M4 = [
+    'GRANT SELECT, UPDATE ON TABLE "ResellerViewBonusClaim" TO money_svc;',
+  ];
+  const EXPECTED = [...EXPECTED_M3, ...EXPECTED_M4].sort();
 
-  it('sorts after the Milestone 1 migration', () => {
+  it('sorts after the Milestone 1 migration, and M4 sorts after M3 and the audit-IP retention migration', () => {
     expect(GRANT_MIGRATION > MIGRATION_NAME).toBe(true);
     expect(GRANT_MIGRATION > '20261216000000').toBe(true);
+    expect(GRANT_MIGRATION_M4 > GRANT_MIGRATION).toBe(true);
+    expect(
+      GRANT_MIGRATION_M4 > '20261216020000_reseller_audit_ip_retention'
+    ).toBe(true);
   });
 
-  it('grants exactly the least-privilege set in the migration', () => {
-    expect(resellerGrants(grantSql)).toEqual(EXPECTED);
+  it('M3 grants exactly its four statements; M4 grants exactly one statement on the claim table', () => {
+    expect(resellerGrants(grantSql)).toEqual(EXPECTED_M3);
+    expect(resellerGrants(grantSqlM4)).toEqual(EXPECTED_M4);
+  });
+
+  it('the M4 migration contains no statement but the one guarded GRANT', () => {
+    const code = grantSqlM4
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+    expect(code.match(/\bGRANT\b/g)).toHaveLength(1);
+    expect(code).not.toMatch(/ResellerCodeBatch|ResellerVideoSubmission/);
+    expect(code).not.toMatch(
+      /\b(CREATE|ALTER|DROP|REVOKE|INSERT|DELETE|TRUNCATE)\b/
+    );
   });
 
   it('repeats exactly the same grants in roles.sql, after the REVOKE', () => {
@@ -574,25 +661,34 @@ describe('Milestone 3: the money_svc grants (migration and roles.sql agree, neve
   });
 
   it('never grants ALL, DELETE, TRUNCATE, or a table money-service does not use', () => {
-    for (const source of [grantSql, roles]) {
+    for (const source of [grantSql, grantSqlM4, roles]) {
       const grants = resellerGrants(source).join('\n');
       expect(grants).not.toMatch(/ALL|DELETE|TRUNCATE|REFERENCES|TRIGGER/);
-      expect(grants).not.toMatch(
-        /ResellerCodeBatch|ResellerVideoSubmission|ResellerViewBonusClaim/
+      // the video table holds the encrypted Spark / Partnership codes: money_svc never sees it
+      expect(grants).not.toMatch(/ResellerCodeBatch|ResellerVideoSubmission/);
+    }
+    // codes, settlements and claims are never INSERTed by money-service
+    for (const source of [grantSql, grantSqlM4, roles]) {
+      expect(resellerGrants(source).join('\n')).not.toMatch(
+        /INSERT ON TABLE "ResellerCode"|SELECT, INSERT[^;]*"ResellerSettlement"|SELECT, INSERT[^;]*"ResellerContract"|INSERT[^;]*"ResellerViewBonusClaim"/
       );
     }
-    // codes and settlements are never INSERTed by money-service in M3
-    expect(resellerGrants(grantSql).join('\n')).not.toMatch(
-      /INSERT ON TABLE "ResellerCode"|SELECT, INSERT[^;]*"ResellerSettlement"|SELECT, INSERT[^;]*"ResellerContract"/
-    );
   });
 
   it('is guarded by a pg_roles check, states NOT APPLIED and a rollback, and changes no schema', () => {
     expect(grantSql).toMatch(
       /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
     );
-    expect(grantSql).toMatch(/NOT APPLIED by the Executor/);
-    expect(grantSql).toMatch(/Rollback/);
+    for (const source of [grantSql, grantSqlM4]) {
+      expect(source).toMatch(
+        /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
+      );
+      expect(source).toMatch(/NOT APPLIED by the Executor/);
+      expect(source).toMatch(/Rollback/);
+    }
+    expect(grantSqlM4).toMatch(
+      /REVOKE ALL PRIVILEGES ON TABLE "ResellerViewBonusClaim" FROM money_svc/
+    );
     const code = grantSql
       .split('\n')
       .filter((line) => !line.trim().startsWith('--'))

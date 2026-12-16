@@ -9,19 +9,28 @@
  *    trigger allows only that change (migration 20261216020000_reseller_audit_ip_retention); until
  *    it is applied the database refuses and this job reports `ipPurge: 'refused'` instead of failing.
  *
+ *  - Day-30 analytics screenshots (Milestone 4) are deleted 90 days after the claim's decision
+ *    (PAID or REJECTED; `paidAt`, else `reviewedAt`). Same order as the slips: the R2 object first,
+ *    then `screenshotKey` is nulled and `retentionPurgedAt` set; the SHA-256 stays. An object a
+ *    newer claim of the same video still points at (the key is content-addressed) is left alone.
+ *  - Spark Ads / Partnership Ads codes are nulled once their own expiry has passed.
+ *  - The encrypted payout details are cleared 90 days after a TERMINATED reseller's final close.
+ *
  * Signed contracts, tax documents and the financial ledger are kept 7 years and never touched here.
- * Day-30 analytics screenshots join in Milestone 4. Server only (holds the R2 credentials).
+ * Server only (holds the R2 credentials).
  */
 
 import 'server-only';
 
 import { prisma } from '@/lib/db/prisma';
 
+import { purgeTerminatedPayoutDetails } from './profile-ops';
 import {
   RESELLER_PREFIXES,
   ResellerStorageKeyError,
   deleteResellerObject,
 } from './storage';
+import { purgeExpiredAdCodes } from './video-ops';
 
 export const RESELLER_RETENTION_DAYS = 90;
 const DAY_MS = 86_400_000;
@@ -31,6 +40,10 @@ const BATCH = 200;
 export interface ResellerRetentionResult {
   slipsDeleted: number;
   slipsFailed: number;
+  screenshotsDeleted: number;
+  screenshotsFailed: number;
+  adCodesPurged: number;
+  payoutDetailsPurged: number;
   ipsCleared: number;
   ipPurge: 'done' | 'refused' | 'failed';
 }
@@ -42,6 +55,10 @@ export async function runResellerRetention(
   const result: ResellerRetentionResult = {
     slipsDeleted: 0,
     slipsFailed: 0,
+    screenshotsDeleted: 0,
+    screenshotsFailed: 0,
+    adCodesPurged: 0,
+    payoutDetailsPurged: 0,
     ipsCleared: 0,
     ipPurge: 'done',
   };
@@ -85,6 +102,25 @@ export async function runResellerRetention(
     }
   }
 
+  await purgeAnalyticsScreenshots(now, cutoff, result);
+
+  try {
+    const codes = await purgeExpiredAdCodes(now);
+    result.adCodesPurged = codes.spark + codes.metaPartnership;
+  } catch (error) {
+    console.error('[reseller-retention] could not purge expired ad codes', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+
+  try {
+    result.payoutDetailsPurged = await purgeTerminatedPayoutDetails(cutoff);
+  } catch (error) {
+    console.error('[reseller-retention] could not purge payout details', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+
   try {
     const cleared = await prisma.resellerAuditLog.updateMany({
       where: { ipAddress: { not: null }, createdAt: { lte: cutoff } },
@@ -103,4 +139,69 @@ export async function runResellerRetention(
   }
 
   return result;
+}
+
+/**
+ * Day-30 screenshots of decided claims (Milestone 4). The decision date is `paidAt` for a PAID
+ * claim and `reviewedAt` for a REJECTED one (`COALESCE(paidAt, reviewedAt)`).
+ */
+async function purgeAnalyticsScreenshots(
+  now: Date,
+  cutoff: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  const claims = await prisma.resellerViewBonusClaim.findMany({
+    where: {
+      screenshotKey: { not: null },
+      retentionPurgedAt: null,
+      OR: [
+        { status: 'PAID', paidAt: { lte: cutoff } },
+        { status: 'REJECTED', reviewedAt: { lte: cutoff } },
+      ],
+    },
+    select: { id: true, screenshotKey: true },
+    orderBy: { createdAt: 'asc' },
+    take: BATCH,
+  });
+
+  for (const claim of claims) {
+    const key = claim.screenshotKey;
+    if (!key) continue;
+    try {
+      // The key is content-addressed (`<videoId>/<sha16>`): a resubmitted claim of the same video
+      // can share it. Keep the object while a claim that is not yet due still needs it.
+      const stillNeeded = await prisma.resellerViewBonusClaim.count({
+        where: {
+          screenshotKey: key,
+          id: { not: claim.id },
+          retentionPurgedAt: null,
+          OR: [
+            { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'] } },
+            { status: 'PAID', paidAt: { gt: cutoff } },
+            { status: 'REJECTED', reviewedAt: { gt: cutoff } },
+          ],
+        },
+      });
+      if (stillNeeded === 0) {
+        await deleteResellerObject({
+          key,
+          prefix: RESELLER_PREFIXES.analytics,
+        });
+      }
+      await prisma.resellerViewBonusClaim.updateMany({
+        where: { id: claim.id, screenshotKey: key },
+        data: { screenshotKey: null, retentionPurgedAt: now },
+      });
+      result.screenshotsDeleted += 1;
+    } catch (error) {
+      result.screenshotsFailed += 1;
+      console.error('[reseller-retention] could not purge a screenshot', {
+        claimId: claim.id,
+        kind:
+          error instanceof ResellerStorageKeyError
+            ? 'key-outside-prefix'
+            : 'storage',
+      });
+    }
+  }
 }
