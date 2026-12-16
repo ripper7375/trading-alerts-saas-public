@@ -6,6 +6,8 @@ import {
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
+import { buildPostgresSslOptions } from './postgres-tls';
+
 // Prisma 7 requires a driver adapter for every PrismaClient instantiation.
 // DATABASE_URL is the pooled (PgBouncer) connection string, same production
 // Postgres the root Next.js app connects to (plan §1) — matches
@@ -20,7 +22,7 @@ export class PrismaService
     super({
       adapter: new PrismaPg({
         connectionString: process.env['DATABASE_URL'],
-        ssl: { rejectUnauthorized: false },
+        ssl: buildPostgresSslOptions(process.env['DATABASE_URL'], process.env),
         connectionTimeoutMillis: 2_000,
       }),
       log:

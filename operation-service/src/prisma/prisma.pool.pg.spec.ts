@@ -9,8 +9,8 @@ import { PrismaService } from './prisma.service';
 /**
  * Real-fixture proof of PrismaService's pool checkout and connect deadline (Unit P-operation of the
  * database-scaling second wave). The real PrismaService, the real @prisma/adapter-pg and pg-pool, a
- * scratch PostgreSQL that accepts TLS only (the service forces TLS with `ssl: { rejectUnauthorized:
- * false }`). Gated: skipped unless OPS_POOL_PG_URL is a localhost URL AND OPS_POOL_PG_ALLOW_WIPE=yes
+ * scratch PostgreSQL that accepts TLS only (the service forces TLS: unverified, or pinned when
+ * POSTGRES_CA_CERT is set, see postgres-tls.ts). Gated: skipped unless OPS_POOL_PG_URL is a localhost URL AND OPS_POOL_PG_ALLOW_WIPE=yes
  * (it creates and drops one table, pool_fixture_probe, in that database), so `npm test` shows it as
  * skipped.
  *

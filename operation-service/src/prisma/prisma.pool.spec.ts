@@ -1,3 +1,5 @@
+import { rootCertificates } from 'tls';
+
 import { PrismaPg } from '@prisma/adapter-pg';
 
 import { PrismaService } from './prisma.service';
@@ -19,16 +21,45 @@ const PrismaPgSpy = PrismaPg as unknown as jest.Mock;
 
 describe('PrismaService pool options', () => {
   const originalUrl = process.env['DATABASE_URL'];
+  const originalCa = process.env['POSTGRES_CA_CERT'];
 
   beforeEach(() => {
     PrismaPgSpy.mockClear();
     process.env['DATABASE_URL'] =
       'postgresql://user:secret@database-host:5432/app';
+    delete process.env['POSTGRES_CA_CERT'];
   });
 
   afterEach(() => {
     if (originalUrl === undefined) delete process.env['DATABASE_URL'];
     else process.env['DATABASE_URL'] = originalUrl;
+    if (originalCa === undefined) delete process.env['POSTGRES_CA_CERT'];
+    else process.env['POSTGRES_CA_CERT'] = originalCa;
+  });
+
+  it('pins POSTGRES_CA_CERT when it is set', () => {
+    process.env['POSTGRES_CA_CERT'] = rootCertificates[0];
+
+    new PrismaService();
+
+    expect(PrismaPgSpy.mock.calls[0][0]).toEqual({
+      connectionString: 'postgresql://user:secret@database-host:5432/app',
+      ssl: {
+        ca: [rootCertificates[0]],
+        rejectUnauthorized: true,
+        checkServerIdentity: expect.any(Function),
+      },
+      connectionTimeoutMillis: 2000,
+    });
+  });
+
+  it('does not build an adapter when the pinned configuration is refused', () => {
+    process.env['POSTGRES_CA_CERT'] = rootCertificates[0];
+    process.env['DATABASE_URL'] =
+      'postgresql://user:secret@database-host:5432/app?sslmode=require';
+
+    expect(() => new PrismaService()).toThrow('"sslmode"');
+    expect(PrismaPgSpy).not.toHaveBeenCalled();
   });
 
   it('hands the adapter exactly the URL, the forced TLS setting and a 2,000 ms connection timeout', () => {
