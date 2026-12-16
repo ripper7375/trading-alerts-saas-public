@@ -90,6 +90,9 @@ search it with `Grep` instead of bulk-reading.
   delete the variable and redeploy (TLS unverified, as before WS-19). More detail, if present on the machine: gitignored
   `davintrade-pre-launch-security-check-lists/WS-19-handoff-2026-12-16.md`.
 
+- **Backup-code regeneration attempt budget (2026-12-17) — OPEN (Davin):** committed locally, not pushed. After the push
+  (Vercel, `operation-service` and its worker redeploy), check on Production with 2FA on: the sixth wrong password at
+  Settings > Security "regenerate backup codes" answers `Too many failed attempts`. It blocks that action for 15 minutes.
 - **WS-18 `/terminal` console check after the chart link fix is deployed (optional, Davin):** signed in as PRO in Chrome,
   confirm no `connect-src` CSP violation for the R2 chart address. `/admin/dashboards` and `/usage` passed 2026-12-17.
   Rollback of WS-18: revert `d7569d18`.

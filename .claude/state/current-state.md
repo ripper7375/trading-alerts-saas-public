@@ -70,6 +70,20 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-17 backup-codes-attempt-budget -->
+
+> **Backup-code regeneration attempt budget (2026-12-17): committed on `main` (`3458060a`, `20c37617`), NOT pushed or deployed.**
+> **Needs from Davin:** the push (Vercel, `operation-service` and `operation-service-worker` redeploy), then the live check in
+> [waiting-on.md](./waiting-on.md).
+> **Changed & verified:** both stacks give one user 5 password attempts per 15 minutes (`2fa:backup-codes:fail:<userId>`), then
+> 429 with `Retry-After`; Redis down is 503 and the old codes stay valid. One windowed-counter helper per stack serves the
+> switch-off and backup-code budgets (and the monolith's payout step-up). No migration, variable, dependency or text change.
+> `test:ci` 25333 (25266 passed, 67 skipped); operation-service 1313 (1305 passed, 8 skipped); both `tsc`, lint and the
+> operation-service build exit 0; 28 of 28 mutants killed.
+> **Unconfirmed / found:** not run against a real Redis or a deployment. `76c788ce` (with the chart link fix `5688ec80`) is on
+> `origin/main`, so "NOT pushed" in the entry below is out of date. When the web app forwards to operation-service, the
+> `Retry-After` header does not pass through.
+
 <!-- session 2026-12-16 2fa-disable-attempt-budget -->
 
 > **`2fa/disable` attempt budget and the terminal chart link (2026-12-16..17): the budget is LIVE in Production and verified;
@@ -83,16 +97,3 @@ Full historical details of earlier builds live in
 > R2. `test:ci` 25313 (25246 passed, 67 skipped), `tsc` and lint exit 0.
 > **Unconfirmed / found:** the reset after 15 minutes was not reported; the chart link fix is not checked on a deployment.
 > When the web app forwards to operation-service, the `Retry-After` header does not pass through.
-
-<!-- session 2026-12-16 ws-19-postgres-tls -->
-
-> **Verified Postgres TLS, WS-19 (2026-12-16): pushed to `origin/main` (`04c93ed7`, `f83b245b`, `9ed400af`); ACTIVE in Production.**
-> **Done by Davin:** `POSTGRES_CA_CERT` set on Vercel Production (`Config`), `operation-service` and its worker (not `money-service`);
-> all post-deploy checks clean (his live check). **Next:** only the root CA rotation watch (~2027-12-22,
-> [waiting-on.md](./waiting-on.md)).
-> **Changed & verified:** the web app's and operation-service's pools verify the database server against the pinned root once the variable
-> is set, and refuse a URL with `sslmode`, `sslrootcert` or `ssl` (Davin approved the third). Unset, only one warning is new. No migration
-> or dependency. `test:ci` 25288 (25221 passed, 67 skipped); operation-service 1272 (1264 passed, 8 skipped); both `tsc`, lint and both
-> builds exit 0; 29 of 29 mutants caught; TLS behaviour shown on a local stand-in server and a temporary PostgreSQL 18.
-> **Unconfirmed / found:** the build session did not exercise Production, Vercel or Railway; the activation above is Davin's report. Two
-> test fixtures changed after the full run, so that CI's secret scan passes; the database tests were run again (174 and 28 passed).

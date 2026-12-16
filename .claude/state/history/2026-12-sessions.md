@@ -10,6 +10,19 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-16 ws-19-postgres-tls -->
+
+> **Verified Postgres TLS, WS-19 (2026-12-16): pushed to `origin/main` (`04c93ed7`, `f83b245b`, `9ed400af`); ACTIVE in Production.**
+> **Done by Davin:** `POSTGRES_CA_CERT` set on Vercel Production (`Config`), `operation-service` and its worker (not `money-service`);
+> all post-deploy checks clean (his live check). **Next:** only the root CA rotation watch (~2027-12-22,
+> [waiting-on.md](../waiting-on.md)).
+> **Changed & verified:** the web app's and operation-service's pools verify the database server against the pinned root once the variable
+> is set, and refuse a URL with `sslmode`, `sslrootcert` or `ssl` (Davin approved the third). Unset, only one warning is new. No migration
+> or dependency. `test:ci` 25288 (25221 passed, 67 skipped); operation-service 1272 (1264 passed, 8 skipped); both `tsc`, lint and both
+> builds exit 0; 29 of 29 mutants caught; TLS behaviour shown on a local stand-in server and a temporary PostgreSQL 18.
+> **Unconfirmed / found:** the build session did not exercise Production, Vercel or Railway; the activation above is Davin's report. Two
+> test fixtures changed after the full run, so that CI's secret scan passes; the database tests were run again (174 and 28 passed).
+
 <!-- session 2026-12-16 ws-18-csp-enforced -->
 
 > **Nonce CSP enforced, WS-18 Stage 2 (2026-12-16), `d7569d18` and `af4ca945` pushed to `origin/main`.**
