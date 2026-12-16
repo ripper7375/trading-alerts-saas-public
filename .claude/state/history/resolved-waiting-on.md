@@ -587,3 +587,34 @@ re-checked by the Executor). The root rotation stays open as a scheduled watch i
 - **WS-19 verified Postgres TLS (2026-12-16) — committed (`04c93ed7`, `f83b245b`), not pushed, OPEN (Davin):** push `main`, then,
   as the final manual step, set `POSTGRES_CA_CERT` (Vercel, `operation-service` and its worker; not `money-service`), and set a
   reminder for the root rotation. Steps, dates and rollback: the WS-19 handoff (gitignored security folder).
+
+## Resolved 2026-12-16: WS-18 nonce CSP, public Production check
+
+Moved from `waiting-on.md`. Stage 2 (enforced, `d7569d18`, `af4ca945`) is on `origin/main`. Checked on
+`https://www.davintrade.app` `/`, `/pricing`, `/th`, `/academy`, `/econ-news` (Davin's order, 2026-12-16):
+`Content-Security-Policy` with `'nonce-...' 'strict-dynamic'`, 0 CSP errors. The Executor re-read the five response headers
+only (all 200, both directives present), not the browser console. The optional signed-in/admin console check stays open
+in `waiting-on.md`. Original text:
+
+- **WS-18 nonce CSP, Stage 2 enforced (2026-12-16) — pushed (`d7569d18`, `af4ca945`, on `origin/main`), OPTIONAL check
+  (Davin):** passed on the Vercel Preview (Davin, 0 app CSP errors). If wanted, a signed-in and admin sanity check on
+  Production: DevTools console (no report is collected anywhere), and `nonce=` on every `/_next/static` script in
+  `view-source` of `/pricing`. Rollback: revert `d7569d18` and redeploy. Known gaps: gitignored security plan, §5 WS-18
+  Stage 2 Deviations 3 to 5.
+
+## Resolved 2026-12-16: React #418 hydration error not reproducible on Production
+
+Moved from `waiting-on.md`. Checked on `https://www.davintrade.app` `/`, `/pricing`, `/th`, `/academy`, `/econ-news`
+(Davin's order, 2026-12-16): no hydration error in the console and client interactivity works. The local build's error is
+attributed to running without a live database. `/terms` and `/help`, also in the original list, were not part of this
+check. Original text:
+
+- **React #418 hydration error on public pages (found 2026-12-16) — UNVERIFIED, not to be investigated now (Davin):** seen on
+  `/`, `/pricing`, `/terms`, `/help`, `/academy`, `/econ-news`, `/th` in a local production build without a database, with and
+  without WS-18. Production not checked.
+
+## Resolved 2026-12-16: WS-12b session hardening
+
+Moved from `waiting-on.md`, verbatim:
+
+- **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.

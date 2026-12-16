@@ -90,18 +90,11 @@ search it with `Grep` instead of bulk-reading.
   delete the variable and redeploy (TLS unverified, as before WS-19). More detail, if present on the machine: gitignored
   `davintrade-pre-launch-security-check-lists/WS-19-handoff-2026-12-16.md`.
 
-- **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.
-- **WS-23 support chat ends with the session (2026-12-16) — pushed (`81641cfc`), OPEN (Davin):** the chat server's 15-minute
-  socket cap applies once the paused chat VPS is restored and the stack rebuilt; then run the smoke test in the handoff
-  (gitignored security folder).
-- **WS-18 nonce CSP, Stage 2 enforced (2026-12-16) — pushed (`d7569d18`, `af4ca945`, on `origin/main`), OPTIONAL check
-  (Davin):** passed on the Vercel Preview (Davin, 0 app CSP errors). If wanted, a signed-in and admin sanity check on
-  Production: DevTools console (no report is collected anywhere), and `nonce=` on every `/_next/static` script in
-  `view-source` of `/pricing`. Rollback: revert `d7569d18` and redeploy. Known gaps: gitignored security plan, §5 WS-18
-  Stage 2 Deviations 3 to 5.
-- **React #418 hydration error on public pages (found 2026-12-16) — UNVERIFIED, not to be investigated now (Davin):** seen on
-  `/`, `/pricing`, `/terms`, `/help`, `/academy`, `/econ-news`, `/th` in a local production build without a database, with and
-  without WS-18. Production not checked.
+- **`2fa/disable` attempt budget (WS-8b Deviation 8(d), 2026-12-16) — committed, NOT pushed, OPEN (Davin):** push `main`
+  (Vercel, `operation-service` and its worker deploy; `money-service` stays manual), then on a test account with 2FA:
+  five wrong attempts on Settings → Security, the sixth says `Too many failed attempts`, wait 15 minutes, switch off works.
+- **WS-18 signed-in/admin console sanity check (optional, Davin):** confirm `0` CSP console errors on signed-in
+  `/dashboard` and `/admin` in Chrome — public Production pages already passed 2026-12-16. Rollback: revert `d7569d18`.
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
   Developer machine and all four Railway services are on `24.22.3`; details moved 2026-12-15 to
   [resolved-waiting-on.md](./history/resolved-waiting-on.md).
@@ -160,9 +153,18 @@ search it with `Grep` instead of bulk-reading.
   Production, run while the market is open, showing the newest `M15` bar opened less than 30 minutes before; Davin's
   explicit approval of Phase D. Production candles have stood still since 2026-11-26
   ([handoff](../../docs/handoffs/2026-11-30-zoom-h1-h4-backend.md), sections 9 and 12).
-- **Chat VPS pgAdmin check (2026-11-08) — OPEN (Davin):**
-  On next snapshot restore/rebuild, run [contabo-chat-stack.md](../../docs/runbooks/contabo-chat-stack.md) §4
-  commands first + rebuild 3-in-1 per `davintrade-webchat-stack/POST-SNAPSHOT-CHAT-VPS-REBUILD-RUNBOOK.md`.
+- **Chat VPS restore checklist (paused; pgAdmin check, 3-in-1 rebuild, `WS-13`, `WS-23`) — OPEN (Davin):** in this order:
+  1. Read [infrastructure.md](../architecture/infrastructure.md) and
+     [contabo-chat-stack.md](../../docs/runbooks/contabo-chat-stack.md); run its §4 pgAdmin check FIRST, before touching
+     containers. Any hit: stop.
+  2. Mandatory 3-in-1 rebuild from `origin/main` per the
+     [rebuild runbook](../../davintrade-webchat-stack/POST-SNAPSHOT-CHAT-VPS-REBUILD-RUNBOOK.md), so the VPS gets `WS-13`
+     (strict HS256 chat JWT, no email claim), the Node `22.24.0+` / Alpine security floor and `WS-23` (15-minute cap on
+     signed-in FREE/PRO sockets, `infra/contabo-chat-stack/apps/server/src/session-lifetime.ts`; the web app's reconnect
+     fix `e32598b5` is already live). That runbook and `security/security-inventory.yaml` still say `22.23.5`: run the
+     drift check with `--min-node-v22 22.24.0`.
+  3. Re-create the `chat-api.davintrade.app` DNS A record (`<CHAT_VPS_IP>`), run the runbook's §5 checks, then the 2 live
+     smoke tests in `davintrade-pre-launch-security-check-lists/WS-23-handoff-2026-12-16.md` (gitignored).
 - **Empty `/pro/currency-index` chart on production (2026-11-28) — OPEN (Davin; gated on Thai Windows VPS):** the only
   producer of `currency_gold_indices` was never installed. Next: Phase 1 restore, then Lane 4 in the
   [2026-11-27 handoff](../../docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md). Optional pre-launch polish

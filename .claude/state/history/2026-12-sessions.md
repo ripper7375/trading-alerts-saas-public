@@ -10,6 +10,19 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-16 ws-18-csp-enforced -->
+
+> **Nonce CSP enforced, WS-18 Stage 2 (2026-12-16), `d7569d18` and `af4ca945` pushed to `origin/main`.**
+> **Optional (Davin):** on Production, a signed-in/admin sanity check: the DevTools console, and `nonce=` on every `/_next/static`
+> script in `view-source` of `/pricing`.
+> **Changed & verified:** pages get `Content-Security-Policy` with a per-request nonce from `proxy.ts`; `next.config.js` keeps the
+> static policy only for `/api/**` and the paths the proxy matcher skips. No migration, variable, dependency or text change.
+> `test:ci` 25219 (25152 passed, 67 skipped); `tsc` and lint exit 0; 27 of 27 mutants killed; local `next build` + headless Chromium:
+> 0 violations on 13 public pages. Davin checked the Vercel Preview: passed, 0 app CSP errors.
+> **Unconfirmed / found:** which pages and browsers the Preview check covered is not recorded; signed-in pages, Firefox and Safari were
+> not checked by the Executor. Known gaps are in the gitignored security plan, §5 WS-18 Stage 2 Deviations 3 to 5. WS-23 Deviation 8
+> (the chat token replayed on reconnect) is fixed in `e32598b5`, on `origin/main`; not tried against a live chat server (VPS paused).
+
 <!-- session 2026-12-16 ws-18-csp-report-only -->
 
 > **Nonce CSP, Report-Only, WS-18 Stage 1 (2026-12-16), on `main`; committed (`6ab9b88c`), NOT pushed or deployed.**
