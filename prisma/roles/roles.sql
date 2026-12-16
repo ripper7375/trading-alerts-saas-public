@@ -39,29 +39,63 @@ GRANT USAGE ON SCHEMA public TO money_svc, core_app;
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM money_svc;
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM core_app;
 
--- 4. money_svc: ALL privileges on the money-domain tables, SELECT on nothing
---    else (Plan §3 — do not redesign).
+-- The grants below match the table grants production held on 2026-12-16
+-- (information_schema.role_table_grants: money_svc 28 tables, core_app 12).
+-- Because step 3 revokes everything first, a grant that is not listed here is
+-- lost on the next run: add every new grant here as well as in its migration.
+-- __tests__/prisma/roles-sql.test.ts holds the same list.
+-- Every listed table must exist, so apply prisma/migrations before this script.
+
+-- 4. money_svc.
+
+-- 4a. ALL privileges: the money-domain tables.
 GRANT ALL PRIVILEGES ON TABLE
-  "AffiliateProfile",
+  -- affiliates and commission
   "AffiliateCode",
-  "Commission",
-  "Payment",
-  "Subscription",
-  "SystemConfig",
-  "SystemConfigHistory",
-  "FraudAlert",
+  "AffiliateProfile",
   "AffiliateRiseAccount",
-  "PaymentBatch",
+  "AffiliateWiseRecipient",
+  "Commission",
+  -- payments, subscriptions and checkout offers
+  "Payment",
+  "PrivateOffer",
+  "ReminderSend",
+  "Subscription",
+  "TransferOrder",
+  -- disbursements (RiseWorks and Wise)
+  "DisbursementAuditLog",
   "DisbursementTransaction",
+  "PaymentBatch",
   "RiseWorksWebhookEvent",
-  "DisbursementAuditLog"
+  "WiseBatchGroup",
+  "WiseTransfer",
+  "WiseWebhookEvent",
+  "WiseWebhookSubscription",
+  -- fraud, webhook replay protection, outbox and configuration
+  "FraudAlert",
+  "OutboxEvent",
+  "ProcessedWebhookEvent",
+  "SystemConfig",
+  "SystemConfigHistory"
 TO money_svc;
+
+-- 4b. User belongs to core_app: money_svc reads it and changes rows (tier), and
+--     may not create or delete them.
+GRANT SELECT, UPDATE ON TABLE "User" TO money_svc;
+
+-- 4c. Notification: add rows only. Without SELECT, an INSERT ... RETURNING (what
+--     Prisma's create() sends) is refused.
+GRANT INSERT ON TABLE "Notification" TO money_svc;
+
+-- 4d. Read only.
+GRANT SELECT ON TABLE "Invoice", "TrialGrant" TO money_svc;
 
 -- WS-12b: money-service refuses a revoked device by reading the row the token names. Read only.
 GRANT SELECT ON TABLE "user_sessions" TO money_svc;
 
--- 5. core_app: ALL privileges on every non-money table (everything the
---    monolith's "core" app domain owns today).
+-- 5. core_app: ALL privileges on the account, session, alert and notification
+--    tables. "Watchlist" and "WatchlistItem" are deliberately absent: production
+--    grants nothing on them and the schema has no model for them.
 GRANT ALL PRIVILEGES ON TABLE
   "Account",
   "AccountDeletionRequest",
@@ -71,8 +105,6 @@ GRANT ALL PRIVILEGES ON TABLE
   "User",
   "UserPreferences",
   "VerificationToken",
-  "Watchlist",
-  "WatchlistItem",
   "login_history",
   "security_alerts",
   "user_sessions"
