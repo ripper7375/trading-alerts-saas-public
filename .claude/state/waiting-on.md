@@ -53,11 +53,6 @@ search it with `Grep` instead of bulk-reading.
 
 ## Security, CI & Governance
 
-- **`operation-service` CI red on `users.password-budget.e2e.spec.ts` (2026-12-17) — OPEN (Davin):** fix built and verified locally on
-  branch `fix/operation-service-password-budget-e2e` (spec only; see the 2026-12-17 `password-budget-e2e-ci-fix` entry in
-  [current-state.md](./current-state.md)). Not committed or pushed. Needs Davin's approval to commit, push and open the PR to `main`; then read
-  the `NestJS Services CI / operation-service` check on that PR and confirm it is green. The race did not reproduce locally, so only that
-  CI run proves it. Do not touch PR #606 or `feat/reseller-architecture`.
 - **Admin sign-in finding (2026-11-26) — OPEN (Davin):** read, not tested. Details are only in the gitignored
   `davintrade-pre-launch-security-check-lists/` (note dated 2026-11-26).
 - **Ruleset Stage 2 on `main` (2026-11-21) — OPEN (Davin):** Stage 1 (`27789976`, no delete/force-push)
