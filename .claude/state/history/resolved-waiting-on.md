@@ -11,6 +11,39 @@ Blocks are verbatim copies from the pre-OKF `CLAUDE.md` (backup: `CLAUDE-480KB-P
 
 Open items live in [../waiting-on.md](../waiting-on.md).
 
+<!-- verify-2fa-recovery-screens, resolved 2026-12-17 -->
+
+- **RESOLVED 2026-12-17 (pushed in `1bcc3acb`, `bfe83d4b`, `11ec21ac`; Davin's live Production smoke test passed on 2026-12-17, at `11ec21ac`. Railway built `operation-service` and its worker, `/health` answered `database.status = "up"`, and the worker logged `[alert-worker] running`).**
+  What was open:
+  **`/verify-2fa` recovery screens (2026-12-17) — OPEN (Davin):** committed locally (`1bcc3acb`, `bfe83d4b`), not pushed.
+  After the deploy, on Production with 2FA on: a wrong code shows the attempts left; the fifth replaces the form with
+  "Verification Step Expired"; after 10 wrong codes in 15 minutes the next sign-in step shows a countdown (that account
+  cannot sign in until it ends).
+
+<!-- password-change-attempt-budget, resolved 2026-12-17 -->
+
+- **RESOLVED 2026-12-17 (pushed in `881b5204`, `aa3a2581`, `9a417ff0`; Davin's live Production smoke test passed on 2026-12-17, at `11ec21ac`).**
+  What was open:
+  **Password-change attempt budget (2026-12-17) — OPEN:** committed locally (`881b5204`, `aa3a2581`), push with Milestone 2.
+  After the deploy, check on Production: the sixth wrong current password at Settings > Account "change password" answers
+  `Too many failed attempts`. It blocks that action for 15 minutes.
+
+<!-- backup-codes-attempt-budget, resolved 2026-12-17 -->
+
+- **RESOLVED 2026-12-17 (pushed in `3458060a`, `20c37617`, `f62d5e95`; Davin's live Production smoke test passed on 2026-12-17, at `11ec21ac`).**
+  What was open:
+  **Backup-code regeneration attempt budget (2026-12-17) — OPEN (Davin):** on `origin/main` (`f62d5e95`); deployment not
+  checked. Check on Production with 2FA on: the sixth wrong password at Settings > Security "regenerate backup codes"
+  answers `Too many failed attempts`. It blocks that action for 15 minutes.
+
+<!-- ws-18-terminal-console-check, resolved 2026-12-17 -->
+
+- **RESOLVED 2026-12-17 (Davin, live Production at `11ec21ac` (chart link fix `5688ec80`, `76c788ce`): `0` `connect-src` CSP errors on signed-in PRO `/terminal`, and the R2 image opens cleanly).**
+  What was open:
+  **WS-18 `/terminal` console check after the chart link fix is deployed (optional, Davin):** signed in as PRO in Chrome,
+  confirm no `connect-src` CSP violation for the R2 chart address. `/admin/dashboards` and `/usage` passed 2026-12-17.
+  Rollback of WS-18: revert `d7569d18`.
+
 <!-- 2fa-disable-attempt-budget, resolved 2026-12-17 -->
 
 - **RESOLVED 2026-12-17 (pushed and deployed at `a7f10942`: `21dadc21` operation-service, `6b49ae30` web app. Davin's live

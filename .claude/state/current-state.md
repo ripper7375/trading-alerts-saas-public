@@ -40,11 +40,12 @@ Full historical details of earlier builds live in
   **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open). All four Railway
   services run it from Dockerfiles since 2026-11-29 ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
   [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552), [PR #553](https://github.com/ripper7375/trading-alerts-saas-public/pull/553)).
-- **Session hardening (2026-12-15..16):** WS-12b, WS-20 (second step for OAuth sign-ins), WS-21 (server-side sign-in
+- **Session hardening (2026-12-15..17):** WS-12b, WS-20 (second step for OAuth sign-ins), WS-21 (server-side sign-in
   alerts, "session ended" notice), WS-22 (two-device limit), WS-8b (limit on wrong two-factor codes), WS-18 (enforced
   nonce CSP, public pages checked) and WS-19 (verified Postgres TLS, root CA watch ~2027-12-22) are deployed. WS-23 (the
-  support-chat socket ends with the session) is pushed; its server cap waits for the chat VPS. The `2fa/disable` attempt
-  budget is deployed and verified live (2026-12-17).
+  support-chat socket ends with the session) is pushed; its server cap waits for the chat VPS. The attempt budgets for
+  `2fa/disable`, backup-code regeneration and password change, the `/verify-2fa` recovery screens and the `/terminal` chart
+  link fix are pushed, deployed and verified live on Production (2026-12-17, `origin/main` at `11ec21ac`).
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -72,31 +73,31 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-17 verify-2fa-recovery -->
 
-> **`/verify-2fa` recovery screens (2026-12-17, Milestone 2 of 2): committed on `main` (`1bcc3acb`, `bfe83d4b`), NOT pushed or
-> deployed.**
-> **Needs from Davin:** the push of both milestones (Vercel, `operation-service` and its worker), then the live checks in
-> [waiting-on.md](./waiting-on.md).
+> **`/verify-2fa` recovery screens (2026-12-17, Milestone 2 of 2): pushed (`1bcc3acb`, `bfe83d4b`, `11ec21ac`), deployed and
+> verified live on Production by Davin the same day.**
+> **Needs from Davin:** nothing; the live check is closed in [resolved-waiting-on.md](./history/resolved-waiting-on.md).
 > **Changed & verified:** both stacks answer a refused sign-in code with 429 plus `reason` (`CHALLENGE_EXPIRED`, or
 > `USER_COOLDOWN` with `retryAfterSeconds` and `Retry-After`). The page counts the step's wrong codes, suggests a backup code
 > from the third, replaces the form after the fifth, and shows a card for an expired step and a countdown for the cooldown. 12
 > keys in all 20 dictionaries. Limits, status and `error` text unchanged. `test:ci` 25381 (25314 passed, 67 skipped);
 > operation-service 1339 (1331 passed, 8 skipped); both `tsc`, lint and the operation-service build exit 0; 20 of 20 mutants
 > killed; the three states seen in a local dev preview with a stubbed verify answer.
-> **Unconfirmed / found:** not run against a real backend or a deployment; translations not read by native speakers; the
-> monolith `next build` was not run. `AllExceptionsFilter` drops any body field it does not build itself, so new ones need their
+> **Deployed:** the push of `11ec21ac` built Vercel, `operation-service` and its worker; `/health` answered
+> `database.status = "up"` and the worker logged `[alert-worker] running`; `railway-gateway` and `pgbouncer` were skipped.
+> **Unconfirmed / found:** Davin reported the live check as passed, without detail; translations not read by native speakers;
+> the monolith `next build` was not run. `AllExceptionsFilter` drops any body field it does not build itself, so new ones need their
 > own handling there. Through the proxy, `Retry-After` is not forwarded (the body carries the seconds).
 
 <!-- session 2026-12-17 password-change-attempt-budget -->
 
-> **Password-change attempt budget (2026-12-17, Milestone 1 of 2): committed on `main` (`881b5204`, `aa3a2581`), NOT pushed
-> or deployed; to be pushed together with Milestone 2.**
-> **Needs from Davin:** the push after Milestone 2 (Vercel, `operation-service` and its worker), then the live check in
-> [waiting-on.md](./waiting-on.md).
+> **Password-change attempt budget (2026-12-17, Milestone 1 of 2): pushed (`881b5204`, `aa3a2581`, `9a417ff0`) with Milestone 2 at
+> `11ec21ac`, deployed and verified live on Production by Davin the same day.**
+> **Needs from Davin:** nothing; the live check is closed in [resolved-waiting-on.md](./history/resolved-waiting-on.md).
 > **Changed & verified:** both stacks give one user 5 current-password attempts per 15 minutes (`password-change:fail:<userId>`),
 > then 429 with `Retry-After`; Redis down is 503 and the old password stays. A right current password clears the count before
 > anything is written. No migration, variable, dependency, UI or dictionary change. `test:ci` 25351 (25284 passed, 67
 > skipped); operation-service 1328 (1320 passed, 8 skipped); both `tsc`, lint and the operation-service build exit 0; 20 of
 > 20 mutants killed.
-> **Unconfirmed / found:** not run against a real Redis or a deployment. `f62d5e95` was already on `origin/main`, so "NOT
-> pushed" in the entry below is out of date. In the operation-service HTTP spec, stubbing `bcrypt.hash` must pass string
-> salts through: `bcryptjs.compare` calls it.
+> **Unconfirmed / found:** Davin reported the live check as passed, without detail. `f62d5e95` was already on
+> `origin/main` when this was committed. In the operation-service HTTP spec, stubbing `bcrypt.hash` must pass string salts
+> through: `bcryptjs.compare` calls it.
