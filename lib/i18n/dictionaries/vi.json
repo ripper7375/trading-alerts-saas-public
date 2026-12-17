@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "Nếu bạn xác minh tài khoản LINE để bắt đầu dùng thử miễn phí tại Thái Lan, chúng tôi nhận mã định danh tài khoản từ LINE và chỉ lưu giá trị băm có khóa của mã đó, để mỗi tài khoản LINE được một lần dùng thử miễn phí.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "Nếu bạn thanh toán bằng chuyển khoản hoặc PromptPay, chúng tôi thu thập biên lai bạn tải lên, trong đó có thể hiển thị tên và thông tin tài khoản ngân hàng của bạn. Chúng tôi lưu giữ riêng tư và dùng để kiểm tra khoản thanh toán cũng như lưu hồ sơ kế toán.",
   "billing.paid_via_transfer": "Đã thanh toán bằng chuyển khoản ngân hàng hoặc PromptPay",
-  "pricing.tax_excluded": "Giá chưa bao gồm thuế. Nếu chúng tôi có nghĩa vụ thu thuế tại quốc gia của bạn, thuế sẽ được cộng khi thanh toán."
+  "pricing.tax_excluded": "Giá chưa bao gồm thuế. Nếu chúng tôi có nghĩa vụ thu thuế tại quốc gia của bạn, thuế sẽ được cộng khi thanh toán.",
+  "auth.verify_2fa.attempts_left": "Số lần thử còn lại ở bước đăng nhập này: {count}",
+  "auth.verify_2fa.backup_hint": "Mã không dùng được? Hãy chọn \"Dùng mã dự phòng\" ngay bây giờ, trước khi bước đăng nhập này hết hạn.",
+  "auth.verify_2fa.expired_title": "Bước xác minh đã hết hạn",
+  "auth.verify_2fa.expired_body": "Mỗi bước đăng nhập cho phép thử 5 lần và kéo dài 5 phút. Các mã dự phòng chưa dùng của bạn vẫn còn hiệu lực. Bạn chỉ cần bắt đầu một bước đăng nhập mới.",
+  "auth.verify_2fa.expired_step_sign_in": "Chọn \"Quay lại đăng nhập\" rồi đăng nhập lại.",
+  "auth.verify_2fa.expired_step_backup": "Trên màn hình xác minh mới, chọn \"Dùng mã dự phòng\".",
+  "auth.verify_2fa.expired_step_enter": "Nhập một mã dự phòng 8 ký tự.",
+  "auth.verify_2fa.expired_cooldown_note": "Nếu màn hình mới yêu cầu bạn chờ thì tài khoản của bạn đã bị nhập sai mã quá nhiều lần. Thời gian chờ tối đa là 15 phút.",
+  "auth.verify_2fa.cooldown_title": "Vui lòng chờ trước khi thử lại",
+  "auth.verify_2fa.cooldown_body": "Tài khoản của bạn đã bị nhập sai mã quá nhiều lần. Tài khoản và các mã dự phòng chưa dùng của bạn vẫn an toàn.",
+  "auth.verify_2fa.cooldown_time_left": "Thời gian còn lại",
+  "auth.verify_2fa.cooldown_over": "Đã hết thời gian chờ. Hãy đăng nhập lại để bắt đầu bước xác minh mới."
 }

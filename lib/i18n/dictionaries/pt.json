@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "Se verificar uma conta LINE para iniciar o período experimental gratuito na Tailândia, recebemos da LINE um identificador de conta e guardamos apenas o respetivo hash com chave, para que cada conta LINE tenha um único período experimental gratuito.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "Se pagar por transferência bancária ou PromptPay, recolhemos o comprovativo de pagamento que carregar, que pode mostrar o seu nome e dados da conta bancária. Guardamo-lo de forma privada e usamo-lo para verificar o seu pagamento e manter os registos contabilísticos.",
   "billing.paid_via_transfer": "Pago por transferência bancária ou PromptPay",
-  "pricing.tax_excluded": "Os preços não incluem impostos. Caso sejamos obrigados a cobrar impostos no seu país, estes são adicionados no pagamento."
+  "pricing.tax_excluded": "Os preços não incluem impostos. Caso sejamos obrigados a cobrar impostos no seu país, estes são adicionados no pagamento.",
+  "auth.verify_2fa.attempts_left": "Tentativas restantes neste passo de início de sessão: {count}",
+  "auth.verify_2fa.backup_hint": "Os códigos não funcionam? Escolha \"Utilizar um código de recuperação\" agora, antes que este passo de início de sessão expire.",
+  "auth.verify_2fa.expired_title": "O passo de verificação expirou",
+  "auth.verify_2fa.expired_body": "Cada passo de início de sessão permite 5 tentativas e dura 5 minutos. Os seus códigos de recuperação não utilizados continuam válidos. Só precisa de um novo passo de início de sessão.",
+  "auth.verify_2fa.expired_step_sign_in": "Escolha \"Voltar ao início de sessão\" e inicie sessão novamente.",
+  "auth.verify_2fa.expired_step_backup": "No novo ecrã de verificação, escolha \"Utilizar um código de recuperação\".",
+  "auth.verify_2fa.expired_step_enter": "Introduza um código de recuperação de 8 caracteres.",
+  "auth.verify_2fa.expired_cooldown_note": "Se o novo ecrã lhe pedir para aguardar, é porque foram introduzidos demasiados códigos errados na sua conta. A espera é de 15 minutos, no máximo.",
+  "auth.verify_2fa.cooldown_title": "Aguarde antes de tentar novamente",
+  "auth.verify_2fa.cooldown_body": "Foram introduzidos demasiados códigos errados na sua conta. A sua conta e os códigos de recuperação não utilizados estão em segurança.",
+  "auth.verify_2fa.cooldown_time_left": "Tempo restante",
+  "auth.verify_2fa.cooldown_over": "A espera terminou. Inicie sessão novamente para obter um novo passo de verificação."
 }

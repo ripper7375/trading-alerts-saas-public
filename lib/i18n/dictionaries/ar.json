@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "إذا وثّقت حساب LINE لبدء الفترة التجريبية المجانية في تايلاند، فإننا نتلقى من LINE معرّف الحساب ونحتفظ فقط بتجزئة مفتاحية له، حتى يحصل كل حساب LINE على فترة تجريبية مجانية واحدة.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "إذا دفعت بتحويل مصرفي أو عبر PromptPay، فإننا نجمع إيصال الدفع الذي ترفعه، وقد يظهر فيه اسمك وتفاصيل حسابك المصرفي. نحفظه بشكل خاص ونستخدمه للتحقق من دفعتك وحفظ السجلات المحاسبية.",
   "billing.paid_via_transfer": "تم الدفع بتحويل مصرفي أو عبر PromptPay",
-  "pricing.tax_excluded": "الأسعار لا تشمل الضرائب. إذا كان يتعين علينا تحصيل ضريبة في بلدك، فستُضاف عند الدفع."
+  "pricing.tax_excluded": "الأسعار لا تشمل الضرائب. إذا كان يتعين علينا تحصيل ضريبة في بلدك، فستُضاف عند الدفع.",
+  "auth.verify_2fa.attempts_left": "المحاولات المتبقية في خطوة تسجيل الدخول هذه: {count}",
+  "auth.verify_2fa.backup_hint": "الرموز لا تعمل؟ اختر \"استخدام رمز احتياطي\" الآن، قبل أن تنتهي صلاحية خطوة تسجيل الدخول هذه.",
+  "auth.verify_2fa.expired_title": "انتهت صلاحية خطوة التحقق",
+  "auth.verify_2fa.expired_body": "تسمح كل خطوة تسجيل دخول بـ 5 محاولات وتستمر 5 دقائق. رموزك الاحتياطية غير المستخدمة ما زالت صالحة. كل ما تحتاجه هو خطوة تسجيل دخول جديدة.",
+  "auth.verify_2fa.expired_step_sign_in": "اختر \"العودة إلى تسجيل الدخول\" وسجّل الدخول مرة أخرى.",
+  "auth.verify_2fa.expired_step_backup": "في شاشة التحقق الجديدة، اختر \"استخدام رمز احتياطي\".",
+  "auth.verify_2fa.expired_step_enter": "أدخل رمزًا احتياطيًا مكونًا من 8 أحرف.",
+  "auth.verify_2fa.expired_cooldown_note": "إذا طلبت منك الشاشة الجديدة الانتظار، فذلك لأن رموزًا خاطئة كثيرة أُدخلت على حسابك. مدة الانتظار 15 دقيقة على الأكثر.",
+  "auth.verify_2fa.cooldown_title": "يرجى الانتظار قبل إعادة المحاولة",
+  "auth.verify_2fa.cooldown_body": "أُدخلت رموز خاطئة كثيرة على حسابك. حسابك ورموزك الاحتياطية غير المستخدمة في أمان.",
+  "auth.verify_2fa.cooldown_time_left": "الوقت المتبقي",
+  "auth.verify_2fa.cooldown_over": "انتهت مدة الانتظار. سجّل الدخول مرة أخرى للحصول على خطوة تحقق جديدة."
 }

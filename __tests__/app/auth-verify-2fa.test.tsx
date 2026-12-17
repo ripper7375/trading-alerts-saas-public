@@ -9,9 +9,19 @@
  * CODE-01A: the page posts the one-use COMPLETION token the verify step
  * returns, never the challenge from the URL, and it shows success only when
  * the sign-in itself succeeded.
+ *
+ * A refused code has three states: attempts left on this sign-in step, the
+ * step expired (429 CHALLENGE_EXPIRED or 401), and the user's cooldown
+ * (429 USER_COOLDOWN) with a countdown.
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from '@testing-library/react';
 
 const mockPush = jest.fn();
 const mockGet = jest.fn();
@@ -280,4 +290,302 @@ describe('verify-2fa page', () => {
       expect(mockPush).not.toHaveBeenCalled();
     }
   );
+
+  // ── Recovery: what the page says when a code is refused ─────────────────
+
+  /** What the verify step answers when it refuses. */
+  function refusal(status: number, body: Record<string, unknown>) {
+    return { ok: false, status, json: async () => body };
+  }
+
+  const WRONG_CODE = refusal(400, { error: 'Invalid verification code' });
+  const WRONG_BACKUP_CODE = refusal(400, { error: 'Invalid backup code' });
+  const TOO_MANY = 'Too many attempts. Please log in again.';
+
+  function renderPage() {
+    mockIsAuthBridgeEnabled.mockReturnValue(false);
+    return render(withLocale(<TwoFactorVerificationPage />));
+  }
+
+  function withCallbackUrl(callbackUrl: string | null): void {
+    mockGet.mockImplementation((key: string) =>
+      key === 'token'
+        ? 'login-token-abc'
+        : key === 'callbackUrl'
+          ? callbackUrl
+          : null
+    );
+  }
+
+  /** One authenticator code, and the wait for the page to take the answer. */
+  async function submitCode(): Promise<void> {
+    typeCode();
+    await act(async () => {});
+  }
+
+  async function submitBackupCode(): Promise<void> {
+    fireEvent.change(screen.getByLabelText('Backup code'), {
+      target: { value: 'abcd-1234' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Use Backup Code' }));
+    await act(async () => {});
+  }
+
+  function toggle(name: 'Use Backup Code' | 'Use Authenticator App'): void {
+    fireEvent.click(screen.getByRole('button', { name }));
+  }
+
+  const attemptsLeft = (count: number) =>
+    `Attempts left on this sign-in step: ${count}`;
+  const BACKUP_HINT = /choose "Use Backup Code" now/i;
+
+  function expectNoCodeEntry(): void {
+    expect(screen.queryByLabelText(/^Digit \d$/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Backup code')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  }
+
+  describe('attempts left on this sign-in step', () => {
+    it('counts down after each wrong code and shows nothing before the first', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue(WRONG_CODE);
+      renderPage();
+      expect(screen.queryByText(/Attempts left/)).not.toBeInTheDocument();
+
+      await submitCode();
+      expect(screen.getByText(attemptsLeft(4))).toBeInTheDocument();
+      expect(screen.getByText('Invalid verification code')).toBeInTheDocument();
+      expect(screen.queryByText(BACKUP_HINT)).not.toBeInTheDocument();
+
+      await submitCode();
+      expect(screen.getByText(attemptsLeft(3))).toBeInTheDocument();
+      expect(screen.queryByText(BACKUP_HINT)).not.toBeInTheDocument();
+    });
+
+    it('nudges to a backup code from the 3rd wrong code, and keeps the count across the two forms', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue(WRONG_CODE);
+      renderPage();
+      await submitCode();
+      await submitCode();
+      await submitCode();
+
+      expect(screen.getByText(attemptsLeft(2))).toBeInTheDocument();
+      expect(screen.getByText(BACKUP_HINT)).toBeInTheDocument();
+
+      toggle('Use Backup Code');
+      expect(screen.getByText(attemptsLeft(2))).toBeInTheDocument();
+      expect(screen.queryByText(BACKUP_HINT)).not.toBeInTheDocument();
+
+      (global.fetch as jest.Mock).mockResolvedValue(WRONG_BACKUP_CODE);
+      await submitBackupCode();
+      expect(screen.getByText(attemptsLeft(1))).toBeInTheDocument();
+
+      toggle('Use Authenticator App');
+      expect(screen.getByText(attemptsLeft(1))).toBeInTheDocument();
+      expect(screen.getByText(BACKUP_HINT)).toBeInTheDocument();
+    });
+
+    it('takes the code entry away after the 5th wrong code, before a 6th can be wasted', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue(WRONG_CODE);
+      renderPage();
+      for (let attempt = 1; attempt <= 5; attempt += 1) await submitCode();
+
+      expect(
+        screen.getByRole('heading', { name: 'Verification Step Expired' })
+      ).toBeInTheDocument();
+      expectNoCodeEntry();
+      expect(global.fetch).toHaveBeenCalledTimes(5);
+    });
+
+    it.each([
+      [500, 'Failed to verify two-factor authentication'],
+      [503, 'Verification is temporarily unavailable. Please try again.'],
+    ])('does not count a %s answer as a wrong code', async (status, error) => {
+      (global.fetch as jest.Mock).mockResolvedValue(refusal(status, { error }));
+      renderPage();
+
+      await submitCode();
+
+      expect(screen.getByText(error)).toBeInTheDocument();
+      expect(screen.queryByText(/Attempts left/)).not.toBeInTheDocument();
+    });
+
+    it("shows operation-service's message, not its HTTP error name", async () => {
+      (global.fetch as jest.Mock).mockResolvedValue(
+        refusal(400, {
+          statusCode: 400,
+          error: 'Bad Request',
+          message: 'Invalid verification code',
+        })
+      );
+      renderPage();
+
+      await submitCode();
+
+      expect(screen.getByText('Invalid verification code')).toBeInTheDocument();
+      expect(screen.queryByText('Bad Request')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the sign-in step expired', () => {
+    it.each([
+      [429, { error: TOO_MANY, reason: 'CHALLENGE_EXPIRED' }],
+      [429, { error: TOO_MANY }],
+      [
+        401,
+        {
+          error: 'Invalid or expired verification token. Please log in again.',
+        },
+      ],
+    ])(
+      'replaces the code entry with the way back after a %s %j',
+      async (status, body) => {
+        (global.fetch as jest.Mock).mockResolvedValue(refusal(status, body));
+        renderPage();
+
+        await submitCode();
+
+        expect(
+          screen.getByRole('heading', { name: 'Verification Step Expired' })
+        ).toBeInTheDocument();
+        expectNoCodeEntry();
+        expect(
+          screen.getByText(/unused Backup Codes are still valid/)
+        ).toBeInTheDocument();
+        expect(screen.getByText(/allows 5 attempts/)).toBeInTheDocument();
+        expect(
+          screen.getAllByRole('listitem').map((item) => item.textContent)
+        ).toEqual([
+          expect.stringContaining('Return to Sign In'),
+          expect.stringContaining('Use Backup Code'),
+          expect.stringContaining('8-character Backup Code'),
+        ]);
+        expect(screen.getByText(/15 minutes/)).toBeInTheDocument();
+        expect(
+          screen.getByRole('link', { name: 'Return to Sign In' })
+        ).toHaveAttribute('href', '/login');
+      }
+    );
+
+    it('is reached from the backup code form too', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue(
+        refusal(429, { error: TOO_MANY, reason: 'CHALLENGE_EXPIRED' })
+      );
+      renderPage();
+      toggle('Use Backup Code');
+
+      await submitBackupCode();
+
+      expectNoCodeEntry();
+    });
+
+    it.each([
+      ['/alerts?tab=a', '/login?callbackUrl=%2Falerts%3Ftab%3Da'],
+      ['/dashboard', '/login?callbackUrl=%2Fdashboard'],
+      ['https://evil.example/', '/login'],
+      ['/terminal', '/login'],
+    ])(
+      'carries the return address %s into the way back',
+      async (callbackUrl, href) => {
+        withCallbackUrl(callbackUrl);
+        (global.fetch as jest.Mock).mockResolvedValue(
+          refusal(429, { error: TOO_MANY, reason: 'CHALLENGE_EXPIRED' })
+        );
+        renderPage();
+
+        await submitCode();
+
+        expect(
+          screen.getByRole('link', { name: 'Return to Sign In' })
+        ).toHaveAttribute('href', href);
+      }
+    );
+  });
+
+  describe("the user's cooldown", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    function cooldown(retryAfterSeconds: unknown) {
+      return refusal(429, {
+        error: TOO_MANY,
+        reason: 'USER_COOLDOWN',
+        retryAfterSeconds,
+      });
+    }
+
+    function pass(seconds: number): void {
+      act(() => {
+        jest.advanceTimersByTime(seconds * 1000);
+      });
+    }
+
+    it('counts down every second to 00:00, then says so', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue(cooldown(125));
+      renderPage();
+
+      await submitCode();
+
+      expectNoCodeEntry();
+      expect(screen.getByRole('timer')).toHaveTextContent('02:05');
+      expect(
+        screen.getByText(/unused Backup Codes are safe/)
+      ).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('');
+
+      pass(1);
+      expect(screen.getByRole('timer')).toHaveTextContent('02:04');
+      pass(65);
+      expect(screen.getByRole('timer')).toHaveTextContent('00:59');
+      pass(59);
+      expect(screen.getByRole('timer')).toHaveTextContent('00:00');
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'The wait is over. Sign in again to get a new verification step.'
+      );
+      pass(10);
+      expect(screen.getByRole('timer')).toHaveTextContent('00:00');
+    });
+
+    it('stops its interval at zero and when the page goes away', async () => {
+      const stop = jest.spyOn(global, 'clearInterval');
+      (global.fetch as jest.Mock).mockResolvedValue(cooldown(2));
+      const first = renderPage();
+      await submitCode();
+      stop.mockClear();
+      pass(2);
+      expect(stop).toHaveBeenCalled();
+      first.unmount();
+
+      (global.fetch as jest.Mock).mockResolvedValue(cooldown(600));
+      const second = renderPage();
+      await submitCode();
+      const running = jest.getTimerCount();
+      second.unmount();
+
+      expect(jest.getTimerCount()).toBe(running - 1);
+    });
+
+    it.each([[undefined], [0], [-5], [1.5], ['120'], [null]])(
+      'waits the full 15 minutes when retryAfterSeconds is %j',
+      async (value) => {
+        (global.fetch as jest.Mock).mockResolvedValue(cooldown(value));
+        renderPage();
+
+        await submitCode();
+
+        expect(screen.getByRole('timer')).toHaveTextContent('15:00');
+      }
+    );
+
+    it('offers the way back with the return address', async () => {
+      withCallbackUrl('/alerts');
+      (global.fetch as jest.Mock).mockResolvedValue(cooldown(900));
+      renderPage();
+
+      await submitCode();
+
+      expect(
+        screen.getByRole('link', { name: 'Return to Sign In' })
+      ).toHaveAttribute('href', '/login?callbackUrl=%2Falerts');
+    });
+  });
 });

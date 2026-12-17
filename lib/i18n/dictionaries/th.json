@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "หากคุณยืนยันบัญชี LINE เพื่อเริ่มทดลองใช้ฟรีในประเทศไทย เราจะได้รับรหัสระบุบัญชีจาก LINE และเก็บไว้เฉพาะค่าแฮชแบบมีกุญแจของรหัสนั้น เพื่อให้บัญชี LINE หนึ่งบัญชีทดลองใช้ฟรีได้หนึ่งครั้ง",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "หากคุณชำระด้วยการโอนเงินผ่านธนาคารหรือพร้อมเพย์ เราจะเก็บสลิปการชำระเงินที่คุณอัปโหลด ซึ่งอาจแสดงชื่อและข้อมูลบัญชีธนาคารของคุณ เราจัดเก็บเป็นการส่วนตัวและใช้เพื่อตรวจสอบการชำระเงินและเก็บบันทึกทางบัญชี",
   "billing.paid_via_transfer": "ชำระด้วยการโอนเงินผ่านธนาคารหรือพร้อมเพย์",
-  "pricing.tax_excluded": "ราคายังไม่รวมภาษี หากเรามีหน้าที่เรียกเก็บภาษีในประเทศของคุณ ภาษีจะถูกบวกเพิ่มในขั้นตอนชำระเงิน"
+  "pricing.tax_excluded": "ราคายังไม่รวมภาษี หากเรามีหน้าที่เรียกเก็บภาษีในประเทศของคุณ ภาษีจะถูกบวกเพิ่มในขั้นตอนชำระเงิน",
+  "auth.verify_2fa.attempts_left": "จำนวนครั้งที่ยังลองได้ในขั้นตอนเข้าสู่ระบบนี้: {count}",
+  "auth.verify_2fa.backup_hint": "รหัสใช้ไม่ได้ใช่ไหม เลือก \"ใช้รหัสสำรอง\" ตอนนี้เลย ก่อนที่ขั้นตอนเข้าสู่ระบบนี้จะหมดอายุ",
+  "auth.verify_2fa.expired_title": "ขั้นตอนการยืนยันหมดอายุแล้ว",
+  "auth.verify_2fa.expired_body": "ขั้นตอนเข้าสู่ระบบแต่ละครั้งลองได้ 5 ครั้ง และใช้ได้ 5 นาที รหัสสำรองที่ยังไม่ได้ใช้ของคุณยังใช้ได้ คุณแค่ต้องเริ่มขั้นตอนเข้าสู่ระบบใหม่",
+  "auth.verify_2fa.expired_step_sign_in": "เลือก \"กลับสู่หน้าเข้าสู่ระบบ\" แล้วเข้าสู่ระบบอีกครั้ง",
+  "auth.verify_2fa.expired_step_backup": "ในหน้าจอยืนยันใหม่ เลือก \"ใช้รหัสสำรอง\"",
+  "auth.verify_2fa.expired_step_enter": "กรอกรหัสสำรอง 8 ตัวอักษร",
+  "auth.verify_2fa.expired_cooldown_note": "หากหน้าจอใหม่ให้คุณรอ แสดงว่ามีการกรอกรหัสผิดในบัญชีของคุณหลายครั้งเกินไป โดยจะรอไม่เกิน 15 นาที",
+  "auth.verify_2fa.cooldown_title": "กรุณารอก่อนลองใหม่",
+  "auth.verify_2fa.cooldown_body": "มีการกรอกรหัสผิดในบัญชีของคุณหลายครั้งเกินไป บัญชีและรหัสสำรองที่ยังไม่ได้ใช้ของคุณยังปลอดภัย",
+  "auth.verify_2fa.cooldown_time_left": "เวลาที่เหลือ",
+  "auth.verify_2fa.cooldown_over": "ครบเวลารอแล้ว เข้าสู่ระบบอีกครั้งเพื่อเริ่มขั้นตอนการยืนยันใหม่"
 }

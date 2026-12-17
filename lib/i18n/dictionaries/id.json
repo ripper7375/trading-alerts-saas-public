@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "Jika Anda memverifikasi akun LINE untuk memulai uji coba gratis di Thailand, kami menerima pengenal akun dari LINE dan hanya menyimpan hash berkuncinya, agar setiap akun LINE mendapat satu uji coba gratis.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "Jika Anda membayar lewat transfer bank atau PromptPay, kami mengumpulkan bukti pembayaran yang Anda unggah, yang mungkin menampilkan nama dan detail rekening bank Anda. Kami menyimpannya secara tertutup dan memakainya untuk memeriksa pembayaran serta menyimpan catatan akuntansi.",
   "billing.paid_via_transfer": "Dibayar lewat transfer bank atau PromptPay",
-  "pricing.tax_excluded": "Harga belum termasuk pajak. Jika kami wajib memungut pajak di negara Anda, pajak akan ditambahkan saat pembayaran."
+  "pricing.tax_excluded": "Harga belum termasuk pajak. Jika kami wajib memungut pajak di negara Anda, pajak akan ditambahkan saat pembayaran.",
+  "auth.verify_2fa.attempts_left": "Sisa percobaan pada langkah masuk ini: {count}",
+  "auth.verify_2fa.backup_hint": "Kode tidak berfungsi? Pilih \"Gunakan Kode Cadangan\" sekarang, sebelum langkah masuk ini kedaluwarsa.",
+  "auth.verify_2fa.expired_title": "Langkah Verifikasi Kedaluwarsa",
+  "auth.verify_2fa.expired_body": "Setiap langkah masuk mengizinkan 5 percobaan dan berlaku selama 5 menit. Kode cadangan Anda yang belum dipakai masih berlaku. Anda hanya perlu memulai langkah masuk baru.",
+  "auth.verify_2fa.expired_step_sign_in": "Pilih \"Kembali ke Halaman Masuk\" lalu masuk lagi.",
+  "auth.verify_2fa.expired_step_backup": "Di layar verifikasi yang baru, pilih \"Gunakan Kode Cadangan\".",
+  "auth.verify_2fa.expired_step_enter": "Masukkan satu kode cadangan 8 karakter.",
+  "auth.verify_2fa.expired_cooldown_note": "Jika layar baru meminta Anda menunggu, berarti terlalu banyak kode salah dimasukkan pada akun Anda. Waktu tunggu paling lama 15 menit.",
+  "auth.verify_2fa.cooldown_title": "Harap Tunggu Sebelum Mencoba Lagi",
+  "auth.verify_2fa.cooldown_body": "Terlalu banyak kode salah dimasukkan pada akun Anda. Akun dan kode cadangan Anda yang belum dipakai tetap aman.",
+  "auth.verify_2fa.cooldown_time_left": "Sisa waktu",
+  "auth.verify_2fa.cooldown_over": "Waktu tunggu sudah selesai. Masuk lagi untuk memulai langkah verifikasi baru."
 }

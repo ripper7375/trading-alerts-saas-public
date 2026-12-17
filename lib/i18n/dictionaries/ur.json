@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "اگر آپ تھائی لینڈ میں مفت ٹرائل شروع کرنے کے لیے LINE اکاؤنٹ کی تصدیق کرتے ہیں تو ہمیں LINE سے اکاؤنٹ کا شناخت کنندہ ملتا ہے اور ہم صرف اس کا کلید والا ہیش رکھتے ہیں، تاکہ ہر LINE اکاؤنٹ کو ایک ہی مفت ٹرائل ملے۔",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "اگر آپ بینک ٹرانسفر یا PromptPay سے ادائیگی کرتے ہیں تو ہم آپ کی اپ لوڈ کی ہوئی ادائیگی کی رسید جمع کرتے ہیں، جس میں آپ کا نام اور بینک اکاؤنٹ کی تفصیلات نظر آ سکتی ہیں۔ ہم اسے نجی طور پر محفوظ رکھتے ہیں اور ادائیگی کی جانچ اور حسابی ریکارڈ کے لیے استعمال کرتے ہیں۔",
   "billing.paid_via_transfer": "بینک ٹرانسفر یا PromptPay سے ادائیگی کی گئی",
-  "pricing.tax_excluded": "قیمتوں میں ٹیکس شامل نہیں ہے۔ اگر آپ کے ملک میں ہم پر ٹیکس وصول کرنا لازم ہو تو وہ چیک آؤٹ پر شامل کیا جائے گا۔"
+  "pricing.tax_excluded": "قیمتوں میں ٹیکس شامل نہیں ہے۔ اگر آپ کے ملک میں ہم پر ٹیکس وصول کرنا لازم ہو تو وہ چیک آؤٹ پر شامل کیا جائے گا۔",
+  "auth.verify_2fa.attempts_left": "اس سائن اِن مرحلے میں باقی کوششیں: {count}",
+  "auth.verify_2fa.backup_hint": "کوڈ کام نہیں کر رہے؟ اس سائن اِن مرحلے کی میعاد ختم ہونے سے پہلے ابھی \"بیک اپ کوڈ استعمال کریں\" منتخب کریں۔",
+  "auth.verify_2fa.expired_title": "تصدیقی مرحلے کی میعاد ختم ہو گئی",
+  "auth.verify_2fa.expired_body": "ہر سائن اِن مرحلے میں 5 کوششوں کی اجازت ہے اور یہ 5 منٹ تک رہتا ہے۔ آپ کے غیر استعمال شدہ بیک اپ کوڈز اب بھی کارآمد ہیں۔ آپ کو صرف ایک نیا سائن اِن مرحلہ درکار ہے۔",
+  "auth.verify_2fa.expired_step_sign_in": "\"سائن اِن پر واپس جائیں\" منتخب کریں اور دوبارہ سائن اِن کریں۔",
+  "auth.verify_2fa.expired_step_backup": "نئی تصدیقی اسکرین پر \"بیک اپ کوڈ استعمال کریں\" منتخب کریں۔",
+  "auth.verify_2fa.expired_step_enter": "8 حروف والا بیک اپ کوڈ درج کریں۔",
+  "auth.verify_2fa.expired_cooldown_note": "اگر نئی اسکرین آپ سے انتظار کرنے کو کہے تو اس کا مطلب ہے کہ آپ کے اکاؤنٹ پر بہت زیادہ غلط کوڈ درج کیے گئے۔ انتظار زیادہ سے زیادہ 15 منٹ کا ہے۔",
+  "auth.verify_2fa.cooldown_title": "دوبارہ کوشش سے پہلے انتظار کریں",
+  "auth.verify_2fa.cooldown_body": "آپ کے اکاؤنٹ پر بہت زیادہ غلط کوڈ درج کیے گئے۔ آپ کا اکاؤنٹ اور آپ کے غیر استعمال شدہ بیک اپ کوڈز محفوظ ہیں۔",
+  "auth.verify_2fa.cooldown_time_left": "باقی وقت",
+  "auth.verify_2fa.cooldown_over": "انتظار ختم ہو گیا۔ نیا تصدیقی مرحلہ حاصل کرنے کے لیے دوبارہ سائن اِن کریں۔"
 }

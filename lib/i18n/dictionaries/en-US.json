@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.",
   "billing.paid_via_transfer": "Paid by bank transfer or PromptPay",
-  "pricing.tax_excluded": "Prices exclude taxes. Where we are required to collect tax in your country, it is added at checkout."
+  "pricing.tax_excluded": "Prices exclude taxes. Where we are required to collect tax in your country, it is added at checkout.",
+  "auth.verify_2fa.attempts_left": "Attempts left on this sign-in step: {count}",
+  "auth.verify_2fa.backup_hint": "Codes not working? Choose \"Use Backup Code\" now, before this sign-in step expires.",
+  "auth.verify_2fa.expired_title": "Verification Step Expired",
+  "auth.verify_2fa.expired_body": "Each sign-in step allows 5 attempts and lasts 5 minutes. Your unused Backup Codes are still valid. You only need a new sign-in step.",
+  "auth.verify_2fa.expired_step_sign_in": "Choose \"Return to Sign In\" and sign in again.",
+  "auth.verify_2fa.expired_step_backup": "On the new verification screen, choose \"Use Backup Code\".",
+  "auth.verify_2fa.expired_step_enter": "Enter an 8-character Backup Code.",
+  "auth.verify_2fa.expired_cooldown_note": "If the new screen asks you to wait, too many wrong codes were entered on your account. The wait is at most 15 minutes.",
+  "auth.verify_2fa.cooldown_title": "Please Wait Before Retrying",
+  "auth.verify_2fa.cooldown_body": "Too many wrong codes were entered on your account. Your account and your unused Backup Codes are safe.",
+  "auth.verify_2fa.cooldown_time_left": "Time left",
+  "auth.verify_2fa.cooldown_over": "The wait is over. Sign in again to get a new verification step."
 }

@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "Tayland'da ücretsiz denemeye başlamak için bir LINE hesabını doğrularsanız, LINE'dan bir hesap tanımlayıcısı alırız ve her LINE hesabının tek bir ücretsiz deneme hakkı olması için yalnızca anahtarlı özetini saklarız.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "Banka havalesi veya PromptPay ile ödeme yaparsanız, yüklediğiniz ödeme dekontunu toplarız; dekontta adınız ve banka hesabı bilgileriniz görünebilir. Dekontu gizli olarak saklar, ödemenizi kontrol etmek ve muhasebe kayıtlarını tutmak için kullanırız.",
   "billing.paid_via_transfer": "Banka havalesi veya PromptPay ile ödendi",
-  "pricing.tax_excluded": "Fiyatlara vergiler dahil değildir. Ülkenizde vergi tahsil etmemiz gerekiyorsa, vergi ödeme sırasında eklenir."
+  "pricing.tax_excluded": "Fiyatlara vergiler dahil değildir. Ülkenizde vergi tahsil etmemiz gerekiyorsa, vergi ödeme sırasında eklenir.",
+  "auth.verify_2fa.attempts_left": "Bu giriş adımında kalan deneme sayısı: {count}",
+  "auth.verify_2fa.backup_hint": "Kodlar çalışmıyor mu? Bu giriş adımının süresi dolmadan şimdi \"Yedek Kod Kullan\" seçeneğini kullanın.",
+  "auth.verify_2fa.expired_title": "Doğrulama Adımının Süresi Doldu",
+  "auth.verify_2fa.expired_body": "Her giriş adımında 5 deneme hakkı vardır ve adım 5 dakika sürer. Kullanmadığınız yedek kodlar hâlâ geçerlidir. Yalnızca yeni bir giriş adımı başlatmanız gerekir.",
+  "auth.verify_2fa.expired_step_sign_in": "\"Girişe Dön\" seçeneğine dokunup yeniden giriş yapın.",
+  "auth.verify_2fa.expired_step_backup": "Yeni doğrulama ekranında \"Yedek Kod Kullan\" seçeneğini kullanın.",
+  "auth.verify_2fa.expired_step_enter": "8 karakterlik bir yedek kod girin.",
+  "auth.verify_2fa.expired_cooldown_note": "Yeni ekran beklemenizi isterse hesabınızda çok fazla hatalı kod girilmiş demektir. Bekleme süresi en fazla 15 dakikadır.",
+  "auth.verify_2fa.cooldown_title": "Tekrar Denemeden Önce Bekleyin",
+  "auth.verify_2fa.cooldown_body": "Hesabınızda çok fazla hatalı kod girildi. Hesabınız ve kullanmadığınız yedek kodlar güvende.",
+  "auth.verify_2fa.cooldown_time_left": "Kalan süre",
+  "auth.verify_2fa.cooldown_over": "Bekleme süresi doldu. Yeni bir doğrulama adımı için tekrar giriş yapın."
 }

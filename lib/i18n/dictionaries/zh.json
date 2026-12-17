@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "如果您为在泰国开始免费试用而验证 LINE 账户，我们会从 LINE 收到账户标识符，并且只保存其带密钥的哈希值，以便每个 LINE 账户仅获得一次免费试用。",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "如果您通过银行转账或 PromptPay 付款，我们会收集您上传的付款凭证，其中可能显示您的姓名和银行账户信息。我们将其非公开保存，用于核对付款并保留会计记录。",
   "billing.paid_via_transfer": "已通过银行转账或 PromptPay 付款",
-  "pricing.tax_excluded": "价格不含税。如果我们必须在您所在的国家/地区代收税款，税款将在结账时加收。"
+  "pricing.tax_excluded": "价格不含税。如果我们必须在您所在的国家/地区代收税款，税款将在结账时加收。",
+  "auth.verify_2fa.attempts_left": "本次登录步骤剩余尝试次数：{count}",
+  "auth.verify_2fa.backup_hint": "验证码一直不对？请在本次登录步骤失效前，现在就选择“使用备用代码”。",
+  "auth.verify_2fa.expired_title": "验证步骤已过期",
+  "auth.verify_2fa.expired_body": "每个登录步骤最多可尝试 5 次，有效期 5 分钟。您未使用过的备用代码仍然有效，只需重新开始一个登录步骤。",
+  "auth.verify_2fa.expired_step_sign_in": "选择“返回登录”并重新登录。",
+  "auth.verify_2fa.expired_step_backup": "在新的验证页面上选择“使用备用代码”。",
+  "auth.verify_2fa.expired_step_enter": "输入一个 8 位备用代码。",
+  "auth.verify_2fa.expired_cooldown_note": "如果新页面要求您等待，说明您的账户输入错误验证码次数过多。最长等待 15 分钟。",
+  "auth.verify_2fa.cooldown_title": "请稍候再试",
+  "auth.verify_2fa.cooldown_body": "您的账户输入错误验证码次数过多。您的账户和未使用过的备用代码都是安全的。",
+  "auth.verify_2fa.cooldown_time_left": "剩余时间",
+  "auth.verify_2fa.cooldown_over": "等待时间已结束。请重新登录以开始新的验证步骤。"
 }

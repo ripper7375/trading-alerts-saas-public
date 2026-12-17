@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "태국에서 무료 체험을 시작하기 위해 LINE 계정을 인증하면, 당사는 LINE으로부터 계정 식별자를 받아 키를 적용한 해시값만 보관합니다. 이는 LINE 계정당 무료 체험을 한 번만 제공하기 위해서입니다.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "계좌 이체 또는 PromptPay로 결제하면 업로드한 결제 확인증을 수집하며, 여기에는 이름과 은행 계좌 정보가 표시될 수 있습니다. 당사는 이를 비공개로 보관하고 결제 확인과 회계 기록에 사용합니다.",
   "billing.paid_via_transfer": "계좌 이체 또는 PromptPay로 결제됨",
-  "pricing.tax_excluded": "가격에는 세금이 포함되어 있지 않습니다. 고객님의 국가에서 당사가 세금을 징수해야 하는 경우 결제 시 추가됩니다."
+  "pricing.tax_excluded": "가격에는 세금이 포함되어 있지 않습니다. 고객님의 국가에서 당사가 세금을 징수해야 하는 경우 결제 시 추가됩니다.",
+  "auth.verify_2fa.attempts_left": "이번 로그인 단계에서 남은 시도 횟수: {count}",
+  "auth.verify_2fa.backup_hint": "코드가 인증되지 않나요? 이 로그인 단계가 만료되기 전에 지금 \"백업 코드 사용\"을(를) 선택하세요.",
+  "auth.verify_2fa.expired_title": "인증 단계가 만료되었습니다",
+  "auth.verify_2fa.expired_body": "로그인 단계마다 5번까지 시도할 수 있으며 5분 동안 유효합니다. 사용하지 않은 백업 코드는 계속 유효합니다. 새 로그인 단계만 시작하면 됩니다.",
+  "auth.verify_2fa.expired_step_sign_in": "\"로그인으로 돌아가기\"을(를) 선택하고 다시 로그인하세요.",
+  "auth.verify_2fa.expired_step_backup": "새 인증 화면에서 \"백업 코드 사용\"을(를) 선택하세요.",
+  "auth.verify_2fa.expired_step_enter": "8자리 백업 코드를 입력하세요.",
+  "auth.verify_2fa.expired_cooldown_note": "새 화면에서 기다리라고 하면 계정에 잘못된 코드가 너무 많이 입력된 것입니다. 대기 시간은 최대 15분입니다.",
+  "auth.verify_2fa.cooldown_title": "잠시 후 다시 시도하세요",
+  "auth.verify_2fa.cooldown_body": "계정에 잘못된 코드가 너무 많이 입력되었습니다. 계정과 사용하지 않은 백업 코드는 안전합니다.",
+  "auth.verify_2fa.cooldown_time_left": "남은 시간",
+  "auth.verify_2fa.cooldown_over": "대기 시간이 끝났습니다. 다시 로그인하여 새 인증 단계를 시작하세요."
 }

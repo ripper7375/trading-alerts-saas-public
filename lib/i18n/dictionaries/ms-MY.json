@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "Jika anda mengesahkan akaun LINE untuk memulakan percubaan percuma di Thailand, kami menerima pengecam akaun daripada LINE dan hanya menyimpan cincangan berkuncinya, supaya setiap akaun LINE mendapat satu percubaan percuma.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "Jika anda membayar melalui pindahan bank atau PromptPay, kami mengumpul slip bayaran yang anda muat naik, yang mungkin memaparkan nama dan butiran akaun bank anda. Kami menyimpannya secara peribadi dan menggunakannya untuk menyemak bayaran anda serta menyimpan rekod perakaunan.",
   "billing.paid_via_transfer": "Dibayar melalui pindahan bank atau PromptPay",
-  "pricing.tax_excluded": "Harga tidak termasuk cukai. Jika kami dikehendaki mengutip cukai di negara anda, cukai akan ditambah semasa pembayaran."
+  "pricing.tax_excluded": "Harga tidak termasuk cukai. Jika kami dikehendaki mengutip cukai di negara anda, cukai akan ditambah semasa pembayaran.",
+  "auth.verify_2fa.attempts_left": "Baki percubaan pada langkah log masuk ini: {count}",
+  "auth.verify_2fa.backup_hint": "Kod tidak berfungsi? Pilih \"Guna Kod Sandaran\" sekarang, sebelum langkah log masuk ini tamat tempoh.",
+  "auth.verify_2fa.expired_title": "Langkah Pengesahan Telah Tamat Tempoh",
+  "auth.verify_2fa.expired_body": "Setiap langkah log masuk membenarkan 5 percubaan dan sah selama 5 minit. Kod sandaran anda yang belum digunakan masih sah. Anda hanya perlu memulakan langkah log masuk baharu.",
+  "auth.verify_2fa.expired_step_sign_in": "Pilih \"Kembali ke Log Masuk\" dan log masuk semula.",
+  "auth.verify_2fa.expired_step_backup": "Pada skrin pengesahan yang baharu, pilih \"Guna Kod Sandaran\".",
+  "auth.verify_2fa.expired_step_enter": "Masukkan satu kod sandaran 8 aksara.",
+  "auth.verify_2fa.expired_cooldown_note": "Jika skrin baharu meminta anda menunggu, bermakna terlalu banyak kod salah telah dimasukkan pada akaun anda. Tempoh menunggu paling lama 15 minit.",
+  "auth.verify_2fa.cooldown_title": "Sila Tunggu Sebelum Mencuba Lagi",
+  "auth.verify_2fa.cooldown_body": "Terlalu banyak kod salah telah dimasukkan pada akaun anda. Akaun dan kod sandaran anda yang belum digunakan adalah selamat.",
+  "auth.verify_2fa.cooldown_time_left": "Baki masa",
+  "auth.verify_2fa.cooldown_over": "Tempoh menunggu sudah tamat. Log masuk semula untuk memulakan langkah pengesahan baharu."
 }

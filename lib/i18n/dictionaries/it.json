@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "Se verifichi un account LINE per avviare la prova gratuita in Thailandia, riceviamo da LINE un identificativo dell'account e ne conserviamo solo l'hash con chiave, così che ogni account LINE abbia una sola prova gratuita.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "Se paghi con bonifico o PromptPay, raccogliamo la ricevuta di pagamento che carichi, che può riportare il tuo nome e i dati del conto bancario. La conserviamo in modo privato e la usiamo per verificare il pagamento e tenere le registrazioni contabili.",
   "billing.paid_via_transfer": "Pagato con bonifico bancario o PromptPay",
-  "pricing.tax_excluded": "I prezzi sono al netto delle imposte. Se siamo tenuti a riscuotere imposte nel tuo paese, vengono aggiunte al momento del pagamento."
+  "pricing.tax_excluded": "I prezzi sono al netto delle imposte. Se siamo tenuti a riscuotere imposte nel tuo paese, vengono aggiunte al momento del pagamento.",
+  "auth.verify_2fa.attempts_left": "Tentativi rimasti per questo passaggio di accesso: {count}",
+  "auth.verify_2fa.backup_hint": "I codici non funzionano? Scegli \"Usa codice di backup\" adesso, prima che questo passaggio di accesso scada.",
+  "auth.verify_2fa.expired_title": "Passaggio di verifica scaduto",
+  "auth.verify_2fa.expired_body": "Ogni passaggio di accesso consente 5 tentativi e dura 5 minuti. I codici di backup non ancora usati restano validi. Ti serve solo un nuovo passaggio di accesso.",
+  "auth.verify_2fa.expired_step_sign_in": "Scegli \"Torna ad Accedi\" e accedi di nuovo.",
+  "auth.verify_2fa.expired_step_backup": "Nella nuova schermata di verifica, scegli \"Usa codice di backup\".",
+  "auth.verify_2fa.expired_step_enter": "Inserisci un codice di backup di 8 caratteri.",
+  "auth.verify_2fa.expired_cooldown_note": "Se la nuova schermata ti chiede di attendere, sul tuo account sono stati inseriti troppi codici errati. L'attesa è di 15 minuti al massimo.",
+  "auth.verify_2fa.cooldown_title": "Attendi prima di riprovare",
+  "auth.verify_2fa.cooldown_body": "Sul tuo account sono stati inseriti troppi codici errati. Il tuo account e i codici di backup non ancora usati sono al sicuro.",
+  "auth.verify_2fa.cooldown_time_left": "Tempo rimanente",
+  "auth.verify_2fa.cooldown_over": "L'attesa è finita. Accedi di nuovo per ottenere un nuovo passaggio di verifica."
 }

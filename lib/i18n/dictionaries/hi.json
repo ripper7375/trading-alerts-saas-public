@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "अगर आप थाईलैंड में मुफ़्त ट्रायल शुरू करने के लिए LINE खाता सत्यापित करते हैं, तो हमें LINE से खाते का पहचानकर्ता मिलता है और हम केवल उसका कुंजी-युक्त हैश रखते हैं, ताकि हर LINE खाते को एक ही मुफ़्त ट्रायल मिले।",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "अगर आप बैंक ट्रांसफ़र या PromptPay से भुगतान करते हैं, तो हम आपकी अपलोड की हुई भुगतान पर्ची एकत्र करते हैं, जिसमें आपका नाम और बैंक खाते का विवरण दिख सकता है। हम इसे निजी रूप से रखते हैं और भुगतान जाँचने तथा लेखा रिकॉर्ड रखने के लिए इस्तेमाल करते हैं।",
   "billing.paid_via_transfer": "बैंक ट्रांसफ़र या PromptPay से भुगतान किया गया",
-  "pricing.tax_excluded": "कीमतों में कर शामिल नहीं है। यदि आपके देश में हमें कर वसूलना आवश्यक है, तो वह चेकआउट पर जोड़ा जाएगा।"
+  "pricing.tax_excluded": "कीमतों में कर शामिल नहीं है। यदि आपके देश में हमें कर वसूलना आवश्यक है, तो वह चेकआउट पर जोड़ा जाएगा।",
+  "auth.verify_2fa.attempts_left": "इस साइन इन चरण में बचे प्रयास: {count}",
+  "auth.verify_2fa.backup_hint": "कोड काम नहीं कर रहे? इस साइन इन चरण की समय-सीमा समाप्त होने से पहले अभी \"बैकअप कोड का उपयोग करें\" चुनें।",
+  "auth.verify_2fa.expired_title": "सत्यापन चरण की समय-सीमा समाप्त हो गई",
+  "auth.verify_2fa.expired_body": "हर साइन इन चरण में 5 प्रयास मिलते हैं और वह 5 मिनट तक चलता है। आपके बिना इस्तेमाल किए बैकअप कोड अब भी मान्य हैं। आपको बस एक नया साइन इन चरण चाहिए।",
+  "auth.verify_2fa.expired_step_sign_in": "\"साइन इन पर वापस जाएँ\" चुनें और दोबारा साइन इन करें।",
+  "auth.verify_2fa.expired_step_backup": "नई सत्यापन स्क्रीन पर \"बैकअप कोड का उपयोग करें\" चुनें।",
+  "auth.verify_2fa.expired_step_enter": "8-अक्षर वाला बैकअप कोड दर्ज करें।",
+  "auth.verify_2fa.expired_cooldown_note": "अगर नई स्क्रीन आपसे इंतज़ार करने को कहे, तो आपके खाते पर बहुत अधिक गलत कोड दर्ज किए गए हैं। इंतज़ार ज़्यादा से ज़्यादा 15 मिनट का है।",
+  "auth.verify_2fa.cooldown_title": "दोबारा कोशिश करने से पहले प्रतीक्षा करें",
+  "auth.verify_2fa.cooldown_body": "आपके खाते पर बहुत अधिक गलत कोड दर्ज किए गए। आपका खाता और बिना इस्तेमाल किए बैकअप कोड सुरक्षित हैं।",
+  "auth.verify_2fa.cooldown_time_left": "बचा हुआ समय",
+  "auth.verify_2fa.cooldown_over": "इंतज़ार खत्म हुआ। नया सत्यापन चरण पाने के लिए दोबारा साइन इन करें।"
 }

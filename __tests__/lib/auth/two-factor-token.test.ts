@@ -153,6 +153,7 @@ import {
   isConsumed,
   registerAttempt,
   reserveUserTwoFactorAttempt,
+  reserveUserTwoFactorAttemptWithVerdict,
   signChallenge,
   signCompletion,
   twoFactorKeys,
@@ -495,6 +496,38 @@ describe('the Redis helpers', () => {
     }
   );
 
+  it('reserveUserTwoFactorAttemptWithVerdict counts on the same budget and says how long is left', async () => {
+    for (let attempt = 1; attempt <= 10; attempt += 1) {
+      await expect(
+        reserveUserTwoFactorAttemptWithVerdict('U1')
+      ).resolves.toEqual({ blocked: false, retryAfterSeconds: 0 });
+    }
+    await expect(reserveUserTwoFactorAttemptWithVerdict('U1')).resolves.toEqual(
+      { blocked: true, retryAfterSeconds: 900 }
+    );
+    // The boolean helper spends the same counter.
+    await expect(reserveUserTwoFactorAttempt('U1')).resolves.toBe(true);
+    expect(mockRedisStore.get('2fa:fail:U1')).toEqual({
+      value: '12',
+      ttl: 900,
+    });
+  });
+
+  it.each([
+    ['the seconds left of a running window', 100, 100],
+    ['at least one second in the last second', 0, 1],
+    ['a full window for a counter that lost its lifetime', null, 900],
+  ])(
+    'reserveUserTwoFactorAttemptWithVerdict: blocked, %s',
+    async (_name, ttl, retryAfterSeconds) => {
+      mockRedisStore.set('2fa:fail:U1', { value: '10', ttl });
+
+      await expect(
+        reserveUserTwoFactorAttemptWithVerdict('U1')
+      ).resolves.toEqual({ blocked: true, retryAfterSeconds });
+    }
+  );
+
   it('clearUserTwoFactorFailures forgets that user only', async () => {
     mockRedisStore.set('2fa:fail:U1', { value: '9', ttl: 900 });
     mockRedisStore.set('2fa:fail:U2', { value: '9', ttl: 900 });
@@ -509,6 +542,10 @@ describe('the Redis helpers', () => {
     ['isConsumed', () => isConsumed('k')],
     ['registerAttempt', () => registerAttempt('J1')],
     ['reserveUserTwoFactorAttempt', () => reserveUserTwoFactorAttempt('U1')],
+    [
+      'reserveUserTwoFactorAttemptWithVerdict',
+      () => reserveUserTwoFactorAttemptWithVerdict('U1'),
+    ],
     ['clearUserTwoFactorFailures', () => clearUserTwoFactorFailures('U1')],
   ])(
     '%s turns every Redis error into TwoFactorUnavailableError',
@@ -633,6 +670,7 @@ describe('POST /api/user/2fa/verify', () => {
     expect(sixth.status).toBe(429);
     expect(sixth.body).toEqual({
       error: 'Too many attempts. Please log in again.',
+      reason: 'CHALLENGE_EXPIRED',
     });
     expect(mockVerifyTOTP).toHaveBeenCalledTimes(5);
     expect(mockRedisStore.has(`2fa:used:${jti}`)).toBe(true);
@@ -823,13 +861,49 @@ describe('POST /api/user/2fa/verify', () => {
     const eleventh = await post('123456', fourth.token);
 
     expect(eleventh.status).toBe(429);
-    expect(eleventh.body).toEqual(TOO_MANY);
+    expect(eleventh.body).toEqual({
+      ...TOO_MANY,
+      reason: 'USER_COOLDOWN',
+      retryAfterSeconds: 900,
+    });
     expect(mockVerifyTOTP).not.toHaveBeenCalled();
     expect(mockRedisStore.has(`2fa:used:${fourth.jti}`)).toBe(true);
     expect(mockRedisStore.get(FAILURES)).toEqual({ value: '11', ttl: 900 });
     // The burned challenge stays dead even if the budget comes back.
     mockRedisStore.delete(FAILURES);
     expect((await post('123456', fourth.token)).status).toBe(401);
+  });
+
+  it('the cooldown answer carries the seconds left, in the body and in Retry-After', async () => {
+    mockRedisStore.set(FAILURES, { value: '10', ttl: 321 });
+
+    const response = await POST(
+      verifyRequest({ code: '123456', token: challenge().token })
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('321');
+    await expect(response.json()).resolves.toEqual({
+      ...TOO_MANY,
+      reason: 'USER_COOLDOWN',
+      retryAfterSeconds: 321,
+    });
+  });
+
+  it('a worn-out challenge sends no Retry-After: a new sign-in works at once', async () => {
+    const worn = challenge();
+    mockRedisStore.set(`2fa:attempts:${worn.jti}`, { value: '5', ttl: 300 });
+
+    const response = await POST(
+      verifyRequest({ code: '123456', token: worn.token })
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBeNull();
+    await expect(response.json()).resolves.toEqual({
+      ...TOO_MANY,
+      reason: 'CHALLENGE_EXPIRED',
+    });
   });
 
   it('wrong backup codes and wrong TOTP codes share the budget', async () => {

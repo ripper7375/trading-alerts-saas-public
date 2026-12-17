@@ -18,7 +18,7 @@ import {
   consumeOnce,
   isConsumed,
   registerAttempt,
-  reserveUserTwoFactorAttempt,
+  reserveUserTwoFactorAttemptWithVerdict,
   signCompletion,
   twoFactorKeys,
   verifyTwoFactorToken,
@@ -49,6 +49,9 @@ interface UserWith2FA {
  * - Counts the attempts against that challenge: the 6th is a 429 and burns it
  * - Counts them against the user too: after 10 wrong codes in 15 minutes, on any challenges,
  *   the next one is the same 429; only a right code gives the budget back
+ * - A 429 says which of the two it was: `reason` `CHALLENGE_EXPIRED` (sign in again now) or
+ *   `USER_COOLDOWN` with `retryAfterSeconds` and `Retry-After` (wait). In the body, because the
+ *   proxy to operation-service forwards no headers
  * - Validates TOTP (each code once) or backup code
  * - Marks backup codes as used
  * - On success spends the challenge and returns a one-use COMPLETION token
@@ -71,10 +74,19 @@ function invalidTokenResponse(): NextResponse {
   );
 }
 
-function tooManyAttemptsResponse(): NextResponse {
+type Lockout =
+  | { reason: 'CHALLENGE_EXPIRED' }
+  | { reason: 'USER_COOLDOWN'; retryAfterSeconds: number };
+
+function tooManyAttemptsResponse(lockout: Lockout): NextResponse {
   return NextResponse.json(
-    { error: 'Too many attempts. Please log in again.' },
-    { status: 429 }
+    { error: 'Too many attempts. Please log in again.', ...lockout },
+    {
+      status: 429,
+      ...(lockout.reason === 'USER_COOLDOWN'
+        ? { headers: { 'Retry-After': String(lockout.retryAfterSeconds) } }
+        : {}),
+    }
   );
 }
 
@@ -127,7 +139,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if ((await registerAttempt(challenge.jti)) > MAX_CODE_ATTEMPTS) {
       await consumeOnce(twoFactorKeys.used(challenge.jti));
-      return tooManyAttemptsResponse();
+      return tooManyAttemptsResponse({ reason: 'CHALLENGE_EXPIRED' });
     }
 
     // Get user with 2FA data
@@ -155,9 +167,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     // The user's budget of wrong codes, counted before the code is looked at.
-    if (await reserveUserTwoFactorAttempt(user.id)) {
+    const budget = await reserveUserTwoFactorAttemptWithVerdict(user.id);
+    if (budget.blocked) {
       await consumeOnce(twoFactorKeys.used(challenge.jti));
-      return tooManyAttemptsResponse();
+      return tooManyAttemptsResponse({
+        reason: 'USER_COOLDOWN',
+        retryAfterSeconds: budget.retryAfterSeconds,
+      });
     }
 
     // Normalize code (remove dashes/spaces)

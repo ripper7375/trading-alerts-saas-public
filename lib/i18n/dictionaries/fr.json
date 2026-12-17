@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "Si vous vérifiez un compte LINE pour démarrer l'essai gratuit en Thaïlande, nous recevons de LINE un identifiant de compte et n'en conservons qu'une empreinte à clé, afin que chaque compte LINE bénéficie d'un seul essai gratuit.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "Si vous payez par virement bancaire ou PromptPay, nous collectons le justificatif de paiement que vous téléversez, qui peut faire apparaître votre nom et vos coordonnées bancaires. Nous le conservons de manière privée et l'utilisons pour vérifier votre paiement et tenir la comptabilité.",
   "billing.paid_via_transfer": "Payé par virement bancaire ou PromptPay",
-  "pricing.tax_excluded": "Prix hors taxes. Si nous sommes tenus de percevoir une taxe dans votre pays, elle est ajoutée au moment du paiement."
+  "pricing.tax_excluded": "Prix hors taxes. Si nous sommes tenus de percevoir une taxe dans votre pays, elle est ajoutée au moment du paiement.",
+  "auth.verify_2fa.attempts_left": "Tentatives restantes pour cette étape de connexion : {count}",
+  "auth.verify_2fa.backup_hint": "Les codes ne fonctionnent pas ? Choisissez « Utiliser un code de secours » maintenant, avant que cette étape de connexion n'expire.",
+  "auth.verify_2fa.expired_title": "Étape de vérification expirée",
+  "auth.verify_2fa.expired_body": "Chaque étape de connexion autorise 5 tentatives et dure 5 minutes. Vos codes de secours non utilisés restent valables. Il vous faut seulement une nouvelle étape de connexion.",
+  "auth.verify_2fa.expired_step_sign_in": "Choisissez « Retour à la connexion » et reconnectez-vous.",
+  "auth.verify_2fa.expired_step_backup": "Sur le nouvel écran de vérification, choisissez « Utiliser un code de secours ».",
+  "auth.verify_2fa.expired_step_enter": "Saisissez un code de secours à 8 caractères.",
+  "auth.verify_2fa.expired_cooldown_note": "Si le nouvel écran vous demande d'attendre, c'est que trop de codes erronés ont été saisis sur votre compte. L'attente est de 15 minutes au maximum.",
+  "auth.verify_2fa.cooldown_title": "Veuillez patienter avant de réessayer",
+  "auth.verify_2fa.cooldown_body": "Trop de codes erronés ont été saisis sur votre compte. Votre compte et vos codes de secours non utilisés sont en sécurité.",
+  "auth.verify_2fa.cooldown_time_left": "Temps restant",
+  "auth.verify_2fa.cooldown_over": "L'attente est terminée. Reconnectez-vous pour obtenir une nouvelle étape de vérification."
 }

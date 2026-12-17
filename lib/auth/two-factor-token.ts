@@ -318,16 +318,21 @@ export function clearStepUpAttempts(userId: string): Promise<void> {
  * look at a counter still under the limit; a right code gives the budget back with
  * `clearUserTwoFactorFailures`. Fails CLOSED when Redis is down.
  */
-export function reserveUserTwoFactorAttempt(userId: string): Promise<boolean> {
-  return withRedis(async (redis) => {
-    const key = twoFactorKeys.userFailures(userId);
-    const count = await redis.incr(key);
-    if ((await redis.ttl(key)) < 0) {
-      // A new counter, or one that lost its EXPIRE: the window starts here and is not extended.
-      await redis.expire(key, USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS);
-    }
-    return count > USER_TWO_FACTOR_FAILURE_LIMIT;
-  });
+export async function reserveUserTwoFactorAttempt(
+  userId: string
+): Promise<boolean> {
+  return (await reserveUserTwoFactorAttemptWithVerdict(userId)).blocked;
+}
+
+/** The same attempt, on the same counter, with the seconds left when it is refused. */
+export function reserveUserTwoFactorAttemptWithVerdict(
+  userId: string
+): Promise<AttemptVerdict> {
+  return reserveWindowedAttempt(
+    twoFactorKeys.userFailures(userId),
+    USER_TWO_FACTOR_FAILURE_LIMIT,
+    USER_TWO_FACTOR_FAILURE_WINDOW_SECONDS
+  );
 }
 
 /**

@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "Si verificas una cuenta de LINE para empezar la prueba gratuita en Tailandia, recibimos de LINE un identificador de cuenta y solo guardamos su hash con clave, para que cada cuenta de LINE tenga una única prueba gratuita.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "Si pagas por transferencia bancaria o PromptPay, recogemos el comprobante de pago que subes, que puede mostrar tu nombre y datos de tu cuenta bancaria. Lo guardamos de forma privada y lo usamos para verificar tu pago y llevar los registros contables.",
   "billing.paid_via_transfer": "Pagado por transferencia bancaria o PromptPay",
-  "pricing.tax_excluded": "Los precios no incluyen impuestos. Si estamos obligados a recaudar impuestos en su país, se añaden al pagar."
+  "pricing.tax_excluded": "Los precios no incluyen impuestos. Si estamos obligados a recaudar impuestos en su país, se añaden al pagar.",
+  "auth.verify_2fa.attempts_left": "Intentos restantes en este paso de inicio de sesión: {count}",
+  "auth.verify_2fa.backup_hint": "¿Los códigos no funcionan? Elige \"Usar un código de respaldo\" ahora, antes de que este paso de inicio de sesión caduque.",
+  "auth.verify_2fa.expired_title": "El paso de verificación ha caducado",
+  "auth.verify_2fa.expired_body": "Cada paso de inicio de sesión permite 5 intentos y dura 5 minutos. Tus códigos de respaldo sin usar siguen siendo válidos. Solo necesitas un nuevo paso de inicio de sesión.",
+  "auth.verify_2fa.expired_step_sign_in": "Elige \"Volver al inicio de sesión\" y vuelve a iniciar sesión.",
+  "auth.verify_2fa.expired_step_backup": "En la nueva pantalla de verificación, elige \"Usar un código de respaldo\".",
+  "auth.verify_2fa.expired_step_enter": "Introduce un código de respaldo de 8 caracteres.",
+  "auth.verify_2fa.expired_cooldown_note": "Si la nueva pantalla te pide esperar, es porque se han introducido demasiados códigos incorrectos en tu cuenta. La espera es de 15 minutos como máximo.",
+  "auth.verify_2fa.cooldown_title": "Espera antes de volver a intentarlo",
+  "auth.verify_2fa.cooldown_body": "Se han introducido demasiados códigos incorrectos en tu cuenta. Tu cuenta y tus códigos de respaldo sin usar están a salvo.",
+  "auth.verify_2fa.cooldown_time_left": "Tiempo restante",
+  "auth.verify_2fa.cooldown_over": "La espera ha terminado. Vuelve a iniciar sesión para obtener un nuevo paso de verificación."
 }

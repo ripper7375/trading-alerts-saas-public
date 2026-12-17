@@ -5612,5 +5612,17 @@
   "If you verify a LINE account to start the free trial in Thailand, we receive an account identifier from LINE and keep only a keyed hash of it, so that each LINE account gets one free trial.": "Wenn du ein LINE-Konto bestätigst, um den kostenlosen Test in Thailand zu starten, erhalten wir von LINE eine Kontokennung und speichern nur ihren schlüsselbasierten Hashwert, damit jedes LINE-Konto genau einen kostenlosen Test erhält.",
   "If you pay by bank transfer or PromptPay, we collect the payment slip you upload, which may show your name and bank account details. We store it privately and use it to check your payment and keep accounting records.": "Wenn du per Banküberweisung oder PromptPay bezahlst, erheben wir den von dir hochgeladenen Zahlungsbeleg, der deinen Namen und deine Bankverbindung zeigen kann. Wir speichern ihn nicht öffentlich und nutzen ihn, um deine Zahlung zu prüfen und Buchhaltungsunterlagen zu führen.",
   "billing.paid_via_transfer": "Bezahlt per Banküberweisung oder PromptPay",
-  "pricing.tax_excluded": "Preise zzgl. Steuern. Sofern wir in Ihrem Land Steuern erheben müssen, werden diese beim Bezahlen hinzugerechnet."
+  "pricing.tax_excluded": "Preise zzgl. Steuern. Sofern wir in Ihrem Land Steuern erheben müssen, werden diese beim Bezahlen hinzugerechnet.",
+  "auth.verify_2fa.attempts_left": "Verbleibende Versuche in diesem Anmeldeschritt: {count}",
+  "auth.verify_2fa.backup_hint": "Die Codes funktionieren nicht? Wählen Sie jetzt \"Backup-Code verwenden\", bevor dieser Anmeldeschritt abläuft.",
+  "auth.verify_2fa.expired_title": "Bestätigungsschritt abgelaufen",
+  "auth.verify_2fa.expired_body": "Jeder Anmeldeschritt erlaubt 5 Versuche und gilt 5 Minuten lang. Ihre noch nicht verwendeten Backup-Codes sind weiterhin gültig. Sie brauchen nur einen neuen Anmeldeschritt.",
+  "auth.verify_2fa.expired_step_sign_in": "Wählen Sie \"Zurück zur Anmeldung\" und melden Sie sich erneut an.",
+  "auth.verify_2fa.expired_step_backup": "Wählen Sie auf dem neuen Bestätigungsbildschirm \"Backup-Code verwenden\".",
+  "auth.verify_2fa.expired_step_enter": "Geben Sie einen 8-stelligen Backup-Code ein.",
+  "auth.verify_2fa.expired_cooldown_note": "Wenn der neue Bildschirm Sie zum Warten auffordert, wurden zu viele falsche Codes für Ihr Konto eingegeben. Die Wartezeit beträgt höchstens 15 Minuten.",
+  "auth.verify_2fa.cooldown_title": "Bitte warten Sie, bevor Sie es erneut versuchen",
+  "auth.verify_2fa.cooldown_body": "Für Ihr Konto wurden zu viele falsche Codes eingegeben. Ihr Konto und Ihre noch nicht verwendeten Backup-Codes sind sicher.",
+  "auth.verify_2fa.cooldown_time_left": "Verbleibende Zeit",
+  "auth.verify_2fa.cooldown_over": "Die Wartezeit ist vorbei. Melden Sie sich erneut an, um einen neuen Bestätigungsschritt zu erhalten."
 }
