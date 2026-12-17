@@ -61,13 +61,28 @@ function termsOf(language: AgreementLanguage): ScheduleATerms {
   };
 }
 
+/**
+ * Remove every match of `re` until none is left. One pass can splice a new match together
+ * (`<!<!-- x -->-- y -->` leaves `<!-- y -->` behind), which is what CodeQL's "incomplete
+ * multi-character sanitization" rule flags.
+ */
+function stripUntilStable(input: string, re: RegExp): string {
+  let out = input;
+  for (;;) {
+    const next = out.replace(re, '');
+    if (next === out) return out;
+    out = next;
+  }
+}
+
 /** A small stack-based XML well-formedness check (no parser dependency). */
 function assertWellFormed(xml: string): void {
   const stack: string[] = [];
   const re = /<(\/?)([A-Za-z_][\w:.-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
-  const body = xml
-    .replace(/<\?[\s\S]*?\?>/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '');
+  const body = stripUntilStable(
+    stripUntilStable(xml, /<\?[\s\S]*?\?>/g),
+    /<!--[\s\S]*?-->/g
+  );
   let last = 0;
   for (const m of body.matchAll(re)) {
     // text between tags may not hold a bare '<'
