@@ -46,6 +46,9 @@ Full historical details of earlier builds live in
   support-chat socket ends with the session) is pushed; its server cap waits for the chat VPS. The attempt budgets for
   `2fa/disable`, backup-code regeneration and password change, the `/verify-2fa` recovery screens and the `/terminal` chart
   link fix are pushed, deployed and verified live on Production (2026-12-17, `origin/main` at `11ec21ac`).
+- **CI fix pending approval (2026-12-17):** the `operation-service` check failed on `users.password-budget.e2e.spec.ts` (a test
+  defect from `881b5204`). Fix is on `fix/operation-service-password-budget-e2e`, verified locally, not committed; see
+  [waiting-on.md](./waiting-on.md) §Security, CI & Governance.
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
   from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
@@ -71,6 +74,26 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-17 password-budget-e2e-ci-fix -->
+
+> **CI fix: `users.password-budget.e2e.spec.ts` (2026-12-17): fix on branch `fix/operation-service-password-budget-e2e` (cut from `main` at
+> `56b3e338`), NOT committed, pushed or opened as a PR. Stopped at the order's gate (e.1).**
+> **Needs from Davin:** approval to commit the spec and these state files, push the branch and open the PR to `main`; after that the
+> `NestJS Services CI / operation-service` check on the PR must be read and reported green. PR #606 and `feat/reseller-architecture` were not touched.
+> **Changed & verified:** only `operation-service/src/users/users.password-budget.e2e.spec.ts` (a test defect; no production code).
+> The file now binds the HTTP server once (`await app.listen(0)` in `beforeAll`), so `supertest` no longer starts and closes its own
+> listener when the first request of the 8-way burst finishes. Requests are tracked and awaited in `afterEach`, so none crosses into the
+> next test. The burst test uses `Promise.allSettled`, asserts 0 rejected, 5 x 401, 3 x 429 and 5 `bcrypt.compare` calls. `afterAll`
+> runs `closeAllConnections?.()` then `app.close()`. Evidence from `operation-service`: the spec passed 10 of 10 runs (14 tests each,
+> `--detectOpenHandles`, no warnings); `npm test -- --ci` passed twice (1339 tests, 1331 passed, 8 skipped); `prisma:generate`, the
+> `packages/types` build, `tsc --noEmit` and `npm run build` exit 0; prettier check passes. operation-service ESLint is N/A (no config, no
+> `lint` script; the root config ignores it).
+> **Unconfirmed / found:** the race did NOT reproduce on this machine (Windows, Node v24.22.3, 12 logical CPUs) before the fix: the spec
+> passed alone, under `--runInBand` and in the multi-worker run. The diagnosis (supertest 7.2.2 `lib/test.js` 61-63 and 141-154) is from reading code; CI
+> proof is the PR check. One local `npm test -- --ci` run before the fix failed in two unrelated suites (`correlation-id.middleware.e2e`:
+> "Jest worker ran out of memory"; `two-factor.service.spec`: libcrypto malloc failure in `scryptSync`), a local memory-pressure effect with 11
+> workers; both later full runs were green. No product defect was found in `users.service.ts` or `two-factor-token.util.ts`.
+
 <!-- session 2026-12-17 verify-2fa-recovery -->
 
 > **`/verify-2fa` recovery screens (2026-12-17, Milestone 2 of 2): pushed (`1bcc3acb`, `bfe83d4b`, `11ec21ac`), deployed and
@@ -87,17 +110,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** Davin reported the live check as passed, without detail; translations not read by native speakers;
 > the monolith `next build` was not run. `AllExceptionsFilter` drops any body field it does not build itself, so new ones need their
 > own handling there. Through the proxy, `Retry-After` is not forwarded (the body carries the seconds).
-
-<!-- session 2026-12-17 password-change-attempt-budget -->
-
-> **Password-change attempt budget (2026-12-17, Milestone 1 of 2): pushed (`881b5204`, `aa3a2581`, `9a417ff0`) with Milestone 2 at
-> `11ec21ac`, deployed and verified live on Production by Davin the same day.**
-> **Needs from Davin:** nothing; the live check is closed in [resolved-waiting-on.md](./history/resolved-waiting-on.md).
-> **Changed & verified:** both stacks give one user 5 current-password attempts per 15 minutes (`password-change:fail:<userId>`),
-> then 429 with `Retry-After`; Redis down is 503 and the old password stays. A right current password clears the count before
-> anything is written. No migration, variable, dependency, UI or dictionary change. `test:ci` 25351 (25284 passed, 67
-> skipped); operation-service 1328 (1320 passed, 8 skipped); both `tsc`, lint and the operation-service build exit 0; 20 of
-> 20 mutants killed.
-> **Unconfirmed / found:** Davin reported the live check as passed, without detail. `f62d5e95` was already on
-> `origin/main` when this was committed. In the operation-service HTTP spec, stubbing `bcrypt.hash` must pass string salts
-> through: `bcryptjs.compare` calls it.

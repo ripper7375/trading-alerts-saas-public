@@ -10,6 +10,20 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-17 password-change-attempt-budget -->
+
+> **Password-change attempt budget (2026-12-17, Milestone 1 of 2): pushed (`881b5204`, `aa3a2581`, `9a417ff0`) with Milestone 2 at
+> `11ec21ac`, deployed and verified live on Production by Davin the same day.**
+> **Needs from Davin:** nothing; the live check is closed in [resolved-waiting-on.md](./resolved-waiting-on.md).
+> **Changed & verified:** both stacks give one user 5 current-password attempts per 15 minutes (`password-change:fail:<userId>`),
+> then 429 with `Retry-After`; Redis down is 503 and the old password stays. A right current password clears the count before
+> anything is written. No migration, variable, dependency, UI or dictionary change. `test:ci` 25351 (25284 passed, 67
+> skipped); operation-service 1328 (1320 passed, 8 skipped); both `tsc`, lint and the operation-service build exit 0; 20 of
+> 20 mutants killed.
+> **Unconfirmed / found:** Davin reported the live check as passed, without detail. `f62d5e95` was already on
+> `origin/main` when this was committed. In the operation-service HTTP spec, stubbing `bcrypt.hash` must pass string salts
+> through: `bcryptjs.compare` calls it.
+
 <!-- session 2026-12-17 backup-codes-attempt-budget -->
 
 > **Backup-code regeneration attempt budget (2026-12-17): committed on `main` (`3458060a`, `20c37617`), NOT pushed or deployed.**
