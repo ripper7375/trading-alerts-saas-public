@@ -407,6 +407,11 @@ describe('TwoFactorService', () => {
       expect((sixth as HttpException).message).toBe(
         'Too many attempts. Please log in again.'
       );
+      expect((sixth as HttpException).getResponse()).toEqual({
+        error: 'Too many attempts. Please log in again.',
+        message: 'Too many attempts. Please log in again.',
+        reason: 'CHALLENGE_EXPIRED',
+      });
       expect(redis.store.has('2fa:used:chal-1')).toBe(true);
 
       await expect(
@@ -583,6 +588,8 @@ describe('TwoFactorService', () => {
         expect((eleventh as HttpException).getResponse()).toEqual({
           error: TOO_MANY,
           message: TOO_MANY,
+          reason: 'USER_COOLDOWN',
+          retryAfterSeconds: 900,
         });
         expect(redis.store.has('2fa:used:c4')).toBe(true);
         expect(redis.store.get(FAILURES)).toEqual({ value: '11', ttl: 900 });

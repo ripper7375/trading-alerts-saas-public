@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  HttpException,
   HttpStatus,
   Injectable,
   InternalServerErrorException,
@@ -15,6 +14,7 @@ import {
   sendTwoFactorEnabledEmail,
 } from '../email/email.util';
 import { RetryAfterException } from '../common/filters/retry-after.exception';
+import { TwoFactorLockoutException } from '../common/filters/two-factor-lockout.exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { formatLocation, getGeoLocation } from '../security/geo-location.util';
@@ -32,7 +32,7 @@ import {
   registerAttempt,
   reserveBackupCodesAttempt,
   reserveDisableTwoFactorAttempt,
-  reserveUserTwoFactorAttempt,
+  reserveUserTwoFactorAttemptWithVerdict,
   signCompletion,
   twoFactorKeys,
   verifyTwoFactorToken,
@@ -54,16 +54,6 @@ import {
 
 export interface TwoFactorRequestContext {
   ipAddress?: string;
-}
-
-function tooManyAttempts(): HttpException {
-  return new HttpException(
-    {
-      error: 'Too many attempts. Please log in again.',
-      message: 'Too many attempts. Please log in again.',
-    },
-    HttpStatus.TOO_MANY_REQUESTS
-  );
 }
 
 /** Redis could not answer: the step must not go ahead (503, fails closed). */
@@ -302,7 +292,7 @@ export class TwoFactorService {
     }
     if ((await registerAttempt(redis, challenge.jti)) > MAX_CODE_ATTEMPTS) {
       await consumeOnce(redis, twoFactorKeys.used(challenge.jti));
-      throw tooManyAttempts();
+      throw new TwoFactorLockoutException({ reason: 'CHALLENGE_EXPIRED' });
     }
 
     const resolvedUserId = await this.resolveUserId(
@@ -327,9 +317,13 @@ export class TwoFactorService {
     }
 
     // The user's budget of wrong codes, counted before the code is looked at.
-    if (await reserveUserTwoFactorAttempt(redis, user.id)) {
+    const budget = await reserveUserTwoFactorAttemptWithVerdict(redis, user.id);
+    if (budget.blocked) {
       await consumeOnce(redis, twoFactorKeys.used(challenge.jti));
-      throw tooManyAttempts();
+      throw new TwoFactorLockoutException({
+        reason: 'USER_COOLDOWN',
+        retryAfterSeconds: budget.retryAfterSeconds,
+      });
     }
 
     const normalizedCode = code.replace(/[-\s]/g, '');

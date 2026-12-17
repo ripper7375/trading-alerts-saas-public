@@ -26,6 +26,7 @@ import {
   isConsumed,
   registerAttempt,
   reserveUserTwoFactorAttempt,
+  reserveUserTwoFactorAttemptWithVerdict,
   signChallenge,
   signCompletion,
   twoFactorKeys,
@@ -456,6 +457,40 @@ describe('two-factor-token.util', () => {
       }
     );
 
+    it('reserveUserTwoFactorAttemptWithVerdict counts on the same budget and says how long is left', async () => {
+      const { redis, store } = fakeRedis();
+
+      for (let attempt = 1; attempt <= 10; attempt += 1) {
+        await expect(
+          reserveUserTwoFactorAttemptWithVerdict(redis, 'U1')
+        ).resolves.toEqual({ blocked: false, retryAfterSeconds: 0 });
+      }
+      await expect(
+        reserveUserTwoFactorAttemptWithVerdict(redis, 'U1')
+      ).resolves.toEqual({ blocked: true, retryAfterSeconds: 900 });
+      // The boolean helper spends the same counter.
+      await expect(reserveUserTwoFactorAttempt(redis, 'U1')).resolves.toBe(
+        true
+      );
+      expect(store.get('2fa:fail:U1')).toEqual({ value: '12', ttl: 900 });
+    });
+
+    it.each([
+      ['the seconds left of a running window', 100, 100],
+      ['at least one second in the last second', 0, 1],
+      ['a full window for a counter that lost its lifetime', null, 900],
+    ])(
+      'reserveUserTwoFactorAttemptWithVerdict: blocked, %s',
+      async (_name, ttl, retryAfterSeconds) => {
+        const { redis, store } = fakeRedis();
+        store.set('2fa:fail:U1', { value: '10', ttl });
+
+        await expect(
+          reserveUserTwoFactorAttemptWithVerdict(redis, 'U1')
+        ).resolves.toEqual({ blocked: true, retryAfterSeconds });
+      }
+    );
+
     it('clearUserTwoFactorFailures forgets that user only', async () => {
       const { redis, store } = fakeRedis();
       store.set('2fa:fail:U1', { value: '9', ttl: 900 });
@@ -473,6 +508,10 @@ describe('two-factor-token.util', () => {
       [
         'reserveUserTwoFactorAttempt',
         (r: TwoFactorRedis) => reserveUserTwoFactorAttempt(r, 'U1'),
+      ],
+      [
+        'reserveUserTwoFactorAttemptWithVerdict',
+        (r: TwoFactorRedis) => reserveUserTwoFactorAttemptWithVerdict(r, 'U1'),
       ],
       [
         'clearUserTwoFactorFailures',

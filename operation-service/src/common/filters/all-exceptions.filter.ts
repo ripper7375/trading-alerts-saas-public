@@ -10,6 +10,7 @@ import type { Request, Response } from 'express';
 import { getCorrelationId } from '../context/log-context';
 import { rootPinoLogger } from '../logging/pino-instance';
 import { RetryAfterException } from './retry-after.exception';
+import { TwoFactorLockoutException } from './two-factor-lockout.exception';
 
 interface ErrorResponseBody {
   statusCode: number;
@@ -71,7 +72,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof RetryAfterException) {
       response.setHeader('Retry-After', String(exception.retryAfterSeconds));
     }
-    response.status(statusCode).json(body);
+    // The one exception whose own fields reach the client; every other body stays as above.
+    const lockout =
+      exception instanceof TwoFactorLockoutException
+        ? exception.lockout
+        : undefined;
+    if (lockout?.reason === 'USER_COOLDOWN') {
+      response.setHeader('Retry-After', String(lockout.retryAfterSeconds));
+    }
+    response.status(statusCode).json({ ...body, ...lockout });
   }
 
   private resolve(exception: unknown): {
