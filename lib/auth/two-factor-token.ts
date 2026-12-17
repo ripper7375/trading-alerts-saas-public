@@ -62,6 +62,13 @@ export const DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS = 15 * 60;
  */
 export const BACKUP_CODES_ATTEMPT_LIMIT = 5;
 export const BACKUP_CODES_ATTEMPT_WINDOW_SECONDS = 15 * 60;
+/**
+ * The current-password attempts ONE user gets to change the password before every further one is
+ * refused until the window ends. Its own counter, apart from the 2FA ones. Only a right current
+ * password gives it back.
+ */
+export const PASSWORD_CHANGE_ATTEMPT_LIMIT = 5;
+export const PASSWORD_CHANGE_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 
 /**
  * The payout step-up (CODE-06B): a 120-second token that opens ONE money-service call that moves
@@ -91,6 +98,8 @@ export const twoFactorKeys = {
   disableAttempts: (userId: string): string => `2fa:disable:fail:${userId}`,
   backupCodesAttempts: (userId: string): string =>
     `2fa:backup-codes:fail:${userId}`,
+  passwordChangeAttempts: (userId: string): string =>
+    `password-change:fail:${userId}`,
   stepUpAttempts: (userId: string): string =>
     `payout-stepup:attempts:${userId}`,
 } as const;
@@ -372,6 +381,28 @@ export function reserveBackupCodesAttempt(
 export function clearBackupCodesAttempts(userId: string): Promise<void> {
   return withRedis(async (redis) => {
     await redis.del(twoFactorKeys.backupCodesAttempts(userId));
+  });
+}
+
+/**
+ * Counts one current-password attempt of a user to change the password and says whether the budget
+ * is used up. A right password gives it back with `clearPasswordChangeAttempts`. Fails CLOSED when
+ * Redis is down.
+ */
+export function reservePasswordChangeAttempt(
+  userId: string
+): Promise<AttemptVerdict> {
+  return reserveWindowedAttempt(
+    twoFactorKeys.passwordChangeAttempts(userId),
+    PASSWORD_CHANGE_ATTEMPT_LIMIT,
+    PASSWORD_CHANGE_ATTEMPT_WINDOW_SECONDS
+  );
+}
+
+/** Forgets the failed password-change attempts of a user. Not best-effort: a Redis failure throws. */
+export function clearPasswordChangeAttempts(userId: string): Promise<void> {
+  return withRedis(async (redis) => {
+    await redis.del(twoFactorKeys.passwordChangeAttempts(userId));
   });
 }
 

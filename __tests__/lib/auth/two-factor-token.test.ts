@@ -146,6 +146,8 @@ import {
   DISABLE_TWO_FACTOR_ATTEMPT_WINDOW_SECONDS,
   BACKUP_CODES_ATTEMPT_LIMIT,
   BACKUP_CODES_ATTEMPT_WINDOW_SECONDS,
+  PASSWORD_CHANGE_ATTEMPT_LIMIT,
+  PASSWORD_CHANGE_ATTEMPT_WINDOW_SECONDS,
   clearUserTwoFactorFailures,
   consumeOnce,
   isConsumed,
@@ -209,6 +211,8 @@ const CONTRACT = {
   disableBudget: { limit: 5, windowSeconds: 900 },
   // The password attempts ONE user gets to replace the backup codes, in both stacks together.
   backupCodesBudget: { limit: 5, windowSeconds: 900 },
+  // The current-password attempts ONE user gets to change the password, in both stacks together.
+  passwordChangeBudget: { limit: 5, windowSeconds: 900 },
   keys: {
     attempts: '2fa:attempts:J1',
     used: '2fa:used:J1',
@@ -216,6 +220,7 @@ const CONTRACT = {
     userFailures: '2fa:fail:U1',
     disableAttempts: '2fa:disable:fail:U1',
     backupCodesAttempts: '2fa:backup-codes:fail:U1',
+    passwordChangeAttempts: 'password-change:fail:U1',
   },
 };
 
@@ -252,6 +257,7 @@ describe('the contract shared with operation-service', () => {
       userFailures: twoFactorKeys.userFailures('U1'),
       disableAttempts: twoFactorKeys.disableAttempts('U1'),
       backupCodesAttempts: twoFactorKeys.backupCodesAttempts('U1'),
+      passwordChangeAttempts: twoFactorKeys.passwordChangeAttempts('U1'),
     }).toEqual(CONTRACT.keys);
   });
 
@@ -274,6 +280,13 @@ describe('the contract shared with operation-service', () => {
       limit: BACKUP_CODES_ATTEMPT_LIMIT,
       windowSeconds: BACKUP_CODES_ATTEMPT_WINDOW_SECONDS,
     }).toEqual(CONTRACT.backupCodesBudget);
+  });
+
+  it('exports the agreed per-user budget of password-change attempts', () => {
+    expect({
+      limit: PASSWORD_CHANGE_ATTEMPT_LIMIT,
+      windowSeconds: PASSWORD_CHANGE_ATTEMPT_WINDOW_SECONDS,
+    }).toEqual(CONTRACT.passwordChangeBudget);
   });
 
   it('signs HS256 tokens with the agreed issuer, subject and lifetimes', () => {

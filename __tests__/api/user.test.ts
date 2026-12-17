@@ -37,6 +37,17 @@ jest.mock('@/lib/db/prisma', () => ({
   },
 }));
 
+// Mock Redis: the password route counts current-password attempts there
+jest.mock('@/lib/redis/client', () => ({
+  __esModule: true,
+  getRedisClient: () => ({
+    incr: jest.fn().mockResolvedValue(1),
+    ttl: jest.fn().mockResolvedValue(900),
+    expire: jest.fn().mockResolvedValue(1),
+    del: jest.fn().mockResolvedValue(1),
+  }),
+}));
+
 // Mock next-auth
 const mockGetServerSession = jest.fn();
 jest.mock('next-auth', () => ({

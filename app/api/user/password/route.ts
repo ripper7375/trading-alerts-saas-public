@@ -5,6 +5,11 @@ import { z } from 'zod';
 
 import { authOptions } from '@/lib/auth/auth-options';
 import { withSessionBump } from '@/lib/auth/session-version';
+import {
+  TwoFactorUnavailableError,
+  clearPasswordChangeAttempts,
+  reservePasswordChangeAttempt,
+} from '@/lib/auth/two-factor-token';
 import { prisma } from '@/lib/db/prisma';
 import { sendPasswordChangedEmail } from '@/lib/email/email';
 import { shouldUseOperationServiceForUserProfile } from '@/lib/operation-service/flags';
@@ -28,6 +33,8 @@ import {
  * - Validates current password
  * - Enforces password requirements (8+ chars, uppercase, lowercase, number)
  * - Hashes new password with bcrypt
+ * - 5 failed current-password attempts per user per 15 minutes, then 429. Redis down is a 503
+ *   (fails closed).
  */
 
 // Password validation schema
@@ -102,6 +109,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    // Counted before the password is looked at. A request that could never change the password
+    // (rejected above) spends nothing.
+    const attempt = await reservePasswordChangeAttempt(user.id);
+    if (attempt.blocked) {
+      const message = 'Too many failed attempts. Please try again later.';
+      return NextResponse.json(
+        { error: message, message },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(attempt.retryAfterSeconds) },
+        }
+      );
+    }
+
     // Verify current password
     const isCurrentPasswordValid = await compare(
       currentPassword,
@@ -113,6 +134,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 401 }
       );
     }
+
+    // Cleared BEFORE the change: if Redis cannot, the request fails with the old password still
+    // in place, never with a 503 after it was replaced.
+    await clearPasswordChangeAttempts(user.id);
 
     // Check that new password is different from current
     const isSamePassword = await compare(newPassword, user.password);
@@ -185,6 +210,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json(error.body, { status: error.status });
     }
     console.error('[POST /api/user/password] Error:', error);
+    if (error instanceof TwoFactorUnavailableError) {
+      const message =
+        'Service temporarily unavailable. Please try again later.';
+      return NextResponse.json({ error: message, message }, { status: 503 });
+    }
     return NextResponse.json(
       { error: 'Failed to change password' },
       { status: 500 }
