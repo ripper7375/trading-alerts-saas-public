@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
@@ -19,10 +21,16 @@ import {
   sendPasswordChangedEmail,
 } from '../email/email.util';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
 import { formatLocation, getGeoLocation } from '../security/geo-location.util';
 import { decodeNextAuthToken } from '../auth/next-auth-jwt.util';
 import { endAllSessions, withSessionBump } from '../auth/session-version.util';
 import { TwoFactorService } from '../auth/two-factor.service';
+import {
+  TwoFactorUnavailableError,
+  clearPasswordChangeAttempts,
+  reservePasswordChangeAttempt,
+} from '../auth/two-factor-token.util';
 import {
   forgetDeviceSession,
   forgetSessionState,
@@ -33,6 +41,7 @@ import {
   type DeviceSessionLookup,
 } from '../auth/user-active.util';
 import { ID_ONLY_SELECT } from '../auth/user-select';
+import { RetryAfterException } from '../common/filters/retry-after.exception';
 import {
   ChangePasswordInput,
   DEFAULT_PREFERENCES,
@@ -62,7 +71,8 @@ export class UsersService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly twoFactorService: TwoFactorService
+    private readonly twoFactorService: TwoFactorService,
+    private readonly redis: RedisService
   ) {}
 
   // F58 (DECISION-LOG.md): JwtAuthGuard-derived userId sometimes fails
@@ -245,13 +255,8 @@ export class UsersService {
       );
     }
 
-    const isCurrentPasswordValid = await bcrypt.compare(
-      currentPassword,
-      user.password
-    );
-    if (!isCurrentPasswordValid) {
-      throw new UnauthorizedException('Current password is incorrect');
-    }
+    // A request that could never change the password (rejected above) spends nothing.
+    await this.verifyCurrentPassword(user.id, currentPassword, user.password);
 
     const isSamePassword = await bcrypt.compare(newPassword, user.password);
     if (isSamePassword) {
@@ -304,6 +309,43 @@ export class UsersService {
     }
 
     return { success: true, message: 'Password changed successfully' };
+  }
+
+  /**
+   * The current password, behind the per-user budget of wrong ones: 5 per 15 minutes, counted
+   * before the password is looked at, then 429. A right one gives the budget back BEFORE the caller
+   * writes anything, so a 503 never follows a completed change. Redis down fails CLOSED (503).
+   */
+  private async verifyCurrentPassword(
+    userId: string,
+    currentPassword: string,
+    passwordHash: string
+  ): Promise<void> {
+    const redis = this.redis.getClient();
+    try {
+      const attempt = await reservePasswordChangeAttempt(redis, userId);
+      if (attempt.blocked) {
+        const message = 'Too many failed attempts. Please try again later.';
+        throw new RetryAfterException(
+          { error: message, message },
+          HttpStatus.TOO_MANY_REQUESTS,
+          attempt.retryAfterSeconds
+        );
+      }
+
+      if (!(await bcrypt.compare(currentPassword, passwordHash))) {
+        throw new UnauthorizedException('Current password is incorrect');
+      }
+
+      await clearPasswordChangeAttempts(redis, userId);
+    } catch (error) {
+      if (error instanceof TwoFactorUnavailableError) {
+        const message =
+          'Service temporarily unavailable. Please try again later.';
+        throw new ServiceUnavailableException({ error: message, message });
+      }
+      throw error;
+    }
   }
 
   private async getSecurityPreferences(

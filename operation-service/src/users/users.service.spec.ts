@@ -35,6 +35,17 @@ jest.mock('../security/geo-location.util', () => ({
   formatLocation: jest.fn().mockReturnValue('Unknown location'),
 }));
 
+// `changePassword` counts current-password attempts in Redis. The budget has its own spec
+// (users.password-budget.e2e.spec.ts); these tests get a Redis that never blocks.
+const openRedisService = {
+  getClient: () => ({
+    incr: async () => 1,
+    ttl: async () => 900,
+    expire: async () => 1,
+    del: async () => 1,
+  }),
+} as never;
+
 // DI-based construction (mocked PrismaService/TwoFactorService), matching
 // the established Session 4B-2/4B-5/4B-8 convention for this service.
 describe('UsersService', () => {
@@ -79,7 +90,11 @@ describe('UsersService', () => {
   };
 
   function makeService() {
-    return new UsersService(mockPrisma as never, mockTwoFactorService as never);
+    return new UsersService(
+      mockPrisma as never,
+      mockTwoFactorService as never,
+      openRedisService
+    );
   }
 
   beforeEach(() => {
@@ -1265,7 +1280,11 @@ describe('UsersService: session version (CODE-02B)', () => {
           accountDeletionRequest: prisma.accountDeletionRequest,
         })
       )) as never;
-    return new UsersService(prisma as never, mockTwoFactorService);
+    return new UsersService(
+      prisma as never,
+      mockTwoFactorService,
+      openRedisService
+    );
   }
 
   beforeEach(async () => {
@@ -1611,7 +1630,11 @@ describe('UsersService.resolveSessionUserId (WS-12b)', () => {
 
   const resolve = (token: string): Promise<string | undefined> =>
     (
-      new UsersService(prisma as never, {} as never) as unknown as {
+      new UsersService(
+        prisma as never,
+        {} as never,
+        openRedisService
+      ) as unknown as {
         resolveSessionUserId: (value: string) => Promise<string | undefined>;
       }
     ).resolveSessionUserId(token);
@@ -1681,7 +1704,7 @@ describe('UsersService.resolveSessionUserId (WS-12b)', () => {
   it('makes deletion-cancel with a revoked Bearer a 401', async () => {
     findSession.mockResolvedValue({ userId: 'user-1', isActive: false });
     const controller = new UsersController(
-      new UsersService(prisma as never, {} as never)
+      new UsersService(prisma as never, {} as never, openRedisService)
     );
     const request = {
       headers: { authorization: `Bearer ${await bearer()}` },
