@@ -10,6 +10,20 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-16 2fa-disable-attempt-budget -->
+
+> **`2fa/disable` attempt budget and the terminal chart link (2026-12-16..17): the budget is LIVE in Production and verified;
+> the chart link fix (`5688ec80`) is committed on `main`, NOT pushed.**
+> **Done by Davin (live on `a7f10942`, 2026-12-17):** the sixth wrong attempt to switch 2FA off was refused; signed-in
+> `/admin/dashboards` and `/usage` showed 0 CSP violations; signed-in PRO `/terminal` showed one `connect-src` violation.
+> **Needs from Davin:** the push (only Vercel has code to deploy), then the optional `/terminal` check in
+> [waiting-on.md](../waiting-on.md).
+> **Changed & verified:** both stacks give one user 5 attempts per 15 minutes (`2fa:disable:fail:<userId>`), then 429; Redis
+> down is 503 and 2FA stays on. The PRO `PNG Download` button is now a plain `<a>`, so no prefetch follows its redirect to
+> R2. `test:ci` 25313 (25246 passed, 67 skipped), `tsc` and lint exit 0.
+> **Unconfirmed / found:** the reset after 15 minutes was not reported; the chart link fix is not checked on a deployment.
+> When the web app forwards to operation-service, the `Retry-After` header does not pass through.
+
 <!-- session 2026-12-16 ws-19-postgres-tls -->
 
 > **Verified Postgres TLS, WS-19 (2026-12-16): pushed to `origin/main` (`04c93ed7`, `f83b245b`, `9ed400af`); ACTIVE in Production.**

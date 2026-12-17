@@ -70,6 +70,21 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-17 password-change-attempt-budget -->
+
+> **Password-change attempt budget (2026-12-17, Milestone 1 of 2): committed on `main` (`881b5204`, `aa3a2581`), NOT pushed
+> or deployed; to be pushed together with Milestone 2.**
+> **Needs from Davin:** the push after Milestone 2 (Vercel, `operation-service` and its worker), then the live check in
+> [waiting-on.md](./waiting-on.md).
+> **Changed & verified:** both stacks give one user 5 current-password attempts per 15 minutes (`password-change:fail:<userId>`),
+> then 429 with `Retry-After`; Redis down is 503 and the old password stays. A right current password clears the count before
+> anything is written. No migration, variable, dependency, UI or dictionary change. `test:ci` 25351 (25284 passed, 67
+> skipped); operation-service 1328 (1320 passed, 8 skipped); both `tsc`, lint and the operation-service build exit 0; 20 of
+> 20 mutants killed.
+> **Unconfirmed / found:** not run against a real Redis or a deployment. `f62d5e95` was already on `origin/main`, so "NOT
+> pushed" in the entry below is out of date. In the operation-service HTTP spec, stubbing `bcrypt.hash` must pass string
+> salts through: `bcryptjs.compare` calls it.
+
 <!-- session 2026-12-17 backup-codes-attempt-budget -->
 
 > **Backup-code regeneration attempt budget (2026-12-17): committed on `main` (`3458060a`, `20c37617`), NOT pushed or deployed.**
@@ -83,17 +98,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** not run against a real Redis or a deployment. `76c788ce` (with the chart link fix `5688ec80`) is on
 > `origin/main`, so "NOT pushed" in the entry below is out of date. When the web app forwards to operation-service, the
 > `Retry-After` header does not pass through.
-
-<!-- session 2026-12-16 2fa-disable-attempt-budget -->
-
-> **`2fa/disable` attempt budget and the terminal chart link (2026-12-16..17): the budget is LIVE in Production and verified;
-> the chart link fix (`5688ec80`) is committed on `main`, NOT pushed.**
-> **Done by Davin (live on `a7f10942`, 2026-12-17):** the sixth wrong attempt to switch 2FA off was refused; signed-in
-> `/admin/dashboards` and `/usage` showed 0 CSP violations; signed-in PRO `/terminal` showed one `connect-src` violation.
-> **Needs from Davin:** the push (only Vercel has code to deploy), then the optional `/terminal` check in
-> [waiting-on.md](./waiting-on.md).
-> **Changed & verified:** both stacks give one user 5 attempts per 15 minutes (`2fa:disable:fail:<userId>`), then 429; Redis
-> down is 503 and 2FA stays on. The PRO `PNG Download` button is now a plain `<a>`, so no prefetch follows its redirect to
-> R2. `test:ci` 25313 (25246 passed, 67 skipped), `tsc` and lint exit 0.
-> **Unconfirmed / found:** the reset after 15 minutes was not reported; the chart link fix is not checked on a deployment.
-> When the web app forwards to operation-service, the `Retry-After` header does not pass through.
