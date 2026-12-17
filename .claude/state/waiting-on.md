@@ -93,6 +93,10 @@ search it with `Grep` instead of bulk-reading.
 - **Password-change attempt budget (2026-12-17) — OPEN:** committed locally (`881b5204`, `aa3a2581`), push with Milestone 2.
   After the deploy, check on Production: the sixth wrong current password at Settings > Account "change password" answers
   `Too many failed attempts`. It blocks that action for 15 minutes.
+- **`/verify-2fa` recovery screens (2026-12-17) — OPEN (Davin):** committed locally (`1bcc3acb`, `bfe83d4b`), not pushed.
+  After the deploy, on Production with 2FA on: a wrong code shows the attempts left; the fifth replaces the form with
+  "Verification Step Expired"; after 10 wrong codes in 15 minutes the next sign-in step shows a countdown (that account
+  cannot sign in until it ends).
 - **Backup-code regeneration attempt budget (2026-12-17) — OPEN (Davin):** on `origin/main` (`f62d5e95`); deployment not
   checked. Check on Production with 2FA on: the sixth wrong password at Settings > Security "regenerate backup codes"
   answers `Too many failed attempts`. It blocks that action for 15 minutes.

@@ -70,6 +70,22 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-17 verify-2fa-recovery -->
+
+> **`/verify-2fa` recovery screens (2026-12-17, Milestone 2 of 2): committed on `main` (`1bcc3acb`, `bfe83d4b`), NOT pushed or
+> deployed.**
+> **Needs from Davin:** the push of both milestones (Vercel, `operation-service` and its worker), then the live checks in
+> [waiting-on.md](./waiting-on.md).
+> **Changed & verified:** both stacks answer a refused sign-in code with 429 plus `reason` (`CHALLENGE_EXPIRED`, or
+> `USER_COOLDOWN` with `retryAfterSeconds` and `Retry-After`). The page counts the step's wrong codes, suggests a backup code
+> from the third, replaces the form after the fifth, and shows a card for an expired step and a countdown for the cooldown. 12
+> keys in all 20 dictionaries. Limits, status and `error` text unchanged. `test:ci` 25381 (25314 passed, 67 skipped);
+> operation-service 1339 (1331 passed, 8 skipped); both `tsc`, lint and the operation-service build exit 0; 20 of 20 mutants
+> killed; the three states seen in a local dev preview with a stubbed verify answer.
+> **Unconfirmed / found:** not run against a real backend or a deployment; translations not read by native speakers; the
+> monolith `next build` was not run. `AllExceptionsFilter` drops any body field it does not build itself, so new ones need their
+> own handling there. Through the proxy, `Retry-After` is not forwarded (the body carries the seconds).
+
 <!-- session 2026-12-17 password-change-attempt-budget -->
 
 > **Password-change attempt budget (2026-12-17, Milestone 1 of 2): committed on `main` (`881b5204`, `aa3a2581`), NOT pushed
@@ -84,17 +100,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** not run against a real Redis or a deployment. `f62d5e95` was already on `origin/main`, so "NOT
 > pushed" in the entry below is out of date. In the operation-service HTTP spec, stubbing `bcrypt.hash` must pass string
 > salts through: `bcryptjs.compare` calls it.
-
-<!-- session 2026-12-17 backup-codes-attempt-budget -->
-
-> **Backup-code regeneration attempt budget (2026-12-17): committed on `main` (`3458060a`, `20c37617`), NOT pushed or deployed.**
-> **Needs from Davin:** the push (Vercel, `operation-service` and `operation-service-worker` redeploy), then the live check in
-> [waiting-on.md](./waiting-on.md).
-> **Changed & verified:** both stacks give one user 5 password attempts per 15 minutes (`2fa:backup-codes:fail:<userId>`), then
-> 429 with `Retry-After`; Redis down is 503 and the old codes stay valid. One windowed-counter helper per stack serves the
-> switch-off and backup-code budgets (and the monolith's payout step-up). No migration, variable, dependency or text change.
-> `test:ci` 25333 (25266 passed, 67 skipped); operation-service 1313 (1305 passed, 8 skipped); both `tsc`, lint and the
-> operation-service build exit 0; 28 of 28 mutants killed.
-> **Unconfirmed / found:** not run against a real Redis or a deployment. `76c788ce` (with the chart link fix `5688ec80`) is on
-> `origin/main`, so "NOT pushed" in the entry below is out of date. When the web app forwards to operation-service, the
-> `Retry-After` header does not pass through.

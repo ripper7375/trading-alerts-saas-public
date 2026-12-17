@@ -10,6 +10,20 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-17 backup-codes-attempt-budget -->
+
+> **Backup-code regeneration attempt budget (2026-12-17): committed on `main` (`3458060a`, `20c37617`), NOT pushed or deployed.**
+> **Needs from Davin:** the push (Vercel, `operation-service` and `operation-service-worker` redeploy), then the live check in
+> [waiting-on.md](../waiting-on.md).
+> **Changed & verified:** both stacks give one user 5 password attempts per 15 minutes (`2fa:backup-codes:fail:<userId>`), then
+> 429 with `Retry-After`; Redis down is 503 and the old codes stay valid. One windowed-counter helper per stack serves the
+> switch-off and backup-code budgets (and the monolith's payout step-up). No migration, variable, dependency or text change.
+> `test:ci` 25333 (25266 passed, 67 skipped); operation-service 1313 (1305 passed, 8 skipped); both `tsc`, lint and the
+> operation-service build exit 0; 28 of 28 mutants killed.
+> **Unconfirmed / found:** not run against a real Redis or a deployment. `76c788ce` (with the chart link fix `5688ec80`) is on
+> `origin/main`, so "NOT pushed" in the entry below is out of date. When the web app forwards to operation-service, the
+> `Retry-After` header does not pass through.
+
 <!-- session 2026-12-16 2fa-disable-attempt-budget -->
 
 > **`2fa/disable` attempt budget and the terminal chart link (2026-12-16..17): the budget is LIVE in Production and verified;

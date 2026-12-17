@@ -30,6 +30,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-17 backup-codes-attempt-budget: 5 password attempts per 15 minutes to replace the backup codes; on origin/main                                                                                   |
 | ad-hoc      | 2026-12-16 2fa-disable-attempt-budget: 5 attempts per 15 minutes to switch 2FA off; live and verified                                                                                                    |
 | ad-hoc      | 2026-12-16 ws-19-postgres-tls: the Postgres pools verify the database server against a pinned root; pushed and active in Production                                                                      |
 | ad-hoc      | 2026-12-16 ws-18-csp-enforced: nonce CSP enforced (Stage 2), pushed; public Production pages checked the same day                                                                                        |
