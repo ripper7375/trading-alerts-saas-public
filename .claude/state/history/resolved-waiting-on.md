@@ -11,6 +11,16 @@ Blocks are verbatim copies from the pre-OKF `CLAUDE.md` (backup: `CLAUDE-480KB-P
 
 Open items live in [../waiting-on.md](../waiting-on.md).
 
+<!-- operation-service-password-budget-e2e-ci, resolved 2026-12-17 -->
+
+- **RESOLVED 2026-12-17 (fixed in `740fb99c`, merged as [PR #607](https://github.com/ripper7375/trading-alerts-saas-public/pull/607) at `2edb03d6`; the `NestJS Services CI / operation-service` job passed on the PR, run 50044183523, and `operation-service` verified on `main` the same day: `tsc`, build and `npm test -- --ci` exit 0, 1331 passed, 8 skipped).**
+  What was open:
+  **`operation-service` CI red on `users.password-budget.e2e.spec.ts` (2026-12-17) — OPEN (Davin):** fix built and verified locally on
+  branch `fix/operation-service-password-budget-e2e` (spec only; see the 2026-12-17 `password-budget-e2e-ci-fix` entry in
+  [current-state.md](./current-state.md)). Not committed or pushed. Needs Davin's approval to commit, push and open the PR to `main`; then read
+  the `NestJS Services CI / operation-service` check on that PR and confirm it is green. The race did not reproduce locally, so only that
+  CI run proves it. Do not touch PR #606 or `feat/reseller-architecture`.
+
 <!-- verify-2fa-recovery-screens, resolved 2026-12-17 -->
 
 - **RESOLVED 2026-12-17 (pushed in `1bcc3acb`, `bfe83d4b`, `11ec21ac`; Davin's live Production smoke test passed on 2026-12-17, at `11ec21ac`. Railway built `operation-service` and its worker, `/health` answered `database.status = "up"`, and the worker logged `[alert-worker] running`).**

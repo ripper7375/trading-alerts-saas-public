@@ -12,11 +12,13 @@
  * Real controller, real service, real `AllExceptionsFilter`; the database, Redis and the JWT guard
  * are stand-ins.
  */
+import type { Server } from 'node:http';
+
 import { INestApplication } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
-import request from 'supertest';
+import request, { type Response } from 'supertest';
 
 import {
   createAccountDbFake,
@@ -128,10 +130,16 @@ describe('password change: the failed current-password budget (HTTP)', () => {
       })
       .compile();
     app = moduleRef.createNestApplication();
-    await app.init();
+    // Bind the HTTP server once, for the whole file. `supertest` listens on port 0 by itself when
+    // the server is not listening, and then closes that listener as soon as the FIRST request
+    // finishes, which resets the other requests of a parallel burst (ECONNRESET). A server that
+    // is already listening is left alone. `listen` runs `init` first.
+    await app.listen(0);
   });
 
   afterAll(async () => {
+    const server = app.getHttpServer() as Server;
+    server.closeAllConnections?.();
     await app.close();
   });
 
@@ -156,15 +164,32 @@ describe('password change: the failed current-password budget (HTTP)', () => {
           : realHash(value, salt, ...rest)) as never);
   });
 
-  afterEach(() => jest.restoreAllMocks());
+  // No request may outlive its test: a straggler would reach the shared Redis stand-in after the
+  // next `beforeEach` has cleared it, and be counted there.
+  afterEach(async () => {
+    await Promise.allSettled([...inFlight]);
+    jest.restoreAllMocks();
+  });
+
+  const inFlight = new Set<Promise<unknown>>();
+
+  /** Sends the request now and remembers it until it settles, so `afterEach` can wait for it. */
+  const post = (body: Record<string, unknown>): Promise<Response> => {
+    const pending = Promise.resolve(
+      request(app.getHttpServer()).post('/user/password').send(body)
+    ) as Promise<Response>;
+    const forget = (): void => {
+      inFlight.delete(pending);
+    };
+    inFlight.add(pending);
+    pending.then(forget, forget);
+    return pending;
+  };
 
   const change = (
     currentPassword = GOOD_PASSWORD,
     newPassword = NEW_PASSWORD
-  ) =>
-    request(app.getHttpServer())
-      .post('/user/password')
-      .send({ currentPassword, newPassword });
+  ) => post({ currentPassword, newPassword });
 
   const wrongPassword = () => change(WRONG_PASSWORD);
 
@@ -204,10 +229,14 @@ describe('password change: the failed current-password budget (HTTP)', () => {
   it('counts before it checks, so a parallel burst gets 5 looks at the password', async () => {
     const compare = jest.spyOn(bcrypt, 'compare');
 
-    const statuses = (
-      await Promise.all(Array.from({ length: 8 }, () => wrongPassword()))
-    ).map((res) => res.status);
+    const settled = await Promise.allSettled(
+      Array.from({ length: 8 }, () => wrongPassword())
+    );
 
+    expect(settled.filter((r) => r.status === 'rejected')).toHaveLength(0);
+    const statuses = settled.map((r) =>
+      r.status === 'fulfilled' ? r.value.status : 0
+    );
     expect(statuses.filter((s) => s === 401)).toHaveLength(5);
     expect(statuses.filter((s) => s === 429)).toHaveLength(3);
     expect(compare).toHaveBeenCalledTimes(5);
@@ -279,9 +308,7 @@ describe('password change: the failed current-password budget (HTTP)', () => {
 
   describe('spends nothing on a request that cannot change the password', () => {
     it('an invalid body', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/user/password')
-        .send({});
+      const res = await post({});
 
       expect(res.status).toBe(400);
       expect(redisClient.incr).not.toHaveBeenCalled();
