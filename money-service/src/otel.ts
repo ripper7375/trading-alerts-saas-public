@@ -7,7 +7,10 @@
  */
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { Resource } from '@opentelemetry/resources';
+import {
+  defaultResource,
+  resourceFromAttributes,
+} from '@opentelemetry/resources';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import {
   ATTR_SERVICE_NAME,
@@ -19,7 +22,7 @@ export function initOtel(serviceName: string): void {
   const resolvedServiceName = process.env['OTEL_SERVICE_NAME'] ?? serviceName;
 
   // No @opentelemetry/instrumentation-prisma entry exists in this installed
-  // getNodeAutoInstrumentations() version's map (0.56.x) — native Prisma
+  // getNodeAutoInstrumentations() version's map (0.84.x) — native Prisma
   // tracing needs `previewFeatures = ["tracing"]` in schema.prisma plus a
   // separate @prisma/instrumentation package, out of scope for this INFRA
   // session (Rollback: no schema changes). HTTP/Express/ioredis are
@@ -27,20 +30,28 @@ export function initOtel(serviceName: string): void {
   // use; fs is disabled explicitly (extremely high-volume, low-signal).
   const instrumentations = getNodeAutoInstrumentations({
     '@opentelemetry/instrumentation-fs': { enabled: false },
+    // Express 5 routes through the `router` package, so this one adds a second
+    // span for every middleware and handler the express instrumentation sees.
+    '@opentelemetry/instrumentation-router': { enabled: false },
   });
 
   const sdk = new NodeSDK({
-    resource: new Resource({
-      [ATTR_SERVICE_NAME]: resolvedServiceName,
-      [ATTR_SERVICE_VERSION]: '0.1.0',
-    }),
-    // Only wire a real network exporter when a real collector endpoint is
-    // configured. Omitting traceExporter is the actual silent branch: spans
-    // still generate (so the Pino logger can attach trace/span IDs), but
-    // nothing is sent anywhere — avoids OTLPTraceExporter's own default
-    // localhost:4318 connection-refused retry noise while F13's Option A/B
-    // backend is still unpicked.
+    // defaultResource() carries the telemetry.sdk.* attributes; a resource
+    // passed here replaces the SDK's default one instead of adding to it.
+    resource: defaultResource().merge(
+      resourceFromAttributes({
+        [ATTR_SERVICE_NAME]: resolvedServiceName,
+        [ATTR_SERVICE_VERSION]: '0.1.0',
+      })
+    ),
+    // With no collector endpoint, traceExporter is left to the SDK's own
+    // environment defaults. Spans are still generated (so the Pino logger can
+    // attach trace/span IDs); the SDK's default target is localhost:4318,
+    // where nothing listens while F13's Option A/B backend is still unpicked.
     ...(endpoint ? { traceExporter: new OTLPTraceExporter() } : {}),
+    // Metrics stay off unless OTEL_METRICS_EXPORTER asks for them: the SDK
+    // would otherwise start an OTLP metrics exporter on its own.
+    ...(process.env['OTEL_METRICS_EXPORTER'] ? {} : { metricReaders: [] }),
     instrumentations: [instrumentations],
   });
 
