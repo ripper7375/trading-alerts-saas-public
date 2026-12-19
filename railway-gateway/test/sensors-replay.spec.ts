@@ -1737,9 +1737,9 @@ describe('scripts/replay-cycle.js', () => {
       .filter((f) => f.endsWith('.ts'));
     expect(ts).toEqual([]);
     expect(execFileSync(process.execPath, ['-c', script]).length).toBe(0);
-    expect(
-      fs.readFileSync(script, 'utf8').startsWith('#!/usr/bin/env node\n')
-    ).toBe(true);
+    // CRLF on a Windows checkout (core.autocrlf), LF in the repository.
+    const source = fs.readFileSync(script, 'utf8').replace(/\r\n/g, '\n');
+    expect(source.startsWith('#!/usr/bin/env node\n')).toBe(true);
   });
 
   it('--help prints the usage and exits 0', () => {

@@ -117,10 +117,13 @@ describe('the twin of the CHECK constraints', () => {
 // ---------------------------------------------------------------- the constants are decisions held in three places
 
 describe('the constants of the twin are the migration’s and the zone parameters’ (a change is a new decision and a new migration)', () => {
-  const params = fs.readFileSync(
-    path.join(ENGINE_DIR, 'mcd_worker', 'synthesis', 'zone_params.yaml'),
-    'utf8'
-  );
+  // CRLF on a Windows checkout (core.autocrlf), LF in the repository.
+  const params = fs
+    .readFileSync(
+      path.join(ENGINE_DIR, 'mcd_worker', 'synthesis', 'zone_params.yaml'),
+      'utf8'
+    )
+    .replace(/\r\n/g, '\n');
   const parameter = (name: string): number => {
     const match = new RegExp(`^  ${name}:\\n    value: ([0-9.]+)`, 'm').exec(
       params
