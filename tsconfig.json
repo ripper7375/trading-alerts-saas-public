@@ -23,7 +23,6 @@
     "moduleResolution": "bundler", // Modern bundler resolution
     "resolveJsonModule": true, // Allow importing JSON files
     "allowImportingTsExtensions": false, // Don't allow .ts/.tsx in imports
-    "baseUrl": ".", // Base directory for module resolution
     "paths": {
       "@/*": ["./*"] // @ alias maps to project root
     },
