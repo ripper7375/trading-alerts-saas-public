@@ -312,10 +312,10 @@ describe('nothing but the sensors module can register the consumer', () => {
   });
 
   it('the registration is inside the branch that checks the switch, after it returns the empty module', () => {
-    const text = fs.readFileSync(
-      path.join(SRC, 'sensors', 'sensors.module.ts'),
-      'utf8'
-    );
+    // CRLF on a Windows checkout (core.autocrlf), LF in the repository.
+    const text = fs
+      .readFileSync(path.join(SRC, 'sensors', 'sensors.module.ts'), 'utf8')
+      .replace(/\r\n/g, '\n');
     const guard = text.indexOf('if (!sensorWorkerEnabled(env))');
     const registration = text.indexOf('CycleReadyProcessor,\n      ],');
     expect(guard).toBeGreaterThan(-1);
