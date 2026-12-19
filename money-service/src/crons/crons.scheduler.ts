@@ -39,6 +39,12 @@ import {
 } from '../disbursement/disbursement-settings.constants';
 import { TransactionLoggerService } from '../disbursement/transaction-logger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  ExpirePendingResellerCodesResult,
+  ExpireResellerContractsResult,
+  ResellerCronService,
+  ResellerSlaAlertsResult,
+} from '../reseller/reseller-cron.service';
 import { ProcessedWebhookEventService } from '../webhooks/processed-webhook-event.service';
 
 import {
@@ -106,7 +112,8 @@ export class CronsScheduler {
     private readonly transactionLogger: TransactionLoggerService,
     private readonly cronLock: CronLockService,
     private readonly processedWebhookEvents: ProcessedWebhookEventService,
-    private readonly paymentReminders: PaymentReminderService
+    private readonly paymentReminders: PaymentReminderService,
+    private readonly resellerCron: ResellerCronService
   ) {}
 
   /**
@@ -484,6 +491,43 @@ export class CronsScheduler {
   }
 
   /**
+   * Job: expire-reseller-contracts (Reseller Milestone 3) — daily, "30 0 * * *" (00:30 UTC).
+   * Finalizes ended / noticed Reseller contracts, revokes their unfunded codes, hands over to a
+   * due renewal or ends the creator's complimentary PRO plan. New job, not in `vercel.json`.
+   */
+  async handleExpireResellerContracts(): Promise<ExpireResellerContractsResult> {
+    const result = await this.resellerCron.expireResellerContracts();
+    logger.info(
+      `[CRON] Reseller contracts: ${result.expired} expired, ${result.terminatedConvenience} terminated, ${result.renewalsActivated} renewals activated`
+    );
+    return result;
+  }
+
+  /**
+   * Job: expire-pending-reseller-codes (Reseller Milestone 3) — daily, "45 0 * * *" (00:45 UTC).
+   * Reclaims never-funded PENDING_PAYMENT stock past its TTL; a funded ACTIVE code never expires.
+   */
+  async handleExpirePendingResellerCodes(): Promise<ExpirePendingResellerCodesResult> {
+    const result = await this.resellerCron.expirePendingResellerCodes();
+    logger.info(`[CRON] Reseller stale codes expired: ${result.expired}`);
+    return result;
+  }
+
+  /**
+   * Job: reseller-sla-alerts (Reseller Milestone 4) — daily, "0 8 * * *" (08:00 UTC).
+   * Flags unpaid codes past the remittance SLA, View Bonus claims due within 2 business days or
+   * overdue, and contracts ending within 7 days: a `ReminderSend` dedupe row plus a
+   * `SLA_ALERT_TRIGGERED` audit row each. New job, not in `vercel.json`.
+   */
+  async handleResellerSlaAlerts(): Promise<ResellerSlaAlertsResult> {
+    const result = await this.resellerCron.resellerSlaAlerts();
+    logger.info(
+      `[CRON] Reseller SLA alerts: ${result.remittanceAlerts} remittance, ${result.bonusDueSoonAlerts + result.bonusOverdueAlerts} bonus, ${result.contractExpiryAlerts} contract`
+    );
+    return result;
+  }
+
+  /**
    * Job: purge-processed-webhook-events — daily, "30 5 * * *". Housekeeping
    * for the ProcessedWebhookEvent claim table (Remediation Tier 2 §6.1): rows
    * older than 90 days are deleted. New job, not in `vercel.json`.
@@ -568,6 +612,27 @@ export class CronsScheduler {
   async scheduledSendMonthlyReports(): Promise<void> {
     await this.runScheduled('send-monthly-reports', () =>
       this.handleSendMonthlyReports()
+    );
+  }
+
+  @Cron('30 0 * * *')
+  async scheduledExpireResellerContracts(): Promise<void> {
+    await this.runScheduled('expire-reseller-contracts', () =>
+      this.handleExpireResellerContracts()
+    );
+  }
+
+  @Cron('45 0 * * *')
+  async scheduledExpirePendingResellerCodes(): Promise<void> {
+    await this.runScheduled('expire-pending-reseller-codes', () =>
+      this.handleExpirePendingResellerCodes()
+    );
+  }
+
+  @Cron('0 8 * * *')
+  async scheduledResellerSlaAlerts(): Promise<void> {
+    await this.runScheduled('reseller-sla-alerts', () =>
+      this.handleResellerSlaAlerts()
     );
   }
 

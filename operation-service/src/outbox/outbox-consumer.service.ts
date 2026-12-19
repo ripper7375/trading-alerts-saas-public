@@ -37,6 +37,7 @@ import {
   sendPaymentReceiptEmail,
   sendPlanSwitchScheduledEmail,
   sendPrepaidExpiringReminderEmail,
+  sendResellerCodeRedeemedEmail,
   sendSubscriptionCanceledEmail,
   sendSubscriptionResumedEmail,
   sendSubscriptionUpgradedEmail,
@@ -91,6 +92,8 @@ const KNOWN_EVENT_TYPES = new Set([
   'TRIAL_ENDING_REMINDER',
   'PREPAID_EXPIRING_REMINDER',
   'TRANSFER_REVIEW_OVERDUE',
+  // Reseller M2b. Deliberately NOT in PRICED_EVENT_TYPES: the mail prints no price.
+  'RESELLER_CODE_REDEEMED',
 ]);
 
 /**
@@ -154,6 +157,30 @@ function renewsAtOf(payload: Record<string, unknown>): Date | null {
   if (typeof raw !== 'string') return null;
   const date = new Date(raw);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * `RESELLER_CODE_REDEEMED` (Reseller M2b): when the pass ends and how many days
+ * the code added. Anything unreadable skips the event; there is no price to
+ * fall back on, and none is ever printed.
+ */
+function redeemedDetailsOf(
+  payload: Record<string, unknown>
+): { expiresAt: Date; durationDays: number } | null {
+  const raw = payload['expiresAt'];
+  const days = payload['durationDays'];
+  if (typeof raw !== 'string') return null;
+  const expiresAt = new Date(raw);
+  if (Number.isNaN(expiresAt.getTime())) return null;
+  if (
+    typeof days !== 'number' ||
+    !Number.isInteger(days) ||
+    days < 1 ||
+    days > 365
+  ) {
+    return null;
+  }
+  return { expiresAt, durationDays: days };
 }
 
 function dateOf(payload: Record<string, unknown>, key: string): Date | null {
@@ -398,6 +425,17 @@ export class OutboxConsumerService {
         eventType: event.eventType,
       });
       return { status: 'skipped', reason: 'missing-renews-at' };
+    }
+
+    if (
+      event.eventType === 'RESELLER_CODE_REDEEMED' &&
+      redeemedDetailsOf(event.payload) === null
+    ) {
+      console.warn('[Outbox] Event has no usable details, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
+      return { status: 'skipped', reason: 'invalid-payload' };
     }
 
     if (
@@ -736,6 +774,23 @@ export class OutboxConsumerService {
           );
         }
         return sendSubscriptionResumedEmail(email, name, 'PRO', renewsAt);
+      }
+      case 'RESELLER_CODE_REDEEMED': {
+        // Reseller M2b: the localized "pass activated" mail. processEvent
+        // skipped the event already when the payload is unusable. The payload
+        // also carries `codeLast4`, which the mail does not print.
+        const details = redeemedDetailsOf(payload);
+        if (details === null) {
+          throw new InternalServerErrorException(
+            `${eventType} reached dispatch without details`
+          );
+        }
+        return sendResellerCodeRedeemedEmail(
+          email,
+          name,
+          details.durationDays,
+          details.expiresAt
+        );
       }
       case 'SUBSCRIPTION_UPGRADED': {
         // Manage Subscription S3 (W5a). processEvent skipped the event already

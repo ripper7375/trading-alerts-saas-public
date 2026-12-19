@@ -1,0 +1,72 @@
+/**
+ * Body validation of the self-serve reseller routes (Milestone 5). Strict: unknown keys are
+ * refused, and there is no `resellerId` anywhere (the reseller comes from the session).
+ */
+
+import { z } from 'zod';
+
+import {
+  patchVideoSchema,
+  reportSoldSchema,
+  submitVideoSchema,
+  type PatchVideoInput,
+  type SubmitVideoInput,
+} from './admin-schemas';
+
+/** A checkout covers 1 to this many codes (the same cap money-service applies). */
+export const PORTAL_CHECKOUT_MAX_CODES = 50;
+
+export const portalCheckoutSchema = z
+  .object({
+    codeIds: z
+      .array(z.string().trim().min(1).max(64))
+      .min(1)
+      .max(PORTAL_CHECKOUT_MAX_CODES),
+  })
+  .strict()
+  .refine((value) => new Set(value.codeIds).size === value.codeIds.length, {
+    message: 'A code is listed twice',
+    path: ['codeIds'],
+  });
+
+/** `{ codeIds, soldAt? }`: the reseller reports unpaid codes as sold (starts the remittance SLA). */
+export const portalReportSoldSchema = reportSoldSchema;
+
+/** Everything a reseller may do to a video: draft it, publish it once approved, store ad codes. */
+export const PORTAL_VIDEO_ACTIONS = [
+  'submit',
+  'publish',
+  'set_ad_codes',
+] as const;
+
+export type PortalVideoBody =
+  | { action: 'submit'; input: SubmitVideoInput }
+  | { action: 'patch'; input: PatchVideoInput };
+
+/**
+ * `{ platform, title, captionText?, draftUrl }` (optionally with `action: 'submit'`) drafts a
+ * video; `{ action: 'publish' | 'set_ad_codes', videoId, ... }` updates one. The admin-only
+ * actions (`review`, `strike`) can never be reached from here: they are refused before parsing.
+ */
+export function parsePortalVideoBody(raw: unknown): PortalVideoBody {
+  const body =
+    raw !== null && typeof raw === 'object'
+      ? (raw as Record<string, unknown>)
+      : {};
+  const action = body['action'];
+  if (action === 'publish' || action === 'set_ad_codes') {
+    return { action: 'patch', input: patchVideoSchema.parse(body) };
+  }
+  if (action !== undefined && action !== 'submit') {
+    throw new z.ZodError([
+      {
+        code: z.ZodIssueCode.custom,
+        path: ['action'],
+        message: 'Unknown action',
+      },
+    ]);
+  }
+  const { action: _ignored, ...fields } = body;
+  void _ignored;
+  return { action: 'submit', input: submitVideoSchema.parse(fields) };
+}

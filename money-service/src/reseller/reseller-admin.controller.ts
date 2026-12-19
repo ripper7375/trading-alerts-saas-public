@@ -1,0 +1,258 @@
+/**
+ * Reseller admin Step-Up endpoints (Milestone 3, design 7.1, H-09).
+ *
+ *   POST /v1/reseller/settlements/:settlementId/confirm
+ *   POST /v1/reseller/settlements/:settlementId/refund
+ *   POST /v1/reseller/contracts/:contractId/terminate-breach
+ *   POST /v1/reseller/resellers/:id/payout-details/reveal
+ *   POST /v1/reseller/bonus-claims/:claimId/decide            (Milestone 4)
+ *
+ * Each runs behind JwtAuthGuard + AdminGuard + StepUpGuard (`money-service:payout-approval`, one
+ * token, one call). The monolith (`app/api/admin/resellers/**`) validates the body first and
+ * forwards with `X-Payout-Step-Up`; it has NO local fallback. The bodies are validated again here
+ * (this service never trusts its caller). A spent token is not refunded when the body is refused:
+ * the admin steps up again (see StepUpGuard).
+ */
+
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { z } from 'zod';
+
+import { AdminGuard } from '../admin/admin.guard';
+import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import {
+  PAYOUT_STEP_UP_AUDIENCE_APPROVAL,
+  RequireStepUp,
+  StepUpGuard,
+} from '../auth/step-up.guard';
+import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
+
+import { ResellerAdminService } from './reseller-admin.service';
+import { ResellerBonusService } from './reseller-bonus.service';
+import { BONUS_PAYOUT_METHODS, REFUND_REASONS } from './reseller.constants';
+
+/** A USD amount with at most 2 decimals, as a JSON number. */
+const usdAmount = z
+  .number()
+  .finite()
+  .positive()
+  .max(1_000_000)
+  .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, {
+    message: 'At most 2 decimals',
+  });
+
+export const confirmBodySchema = z
+  .object({
+    expectedUnitPriceUsd: usdAmount,
+    amountReceivedUsd: usdAmount,
+    paidAt: z.coerce.date(),
+    receivedCurrency: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/, 'ISO-4217 code'),
+  })
+  .strict();
+
+export const refundBodySchema = z
+  .object({
+    reason: z.enum(REFUND_REASONS),
+    refundNotes: z.string().trim().min(1).max(2000),
+  })
+  .strict();
+
+export const terminateBreachBodySchema = z
+  .object({
+    reason: z.string().trim().min(10).max(2000),
+    revokeUnredeemedActive: z.boolean().default(false),
+  })
+  .strict();
+
+/** A percentage with at most 2 decimals, as a JSON number. */
+const percent = z
+  .number()
+  .finite()
+  .min(0)
+  .max(100)
+  .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, {
+    message: 'At most 2 decimals',
+  });
+
+const isoDate = z.string().trim().min(1).pipe(z.coerce.date());
+
+/**
+ * The View Bonus decision body (Milestone 4). `APPROVE` carries the three reviewed numbers; `PAY`
+ * carries the payout details (the reviewed numbers are optional there and default to the stored
+ * ones of an already approved claim); `REJECT` carries the reason. Strict: unknown keys are refused.
+ */
+export const bonusDecisionBodySchema = z
+  .object({
+    action: z.enum(['UNDER_REVIEW', 'APPROVE', 'PAY', 'REJECT']),
+    verifiedOrganicViews: z.number().int().min(0).max(2_000_000_000).optional(),
+    targetGeoSharePct: percent.optional(),
+    botCheckPassed: z.boolean().optional(),
+    payoutMethod: z.enum(BONUS_PAYOUT_METHODS).optional(),
+    payoutReference: z.string().trim().min(3).max(120).optional(),
+    paidAt: isoDate.optional(),
+    rejectReason: z.string().trim().min(10).max(1000).optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const need = (field: keyof typeof value) => {
+      if (value[field] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} is required for ${value.action}`,
+        });
+      }
+    };
+    if (value.action === 'APPROVE') {
+      need('verifiedOrganicViews');
+      need('targetGeoSharePct');
+      need('botCheckPassed');
+    }
+    if (value.action === 'PAY') {
+      need('payoutMethod');
+      need('payoutReference');
+      need('paidAt');
+    }
+    if (value.action === 'REJECT') need('rejectReason');
+  });
+
+function parseBody<T>(
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  body: unknown
+): T {
+  const parsed = schema.safeParse(body ?? {});
+  if (!parsed.success) {
+    throw new BadRequestException({
+      error: 'Invalid request body',
+      code: 'INVALID_INPUT',
+      issues: parsed.error.issues.map((i) => ({
+        path: i.path.join('.'),
+        message: i.message,
+      })),
+    });
+  }
+  return parsed.data;
+}
+
+@Controller('reseller')
+@UseGuards(JwtAuthGuard, AdminGuard)
+export class ResellerAdminController {
+  constructor(
+    private readonly service: ResellerAdminService,
+    private readonly bonus: ResellerBonusService
+  ) {}
+
+  @Post('settlements/:settlementId/confirm')
+  @HttpCode(200)
+  @UseGuards(StepUpGuard)
+  @RequireStepUp(PAYOUT_STEP_UP_AUDIENCE_APPROVAL)
+  @UseInterceptors(IdempotencyInterceptor)
+  confirm(
+    @Param('settlementId') settlementId: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest
+  ) {
+    const input = parseBody(confirmBodySchema, body);
+    const now = Date.now();
+    if (input.paidAt.getTime() > now + 5 * 60_000) {
+      throw new BadRequestException({
+        error: 'paidAt cannot be in the future',
+        code: 'INVALID_INPUT',
+      });
+    }
+    return this.service.confirmSettlement({
+      settlementId,
+      adminId: request.user.id,
+      ...input,
+    });
+  }
+
+  @Post('settlements/:settlementId/refund')
+  @HttpCode(200)
+  @UseGuards(StepUpGuard)
+  @RequireStepUp(PAYOUT_STEP_UP_AUDIENCE_APPROVAL)
+  refund(
+    @Param('settlementId') settlementId: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest
+  ) {
+    const input = parseBody(refundBodySchema, body);
+    return this.service.refundSettlement({
+      settlementId,
+      adminId: request.user.id,
+      ...input,
+    });
+  }
+
+  @Post('contracts/:contractId/terminate-breach')
+  @HttpCode(200)
+  @UseGuards(StepUpGuard)
+  @RequireStepUp(PAYOUT_STEP_UP_AUDIENCE_APPROVAL)
+  terminateBreach(
+    @Param('contractId') contractId: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest
+  ) {
+    const input = parseBody(terminateBreachBodySchema, body);
+    return this.service.terminateForBreach({
+      contractId,
+      adminId: request.user.id,
+      ...input,
+    });
+  }
+
+  @Post('resellers/:id/payout-details/reveal')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(StepUpGuard)
+  @RequireStepUp(PAYOUT_STEP_UP_AUDIENCE_APPROVAL)
+  // No IdempotencyInterceptor on purpose: it would cache the plaintext response in Redis.
+  reveal(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.service.revealPayoutDetails({
+      resellerId: id,
+      adminId: request.user.id,
+    });
+  }
+
+  /**
+   * Milestone 4: one Step-Up decision on a Day-30 View Bonus claim (design 5.3.C). Money is moved
+   * only by `action: 'PAY'`, which records the Skrill / Wise payout reference.
+   */
+  @Post('bonus-claims/:claimId/decide')
+  @HttpCode(200)
+  @UseGuards(StepUpGuard)
+  @RequireStepUp(PAYOUT_STEP_UP_AUDIENCE_APPROVAL)
+  @UseInterceptors(IdempotencyInterceptor)
+  decideBonusClaim(
+    @Param('claimId') claimId: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest
+  ) {
+    const input = parseBody(bonusDecisionBodySchema, body);
+    if (input.paidAt && input.paidAt.getTime() > Date.now() + 5 * 60_000) {
+      throw new BadRequestException({
+        error: 'paidAt cannot be in the future',
+        code: 'INVALID_INPUT',
+      });
+    }
+    return this.bonus.decideBonusClaim({
+      claimId,
+      adminId: request.user.id,
+      ...input,
+    });
+  }
+}

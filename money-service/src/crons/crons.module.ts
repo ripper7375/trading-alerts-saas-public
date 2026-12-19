@@ -24,6 +24,8 @@ import { TransactionService } from '../disbursement/transaction.service';
 import { OutboxPublisherCron } from '../outbox/outbox-publisher.cron';
 import { OutboxService } from '../outbox/outbox.service';
 
+import { ResellerCompService } from '../reseller/reseller-comp.service';
+import { ResellerCronService } from '../reseller/reseller-cron.service';
 import { ProcessedWebhookEventService } from '../webhooks/processed-webhook-event.service';
 import { WiseStateMapper } from '../wise/services/wise-state.mapper';
 import { WiseTransferStateReducer } from '../wise/services/wise-transfer-state.reducer';
@@ -78,6 +80,9 @@ import { WiseReconciliationService } from './wise-reconciliation.service';
     CronLockService,
     // Sibling fix: the scheduler purges ProcessedWebhookEvent rows after 90 days
     ProcessedWebhookEventService,
+    // Reseller program (Milestone 3): contract + stale-code crons (design 5.3.D, B-10, B-11)
+    ResellerCompService,
+    ResellerCronService,
     // File 4/6
     CronsScheduler,
     // File 5/6

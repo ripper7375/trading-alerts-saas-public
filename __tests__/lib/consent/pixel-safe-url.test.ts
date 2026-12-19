@@ -40,6 +40,13 @@ it.each([
   ['/offers/clx9offerid0001', ''],
   ['/th/offers/clx9offerid0001', ''],
   ['/th/api/trial/no-card/line/callback', ''],
+  // Reseller M2: the pass page is opened from a link that can carry the pass code.
+  ['/redeem', ''],
+  ['/redeem', '?code=DAVIN-TON-ABCDEFGHJK'],
+  ['/th/redeem', ''],
+  ['/th/redeem', '?code=DAVIN-TON-ABCDEFGHJK'],
+  // A value that smuggles a code= (a callback URL back to a coded link) is refused too.
+  ['/login', '?callbackUrl=%2Fredeem%3Fcode%3DDAVIN-TON-ABCDEFGHJK'],
   ['/login', '?token=abc'],
   ['/register', '?email=jane%40example.com'],
   ['/checkout/return', '?payment_id=D-123'],

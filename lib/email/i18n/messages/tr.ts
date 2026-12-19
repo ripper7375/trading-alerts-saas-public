@@ -304,4 +304,10 @@ export const tr: EmailMessages = {
   'reminder.otherwise':
     'Hiçbir şey yapmazsanız hesabınız FREE plana döner. Herhangi bir ücret alınmaz.',
   'reminder.payLink': 'Ödeme sayfasını aç',
+  'resellerRedeemed.subject': 'PRO geçişiniz etkin - Trading Alerts',
+  'resellerRedeemed.heading': 'PRO geçişi etkinleştirildi',
+  'resellerRedeemed.body':
+    'Kodunuz kullanıldı ve hesabınıza **{days} günlük** PRO eklendi.',
+  'resellerRedeemed.expires': '**PRO geçişinizin bitiş tarihi:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'Fatura ayarlarını aç',
 };

@@ -54,7 +54,7 @@ export async function slipUrlOf(orderId: string): Promise<string | null> {
 }
 
 /** RFC 4180 quoting, and a leading =, +, -, @, tab or CR defused for spreadsheets. */
-function cell(value: unknown): string {
+export function cell(value: unknown): string {
   if (value === null || value === undefined) return '';
   let text = value instanceof Date ? value.toISOString() : String(value);
   if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;

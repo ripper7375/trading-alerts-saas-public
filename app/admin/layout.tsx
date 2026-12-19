@@ -116,6 +116,20 @@ const adminNavItems: AdminNavItem[] = [
     href: '/admin/settings/affiliate',
   },
   {
+    id: 'resellers',
+    icon: '🤝',
+    labelKey: 'nav.admin.resellers',
+    fallback: 'Resellers',
+    href: '/admin/resellers',
+  },
+  {
+    id: 'reseller-settings',
+    icon: '🏷️',
+    labelKey: 'nav.admin.reseller_settings',
+    fallback: 'Reseller Settings',
+    href: '/admin/settings/reseller',
+  },
+  {
     id: 'private-offers',
     icon: '🎁',
     labelKey: 'nav.admin.private_offers',

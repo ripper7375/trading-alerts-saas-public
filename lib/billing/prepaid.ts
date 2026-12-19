@@ -27,17 +27,50 @@
 
 import { addCalendarMonths } from './plan-cadence';
 
-export type PrepaidProvider = 'DLOCAL' | 'BANK_TRANSFER' | 'SKRILL';
+export type PrepaidProvider =
+  | 'DLOCAL'
+  | 'BANK_TRANSFER'
+  | 'SKRILL'
+  | 'RESELLER_CODE'
+  | 'RESELLER_COMP';
 
-/** Every provider whose plans are prepaid, dLocal first. */
+/**
+ * Every provider whose plans are prepaid, dLocal first. `RESELLER_CODE` is a
+ * redeemed reseller pass; `RESELLER_COMP` is a reseller partner's complimentary
+ * PRO for the contract term. Both end at `expiresAt` and nothing renews them,
+ * so the downgrade cron must expire them like any other prepaid plan.
+ */
 export const PREPAID_PROVIDERS: readonly PrepaidProvider[] = [
   'DLOCAL',
   'BANK_TRANSFER',
   'SKRILL',
+  'RESELLER_CODE',
+  'RESELLER_COMP',
 ];
 
 /** The prepaid providers marked by `billingProvider` rather than by dLocalPaymentId. */
-const MARKED_PROVIDERS = ['BANK_TRANSFER', 'SKRILL'] as const;
+const MARKED_PROVIDERS = [
+  'BANK_TRANSFER',
+  'SKRILL',
+  'RESELLER_CODE',
+  'RESELLER_COMP',
+] as const;
+
+/**
+ * The marked providers a CUSTOMER is told about (renewal reminders). A partner's
+ * complimentary PRO is managed by its contract, never by a customer reminder.
+ */
+const CUSTOMER_MARKED_PROVIDERS = [
+  'BANK_TRANSFER',
+  'SKRILL',
+  'RESELLER_CODE',
+] as const;
+
+/** Prepaid providers a customer is reminded about: every one except `RESELLER_COMP`. */
+export const CUSTOMER_PREPAID_PROVIDERS: readonly PrepaidProvider[] = [
+  'DLOCAL',
+  ...CUSTOMER_MARKED_PROVIDERS,
+];
 
 export function isPrepaidProvider(value: unknown): value is PrepaidProvider {
   return (
@@ -83,6 +116,32 @@ export function prepaidRowsWhere(): {
       { dLocalPaymentId: { not: null } },
       {
         billingProvider: { in: [...MARKED_PROVIDERS] },
+        stripeSubscriptionId: null,
+      },
+    ],
+  };
+}
+
+/**
+ * Like `prepaidRowsWhere`, for the queries that message the CUSTOMER (renewal
+ * reminders): the same rows without `RESELLER_COMP`, a partner's complimentary
+ * plan that the contract ends, not a reminder. The downgrade cron keeps using
+ * `prepaidRowsWhere` so a comp plan still expires.
+ */
+export function customerPrepaidRowsWhere(): {
+  OR: Array<
+    | { dLocalPaymentId: { not: null } }
+    | {
+        billingProvider: { in: string[] };
+        stripeSubscriptionId: null;
+      }
+  >;
+} {
+  return {
+    OR: [
+      { dLocalPaymentId: { not: null } },
+      {
+        billingProvider: { in: [...CUSTOMER_MARKED_PROVIDERS] },
         stripeSubscriptionId: null,
       },
     ],

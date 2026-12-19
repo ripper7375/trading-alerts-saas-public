@@ -60,7 +60,14 @@ interface SubscriptionData {
   allowedActions?: SubscriptionAction[];
   displayState?: SubscriptionDisplayState;
   subscription: {
-    provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER' | 'SKRILL' | null;
+    provider:
+      | 'STRIPE'
+      | 'DLOCAL'
+      | 'BANK_TRANSFER'
+      | 'SKRILL'
+      | 'RESELLER_CODE'
+      | 'RESELLER_COMP'
+      | null;
     currentPeriodEnd: string | null;
     expiresAt: string | null;
     trialEnd: string | null;

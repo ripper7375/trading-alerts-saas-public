@@ -8,6 +8,7 @@ import { ConversionProcessorService } from '../affiliate/conversion-processor.se
 import { OutboxService } from '../outbox/outbox.service';
 import { AffiliateConfigService } from '../affiliate/affiliate-config.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ResellerStripeSettlementService } from '../reseller/reseller-stripe-settlement.service';
 import { createPrismaMock } from '../test-utils/prisma-mock';
 
 import { addCalendarMonths } from './plan-cadence';
@@ -24,6 +25,10 @@ describe('StripeWebhookService', () => {
     creditAffiliateCommission: jest.Mock;
   };
   let outboxServiceMock: { recordInTransaction: jest.Mock };
+  let resellerMock: {
+    handleWholesaleCheckoutCompleted: jest.Mock;
+    applyStripeReversal: jest.Mock;
+  };
   let stripeServiceMock: {
     retrieveCharge: jest.Mock;
     getInvoiceMonthsById: jest.Mock;
@@ -58,6 +63,11 @@ describe('StripeWebhookService', () => {
       releaseSubscriptionSchedule: jest.fn().mockResolvedValue('released'),
     };
 
+    resellerMock = {
+      handleWholesaleCheckoutCompleted: jest.fn().mockResolvedValue('IGNORED'),
+      applyStripeReversal: jest.fn().mockResolvedValue(false),
+    };
+
     const moduleRef = await Test.createTestingModule({
       providers: [
         StripeWebhookService,
@@ -78,6 +88,7 @@ describe('StripeWebhookService', () => {
         },
         { provide: OutboxService, useValue: outboxServiceMock },
         { provide: StripeService, useValue: stripeServiceMock },
+        { provide: ResellerStripeSettlementService, useValue: resellerMock },
       ],
     }).compile();
 
@@ -831,6 +842,76 @@ describe('StripeWebhookService', () => {
       );
     });
 
+    describe.each(['RESELLER_CODE', 'RESELLER_COMP'])(
+      'a %s row with a leftover stripeCustomerId (H-12)',
+      (billingProvider) => {
+        it('emits no PAYMENT_FAILED (so no price can leave) and is never moved to PAST_DUE', async () => {
+          prismaMock.subscription.findFirst.mockResolvedValue({
+            id: 'sub-row-1',
+            userId: 'user-1',
+            stripeCustomerId: 'cus_123',
+            stripeSubscriptionId: null,
+            billingProvider,
+            planType: 'MONTHLY',
+            amountUsd: 0,
+          } as never);
+
+          await service.handleInvoiceFailed(failedInvoice);
+
+          expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+          expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+        });
+
+        it('is still skipped when the invoice names a Stripe subscription that no row holds', async () => {
+          prismaMock.subscription.findFirst
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce({
+              id: 'sub-row-1',
+              userId: 'user-1',
+              stripeCustomerId: 'cus_123',
+              stripeSubscriptionId: null,
+              billingProvider,
+              amountUsd: 0,
+            } as never);
+
+          await service.handleInvoiceFailed({
+            ...failedInvoice,
+            subscription: 'sub_gone',
+          } as unknown as Stripe.Invoice);
+
+          expect(prismaMock.subscription.findFirst).toHaveBeenNthCalledWith(1, {
+            where: { stripeSubscriptionId: 'sub_gone' },
+          });
+          expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+          expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+        });
+      }
+    );
+
+    it('resolves by the invoice subscription id first', async () => {
+      prismaMock.subscription.findFirst.mockResolvedValueOnce({
+        id: 'sub-row-1',
+        userId: 'user-1',
+        stripeSubscriptionId: 'sub_live',
+        planType: 'MONTHLY',
+        amountUsd: 29,
+      } as never);
+
+      await service.handleInvoiceFailed({
+        ...failedInvoice,
+        subscription: 'sub_live',
+      } as unknown as Stripe.Invoice);
+
+      expect(prismaMock.subscription.findFirst).toHaveBeenCalledTimes(1);
+      expect(prismaMock.subscription.findFirst).toHaveBeenCalledWith({
+        where: { stripeSubscriptionId: 'sub_live' },
+      });
+      expect(prismaMock.subscription.update).toHaveBeenCalledWith({
+        where: { id: 'sub-row-1' },
+        data: { status: 'PAST_DUE' },
+      });
+    });
+
     describe('a monthly plan that is no longer on sale', () => {
       const original = process.env['PRICING_V2_ENABLED'];
 
@@ -986,6 +1067,34 @@ describe('StripeWebhookService', () => {
         },
       ],
     });
+
+    describe.each(['RESELLER_CODE', 'RESELLER_COMP'])(
+      'a %s row with a leftover stripeCustomerId (H-12)',
+      (billingProvider) => {
+        it('is never overwritten by a paid Stripe invoice and emits no PAYMENT_SUCCEEDED', async () => {
+          prismaMock.subscription.findFirst.mockResolvedValue({
+            id: 'sub-row-1',
+            userId: 'user-1',
+            stripeCustomerId: 'cus_123',
+            stripeSubscriptionId: null,
+            billingProvider,
+            planType: 'MONTHLY',
+            amountUsd: 0,
+          } as never);
+
+          await service.handleInvoiceSucceeded({
+            ...baseInvoice,
+            amount_paid: 2900,
+            lines: priceLine(2900, 'month'),
+          } as unknown as Stripe.Invoice);
+
+          expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+          expect(prismaMock.user.update).not.toHaveBeenCalled();
+          expect(prismaMock.invoice.upsert).not.toHaveBeenCalled();
+          expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+        });
+      }
+    );
 
     it('renews monthly and emits PAYMENT_SUCCEEDED for a $29 invoice', async () => {
       prismaMock.subscription.findFirst.mockResolvedValue({
@@ -1817,6 +1926,146 @@ describe('StripeWebhookService', () => {
         } as unknown as Stripe.Dispute)
       ).resolves.toBeUndefined();
       expect(prismaMock.commission.findFirst).not.toHaveBeenCalled();
+    });
+  });
+  describe('reseller wholesale payments (H-18)', () => {
+    const wholesale = {
+      id: 'cs_whl_1',
+      mode: 'payment',
+      metadata: { kind: 'reseller_wholesale', settlementId: 'set_1' },
+    } as unknown as Stripe.Checkout.Session;
+
+    it('hands a wholesale session to the reseller service BEFORE the userId guard, and writes nothing else', async () => {
+      await service.handleCheckoutCompleted(wholesale);
+
+      expect(
+        resellerMock.handleWholesaleCheckoutCompleted
+      ).toHaveBeenCalledWith(wholesale);
+      expect(prismaMock.subscription.upsert).not.toHaveBeenCalled();
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+    });
+
+    it('lets a failed wholesale confirm propagate, so the critical event answers 5xx and Stripe retries', async () => {
+      resellerMock.handleWholesaleCheckoutCompleted.mockRejectedValueOnce(
+        new Error('db down')
+      );
+
+      await expect(service.handleCheckoutCompleted(wholesale)).rejects.toThrow(
+        'db down'
+      );
+    });
+
+    it('does not route an ordinary subscription session to the reseller service', async () => {
+      await service.handleCheckoutCompleted({
+        metadata: { userId: 'user-1' },
+        customer: 'cus_123',
+        subscription: 'sub_123',
+      } as unknown as Stripe.Checkout.Session);
+
+      expect(
+        resellerMock.handleWholesaleCheckoutCompleted
+      ).not.toHaveBeenCalled();
+    });
+
+    it('applies a full refund to the settlement that owns the PaymentIntent and skips the customer clawback', async () => {
+      resellerMock.applyStripeReversal.mockResolvedValueOnce(true);
+
+      await service.handleChargeRefunded({
+        id: 'ch_1',
+        payment_intent: 'pi_1',
+        refunded: true,
+        customer: 'cus_1',
+      } as unknown as Stripe.Charge);
+
+      expect(resellerMock.applyStripeReversal).toHaveBeenCalledWith({
+        paymentIntentId: 'pi_1',
+        kind: 'REFUND',
+        fullRefund: true,
+        eventObjectId: 'ch_1',
+      });
+      expect(prismaMock.subscription.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('treats a partial refund as partial', async () => {
+      resellerMock.applyStripeReversal.mockResolvedValueOnce(true);
+
+      await service.handleChargeRefunded({
+        id: 'ch_1',
+        payment_intent: { id: 'pi_1' },
+        refunded: false,
+      } as unknown as Stripe.Charge);
+
+      expect(resellerMock.applyStripeReversal).toHaveBeenCalledWith(
+        expect.objectContaining({ fullRefund: false, paymentIntentId: 'pi_1' })
+      );
+    });
+
+    it('falls through to the customer clawback when the PaymentIntent is not a settlement', async () => {
+      await service.handleChargeRefunded({
+        id: 'ch_2',
+        payment_intent: 'pi_other',
+        refunded: true,
+        customer: 'cus_2',
+      } as unknown as Stripe.Charge);
+
+      expect(prismaMock.subscription.findFirst).toHaveBeenCalledWith({
+        where: { stripeCustomerId: 'cus_2' },
+      });
+    });
+
+    it('falls through to the customer clawback when the reseller lookup fails (unapplied migration)', async () => {
+      resellerMock.applyStripeReversal.mockRejectedValueOnce(
+        new Error('relation "ResellerSettlement" does not exist')
+      );
+
+      await service.handleChargeRefunded({
+        id: 'ch_3',
+        payment_intent: 'pi_3',
+        refunded: true,
+        customer: 'cus_3',
+      } as unknown as Stripe.Charge);
+
+      expect(prismaMock.subscription.findFirst).toHaveBeenCalled();
+    });
+
+    it('applies a dispute to the settlement (PaymentIntent from the dispute) and skips the customer clawback', async () => {
+      resellerMock.applyStripeReversal.mockResolvedValueOnce(true);
+      stripeServiceMock.retrieveCharge.mockResolvedValueOnce({
+        id: 'ch_1',
+        customer: 'cus_1',
+        payment_intent: 'pi_from_charge',
+      });
+
+      await service.handleChargeDisputeCreated({
+        id: 'dp_1',
+        charge: 'ch_1',
+        payment_intent: 'pi_1',
+      } as unknown as Stripe.Dispute);
+
+      expect(resellerMock.applyStripeReversal).toHaveBeenCalledWith({
+        paymentIntentId: 'pi_1',
+        kind: 'DISPUTE',
+        fullRefund: false,
+        eventObjectId: 'dp_1',
+      });
+      expect(prismaMock.subscription.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('resolves the PaymentIntent from the charge when the dispute does not carry it', async () => {
+      stripeServiceMock.retrieveCharge.mockResolvedValueOnce({
+        id: 'ch_9',
+        customer: null,
+        payment_intent: 'pi_from_charge',
+      });
+
+      await service.handleChargeDisputeCreated({
+        id: 'dp_9',
+        charge: 'ch_9',
+      } as unknown as Stripe.Dispute);
+
+      expect(resellerMock.applyStripeReversal).toHaveBeenCalledWith(
+        expect.objectContaining({ paymentIntentId: 'pi_from_charge' })
+      );
     });
   });
 });

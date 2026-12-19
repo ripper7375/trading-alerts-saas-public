@@ -25,6 +25,7 @@ import {
   buildPaymentReceiptEmail,
   buildPlanSwitchScheduledEmail,
   buildPrepaidExpiringReminderEmail,
+  buildResellerCodeRedeemedEmail,
   buildSubscriptionCanceledEmail,
   buildSubscriptionResumedEmail,
   buildSubscriptionUpgradedEmail,
@@ -390,6 +391,52 @@ export async function sendSubscriptionResumedEmail(
   );
 
   console.log(`[Email] Sending subscription resumed email to ${email}`);
+
+  return sendEmail(email, template.subject, template.html);
+}
+
+/**
+ * Build the "reseller pass activated" email (Reseller M2b). It prints the days
+ * added and the date the pass ends, never a price.
+ *
+ * @param name - User's display name
+ * @param days - Days of PRO the code added
+ * @param expiresAt - When the pass ends
+ * @param locale - Reader's language and formats (English when omitted)
+ */
+export function getResellerCodeRedeemedEmailTemplate(
+  name: string,
+  days: number,
+  expiresAt: Date,
+  locale: EmailLocale = DEFAULT_EMAIL_LOCALE
+): EmailTemplate {
+  return buildResellerCodeRedeemedEmail(locale, { name, days, expiresAt });
+}
+
+/**
+ * Send the "reseller pass activated" email (Reseller M2b).
+ *
+ * @param email - Recipient email address
+ * @param name - User's display name
+ * @param days - Days of PRO the code added
+ * @param expiresAt - When the pass ends
+ * @param locale - Reader's language and formats (the recipient's own by default)
+ */
+export async function sendResellerCodeRedeemedEmail(
+  email: string,
+  name: string,
+  days: number,
+  expiresAt: Date,
+  locale?: EmailLocale
+): Promise<EmailResult> {
+  const template = getResellerCodeRedeemedEmailTemplate(
+    name,
+    days,
+    expiresAt,
+    await localeFor(email, locale)
+  );
+
+  console.log('[Email] Sending reseller pass activated email');
 
   return sendEmail(email, template.subject, template.html);
 }

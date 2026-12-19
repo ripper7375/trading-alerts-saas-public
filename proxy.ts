@@ -62,6 +62,10 @@ const PROTECTED_PREFIXES = [
   '/admin',
   '/notifications',
   '/affiliate',
+  // The reseller self-serve portal (/reseller/dashboard). The pages and /api/reseller/** also
+  // check the reseller themselves; this adds the callbackUrl. /redeem (the customer page) is
+  // NOT here: it stays a public, Pixel-free page.
+  '/reseller',
   // The two workspaces (app/terminal and app/free). Each page redirects a
   // signed-out visitor itself; gating here first adds the callbackUrl and
   // puts the check at the edge as well.
@@ -226,8 +230,35 @@ function forwardedRequestHeaders(
   return headers;
 }
 
+/**
+ * Reseller M2 (design C-05): a pass link may carry `?code=`. Next serialises the
+ * requested URL into the rendered page (its RSC payload), so a code in the query
+ * would sit in the server-rendered HTML. The fragment never reaches the server:
+ * `/redeem?code=X` is answered with a redirect to `/redeem#code=X` (no query), and
+ * the browser (`components/reseller/redeem-view.tsx`) reads and clears it. A
+ * `next.config.js` redirect cannot do this: Next appends the source query to the
+ * destination.
+ */
+function redeemCodeToFragment(request: NextRequest): NextResponse | null {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  const { pathname, searchParams } = request.nextUrl;
+  if (!/^(?:\/[A-Za-z]{2})?\/redeem\/?$/.test(pathname)) return null;
+  const code = searchParams.get('code');
+  if (!code) return null;
+  const target = new URL(pathname, request.url);
+  target.search = '';
+  target.hash = `code=${encodeURIComponent(code)}`;
+  const response = NextResponse.redirect(target, 307);
+  response.headers.set('Cache-Control', 'no-store');
+  response.headers.set('Referrer-Policy', 'no-referrer');
+  return response;
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname: originalPathname } = request.nextUrl;
+
+  const redeemRedirect = redeemCodeToFragment(request);
+  if (redeemRedirect) return redeemRedirect;
 
   // Session 9-1: country-prefix locale rewrite (ported from codebase 2's
   // proxy.ts), run first so the auth gate below evaluates the TARGET

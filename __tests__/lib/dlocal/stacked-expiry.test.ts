@@ -162,6 +162,51 @@ describe('currentExpiryOf (only a live dLocal plan counts)', () => {
   });
 });
 
+describe('currentExpiryOf and the reseller providers (Reseller M2)', () => {
+  const future = new Date(NOW + 10 * DAY);
+
+  it('an ACTIVE RESELLER_CODE row gives its expiry, so the next code stacks', () => {
+    expect(
+      currentExpiryOf({
+        status: 'ACTIVE',
+        billingProvider: 'RESELLER_CODE',
+        expiresAt: future,
+      })
+    ).toEqual(future);
+  });
+
+  it('a RESELLER_COMP row gives nothing: a complimentary plan is not a purchase', () => {
+    expect(
+      currentExpiryOf({
+        status: 'ACTIVE',
+        billingProvider: 'RESELLER_COMP',
+        expiresAt: future,
+      })
+    ).toBeNull();
+  });
+
+  it('a RESELLER_CODE marker on a row that holds a Stripe subscription gives nothing', () => {
+    expect(
+      currentExpiryOf({
+        status: 'ACTIVE',
+        billingProvider: 'RESELLER_CODE',
+        stripeSubscriptionId: 'sub_1',
+        expiresAt: future,
+      })
+    ).toBeNull();
+  });
+
+  it('a lapsed RESELLER_CODE row gives nothing', () => {
+    expect(
+      currentExpiryOf({
+        status: 'EXPIRED',
+        billingProvider: 'RESELLER_CODE',
+        expiresAt: future,
+      })
+    ).toBeNull();
+  });
+});
+
 describe('the two copies', () => {
   const read = (file: string): string =>
     fs.readFileSync(path.join(process.cwd(), file), 'utf8');

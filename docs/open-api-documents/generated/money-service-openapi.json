@@ -37,6 +37,78 @@
         "tags": ["CronTrigger"]
       }
     },
+    "/v1/cron-trigger/expire-no-card-trials": {
+      "post": {
+        "operationId": "CronTriggerController_expireNoCardTrials",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["CronTrigger"]
+      }
+    },
+    "/v1/cron-trigger/expire-transfer-orders": {
+      "post": {
+        "operationId": "CronTriggerController_expireTransferOrders",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["CronTrigger"]
+      }
+    },
+    "/v1/cron-trigger/send-payment-reminders": {
+      "post": {
+        "operationId": "CronTriggerController_sendPaymentReminders",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["CronTrigger"]
+      }
+    },
+    "/v1/cron-trigger/expire-reseller-contracts": {
+      "post": {
+        "operationId": "CronTriggerController_expireResellerContracts",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["CronTrigger"]
+      }
+    },
+    "/v1/cron-trigger/expire-pending-reseller-codes": {
+      "post": {
+        "operationId": "CronTriggerController_expirePendingResellerCodes",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["CronTrigger"]
+      }
+    },
+    "/v1/cron-trigger/reseller-sla-alerts": {
+      "post": {
+        "operationId": "CronTriggerController_resellerSlaAlerts",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["CronTrigger"]
+      }
+    },
     "/v1/cron-trigger/daily-maintenance": {
       "post": {
         "operationId": "CronTriggerController_dailyMaintenance",
@@ -76,6 +148,18 @@
     "/v1/cron-trigger/expire-codes": {
       "post": {
         "operationId": "CronTriggerController_expireCodes",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["CronTrigger"]
+      }
+    },
+    "/v1/cron-trigger/approve-matured-commissions": {
+      "post": {
+        "operationId": "CronTriggerController_approveMaturedCommissions",
         "parameters": [],
         "responses": {
           "201": {
@@ -582,12 +666,79 @@
         "tags": ["StripeCheckout"]
       }
     },
+    "/v1/stripe/subscriptions/payment-method-session": {
+      "post": {
+        "operationId": "StripeSubscriptionController_createPaymentMethodSession",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["StripeSubscription"]
+      }
+    },
     "/v1/stripe/subscriptions/cancel": {
       "post": {
         "operationId": "StripeSubscriptionController_cancel",
         "parameters": [],
         "responses": {
           "201": {
+            "description": ""
+          }
+        },
+        "tags": ["StripeSubscription"]
+      }
+    },
+    "/v1/stripe/subscriptions/resume": {
+      "post": {
+        "operationId": "StripeSubscriptionController_resume",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["StripeSubscription"]
+      }
+    },
+    "/v1/stripe/subscriptions/change-plan/preview": {
+      "get": {
+        "operationId": "StripeSubscriptionController_previewChangePlan",
+        "parameters": [
+          {
+            "name": "billingPeriod",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["StripeSubscription"]
+      }
+    },
+    "/v1/stripe/subscriptions/change-plan": {
+      "post": {
+        "operationId": "StripeSubscriptionController_changePlan",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["StripeSubscription"]
+      },
+      "delete": {
+        "operationId": "StripeSubscriptionController_keepYearly",
+        "parameters": [],
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -625,6 +776,123 @@
           }
         },
         "tags": ["DisbursementBatches"]
+      }
+    },
+    "/v1/reseller/settlements/{settlementId}/confirm": {
+      "post": {
+        "operationId": "ResellerAdminController_confirm",
+        "parameters": [
+          {
+            "name": "settlementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerAdmin"]
+      }
+    },
+    "/v1/reseller/settlements/{settlementId}/refund": {
+      "post": {
+        "operationId": "ResellerAdminController_refund",
+        "parameters": [
+          {
+            "name": "settlementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerAdmin"]
+      }
+    },
+    "/v1/reseller/contracts/{contractId}/terminate-breach": {
+      "post": {
+        "operationId": "ResellerAdminController_terminateBreach",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerAdmin"]
+      }
+    },
+    "/v1/reseller/resellers/{id}/payout-details/reveal": {
+      "post": {
+        "operationId": "ResellerAdminController_reveal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerAdmin"]
+      }
+    },
+    "/v1/reseller/bonus-claims/{claimId}/decide": {
+      "post": {
+        "operationId": "ResellerAdminController_decideBonusClaim",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerAdmin"]
+      }
+    },
+    "/v1/reseller/stripe-checkout": {
+      "post": {
+        "operationId": "ResellerCheckoutController_create",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerCheckout"]
       }
     }
   },

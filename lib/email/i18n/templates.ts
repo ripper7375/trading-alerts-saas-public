@@ -865,6 +865,75 @@ export function buildSubscriptionResumedEmail(
 }
 
 /**
+ * Sent when a customer redeems a reseller pass code (Reseller M2b,
+ * `RESELLER_CODE_REDEEMED`). Prints the days added and the date the pass ends,
+ * and NOTHING about money: no price, no wholesale figure, no reseller, no code.
+ */
+export function buildResellerCodeRedeemedEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    /** Days of PRO this code added. */
+    days: number;
+    /** When the pass (stacked with any earlier one) ends. */
+    expiresAt: Date;
+  }
+): BuiltEmail {
+  const ctx = createContext(locale);
+  const name = displayName(ctx, input.name);
+  const url = appUrl(BANNER_URL_FALLBACK);
+  const days = String(input.days);
+  const expiresAt = formatEmailDate(input.expiresAt, locale);
+  const manage = textLink(
+    `${url}/settings/billing`,
+    ctx.p('resellerRedeemed.manageLink'),
+    'color: #0066cc; font-weight: 600;'
+  );
+  const support = textLink(
+    `mailto:${SUPPORT_EMAIL}`,
+    SUPPORT_EMAIL,
+    'color: #2563eb;'
+  );
+
+  const inner = `${banner.header(
+    'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
+    'white',
+    ctx.h('resellerRedeemed.heading')
+  )}
+
+  ${banner.content(`${banner.p(ctx.h('common.greeting', { name }))}
+
+    ${banner.p(ctx.h('resellerRedeemed.body', { days }))}
+
+    ${banner.callout(
+      ctx,
+      '#22c55e',
+      `<p style="margin: 0; font-size: 14px;">
+        ${ctx.h('resellerRedeemed.expires', { expiresAt })}
+      </p>`,
+      '#f0fdf4'
+    )}
+
+    ${banner.p(manage)}
+
+    ${banner.signature(
+      ctx,
+      url,
+      `${ctx.h('common.needHelpContact', { email: raw(support) })}<br><br>`
+    )}`)}`;
+
+  return finish(
+    ctx.p('resellerRedeemed.subject'),
+    documentShell(
+      ctx,
+      ctx.p('resellerRedeemed.heading'),
+      banner.bodyStyle,
+      inner
+    )
+  );
+}
+
+/**
  * Sent when a subscriber moves from monthly to yearly billing and the switch has
  * been made (Manage Subscription S3, workflow W5a). `amountCharged` is what the
  * prorated invoice took today (the yearly price minus the credit for the unused

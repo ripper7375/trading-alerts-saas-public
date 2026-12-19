@@ -17,6 +17,7 @@ import { ConversionProcessorService } from '../affiliate/conversion-processor.se
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 import { IdempotencyStore } from '../common/idempotency/idempotency.store';
 import { OutboxService } from '../outbox/outbox.service';
+import { ResellerStripeSettlementService } from '../reseller/reseller-stripe-settlement.service';
 import { ProcessedWebhookEventService } from '../webhooks/processed-webhook-event.service';
 
 import { StripeCheckoutController } from './stripe-checkout.controller';
@@ -37,6 +38,7 @@ import { StripeService } from './stripe.service';
     ConversionProcessorService,
     AffiliateConfigService,
     OutboxService,
+    ResellerStripeSettlementService,
     ProcessedWebhookEventService,
     IdempotencyInterceptor,
     IdempotencyStore,

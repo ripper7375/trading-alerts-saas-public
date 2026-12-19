@@ -40,6 +40,21 @@ export class CronTriggerController {
     return this.scheduler.handleSendPaymentReminders();
   }
 
+  @Post('expire-reseller-contracts')
+  expireResellerContracts() {
+    return this.scheduler.handleExpireResellerContracts();
+  }
+
+  @Post('expire-pending-reseller-codes')
+  expirePendingResellerCodes() {
+    return this.scheduler.handleExpirePendingResellerCodes();
+  }
+
+  @Post('reseller-sla-alerts')
+  resellerSlaAlerts() {
+    return this.scheduler.handleResellerSlaAlerts();
+  }
+
   @Post('daily-maintenance')
   dailyMaintenance() {
     return this.scheduler.handleDailyMaintenance();

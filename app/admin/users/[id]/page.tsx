@@ -51,6 +51,8 @@ const PROVIDER_LABEL: Record<string, string> = {
   DLOCAL: 'dLocal',
   BANK_TRANSFER: 'Bank transfer / PromptPay',
   SKRILL: 'Skrill',
+  RESELLER_CODE: 'Reseller code',
+  RESELLER_COMP: 'Reseller partner (complimentary)',
 };
 
 const TRIAL_STATUS_CLASS: Record<string, string> = {

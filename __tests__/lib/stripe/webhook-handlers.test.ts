@@ -1462,6 +1462,67 @@ describe('Stripe Webhook Handlers', () => {
       expect(mockSendPaymentFailedEmail).not.toHaveBeenCalled();
     });
 
+    describe.each(['RESELLER_CODE', 'RESELLER_COMP'])(
+      'a %s row with a leftover stripeCustomerId (H-12)',
+      (billingProvider) => {
+        const resellerRow = {
+          id: 'sub-db-123',
+          userId: 'user-123',
+          stripeCustomerId: 'cus_test_123',
+          stripeSubscriptionId: null,
+          billingProvider,
+          planType: 'MONTHLY',
+          amountUsd: 0,
+        };
+
+        it('never receives a payment-failed e-mail and is never moved to PAST_DUE', async () => {
+          mockSubscriptionFindFirst.mockResolvedValue(resellerRow);
+
+          await handleInvoiceFailed(mockInvoice);
+
+          expect(mockSendPaymentFailedEmail).not.toHaveBeenCalled();
+          expect(mockSubscriptionUpdate).not.toHaveBeenCalled();
+        });
+
+        it('is still skipped when the invoice names a Stripe subscription that no row holds', async () => {
+          mockSubscriptionFindFirst
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(resellerRow);
+
+          await handleInvoiceFailed({
+            ...mockInvoice,
+            subscription: 'sub_gone',
+          } as unknown as Stripe.Invoice);
+
+          expect(mockSubscriptionFindFirst).toHaveBeenNthCalledWith(1, {
+            where: { stripeSubscriptionId: 'sub_gone' },
+          });
+          expect(mockSendPaymentFailedEmail).not.toHaveBeenCalled();
+          expect(mockSubscriptionUpdate).not.toHaveBeenCalled();
+        });
+      }
+    );
+
+    it('resolves by the invoice subscription id first, so a stale customer id on another row is not picked', async () => {
+      mockSubscriptionFindFirst.mockResolvedValueOnce(mockDbSubscription);
+      mockSubscriptionUpdate.mockResolvedValue({ id: 'sub-db-123' });
+      mockSendPaymentFailedEmail.mockResolvedValue(undefined);
+
+      await handleInvoiceFailed({
+        ...mockInvoice,
+        subscription: 'sub_test_123',
+      } as unknown as Stripe.Invoice);
+
+      expect(mockSubscriptionFindFirst).toHaveBeenCalledTimes(1);
+      expect(mockSubscriptionFindFirst).toHaveBeenCalledWith({
+        where: { stripeSubscriptionId: 'sub_test_123' },
+      });
+      expect(mockSubscriptionUpdate).toHaveBeenCalledWith({
+        where: { id: 'sub-db-123' },
+        data: { status: 'PAST_DUE' },
+      });
+    });
+
     it('should propagate database errors', async () => {
       mockSubscriptionFindFirst.mockResolvedValue(mockDbSubscription);
       mockSubscriptionUpdate.mockRejectedValue(new Error('Database error'));
@@ -1504,6 +1565,30 @@ describe('Stripe Webhook Handlers', () => {
       });
       mockInvoiceUpsert.mockResolvedValue({ id: 'invoice-db-123' });
     });
+
+    describe.each(['RESELLER_CODE', 'RESELLER_COMP'])(
+      'a %s row with a leftover stripeCustomerId (H-12)',
+      (billingProvider) => {
+        it('is never overwritten by a paid Stripe invoice and gets no receipt', async () => {
+          mockSubscriptionFindFirst.mockResolvedValue({
+            id: 'sub-db-123',
+            userId: 'user-123',
+            stripeCustomerId: 'cus_test_123',
+            stripeSubscriptionId: null,
+            billingProvider,
+            planType: 'MONTHLY',
+            amountUsd: 0,
+          });
+
+          await handleInvoiceSucceeded(mockInvoice);
+
+          expect(mockSubscriptionUpdate).not.toHaveBeenCalled();
+          expect(mockUserUpdate).not.toHaveBeenCalled();
+          expect(mockInvoiceUpsert).not.toHaveBeenCalled();
+          expect(mockSendPaymentReceiptEmail).not.toHaveBeenCalled();
+        });
+      }
+    );
 
     it('takes the interval and list price from the invoice line, not the amount paid', async () => {
       mockSubscriptionFindFirst.mockResolvedValue(mockDbSubscription);

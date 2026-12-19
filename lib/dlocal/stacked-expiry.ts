@@ -25,8 +25,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * The expiry a prepaid subscription row contributes to the next payment: its
  * `expiresAt` while it is an ACTIVE prepaid plan, else null (nothing to stack).
  *
- * Prepaid is a dLocal payment id, or (WP-P1) a bank-transfer / Skrill
- * `billingProvider` on a row that holds no Stripe subscription. The rule is
+ * Prepaid is a dLocal payment id, or (WP-P1) a bank-transfer / Skrill /
+ * reseller-code `billingProvider` on a row that holds no Stripe subscription. The rule is
  * the one in lib/billing/prepaid.ts (`prepaidProviderOf`), repeated here
  * because this file has no imports.
  */
@@ -47,7 +47,11 @@ export function currentExpiryOf(
     Boolean(row.dLocalPaymentId) ||
     (!row.stripeSubscriptionId &&
       (row.billingProvider === 'BANK_TRANSFER' ||
-        row.billingProvider === 'SKRILL'));
+        row.billingProvider === 'SKRILL' ||
+        // A redeemed reseller pass stacks with the next code. A partner's
+        // complimentary RESELLER_COMP plan is deliberately NOT counted: it is
+        // not a purchase, so a payment must never start where it ends.
+        row.billingProvider === 'RESELLER_CODE'));
   if (!prepaid) return null;
   if (!row.expiresAt) return null;
   const expiresAt = new Date(row.expiresAt);

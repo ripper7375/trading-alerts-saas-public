@@ -261,4 +261,9 @@ export const zh: EmailMessages = {
   'reminder.otherwise':
     '如果您不进行任何操作，账户将恢复为 FREE 方案，不会扣费。',
   'reminder.payLink': '打开付款页面',
+  'resellerRedeemed.subject': '您的 PRO 通行证已激活 - Trading Alerts',
+  'resellerRedeemed.heading': 'PRO 通行证已激活',
+  'resellerRedeemed.body': '您的代码已兑换，您的账户已添加 **{days} 天** PRO。',
+  'resellerRedeemed.expires': '**PRO 通行证有效期至：** {expiresAt}',
+  'resellerRedeemed.manageLink': '打开账单设置',
 };

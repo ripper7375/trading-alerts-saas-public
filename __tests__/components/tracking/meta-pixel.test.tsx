@@ -322,6 +322,9 @@ describe('PageView', () => {
     '/api/trial/no-card/line/callback?code=c&state=s',
     '/checkout/transfer/DT23456789AB',
     '/checkout/return?payment_id=D-1',
+    '/redeem',
+    '/th/redeem',
+    '/redeem?code=DAVIN-TON-ABCDEFGHJK',
   ])('loads nothing when the visit starts on %s', async (url) => {
     window.history.replaceState({}, '', url);
     mockPathname = url.split('?')[0]!;
@@ -353,6 +356,15 @@ describe('PageView', () => {
     await goTo(view, '/settings/account');
 
     expect(tracked()).toEqual([]);
+  });
+
+  it('loads nothing after arriving from the reseller pass page', async () => {
+    mockReferrer = `${window.location.origin}/redeem?code=DAVIN-TON-ABCDEFGHJK`;
+    mockPathname = '/pricing';
+    window.history.replaceState({}, '', '/pricing');
+    await mount(ACCEPTED);
+
+    expect(scripts()).toHaveLength(0);
   });
 
   it('loads nothing after arriving from a page whose address carried a token', async () => {

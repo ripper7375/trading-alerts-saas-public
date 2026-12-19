@@ -763,6 +763,77 @@ describe('GET /api/subscription -- billing period (S3, W5a/W5b)', () => {
   });
 });
 
+describe('GET /api/subscription -- reseller plans (Reseller M2, H-13)', () => {
+  const DAY = 86_400_000;
+
+  function resellerRow(
+    billingProvider: 'RESELLER_CODE' | 'RESELLER_COMP',
+    amountUsd: number
+  ): Record<string, unknown> {
+    return {
+      ...stripeRow('ACTIVE'),
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      stripeCurrentPeriodEnd: null,
+      billingProvider,
+      amountUsd,
+      expiresAt: new Date(Date.now() + 20 * DAY),
+    };
+  }
+
+  beforeEach(() => {
+    mockUserFindUnique.mockResolvedValue({ tier: 'PRO', ...TRIAL_FIELDS });
+  });
+
+  it.each(['RESELLER_CODE', 'RESELLER_COMP'] as const)(
+    '%s returns amountUsd null even if a stored amount were ever non-zero',
+    async (billingProvider) => {
+      mockSubscriptionFindUnique.mockResolvedValue(
+        resellerRow(billingProvider, 20)
+      );
+
+      const { body } = await get();
+
+      expect(body.subscription.provider).toBe(billingProvider);
+      expect(body.subscription.amountUsd).toBeNull();
+      expect(body.subscription.renewsAutomatically).toBe(false);
+      expect(JSON.stringify(body)).not.toContain('20,');
+    }
+  );
+
+  it('RESELLER_CODE offers renew now and nothing else; Stripe is never asked', async () => {
+    mockSubscriptionFindUnique.mockResolvedValue(
+      resellerRow('RESELLER_CODE', 0)
+    );
+
+    const { body } = await get();
+
+    expect(body.allowedActions).toEqual(['renew_now']);
+    expect(mockGetSubscription).not.toHaveBeenCalled();
+    expect(mockGetOpenInvoiceUrl).not.toHaveBeenCalled();
+  });
+
+  it('RESELLER_COMP offers no action, even close to its end (no renewal banner)', async () => {
+    mockSubscriptionFindUnique.mockResolvedValue({
+      ...resellerRow('RESELLER_COMP', 0),
+      expiresAt: new Date(Date.now() + DAY),
+    });
+
+    const { body } = await get();
+
+    expect(body.allowedActions).toEqual([]);
+    expect(body.displayState).toBe('ACTIVE');
+  });
+
+  it('a card row still returns its own price', async () => {
+    mockSubscriptionFindUnique.mockResolvedValue(stripeRow('ACTIVE'));
+
+    const { body } = await get();
+
+    expect(body.subscription.amountUsd).toBe(29);
+  });
+});
+
 describe('GET /api/subscription -- dLocal renewal (S4, W6, B10)', () => {
   const DAY = 86_400_000;
 

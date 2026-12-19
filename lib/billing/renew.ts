@@ -34,6 +34,23 @@ export function renewCheckoutHref(
   return `/checkout?${params.toString()}`;
 }
 
+/** Where a redeemed reseller pass is renewed: with another code, never a checkout. */
+export const RESELLER_RENEW_HREF = '/redeem';
+
+/**
+ * Where "Renew now" goes for a subscription's provider. A reseller pass renews
+ * by redeeming another code (`/redeem`); every other prepaid plan goes to
+ * `renewCheckoutHref`. The reseller route carries no plan, price or country.
+ */
+export function renewHrefFor(
+  provider: string | null | undefined,
+  planType: string | null | undefined,
+  country: string | null | undefined
+): string {
+  if (provider === 'RESELLER_CODE') return RESELLER_RENEW_HREF;
+  return renewCheckoutHref(planType, country);
+}
+
 /** True when the URL asks for the renewal flow. */
 export function wantsRenewal(searchParams: {
   get(name: string): string | null;

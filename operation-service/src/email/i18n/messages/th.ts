@@ -299,4 +299,10 @@ export const th: EmailMessages = {
   'reminder.otherwise':
     'หากคุณไม่ดำเนินการใดๆ บัญชีของคุณจะกลับไปเป็นแพ็กเกจ FREE และจะไม่มีการเรียกเก็บเงิน',
   'reminder.payLink': 'เปิดหน้าชำระเงิน',
+  'resellerRedeemed.subject': 'พาส PRO ของคุณเปิดใช้งานแล้ว - Trading Alerts',
+  'resellerRedeemed.heading': 'เปิดใช้งานพาส PRO แล้ว',
+  'resellerRedeemed.body':
+    'โค้ดของคุณถูกใช้แล้ว และเพิ่ม PRO **{days} วัน** ให้บัญชีของคุณ',
+  'resellerRedeemed.expires': '**พาส PRO ใช้งานได้ถึง:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'เปิดการตั้งค่าการเรียกเก็บเงิน',
 };

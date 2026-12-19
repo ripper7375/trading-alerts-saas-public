@@ -30,6 +30,8 @@ import { logger } from '../common/logger.util';
 import { isUniqueConstraintError } from '../common/prisma-errors.util';
 import { OutboxService } from '../outbox/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RESELLER_WHOLESALE_KIND } from '../reseller/reseller.constants';
+import { ResellerStripeSettlementService } from '../reseller/reseller-stripe-settlement.service';
 
 import { invoicePlan } from './invoice-plan';
 import {
@@ -41,7 +43,11 @@ import {
 import { clearedPrepaidFields } from './prepaid';
 import { StripeService, TRIAL_PERIOD_DAYS } from './stripe.service';
 import { isPricingV2Enabled } from './pricing-flag';
-import { providerOf, scheduleIdOf } from './subscription-actions';
+import {
+  isResellerSubscriptionProvider,
+  providerOf,
+  scheduleIdOf,
+} from './subscription-actions';
 import { tierForStripeStatus } from './tier-rule';
 
 type SubscriptionStatusValue =
@@ -86,8 +92,39 @@ export class StripeWebhookService {
     private readonly conversionProcessor: ConversionProcessorService,
     private readonly outboxService: OutboxService,
     private readonly stripeService: StripeService,
-    private readonly affiliateConfig: AffiliateConfigService
+    private readonly affiliateConfig: AffiliateConfigService,
+    private readonly resellerSettlements: ResellerStripeSettlementService
   ) {}
+
+  /**
+   * Reseller wholesale payments (design 5.3.E, H-18): true when `paymentIntent` belongs to a
+   * wholesale settlement and the refund / dispute was applied to it. A failed lookup is logged and
+   * answers false, so a customer's refund clawback never depends on the reseller tables.
+   */
+  private async applyResellerReversal(
+    kind: 'REFUND' | 'DISPUTE',
+    paymentIntent: string | { id: string } | null | undefined,
+    fullRefund: boolean,
+    eventObjectId: string
+  ): Promise<boolean> {
+    const paymentIntentId =
+      typeof paymentIntent === 'string' ? paymentIntent : paymentIntent?.id;
+    if (!paymentIntentId) return false;
+    try {
+      return await this.resellerSettlements.applyStripeReversal({
+        paymentIntentId,
+        kind,
+        fullRefund,
+        eventObjectId,
+      });
+    } catch (error) {
+      logger.error('[Webhook] Reseller settlement reversal failed', {
+        kind,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      return false;
+    }
+  }
 
   private async emitOutboxEvent(
     aggregateId: string,
@@ -107,6 +144,12 @@ export class StripeWebhookService {
   async handleCheckoutCompleted(
     session: Stripe.Checkout.Session
   ): Promise<void> {
+    // A reseller's wholesale payment carries no userId: route it BEFORE the userId guard (H-18).
+    if (session.metadata?.['kind'] === RESELLER_WHOLESALE_KIND) {
+      await this.resellerSettlements.handleWholesaleCheckoutCompleted(session);
+      return;
+    }
+
     const userId = session.metadata?.['userId'];
 
     if (!userId) {
@@ -473,6 +516,31 @@ export class StripeWebhookService {
     }
   }
 
+  /**
+   * The subscription row an invoice belongs to (H-12), as
+   * lib/stripe/webhook-handlers.ts: by the invoice's own Stripe subscription id
+   * first, else by Stripe customer id, where the caller's provider guard then
+   * skips a reseller row.
+   */
+  private async findSubscriptionForInvoice(
+    invoice: Stripe.Invoice,
+    customerId: string
+  ) {
+    const stripeSubscriptionId =
+      typeof invoice.subscription === 'string'
+        ? invoice.subscription
+        : (invoice.subscription?.id ?? null);
+    if (stripeSubscriptionId) {
+      const bySubscription = await this.prisma.subscription.findFirst({
+        where: { stripeSubscriptionId },
+      });
+      if (bySubscription) return bySubscription;
+    }
+    return this.prisma.subscription.findFirst({
+      where: { stripeCustomerId: customerId },
+    });
+  }
+
   async handleInvoiceFailed(invoice: Stripe.Invoice): Promise<void> {
     const customerId = invoice.customer as string;
 
@@ -482,13 +550,24 @@ export class StripeWebhookService {
     }
 
     try {
-      const dbSubscription = await this.prisma.subscription.findFirst({
-        where: { stripeCustomerId: customerId },
-      });
+      const dbSubscription = await this.findSubscriptionForInvoice(
+        invoice,
+        customerId
+      );
 
       if (!dbSubscription) {
         logger.error('[Webhook] Subscription not found for customer', {
           customerId,
+        });
+        return;
+      }
+
+      // A reseller plan is never billed by Stripe: a leftover stripeCustomerId
+      // on a RESELLER_* row must not receive a PAYMENT_FAILED outbox event
+      // (which would carry a price) or be moved to PAST_DUE (H-12).
+      if (isResellerSubscriptionProvider(providerOf(dbSubscription))) {
+        logger.warn('[Webhook] Ignoring a Stripe invoice for a reseller plan', {
+          userId: dbSubscription.userId,
         });
         return;
       }
@@ -566,13 +645,23 @@ export class StripeWebhookService {
     }
 
     try {
-      const dbSubscription = await this.prisma.subscription.findFirst({
-        where: { stripeCustomerId: customerId },
-      });
+      const dbSubscription = await this.findSubscriptionForInvoice(
+        invoice,
+        customerId
+      );
 
       if (!dbSubscription) {
         logger.error('[Webhook] Subscription not found for customer', {
           customerId,
+        });
+        return;
+      }
+
+      // A reseller plan is never billed by Stripe: never overwrite its expiry,
+      // price or status from a Stripe invoice (H-12).
+      if (isResellerSubscriptionProvider(providerOf(dbSubscription))) {
+        logger.warn('[Webhook] Ignoring a Stripe invoice for a reseller plan', {
+          userId: dbSubscription.userId,
         });
         return;
       }
@@ -754,6 +843,16 @@ export class StripeWebhookService {
    * Mirrors lib/stripe/webhook-handlers.ts's handleChargeRefunded.
    */
   async handleChargeRefunded(charge: Stripe.Charge): Promise<void> {
+    if (
+      await this.applyResellerReversal(
+        'REFUND',
+        charge.payment_intent,
+        charge.refunded === true,
+        charge.id
+      )
+    ) {
+      return;
+    }
     const customerId =
       typeof charge.customer === 'string'
         ? charge.customer
@@ -779,6 +878,16 @@ export class StripeWebhookService {
       const chargeId =
         typeof dispute.charge === 'string' ? dispute.charge : dispute.charge.id;
       const charge = await this.stripeService.retrieveCharge(chargeId);
+      if (
+        await this.applyResellerReversal(
+          'DISPUTE',
+          dispute.payment_intent ?? charge.payment_intent,
+          false,
+          dispute.id
+        )
+      ) {
+        return;
+      }
       const customerId =
         typeof charge.customer === 'string'
           ? charge.customer

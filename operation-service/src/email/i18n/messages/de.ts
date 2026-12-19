@@ -305,4 +305,10 @@ export const de: EmailMessages = {
   'reminder.otherwise':
     'Wenn du nichts tust, wechselt dein Konto zurück zum FREE-Tarif. Es wird nichts abgebucht.',
   'reminder.payLink': 'Zahlungsseite öffnen',
+  'resellerRedeemed.subject': 'Ihr PRO-Pass ist aktiv - Trading Alerts',
+  'resellerRedeemed.heading': 'PRO-Pass aktiviert',
+  'resellerRedeemed.body':
+    'Ihr Code wurde eingelöst und **{days} Tage** PRO wurden Ihrem Konto hinzugefügt.',
+  'resellerRedeemed.expires': '**Ihr PRO-Pass ist aktiv bis:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'Abrechnungseinstellungen öffnen',
 };

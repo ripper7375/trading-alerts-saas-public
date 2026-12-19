@@ -299,4 +299,10 @@ export const id: EmailMessages = {
   'reminder.otherwise':
     'Jika Anda tidak melakukan apa pun, akun Anda kembali ke paket FREE. Tidak ada tagihan.',
   'reminder.payLink': 'Buka halaman pembayaran',
+  'resellerRedeemed.subject': 'Pass PRO Anda sudah aktif - Trading Alerts',
+  'resellerRedeemed.heading': 'Pass PRO diaktifkan',
+  'resellerRedeemed.body':
+    'Kode Anda telah ditukarkan dan **{days} hari** PRO ditambahkan ke akun Anda.',
+  'resellerRedeemed.expires': '**Pass PRO Anda aktif hingga:** {expiresAt}',
+  'resellerRedeemed.manageLink': 'Buka pengaturan penagihan',
 };

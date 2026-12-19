@@ -1072,3 +1072,288 @@ model UserSession {
 
   @@map("user_sessions")
 }
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// RESELLER PROGRAM (Milestone 3 + 4 subset, design 4.1 / H-01)
+//
+// Hand-mirrored from prisma/non-market-data/schema.prisma, which owns the tables, the CHECKs
+// and the triggers (this file is NEVER a migration source). Only what money-service reads or
+// writes is declared: the Step-Up confirm / refund / breach-termination / payout-reveal
+// endpoints, the contract crons (Milestone 3) and the Step-Up View Bonus decision endpoint and
+// the SLA alert cron (Milestone 4). Every field line is identical to the root line;
+// `__tests__/lib/reseller/reseller-schema-sync.test.ts` holds it, with the exact list of dropped
+// fields and relations:
+//   ResellerProfile  keeps id, userId, partnerHandle, status, payoutMethod,
+//                    payoutDetailsEncrypted, payoutDetailsUpdatedAt, taxDocStatus (a narrow
+//                    subset); drops the relations batches, videoSubmissions.
+//   ResellerContract drops the relations batches, videoSubmissions.
+//   ResellerCode     drops the relation batch (ResellerCodeBatch is not mirrored; batchId stays).
+//   ResellerViewBonusClaim  drops the relation videoSubmission; videoSubmissionId stays a plain
+//                    scalar (ResellerVideoSubmission is not mirrored).
+// ResellerCodeBatch and ResellerVideoSubmission are NOT mirrored (and money_svc gets no grant on
+// them): the Spark / Partnership Ads ciphertext lives on ResellerVideoSubmission.
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+model ResellerProfile {
+  id     String @id @default(cuid())
+  userId String @unique // logical reference to User.id (no FK)
+
+  partnerHandle String @unique
+
+  payoutMethod           String // 'SKRILL' | 'WISE'
+  payoutDetailsEncrypted String?
+  payoutDetailsUpdatedAt DateTime?
+  taxDocStatus           String    @default("PENDING") // 'NOT_REQUIRED' | 'PENDING' | 'VERIFIED'
+
+  status String @default("PENDING_ONBOARDING") // 'PENDING_ONBOARDING' | 'ACTIVE' | 'SUSPENDED' | 'TERMINATED'
+
+  contracts   ResellerContract[]
+  codes       ResellerCode[]
+  settlements ResellerSettlement[]
+  bonusClaims ResellerViewBonusClaim[]
+  auditLogs   ResellerAuditLog[]
+}
+
+model ResellerContract {
+  id             String          @id @default(cuid())
+  contractNumber String          @unique // e.g. "DT-RSL-2026-0001"
+  resellerId     String
+  reseller       ResellerProfile @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+
+  startDate DateTime
+  endDate   DateTime
+  status    String   @default("DRAFT") // 'DRAFT' | 'ACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'TERMINATED_CONVENIENCE' | 'TERMINATED_BREACH'
+
+  pricingMode           String // 'CONTRACT_LOCKED' only (CHECK)
+  wholesalePriceUsd     Decimal @db.Decimal(10, 2)
+  retailPriceUsd        Decimal @db.Decimal(10, 2)
+  codeDurationDays      Int
+  initialBatchSize      Int
+  maxUnpaidCodes        Int
+  pendingCodeTtlDays    Int
+  remittanceSlaHours    Int
+  viewBonusRatePer1kUsd Decimal @db.Decimal(10, 2)
+  viewBonusCapUsd       Decimal @db.Decimal(10, 2)
+  viewBonusWindowDays   Int
+  minGeoSharePct        Decimal @db.Decimal(5, 2)
+  eligibleCountries     Json // string[] of ISO-3166-1 alpha-2 codes
+
+  // Legal execution and binding (Clause 11.1, 11.2)
+  governingJurisdiction    String
+  localCourtVenue          String
+  agreementTemplateVersion String
+  agreementLanguage        String // 'EN' | 'TH'
+  scheduleASha256          String
+  signerName               String?
+  signerEmail              String?
+  signedAt                 DateTime?
+  signedDocumentKey        String? // private R2 key: reseller-contracts/<id>/<sha16>.pdf
+
+  // Complimentary Creator PRO account lifecycle (Clause 2.2, 9.5(b))
+  compProGrantedAt DateTime?
+  compProRevokedAt DateTime?
+
+  // Renewal and 7-day-notice termination (Clauses 9.2, 9.3, 9.4)
+  renewedFromContractId  String?
+  addendumRef            String?
+  activatedAt            DateTime?
+  activatedBy            String?
+  terminationNoticeAt    DateTime?
+  terminationEffectiveAt DateTime?
+  terminatingParty       String? // 'COMPANY' | 'RESELLER'
+  terminatedAt           DateTime?
+  terminatedBy           String?
+  terminationReason      String?
+
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  codes       ResellerCode[]
+  settlements ResellerSettlement[]
+  bonusClaims ResellerViewBonusClaim[]
+
+  @@unique([id, resellerId]) // composite FK target for ResellerCode
+  @@index([resellerId, status])
+  @@index([status, endDate])
+  @@index([status, terminationEffectiveAt])
+}
+
+model ResellerCode {
+  id            String @id @default(cuid())
+  code          String @unique // DAVIN-<HANDLE>-<10 unambiguous chars>
+  sequenceLabel String // chat label, e.g. "TON-001"
+
+  resellerId String
+  reseller   ResellerProfile  @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+  contractId String
+  contract   ResellerContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  batchId    String
+
+  status       String @default("PENDING_PAYMENT") // 'PENDING_PAYMENT' | 'ACTIVE' | 'REDEEMED' | 'REVOKED' | 'EXPIRED'
+  durationDays Int // copied from contract.codeDurationDays (no @default)
+
+  // Unfunded stock lifecycle and the remittance-SLA anchor
+  pendingExpiresAt DateTime
+  soldReportedAt   DateTime?
+
+  // Set when the code is bound to a settlement and when it is unlocked
+  settlementId             String?
+  settlement               ResellerSettlement? @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  settledWholesalePriceUsd Decimal?            @db.Decimal(10, 2)
+  retailReferencePriceUsd  Decimal?            @db.Decimal(10, 2)
+  unlockedAt               DateTime?
+  unlockedBy               String?
+
+  // Set at self-serve redemption
+  redeemedByUserId String? // logical reference to User.id (no FK)
+  redeemedAt       DateTime?
+  redeemerCountry  String?
+  subscriptionId   String? // logical reference to Subscription.id (no FK)
+
+  revokedAt    DateTime?
+  revokedBy    String?
+  revokeReason String?
+  expiredAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([resellerId, sequenceLabel])
+  @@index([resellerId, status])
+  @@index([contractId, status])
+  @@index([batchId])
+  @@index([settlementId])
+  @@index([redeemedByUserId])
+  @@index([status, pendingExpiresAt])
+}
+
+model ResellerSettlement {
+  id        String @id @default(cuid())
+  reference String @unique // "RS" + 10 unambiguous chars
+
+  resellerId String
+  reseller   ResellerProfile  @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+  contractId String
+  contract   ResellerContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  paymentMethod          String // 'SKRILL' | 'WISE' | 'STRIPE_CHECKOUT'
+  externalTransactionRef String?
+
+  codeCount             Int
+  unitWholesalePriceUsd Decimal  @db.Decimal(10, 2)
+  totalAmountUsd        Decimal  @db.Decimal(10, 2)
+  currency              String // explicit 'USD' (no @default)
+  priceSource           String // 'CONTRACT_LOCKED' | 'ADDENDUM_OVERRIDE'
+  priceResolvedAt       DateTime
+  overrideReason        String?
+  overrideApprovedBy    String?
+  addendumRef           String?
+
+  // Cash actually received (required when CONFIRMED)
+  amountReceivedUsd   Decimal?  @db.Decimal(10, 2)
+  receivedCurrency    String?
+  receivedAmountMinor Int?
+  fxRateToUsd         Decimal?  @db.Decimal(18, 8)
+  providerFeeUsd      Decimal?  @db.Decimal(10, 2)
+  remittedAt          DateTime?
+
+  status            String  @default("PENDING_VERIFICATION") // 'PENDING_VERIFICATION' | 'CONFIRMED' | 'REJECTED' | 'REFUNDED' | 'NEEDS_REVIEW'
+  needsReviewReason String?
+
+  // Private R2 payment proof (image deleted after 90 days; hash kept)
+  proofSlipKey      String?
+  proofSlipSha256   String?
+  retentionPurgedAt DateTime?
+
+  // Phase 2 Stripe Checkout identifiers
+  stripeCheckoutSessionId String? @unique
+  stripePaymentIntentId   String? @unique
+
+  paidAt       DateTime?
+  verifiedBy   String?
+  verifiedAt   DateTime?
+  rejectReason String?
+
+  // Clause 4.2: non-refundable except verified technical defect, fraud or admin error
+  refundedAt   DateTime?
+  refundedBy   String?
+  refundReason String? // 'TECHNICAL_DEFECT' | 'FRAUD' | 'ADMIN_ERROR'
+  refundNotes  String?
+
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  unlockedCodes ResellerCode[]
+
+  @@unique([id, unitWholesalePriceUsd]) // composite FK target for ResellerCode
+  @@index([resellerId, status])
+  @@index([contractId])
+  @@index([status, paidAt])
+}
+
+/// A Day-30 organic-views View Bonus claim (Milestone 4). money-service decides it (Step-Up) and
+/// never reads or writes the video row: `videoSubmissionId` is a plain scalar here.
+model ResellerViewBonusClaim {
+  id                String @id @default(cuid())
+  videoSubmissionId String
+
+  resellerId String
+  reseller   ResellerProfile  @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+  contractId String
+  contract   ResellerContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  analyticsCapturedAt DateTime
+  screenshotKey       String? // private R2 key (nulled after 90 days)
+  screenshotSha256    String
+  retentionPurgedAt   DateTime?
+
+  reportedOrganicViews Int
+  verifiedOrganicViews Int?
+  targetGeoSharePct    Decimal? @db.Decimal(5, 2)
+  geoVerified          Boolean  @default(false)
+  botCheckPassed       Boolean  @default(false)
+
+  // Snapshotted bonus math (Clause 5.2; computed in integer cents)
+  ratePer1kUsd       Decimal  @db.Decimal(10, 2)
+  capUsd             Decimal  @db.Decimal(10, 2)
+  calculatedBonusUsd Decimal? @db.Decimal(10, 2)
+
+  status       String    @default("SUBMITTED") // 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'PAID' | 'REJECTED'
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  rejectReason String?
+
+  // Payout tracking (Clause 5.3: within 7 business days via Skrill or Wise)
+  payoutDueAt     DateTime?
+  payoutMethod    String? // 'SKRILL' | 'WISE'
+  payoutReference String?
+  paidAt          DateTime?
+  paidBy          String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([resellerId, status])
+  @@index([status, payoutDueAt])
+}
+
+model ResellerAuditLog {
+  id         String           @id @default(cuid())
+  resellerId String?
+  reseller   ResellerProfile? @relation(fields: [resellerId], references: [id], onDelete: SetNull)
+
+  actorId    String
+  actorRole  String // 'ADMIN' | 'RESELLER' | 'USER' | 'SYSTEM_CRON' | 'WEBHOOK'
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  ipAddress  String? // purged after 90 days by the retention cron
+  createdAt  DateTime @default(now())
+
+  @@index([resellerId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+}

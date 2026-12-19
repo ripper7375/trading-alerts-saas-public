@@ -15,7 +15,7 @@ import { Injectable } from '@nestjs/common';
 import { logger } from '../common/logger.util';
 import { OutboxService } from '../outbox/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { prepaidRowsWhere } from '../stripe/prepaid';
+import { customerPrepaidRowsWhere, prepaidRowsWhere } from '../stripe/prepaid';
 
 /**
  * Result of check expiring subscriptions job
@@ -140,9 +140,10 @@ export class SubscriptionCronService {
         where: {
           status: 'ACTIVE',
           renewalReminderSent: false,
-          // Only prepaid subscriptions - dLocal, or bank transfer/Skrill with no
-          // Stripe subscription (WP-P1)
-          ...prepaidRowsWhere(),
+          // Only prepaid subscriptions a customer is reminded about - dLocal,
+          // or bank transfer/Skrill/reseller code with no Stripe subscription
+          // (WP-P1). A partner's RESELLER_COMP plan is never reminded.
+          ...customerPrepaidRowsWhere(),
           expiresAt: {
             gte: windowStart,
             lte: windowEnd,

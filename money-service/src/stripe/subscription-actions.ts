@@ -28,6 +28,8 @@ export type SubscriptionProvider =
   | 'DLOCAL'
   | 'BANK_TRANSFER'
   | 'SKRILL'
+  | 'RESELLER_CODE'
+  | 'RESELLER_COMP'
   | null;
 
 /**
@@ -41,8 +43,22 @@ export function isPrepaidSubscriptionProvider(
   return (
     provider === 'DLOCAL' ||
     provider === 'BANK_TRANSFER' ||
-    provider === 'SKRILL'
+    provider === 'SKRILL' ||
+    provider === 'RESELLER_CODE' ||
+    provider === 'RESELLER_COMP'
   );
+}
+
+/**
+ * True for the two reseller providers. Their rows carry `amountUsd = 0` and are
+ * never billed by Stripe, so no Stripe invoice event may read or write them:
+ * the invoice handlers skip them, which also keeps a leftover `stripeCustomerId`
+ * from ever producing a Stripe e-mail for a reseller plan.
+ */
+export function isResellerSubscriptionProvider(
+  provider: SubscriptionProvider
+): boolean {
+  return provider === 'RESELLER_CODE' || provider === 'RESELLER_COMP';
 }
 
 /** The longest cancellation reason the cancel route stores (characters). */
@@ -200,8 +216,8 @@ export function renewsAutomatically(
 
 /**
  * Same precedence the billing page has always used: dLocal, then Stripe. A
- * bank-transfer or Skrill `billingProvider` (WP-P1) counts only on a row that
- * holds no Stripe subscription: a live card plan wins.
+ * bank-transfer, Skrill or reseller `billingProvider` (WP-P1) counts only on a
+ * row that holds no Stripe subscription: a live card plan wins.
  */
 export function providerOf(row: {
   dLocalPaymentId?: string | null;
@@ -212,7 +228,9 @@ export function providerOf(row: {
   if (row.stripeSubscriptionId) return 'STRIPE';
   if (
     row.billingProvider === 'BANK_TRANSFER' ||
-    row.billingProvider === 'SKRILL'
+    row.billingProvider === 'SKRILL' ||
+    row.billingProvider === 'RESELLER_CODE' ||
+    row.billingProvider === 'RESELLER_COMP'
   ) {
     return row.billingProvider;
   }
@@ -272,8 +290,11 @@ export function displayStateOf(
   if (facts.status === 'UNPAID') return 'UNPAID';
   // A prepaid plan close to its end (W6). It cannot be cancelled or switched, so
   // nothing below applies to it.
+  // A partner's complimentary RESELLER_COMP plan is managed by its contract: it
+  // is never shown as expiring (no renewal banner) and never offers a renewal.
   if (
     isPrepaidSubscriptionProvider(facts.provider ?? null) &&
+    facts.provider !== 'RESELLER_COMP' &&
     facts.status === 'ACTIVE' &&
     isWithinExpiringWindow(facts.expiresAt, facts.now)
   ) {
@@ -325,6 +346,9 @@ export function allowedActionsOf(
     // dLocal is closed to new purchases while PRICING_V2_ENABLED is on, and a
     // renewal is a purchase. Bank transfer and Skrill are not closed by it.
     if (facts.provider === 'DLOCAL' && pricingV2Of(facts)) return [];
+    // RESELLER_COMP has nothing to renew: its contract ends it. RESELLER_CODE
+    // keeps renew_now, which the billing page points at /redeem.
+    if (facts.provider === 'RESELLER_COMP') return [];
     return facts.status === 'ACTIVE' ? ['renew_now'] : [];
   }
   if (facts.provider !== 'STRIPE') return [];

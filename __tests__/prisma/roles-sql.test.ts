@@ -5,8 +5,9 @@
 /**
  * `prisma/roles/roles.sql` revokes every table privilege of `money_svc` and `core_app` before it
  * grants, so a table missing from it is lost on the next run. This list is the table grants
- * production held on 2026-12-16 plus migration `20261216000000_grant_money_svc_stripe_write_tables`;
- * change it only together with the script.
+ * production held on 2026-12-16 plus migration `20261216000000_grant_money_svc_stripe_write_tables`
+ * and the reseller-program grants of migrations `20261216010000`, `20261216030000` and
+ * `20261216040000` (Milestones 3, 4 and 5); change it only together with the script.
  */
 
 import { readdirSync, readFileSync } from 'fs';
@@ -34,6 +35,12 @@ const EXPECTED: Record<string, Record<string, string>> = {
     PrivateOffer: 'ALL',
     ProcessedWebhookEvent: 'ALL',
     ReminderSend: 'ALL',
+    ResellerAuditLog: 'SELECT, INSERT',
+    ResellerCode: 'SELECT, UPDATE',
+    ResellerContract: 'SELECT, UPDATE',
+    ResellerProfile: 'SELECT',
+    ResellerSettlement: 'SELECT, INSERT, UPDATE',
+    ResellerViewBonusClaim: 'SELECT, UPDATE',
     RiseWorksWebhookEvent: 'ALL',
     Subscription: 'ALL',
     SystemConfig: 'ALL',

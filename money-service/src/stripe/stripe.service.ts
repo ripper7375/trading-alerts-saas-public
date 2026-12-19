@@ -21,6 +21,7 @@ import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 
 import { logger } from '../common/logger.util';
+import { RESELLER_WHOLESALE_KIND } from '../reseller/reseller.constants';
 
 import { atPinnedVersion, STRIPE_API_VERSION } from './pinned-event';
 import { invoicePlan, planLineOf } from './invoice-plan';
@@ -646,6 +647,65 @@ export class StripeService {
         },
       },
     });
+  }
+
+  /**
+   * The card-only Checkout Session of a reseller's wholesale remittance (Milestone 5, design
+   * 5.3.E, H-18): a one-time payment of `quantity` codes at the contract's unit price, in integer
+   * cents. Card only (Decision D8: no delayed methods), no tax, no promotion codes, 23 hours to
+   * pay. The idempotency key is the settlement's, so a retry returns the same session. The
+   * metadata is tiny on purpose (`kind` + `settlementId`): everything else is read back from the
+   * settlement row when the webhook arrives.
+   */
+  async createResellerWholesaleSession(input: {
+    settlementId: string;
+    customerEmail: string;
+    unitAmountCents: number;
+    quantity: number;
+    codeDurationDays: number;
+    successUrl: string;
+    cancelUrl: string;
+    expiresAtSeconds: number;
+  }): Promise<Stripe.Checkout.Session> {
+    const metadata = {
+      kind: RESELLER_WHOLESALE_KIND,
+      settlementId: input.settlementId,
+    };
+    return this.getClient().checkout.sessions.create(
+      {
+        mode: 'payment',
+        payment_method_types: ['card'],
+        automatic_tax: { enabled: false },
+        allow_promotion_codes: false,
+        customer_email: input.customerEmail,
+        client_reference_id: input.settlementId,
+        line_items: [
+          {
+            quantity: input.quantity,
+            price_data: {
+              currency: 'usd',
+              unit_amount: input.unitAmountCents,
+              product_data: {
+                name: `DavinTrade PRO access code (${input.codeDurationDays} days)`,
+              },
+            },
+          },
+        ],
+        payment_intent_data: { metadata },
+        success_url: input.successUrl,
+        cancel_url: input.cancelUrl,
+        expires_at: input.expiresAtSeconds,
+        metadata,
+      },
+      { idempotencyKey: `reseller_settlement_${input.settlementId}` }
+    );
+  }
+
+  /** A Checkout Session by id (a reseller resuming an open wholesale checkout). */
+  async retrieveCheckoutSession(
+    sessionId: string
+  ): Promise<Stripe.Checkout.Session> {
+    return this.getClient().checkout.sessions.retrieve(sessionId);
   }
 
   /**

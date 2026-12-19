@@ -14,6 +14,7 @@ import {
   allowedActionsOf,
   displayStateOf,
   isPaymentProblem,
+  isResellerSubscriptionProvider,
   providerOf,
   renewsAutomatically,
   showsSubscription,
@@ -207,6 +208,77 @@ describe('a bank-transfer plan is a prepaid plan like dLocal (WP-P1)', () => {
   it('dLocal stays closed while PRICING_V2 is on', () => {
     expect(
       allowedActionsOf(facts({ provider: 'DLOCAL', pricingV2: true }))
+    ).toEqual([]);
+  });
+});
+
+describe('reseller providers (Reseller M2)', () => {
+  const now = new Date('2026-12-10T00:00:00.000Z');
+  const endsSoon = new Date('2026-12-12T00:00:00.000Z');
+
+  it('providerOf reads RESELLER_CODE and RESELLER_COMP, and a live card plan still wins', () => {
+    expect(providerOf({ billingProvider: 'RESELLER_CODE' })).toBe(
+      'RESELLER_CODE'
+    );
+    expect(providerOf({ billingProvider: 'RESELLER_COMP' })).toBe(
+      'RESELLER_COMP'
+    );
+    expect(
+      providerOf({
+        billingProvider: 'RESELLER_CODE',
+        stripeSubscriptionId: 'sub_1',
+      })
+    ).toBe('STRIPE');
+  });
+
+  it('isResellerSubscriptionProvider is true for the two reseller providers only', () => {
+    expect(isResellerSubscriptionProvider('RESELLER_CODE')).toBe(true);
+    expect(isResellerSubscriptionProvider('RESELLER_COMP')).toBe(true);
+    for (const other of ['STRIPE', 'DLOCAL', 'BANK_TRANSFER', 'SKRILL', null]) {
+      expect(
+        isResellerSubscriptionProvider(
+          other as Parameters<typeof isResellerSubscriptionProvider>[0]
+        )
+      ).toBe(false);
+    }
+  });
+
+  it('both are prepaid plans that nothing renews', () => {
+    expect(renewsAutomatically({ provider: 'RESELLER_CODE' })).toBe(false);
+    expect(renewsAutomatically({ provider: 'RESELLER_COMP' })).toBe(false);
+  });
+
+  it('RESELLER_CODE is EXPIRING within three days and offers renew_now only', () => {
+    expect(
+      displayStateOf({
+        tier: 'PRO',
+        status: 'ACTIVE',
+        provider: 'RESELLER_CODE',
+        expiresAt: endsSoon,
+        now,
+      })
+    ).toBe('EXPIRING');
+    expect(allowedActionsOf(facts({ provider: 'RESELLER_CODE' }))).toEqual([
+      'renew_now',
+    ]);
+  });
+
+  it('RESELLER_COMP is never EXPIRING (no renewal banner), whatever its date', () => {
+    expect(
+      displayStateOf({
+        tier: 'PRO',
+        status: 'ACTIVE',
+        provider: 'RESELLER_COMP',
+        expiresAt: endsSoon,
+        now,
+      })
+    ).toBe('ACTIVE');
+  });
+
+  it('RESELLER_COMP offers no action at all, renew_now included', () => {
+    expect(allowedActionsOf(facts({ provider: 'RESELLER_COMP' }))).toEqual([]);
+    expect(
+      allowedActionsOf(facts({ provider: 'RESELLER_COMP', pricingV2: true }))
     ).toEqual([]);
   });
 });

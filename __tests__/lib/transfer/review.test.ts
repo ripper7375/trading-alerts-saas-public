@@ -195,6 +195,21 @@ describe('approveTransfer', () => {
     expect(rolledBack).toBe(true);
   });
 
+  it.each(['ACTIVE', 'TRIALING', 'PAST_DUE', 'UNPAID'])(
+    'is refused for a %s card subscription (an UNPAID card row is not overwritten, H-12)',
+    async (status) => {
+      tx.subscription.findUnique.mockResolvedValue({
+        status,
+        stripeSubscriptionId: 'sub_live',
+      });
+      expect(await approve()).toEqual({
+        ok: false,
+        reason: 'LIVE_CARD_SUBSCRIPTION',
+      });
+      expect(tx.payment.create).not.toHaveBeenCalled();
+    }
+  );
+
   it('starts at the end of a live prepaid plan, so paying early loses no days', async () => {
     tx.subscription.findUnique.mockResolvedValue({
       status: 'ACTIVE',

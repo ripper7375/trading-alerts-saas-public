@@ -313,6 +313,80 @@ async function main() {
           'Days after a commission is earned before it is auto-approved (refund window)',
         category: 'disbursement',
       },
+      // Reseller program (Milestone 1) — DEV/CI CONVENIENCE ONLY. The four money
+      // keys (wholesale, retail, view-bonus rate and cap) are deliberately NOT
+      // seeded: they have no default and the admin sets them in
+      // /admin/settings/reseller. `update: {}` below never overwrites a real value.
+      {
+        key: 'reseller_program_enabled',
+        value: 'false',
+        valueType: 'boolean',
+        description:
+          'Master switch for code redemption and new reseller contract/batch issuance (env RESELLER_PROGRAM_ENABLED=false overrides). Expiry crons ignore it.',
+        category: 'reseller',
+      },
+      {
+        key: 'reseller_code_duration_days',
+        value: '30',
+        valueType: 'number',
+        description: 'PRO days granted per code (fixed at 30 in the MVP).',
+        category: 'reseller',
+      },
+      {
+        key: 'reseller_default_batch_size',
+        value: '10',
+        valueType: 'number',
+        description: 'Default number of PENDING_PAYMENT codes per batch.',
+        category: 'reseller',
+      },
+      {
+        key: 'reseller_max_unpaid_codes',
+        value: '10',
+        valueType: 'number',
+        description:
+          'Maximum concurrent PENDING_PAYMENT codes per reseller (at least the default batch size).',
+        category: 'reseller',
+      },
+      {
+        key: 'reseller_pending_code_ttl_days',
+        value: '90',
+        valueType: 'number',
+        description:
+          'Days after which an unfunded PENDING_PAYMENT code is reclaimed. Funded ACTIVE codes never expire automatically.',
+        category: 'reseller',
+      },
+      {
+        key: 'reseller_remittance_sla_hours',
+        value: '48',
+        valueType: 'number',
+        description:
+          'Hours from the reseller reporting a sale to a confirmed wholesale settlement.',
+        category: 'reseller',
+      },
+      {
+        key: 'reseller_view_bonus_window_days',
+        value: '30',
+        valueType: 'number',
+        description:
+          'Days after publication before a Day-30 View Bonus claim is eligible (fixed at 30 in the MVP).',
+        category: 'reseller',
+      },
+      {
+        key: 'reseller_view_bonus_min_geo_share_pct',
+        value: '50.01',
+        valueType: 'number',
+        description:
+          'Minimum share (%) of viewers in the eligible countries for a View Bonus (Agreement 5.3 "majority").',
+        category: 'reseller',
+      },
+      {
+        key: 'reseller_eligible_countries',
+        value: '["TH","MY","VN","ID","BR"]',
+        valueType: 'json',
+        description:
+          'Eligible target jurisdictions (ISO-3166-1 alpha-2) for View Bonus geo verification.',
+        category: 'reseller',
+      },
     ];
 
     for (const config of systemConfigEntries) {
@@ -324,7 +398,7 @@ async function main() {
     }
 
     console.log(
-      '✅ SystemConfig entries created (affiliate + disbursement settings)'
+      '✅ SystemConfig entries created (affiliate + disbursement + reseller settings)'
     );
 
     // Seed the affiliate Media Kit with the real brand asset files copied

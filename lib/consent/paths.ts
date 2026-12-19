@@ -34,6 +34,8 @@ const PIXEL_FREE_ROOTS = [
   '/checkout/transfer',
   // The private offer page carries the offer's id (a one-person link) in its path.
   '/offers',
+  // The reseller pass page is opened from a link or QR code that can carry the pass code.
+  '/redeem',
 ];
 
 /** Query parameters of this app that carry a secret, an account or a payment. */
@@ -49,7 +51,8 @@ export function isPixelSafeUrl(pathname: string, search = ''): boolean {
     return false;
   }
   return Array.from(new URLSearchParams(search)).every(
-    ([name, value]) => !SENSITIVE_PARAM.test(name) && !/@|token=/i.test(value)
+    ([name, value]) =>
+      !SENSITIVE_PARAM.test(name) && !/@|token=|code=/i.test(value)
   );
 }
 

@@ -18,6 +18,13 @@ describe('app.module.ts wiring', () => {
     );
   });
 
+  it('registers the Reseller module (Milestone 3 Step-Up endpoints)', () => {
+    expect(source).toMatch(
+      /import \{ ResellerModule \} from '\.\/reseller\/reseller\.module'/
+    );
+    expect(source).toMatch(/\n\s+ResellerModule,\r?\n/);
+  });
+
   it('keeps the queue prefix next to it', () => {
     expect(source).toMatch(/prefix:\s*MONEY_QUEUE_PREFIX/);
   });

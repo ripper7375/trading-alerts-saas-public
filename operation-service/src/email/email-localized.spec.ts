@@ -12,10 +12,42 @@ import {
   getAffiliateCommissionEmailTemplate,
   getPaymentFailedEmailTemplate,
   getPaymentReceiptEmailTemplate,
+  getResellerCodeRedeemedEmailTemplate,
   getSubscriptionCanceledEmailTemplate,
 } from './subscription-email.util';
 
 const expiresAt = new Date('2026-10-23T09:30:00.000Z');
+
+describe('the reseller pass activated e-mail (Reseller M2b)', () => {
+  const ends = new Date('2027-01-15T12:00:00.000Z');
+
+  it('is English by default, with the days and the end date', () => {
+    const mail = getResellerCodeRedeemedEmailTemplate('Ada', 30, ends);
+    expect(mail.subject).toBe('Your PRO pass is active - Trading Alerts');
+    expect(mail.html).toContain('PRO Pass Activated');
+    expect(mail.html).toContain('30 days');
+    expect(mail.html).toContain('January 15, 2027');
+  });
+
+  it("is written in the reader's language and date format", () => {
+    const mail = getResellerCodeRedeemedEmailTemplate('Ada', 30, ends, {
+      language: 'th',
+      timezone: 'Asia/Bangkok',
+      dateFormat: 'DMY',
+      timeFormat: '24h',
+    });
+    expect(mail.subject).toContain('พาส PRO');
+    expect(mail.html).toContain('15/01/2027');
+    expect(mail.html).not.toContain('PRO Pass Activated');
+  });
+
+  it('prints no price, no money sign and no code', () => {
+    const mail = getResellerCodeRedeemedEmailTemplate('Ada', 30, ends);
+    expect(`${mail.subject} ${mail.html} ${mail.text}`).not.toMatch(
+      /\$|USD|price|wholesale|DAVIN-/i
+    );
+  });
+});
 
 describe("operation-service e-mail is written in the reader's language", () => {
   afterEach(() => setRecipientLocaleResolver(null));
