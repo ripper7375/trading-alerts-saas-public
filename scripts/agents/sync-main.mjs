@@ -861,6 +861,49 @@ export function collectCheck(repo) {
   };
 }
 
+/**
+ * Human-readable --check notice (pure). Returns [] when there is nothing to report.
+ * Recommended commands are printed only for the categories present in `r`.
+ */
+export function formatCheckNotice(r) {
+  if (!r?.applicable || !r.warnings?.length) return [];
+  const gc = r.gc ?? {};
+  const deps = r.deps ?? [];
+  const names = (statuses) =>
+    deps
+      .filter((d) => statuses.includes(d.status))
+      .map((d) => d.name)
+      .join(',');
+  const lines = [
+    `sync-main: ${r.warnings.length} item(s) need attention (read-only check):`,
+    ...r.warnings.map((w) => `  - ${w}`),
+    '  run: node scripts/agents/sync-main.mjs   (dry-run report)',
+    'ACTION FOR AGENT: Briefly report these items to the user in your first reply (even if they asked about another task), suggest the relevant command(s) below, and do NOT run --apply without explicit user approval.',
+  ];
+  if (gc.removeWorktrees?.length || gc.deleteBranches?.length)
+    lines.push(
+      '  - GC: run `node scripts/agents/sync-main.mjs` (dry-run), then `node scripts/agents/sync-main.mjs --apply --gc` after approval'
+    );
+  if (gc.orphanDirs?.length || gc.reviewWorktrees?.length)
+    lines.push(
+      '  - Manual review (never auto-removed, never rm -rf): inspect ORPHAN_DIR / live-state worktrees before any removal'
+    );
+  const installNames = names(['INSTALL', 'SCHEMA']);
+  if (installNames)
+    lines.push(
+      `  - Deps: run \`node scripts/agents/sync-main.mjs --apply --deps --only ${installNames}\` (INSTALL on Windows can take 15-25 min/service; SCHEMA takes seconds)`
+    );
+  const unstamped = names(['UNSTAMPED']);
+  if (unstamped)
+    lines.push(
+      `  - Unstamped deps: verify \`node_modules\` match lockfiles (install manually if stale), then run \`node scripts/agents/sync-main.mjs --stamp-current --only ${unstamped}\``
+    );
+  lines.push(
+    '  - Note: --check does not fetch origin/main; use `node scripts/agents/sync-main.mjs --apply --sync` on the leading machine only (never on a BEHIND machine before realign).'
+  );
+  return lines;
+}
+
 function printGcPlan(plan, apply, log) {
   log(`== GC ${apply ? '(apply)' : '(dry-run)'} ==`);
   if (!plan.haveMainRef)
@@ -947,13 +990,7 @@ export function main(
       }
       const r = collectCheck(repo);
       if (has('--json')) log(JSON.stringify(r));
-      else if (r.applicable && r.warnings.length) {
-        log(
-          `sync-main: ${r.warnings.length} item(s) need attention (read-only check):`
-        );
-        for (const w of r.warnings) log(`  - ${w}`);
-        log('  run: node scripts/agents/sync-main.mjs   (dry-run report)');
-      }
+      else for (const line of formatCheckNotice(r)) log(line);
     } catch (e) {
       if (has('--json'))
         log(

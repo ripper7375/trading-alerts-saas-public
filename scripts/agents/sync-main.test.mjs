@@ -12,6 +12,7 @@ import {
   collectCheck,
   depsStatus,
   findCollisions,
+  formatCheckNotice,
   git as rawGit,
   main,
   parseWorktreeList,
@@ -261,6 +262,144 @@ test('--check exits 0 silently outside this repository (no repo, and a different
   const r = mkRepos();
   const b = cli(['--check'], { cwd: r.work });
   assert.deepEqual([b.status, b.stdout, b.stderr], [0, '', '']);
+});
+
+// ------------------------------------------------------------------ --check actionable notice
+
+const DIRECTIVE =
+  'ACTION FOR AGENT: Briefly report these items to the user in your first reply';
+const REC = {
+  gc: /^ {2}- GC: run `node scripts\/agents\/sync-main\.mjs` \(dry-run\), then `node scripts\/agents\/sync-main\.mjs --apply --gc` after approval$/m,
+  review: /^ {2}- Manual review \(never auto-removed, never rm -rf\)/m,
+  deps: /^ {2}- Deps: run `node scripts\/agents\/sync-main\.mjs --apply --deps --only /m,
+  unstamped: /^ {2}- Unstamped deps: verify `node_modules` match lockfiles/m,
+  note: /^ {2}- Note: --check does not fetch origin\/main/m,
+};
+
+function recsPresent(stdout) {
+  return Object.keys(REC).filter((k) => REC[k].test(stdout));
+}
+
+test('--check notice: clean and outside-repo stay completely silent, exit 0', () => {
+  const r = mkRepos();
+  fakeNodeModules(r.work);
+  stampCurrent(r.work);
+  const clean = cli(['--check', '--repo', r.work]);
+  assert.deepEqual([clean.status, clean.stdout, clean.stderr], [0, '', '']);
+  const out = cli(['--check'], { cwd: mkTmp('syncmain-nowhere-') });
+  assert.deepEqual([out.status, out.stdout, out.stderr], [0, '', '']);
+  assert.deepEqual(formatCheckNotice({ applicable: false }), []);
+  assert.deepEqual(formatCheckNotice({ applicable: true, warnings: [] }), []);
+});
+
+test('--check notice: a stale branch gets the directive and only GC + note recommendations', () => {
+  const r = mkRepos();
+  fakeNodeModules(r.work);
+  stampCurrent(r.work);
+  g(r.work, 'branch', 'gone-merged');
+  g(r.work, 'push', '-q', 'origin', 'gone-merged');
+  g(r.work, 'branch', '--set-upstream-to=origin/gone-merged', 'gone-merged');
+  g(r.origin, 'branch', '-q', '-D', 'gone-merged');
+  g(r.work, 'fetch', '-q', '--prune', 'origin');
+  const res = cli(['--check', '--repo', r.work]);
+  assert.equal(res.status, 0);
+  assert.match(
+    res.stdout,
+    /stale branch \(merged, upstream gone\): gone-merged/
+  );
+  assert.ok(res.stdout.includes(DIRECTIVE));
+  assert.ok(
+    res.stdout.includes('do NOT run --apply without explicit user approval')
+  );
+  assert.deepEqual(recsPresent(res.stdout), ['gc', 'note']);
+});
+
+test('--check notice: an ORPHAN_DIR gets only the manual-review recommendation (+ note)', () => {
+  const r = mkRepos();
+  fakeNodeModules(r.work);
+  stampCurrent(r.work);
+  fs.mkdirSync(path.join(r.work, '.claude', 'worktrees', 'leftover'), {
+    recursive: true,
+  });
+  const res = cli(['--check', '--repo', r.work]);
+  assert.match(res.stdout, /ORPHAN_DIR \(NEEDS_REVIEW\).*leftover/);
+  assert.ok(res.stdout.includes(DIRECTIVE));
+  assert.deepEqual(recsPresent(res.stdout), ['review', 'note']);
+});
+
+test('--check notice: a live-state worktree (reviewWorktrees) gets the manual-review recommendation only', () => {
+  const lines = formatCheckNotice({
+    applicable: true,
+    ok: false,
+    warnings: [
+      'worktree NEEDS_REVIEW (merged, clean, but holds live checkpoint)',
+    ],
+    gc: {
+      removeWorktrees: [],
+      reviewWorktrees: ['/x/wt'],
+      deleteBranches: [],
+      orphanDirs: [],
+    },
+    deps: [],
+  });
+  assert.deepEqual(recsPresent(lines.join('\n')), ['review', 'note']);
+});
+
+test('--check notice: INSTALL/SCHEMA deps list the exact --only names, no GC/unstamped lines', () => {
+  const r = mkRepos();
+  fakeNodeModules(r.work);
+  stampCurrent(r.work);
+  write(r.work, 'money-service/package-lock.json', 'changed\n');
+  write(r.work, 'operation-service/prisma/schema.prisma', 'changed\n');
+  const res = cli(['--check', '--repo', r.work]);
+  const json = JSON.parse(cli(['--check', '--json', '--repo', r.work]).stdout);
+  const expected = json.deps
+    .filter((d) => d.status === 'INSTALL' || d.status === 'SCHEMA')
+    .map((d) => d.name)
+    .join(',');
+  assert.equal(expected, 'money-service,operation-service');
+  assert.ok(res.stdout.includes(DIRECTIVE));
+  assert.ok(res.stdout.includes(`--apply --deps --only ${expected}\``));
+  assert.deepEqual(recsPresent(res.stdout), ['deps', 'note']);
+});
+
+test('--check notice: UNSTAMPED deps list the exact --only names for --stamp-current', () => {
+  const r = mkRepos();
+  const res = cli(['--check', '--repo', r.work]);
+  const json = JSON.parse(cli(['--check', '--json', '--repo', r.work]).stdout);
+  const expected = json.deps
+    .filter((d) => d.status === 'UNSTAMPED')
+    .map((d) => d.name)
+    .join(',');
+  assert.ok(expected.length > 0);
+  assert.ok(res.stdout.includes(DIRECTIVE));
+  assert.ok(res.stdout.includes(`--stamp-current --only ${expected}\``));
+  assert.deepEqual(recsPresent(res.stdout), ['unstamped', 'note']);
+});
+
+test('--check --json stays valid and backward compatible (no notice text mixed in)', () => {
+  const r = mkRepos();
+  const res = cli(['--check', '--json', '--repo', r.work]);
+  assert.equal(res.status, 0);
+  assert.equal(res.stdout.includes('ACTION FOR AGENT'), false);
+  const json = JSON.parse(res.stdout);
+  assert.deepEqual(Object.keys(json).sort(), [
+    'applicable',
+    'deps',
+    'gc',
+    'ok',
+    'warnings',
+  ]);
+  assert.deepEqual(Object.keys(json.gc).sort(), [
+    'deleteBranches',
+    'orphanDirs',
+    'removeWorktrees',
+    'reviewWorktrees',
+  ]);
+  assert.ok(
+    json.deps.every((d) => ['name', 'status', 'changed'].every((k) => k in d))
+  );
+  assert.equal(json.ok, false);
 });
 
 // ------------------------------------------------------------------ --gc
