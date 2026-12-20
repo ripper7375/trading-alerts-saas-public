@@ -63,9 +63,10 @@ const PROTECTED_PREFIXES = [
   '/notifications',
   '/affiliate',
   // The reseller self-serve portal (/reseller/dashboard). The pages and /api/reseller/** also
-  // check the reseller themselves; this adds the callbackUrl. /redeem (the customer page) is
+  // check the reseller themselves; this adds the callbackUrl. The trailing slash is deliberate:
+  // /reseller itself is the public introduction to the program. /redeem (the customer page) is
   // NOT here: it stays a public, Pixel-free page.
-  '/reseller',
+  '/reseller/',
   // The two workspaces (app/terminal and app/free). Each page redirects a
   // signed-out visitor itself; gating here first adds the callbackUrl and
   // puts the check at the edge as well.

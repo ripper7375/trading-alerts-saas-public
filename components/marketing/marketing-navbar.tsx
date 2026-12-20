@@ -42,6 +42,8 @@ export function MarketingNavbar() {
     { href: '/pricing', label: t('Pricing') },
     { href: '/worldgoldmarket', label: t('worldGold.nav') },
     ...(programVisible ? [{ href: '/affiliate', label: t('Affiliates') }] : []),
+    { href: '/reseller', label: t('Reseller') },
+    { href: '/redeem', label: t('Redeem') },
     { href: '/econ-news', label: t('EconNews') },
   ];
 
@@ -85,7 +87,7 @@ export function MarketingNavbar() {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-6 text-sm font-medium md:flex">
+        <nav className="hidden items-center gap-2.5 whitespace-nowrap text-sm font-medium xl:flex 2xl:gap-6">
           <button
             type="button"
             onClick={() => setLanguageModalOpen(true)}
@@ -183,7 +185,7 @@ export function MarketingNavbar() {
         </nav>
 
         {/* Right CTA / Auth */}
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden shrink-0 items-center gap-3 xl:flex">
           <ThemeToggleButton />
           <Link href="/login">
             <Button variant="ghost" className="text-foreground hover:bg-accent">
@@ -199,7 +201,7 @@ export function MarketingNavbar() {
         </div>
 
         {/* Mobile Theme Toggle + Menu Button */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 xl:hidden">
           <ThemeToggleButton />
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -216,7 +218,7 @@ export function MarketingNavbar() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="bg-background/98 border-b border-border px-4 py-6 md:hidden">
+        <div className="bg-background/98 border-b border-border px-4 py-6 xl:hidden">
           <div className="flex flex-col space-y-4">
             <button
               type="button"

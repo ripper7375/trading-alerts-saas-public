@@ -1,6 +1,8 @@
 {
   "ja": ["worldGold.nav", "reseller.platform.TIKTOK"],
   "de": [
+    "Reseller",
+    "nav.reseller",
     "Malaysia",
     "nav.zoom",
     "Affiliate (FREE)",
@@ -220,6 +222,8 @@
     "reseller.platform.YOUTUBE_SHORTS"
   ],
   "id": [
+    "Reseller",
+    "nav.reseller",
     "Malaysia",
     "terminalAds.mobile.tab_menu",
     "nav.zoom",

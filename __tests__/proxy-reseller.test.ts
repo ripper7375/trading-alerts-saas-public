@@ -2,7 +2,7 @@
  * @jest-environment node
  *
  * Milestone 5: `/reseller/**` is a protected prefix (signed-out visitors go to /login with a
- * return address), while the customer `/redeem` page stays public and Pixel-free, and `/reseller`
+ * return address). `/reseller` itself is the public introduction to the program, the customer `/redeem` page stays public and Pixel-free, and `/reseller`
  * is NOT a Pixel-free root. `/api/reseller/**` is covered by the central CSRF check.
  * (node, not jsdom: proxy.ts calls crypto.randomUUID() for the CSP nonce.)
  */
@@ -35,7 +35,7 @@ function makeRequest(
 describe('/reseller portal gate', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it.each(['/reseller/dashboard', '/reseller', '/th/reseller/dashboard'])(
+  it.each(['/reseller/dashboard', '/th/reseller/dashboard'])(
     'sends a signed-out visitor from %s to /login with a return address',
     async (path) => {
       (getToken as jest.Mock).mockResolvedValueOnce(null);
@@ -46,6 +46,15 @@ describe('/reseller portal gate', () => {
       const location = response.headers.get('location') ?? '';
       expect(location).toContain('/login');
       expect(location).toContain(`callbackUrl=${encodeURIComponent(path)}`);
+    }
+  );
+
+  it.each(['/reseller', '/th/reseller'])(
+    'leaves the program introduction at %s public',
+    async (path) => {
+      const response = await proxy(makeRequest(path));
+      expect(getToken).not.toHaveBeenCalled();
+      expect(response.headers.get('location')).toBeNull();
     }
   );
 

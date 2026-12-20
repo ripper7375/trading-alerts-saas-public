@@ -138,6 +138,22 @@ export function MarketingFooter() {
               )}
               <li>
                 <Link
+                  href="/reseller"
+                  className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
+                >
+                  {t('Reseller')}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/redeem"
+                  className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
+                >
+                  {t('Redeem')}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/about"
                   className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
                 >
