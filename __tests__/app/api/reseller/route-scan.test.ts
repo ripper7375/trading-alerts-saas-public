@@ -36,8 +36,14 @@ function walk(dir: string, out: string[] = []): string[] {
 const read = (file: string): string =>
   fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
 
+/** Milestone 6c: the applicant is not a reseller yet, so these have their own gate (below). */
+const APPLY_ROUTES = [
+  `${BASE}/apply/documents/route.ts`,
+  `${BASE}/apply/route.ts`,
+];
+
 const PORTAL_ROUTES = walk(BASE)
-  .filter((f) => f !== `${BASE}/redeem/route.ts`)
+  .filter((f) => f !== `${BASE}/redeem/route.ts` && !APPLY_ROUTES.includes(f))
   .sort();
 
 const EXPECTED = [
@@ -225,4 +231,38 @@ describe('the /reseller page', () => {
     );
     expect(page).toContain("redirect('/dashboard')");
   });
+});
+
+describe('the applicant routes (Milestone 6c)', () => {
+  it('are exactly the submit and the document upload', () => {
+    expect(walk(`${BASE}/apply`).sort()).toEqual(APPLY_ROUTES);
+  });
+
+  it.each(APPLY_ROUTES)(
+    '%s calls requireApplicant() first, takes a budget and answers no-store',
+    (file) => {
+      const src = read(file);
+      const body = src.slice(src.indexOf('export async function POST'));
+      const guard = body.indexOf('await requireApplicant()');
+      expect(guard).toBeGreaterThan(-1);
+      for (const toucher of [
+        'enforcePortalRateLimit(',
+        'parseJsonBody(',
+        'parseMultipart(',
+        'verifyTurnstile(',
+        'submitApplication(',
+        'uploadKycDocument(',
+      ]) {
+        const at = body.indexOf(toucher);
+        if (at > -1) expect([toucher, at > guard]).toEqual([toucher, true]);
+      }
+      expect(body).toContain('enforcePortalRateLimit(');
+      expect(body).toContain('portalJson(');
+      expect(body).toContain('handlePortalError(');
+      expect(src).not.toMatch(/NextResponse\.json\(|prisma|requireAdmin/);
+      expect(src).not.toMatch(
+        /searchParams|userId\s*[:=]\s*(body|data|fields)/
+      );
+    }
+  );
 });

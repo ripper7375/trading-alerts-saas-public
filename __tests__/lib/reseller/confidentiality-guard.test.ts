@@ -174,6 +174,8 @@ describe('ResellerProfile ciphertext columns', () => {
       .concat(walk('app/api/admin/resellers'), walk('app/admin/resellers'))
       .filter((f) => /decryptPaymentDetails/.test(read(f)));
     expect(decryptors.sort()).toEqual([
+      // Milestone 6c: the audited reveal of an applicant's personal data
+      'lib/reseller/application-admin-ops.ts',
       'lib/reseller/serializers.ts',
       'lib/reseller/video-ops.ts',
     ]);
@@ -391,5 +393,80 @@ describe('the reseller portal (Milestone 5)', () => {
     expect(src).toContain("checkout !== 'success'");
     expect(src).toContain("'PENDING_VERIFICATION'");
     expect(src).not.toMatch(/setData\([^)]*checkout/);
+  });
+});
+
+/**
+ * Milestone 6c: the applicant's KYC data. File keys, the encrypted blob and the two keyed hashes
+ * are named only by the application's own server modules; no public or reseller-portal file, and
+ * no admin page or route, names them.
+ */
+describe('reseller application KYC columns', () => {
+  const KYC_COLUMNS =
+    /personalInfoEncrypted|idNumberHmac|bankAccountHmac|idDocKey|bankBookKey|proofOfAddressKey/;
+  const ALLOWED = [
+    'lib/reseller/application-admin-ops.ts',
+    'lib/reseller/application-crypto.ts', // computes the two keyed hashes
+    'lib/reseller/application-duplicates.ts',
+    'lib/reseller/application-ops.ts',
+    'lib/reseller/retention.ts',
+  ];
+  const SCANNED = [
+    ...walk('app'),
+    ...walk('components'),
+    ...walk('lib'),
+    ...walk('operation-service/src'),
+    ...walk('money-service/src'),
+  ];
+  const APPLICANT_SURFACES = [
+    ...walk('app/api/reseller/apply'),
+    ...walk('app/reseller/apply'),
+    ...walk('components/reseller/apply'),
+  ];
+
+  it('are named only by the application modules', () => {
+    expect(SCANNED.filter((f) => KYC_COLUMNS.test(read(f))).sort()).toEqual(
+      ALLOWED
+    );
+  });
+
+  it('the applicant page, form and routes carry no score, hash, key or other code', () => {
+    expect(APPLICANT_SURFACES.length).toBeGreaterThanOrEqual(5);
+    const offenders = APPLICANT_SURFACES.filter((f) =>
+      /validationScore|validationTier|hardGatesPassed|docIntegrityFlags|objectKey|Sha256|phoneMasked|application-admin-ops|application-duplicates/.test(
+        read(f)
+      )
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('only admin routes and admin pages import the admin operations', () => {
+    const importers = [...walk('app'), ...walk('components')].filter((f) =>
+      /application-admin-ops/.test(read(f))
+    );
+    expect(importers.length).toBeGreaterThan(0);
+    for (const file of importers) {
+      expect(file).toMatch(/^app\/(api\/)?admin\//);
+    }
+  });
+
+  it('the queue and detail serializers never emit a ciphertext, hash or storage key', () => {
+    const src = read('lib/reseller/application-admin-ops.ts');
+    const start = src.indexOf('function summary(');
+    const end = src.indexOf('const personalInfoSchema');
+    expect(start).toBeGreaterThan(-1);
+    const serializers = src.slice(start, end);
+    expect(serializers).not.toMatch(
+      /personalInfoEncrypted|idNumberHmac|bankAccountHmac|Sha256/
+    );
+    // keys appear only as booleans ("is there a file")
+    expect(
+      serializers.match(/(idDocKey|bankBookKey|proofOfAddressKey)[^,\n]*/g)
+    ).toEqual([
+      'idDocKey !== null',
+      'bankBookKey !== null',
+      'proofOfAddressKey !== null',
+    ]);
+    expect(serializers).not.toMatch(/\.\.\.row\b/);
   });
 });

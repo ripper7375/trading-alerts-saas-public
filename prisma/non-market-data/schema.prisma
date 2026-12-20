@@ -2455,3 +2455,95 @@ model BinanceThLedgerEntry {
   @@index([matchStatus, txDateUtc7])
   @@index([txDateUtc7])
 }
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// RESELLER APPLICATIONS (Milestone 6c, monolith only: money_svc has no grant on these tables)
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+model ResellerApplication {
+  id     String @id @default(cuid())
+  userId String // logical reference to User.id (no FK)
+  status String @default("SUBMITTED") // 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED'
+
+  contactEmail              String // locked to the session e-mail on submit
+  country                   String // ISO-3166-1 alpha-2
+  messagingChannel          String // 'LINE' | 'TELEGRAM' | 'WHATSAPP' | 'ZALO' | 'MESSENGER'
+  messagingHandle           String
+  secondaryMessagingChannel String?
+  secondaryMessagingHandle  String?
+  socialChannelUrls         String[] // https:// only
+  registeredTronWallet      String // public TRC-20 address, not ciphertext
+
+  // Opt-in preferences for a later public directory. Never private data.
+  publicDirectoryConsent Boolean @default(false)
+  publicContactChannel   String?
+  publicContactHandle    String?
+
+  // AES-256-GCM (encryptPaymentDetails): legal name, address, phone, ID number, bank details.
+  personalInfoEncrypted String? // null after the retention purge
+  phoneMasked           String?
+  // HMAC-SHA256 with RESELLER_KYC_HMAC_KEY: duplicate screening without decrypting
+  idNumberHmac          String?
+  bankAccountHmac       String?
+
+  phoneVerificationCode   String // DT-KYC-XXXX
+  phoneVerifiedAt         DateTime?
+  phoneVerifiedBy         String? // admin user id
+  phoneVerificationMethod String?
+  phoneVerificationNote   String?
+
+  validationScore       Int
+  validationTier        String // 'BLOCKED' | 'STRONG' | 'REVIEW' | 'HOLD'
+  hardGatesPassed       Boolean @default(false)
+  scoringVersion        String
+  verificationChecklist Json
+  docIntegrityFlags     Json
+
+  // Private R2 keys (reseller-kyc-*). Keys are nulled by the retention purge; hashes stay.
+  idDocKey             String?
+  idDocSha256          String?
+  bankBookKey          String?
+  bankBookSha256       String?
+  proofOfAddressKey    String?
+  proofOfAddressSha256 String?
+  utilityBillIssuedOn  DateTime @db.Date
+
+  pdpaConsentAccepted Boolean
+  pdpaConsentVersion  String
+  pdpaConsentAt       DateTime
+
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  decisionNote     String?
+  rejectionReason  String?
+  linkedResellerId String? // logical reference to ResellerProfile.id (no FK)
+  piiPurgedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Partial unique index ResellerApplication_open_per_user_key (one open application per
+  // user) is hand-written in the migration: Prisma cannot express it.
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([validationTier])
+  @@index([idNumberHmac])
+  @@index([bankAccountHmac])
+  @@index([registeredTronWallet])
+}
+
+/// A KYC file stored in R2 that no application refers to yet. Submitting consumes the row;
+/// the retention cron deletes the object of a row older than 24 hours.
+model ResellerApplicationUpload {
+  id          String   @id
+  userId      String
+  kind        String // 'ID' | 'BANK' | 'POA'
+  objectKey   String   @unique
+  sha256      String
+  contentType String
+  editorFlags String[] // PDF editors named in the file metadata (soft flag)
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}

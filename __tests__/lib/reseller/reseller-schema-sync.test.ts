@@ -17,7 +17,7 @@
  *    grants only the least-privilege M3 + M4 set.
  */
 
-import { readFileSync, readdirSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 
 const ROOT = resolve(__dirname, '..', '..', '..');
@@ -55,6 +55,8 @@ function fieldLines(block: string): string[] {
     .filter((line) => line !== '' && !line.startsWith('@@'));
 }
 
+const APPLICATION_MODELS = ['ResellerApplication', 'ResellerApplicationUpload'];
+
 describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => {
   it.each(MODELS)('declares model %s', (name) => {
     expect(schema).toMatch(new RegExp(`\\nmodel ${name} \\{`));
@@ -64,7 +66,8 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
     const declared = [...schema.matchAll(/\nmodel (Reseller\w*) \{/g)].map(
       (m) => m[1]
     );
-    expect(declared.sort()).toEqual([...MODELS].sort());
+    // Milestone 6c: the application tables are monolith-only (no grant, no mirror).
+    expect(declared.sort()).toEqual([...MODELS, ...APPLICATION_MODELS].sort());
     expect(schema).not.toMatch(/\nenum Reseller/);
   });
 
@@ -816,5 +819,29 @@ describe('Milestone 6a: the additive migration', () => {
         expect(mirror.get(column)).toBe(root.get(column));
       }
     }
+  });
+});
+
+describe('the Milestone 6c application tables stay inside the monolith', () => {
+  it.each([
+    'money-service/prisma/schema.prisma',
+    'operation-service/prisma/schema.prisma',
+    'prisma/roles/roles.sql',
+  ])('%s does not mention them', (file) => {
+    if (!existsSync(resolve(ROOT, file))) return;
+    expect(read(file)).not.toContain('ResellerApplication');
+  });
+
+  it('the migration creates the two tables, grants nothing and alters no existing table', () => {
+    const migration = read(
+      'prisma/migrations/20261221000000_reseller_m6c_applications/migration.sql'
+    ).replace(/--.*$/gm, '');
+    expect(
+      [...migration.matchAll(/CREATE TABLE "(\w+)"/g)].map((m) => m[1])
+    ).toEqual(APPLICATION_MODELS);
+    expect(
+      [...migration.matchAll(/ALTER TABLE "(\w+)"/g)].map((m) => m[1])
+    ).toEqual(APPLICATION_MODELS);
+    expect(migration).not.toMatch(/\b(GRANT|REVOKE|DROP|TRUNCATE|DELETE)\b/);
   });
 });
