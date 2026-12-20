@@ -9,6 +9,11 @@ import { z } from 'zod';
 
 import { AGREEMENT_LANGUAGES } from '@/lib/reseller/agreement-template';
 import { PARTNER_HANDLE_PATTERN } from '@/lib/reseller/code-generator';
+import {
+  MESSAGING_CHANNELS,
+  PAYOUT_METHODS,
+  PRIMARY_PLATFORMS,
+} from '@/lib/reseller/application-constants';
 import { parseHttpsUrl } from '@/lib/reseller/urls';
 import {
   TRON_ADDRESS_PATTERN,
@@ -17,20 +22,7 @@ import {
   tronAddressSchema,
 } from '@/lib/reseller/usdt';
 
-export const PRIMARY_PLATFORMS = [
-  'TIKTOK',
-  'INSTAGRAM_REELS',
-  'YOUTUBE_SHORTS',
-] as const;
-export const MESSAGING_CHANNELS = [
-  'LINE',
-  'TELEGRAM',
-  'WHATSAPP',
-  'ZALO',
-  'MESSENGER',
-] as const;
-/** Manual payout and remittance rails (`STRIPE_CHECKOUT` is a card-only settlement method). */
-export const PAYOUT_METHODS = ['SKRILL', 'WISE', 'USDT_TRC20'] as const;
+export { MESSAGING_CHANNELS, PAYOUT_METHODS, PRIMARY_PLATFORMS };
 export const SETTLEMENT_METHODS = ['SKRILL', 'WISE', 'USDT_TRC20'] as const;
 export const TAX_DOC_STATUSES = [
   'NOT_REQUIRED',

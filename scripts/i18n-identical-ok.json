@@ -76,7 +76,8 @@
     "reseller.platform.YOUTUBE_SHORTS",
     "reseller.contract.status",
     "reseller.method.USDT_TRC20",
-    "reseller.settlements.batch_time"
+    "reseller.settlements.batch_time",
+    "reseller.apply.optional"
   ],
   "es": [
     "nav.zoom",
@@ -148,7 +149,8 @@
     "reseller.settlements.col_total",
     "reseller.platform.TIKTOK",
     "reseller.method.USDT_TRC20",
-    "reseller.settlements.batch_time"
+    "reseller.settlements.batch_time",
+    "reseller.apply.email"
   ],
   "pt-BR": [
     "terminalAds.mobile.tab_menu",
@@ -184,7 +186,8 @@
     "reseller.platform.TIKTOK",
     "reseller.contract.status",
     "reseller.method.USDT_TRC20",
-    "reseller.settlements.batch_time"
+    "reseller.settlements.batch_time",
+    "reseller.apply.email"
   ],
   "it": [
     "terminalAds.mobile.tab_menu",
@@ -231,7 +234,8 @@
     "reseller.platform.TIKTOK",
     "reseller.platform.YOUTUBE_SHORTS",
     "reseller.method.USDT_TRC20",
-    "reseller.settlements.batch_time"
+    "reseller.settlements.batch_time",
+    "reseller.apply.email"
   ],
   "id": [
     "Malaysia",
@@ -300,7 +304,8 @@
     "reseller.contract.status",
     "reseller.videos.platform",
     "reseller.method.USDT_TRC20",
-    "reseller.settlements.batch_time"
+    "reseller.settlements.batch_time",
+    "reseller.apply.email"
   ],
   "vi": [
     "Malaysia",
@@ -329,7 +334,8 @@
     "reseller.platform.INSTAGRAM_REELS",
     "reseller.platform.YOUTUBE_SHORTS",
     "reseller.method.USDT_TRC20",
-    "reseller.settlements.batch_time"
+    "reseller.settlements.batch_time",
+    "reseller.apply.email"
   ],
   "tr": [
     "Blog",
@@ -450,7 +456,8 @@
     "reseller.platform.TIKTOK",
     "reseller.platform.YOUTUBE_SHORTS",
     "reseller.method.USDT_TRC20",
-    "reseller.settlements.batch_time"
+    "reseller.settlements.batch_time",
+    "reseller.apply.email"
   ],
   "ko": [
     "Heiken Ashi",
