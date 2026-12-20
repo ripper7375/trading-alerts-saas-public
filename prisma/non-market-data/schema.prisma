@@ -2420,3 +2420,38 @@ model ResellerAuditLog {
   @@index([entityType, entityId])
   @@index([action, createdAt])
 }
+
+/// One transaction of the company's Binance TH account (Milestone 6b), loaded from the crypto
+/// deposit / withdrawal `.xlsx` exports. `(direction, txid)` makes an overlapping re-upload insert
+/// nothing twice. Scalar ids only (no relations). Written by the admin console only: money-service
+/// holds no grant on it and no mirror of it.
+model BinanceThLedgerEntry {
+  id        String @id @default(cuid())
+  direction String // 'DEPOSIT' | 'WITHDRAWAL'
+
+  // The instant (stored as UTC) of the export's `Date(UTC+7)` column
+  txDateUtc7     DateTime
+  coin           String
+  amount         Decimal  @db.Decimal(20, 8)
+  transactionFee Decimal? @db.Decimal(20, 8)
+  address        String
+  txid           String // 64 hex, lower case
+  sourceAddress  String?
+  status         String // as Binance TH wrote it
+  valueThb       Decimal? @db.Decimal(14, 2)
+  feeValueThb    Decimal? @db.Decimal(14, 2)
+
+  matchStatus         String // 'MATCHED_SETTLEMENT' | 'MATCHED_BONUS' | 'UNMATCHED_PERSONAL' | 'NEEDS_REVIEW'
+  matchNote           String?
+  matchedResellerId   String?
+  matchedSettlementId String?
+  matchedBonusClaimId String?
+
+  importBatchId String
+  uploadedBy    String // admin user id
+  uploadedAt    DateTime @default(now())
+
+  @@unique([direction, txid])
+  @@index([matchStatus, txDateUtc7])
+  @@index([txDateUtc7])
+}

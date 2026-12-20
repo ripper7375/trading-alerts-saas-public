@@ -72,8 +72,28 @@ export function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+/**
+ * Bounds for a ZIP somebody uploaded (the templates shipped with the app need none). A bound that is
+ * exceeded throws `ZipLimitError`, before or during inflation.
+ */
+export interface ZipLimits {
+  /** Records in the central directory. */
+  maxEntries: number;
+  /** Uncompressed bytes of one entry. */
+  maxEntryBytes: number;
+  /** Uncompressed bytes of all entries read. */
+  maxTotalBytes: number;
+}
+
+export class ZipLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ZipLimitError';
+  }
+}
+
 /** Reads every file entry of a ZIP (Stored or Deflate); refuses anything it cannot verify. */
-export function readZip(buffer: Buffer): ZipEntry[] {
+export function readZip(buffer: Buffer, limits?: ZipLimits): ZipEntry[] {
   // the end-of-central-directory record sits in the last 22 + 65535 bytes
   const floor = Math.max(0, buffer.length - 22 - 0xffff);
   let eocd = -1;
@@ -90,8 +110,12 @@ export function readZip(buffer: Buffer): ZipEntry[] {
   if (total === 0xffff || offset === 0xffffffff) {
     throw new Error('ZIP64 archives are not supported');
   }
+  if (limits && total > limits.maxEntries) {
+    throw new ZipLimitError('The ZIP has too many entries');
+  }
 
   const entries: ZipEntry[] = [];
+  let inflated = 0;
   for (let i = 0; i < total; i += 1) {
     if (buffer.readUInt32LE(offset) !== SIG_CENTRAL) {
       throw new Error('Corrupt ZIP central directory');
@@ -123,10 +147,25 @@ export function readZip(buffer: Buffer): ZipEntry[] {
     }
 
     if (name.endsWith('/')) continue; // a directory entry carries no file
+    if (limits) {
+      inflated += size;
+      if (size > limits.maxEntryBytes || inflated > limits.maxTotalBytes) {
+        throw new ZipLimitError(`ZIP entry is too large: ${name}`);
+      }
+      if (method === 0 && raw.length !== size) {
+        throw new Error(`ZIP entry fails its checksum: ${name}`);
+      }
+    }
+
     let data: Buffer;
     if (method === 0) data = Buffer.from(raw);
-    else if (method === 8) data = inflateRawSync(raw);
-    else throw new Error(`Unsupported ZIP method ${method}: ${name}`);
+    else if (method === 8) {
+      // the declared size is only a claim: never inflate past it
+      data = inflateRawSync(
+        raw,
+        limits ? { maxOutputLength: Math.max(size, 1) } : {}
+      );
+    } else throw new Error(`Unsupported ZIP method ${method}: ${name}`);
 
     if (data.length !== size || crc32(data) !== crc) {
       throw new Error(`ZIP entry fails its checksum: ${name}`);

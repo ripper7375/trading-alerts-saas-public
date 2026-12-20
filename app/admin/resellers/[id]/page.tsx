@@ -10,7 +10,7 @@
  */
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import React, { useCallback, useEffect, useState } from 'react';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -26,9 +26,14 @@ import { OverviewTab } from './_tabs/overview';
 import { SettlementsTab } from './_tabs/settlements';
 import { VideosTab } from './_tabs/videos';
 
+const TABS = ['overview', 'codes', 'settlements', 'videos', 'bonuses', 'audit'];
+
 export default function AdminResellerDetailPage(): React.ReactElement {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? '';
+  // `?tab=` lets another page (the crypto ledger) open the tab where a row is completed
+  const requestedTab = useSearchParams()?.get('tab') ?? '';
+  const initialTab = TABS.includes(requestedTab) ? requestedTab : 'overview';
   const [detail, setDetail] = useState<DetailResponse | null>(null);
   const [videoData, setVideoData] = useState<VideosResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +94,7 @@ export default function AdminResellerDetailPage(): React.ReactElement {
         </p>
       </div>
 
-      <Tabs defaultValue="overview">
+      <Tabs defaultValue={initialTab}>
         <TabsList>
           <TabsTrigger value="overview">Overview &amp; Contract</TabsTrigger>
           <TabsTrigger value="codes">Codes &amp; Batches</TabsTrigger>
