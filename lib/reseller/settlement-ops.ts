@@ -2,7 +2,8 @@
  * Wholesale settlements, the monolith half (Milestone 3, design 5.3.B, C-10).
  *
  * `createSettlement` is step 1 of the two-step unlock: it records the remittance evidence (an
- * optional slip image under `reseller-slips/` and / or an external transaction reference), stamps
+ * optional slip image under `reseller-slips/` and / or an external transaction reference; for USDT
+ * the TXID and the sending wallet), stamps the 10:00 ICT activation batch (Milestone 6a),
  * the contract's unit price and total, and BINDS the chosen PENDING_PAYMENT codes to the new
  * settlement. It spends no Step-Up token and unlocks nothing. Confirm and refund (step 2) run in
  * money-service behind the Step-Up guard; `rejectSettlement` is also here (it moves no money).
@@ -17,6 +18,7 @@ import type { z } from 'zod';
 import type { createSettlementSchema } from './admin-schemas';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { RESELLER_CODE_ALPHABET } from './code-generator';
+import { computeIctCutoffBatch } from './cutoff';
 import { serializeResellerSettlement } from './serializers';
 import {
   RESELLER_PREFIXES,
@@ -26,9 +28,20 @@ import {
   slipKey,
   slipSha256,
 } from './storage';
+import {
+  SOURCE_WALLET_MISMATCH,
+  TRC20_NETWORK,
+  USDT_TRC20_METHOD,
+} from './usdt';
 import { randomInt } from 'crypto';
 
 export type CreateSettlementInput = z.infer<typeof createSettlementSchema>;
+
+export interface CreateSettlementOptions {
+  /** Who is acting (default: an admin). */
+  actorRole?: 'RESELLER';
+  remittedAt?: Date;
+}
 
 function newReference(): string {
   let suffix = '';
@@ -50,8 +63,9 @@ export async function createSettlement(
   resellerId: string,
   input: CreateSettlementInput,
   slip: Uint8Array | null,
-  adminId: string,
-  ipAddress: string | null
+  actorId: string,
+  ipAddress: string | null,
+  options: CreateSettlementOptions = {}
 ) {
   if (!slip && !input.externalTransactionRef) {
     throw new AdminApiError(
@@ -107,7 +121,7 @@ export async function createSettlement(
         const now = new Date();
         const profile = await tx.resellerProfile.findUnique({
           where: { id: resellerId },
-          select: { id: true, status: true },
+          select: { id: true, status: true, registeredTronWallet: true },
         });
         if (!profile)
           throw new AdminApiError(404, 'NOT_FOUND', 'Reseller not found');
@@ -154,6 +168,13 @@ export async function createSettlement(
         }
 
         const unitCents = toCents(contract.wholesalePriceUsd);
+        const isUsdt = input.paymentMethod === USDT_TRC20_METHOD;
+        const sourceAddress = isUsdt ? (input.sourceAddress ?? null) : null;
+        const walletMismatch = Boolean(
+          sourceAddress &&
+            profile.registeredTronWallet &&
+            sourceAddress !== profile.registeredTronWallet
+        );
         const settlement = await tx.resellerSettlement.create({
           data: {
             reference,
@@ -161,6 +182,11 @@ export async function createSettlement(
             contractId: contract.id,
             paymentMethod: input.paymentMethod,
             externalTransactionRef: input.externalTransactionRef ?? null,
+            cryptoNetwork: isUsdt ? TRC20_NETWORK : null,
+            txSourceAddress: sourceAddress,
+            needsReviewReason: walletMismatch ? SOURCE_WALLET_MISMATCH : null,
+            remittedAt: options.remittedAt ?? null,
+            cutoffBatchDate: computeIctCutoffBatch(now),
             codeCount: uniqueIds.length,
             unitWholesalePriceUsd: contract.wholesalePriceUsd,
             totalAmountUsd: centsString(unitCents * uniqueIds.length),
@@ -194,7 +220,8 @@ export async function createSettlement(
 
         await writeResellerAudit(tx, {
           resellerId,
-          actorId: adminId,
+          actorId,
+          ...(options.actorRole ? { actorRole: options.actorRole } : {}),
           action: RESELLER_ADMIN_ACTION.SETTLEMENT_CREATED,
           entityType: 'ResellerSettlement',
           entityId: settlement.id,
@@ -203,6 +230,7 @@ export async function createSettlement(
             codeCount: uniqueIds.length,
             paymentMethod: input.paymentMethod,
             withSlip: slipInfo !== null,
+            ...(walletMismatch ? { warning: SOURCE_WALLET_MISMATCH } : {}),
           },
           ipAddress,
         });
@@ -227,6 +255,66 @@ export async function createSettlement(
     }
     throw error;
   }
+}
+
+/** How far back a reseller may date a transfer they submit. */
+const REMITTED_AT_MAX_AGE_MS = 90 * 86_400_000;
+const CLOCK_SKEW_MS = 5 * 60_000;
+
+/**
+ * The reseller's own USDT submission (Milestone 6a): the same write as the admin's, against the
+ * reseller's ACTIVE contract, with the TXID as the evidence. It unlocks nothing: the admin still
+ * checks the transfer on chain and confirms with Step-Up. `resellerId` comes from the session.
+ */
+export async function submitUsdtSettlement(args: {
+  resellerId: string;
+  actorId: string;
+  codeIds: string[];
+  txid: string;
+  sourceAddress?: string;
+  remittedAt?: Date;
+  ipAddress: string | null;
+}) {
+  const now = Date.now();
+  if (
+    args.remittedAt &&
+    (args.remittedAt.getTime() > now + CLOCK_SKEW_MS ||
+      args.remittedAt.getTime() < now - REMITTED_AT_MAX_AGE_MS)
+  ) {
+    throw new AdminApiError(
+      400,
+      'INVALID_REMITTED_AT',
+      'The transfer date must be in the last 90 days'
+    );
+  }
+  const contract = await prisma.resellerContract.findFirst({
+    where: { resellerId: args.resellerId, status: 'ACTIVE' },
+    select: { id: true },
+  });
+  if (!contract) {
+    throw new AdminApiError(
+      409,
+      'CONTRACT_NOT_ACTIVE',
+      'The contract is not active'
+    );
+  }
+  return createSettlement(
+    args.resellerId,
+    {
+      contractId: contract.id,
+      paymentMethod: USDT_TRC20_METHOD,
+      externalTransactionRef: args.txid,
+      codeIds: args.codeIds,
+      ...(args.sourceAddress ? { sourceAddress: args.sourceAddress } : {}),
+    },
+    null,
+    args.actorId,
+    args.ipAddress,
+    {
+      actorRole: 'RESELLER',
+      ...(args.remittedAt ? { remittedAt: args.remittedAt } : {}),
+    }
+  );
 }
 
 /**

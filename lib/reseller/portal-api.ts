@@ -82,6 +82,11 @@ export const PORTAL_BUDGETS = {
     limit: 10,
     windowSeconds: 3600,
   },
+  usdtSubmit: {
+    prefix: 'reseller:usdt-submit',
+    limit: 10,
+    windowSeconds: 3600,
+  },
   reportSold: {
     prefix: 'reseller:report-sold',
     limit: 30,

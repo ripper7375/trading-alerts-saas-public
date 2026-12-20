@@ -33,6 +33,7 @@ export interface ResellerContext {
     complianceStrikes: number;
     taxDocStatus: string;
     utmUrl: string;
+    registeredTronWallet?: string | null;
   };
 }
 
@@ -66,6 +67,7 @@ export async function requireReseller(): Promise<ResellerContext> {
       complianceStrikes: true,
       taxDocStatus: true,
       utmUrl: true,
+      registeredTronWallet: true,
     },
   });
   if (!reseller) {

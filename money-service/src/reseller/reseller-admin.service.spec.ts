@@ -115,6 +115,17 @@ describe('ResellerAdminService', () => {
       prisma.resellerAuditLog.create.mockResolvedValue({} as never);
     }
 
+    it('records the THB value when given, and no column when not (Milestone 6a)', async () => {
+      arrange({});
+      await service.confirmSettlement({ ...confirmInput, valueThb: 3412.5 });
+      await service.confirmSettlement(confirmInput);
+
+      const calls = prisma.resellerSettlement.updateMany.mock
+        .calls as unknown as Array<[{ data: Record<string, unknown> }]>;
+      expect(calls[0]![0].data['valueThb']).toBe('3412.50');
+      expect(calls[1]![0].data).not.toHaveProperty('valueThb');
+    });
+
     it('confirms, unlocks every bound code and writes the audit row', async () => {
       arrange({});
       const result = await service.confirmSettlement(confirmInput);

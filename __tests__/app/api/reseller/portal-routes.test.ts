@@ -48,6 +48,16 @@ jest.mock('@/lib/reseller/bonus-ops', () => ({
   submitBonusClaim: (...a: unknown[]) => mockSubmitClaim(...a),
   claimOpensAt: () => new Date(),
 }));
+const mockCardSwitch = jest.fn();
+jest.mock('@/lib/reseller/config', () => ({
+  isResellerStripeCheckoutEnabled: () => mockCardSwitch(),
+  ResellerPricingUnsetError: class extends Error {},
+  resellerPricingUnsetBody: () => ({}),
+}));
+const mockSubmitUsdt = jest.fn();
+jest.mock('@/lib/reseller/settlement-ops', () => ({
+  submitUsdtSettlement: (...a: unknown[]) => mockSubmitUsdt(...a),
+}));
 const mockDashboard = jest.fn();
 jest.mock('@/lib/reseller/portal-ops', () => ({
   buildResellerDashboard: (...a: unknown[]) => mockDashboard(...a),
@@ -59,6 +69,7 @@ import { NextRequest } from 'next/server';
 import { GET as dashboardGET } from '@/app/api/reseller/dashboard/route';
 import { POST as reportSoldPOST } from '@/app/api/reseller/codes/report-sold/route';
 import { POST as checkoutPOST } from '@/app/api/reseller/settlements/stripe-checkout/route';
+import { POST as usdtPOST } from '@/app/api/reseller/settlements/usdt-submit/route';
 import { POST as claimPOST } from '@/app/api/reseller/videos/[videoId]/bonus-claim/route';
 import { POST as videosPOST } from '@/app/api/reseller/videos/route';
 import { AuthError } from '@/lib/auth/errors';
@@ -83,6 +94,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   mockRequireReseller.mockResolvedValue(context);
+  mockCardSwitch.mockResolvedValue(true);
   mockRate.mockResolvedValue({
     success: true,
     limit: 10,
@@ -108,6 +120,7 @@ describe('every route refuses before doing anything when the guard refuses', () 
           json('/api/reseller/settlements/stripe-checkout', { codeIds: ['c1'] })
         ),
         await videosPOST(json('/api/reseller/videos', {})),
+        await usdtPOST(json('/api/reseller/settlements/usdt-submit', {})),
         await reportSoldPOST(
           json('/api/reseller/codes/report-sold', { codeIds: ['c1'] })
         ),
@@ -125,8 +138,108 @@ describe('every route refuses before doing anything when the guard refuses', () 
       expect(mockSubmitClaim).not.toHaveBeenCalled();
       expect(mockReportSold).not.toHaveBeenCalled();
       expect(mockDashboard).not.toHaveBeenCalled();
+      expect(mockSubmitUsdt).not.toHaveBeenCalled();
     }
   );
+});
+
+describe('the card checkout switch (Milestone 6a)', () => {
+  it('answers 403 STRIPE_CHECKOUT_DISABLED while it is off: nothing forwarded, no budget spent', async () => {
+    mockCardSwitch.mockResolvedValue(false);
+
+    const response = await checkoutPOST(
+      json('/api/reseller/settlements/stripe-checkout', { codeIds: ['c1'] })
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect((await response.json()).code).toBe('STRIPE_CHECKOUT_DISABLED');
+    expect(mockForward).not.toHaveBeenCalled();
+    expect(mockRate).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/reseller/settlements/usdt-submit (Milestone 6a)', () => {
+  const url = '/api/reseller/settlements/usdt-submit';
+  const txid = 'AB'.repeat(32);
+  const wallet = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+  const created = {
+    id: 'set1',
+    reference: 'RS23456789AB',
+    totalAmountUsd: '16.00',
+    cutoffBatchDate: '2026-12-21T03:00:00.000Z',
+    needsReviewReason: null,
+  };
+
+  it('passes a lower-cased TXID and the SESSION reseller down, and answers the batch', async () => {
+    mockSubmitUsdt.mockResolvedValue(created);
+
+    const response = await usdtPOST(
+      json(url, { codeIds: ['c1', 'c2'], txid, sourceAddress: wallet })
+    );
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({
+      settlementId: 'set1',
+      reference: 'RS23456789AB',
+      totalUsd: '16.00',
+      cutoffBatchDate: '2026-12-21T03:00:00.000Z',
+      warnings: [],
+    });
+    expect(mockSubmitUsdt).toHaveBeenCalledWith({
+      resellerId: 'rs1',
+      actorId: 'u1',
+      codeIds: ['c1', 'c2'],
+      txid: txid.toLowerCase(),
+      sourceAddress: wallet,
+      ipAddress: null,
+    });
+  });
+
+  it('returns the SOURCE_WALLET_MISMATCH warning', async () => {
+    mockSubmitUsdt.mockResolvedValue({
+      ...created,
+      needsReviewReason: 'SOURCE_WALLET_MISMATCH',
+    });
+
+    const response = await usdtPOST(json(url, { codeIds: ['c1'], txid }));
+
+    expect((await response.json()).warnings).toEqual([
+      'SOURCE_WALLET_MISMATCH',
+    ]);
+  });
+
+  it.each([
+    [{ codeIds: ['c1'] }],
+    [{ codeIds: ['c1'], txid: 'abc' }],
+    [{ codeIds: ['c1'], txid: `0x${'a'.repeat(64)}` }],
+    [{ codeIds: ['c1'], txid, sourceAddress: '0xabc' }],
+    [{ codeIds: [], txid }],
+    [{ codeIds: ['c1', 'c1'], txid }],
+    [{ codeIds: ['c1'], txid, resellerId: 'rs-other' }],
+    [{ codeIds: ['c1'], txid, totalAmountUsd: '0.01' }],
+    [{ codeIds: ['c1'], txid, remittedAt: 'yesterday' }],
+  ])('refuses the body %j with 400 and writes nothing', async (body) => {
+    const response = await usdtPOST(json(url, body));
+
+    expect(response.status).toBe(400);
+    expect(mockSubmitUsdt).not.toHaveBeenCalled();
+  });
+
+  it('is rate limited before anything is written', async () => {
+    mockRate.mockResolvedValueOnce({
+      success: false,
+      limit: 10,
+      remaining: 0,
+      reset: 5,
+    });
+
+    const response = await usdtPOST(json(url, { codeIds: ['c1'], txid }));
+
+    expect(response.status).toBe(429);
+    expect(mockSubmitUsdt).not.toHaveBeenCalled();
+  });
 });
 
 describe('POST /api/reseller/codes/report-sold', () => {

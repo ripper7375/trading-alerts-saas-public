@@ -2047,9 +2047,12 @@ model ResellerProfile {
   utmUrl String
 
   // Encrypted-only payout and tax metadata (encryptPaymentDetails, never plaintext)
-  payoutMethod           String // 'SKRILL' | 'WISE'
+  payoutMethod           String // 'SKRILL' | 'WISE' | 'USDT_TRC20'
   payoutDetailsEncrypted String?
   payoutDetailsUpdatedAt DateTime?
+  // TRC-20 (TRON, Base58) wallets. Public chain addresses, not ciphertext.
+  registeredTronWallet   String? // inbound: the SourceAddress the reseller pays USDT from
+  payoutWalletTrc20      String? // outbound: where a USDT View Bonus is sent
   taxDocStatus           String    @default("PENDING") // 'NOT_REQUIRED' | 'PENDING' | 'VERIFIED'
   taxIdEncrypted         String?
   taxDocKey              String? // private R2 key: reseller-tax-docs/<resellerId>/<sha16>.pdf
@@ -2234,8 +2237,16 @@ model ResellerSettlement {
   contractId String
   contract   ResellerContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
 
-  paymentMethod          String // 'SKRILL' | 'WISE' | 'STRIPE_CHECKOUT'
-  externalTransactionRef String?
+  paymentMethod          String // 'SKRILL' | 'WISE' | 'STRIPE_CHECKOUT' | 'USDT_TRC20'
+  externalTransactionRef String? // for USDT_TRC20: the 64-hex TXID, lower case
+
+  // USDT_TRC20 transfer evidence
+  cryptoNetwork   String? // 'TRC20'
+  txSourceAddress String? // the sending wallet the reseller declared
+  // THB value of the sale, recorded at confirmation (Thai tax records)
+  valueThb        Decimal? @db.Decimal(12, 2)
+  // The 10:00 ICT activation batch (stored as UTC, 03:00Z of that ICT day)
+  cutoffBatchDate DateTime?
 
   codeCount             Int
   unitWholesalePriceUsd Decimal  @db.Decimal(10, 2)
@@ -2288,6 +2299,7 @@ model ResellerSettlement {
   @@index([resellerId, status])
   @@index([contractId])
   @@index([status, paidAt])
+  @@index([status, cutoffBatchDate])
 }
 
 /// A draft video submitted for mandatory pre-publish compliance review
@@ -2375,7 +2387,7 @@ model ResellerViewBonusClaim {
 
   // Payout tracking (Clause 5.3: within 7 business days via Skrill or Wise)
   payoutDueAt     DateTime?
-  payoutMethod    String? // 'SKRILL' | 'WISE'
+  payoutMethod    String? // 'SKRILL' | 'WISE' | 'USDT_TRC20'
   payoutReference String?
   paidAt          DateTime?
   paidBy          String?

@@ -15,8 +15,22 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  SOURCE_WALLET_MISMATCH,
+  TRON_ADDRESS_PATTERN,
+  USDT_TRC20_METHOD,
+  normalizeTxid,
+} from '@/lib/reseller/usdt';
 
-import { adminApi, fmtDateTime, usd, withStepUp } from '../../_lib/api';
+import {
+  adminApi,
+  fmtBatch,
+  fmtDateTime,
+  ictDateTime,
+  usd,
+  utcInputToIso,
+  withStepUp,
+} from '../../_lib/api';
 import type { CodeDto, ContractDto, SettlementDto } from '../../_lib/types';
 import { ActionDialog, Field, StatusBadge, selectClass } from '../../_lib/ui';
 
@@ -27,7 +41,8 @@ interface Props {
   reload: () => Promise<void>;
 }
 
-const todayLocal = (): string => new Date().toISOString().slice(0, 16);
+/** Now, in the form a `datetime-local` field takes; the field is in UTC. */
+const nowUtcInput = (): string => new Date().toISOString().slice(0, 16);
 
 export function SettlementsTab({
   resellerId,
@@ -44,6 +59,8 @@ export function SettlementsTab({
   const [contractId, setContractId] = useState('');
   const [method, setMethod] = useState('SKRILL');
   const [txRef, setTxRef] = useState('');
+  const [sourceAddress, setSourceAddress] = useState('');
+  const [queueOnly, setQueueOnly] = useState(false);
   const [slip, setSlip] = useState<File | null>(null);
   const [unpaid, setUnpaid] = useState<CodeDto[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -51,8 +68,9 @@ export function SettlementsTab({
   // confirm / refund / reject
   const [confirming, setConfirming] = useState<SettlementDto | null>(null);
   const [received, setReceived] = useState('');
-  const [paidAt, setPaidAt] = useState(todayLocal());
+  const [paidAt, setPaidAt] = useState(nowUtcInput());
   const [currency, setCurrency] = useState('USD');
+  const [valueThb, setValueThb] = useState('');
   const [refunding, setRefunding] = useState<SettlementDto | null>(null);
   const [refundReason, setRefundReason] = useState('ADMIN_ERROR');
   const [refundNotes, setRefundNotes] = useState('');
@@ -63,6 +81,7 @@ export function SettlementsTab({
     const first = active[0];
     setContractId(first?.id ?? '');
     setTxRef('');
+    setSourceAddress('');
     setSlip(null);
     setPicked(new Set());
     const r = await adminApi<{ codes: CodeDto[] }>(
@@ -75,6 +94,22 @@ export function SettlementsTab({
   const unitPrice =
     active.find((c) => c.id === contractId)?.wholesalePriceUsd ?? '0';
   const total = (Number(unitPrice) * picked.size).toFixed(2);
+
+  const isUsdt = method === USDT_TRC20_METHOD;
+  const txidOk = !isUsdt || normalizeTxid(txRef) !== null;
+  const sourceOk =
+    !isUsdt ||
+    sourceAddress.trim() === '' ||
+    TRON_ADDRESS_PATTERN.test(sourceAddress.trim());
+
+  // the queue: what still has to be checked, oldest activation batch first
+  const shown = queueOnly
+    ? settlements
+        .filter((s) => s.status === 'PENDING_VERIFICATION' && s.cutoffBatchDate)
+        .sort((a, b) =>
+          (a.cutoffBatchDate ?? '').localeCompare(b.cutoffBatchDate ?? '')
+        )
+    : settlements;
 
   const viewSlip = async (s: SettlementDto): Promise<void> => {
     const r = await adminApi<{ url: string }>(
@@ -101,8 +136,17 @@ export function SettlementsTab({
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">Settlements</CardTitle>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              data-testid="activation-queue-filter"
+              checked={queueOnly}
+              onChange={(e) => setQueueOnly(e.target.checked)}
+            />
+            10:00 ICT activation queue only
+          </label>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
@@ -114,17 +158,31 @@ export function SettlementsTab({
                 <th className="px-4 py-2">Received</th>
                 <th className="px-4 py-2">Status</th>
                 <th className="px-4 py-2">Created</th>
+                <th className="px-4 py-2">Activation batch</th>
                 <th className="px-4 py-2" />
               </tr>
             </thead>
             <tbody>
-              {settlements.map((s) => (
+              {shown.map((s) => (
                 <tr key={s.id} className="border-b last:border-0">
                   <td className="px-4 py-2 font-mono">
                     {s.reference}
                     <div className="text-xs text-muted-foreground">
-                      {s.paymentMethod} {s.externalTransactionRef ?? ''}
+                      {s.paymentMethod}{' '}
+                      <span className="break-all">
+                        {s.externalTransactionRef ?? ''}
+                      </span>
                     </div>
+                    {s.txSourceAddress ? (
+                      <div className="text-xs text-muted-foreground">
+                        From {s.txSourceAddress}
+                      </div>
+                    ) : null}
+                    {s.needsReviewReason === SOURCE_WALLET_MISMATCH ? (
+                      <div role="alert" className="text-xs text-red-600">
+                        Sending wallet differs from the registered one
+                      </div>
+                    ) : null}
                   </td>
                   <td className="px-4 py-2">
                     {s.codeCount} x {usd(s.unitWholesalePriceUsd)}
@@ -135,6 +193,7 @@ export function SettlementsTab({
                     <StatusBadge status={s.status} />
                   </td>
                   <td className="px-4 py-2">{fmtDateTime(s.createdAt)}</td>
+                  <td className="px-4 py-2">{fmtBatch(s.cutoffBatchDate)}</td>
                   <td className="space-x-2 px-4 py-2 text-right">
                     {s.hasSlip ? (
                       <Button
@@ -150,8 +209,9 @@ export function SettlementsTab({
                         size="sm"
                         onClick={() => {
                           setReceived(s.totalAmountUsd);
-                          setPaidAt(todayLocal());
+                          setPaidAt(nowUtcInput());
                           setCurrency('USD');
+                          setValueThb('');
                           setConfirming(s);
                         }}
                       >
@@ -187,10 +247,10 @@ export function SettlementsTab({
                   </td>
                 </tr>
               ))}
-              {settlements.length === 0 ? (
+              {shown.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-4 py-6 text-center text-muted-foreground"
                   >
                     No settlements yet.
@@ -208,7 +268,9 @@ export function SettlementsTab({
         description="Attach the payment slip and / or enter the transaction reference, then choose the unpaid codes it pays for. This does not unlock anything yet."
         submitLabel="Record payment"
         submitDisabled={
-          !contractId || picked.size === 0 || (!slip && !txRef.trim())
+          !contractId ||
+          picked.size === 0 ||
+          (isUsdt ? !txidOk || !sourceOk : !slip && !txRef.trim())
         }
         onClose={() => setCreating(false)}
         onSubmit={async () => {
@@ -216,6 +278,8 @@ export function SettlementsTab({
           form.set('contractId', contractId);
           form.set('paymentMethod', method);
           if (txRef.trim()) form.set('externalTransactionRef', txRef.trim());
+          if (isUsdt && sourceAddress.trim())
+            form.set('sourceAddress', sourceAddress.trim());
           form.set('codeIds', JSON.stringify([...picked]));
           if (slip) form.set('file', slip);
           const r = await adminApi(`${base}/settlements`, { form });
@@ -252,15 +316,28 @@ export function SettlementsTab({
             >
               <option value="SKRILL">Skrill</option>
               <option value="WISE">Wise</option>
+              <option value="USDT_TRC20">USDT (TRC-20)</option>
             </select>
           </Field>
-          <Field label="Transaction reference" htmlFor="s-ref">
+          <Field
+            label={isUsdt ? 'TXID (64 hex, required)' : 'Transaction reference'}
+            htmlFor="s-ref"
+          >
             <Input
               id="s-ref"
               value={txRef}
               onChange={(e) => setTxRef(e.target.value)}
             />
           </Field>
+          {isUsdt ? (
+            <Field label="Sending wallet (TRC-20)" htmlFor="s-source">
+              <Input
+                id="s-source"
+                value={sourceAddress}
+                onChange={(e) => setSourceAddress(e.target.value)}
+              />
+            </Field>
+          ) : null}
           <Field
             label="Payment slip (JPEG / PNG / WebP, 4 MB max)"
             htmlFor="s-slip"
@@ -311,7 +388,12 @@ export function SettlementsTab({
         }
         submitLabel="Confirm & unlock"
         stepUp
-        submitDisabled={!received || !paidAt || currency.length !== 3}
+        submitDisabled={
+          !received ||
+          !paidAt ||
+          currency.length !== 3 ||
+          (valueThb !== '' && !(Number(valueThb) > 0))
+        }
         onClose={() => setConfirming(null)}
         onSubmit={async (code) => {
           if (!confirming) return null;
@@ -321,8 +403,9 @@ export function SettlementsTab({
             {
               expectedUnitPriceUsd: Number(confirming.unitWholesalePriceUsd),
               amountReceivedUsd: Number(received),
-              paidAt: new Date(paidAt).toISOString(),
+              paidAt: utcInputToIso(paidAt),
               receivedCurrency: currency.toUpperCase(),
+              ...(valueThb === '' ? {} : { valueThb: Number(valueThb) }),
             }
           );
           if (!r.ok) {
@@ -337,7 +420,29 @@ export function SettlementsTab({
           return null;
         }}
       >
+        {confirming?.paymentMethod === USDT_TRC20_METHOD ? (
+          <p className="rounded border bg-muted px-3 py-2 text-sm">
+            Check the TXID on a TRON explorer first: the receiving wallet, the
+            amount, and the sending wallet. Record USDT 1:1 as USD.
+          </p>
+        ) : null}
+        {confirming?.needsReviewReason === SOURCE_WALLET_MISMATCH ? (
+          <p role="alert" className="text-sm text-red-600">
+            The declared sending wallet differs from the registered one. Confirm
+            only after you have verified who sent this transfer.
+          </p>
+        ) : null}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Field label="Value in THB (optional, for tax)" htmlFor="c-thb">
+            <Input
+              id="c-thb"
+              type="number"
+              step="0.01"
+              min="0"
+              value={valueThb}
+              onChange={(e) => setValueThb(e.target.value)}
+            />
+          </Field>
           <Field label="Amount received (USD)" htmlFor="c-amount">
             <Input
               id="c-amount"
@@ -348,7 +453,15 @@ export function SettlementsTab({
               onChange={(e) => setReceived(e.target.value)}
             />
           </Field>
-          <Field label="Paid at (UTC)" htmlFor="c-paid">
+          <Field
+            label="Paid at (UTC)"
+            htmlFor="c-paid"
+            hint={
+              paidAt
+                ? `UTC, not your computer's time. In Bangkok this is ${ictDateTime(utcInputToIso(paidAt))}.`
+                : "UTC, not your computer's time."
+            }
+          >
             <Input
               id="c-paid"
               type="datetime-local"

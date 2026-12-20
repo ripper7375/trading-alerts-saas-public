@@ -5,6 +5,7 @@
  *    settlement leaves CONFIRMED, so refunds are shown on their own line) against View Bonus payouts
  *    (PAID claims) = Net Program Contribution, all time and for the current UTC month.
  *  - The code conversion funnel (PENDING_PAYMENT -> ACTIVE -> REDEEMED, with REVOKED / EXPIRED).
+ *  - The 10:00 ICT activation queue (Milestone 6a): remittances waiting for verification, by batch.
  *  - Four watchlists: unpaid codes past the remittance SLA, approved bonuses due within 2 business
  *    days or overdue (Clause 5.3: 7 business days), contracts ending within 7 days, and Spark /
  *    Partnership Ads codes expiring within 7 days.
@@ -19,6 +20,7 @@ import { prisma } from '@/lib/db/prisma';
 
 import { centsToUsdString, usdStringToCents } from './bonus-math';
 import { addBusinessDaysUtc } from './business-days';
+import { SOURCE_WALLET_MISMATCH } from './usdt';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -27,6 +29,7 @@ export const BONUS_WATCH_BUSINESS_DAYS = 2;
 /** Contracts and ad codes are on the watchlist this many days before they end. */
 export const EXPIRY_WATCH_DAYS = 7;
 const WATCHLIST_LIMIT = 50;
+const ACTIVATION_QUEUE_LIMIT = 200;
 
 type DecimalLike = { toString(): string } | null | undefined;
 
@@ -62,6 +65,21 @@ export interface ResellerReport {
     /** redeemed as a share of funded codes, 0 to 100 with 1 decimal. */
     redeemedPct: number;
   };
+  /** PENDING_VERIFICATION remittances with a batch time, oldest batch first. */
+  activationQueue: Array<{
+    settlementId: string;
+    resellerId: string;
+    partnerHandle: string;
+    reference: string;
+    paymentMethod: string;
+    externalTransactionRef: string | null;
+    codeCount: number;
+    totalUsd: string;
+    cutoffBatchDate: string;
+    /** The batch time has passed: this one should be checked now. */
+    due: boolean;
+    sourceWalletMismatch: boolean;
+  }>;
   watchlists: {
     remittance: Array<{
       codeId: string;
@@ -172,6 +190,7 @@ export async function buildResellerReport(
     endingContracts,
     sparkVideos,
     metaVideos,
+    queued,
   ] = await Promise.all([
     sumConfirmed(),
     sumConfirmed(monthStart),
@@ -251,6 +270,26 @@ export async function buildResellerReport(
         reseller: { select: { partnerHandle: true } },
       },
     }),
+    prisma.resellerSettlement.findMany({
+      where: {
+        status: 'PENDING_VERIFICATION',
+        cutoffBatchDate: { not: null },
+      },
+      orderBy: [{ cutoffBatchDate: 'asc' }, { createdAt: 'asc' }],
+      take: ACTIVATION_QUEUE_LIMIT,
+      select: {
+        id: true,
+        resellerId: true,
+        reference: true,
+        paymentMethod: true,
+        externalTransactionRef: true,
+        codeCount: true,
+        totalAmountUsd: true,
+        cutoffBatchDate: true,
+        needsReviewReason: true,
+        reseller: { select: { partnerHandle: true } },
+      },
+    }),
   ]);
 
   const counts = {
@@ -316,6 +355,26 @@ export async function buildResellerReport(
       fundedPct: pct(funded, total),
       redeemedPct: pct(counts.REDEEMED, funded),
     },
+    activationQueue: queued.flatMap((row) =>
+      row.cutoffBatchDate
+        ? [
+            {
+              settlementId: row.id,
+              resellerId: row.resellerId,
+              partnerHandle: row.reseller.partnerHandle,
+              reference: row.reference,
+              paymentMethod: row.paymentMethod,
+              externalTransactionRef: row.externalTransactionRef,
+              codeCount: row.codeCount,
+              totalUsd: row.totalAmountUsd.toString(),
+              cutoffBatchDate: row.cutoffBatchDate.toISOString(),
+              due: row.cutoffBatchDate.getTime() <= now.getTime(),
+              sourceWalletMismatch:
+                row.needsReviewReason === SOURCE_WALLET_MISMATCH,
+            },
+          ]
+        : []
+    ),
     watchlists: {
       remittance,
       bonusPayouts: approvedClaims.flatMap((claim) =>

@@ -46,6 +46,7 @@ export const SETTLEMENT_STATUS_LABELS: LabelMap = {
 
 export const PAYMENT_METHOD_LABELS: LabelMap = {
   STRIPE_CHECKOUT: ['reseller.method.STRIPE_CHECKOUT', 'Card (Stripe)'],
+  USDT_TRC20: ['reseller.method.USDT_TRC20', 'USDT (TRC-20)'],
 };
 
 export const VIDEO_STATUS_LABELS: LabelMap = {

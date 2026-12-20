@@ -50,6 +50,7 @@ const EXPECTED = [
   'app/api/admin/resellers/bonus-claims/[claimId]/route.ts',
   'app/api/admin/resellers/bonus-claims/[claimId]/screenshot/route.ts',
   'app/api/admin/resellers/codes/[codeId]/revoke/route.ts',
+  'app/api/admin/resellers/reports/export/route.ts',
   'app/api/admin/resellers/reports/summary/route.ts',
   'app/api/admin/resellers/route.ts',
   'app/api/admin/resellers/settlements/[settlementId]/confirm/route.ts',
@@ -87,7 +88,7 @@ function dbTouchers(source: string): string[] {
 }
 
 describe('the route set', () => {
-  it('is exactly the 23 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish)', () => {
+  it('is exactly the 24 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a)', () => {
     expect(ROUTES).toEqual(EXPECTED);
   });
 });

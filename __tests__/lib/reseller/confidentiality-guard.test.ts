@@ -354,6 +354,7 @@ describe('the reseller portal (Milestone 5)', () => {
         'app/api/reseller/codes/report-sold/route.ts',
         'app/api/reseller/dashboard/route.ts',
         'app/api/reseller/settlements/stripe-checkout/route.ts',
+        'app/api/reseller/settlements/usdt-submit/route.ts',
         'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
         'app/api/reseller/videos/route.ts',
         'app/reseller/dashboard/page.tsx',

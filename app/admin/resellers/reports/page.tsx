@@ -11,9 +11,12 @@
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { ictDateOf } from '@/lib/reseller/cutoff';
 
-import { adminApi, fmtDate, fmtDateTime, usd } from '../_lib/api';
+import { adminApi, fmtBatch, fmtDate, fmtDateTime, usd } from '../_lib/api';
 
 interface Financials {
   wholesaleCashUsd: string;
@@ -25,6 +28,19 @@ interface Financials {
 
 interface Report {
   generatedAt: string;
+  activationQueue?: Array<{
+    settlementId: string;
+    resellerId: string;
+    partnerHandle: string;
+    reference: string;
+    paymentMethod: string;
+    externalTransactionRef: string | null;
+    codeCount: number;
+    totalUsd: string;
+    cutoffBatchDate: string;
+    due: boolean;
+    sourceWalletMismatch: boolean;
+  }>;
   financials: { allTime: Financials; monthToDate: Financials };
   funnel: {
     counts: Record<string, number>;
@@ -171,6 +187,65 @@ function Watchlist({
   );
 }
 
+const EXPORT_PATH = '/api/admin/resellers/reports/export';
+
+/** Today in Bangkok, the day the export range is counted in. */
+const today = (): string => ictDateOf(new Date());
+
+function ExportCard(): React.ReactElement {
+  const [from, setFrom] = useState(() => `${today().slice(0, 4)}-01-01`);
+  const [to, setTo] = useState(today);
+  const valid = from !== '' && to !== '' && from <= to;
+  const href = (type: 'sales' | 'bonuses'): string =>
+    `${EXPORT_PATH}?${new URLSearchParams({ format: 'csv', type, from, to })}`;
+  const buttons = [
+    ['sales', 'Export Sales CSV'],
+    ['bonuses', 'Export Bonus Payouts CSV'],
+  ] as const;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Sales and tax export</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1 text-sm">
+          <span className="block text-xs text-muted-foreground">
+            Paid from (Bangkok day)
+          </span>
+          <Input
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="block text-xs text-muted-foreground">
+            Paid to (inclusive)
+          </span>
+          <Input
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </label>
+        {buttons.map(([type, label]) =>
+          valid ? (
+            <Button key={type} variant="outline" asChild>
+              <a href={href(type)} download>
+                {label}
+              </a>
+            </Button>
+          ) : (
+            <Button key={type} variant="outline" disabled>
+              {label}
+            </Button>
+          )
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 const handleLink = (id: string, handle: string): React.ReactElement => (
   <Link
     href={`/admin/resellers/${id}`}
@@ -231,6 +306,35 @@ export default function AdminResellerReportsPage(): React.ReactElement {
           its own line.
         </p>
       </div>
+
+      <Watchlist
+        title="10:00 ICT Activation Queue"
+        empty="Nothing is waiting for verification."
+        head={[
+          'Batch',
+          'Reseller',
+          'Payment',
+          'Transaction',
+          'Codes',
+          'Due (USD)',
+          'State',
+        ]}
+        rows={(report.activationQueue ?? []).map((q) => [
+          fmtBatch(q.cutoffBatchDate),
+          handleLink(q.resellerId, q.partnerHandle),
+          `${q.reference} ${q.paymentMethod}`,
+          <span key="t" className="break-all font-mono text-xs">
+            {q.externalTransactionRef ?? '-'}
+          </span>,
+          q.codeCount,
+          usd(q.totalUsd),
+          `${q.due ? 'Check now' : 'Upcoming'}${
+            q.sourceWalletMismatch ? ' · wallet mismatch' : ''
+          }`,
+        ])}
+      />
+
+      <ExportCard />
 
       <FinancialsCard
         title="This month (UTC)"

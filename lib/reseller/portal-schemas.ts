@@ -12,6 +12,7 @@ import {
   type PatchVideoInput,
   type SubmitVideoInput,
 } from './admin-schemas';
+import { tronAddressSchema, usdtTxidSchema } from './usdt';
 
 /** A checkout covers 1 to this many codes (the same cap money-service applies). */
 export const PORTAL_CHECKOUT_MAX_CODES = 50;
@@ -22,6 +23,26 @@ export const portalCheckoutSchema = z
       .array(z.string().trim().min(1).max(64))
       .min(1)
       .max(PORTAL_CHECKOUT_MAX_CODES),
+  })
+  .strict()
+  .refine((value) => new Set(value.codeIds).size === value.codeIds.length, {
+    message: 'A code is listed twice',
+    path: ['codeIds'],
+  });
+
+/**
+ * `{ codeIds, txid, sourceAddress?, remittedAt? }`: the reseller submits a USDT/TRC-20 transfer.
+ * No amount: the server computes it from the contract price.
+ */
+export const portalUsdtSubmitSchema = z
+  .object({
+    codeIds: z
+      .array(z.string().trim().min(1).max(64))
+      .min(1)
+      .max(PORTAL_CHECKOUT_MAX_CODES),
+    txid: usdtTxidSchema,
+    sourceAddress: tronAddressSchema.optional(),
+    remittedAt: z.string().trim().min(1).pipe(z.coerce.date()).optional(),
   })
   .strict()
   .refine((value) => new Set(value.codeIds).size === value.codeIds.length, {

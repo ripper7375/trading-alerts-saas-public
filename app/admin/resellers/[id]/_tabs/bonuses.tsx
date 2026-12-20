@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { previewBonusUsd } from '@/lib/reseller/bonus-math';
+import { USDT_TRC20_METHOD, normalizeTxid } from '@/lib/reseller/usdt';
 
 import {
   adminApi,
@@ -34,6 +35,8 @@ interface Props {
   videos: VideoDto[];
   claims: BonusClaimDto[];
   taxDocStatus: string;
+  /** The registered TRC-20 wallet a USDT bonus is sent to. */
+  payoutWallet?: string | null;
   reload: () => Promise<void>;
 }
 
@@ -51,6 +54,7 @@ export function BonusesTab({
   videos,
   claims,
   taxDocStatus,
+  payoutWallet,
   reload,
 }: Props): React.ReactElement {
   const [message, setMessage] = useState<string | null>(null);
@@ -139,6 +143,10 @@ export function BonusesTab({
       ? Math.round(geoNumber * 100) >= Math.round(Number(minGeo) * 100)
       : false;
   const taxOk = TAX_PAYABLE.includes(taxDocStatus);
+  // USDT is paid only to the registered wallet, and its reference is the TXID
+  const usdtOk =
+    method !== USDT_TRC20_METHOD ||
+    (Boolean(payoutWallet) && normalizeTxid(reference) !== null);
 
   const decisionBody = (): Record<string, unknown> => {
     if (!deciding) return {};
@@ -184,7 +192,11 @@ export function BonusesTab({
         return !reviewedValid;
       case 'PAY':
         return (
-          !reviewedValid || !taxOk || reference.trim().length < 3 || !paidAt
+          !reviewedValid ||
+          !taxOk ||
+          !usdtOk ||
+          reference.trim().length < 3 ||
+          !paidAt
         );
       case 'REJECT':
         return reason.trim().length < 10;
@@ -531,6 +543,7 @@ export function BonusesTab({
                 >
                   <option value="SKRILL">Skrill</option>
                   <option value="WISE">Wise</option>
+                  <option value="USDT_TRC20">USDT (TRC-20)</option>
                 </select>
               </Field>
               <Field label="Paid at (UTC)" htmlFor="d-paid">
@@ -542,10 +555,23 @@ export function BonusesTab({
                 />
               </Field>
             </div>
+            {method === USDT_TRC20_METHOD ? (
+              payoutWallet ? (
+                <p className="rounded border bg-muted px-3 py-2 text-sm">
+                  Send to{' '}
+                  <span className="break-all font-mono">{payoutWallet}</span>
+                </p>
+              ) : (
+                <p role="alert" className="text-sm text-red-600">
+                  No TRC-20 payout wallet on file. Add it on the Overview tab
+                  before paying in USDT.
+                </p>
+              )
+            ) : null}
             <Field
               label="Payout reference"
               htmlFor="d-ref"
-              hint="The Skrill or Wise transaction id. Each reference can be used once."
+              hint="The Skrill or Wise transaction id, or the 64-hex USDT TXID. Each reference can be used once."
             >
               <Input
                 id="d-ref"

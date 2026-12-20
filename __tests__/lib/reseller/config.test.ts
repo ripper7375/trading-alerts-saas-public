@@ -49,10 +49,10 @@ function client(
 }
 
 describe('reseller settings catalog', () => {
-  it('defines exactly 13 keys, all reseller_*, unique', () => {
-    expect(RESELLER_SETTING_NAMES).toHaveLength(13);
-    expect(RESELLER_SETTING_KEY_LIST).toHaveLength(13);
-    expect(new Set(RESELLER_SETTING_KEY_LIST).size).toBe(13);
+  it('defines exactly 14 keys, all reseller_*, unique', () => {
+    expect(RESELLER_SETTING_NAMES).toHaveLength(14);
+    expect(RESELLER_SETTING_KEY_LIST).toHaveLength(14);
+    expect(new Set(RESELLER_SETTING_KEY_LIST).size).toBe(14);
     expect(
       RESELLER_SETTING_KEY_LIST.every((k) => k.startsWith('reseller_'))
     ).toBe(true);
@@ -247,7 +247,7 @@ describe('resolveResellerSettings sources', () => {
 });
 
 describe('getResellerSettings (display reader)', () => {
-  it('reads SystemConfig once, uncached, for exactly the 13 keys', async () => {
+  it('reads SystemConfig once, uncached, for exactly the 14 keys', async () => {
     const c = client(MONEY_ROWS);
     const first = await getResellerSettings(c);
     await getResellerSettings(c);

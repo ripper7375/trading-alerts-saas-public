@@ -145,6 +145,7 @@ export default function AdminResellerDetailPage(): React.ReactElement {
         </TabsContent>
         <TabsContent value="bonuses">
           <BonusesTab
+            payoutWallet={detail.reseller.payoutWalletTrc20}
             contracts={detail.contracts}
             videos={videoData?.videos ?? []}
             claims={videoData?.bonusClaims ?? []}

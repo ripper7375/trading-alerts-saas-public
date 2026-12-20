@@ -187,6 +187,41 @@ describe('ResellerAdminController bodies', () => {
   });
 });
 
+describe('Milestone 6a bodies', () => {
+  const pay = {
+    action: 'PAY',
+    payoutMethod: 'USDT_TRC20',
+    paidAt: '2026-12-20T00:00:00.000Z',
+  };
+
+  it('takes a USDT payout only with a TXID, and lower-cases it', () => {
+    const parsed = bonusDecisionBodySchema.safeParse({
+      ...pay,
+      payoutReference: 'AB'.repeat(32),
+    });
+    expect(parsed.success && parsed.data.payoutReference).toBe('ab'.repeat(32));
+    expect(
+      bonusDecisionBodySchema.safeParse({ ...pay, payoutReference: 'WISE-1' })
+        .success
+    ).toBe(false);
+  });
+
+  it('takes an optional positive THB value on confirm', () => {
+    const body = {
+      expectedUnitPriceUsd: 8,
+      amountReceivedUsd: 24,
+      paidAt: '2026-12-20T00:00:00.000Z',
+      receivedCurrency: 'USD',
+    };
+    expect(
+      confirmBodySchema.safeParse({ ...body, valueThb: 812.45 }).success
+    ).toBe(true);
+    expect(confirmBodySchema.safeParse({ ...body, valueThb: -1 }).success).toBe(
+      false
+    );
+  });
+});
+
 describe('bonusDecisionBodySchema (Milestone 4)', () => {
   const approve = {
     action: 'APPROVE',

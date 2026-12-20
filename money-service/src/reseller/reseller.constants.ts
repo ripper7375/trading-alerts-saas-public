@@ -53,8 +53,12 @@ export type RefundReason = (typeof REFUND_REASONS)[number];
 /** Clause 5.3: an approved View Bonus is paid within 7 business days (Mon to Fri, UTC). */
 export const BONUS_PAYOUT_BUSINESS_DAYS = 7;
 
-/** The Skrill / Wise rails a View Bonus can be paid through (Clause 5.3). */
-export const BONUS_PAYOUT_METHODS = ['SKRILL', 'WISE'] as const;
+/** The rails a View Bonus can be paid through (Clause 5.3; USDT added in Milestone 6a). */
+export const BONUS_PAYOUT_METHODS = ['SKRILL', 'WISE', 'USDT_TRC20'] as const;
+
+export const USDT_TRC20_METHOD = 'USDT_TRC20';
+/** A USDT/TRC-20 payout reference is the 64-hex TXID (mirrors lib/reseller/usdt.ts). */
+export const USDT_TXID_PATTERN = /^[0-9a-f]{64}$/i;
 
 /** W-8BEN states under which a bonus may be paid (`ResellerProfile.taxDocStatus`). */
 export const TAX_DOC_PAYABLE = ['VERIFIED', 'NOT_REQUIRED'] as const;

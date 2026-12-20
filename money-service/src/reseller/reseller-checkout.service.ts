@@ -56,6 +56,8 @@ const IDEMPOTENCY_WINDOW_MS = 24 * 3600 * 1000;
 const MIN_SESSION_LIFETIME_MS = 31 * 60 * 1000;
 
 export const RESELLER_PROGRAM_SWITCH_KEY = 'reseller_program_enabled';
+export const RESELLER_STRIPE_CHECKOUT_SWITCH_KEY =
+  'reseller_stripe_checkout_enabled';
 
 export interface ResellerCheckoutInput {
   userId: string;
@@ -108,6 +110,7 @@ export class ResellerCheckoutService {
     }
 
     await this.assertProgramEnabled();
+    await this.assertStripeCheckoutEnabled();
     const baseUrl = this.config.get<string>('NEXTAUTH_URL');
     if (!baseUrl) {
       logger.error('[ResellerCheckout] NEXTAUTH_URL is not set');
@@ -220,6 +223,28 @@ export class ResellerCheckoutService {
       throw new ForbiddenException({
         error: 'The reseller program is switched off',
         code: 'RESELLER_PROGRAM_DISABLED',
+      });
+    }
+  }
+
+  /** Fail-closed card switch (Milestone 6a): only the value `true` opens checkout. */
+  private async assertStripeCheckoutEnabled(): Promise<void> {
+    let row: { value: string } | null;
+    try {
+      row = await this.prisma.systemConfig.findUnique({
+        where: { key: RESELLER_STRIPE_CHECKOUT_SWITCH_KEY },
+        select: { value: true },
+      });
+    } catch (error) {
+      logger.error('[ResellerCheckout] SystemConfig read failed', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      row = null;
+    }
+    if (row?.value.trim().toLowerCase() !== 'true') {
+      throw new ForbiddenException({
+        error: 'Card payment is not available right now',
+        code: 'STRIPE_CHECKOUT_DISABLED',
       });
     }
   }

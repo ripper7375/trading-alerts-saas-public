@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/lib/context/locale-context';
+import { ictDateOf } from '@/lib/reseller/cutoff';
 
 import {
   CODE_STATUS_LABELS,
@@ -18,6 +19,7 @@ import {
   type DashboardData,
   type PortalCode,
 } from './types';
+import { UsdtCard, type UsdtSubmitted } from './usdt-card';
 
 type Filter = 'ALL' | 'PENDING_PAYMENT' | 'ACTIVE' | 'REDEEMED';
 const FILTERS: Filter[] = ['ALL', 'PENDING_PAYMENT', 'ACTIVE', 'REDEEMED'];
@@ -50,6 +52,14 @@ export function CodesTab({
   const [soldAtInput, setSoldAtInput] = useState('');
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
+  const [usdtSent, setUsdtSent] = useState<UsdtSubmitted | null>(null);
+
+  // the batch is a Bangkok calendar day: noon UTC of it shows as that day in any zone
+  const batchTime = (iso: string): string =>
+    t('reseller.settlements.batch_time', '{date}, 10:00 ICT').replace(
+      '{date}',
+      formatDate(`${ictDateOf(new Date(iso))}T12:00:00Z`)
+    );
 
   const unitPrice = data.contract?.codePriceUsd ?? '0';
   const rows = useMemo(
@@ -90,6 +100,17 @@ export function CodesTab({
       return next;
     });
 
+  // a bank or USDT transfer waits for a person, not for a card page
+  const checking = t('reseller.payment_status.CHECKING', 'Being checked');
+  const boundLabel = (settlementId: string): string => {
+    const method = data.settlements.find(
+      (s) => s.id === settlementId
+    )?.paymentMethod;
+    return method && method !== 'STRIPE_CHECKOUT'
+      ? checking
+      : t('reseller.codes.in_checkout', 'in checkout');
+  };
+
   const copy = async (row: PortalCode): Promise<void> => {
     if (!row.code) return;
     try {
@@ -115,25 +136,30 @@ export function CodesTab({
     setPaying(false);
     const code = reply.data.code;
     setError(
-      code === 'CODES_NOT_AVAILABLE'
+      code === 'STRIPE_CHECKOUT_DISABLED'
         ? t(
-            'reseller.pay.error.codes',
-            'Some of these codes can no longer be paid for. Refresh and choose again.'
+            'reseller.pay.error.card_off',
+            'Card payment is not available right now.'
           )
-        : code === 'CONTRACT_NOT_ACTIVE'
+        : code === 'CODES_NOT_AVAILABLE'
           ? t(
-              'reseller.pay.error.contract',
-              'Your contract is not active, so payment is not possible.'
+              'reseller.pay.error.codes',
+              'Some of these codes can no longer be paid for. Refresh and choose again.'
             )
-          : reply.status === 429
+          : code === 'CONTRACT_NOT_ACTIVE'
             ? t(
-                'reseller.pay.error.rate',
-                'Too many attempts. Please wait a while and try again.'
+                'reseller.pay.error.contract',
+                'Your contract is not active, so payment is not possible.'
               )
-            : t(
-                'reseller.pay.error.generic',
-                'The payment page could not be opened. Please try again.'
-              )
+            : reply.status === 429
+              ? t(
+                  'reseller.pay.error.rate',
+                  'Too many attempts. Please wait a while and try again.'
+                )
+              : t(
+                  'reseller.pay.error.generic',
+                  'The payment page could not be opened. Please try again.'
+                )
     );
     onChanged();
   };
@@ -298,7 +324,7 @@ export function CodesTab({
                       <td className="p-2">
                         {labelOf(t, CODE_STATUS_LABELS, row.status)}
                         {row.settlementId && row.status === 'PENDING_PAYMENT'
-                          ? ` (${t('reseller.codes.in_checkout', 'in checkout')})`
+                          ? ` (${boundLabel(row.settlementId)})`
                           : ''}
                       </td>
                       <td className="p-2" data-testid="reseller-code-sold">
@@ -370,29 +396,73 @@ export function CodesTab({
                 >
                   {t('reseller.codes.select_all', 'Select all unpaid codes')}
                 </Button>
-                <Button
-                  type="button"
-                  disabled={payIds.length === 0 || paying}
-                  onClick={pay}
-                >
-                  {paying
-                    ? t('reseller.codes.paying', 'Opening the payment page...')
-                    : t(
-                        'reseller.codes.pay_button',
-                        'Pay now with card (Stripe)'
-                      )}
-                </Button>
+                {data.stripeCheckoutEnabled ? (
+                  <Button
+                    type="button"
+                    disabled={payIds.length === 0 || paying}
+                    onClick={pay}
+                  >
+                    {paying
+                      ? t(
+                          'reseller.codes.paying',
+                          'Opening the payment page...'
+                        )
+                      : t(
+                          'reseller.codes.pay_button',
+                          'Pay now with card (Stripe)'
+                        )}
+                  </Button>
+                ) : null}
               </div>
             </div>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                'reseller.codes.pay_note',
-                'Card payments only. Your codes unlock after Stripe confirms the payment.'
-              )}
-            </p>
+            {data.stripeCheckoutEnabled ? (
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  'reseller.codes.pay_note',
+                  'Card payments only. Your codes unlock after Stripe confirms the payment.'
+                )}
+              </p>
+            ) : null}
             {error ? (
               <p role="alert" className="text-sm text-destructive">
                 {error}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {payable.length > 0 && data.canPayByCard ? (
+          <UsdtCard
+            codeIds={payIds}
+            totalUsdt={totalUsd(unitPrice, payIds.length)}
+            registeredWallet={data.reseller.registeredTronWallet ?? null}
+            onSubmitted={(result) => {
+              setUsdtSent(result);
+              setSelected(new Set());
+            }}
+            onChanged={onChanged}
+          />
+        ) : null}
+
+        {usdtSent ? (
+          <div role="status" className="mt-4 space-y-1 text-sm">
+            <p className="text-foreground">
+              {t(
+                'reseller.usdt.success',
+                'Transfer submitted for checking. Activation batch: {batch}.'
+              ).replace(
+                '{batch}',
+                usdtSent.cutoffBatchDate
+                  ? batchTime(usdtSent.cutoffBatchDate)
+                  : '-'
+              )}
+            </p>
+            {usdtSent.walletMismatch ? (
+              <p className="text-destructive">
+                {t(
+                  'reseller.usdt.warning_wallet',
+                  'The sending wallet differs from your registered wallet. We will check it before activating your codes.'
+                )}
               </p>
             ) : null}
           </div>
@@ -487,6 +557,9 @@ export function CodesTab({
                   <th className="p-2 text-start">
                     {t('reseller.settlements.col_status', 'Status')}
                   </th>
+                  <th className="p-2 text-start">
+                    {t('reseller.settlements.col_batch', 'Activation batch')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -502,7 +575,15 @@ export function CodesTab({
                     <td className="p-2">{s.codeCount}</td>
                     <td className="p-2">{formatUsd(s.totalUsd)}</td>
                     <td className="p-2">
-                      {labelOf(t, SETTLEMENT_STATUS_LABELS, s.status)}
+                      {s.status === 'PENDING_VERIFICATION' &&
+                      s.paymentMethod !== 'STRIPE_CHECKOUT'
+                        ? checking
+                        : labelOf(t, SETTLEMENT_STATUS_LABELS, s.status)}
+                    </td>
+                    <td className="p-2">
+                      {s.status === 'PENDING_VERIFICATION' && s.cutoffBatchDate
+                        ? batchTime(s.cutoffBatchDate)
+                        : '-'}
                     </td>
                   </tr>
                 ))}

@@ -736,3 +736,85 @@ describe('Milestones 3 + 4 + 5: the money_svc grants (migrations and roles.sql a
     );
   });
 });
+
+// ─── Milestone 6a: USDT/TRC-20, the THB value and the activation batch ───────────────────────────
+
+describe('Milestone 6a: the additive migration', () => {
+  const M6A = '20261220000000_reseller_m6a_usdt_cutoff';
+  const full = read(`prisma/migrations/${M6A}/migration.sql`);
+  const code = full
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+
+  const ADDED: Record<string, string[]> = {
+    ResellerProfile: ['registeredTronWallet', 'payoutWalletTrc20'],
+    ResellerSettlement: [
+      'cryptoNetwork',
+      'txSourceAddress',
+      'valueThb',
+      'cutoffBatchDate',
+    ],
+  };
+
+  it('sorts after every other migration and states NOT APPLIED, the order and a rollback', () => {
+    const names = readdirSync(resolve(ROOT, 'prisma/migrations'))
+      .filter((n) => /^\d{14}_/.test(n))
+      .sort();
+    expect(names.indexOf(M6A)).toBeGreaterThan(
+      names.indexOf('20261216040000_grant_money_svc_reseller_m5')
+    );
+    expect(full).toMatch(/NOT APPLIED by the Executor/);
+    expect(full).toMatch(/apply this migration BEFORE deploying/);
+    expect(full).toMatch(/Rollback/);
+  });
+
+  it('adds exactly the six nullable columns, with no default and no grant', () => {
+    const added = [...code.matchAll(/ADD COLUMN "(\w+)" ([^,;]+(?:,\d\))?)/g)];
+    expect(added.map((m) => m[1]).sort()).toEqual(
+      Object.values(ADDED).flat().sort()
+    );
+    for (const match of added) {
+      expect(match[2]).not.toMatch(/NOT NULL|DEFAULT/);
+    }
+    expect(code).not.toMatch(/\bGRANT\b|\bREVOKE\b|money_svc/);
+    expect(code).not.toMatch(
+      /DROP COLUMN|DROP TABLE|ALTER COLUMN|UPDATE |DELETE |INSERT /
+    );
+  });
+
+  it('keeps every money column at Decimal(10,2); only the THB value is wider', () => {
+    expect(
+      [...code.matchAll(/DECIMAL\((\d+),(\d+)\)/g)].map((m) => m[0])
+    ).toEqual(['DECIMAL(12,2)']);
+    expect(modelBlock(schema, 'ResellerSettlement')).toMatch(
+      /valueThb\s+Decimal\?\s+@db\.Decimal\(12, 2\)/
+    );
+  });
+
+  it('replaces only the method CHECK, adding USDT_TRC20', () => {
+    expect(
+      [...code.matchAll(/DROP CONSTRAINT "(\w+)"/g)].map((m) => m[1])
+    ).toEqual(['ResellerSettlement_method_chk']);
+    expect(code).toMatch(
+      /ADD CONSTRAINT "ResellerSettlement_method_chk"\s+CHECK \("paymentMethod" IN \('SKRILL', 'WISE', 'STRIPE_CHECKOUT', 'USDT_TRC20'\)\)/
+    );
+  });
+
+  it('holds the stored wallets to the TRON form the application checks', () => {
+    for (const column of ADDED['ResellerProfile']!) {
+      expect(code).toContain(`"${column}" ~ '^T[1-9A-HJ-NP-Za-km-z]{33}$'`);
+    }
+  });
+
+  it('mirrors the added columns in money-service', () => {
+    for (const [model, columns] of Object.entries(ADDED)) {
+      const root = fieldMap(modelBlock(schema, model));
+      const mirror = fieldMap(modelBlock(moneySchema, model));
+      for (const column of columns) {
+        expect(root.get(column)).toBeDefined();
+        expect(mirror.get(column)).toBe(root.get(column));
+      }
+    }
+  });
+});
