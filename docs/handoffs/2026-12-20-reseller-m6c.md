@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-20
 - **Worktree:** `D:\SaaS Project\wt-reseller-m6c`, branch `feat/reseller-m6c` from `main` `62e2de76`
-- **State:** uncommitted, not pushed. Migration written, **not applied** to staging or production.
+- **State:** committed locally on `feat/reseller-m6c`, not pushed. Migration written, **not applied** to staging or production.
 
 ## Before this can go live
 
