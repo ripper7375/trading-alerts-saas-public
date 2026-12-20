@@ -19,6 +19,7 @@ import 'server-only';
 import { prisma } from '@/lib/db/prisma';
 
 import { claimOpensAt } from './bonus-ops';
+import { isResellerStripeCheckoutEnabled } from './config';
 import {
   RESELLER_BONUS_CLAIM_SELECT,
   RESELLER_VIDEO_SELECT,
@@ -26,6 +27,7 @@ import {
   serializeResellerVideo,
 } from './serializers';
 import type { ResellerContext } from './guard';
+import { SOURCE_WALLET_MISMATCH } from './usdt';
 
 const DAY_MS = 86_400_000;
 const CODE_LIST_LIMIT = 300;
@@ -139,6 +141,10 @@ export interface PortalSettlementDto {
   codeCount: number;
   totalUsd: string;
   hasSlip: boolean;
+  /** The 10:00 ICT activation batch of a bank or USDT remittance. */
+  cutoffBatchDate: string | null;
+  /** The declared sending wallet differs from the registered one; an admin will check. */
+  sourceWalletMismatch: boolean;
   paidAt: string | null;
   createdAt: string;
 }
@@ -210,6 +216,8 @@ export async function buildResellerDashboard(
           codeCount: true,
           totalAmountUsd: true,
           proofSlipKey: true,
+          cutoffBatchDate: true,
+          needsReviewReason: true,
           paidAt: true,
           createdAt: true,
         },
@@ -290,6 +298,7 @@ export async function buildResellerDashboard(
       complianceStrikes: reseller.complianceStrikes,
       taxDocStatus: reseller.taxDocStatus,
       utmUrl: reseller.utmUrl,
+      registeredTronWallet: reseller.registeredTronWallet ?? null,
     },
     contract,
     inventory: {
@@ -301,6 +310,7 @@ export async function buildResellerDashboard(
     },
     canPayByCard:
       contract?.status === 'ACTIVE' && (counts['PENDING_PAYMENT'] ?? 0) > 0,
+    stripeCheckoutEnabled: await isResellerStripeCheckoutEnabled(),
     codes: codeRows.map(serializePortalCode),
     settlements: settlementRows.map(
       (row): PortalSettlementDto => ({
@@ -311,6 +321,10 @@ export async function buildResellerDashboard(
         codeCount: row.codeCount,
         totalUsd: row.totalAmountUsd.toString(),
         hasSlip: row.proofSlipKey !== null,
+        cutoffBatchDate: row.cutoffBatchDate
+          ? row.cutoffBatchDate.toISOString()
+          : null,
+        sourceWalletMismatch: row.needsReviewReason === SOURCE_WALLET_MISMATCH,
         paidAt: row.paidAt ? row.paidAt.toISOString() : null,
         createdAt: row.createdAt.toISOString(),
       })

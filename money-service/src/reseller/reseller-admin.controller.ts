@@ -40,7 +40,12 @@ import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interc
 
 import { ResellerAdminService } from './reseller-admin.service';
 import { ResellerBonusService } from './reseller-bonus.service';
-import { BONUS_PAYOUT_METHODS, REFUND_REASONS } from './reseller.constants';
+import {
+  BONUS_PAYOUT_METHODS,
+  REFUND_REASONS,
+  USDT_TRC20_METHOD,
+  USDT_TXID_PATTERN,
+} from './reseller.constants';
 
 /** A USD amount with at most 2 decimals, as a JSON number. */
 const usdAmount = z
@@ -56,6 +61,16 @@ export const confirmBodySchema = z
   .object({
     expectedUnitPriceUsd: usdAmount,
     amountReceivedUsd: usdAmount,
+    /** The THB value of the sale, for the tax export. Recorded only. */
+    valueThb: z
+      .number()
+      .finite()
+      .positive()
+      .max(9_999_999_999)
+      .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-4, {
+        message: 'At most 2 decimals',
+      })
+      .optional(),
     paidAt: z.coerce.date(),
     receivedCurrency: z
       .string()
@@ -128,7 +143,24 @@ export const bonusDecisionBodySchema = z
       need('paidAt');
     }
     if (value.action === 'REJECT') need('rejectReason');
-  });
+    if (
+      value.payoutMethod === USDT_TRC20_METHOD &&
+      value.payoutReference !== undefined &&
+      !USDT_TXID_PATTERN.test(value.payoutReference)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['payoutReference'],
+        message: 'For USDT the reference is the 64-hex TXID',
+      });
+    }
+  })
+  // one spelling per TXID, so the unique index refuses a second use
+  .transform((value) =>
+    value.payoutMethod === USDT_TRC20_METHOD && value.payoutReference
+      ? { ...value, payoutReference: value.payoutReference.toLowerCase() }
+      : value
+  );
 
 function parseBody<T>(
   schema: z.ZodType<T, z.ZodTypeDef, unknown>,

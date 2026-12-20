@@ -1377,6 +1377,67 @@ suite(
       });
     });
 
+    describe('Milestone 6a: USDT/TRC-20 and the THB value (money_svc, no new grant)', () => {
+      const txid = () => randomBytes(32).toString('hex');
+
+      it('confirms a USDT settlement, records the THB value and unlocks the codes', async () => {
+        const w = await world();
+        const ids = await codes(w, 2);
+        const stl = await settlement(w, ids, {
+          paymentMethod: 'USDT_TRC20',
+          externalTransactionRef: txid(),
+          cryptoNetwork: 'TRC20',
+          cutoffBatchDate: NOW,
+        });
+
+        await adminSvc.confirmSettlement({
+          settlementId: stl,
+          adminId: 'admin-9',
+          expectedUnitPriceUsd: 8,
+          amountReceivedUsd: 16,
+          paidAt: new Date(),
+          receivedCurrency: 'USD',
+          valueThb: 541.2,
+        });
+
+        const row = await one(
+          `SELECT "status", "valueThb"::text AS thb FROM "ResellerSettlement" WHERE "id" = $1`,
+          [stl]
+        );
+        expect(row).toEqual({ status: 'CONFIRMED', thb: '541.20' });
+      });
+
+      it('pays a USDT bonus only to a registered wallet, and a TXID only once', async () => {
+        const w = await world();
+        const reference = txid();
+        const pay = (claimId: string) =>
+          bonusSvc.decideBonusClaim({
+            ...approveBonus(claimId),
+            action: 'PAY',
+            payoutMethod: 'USDT_TRC20',
+            payoutReference: reference,
+            paidAt: new Date(),
+          });
+        await admin.query(
+          `UPDATE "ResellerProfile" SET "taxDocStatus" = 'VERIFIED' WHERE "id" = $1`,
+          [w.resellerId]
+        );
+        const first = await claim(w);
+
+        await expect(pay(first)).rejects.toMatchObject({
+          response: { code: 'PAYOUT_WALLET_MISSING' },
+        });
+        await admin.query(
+          `UPDATE "ResellerProfile" SET "payoutWalletTrc20" = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' WHERE "id" = $1`,
+          [w.resellerId]
+        );
+        await expect(pay(first)).resolves.toMatchObject({ status: 'PAID' });
+        await expect(pay(await claim(w))).rejects.toMatchObject({
+          response: { code: 'DUPLICATE_PAYOUT_REFERENCE' },
+        });
+      });
+    });
+
     describe('Milestone 5: card-only Stripe Checkout and the lockstep webhook (money_svc)', () => {
       let checkoutSvc: ResellerCheckoutService;
       let settleSvc: ResellerStripeSettlementService;
@@ -1405,6 +1466,12 @@ suite(
         await admin.query(
           `INSERT INTO "SystemConfig" ("id", "key", "value", "category", "updatedAt")
          VALUES ($1, 'reseller_program_enabled', 'true', 'reseller', now())
+         ON CONFLICT ("key") DO UPDATE SET "value" = 'true'`,
+          [uid('cfg')]
+        );
+        await admin.query(
+          `INSERT INTO "SystemConfig" ("id", "key", "value", "category", "updatedAt")
+         VALUES ($1, 'reseller_stripe_checkout_enabled', 'true', 'reseller', now())
          ON CONFLICT ("key") DO UPDATE SET "value" = 'true'`,
           [uid('cfg')]
         );
@@ -1524,6 +1591,25 @@ suite(
         await expect(checkout(w, ids)).rejects.toMatchObject({
           response: { code: 'CONTRACT_NOT_ACTIVE' },
         });
+      });
+
+      it('refuses with STRIPE_CHECKOUT_DISABLED while the card switch is off, and writes nothing', async () => {
+        const w = await world();
+        const ids = await codes(w, 1);
+        await admin.query(
+          `UPDATE "SystemConfig" SET "value" = 'false' WHERE "key" = 'reseller_stripe_checkout_enabled'`
+        );
+        await expect(checkout(w, ids)).rejects.toMatchObject({
+          response: { code: 'STRIPE_CHECKOUT_DISABLED' },
+        });
+        const written = await admin.query(
+          `SELECT count(*)::int AS n FROM "ResellerSettlement" WHERE "resellerId" = $1`,
+          [w.resellerId]
+        );
+        expect(written.rows[0]['n']).toBe(0);
+        await admin.query(
+          `UPDATE "SystemConfig" SET "value" = 'true' WHERE "key" = 'reseller_stripe_checkout_enabled'`
+        );
       });
 
       it('the paid webhook confirms the settlement and unlocks the codes through the real triggers; a redelivery is a no-op', async () => {

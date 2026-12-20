@@ -10,7 +10,7 @@
 jest.mock('server-only', () => ({}));
 
 const mockDb: Record<string, Record<string, jest.Mock>> = {
-  resellerSettlement: { aggregate: jest.fn() },
+  resellerSettlement: { aggregate: jest.fn(), findMany: jest.fn() },
   resellerViewBonusClaim: {
     aggregate: jest.fn(),
     findMany: jest.fn(),
@@ -69,6 +69,7 @@ beforeEach(() => {
     { status: 'REVOKED', _count: { _all: 5 } },
     { status: 'SOMETHING_NEW', _count: { _all: 99 } },
   ]);
+  mockDb['resellerSettlement']!['findMany']!.mockResolvedValue([]);
   mockDb['resellerCode']!['findMany']!.mockResolvedValue([]);
   mockDb['resellerViewBonusClaim']!['findMany']!.mockResolvedValue([]);
   mockDb['resellerViewBonusClaim']!['count']!.mockResolvedValueOnce(

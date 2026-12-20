@@ -2,8 +2,9 @@
  * POST /api/admin/resellers/[id]/settlements  (step 1 of the two-step unlock, C-10)
  *
  * Records a wholesale remittance: an optional payment slip (JPEG / PNG / WebP, <= 4 MB, stored
- * under `reseller-slips/`) and / or an external transaction reference (Skrill or Wise), stamps the
- * contract's unit price and total, and binds the chosen PENDING_PAYMENT codes. It spends NO
+ * under `reseller-slips/`) and / or an external transaction reference (Skrill, Wise, or the USDT
+ * TXID with its sending wallet), stamps the contract's unit price, total and 10:00 ICT batch, and
+ * binds the chosen PENDING_PAYMENT codes. It spends NO
  * Step-Up token and unlocks nothing: the Step-Up confirm is a separate call.
  *
  * Accepts JSON (no slip) or multipart (`file` + the same fields; `codeIds` as a JSON array or a
@@ -60,6 +61,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         paymentMethod: form.fields['paymentMethod'],
         externalTransactionRef:
           form.fields['externalTransactionRef'] || undefined,
+        sourceAddress: form.fields['sourceAddress'] || undefined,
         codeIds: codeIdsOf(form.fields['codeIds']),
         notes: form.fields['notes'] || undefined,
       });

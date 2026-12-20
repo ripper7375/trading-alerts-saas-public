@@ -7,6 +7,7 @@ import {
   PAYOUT_STEP_UP_HEADER,
   requestPayoutStepUp,
 } from '@/app/admin/disbursement/batches/payout-step-up';
+import { ICT_OFFSET_HOURS, ictDateOf } from '@/lib/reseller/cutoff';
 
 export interface ApiResult<T> {
   ok: boolean;
@@ -104,6 +105,24 @@ export const fmtDateTime = (iso: string | null | undefined): string =>
   iso
     ? new Date(iso).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
     : '-';
+
+/** An activation batch as its Bangkok day, always the 10:00 ICT run. */
+export const fmtBatch = (iso: string | null | undefined): string =>
+  iso ? `${ictDateOf(new Date(iso))} 10:00 ICT` : '-';
+
+/**
+ * The value of a `datetime-local` field labelled UTC, as an instant. `new Date(value)` alone would
+ * read it in the browser's own zone (7 hours early from Bangkok), so the zone is stated.
+ */
+export const utcInputToIso = (value: string): string =>
+  new Date(`${value}Z`).toISOString();
+
+/** An instant as Bangkok wall-clock time, `YYYY-MM-DD HH:mm`. */
+export const ictDateTime = (iso: string): string =>
+  new Date(Date.parse(iso) + ICT_OFFSET_HOURS * 3_600_000)
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 16);
 
 export const usd = (value: string | number | null | undefined): string =>
   value === null || value === undefined || value === ''

@@ -106,6 +106,7 @@ interface RecentChange {
 
 type SettingsMap = Record<NumericName, SettingMeta<number>> & {
   enabled: SettingMeta<boolean>;
+  stripeCheckoutEnabled: SettingMeta<boolean>;
   eligibleCountries: SettingMeta<string[]>;
 };
 
@@ -119,6 +120,7 @@ interface SettingsResponse {
 
 type Draft = Record<NumericName, string> & {
   enabled: boolean;
+  stripeCheckoutEnabled: boolean;
   eligibleCountries: string;
 };
 
@@ -151,6 +153,7 @@ const NUMERIC: NumericName[] = [...MONEY, ...INVENTORY, ...BONUS];
 function toDraft(data: SettingsResponse): Draft {
   const draft = {
     enabled: data.settings.enabled.value === true,
+    stripeCheckoutEnabled: data.settings.stripeCheckoutEnabled.value === true,
     eligibleCountries: (data.settings.eligibleCountries.value ?? []).join(', '),
   } as Draft;
   for (const name of NUMERIC) {
@@ -256,6 +259,11 @@ export default function ResellerSettingsPage(): React.ReactElement {
         return t(
           'admin.reseller.settings.enabled_label',
           'Reseller program enabled'
+        );
+      case 'stripeCheckoutEnabled':
+        return t(
+          'admin.reseller.settings.stripe_checkout_label',
+          'Card (Stripe) checkout enabled'
         );
       case 'wholesalePriceUsd':
         return t(
@@ -382,6 +390,14 @@ export default function ResellerSettingsPage(): React.ReactElement {
         to: String(draft.enabled),
       });
     }
+    const cardSaved = data.settings.stripeCheckoutEnabled.value === true;
+    if (draft.stripeCheckoutEnabled !== cardSaved) {
+      changes.push({
+        setting: 'stripeCheckoutEnabled',
+        from: String(cardSaved),
+        to: String(draft.stripeCheckoutEnabled),
+      });
+    }
     for (const name of NUMERIC) {
       const parsed = parseNumeric(draft[name], data.settings[name]);
       if (parsed !== null && parsed !== data.settings[name].value) {
@@ -419,7 +435,11 @@ export default function ResellerSettingsPage(): React.ReactElement {
       expectedVersion: data.version,
     };
     for (const change of pendingChanges) {
-      if (change.setting === 'enabled') body['enabled'] = change.to === 'true';
+      if (
+        change.setting === 'enabled' ||
+        change.setting === 'stripeCheckoutEnabled'
+      )
+        body[change.setting] = change.to === 'true';
       else if (change.setting === 'eligibleCountries')
         body['eligibleCountries'] = parseCountries(draft.eligibleCountries);
       else body[change.setting] = Number(change.to);
@@ -735,6 +755,37 @@ export default function ResellerSettingsPage(): React.ReactElement {
             </p>
           )}
           {renderMeta(settings.enabled)}
+          <div className="mt-4 border-t border-border pt-4">
+            <div className="flex items-center gap-3">
+              <Switch
+                id="setting-stripeCheckoutEnabled"
+                data-testid="switch-stripeCheckoutEnabled"
+                checked={draft.stripeCheckoutEnabled}
+                onCheckedChange={(checked) =>
+                  setDraft({ ...draft, stripeCheckoutEnabled: checked })
+                }
+              />
+              <Label
+                htmlFor="setting-stripeCheckoutEnabled"
+                className="text-foreground"
+              >
+                {labelFor('stripeCheckoutEnabled')}
+              </Label>
+              <Badge
+                variant="outline"
+                data-testid="source-stripeCheckoutEnabled"
+                className={sourceBadgeClass(
+                  settings.stripeCheckoutEnabled.source
+                )}
+              >
+                {sourceLabel(settings.stripeCheckoutEnabled.source)}
+              </Badge>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {settings.stripeCheckoutEnabled.description}
+            </p>
+            {renderMeta(settings.stripeCheckoutEnabled)}
+          </div>
         </CardContent>
       </Card>
 

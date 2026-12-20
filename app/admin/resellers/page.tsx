@@ -391,10 +391,11 @@ export default function AdminResellersPage(): React.ReactElement {
             >
               <option value="SKRILL">Skrill</option>
               <option value="WISE">Wise</option>
+              <option value="USDT_TRC20">USDT (TRC-20)</option>
             </select>
           </Field>
           <Field
-            label="Payout account (Skrill / Wise e-mail)"
+            label="Payout account (Skrill / Wise e-mail, or TRC-20 wallet)"
             htmlFor="rs-account"
             hint="Stored encrypted. Shown masked; revealing it needs a fresh authenticator code."
           >

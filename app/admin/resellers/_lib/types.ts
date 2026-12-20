@@ -15,6 +15,8 @@ export interface ProfileDto {
   payoutMethod: string;
   payoutDetailsMasked: string | null;
   payoutDetailsUpdatedAt: string | null;
+  registeredTronWallet?: string | null;
+  payoutWalletTrc20?: string | null;
   taxDocStatus: string;
   taxIdMasked: string | null;
   hasTaxDocument: boolean;
@@ -63,6 +65,10 @@ export interface SettlementDto {
   contractId: string;
   paymentMethod: string;
   externalTransactionRef: string | null;
+  txSourceAddress?: string | null;
+  valueThb?: string | null;
+  /** The 10:00 ICT activation batch of a bank or USDT remittance. */
+  cutoffBatchDate?: string | null;
   codeCount: number;
   unitWholesalePriceUsd: string;
   totalAmountUsd: string;

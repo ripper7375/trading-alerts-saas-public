@@ -13,8 +13,9 @@
  *    rate and cap stamped on the claim at creation (never a constant, never a float USD product).
  *  - APPROVE and PAY need `geoVerified && botCheckPassed`, where `geoVerified` is the target-country
  *    share meeting the contract's `minGeoSharePct` (compared in hundredths of a percent).
- *  - PAY also needs the W-8BEN gate (`taxDocStatus` VERIFIED or NOT_REQUIRED), a Skrill / Wise
- *    method, a payout reference that no other claim used, and the payment date.
+ *  - PAY also needs the W-8BEN gate (`taxDocStatus` VERIFIED or NOT_REQUIRED), a Skrill, Wise or
+ *    USDT/TRC-20 method (USDT only to a registered `payoutWalletTrc20`), a payout reference that
+ *    no other claim used (for USDT the TXID), and the payment date.
  *  - Every transition is a conditional `updateMany` (`count === 1`) inside one transaction with its
  *    `ResellerAuditLog` row: a refusal or a lost race leaves nothing behind.
  */
@@ -37,6 +38,7 @@ import {
   RESELLER_AUDIT_ACTION,
   RESELLER_TX_OPTIONS,
   TAX_DOC_PAYABLE,
+  USDT_TRC20_METHOD,
 } from './reseller.constants';
 
 export type BonusDecisionAction = 'UNDER_REVIEW' | 'APPROVE' | 'PAY' | 'REJECT';
@@ -49,7 +51,7 @@ export interface DecideBonusClaimInput {
   /** Share of the views from the contract's target countries, in percent (at most 2 decimals). */
   targetGeoSharePct?: number;
   botCheckPassed?: boolean;
-  payoutMethod?: 'SKRILL' | 'WISE';
+  payoutMethod?: 'SKRILL' | 'WISE' | 'USDT_TRC20';
   payoutReference?: string;
   paidAt?: Date;
   rejectReason?: string;
@@ -212,7 +214,7 @@ export class ResellerBonusService {
         }
         const profile = await tx.resellerProfile.findUnique({
           where: { id: claim.resellerId },
-          select: { id: true, taxDocStatus: true },
+          select: { id: true, taxDocStatus: true, payoutWalletTrc20: true },
         });
         if (!profile) {
           throw new NotFoundException({ error: 'Reseller not found' });
@@ -227,6 +229,19 @@ export class ResellerBonusService {
               'The reseller tax document (W-8BEN) is not verified; the bonus cannot be paid yet',
             code: 'TAX_DOC_UNVERIFIED',
             taxDocStatus: profile.taxDocStatus,
+          });
+        }
+
+        // Fail closed: USDT is only ever paid to a wallet registered on the profile.
+        if (
+          input.action === 'PAY' &&
+          input.payoutMethod === USDT_TRC20_METHOD &&
+          !profile.payoutWalletTrc20
+        ) {
+          throw new UnprocessableEntityException({
+            error:
+              'The reseller has no TRC-20 payout wallet on file; add it before paying in USDT',
+            code: 'PAYOUT_WALLET_MISSING',
           });
         }
 

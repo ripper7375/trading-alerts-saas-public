@@ -94,7 +94,7 @@ describe('/api/admin/settings/reseller', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get('Cache-Control')).toBe('no-store');
-      expect(Object.keys(body.settings)).toHaveLength(13);
+      expect(Object.keys(body.settings)).toHaveLength(14);
       for (const name of [
         'wholesalePriceUsd',
         'retailPriceUsd',

@@ -1100,9 +1100,11 @@ model ResellerProfile {
 
   partnerHandle String @unique
 
-  payoutMethod           String // 'SKRILL' | 'WISE'
+  payoutMethod           String // 'SKRILL' | 'WISE' | 'USDT_TRC20'
   payoutDetailsEncrypted String?
   payoutDetailsUpdatedAt DateTime?
+  registeredTronWallet   String?
+  payoutWalletTrc20      String?
   taxDocStatus           String    @default("PENDING") // 'NOT_REQUIRED' | 'PENDING' | 'VERIFIED'
 
   status String @default("PENDING_ONBOARDING") // 'PENDING_ONBOARDING' | 'ACTIVE' | 'SUSPENDED' | 'TERMINATED'
@@ -1237,8 +1239,13 @@ model ResellerSettlement {
   contractId String
   contract   ResellerContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
 
-  paymentMethod          String // 'SKRILL' | 'WISE' | 'STRIPE_CHECKOUT'
+  paymentMethod          String // 'SKRILL' | 'WISE' | 'STRIPE_CHECKOUT' | 'USDT_TRC20'
   externalTransactionRef String?
+
+  cryptoNetwork   String?
+  txSourceAddress String?
+  valueThb        Decimal? @db.Decimal(12, 2)
+  cutoffBatchDate DateTime?
 
   codeCount             Int
   unitWholesalePriceUsd Decimal  @db.Decimal(10, 2)
@@ -1291,6 +1298,7 @@ model ResellerSettlement {
   @@index([resellerId, status])
   @@index([contractId])
   @@index([status, paidAt])
+  @@index([status, cutoffBatchDate])
 }
 
 /// A Day-30 organic-views View Bonus claim (Milestone 4). money-service decides it (Step-Up) and

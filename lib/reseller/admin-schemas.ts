@@ -10,6 +10,12 @@ import { z } from 'zod';
 import { AGREEMENT_LANGUAGES } from '@/lib/reseller/agreement-template';
 import { PARTNER_HANDLE_PATTERN } from '@/lib/reseller/code-generator';
 import { parseHttpsUrl } from '@/lib/reseller/urls';
+import {
+  TRON_ADDRESS_PATTERN,
+  USDT_TRC20_METHOD,
+  normalizeTxid,
+  tronAddressSchema,
+} from '@/lib/reseller/usdt';
 
 export const PRIMARY_PLATFORMS = [
   'TIKTOK',
@@ -23,9 +29,9 @@ export const MESSAGING_CHANNELS = [
   'ZALO',
   'MESSENGER',
 ] as const;
-/** Phase 1 payout and remittance rails (`STRIPE_CHECKOUT` is a Phase 2 settlement method only). */
-export const PAYOUT_METHODS = ['SKRILL', 'WISE'] as const;
-export const SETTLEMENT_METHODS = ['SKRILL', 'WISE'] as const;
+/** Manual payout and remittance rails (`STRIPE_CHECKOUT` is a card-only settlement method). */
+export const PAYOUT_METHODS = ['SKRILL', 'WISE', 'USDT_TRC20'] as const;
+export const SETTLEMENT_METHODS = ['SKRILL', 'WISE', 'USDT_TRC20'] as const;
 export const TAX_DOC_STATUSES = [
   'NOT_REQUIRED',
   'PENDING',
@@ -98,7 +104,20 @@ export const onboardResellerSchema = z
     taxId: optionalText(60),
     notes: optionalText(2000),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    // for USDT the payout account IS the wallet: a wrong one would lose the money
+    if (
+      value.payoutMethod === USDT_TRC20_METHOD &&
+      !TRON_ADDRESS_PATTERN.test(value.payoutAccount)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['payoutAccount'],
+        message: 'Enter the TRC-20 wallet address (starts with T)',
+      });
+    }
+  });
 export type OnboardResellerInput = z.infer<typeof onboardResellerSchema>;
 
 export const patchResellerSchema = z.discriminatedUnion('action', [
@@ -114,6 +133,16 @@ export const patchResellerSchema = z.discriminatedUnion('action', [
     .object({
       action: z.literal('set_notes'),
       notes: z.string().trim().max(2000),
+    })
+    .strict(),
+  /** `''` clears a wallet; an omitted one is left as it is. */
+  z
+    .object({
+      action: z.literal('set_tron_wallets'),
+      registeredTronWallet: z
+        .union([z.literal(''), tronAddressSchema])
+        .optional(),
+      payoutWalletTrc20: z.union([z.literal(''), tronAddressSchema]).optional(),
     })
     .strict(),
 ]);
@@ -180,18 +209,59 @@ export const createSettlementSchema = z
   .object({
     contractId: text(60),
     paymentMethod: z.enum(SETTLEMENT_METHODS),
-    /** The Skrill / Wise transaction reference (the anti-replay anchor if no slip is sent). */
+    /**
+     * The Skrill / Wise transaction reference, or the USDT TXID (required, 64 hex): the
+     * anti-replay anchor if no slip is sent.
+     */
     externalTransactionRef: optionalText(120),
+    /** USDT only: the sending wallet. */
+    sourceAddress: tronAddressSchema.optional(),
     /** 1..N PENDING_PAYMENT codes to bind (their ids). */
     codeIds: z.array(text(60)).min(1).max(50),
     notes: optionalText(1000),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.paymentMethod === USDT_TRC20_METHOD) {
+      if (!normalizeTxid(value.externalTransactionRef ?? '')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['externalTransactionRef'],
+          message: 'A TXID is 64 hexadecimal characters',
+        });
+      }
+    } else if (value.sourceAddress !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['sourceAddress'],
+        message: 'A sending wallet applies to USDT only',
+      });
+    }
+  })
+  // one spelling per TXID, so the unique index refuses a second use
+  .transform((value) =>
+    value.paymentMethod === USDT_TRC20_METHOD && value.externalTransactionRef
+      ? {
+          ...value,
+          externalTransactionRef: value.externalTransactionRef.toLowerCase(),
+        }
+      : value
+  );
 
 export const confirmSettlementSchema = z
   .object({
     expectedUnitPriceUsd: usdAmount,
     amountReceivedUsd: usdAmount,
+    /** The THB value of the sale, for the tax export. Recorded only; no amount depends on it. */
+    valueThb: z
+      .number()
+      .finite()
+      .positive()
+      .max(9_999_999_999)
+      .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-4, {
+        message: 'At most 2 decimals',
+      })
+      .optional(),
     paidAt: isoDate,
     receivedCurrency: z
       .string()
@@ -465,5 +535,21 @@ export const bonusDecisionSchema = z
       need('paidAt');
     }
     if (value.action === 'REJECT') need('rejectReason');
-  });
+    if (
+      value.payoutMethod === USDT_TRC20_METHOD &&
+      value.payoutReference !== undefined &&
+      !normalizeTxid(value.payoutReference)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['payoutReference'],
+        message: 'For USDT the reference is the 64-hex TXID',
+      });
+    }
+  })
+  .transform((value) =>
+    value.payoutMethod === USDT_TRC20_METHOD && value.payoutReference
+      ? { ...value, payoutReference: value.payoutReference.toLowerCase() }
+      : value
+  );
 export type BonusDecisionInput = z.infer<typeof bonusDecisionSchema>;

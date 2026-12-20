@@ -53,6 +53,7 @@ export type ResellerMoneySettingName =
 
 export type ResellerSettingName =
   | 'enabled'
+  | 'stripeCheckoutEnabled'
   | ResellerMoneySettingName
   | 'codeDurationDays'
   | 'defaultBatchSize'
@@ -98,6 +99,7 @@ export type ResellerSettingDefinition =
 
 export const RESELLER_SETTING_DEFINITIONS: {
   enabled: BooleanResellerSettingDefinition;
+  stripeCheckoutEnabled: BooleanResellerSettingDefinition;
   wholesalePriceUsd: NumberResellerSettingDefinition;
   retailPriceUsd: NumberResellerSettingDefinition;
   viewBonusRatePer1kUsd: NumberResellerSettingDefinition;
@@ -117,6 +119,13 @@ export const RESELLER_SETTING_DEFINITIONS: {
     default: false,
     description:
       'Master switch for code redemption and new reseller contract/batch issuance (env RESELLER_PROGRAM_ENABLED=false overrides). Expiry crons ignore it.',
+  },
+  stripeCheckoutEnabled: {
+    key: 'reseller_stripe_checkout_enabled',
+    valueType: 'boolean',
+    default: false,
+    description:
+      'Card (Stripe) checkout for reseller wholesale payments. Off by default; bank and USDT remittances are not affected. A payment already open at Stripe can still complete.',
   },
   wholesalePriceUsd: {
     key: 'reseller_wholesale_price_usd',
@@ -248,6 +257,7 @@ export const RESELLER_SETTING_DEFINITIONS: {
 
 export const RESELLER_SETTING_NAMES: ResellerSettingName[] = [
   'enabled',
+  'stripeCheckoutEnabled',
   'wholesalePriceUsd',
   'retailPriceUsd',
   'viewBonusRatePer1kUsd',
@@ -269,7 +279,7 @@ export const RESELLER_MONEY_SETTING_NAMES: ResellerMoneySettingName[] = [
   'viewBonusCapUsd',
 ];
 
-/** All 13 SystemConfig keys, in RESELLER_SETTING_NAMES order. */
+/** All 14 SystemConfig keys, in RESELLER_SETTING_NAMES order. */
 export const RESELLER_SETTING_KEY_LIST: string[] = RESELLER_SETTING_NAMES.map(
   (name) => RESELLER_SETTING_DEFINITIONS[name].key
 );
@@ -308,6 +318,7 @@ export interface ResolvedResellerSetting<T extends ResellerSettingValue> {
 export interface ResolvedResellerSettings {
   settings: {
     enabled: ResolvedResellerSetting<boolean>;
+    stripeCheckoutEnabled: ResolvedResellerSetting<boolean>;
     wholesalePriceUsd: ResolvedResellerSetting<number>;
     retailPriceUsd: ResolvedResellerSetting<number>;
     viewBonusRatePer1kUsd: ResolvedResellerSetting<number>;
@@ -441,7 +452,7 @@ export function serializeResellerSettingValue(
 
 /**
  * Resolve every key from the SystemConfig rows. A missing row takes the code
- * default for the nine non-money keys (`source: 'default'`) and is `unset` for a
+ * default for the ten non-money keys (`source: 'default'`) and is `unset` for a
  * money key. A present but unparseable / out-of-bounds row is `invalid`: a
  * non-money key shows its default, a money key shows `null`.
  */
@@ -618,6 +629,24 @@ export async function isResellerProgramEnabled(
     return (await getResellerSettings(client)).effectiveEnabled;
   } catch (error) {
     console.error('[reseller-config] program switch unreadable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
+
+/**
+ * Card checkout switch (Milestone 6a): `reseller_stripe_checkout_enabled`, off unless the row says
+ * `true`. A database failure answers `false`. money-service reads the same row itself.
+ */
+export async function isResellerStripeCheckoutEnabled(
+  client: SystemConfigReader = prisma
+): Promise<boolean> {
+  try {
+    const resolved = await getResellerSettings(client);
+    return resolved.settings.stripeCheckoutEnabled.value === true;
+  } catch (error) {
+    console.error('[reseller-config] card checkout switch unreadable', {
       error: error instanceof Error ? error.message : String(error),
     });
     return false;
