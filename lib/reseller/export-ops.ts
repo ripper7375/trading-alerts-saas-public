@@ -35,7 +35,7 @@ export interface CsvExport {
 }
 
 /** The first instant of a Bangkok calendar day. */
-function ictDayStart(day: string): Date {
+export function ictDayStart(day: string): Date {
   const date = new Date(`${day}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime())) {
     throw new AdminApiError(400, 'INVALID_INPUT', 'Invalid date');

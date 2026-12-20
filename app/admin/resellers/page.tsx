@@ -133,6 +133,9 @@ export default function AdminResellersPage(): React.ReactElement {
           <Button asChild variant="outline">
             <Link href="/admin/resellers/reports">Program reports</Link>
           </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/resellers/crypto-ledger">Crypto ledger</Link>
+          </Button>
           <Button onClick={() => setOnboarding(true)}>Onboard reseller</Button>
         </div>
       </div>
