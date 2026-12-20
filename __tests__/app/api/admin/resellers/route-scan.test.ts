@@ -47,9 +47,20 @@ const EXPECTED = [
   'app/api/admin/resellers/[id]/route.ts',
   'app/api/admin/resellers/[id]/settlements/route.ts',
   'app/api/admin/resellers/[id]/videos/route.ts',
+  'app/api/admin/resellers/applications/[id]/checklist/route.ts',
+  'app/api/admin/resellers/applications/[id]/decide/route.ts',
+  'app/api/admin/resellers/applications/[id]/document/route.ts',
+  'app/api/admin/resellers/applications/[id]/onboard/route.ts',
+  'app/api/admin/resellers/applications/[id]/reveal/route.ts',
+  'app/api/admin/resellers/applications/[id]/route.ts',
+  'app/api/admin/resellers/applications/[id]/verify-phone/route.ts',
+  'app/api/admin/resellers/applications/route.ts',
   'app/api/admin/resellers/bonus-claims/[claimId]/route.ts',
   'app/api/admin/resellers/bonus-claims/[claimId]/screenshot/route.ts',
   'app/api/admin/resellers/codes/[codeId]/revoke/route.ts',
+  'app/api/admin/resellers/crypto-ledger/import/route.ts',
+  'app/api/admin/resellers/crypto-ledger/route.ts',
+  'app/api/admin/resellers/reports/export/route.ts',
   'app/api/admin/resellers/reports/summary/route.ts',
   'app/api/admin/resellers/route.ts',
   'app/api/admin/resellers/settlements/[settlementId]/confirm/route.ts',
@@ -87,7 +98,7 @@ function dbTouchers(source: string): string[] {
 }
 
 describe('the route set', () => {
-  it('is exactly the 23 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish)', () => {
+  it('is exactly the 34 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c)', () => {
     expect(ROUTES).toEqual(EXPECTED);
   });
 });

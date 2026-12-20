@@ -60,6 +60,8 @@ export interface ConfirmSettlementInput {
   amountReceivedUsd: number;
   paidAt: Date;
   receivedCurrency: string;
+  /** Recorded for the tax export only. */
+  valueThb?: number;
 }
 
 export interface RefundSettlementInput {
@@ -166,6 +168,9 @@ export class ResellerAdminService {
           status: SETTLEMENT_STATUS.CONFIRMED,
           amountReceivedUsd: centsToDecimalString(receivedCents),
           receivedCurrency: input.receivedCurrency,
+          ...(input.valueThb === undefined
+            ? {}
+            : { valueThb: input.valueThb.toFixed(2) }),
           paidAt: input.paidAt,
           verifiedBy: input.adminId,
           verifiedAt: now,

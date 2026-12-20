@@ -26,6 +26,7 @@ import {
   taxDocKey,
 } from './storage';
 import { buildUtmUrl } from './urls';
+import { USDT_TRC20_METHOD } from './usdt';
 
 export type ResellerProfileResult = ReturnType<typeof serializeResellerProfile>;
 
@@ -82,6 +83,8 @@ export async function onboardReseller(
       account: input.payoutAccount,
     }),
     payoutDetailsUpdatedAt: new Date(),
+    payoutWalletTrc20:
+      input.payoutMethod === USDT_TRC20_METHOD ? input.payoutAccount : null,
     taxIdEncrypted: input.taxId
       ? encryptPaymentDetails({ taxId: input.taxId })
       : null,
@@ -113,7 +116,7 @@ export async function onboardReseller(
   return serializeResellerProfile(created);
 }
 
-/** Suspend / reactivate / tax status / notes. The state edges are checked here. */
+/** Suspend / reactivate / tax status / notes / TRC-20 wallets. The state edges are checked here. */
 export async function patchReseller(
   id: string,
   input: PatchResellerInput,
@@ -172,6 +175,30 @@ export async function patchReseller(
         // notes are free text: the audit row records THAT they changed, never what they say
         metadata = { notesChanged: true };
         break;
+      case 'set_tron_wallets': {
+        const { registeredTronWallet, payoutWalletTrc20 } = input;
+        if (
+          registeredTronWallet === undefined &&
+          payoutWalletTrc20 === undefined
+        ) {
+          throw new AdminApiError(400, 'INVALID_INPUT', 'Nothing to change');
+        }
+        data = {
+          ...(registeredTronWallet === undefined
+            ? {}
+            : { registeredTronWallet: registeredTronWallet || null }),
+          ...(payoutWalletTrc20 === undefined
+            ? {}
+            : { payoutWalletTrc20: payoutWalletTrc20 || null }),
+        };
+        action = RESELLER_ADMIN_ACTION.TRON_WALLETS_SET;
+        // which wallet changed, never its address (audit rows carry no payout detail)
+        metadata = {
+          registeredChanged: registeredTronWallet !== undefined,
+          payoutChanged: payoutWalletTrc20 !== undefined,
+        };
+        break;
+      }
     }
 
     const updated = await tx.resellerProfile.update({
@@ -279,7 +306,11 @@ export async function purgeTerminatedPayoutDetails(
         },
       },
     },
-    data: { payoutDetailsEncrypted: null },
+    data: {
+      payoutDetailsEncrypted: null,
+      registeredTronWallet: null,
+      payoutWalletTrc20: null,
+    },
   });
   return cleared.count;
 }

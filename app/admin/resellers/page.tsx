@@ -133,6 +133,12 @@ export default function AdminResellersPage(): React.ReactElement {
           <Button asChild variant="outline">
             <Link href="/admin/resellers/reports">Program reports</Link>
           </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/resellers/crypto-ledger">Crypto ledger</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/resellers/applications">Applications</Link>
+          </Button>
           <Button onClick={() => setOnboarding(true)}>Onboard reseller</Button>
         </div>
       </div>
@@ -391,10 +397,11 @@ export default function AdminResellersPage(): React.ReactElement {
             >
               <option value="SKRILL">Skrill</option>
               <option value="WISE">Wise</option>
+              <option value="USDT_TRC20">USDT (TRC-20)</option>
             </select>
           </Field>
           <Field
-            label="Payout account (Skrill / Wise e-mail)"
+            label="Payout account (Skrill / Wise e-mail, or TRC-20 wallet)"
             htmlFor="rs-account"
             hint="Stored encrypted. Shown masked; revealing it needs a fresh authenticator code."
           >

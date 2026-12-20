@@ -24,6 +24,7 @@ function build(
   overrides: {
     env?: Record<string, string | undefined>;
     switchRow?: { value: string } | null | Error;
+    cardRow?: { value: string } | null | Error;
     profile?: { id: string; status: string } | null;
     contract?: unknown;
     available?: number;
@@ -60,11 +61,12 @@ function build(
   };
   const prisma = {
     systemConfig: {
-      findUnique: jest.fn().mockImplementation(async () => {
-        const row =
-          overrides.switchRow === undefined
-            ? { value: 'true' }
+      findUnique: jest.fn().mockImplementation(async ({ where }) => {
+        const wanted =
+          where.key === 'reseller_stripe_checkout_enabled'
+            ? overrides.cardRow
             : overrides.switchRow;
+        const row = wanted === undefined ? { value: 'true' } : wanted;
         if (row instanceof Error) throw row;
         return row;
       }),
@@ -231,6 +233,27 @@ describe('ResellerCheckoutService', () => {
     });
     expect(built.stripe.createResellerWholesaleSession).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['off', { value: 'false' }],
+    ['missing', null],
+    ['unreadable', new Error('db down')],
+    ['not a boolean', { value: 'yes' }],
+  ])(
+    'is refused with STRIPE_CHECKOUT_DISABLED while the card switch is %s, writing nothing',
+    async (_label, cardRow) => {
+      const built = build({ cardRow });
+
+      await expect(built.service.createCheckout(input)).rejects.toMatchObject({
+        status: 403,
+        response: { code: 'STRIPE_CHECKOUT_DISABLED' },
+      });
+      expect(built.prisma.$transaction).not.toHaveBeenCalled();
+      expect(
+        built.stripe.createResellerWholesaleSession
+      ).not.toHaveBeenCalled();
+    }
+  );
 
   it('refuses a user with no reseller profile (404) and an inactive one (403)', async () => {
     await expect(

@@ -16,6 +16,15 @@
  *  - Spark Ads / Partnership Ads codes are nulled once their own expiry has passed.
  *  - The encrypted payout details are cleared 90 days after a TERMINATED reseller's final close.
  *
+ *  - Reseller applications (Milestone 6c), 90 days after a REJECTED decision: the three KYC files
+ *    are deleted, then the encrypted personal data, the file keys, the two keyed hashes, the masked
+ *    phone, the messaging handles and the admin notes are cleared and `piiPurgedAt` is set. What
+ *    stays: the account e-mail, country, channel links, the public wallet address, the file
+ *    SHA-256 values (so the same file is still recognised) and the decision with its reason.
+ *    An APPROVED application follows the partnership's contract lifecycle and is not purged here
+ *    (retention period to be confirmed by Thai counsel).
+ *  - A KYC file uploaded but never submitted is deleted after 24 hours.
+ *
  * Signed contracts, tax documents and the financial ledger are kept 7 years and never touched here.
  * Server only (holds the R2 credentials).
  */
@@ -24,6 +33,9 @@ import 'server-only';
 
 import { prisma } from '@/lib/db/prisma';
 
+import { UPLOAD_TTL_MS } from './application-ops';
+import { parseChecklist } from './application-scoring';
+import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { purgeTerminatedPayoutDetails } from './profile-ops';
 import {
   RESELLER_PREFIXES,
@@ -44,6 +56,9 @@ export interface ResellerRetentionResult {
   screenshotsFailed: number;
   adCodesPurged: number;
   payoutDetailsPurged: number;
+  applicationsPurged: number;
+  applicationsFailed: number;
+  kycUploadsDeleted: number;
   ipsCleared: number;
   ipPurge: 'done' | 'refused' | 'failed';
 }
@@ -59,6 +74,9 @@ export async function runResellerRetention(
     screenshotsFailed: 0,
     adCodesPurged: 0,
     payoutDetailsPurged: 0,
+    applicationsPurged: 0,
+    applicationsFailed: 0,
+    kycUploadsDeleted: 0,
     ipsCleared: 0,
     ipPurge: 'done',
   };
@@ -117,6 +135,15 @@ export async function runResellerRetention(
     result.payoutDetailsPurged = await purgeTerminatedPayoutDetails(cutoff);
   } catch (error) {
     console.error('[reseller-retention] could not purge payout details', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+
+  try {
+    await purgeRejectedApplications(now, cutoff, result);
+    await purgeAbandonedUploads(now, result);
+  } catch (error) {
+    console.error('[reseller-retention] could not purge applications', {
       kind: error instanceof Error ? error.name : 'unknown',
     });
   }
@@ -201,6 +228,115 @@ async function purgeAnalyticsScreenshots(
           error instanceof ResellerStorageKeyError
             ? 'key-outside-prefix'
             : 'storage',
+      });
+    }
+  }
+}
+
+/** Marks a messaging handle that was cleared by the purge (the columns are NOT NULL). */
+export const PURGED_HANDLE = '[purged]';
+
+const KYC_DOCUMENTS = [
+  ['idDocKey', RESELLER_PREFIXES.kycId],
+  ['bankBookKey', RESELLER_PREFIXES.kycBank],
+  ['proofOfAddressKey', RESELLER_PREFIXES.kycPoa],
+] as const;
+
+/** Rejected applications past the retention period (files first, as for the slips). */
+async function purgeRejectedApplications(
+  now: Date,
+  cutoff: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  const rows = await prisma.resellerApplication.findMany({
+    where: {
+      status: 'REJECTED',
+      reviewedAt: { lte: cutoff },
+      piiPurgedAt: null,
+    },
+    orderBy: { reviewedAt: 'asc' },
+    take: BATCH,
+  });
+
+  for (const row of rows) {
+    try {
+      for (const [column, prefix] of KYC_DOCUMENTS) {
+        const key = row[column];
+        if (key) await deleteResellerObject({ key, prefix });
+      }
+      const checklist = parseChecklist(row.verificationChecklist);
+      for (const entry of Object.values(checklist)) delete entry.note;
+      await prisma.$transaction(async (tx) => {
+        await tx.resellerApplication.update({
+          where: { id: row.id },
+          data: {
+            personalInfoEncrypted: null,
+            phoneMasked: null,
+            idNumberHmac: null,
+            bankAccountHmac: null,
+            idDocKey: null,
+            bankBookKey: null,
+            proofOfAddressKey: null,
+            messagingHandle: PURGED_HANDLE,
+            secondaryMessagingHandle: null,
+            publicContactHandle: null,
+            phoneVerificationNote: null,
+            decisionNote: null,
+            verificationChecklist: checklist,
+            piiPurgedAt: now,
+          },
+        });
+        await writeResellerAudit(tx, {
+          resellerId: null,
+          actorId: 'reseller-retention',
+          actorRole: 'SYSTEM_CRON',
+          action: RESELLER_ADMIN_ACTION.APPLICATION_PII_PURGED,
+          entityType: 'ResellerApplication',
+          entityId: row.id,
+        });
+      });
+      result.applicationsPurged += 1;
+    } catch (error) {
+      result.applicationsFailed += 1;
+      console.error('[reseller-retention] could not purge an application', {
+        applicationId: row.id,
+        kind:
+          error instanceof ResellerStorageKeyError
+            ? 'key-outside-prefix'
+            : 'storage',
+      });
+    }
+  }
+}
+
+const UPLOAD_PREFIXES: Record<string, (typeof KYC_DOCUMENTS)[number][1]> = {
+  ID: RESELLER_PREFIXES.kycId,
+  BANK: RESELLER_PREFIXES.kycBank,
+  POA: RESELLER_PREFIXES.kycPoa,
+};
+
+/** Files that no application ever referred to. Only keys this database recorded are deleted. */
+async function purgeAbandonedUploads(
+  now: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  const uploads = await prisma.resellerApplicationUpload.findMany({
+    where: { createdAt: { lte: new Date(now.getTime() - UPLOAD_TTL_MS) } },
+    orderBy: { createdAt: 'asc' },
+    take: BATCH,
+  });
+  for (const upload of uploads) {
+    const prefix = UPLOAD_PREFIXES[upload.kind];
+    if (!prefix) continue;
+    try {
+      await deleteResellerObject({ key: upload.objectKey, prefix });
+      await prisma.resellerApplicationUpload.deleteMany({
+        where: { id: upload.id },
+      });
+      result.kycUploadsDeleted += 1;
+    } catch {
+      console.error('[reseller-retention] could not delete an unused upload', {
+        uploadId: upload.id,
       });
     }
   }

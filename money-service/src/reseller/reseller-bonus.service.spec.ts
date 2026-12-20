@@ -149,6 +149,7 @@ describe('ResellerBonusService.decideBonusClaim', () => {
   function arrange(opts: {
     claim?: Record<string, unknown> | null;
     tax?: string;
+    wallet?: string | null;
     minGeo?: string;
     moved?: number;
   }) {
@@ -163,6 +164,7 @@ describe('ResellerBonusService.decideBonusClaim', () => {
     prisma.resellerProfile.findUnique.mockResolvedValue({
       id: 'res-1',
       taxDocStatus: opts.tax ?? 'VERIFIED',
+      payoutWalletTrc20: opts.wallet ?? null,
     } as never);
     prisma.resellerViewBonusClaim.updateMany.mockResolvedValue({
       count: opts.moved ?? 1,
@@ -422,6 +424,46 @@ describe('ResellerBonusService.decideBonusClaim', () => {
         });
       }
     );
+
+    describe('USDT/TRC-20 (Milestone 6a)', () => {
+      const usdtPay = {
+        ...payInput,
+        payoutMethod: 'USDT_TRC20' as const,
+        payoutReference: 'ab'.repeat(32),
+      };
+      const approved = {
+        status: 'APPROVED',
+        verifiedOrganicViews: 4_000,
+        targetGeoSharePct: { toString: () => '70.00' },
+        botCheckPassed: true,
+      };
+
+      it('refuses with 422 PAYOUT_WALLET_MISSING while no wallet is registered', async () => {
+        arrange({ claim: approved, wallet: null });
+        await expect(service.decideBonusClaim(usdtPay)).rejects.toMatchObject({
+          status: 422,
+          response: expect.objectContaining({ code: 'PAYOUT_WALLET_MISSING' }),
+        });
+        expect(prisma.resellerViewBonusClaim.updateMany).not.toHaveBeenCalled();
+      });
+
+      it('pays to a registered wallet and records the TXID', async () => {
+        arrange({
+          claim: approved,
+          wallet: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
+        });
+        const result = await service.decideBonusClaim(usdtPay);
+        expect(result.status).toBe('PAID');
+        expect(prisma.resellerViewBonusClaim.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              payoutMethod: 'USDT_TRC20',
+              payoutReference: usdtPay.payoutReference,
+            }),
+          })
+        );
+      });
+    });
 
     it('can pay straight from SUBMITTED with the reviewed numbers in the same call', async () => {
       arrange({});

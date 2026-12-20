@@ -13,6 +13,7 @@ export const RESELLER_ADMIN_ACTION = {
   RESELLER_SUSPENDED: 'RESELLER_SUSPENDED',
   RESELLER_REACTIVATED: 'RESELLER_REACTIVATED',
   TAX_STATUS_SET: 'TAX_STATUS_SET',
+  TRON_WALLETS_SET: 'TRON_WALLETS_SET',
   TAX_DOCUMENT_UPLOADED: 'TAX_DOCUMENT_UPLOADED',
   CONTRACT_DRAFTED: 'CONTRACT_DRAFTED',
   CONTRACT_ACTIVATED: 'CONTRACT_ACTIVATED',
@@ -34,6 +35,17 @@ export const RESELLER_ADMIN_ACTION = {
   AD_CODE_REVEALED: 'AD_CODE_REVEALED',
   BONUS_CLAIM_SUBMITTED: 'BONUS_CLAIM_SUBMITTED',
   ANALYTICS_VIEWED: 'ANALYTICS_VIEWED',
+  REPORTS_EXPORTED: 'REPORTS_EXPORTED',
+  CRYPTO_LEDGER_IMPORTED: 'CRYPTO_LEDGER_IMPORTED',
+  APPLICATION_SUBMITTED: 'APPLICATION_SUBMITTED',
+  APPLICATION_PII_REVEALED: 'APPLICATION_PII_REVEALED',
+  KYC_DOC_VIEWED: 'KYC_DOC_VIEWED',
+  APPLICATION_PHONE_VERIFIED: 'APPLICATION_PHONE_VERIFIED',
+  APPLICATION_CHECKLIST_UPDATED: 'APPLICATION_CHECKLIST_UPDATED',
+  APPLICATION_APPROVED: 'APPLICATION_APPROVED',
+  APPLICATION_REJECTED: 'APPLICATION_REJECTED',
+  APPLICATION_ONBOARDED: 'APPLICATION_ONBOARDED',
+  APPLICATION_PII_PURGED: 'APPLICATION_PII_PURGED',
 } as const;
 
 export interface AuditInput {
@@ -45,8 +57,11 @@ export interface AuditInput {
   /** Never a plaintext code, payout detail, tax id or object key. */
   metadata?: Prisma.InputJsonValue;
   ipAddress?: string | null;
-  /** Who acted: an admin (the default) or the reseller on the self-serve portal (Milestone 5). */
-  actorRole?: 'ADMIN' | 'RESELLER';
+  /**
+   * Who acted: an admin (the default), the reseller on the self-serve portal (Milestone 5), an
+   * applicant (Milestone 6c) or the retention cron.
+   */
+  actorRole?: 'ADMIN' | 'RESELLER' | 'USER' | 'SYSTEM_CRON';
 }
 
 /** Appends one admin audit row (the table is append-only: a trigger refuses UPDATE / DELETE). */

@@ -60,6 +60,7 @@ const base = {
     expired: 0,
   },
   canPayByCard: true,
+  stripeCheckoutEnabled: true,
   codes: [
     {
       id: 'c1',
@@ -289,6 +290,103 @@ describe('codes and card checkout', () => {
     );
     expect(screen.getByTestId('reseller-settlements')).toHaveTextContent(
       'Waiting for payment'
+    );
+  });
+});
+
+describe('card checkout switched off and USDT (Milestone 6a)', () => {
+  const txid = 'AB'.repeat(32);
+
+  async function openCodes(): Promise<void> {
+    mount();
+    await screen.findByTestId('reseller-contract');
+    fireEvent.click(screen.getByRole('tab', { name: 'Codes and payment' }));
+    await screen.findByTestId('reseller-codes');
+  }
+
+  it('shows no card button while stripeCheckoutEnabled is false, and keeps the USDT card', async () => {
+    base.stripeCheckoutEnabled = false;
+    try {
+      await openCodes();
+
+      expect(
+        screen.queryByRole('button', { name: 'Pay now with card (Stripe)' })
+      ).toBeNull();
+      expect(screen.getByTestId('reseller-pay-box')).not.toHaveTextContent(
+        'Card payments only'
+      );
+      expect(screen.getByTestId('reseller-usdt-box')).toHaveTextContent(
+        "Submissions <= 09:00 ICT (UTC+7) enter today's 10:00 ICT activation batch"
+      );
+    } finally {
+      base.stripeCheckoutEnabled = true;
+    }
+  });
+
+  it('submits the selected codes and the TXID, then shows the activation batch and a wallet warning', async () => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url === '/api/reseller/settlements/usdt-submit'
+        ? Promise.resolve({
+            ok: true,
+            status: 201,
+            json: async () => ({
+              cutoffBatchDate: '2026-12-21T03:00:00.000Z',
+              warnings: ['SOURCE_WALLET_MISMATCH'],
+            }),
+          })
+        : reply(url, init)
+    );
+    await openCodes();
+
+    const box = screen.getByTestId('reseller-usdt-box');
+    const submit = within(box).getByRole('button', { name: 'Submit transfer' });
+    fireEvent.click(screen.getByLabelText('TON-001'));
+    expect(box).toHaveTextContent('Amount to send: 8.00 USDT');
+    expect(submit).toBeDisabled();
+    fireEvent.change(within(box).getByLabelText(/Transaction ID/), {
+      target: { value: txid },
+    });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+
+    expect(
+      await screen.findByText(/Transfer submitted for checking/)
+    ).toHaveTextContent('12/21/2026, 10:00 ICT');
+    expect(
+      screen.getByText(/differs from your registered wallet/)
+    ).toBeInTheDocument();
+    const post = fetchMock.mock.calls.find(
+      ([url]) => url === '/api/reseller/settlements/usdt-submit'
+    )!;
+    expect(JSON.parse((post[1] as RequestInit).body as string)).toEqual({
+      codeIds: ['c1'],
+      txid,
+    });
+  });
+
+  it('says so when the TXID was already used', async () => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url === '/api/reseller/settlements/usdt-submit'
+        ? Promise.resolve({
+            ok: false,
+            status: 409,
+            json: async () => ({ code: 'DUPLICATE_PAYMENT_PROOF' }),
+          })
+        : reply(url, init)
+    );
+    await openCodes();
+
+    const box = screen.getByTestId('reseller-usdt-box');
+    fireEvent.click(screen.getByLabelText('TON-001'));
+    fireEvent.change(within(box).getByLabelText(/Transaction ID/), {
+      target: { value: txid },
+    });
+    fireEvent.click(
+      within(box).getByRole('button', { name: 'Submit transfer' })
+    );
+
+    expect(await within(box).findByRole('alert')).toHaveTextContent(
+      'That TXID was already submitted.'
     );
   });
 });

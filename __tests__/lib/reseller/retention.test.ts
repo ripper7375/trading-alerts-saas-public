@@ -261,7 +261,12 @@ describe('Milestone 4: ad codes and payout details', () => {
     const result = await runResellerRetention(NOW);
     expect(result.payoutDetailsPurged).toBe(2);
     const call = mockProfileUpdateMany.mock.calls[0]?.[0];
-    expect(call.data).toEqual({ payoutDetailsEncrypted: null });
+    // the TRC-20 wallets are payout details too (Milestone 6a)
+    expect(call.data).toEqual({
+      payoutDetailsEncrypted: null,
+      registeredTronWallet: null,
+      payoutWalletTrc20: null,
+    });
     expect(call.where).toMatchObject({
       status: 'TERMINATED',
       payoutDetailsEncrypted: { not: null },

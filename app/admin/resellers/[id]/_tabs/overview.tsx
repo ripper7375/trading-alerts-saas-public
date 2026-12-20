@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { TRON_ADDRESS_PATTERN } from '@/lib/reseller/usdt';
 
 import {
   adminApi,
@@ -53,7 +54,9 @@ export function OverviewTab({
     | { kind: 'notice'; contract: ContractDto }
     | { kind: 'breach'; contract: ContractDto }
     | { kind: 'suspend' }
+    | { kind: 'wallets' }
   >(null);
+  const [wallets, setWallets] = useState({ registered: '', payout: '' });
 
   // forms
   const [draft, setDraft] = useState({
@@ -158,6 +161,29 @@ export function OverviewTab({
                 Reveal
               </Button>
             ) : null}
+          </div>
+          <div className="md:col-span-2">
+            TRC-20 wallets: pays from{' '}
+            <span className="break-all font-mono text-xs">
+              {profile.registeredTronWallet ?? 'not registered'}
+            </span>
+            , bonus to{' '}
+            <span className="break-all font-mono text-xs">
+              {profile.payoutWalletTrc20 ?? 'none on file'}
+            </span>{' '}
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => {
+                setWallets({
+                  registered: profile.registeredTronWallet ?? '',
+                  payout: profile.payoutWalletTrc20 ?? '',
+                });
+                setDialog({ kind: 'wallets' });
+              }}
+            >
+              Edit wallets
+            </Button>
           </div>
           <div>
             Tax: <StatusBadge status={profile.taxDocStatus} />{' '}
@@ -388,6 +414,49 @@ export function OverviewTab({
           ))}
         </CardContent>
       </Card>
+
+      {/* TRC-20 wallets */}
+      <ActionDialog
+        open={dialog?.kind === 'wallets'}
+        title="TRC-20 wallets"
+        description="Check the address with the reseller over a channel you trust: USDT sent to a wrong address cannot be recovered. Leave a field empty to clear it."
+        submitLabel="Save wallets"
+        submitDisabled={[wallets.registered, wallets.payout].some(
+          (value) =>
+            value.trim() !== '' && !TRON_ADDRESS_PATTERN.test(value.trim())
+        )}
+        onClose={() => setDialog(null)}
+        onSubmit={async () => {
+          const r = await adminApi(`${base}`, {
+            method: 'PATCH',
+            json: {
+              action: 'set_tron_wallets',
+              registeredTronWallet: wallets.registered.trim(),
+              payoutWalletTrc20: wallets.payout.trim(),
+            },
+          });
+          if (!r.ok) return r.error;
+          await done('Wallets saved');
+          return null;
+        }}
+      >
+        <Field label="Pays from (inbound)" htmlFor="w-registered">
+          <Input
+            id="w-registered"
+            value={wallets.registered}
+            onChange={(e) =>
+              setWallets({ ...wallets, registered: e.target.value })
+            }
+          />
+        </Field>
+        <Field label="View Bonus wallet (outbound)" htmlFor="w-payout">
+          <Input
+            id="w-payout"
+            value={wallets.payout}
+            onChange={(e) => setWallets({ ...wallets, payout: e.target.value })}
+          />
+        </Field>
+      </ActionDialog>
 
       {/* payout reveal (Step-Up) */}
       <ActionDialog

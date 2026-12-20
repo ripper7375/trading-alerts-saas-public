@@ -2047,9 +2047,12 @@ model ResellerProfile {
   utmUrl String
 
   // Encrypted-only payout and tax metadata (encryptPaymentDetails, never plaintext)
-  payoutMethod           String // 'SKRILL' | 'WISE'
+  payoutMethod           String // 'SKRILL' | 'WISE' | 'USDT_TRC20'
   payoutDetailsEncrypted String?
   payoutDetailsUpdatedAt DateTime?
+  // TRC-20 (TRON, Base58) wallets. Public chain addresses, not ciphertext.
+  registeredTronWallet   String? // inbound: the SourceAddress the reseller pays USDT from
+  payoutWalletTrc20      String? // outbound: where a USDT View Bonus is sent
   taxDocStatus           String    @default("PENDING") // 'NOT_REQUIRED' | 'PENDING' | 'VERIFIED'
   taxIdEncrypted         String?
   taxDocKey              String? // private R2 key: reseller-tax-docs/<resellerId>/<sha16>.pdf
@@ -2234,8 +2237,16 @@ model ResellerSettlement {
   contractId String
   contract   ResellerContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
 
-  paymentMethod          String // 'SKRILL' | 'WISE' | 'STRIPE_CHECKOUT'
-  externalTransactionRef String?
+  paymentMethod          String // 'SKRILL' | 'WISE' | 'STRIPE_CHECKOUT' | 'USDT_TRC20'
+  externalTransactionRef String? // for USDT_TRC20: the 64-hex TXID, lower case
+
+  // USDT_TRC20 transfer evidence
+  cryptoNetwork   String? // 'TRC20'
+  txSourceAddress String? // the sending wallet the reseller declared
+  // THB value of the sale, recorded at confirmation (Thai tax records)
+  valueThb        Decimal? @db.Decimal(12, 2)
+  // The 10:00 ICT activation batch (stored as UTC, 03:00Z of that ICT day)
+  cutoffBatchDate DateTime?
 
   codeCount             Int
   unitWholesalePriceUsd Decimal  @db.Decimal(10, 2)
@@ -2288,6 +2299,7 @@ model ResellerSettlement {
   @@index([resellerId, status])
   @@index([contractId])
   @@index([status, paidAt])
+  @@index([status, cutoffBatchDate])
 }
 
 /// A draft video submitted for mandatory pre-publish compliance review
@@ -2375,7 +2387,7 @@ model ResellerViewBonusClaim {
 
   // Payout tracking (Clause 5.3: within 7 business days via Skrill or Wise)
   payoutDueAt     DateTime?
-  payoutMethod    String? // 'SKRILL' | 'WISE'
+  payoutMethod    String? // 'SKRILL' | 'WISE' | 'USDT_TRC20'
   payoutReference String?
   paidAt          DateTime?
   paidBy          String?
@@ -2407,4 +2419,131 @@ model ResellerAuditLog {
   @@index([resellerId, createdAt])
   @@index([entityType, entityId])
   @@index([action, createdAt])
+}
+
+/// One transaction of the company's Binance TH account (Milestone 6b), loaded from the crypto
+/// deposit / withdrawal `.xlsx` exports. `(direction, txid)` makes an overlapping re-upload insert
+/// nothing twice. Scalar ids only (no relations). Written by the admin console only: money-service
+/// holds no grant on it and no mirror of it.
+model BinanceThLedgerEntry {
+  id        String @id @default(cuid())
+  direction String // 'DEPOSIT' | 'WITHDRAWAL'
+
+  // The instant (stored as UTC) of the export's `Date(UTC+7)` column
+  txDateUtc7     DateTime
+  coin           String
+  amount         Decimal  @db.Decimal(20, 8)
+  transactionFee Decimal? @db.Decimal(20, 8)
+  address        String
+  txid           String // 64 hex, lower case
+  sourceAddress  String?
+  status         String // as Binance TH wrote it
+  valueThb       Decimal? @db.Decimal(14, 2)
+  feeValueThb    Decimal? @db.Decimal(14, 2)
+
+  matchStatus         String // 'MATCHED_SETTLEMENT' | 'MATCHED_BONUS' | 'UNMATCHED_PERSONAL' | 'NEEDS_REVIEW'
+  matchNote           String?
+  matchedResellerId   String?
+  matchedSettlementId String?
+  matchedBonusClaimId String?
+
+  importBatchId String
+  uploadedBy    String // admin user id
+  uploadedAt    DateTime @default(now())
+
+  @@unique([direction, txid])
+  @@index([matchStatus, txDateUtc7])
+  @@index([txDateUtc7])
+}
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// RESELLER APPLICATIONS (Milestone 6c, monolith only: money_svc has no grant on these tables)
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+model ResellerApplication {
+  id     String @id @default(cuid())
+  userId String // logical reference to User.id (no FK)
+  status String @default("SUBMITTED") // 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED'
+
+  contactEmail              String // locked to the session e-mail on submit
+  country                   String // ISO-3166-1 alpha-2
+  messagingChannel          String // 'LINE' | 'TELEGRAM' | 'WHATSAPP' | 'ZALO' | 'MESSENGER'
+  messagingHandle           String
+  secondaryMessagingChannel String?
+  secondaryMessagingHandle  String?
+  socialChannelUrls         String[] // https:// only
+  registeredTronWallet      String // public TRC-20 address, not ciphertext
+
+  // Opt-in preferences for a later public directory. Never private data.
+  publicDirectoryConsent Boolean @default(false)
+  publicContactChannel   String?
+  publicContactHandle    String?
+
+  // AES-256-GCM (encryptPaymentDetails): legal name, address, phone, ID number, bank details.
+  personalInfoEncrypted String? // null after the retention purge
+  phoneMasked           String?
+  // HMAC-SHA256 with RESELLER_KYC_HMAC_KEY: duplicate screening without decrypting
+  idNumberHmac          String?
+  bankAccountHmac       String?
+
+  phoneVerificationCode   String // DT-KYC-XXXX
+  phoneVerifiedAt         DateTime?
+  phoneVerifiedBy         String? // admin user id
+  phoneVerificationMethod String?
+  phoneVerificationNote   String?
+
+  validationScore       Int
+  validationTier        String // 'BLOCKED' | 'STRONG' | 'REVIEW' | 'HOLD'
+  hardGatesPassed       Boolean @default(false)
+  scoringVersion        String
+  verificationChecklist Json
+  docIntegrityFlags     Json
+
+  // Private R2 keys (reseller-kyc-*). Keys are nulled by the retention purge; hashes stay.
+  idDocKey             String?
+  idDocSha256          String?
+  bankBookKey          String?
+  bankBookSha256       String?
+  proofOfAddressKey    String?
+  proofOfAddressSha256 String?
+  utilityBillIssuedOn  DateTime @db.Date
+
+  pdpaConsentAccepted Boolean
+  pdpaConsentVersion  String
+  pdpaConsentAt       DateTime
+
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  decisionNote     String?
+  rejectionReason  String?
+  linkedResellerId String? // logical reference to ResellerProfile.id (no FK)
+  piiPurgedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Partial unique index ResellerApplication_open_per_user_key (one open application per
+  // user) is hand-written in the migration: Prisma cannot express it.
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([validationTier])
+  @@index([idNumberHmac])
+  @@index([bankAccountHmac])
+  @@index([registeredTronWallet])
+}
+
+/// A KYC file stored in R2 that no application refers to yet. Submitting consumes the row;
+/// the retention cron deletes the object of a row older than 24 hours.
+model ResellerApplicationUpload {
+  id          String   @id
+  userId      String
+  kind        String // 'ID' | 'BANK' | 'POA'
+  objectKey   String   @unique
+  sha256      String
+  contentType String
+  editorFlags String[] // PDF editors named in the file metadata (soft flag)
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
 }

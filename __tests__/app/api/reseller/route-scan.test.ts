@@ -36,20 +36,27 @@ function walk(dir: string, out: string[] = []): string[] {
 const read = (file: string): string =>
   fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
 
+/** Milestone 6c: the applicant is not a reseller yet, so these have their own gate (below). */
+const APPLY_ROUTES = [
+  `${BASE}/apply/documents/route.ts`,
+  `${BASE}/apply/route.ts`,
+];
+
 const PORTAL_ROUTES = walk(BASE)
-  .filter((f) => f !== `${BASE}/redeem/route.ts`)
+  .filter((f) => f !== `${BASE}/redeem/route.ts` && !APPLY_ROUTES.includes(f))
   .sort();
 
 const EXPECTED = [
   'app/api/reseller/codes/report-sold/route.ts',
   'app/api/reseller/dashboard/route.ts',
   'app/api/reseller/settlements/stripe-checkout/route.ts',
+  'app/api/reseller/settlements/usdt-submit/route.ts',
   'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
   'app/api/reseller/videos/route.ts',
 ].sort();
 
 describe('self-serve reseller routes', () => {
-  it('are exactly the four of the design plus report-sold (and the customer redeem route, which is not one of them)', () => {
+  it('are exactly the four of the design plus report-sold and usdt-submit (and the customer redeem route, which is not one of them)', () => {
     expect(PORTAL_ROUTES).toEqual(EXPECTED);
     expect(walk(BASE)).toContain(`${BASE}/redeem/route.ts`);
   });
@@ -64,6 +71,8 @@ describe('self-serve reseller routes', () => {
         'prisma.',
         'buildResellerDashboard(',
         'forwardStripeCheckout(',
+        'isResellerStripeCheckoutEnabled(',
+        'submitUsdtSettlement(',
         'submitVideo(',
         'patchVideo(',
         'submitBonusClaim(',
@@ -114,7 +123,7 @@ describe('self-serve reseller routes', () => {
     }
   );
 
-  it('the three writes take their budget; only the checkout forwards, and never touches Stripe or the database', () => {
+  it('every write takes its budget; only the checkout forwards, and never touches Stripe or the database', () => {
     for (const file of EXPECTED.filter((f) => !f.includes('dashboard'))) {
       expect(read(file)).toContain('enforcePortalRateLimit(');
     }
@@ -126,6 +135,29 @@ describe('self-serve reseller routes', () => {
     expect(checkout).not.toMatch(
       /from 'stripe'|getStripeClient|prisma|resellerSettlement|resellerCode/
     );
+  });
+
+  it('usdt-submit takes its budget, a strict body and the session reseller, and unlocks nothing', () => {
+    const src = read('app/api/reseller/settlements/usdt-submit/route.ts');
+    expect(src).toContain('PORTAL_BUDGETS.usdtSubmit');
+    expect(src).toContain('portalUsdtSubmitSchema');
+    expect(src).toContain('resellerId: reseller.id');
+    expect(src).not.toMatch(/prisma|forwardStripeCheckout|from 'stripe'/);
+    const schemas = read('lib/reseller/portal-schemas.ts');
+    const block = schemas.slice(
+      schemas.indexOf('export const portalUsdtSubmitSchema')
+    );
+    const body = block.slice(0, block.indexOf('/** `{ codeIds, soldAt? }`'));
+    expect(body).toContain('.strict()');
+    expect(body).not.toMatch(/resellerId|amountUsd|totalAmount|priceUsd/);
+  });
+
+  it('the card checkout is refused before anything is forwarded while its switch is off', () => {
+    const src = read('app/api/reseller/settlements/stripe-checkout/route.ts');
+    const check = src.indexOf('isResellerStripeCheckoutEnabled()');
+    expect(check).toBeGreaterThan(src.indexOf('requireReseller()'));
+    expect(src.indexOf('forwardStripeCheckout(request')).toBeGreaterThan(check);
+    expect(src).toContain("'STRIPE_CHECKOUT_DISABLED'");
   });
 
   it('report-sold takes its budget, parses a strict body and acts as the session reseller only', () => {
@@ -199,4 +231,38 @@ describe('the /reseller page', () => {
     );
     expect(page).toContain("redirect('/dashboard')");
   });
+});
+
+describe('the applicant routes (Milestone 6c)', () => {
+  it('are exactly the submit and the document upload', () => {
+    expect(walk(`${BASE}/apply`).sort()).toEqual(APPLY_ROUTES);
+  });
+
+  it.each(APPLY_ROUTES)(
+    '%s calls requireApplicant() first, takes a budget and answers no-store',
+    (file) => {
+      const src = read(file);
+      const body = src.slice(src.indexOf('export async function POST'));
+      const guard = body.indexOf('await requireApplicant()');
+      expect(guard).toBeGreaterThan(-1);
+      for (const toucher of [
+        'enforcePortalRateLimit(',
+        'parseJsonBody(',
+        'parseMultipart(',
+        'verifyTurnstile(',
+        'submitApplication(',
+        'uploadKycDocument(',
+      ]) {
+        const at = body.indexOf(toucher);
+        if (at > -1) expect([toucher, at > guard]).toEqual([toucher, true]);
+      }
+      expect(body).toContain('enforcePortalRateLimit(');
+      expect(body).toContain('portalJson(');
+      expect(body).toContain('handlePortalError(');
+      expect(src).not.toMatch(/NextResponse\.json\(|prisma|requireAdmin/);
+      expect(src).not.toMatch(
+        /searchParams|userId\s*[:=]\s*(body|data|fields)/
+      );
+    }
+  );
 });

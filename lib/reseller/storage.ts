@@ -1,6 +1,6 @@
 /**
  * Private R2 storage for the Reseller program (Milestone 3): a prefix-enforcing wrapper over
- * `lib/storage/r2.ts`. Every key a Reseller route touches lives under one of four prefixes, and
+ * `lib/storage/r2.ts`. Every key a Reseller route touches lives under one of these prefixes, and
  * every read, signed URL and delete asserts that prefix first, so a tampered column (a profile
  * pointing at `transfer-slips/...` or `../`) can never make an admin route sign or delete
  * somebody else's object (C-07, C-08).
@@ -9,6 +9,9 @@
  *   reseller-analytics/   Day-30 Audience Analytics screenshots (Milestone 4; deleted 90 days after the decision)
  *   reseller-contracts/   signed agreement PDFs (kept 7 years)
  *   reseller-tax-docs/    W-8BEN PDFs (kept 7 years)
+ *   reseller-kyc-id/      applicant ID or passport (Milestone 6c; purged 90 days after a rejection)
+ *   reseller-kyc-bank/    bank book cover or digital-bank profile (same rule)
+ *   reseller-kyc-poa/     utility bill (same rule)
  *
  * Content type always comes from the bytes (magic numbers), never from the browser.
  */
@@ -27,6 +30,9 @@ export const RESELLER_PREFIXES = {
   analytics: 'reseller-analytics/',
   contracts: 'reseller-contracts/',
   taxDocs: 'reseller-tax-docs/',
+  kycId: 'reseller-kyc-id/',
+  kycBank: 'reseller-kyc-bank/',
+  kycPoa: 'reseller-kyc-poa/',
 } as const;
 
 export type ResellerPrefix =

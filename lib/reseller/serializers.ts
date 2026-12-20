@@ -43,6 +43,8 @@ export const RESELLER_PROFILE_SELECT = {
   payoutMethod: true,
   payoutDetailsEncrypted: true,
   payoutDetailsUpdatedAt: true,
+  registeredTronWallet: true,
+  payoutWalletTrc20: true,
   taxDocStatus: true,
   taxIdEncrypted: true,
   taxDocKey: true,
@@ -74,6 +76,8 @@ export interface ResellerProfileRow {
   payoutMethod: string;
   payoutDetailsEncrypted: string | null;
   payoutDetailsUpdatedAt: Date | null;
+  registeredTronWallet?: string | null;
+  payoutWalletTrc20?: string | null;
   taxDocStatus: string;
   taxIdEncrypted: string | null;
   taxDocKey: string | null;
@@ -104,6 +108,9 @@ export interface ResellerProfileDto {
   /** Masked, e.g. `c***@g***.com`; null when no payout details are on file. */
   payoutDetailsMasked: string | null;
   payoutDetailsUpdatedAt: string | null;
+  /** TRC-20 wallets: public chain addresses, shown to the admin in full. */
+  registeredTronWallet: string | null;
+  payoutWalletTrc20: string | null;
   taxDocStatus: string;
   /** Masked, e.g. `••••1234`; null when no tax id is on file. */
   taxIdMasked: string | null;
@@ -180,6 +187,8 @@ export function serializeResellerProfile(
       'account'
     ),
     payoutDetailsUpdatedAt: iso(row.payoutDetailsUpdatedAt),
+    registeredTronWallet: row.registeredTronWallet ?? null,
+    payoutWalletTrc20: row.payoutWalletTrc20 ?? null,
     taxDocStatus: row.taxDocStatus,
     taxIdMasked: maskedFromCiphertext(row.taxIdEncrypted, 'taxId'),
     hasTaxDocument: row.taxDocKey !== null,
@@ -377,6 +386,10 @@ export interface ResellerSettlementRow {
   contractId: string;
   paymentMethod: string;
   externalTransactionRef: string | null;
+  cryptoNetwork?: string | null;
+  txSourceAddress?: string | null;
+  valueThb?: DecimalLike | null;
+  cutoffBatchDate?: Date | null;
   codeCount: number;
   unitWholesalePriceUsd: DecimalLike;
   totalAmountUsd: DecimalLike;
@@ -408,6 +421,10 @@ export function serializeResellerSettlement(row: ResellerSettlementRow) {
     contractId: row.contractId,
     paymentMethod: row.paymentMethod,
     externalTransactionRef: row.externalTransactionRef,
+    cryptoNetwork: row.cryptoNetwork ?? null,
+    txSourceAddress: row.txSourceAddress ?? null,
+    valueThb: money(row.valueThb ?? null),
+    cutoffBatchDate: iso(row.cutoffBatchDate ?? null),
     codeCount: row.codeCount,
     unitWholesalePriceUsd: money(row.unitWholesalePriceUsd),
     totalAmountUsd: money(row.totalAmountUsd),
