@@ -40,6 +40,47 @@ jest.mock('next/navigation', () => ({
   redirect: (url: string) => mockRedirect(url),
 }));
 
+// The countdown read and its client component have their own suites; the page
+// only decides whether to show the block and with which words.
+const mockCountdownEnabled = jest.fn();
+const mockReadCountdown = jest.fn();
+jest.mock('@/lib/billing/pro-countdown/read', () => ({
+  isProCountdownEnabled: () => mockCountdownEnabled(),
+  readProCountdownSnapshot: (...args: unknown[]) => mockReadCountdown(...args),
+}));
+
+jest.mock('@/components/usage/pro-plan-countdown', () => ({
+  ProPlanCountdown: ({
+    initialSnapshot,
+    labels,
+  }: {
+    initialSnapshot: { endsAt: string };
+    labels: { title: string };
+  }) => (
+    <div data-testid="pro-countdown-stub" data-ends-at={initialSnapshot.endsAt}>
+      {labels.title}
+    </div>
+  ),
+}));
+
+const NONE_SNAPSHOT = {
+  version: 1,
+  serverNow: '2026-12-21T05:44:18.000Z',
+  state: 'NONE',
+  endsAt: null,
+  expiringAt: null,
+  accessEndsAt: null,
+};
+
+const ACTIVE_SNAPSHOT = {
+  version: 1,
+  serverNow: '2026-12-21T05:44:18.000Z',
+  state: 'ACTIVE',
+  endsAt: '2027-04-08T18:00:00.000Z',
+  expiringAt: '2027-04-05T18:00:00.000Z',
+  accessEndsAt: '2027-04-08T18:50:00.000Z',
+};
+
 // The header is a client widget with its own suite; it holds no figure of this page.
 jest.mock('@/components/layout/app-header', () => ({
   __esModule: true,
@@ -61,6 +102,52 @@ describe('UsagePage', () => {
     jest.clearAllMocks();
     mockAlertCount.mockResolvedValue(7);
     mockTokenUsage.mockResolvedValue(12_345);
+    mockCountdownEnabled.mockReturnValue(true);
+    mockReadCountdown.mockResolvedValue(NONE_SNAPSHOT);
+  });
+
+  it('shows the remaining-time block under the token card for a Reseller-code plan', async () => {
+    mockReadCountdown.mockResolvedValue(ACTIVE_SNAPSHOT);
+
+    await renderUsage('PRO');
+
+    const block = screen.getByTestId('pro-countdown-stub');
+    expect(block).toHaveTextContent('Remaining Time on PRO Plan');
+    expect(block).toHaveAttribute('data-ends-at', '2027-04-08T18:00:00.000Z');
+    expect(mockReadCountdown).toHaveBeenCalledWith('user-1');
+    expect(
+      screen
+        .getByText('Monthly LLM Token Quota')
+        .compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('shows no remaining-time block for a PRO user who is not on a Reseller-code plan', async () => {
+    await renderUsage('PRO');
+
+    expect(screen.queryByTestId('pro-countdown-stub')).not.toBeInTheDocument();
+    expect(screen.getByText('Active Alerts')).toBeInTheDocument();
+    expect(screen.getByText('Monthly LLM Token Quota')).toBeInTheDocument();
+  });
+
+  it('still renders both meters when the countdown read fails', async () => {
+    mockReadCountdown.mockRejectedValue(new Error('db down'));
+
+    await renderUsage('PRO');
+
+    expect(screen.queryByTestId('pro-countdown-stub')).not.toBeInTheDocument();
+    expect(screen.getByText('Active Alerts')).toBeInTheDocument();
+    expect(screen.getByText('Monthly LLM Token Quota')).toBeInTheDocument();
+  });
+
+  it('does not read the countdown when the kill switch is off', async () => {
+    mockCountdownEnabled.mockReturnValue(false);
+    mockReadCountdown.mockResolvedValue(ACTIVE_SNAPSHOT);
+
+    await renderUsage('PRO');
+
+    expect(mockReadCountdown).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('pro-countdown-stub')).not.toBeInTheDocument();
   });
 
   it('is titled Usage Meter and drops the old overview sections', async () => {
@@ -121,6 +208,7 @@ describe('UsagePage', () => {
     ).not.toBeInTheDocument();
     expect(mockAlertCount).not.toHaveBeenCalled();
     expect(mockTokenUsage).not.toHaveBeenCalled();
+    expect(mockReadCountdown).not.toHaveBeenCalled();
   });
 
   it('sends a signed-out visitor to the login', async () => {

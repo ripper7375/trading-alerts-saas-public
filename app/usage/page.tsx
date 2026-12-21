@@ -6,7 +6,16 @@ import AppHeader from '@/components/layout/app-header';
 import { StatsCard } from '@/components/dashboard/stats-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  ProPlanCountdown,
+  type ProPlanCountdownLabels,
+} from '@/components/usage/pro-plan-countdown';
 import { getSession } from '@/lib/auth/session';
+import {
+  isProCountdownEnabled,
+  readProCountdownSnapshot,
+} from '@/lib/billing/pro-countdown/read';
+import { isActiveSnapshot } from '@/lib/billing/pro-countdown/types';
 import { prisma } from '@/lib/db/prisma';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { getServerLanguage } from '@/lib/i18n/server-locale';
@@ -20,6 +29,10 @@ import { getTierConfig, type Tier } from '@/lib/tier-config';
  * - Active Alerts: the alerts counted in the database against the tier's limit
  * - Monthly LLM Token Quota: this month's AI token counter in Redis
  *   (`ratelimit:ai_tokens:{userId}:{yyyy-mm}`) against the tier's quota
+ *
+ * - Remaining Time on PRO Plan: a live countdown, only for a user whose plan is
+ *   a Reseller-code top-up (`lib/billing/pro-countdown`); every other PRO user
+ *   sees no such block. Display-only, off with `PRO_COUNTDOWN_ENABLED=false`.
  *
  * A FREE user sees a notice with an upgrade button instead: the meters belong
  * to the PRO plan.
@@ -74,14 +87,25 @@ export default async function UsagePage(): Promise<React.ReactElement> {
 
   const tierConfig = getTierConfig(userTier);
 
-  // The alert count and the token counter are independent: read them together
+  // The alert count, the token counter and the plan's remaining time are
+  // independent: read them together. The remaining time is display-only, so a
+  // failed read (or the kill switch) just leaves that block out.
   let alertCount = 0;
-  const [alertResult, tokensUsed] = await Promise.all([
+  const [alertResult, tokensUsed, countdown] = await Promise.all([
     prisma.alert.count({ where: { userId } }).catch((error: unknown) => {
       console.error('Error fetching usage data:', error);
       return null;
     }),
     getAiTokenUsage(userId),
+    isProCountdownEnabled()
+      ? readProCountdownSnapshot(userId).catch((error: unknown) => {
+          console.error(
+            'Error fetching PRO countdown:',
+            error instanceof Error ? error.name : 'unknown error'
+          );
+          return null;
+        })
+      : Promise.resolve(null),
   ]);
   if (alertResult !== null) alertCount = alertResult;
 
@@ -91,6 +115,33 @@ export default async function UsagePage(): Promise<React.ReactElement> {
     tokensUsed === null
       ? '—'
       : `${numbers.format(tokensUsed)} / ${numbers.format(tokenQuota)}`;
+
+  const countdownLabels: ProPlanCountdownLabels = {
+    title: dict['usage.pro_time.title'] || 'Remaining Time on PRO Plan',
+    note:
+      dict['usage.pro_time.note'] ||
+      'When the countdown reaches zero, your PRO features stay on until our next automatic plan check. After that, your account returns to the FREE plan.',
+    accessUntil:
+      dict['usage.pro_time.access_until'] ||
+      'PRO features stay available until about {time}, when the next automatic plan check runs.',
+    ended: dict['usage.pro_time.ended'] || 'Your PRO time has run out.',
+    switching:
+      dict['usage.pro_time.switching'] ||
+      'Your account is switching to the FREE plan.',
+    added:
+      dict['usage.pro_time.added'] || '{amount} added from a Reseller code',
+    dateChanged:
+      dict['usage.pro_time.date_changed'] || 'Your PRO end date was updated.',
+    stale:
+      dict['usage.pro_time.stale'] ||
+      'Could not refresh. Showing the last known time.',
+    ariaLabel:
+      dict['usage.pro_time.aria_label'] ||
+      'Remaining time on PRO plan: {duration}',
+    endsOn: dict['billing.ends_on'] || 'PRO ends on:',
+    expiringChip: dict['billing.status.expiring'] || 'Expires soon',
+    redeemCta: dict['redeem.title'] || 'Activate your PRO pass',
+  };
 
   return (
     <div className="flex h-screen w-full flex-col overflow-y-auto bg-background">
@@ -124,6 +175,14 @@ export default async function UsagePage(): Promise<React.ReactElement> {
             dict['dashboard.approaching_limit'] || 'Approaching limit'
           }
         />
+
+        {/* Remaining time on a Reseller-code plan (every other PRO user: none) */}
+        {isActiveSnapshot(countdown) && (
+          <ProPlanCountdown
+            initialSnapshot={countdown}
+            labels={countdownLabels}
+          />
+        )}
       </main>
     </div>
   );
