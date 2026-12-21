@@ -14,19 +14,19 @@ Plan 1 changes when users lose PRO access (approved as OD-1 and OD-8), so it is 
 
 ## Commands used throughout (PowerShell)
 
-| What                             | Command                                                                                                                                       |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| One monolith test file           | `Set-Location D:\SaaS; npx.cmd jest <path> --coverage=false` (the root config forces coverage thresholds; partial runs fail without the flag) |
-| A test under another time zone   | `$env:TZ='Asia/Bangkok'; npx.cmd jest <path> --coverage=false; Remove-Item Env:TZ`                                                            |
-| One money-service spec           | `Set-Location D:\SaaS\money-service; npx.cmd jest <path> --moduleFileExtensions ts js json`                                                   |
-| One operation-service spec       | `Set-Location D:\SaaS\operation-service; npx.cmd jest <path>` (no coverage forced; its `src` has no stale compiled files)                     |
-| Types                            | monolith `npx.cmd tsc --noEmit` from `D:\SaaS`; money-service `npx.cmd tsc --noEmit` from `D:\SaaS\money-service`                             |
-| Lint changed files               | `npx.cmd eslint <files>` from `D:\SaaS`                                                                                                       |
-| Format check, changed files only | `npx.cmd prettier --check --end-of-line auto <files>` from `D:\SaaS` (never `--write` on a directory)                                         |
+| What                             | Command                                                                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One monolith test file           | `Set-Location D:\SaaS; npx.cmd jest <path> --coverage=false` (the root config forces coverage thresholds; partial runs fail without the flag)     |
+| A test under another time zone   | `$env:TZ='Asia/Bangkok'; npx.cmd jest <path> --coverage=false; Remove-Item Env:TZ`                                                                |
+| One money-service spec           | `Set-Location D:\SaaS\money-service; npx.cmd jest <path>` (add `--moduleFileExtensions ts js json` only on a checkout that still has stale `.js`) |
+| One operation-service spec       | `Set-Location D:\SaaS\operation-service; npx.cmd jest <path>` (no coverage forced; its `src` has no stale compiled files)                         |
+| Types                            | monolith `npx.cmd tsc --noEmit` from `D:\SaaS`; money-service `npx.cmd tsc --noEmit` from `D:\SaaS\money-service`                                 |
+| Lint changed files               | `npx.cmd eslint <files>` from `D:\SaaS`                                                                                                           |
+| Format check, changed files only | `npx.cmd prettier --check --end-of-line auto <files>` from `D:\SaaS` (never `--write` on a directory)                                             |
 
 ## Checkout traps
 
-- **Stale compiled files shadow money-service sources.** `money-service/src` held untracked `*.js` and `*.js.map` files, and that service's Jest config lists `js` before `ts`. Davin approved deleting them in `src/crons` (done on 2026-12-21), but about 400 more remain in other folders (for example `test-utils`, `prisma`). Keep passing `--moduleFileExtensions ts js json` to Jest here; without it specs can still load old compiled code. Do not delete more without Davin's word; CI runs on a clean checkout and needs no flag.
+- **Stale compiled files shadowed money-service sources (fixed 2026-12-21).** `money-service/src` held untracked `*.js` and `*.js.map` files from an old `tsc` run into `src` (the build writes to `dist`), and that service's Jest config lists `js` before `ts`, so specs loaded old code. Davin approved deleting them: the 34 in `src/crons`, then the other 402 (each had a `.ts` or `.js` sibling, none was tracked, nothing referenced them). The whole suite now passes without `--moduleFileExtensions`. If a checkout still has such files (another machine), delete the untracked `*.js`/`*.js.map` under `money-service/src` after checking each has a sibling; until then keep the flag. CI runs on a clean checkout and needs no flag.
 - **CRLF checkout.** Use `--end-of-line auto` with Prettier. Never `git stash`.
 - **i18n coverage scan.** `__tests__/lib/i18n/compulsory-translation-coverage.test.ts` counts every string literal in every file the `/usage` page imports. `days` and `hours` are dictionary keys left untranslated in 6 languages, so new code uses only the singular unit names `month`, `day`, `hour`, `minute`, `second` as string literals (those are translated or not keys).
 
