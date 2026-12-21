@@ -300,6 +300,7 @@ describe('CronsScheduler', () => {
         | 'scheduledDailyMaintenance'
         | 'scheduledDistributeCodes'
         | 'scheduledDowngradeExpiredSubscriptions'
+        | 'scheduledDowngradeExpiredResellerCodePlans'
         | 'scheduledExpireCodes'
         | 'scheduledProcessPendingDisbursements'
         | 'scheduledApproveMaturedCommissions'
@@ -315,6 +316,7 @@ describe('CronsScheduler', () => {
       'scheduledDailyMaintenance',
       'scheduledDistributeCodes',
       'scheduledDowngradeExpiredSubscriptions',
+      'scheduledDowngradeExpiredResellerCodePlans',
       'scheduledExpireCodes',
       'scheduledProcessPendingDisbursements',
       'scheduledApproveMaturedCommissions',
@@ -332,6 +334,8 @@ describe('CronsScheduler', () => {
       scheduledDistributeCodes: 'handleDistributeCodes',
       scheduledDowngradeExpiredSubscriptions:
         'handleDowngradeExpiredSubscriptions',
+      scheduledDowngradeExpiredResellerCodePlans:
+        'handleDowngradeExpiredResellerCodePlans',
       scheduledExpireCodes: 'handleExpireCodes',
       scheduledProcessPendingDisbursements: 'handleProcessPendingDisbursements',
       scheduledApproveMaturedCommissions: 'handleApproveMaturedCommissions',
@@ -421,6 +425,23 @@ describe('CronsScheduler', () => {
       ).toHaveBeenCalledTimes(1);
     });
 
+    it('handleDowngradeExpiredResellerCodePlans runs the withdrawal job for Reseller-code plans only', async () => {
+      await scheduler.handleDowngradeExpiredResellerCodePlans();
+      expect(
+        subscriptionCronMock.downgradeExpiredSubscriptions
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        subscriptionCronMock.downgradeExpiredSubscriptions
+      ).toHaveBeenCalledWith({ resellerCodeOnly: true });
+    });
+
+    it('handleDowngradeExpiredSubscriptions still runs the unfiltered job', async () => {
+      await scheduler.handleDowngradeExpiredSubscriptions();
+      expect(
+        subscriptionCronMock.downgradeExpiredSubscriptions
+      ).toHaveBeenCalledWith();
+    });
+
     it('handleDistributeCodes delegates to AffiliateCronService', async () => {
       await scheduler.handleDistributeCodes();
       expect(affiliateCronMock.runMonthlyDistribution).toHaveBeenCalledTimes(1);
@@ -492,6 +513,11 @@ describe('CronsScheduler', () => {
         'scheduledDowngradeExpiredSubscriptions',
         'handleDowngradeExpiredSubscriptions',
         'downgrade-expired-subscriptions',
+      ],
+      [
+        'scheduledDowngradeExpiredResellerCodePlans',
+        'handleDowngradeExpiredResellerCodePlans',
+        'downgrade-expired-reseller-code-plans',
       ],
       ['scheduledExpireCodes', 'handleExpireCodes', 'expire-codes'],
       [
@@ -674,6 +700,12 @@ describe('CronsScheduler', () => {
 
     it('reseller-sla-alerts runs daily at 08:00 UTC (Milestone 4)', () => {
       expect(cronTimeOf('scheduledResellerSlaAlerts')).toBe('0 8 * * *');
+    });
+
+    it('the plan check for Reseller-code plans runs hourly at :50 UTC (OD-1, OD-8 option Y)', () => {
+      expect(cronTimeOf('scheduledDowngradeExpiredResellerCodePlans')).toBe(
+        '50 * * * *'
+      );
     });
 
     it('the manual handlers delegate to the Reseller cron service', async () => {
