@@ -42,7 +42,10 @@ function clone<T>(value: T): T {
 
 export function createDb() {
   let sequence = 0;
-  let clock = Date.parse('2026-12-20T08:00:00Z');
+  // Start at the real "now": the code under test compares row timestamps with `new Date()` (the
+  // 24 h upload TTL, the 90 day retention cutoff), and `application-flow.test.ts` builds its own
+  // dates from `Date.now()`. A fixed past instant made every upload "expired" 24 h later.
+  let clock = Date.now();
   const tables: Record<string, Row[]> = {
     user: [],
     resellerProfile: [],
