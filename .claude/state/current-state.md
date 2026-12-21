@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-17
+updated_at: 2026-12-21
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -70,6 +70,31 @@ Full historical details of earlier builds live in
   archive files — so links never break in a clean checkout (verify with `node scripts/agents/check-operating-docs.mjs`).
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-12-21 pro-countdown-meter -->
+
+> **PRO plan countdown meter on `/usage`, Phase 1 (2026-12-21): committed in 4 commits on branch `feat/pro-countdown-meter` (cut from local `main` at `088a2f65`); not pushed, not merged.**
+> **Needs from Davin:** (1) approve the Phase 2 (top-up history) and Phase 3 (push) plans, which are written next in `davintrade-pro-plan-countdown-meter/plans/`;
+> (2) before Phase 1 is opened to users: merge **Plan 1 first and deploy `money-service`** (the Executor never deploys), because the meter's "PRO stays on until about HH:MM"
+> line assumes the new hourly `@Cron('50 * * * *')` check is live; (3) before the same moment: run `e2e/tests/pro-countdown.spec.ts` and the manual checklist below with a seeded
+> **dev** user (the Executor never logs in): `E2E_PRO_COUNTDOWN=1`, `E2E_PRO_EMAIL`, `E2E_PRO_PASSWORD`; the seed is a PRO user whose Subscription has `billingProvider='RESELLER_CODE'`,
+> `status='ACTIVE'`, `expiresAt = now + 40 days`, no Stripe or dLocal id; (4) decide whether to delete the other ~400 untracked stale compiled `*.js` / `*.js.map` files under
+> `money-service/src` (the 34 in `src/crons` were deleted with your OK). Decisions of 2026-12-21: skip the e2e run and the translation read for now (Phase 1 is not opened to users
+> meanwhile) and go straight on to Phase 2 and Phase 3. Kill switch: `PRO_COUNTDOWN_ENABLED=false`.
+> **Changed & verified:** commits `1f688b30` (money-service hourly check, `resellerCodeOnly`), `a1c16b76` (`lib/billing/pro-countdown/*`, `app/api/usage/pro-countdown/route.ts`),
+> `1bfb270e` (components, `/usage` page, 9 keys in all 20 dictionaries, e2e spec) and the docs commit (design doc `davintrade-pro-plan-countdown-meter/pro-plan-countdown-meter-architecture-design.md`,
+> the 3 build plans, this entry). money-service suite with `--moduleFileExtensions ts js json`: 92 suites passed, 1 skipped; 1690 tests passed, 41 skipped. Monolith `npm run test:ci`:
+> 867 suites passed, 1 failed, 3 skipped; 26825 tests passed, 19 failed, 67 skipped (baseline before my edits: 853 passed, 2 failed; 26672 passed, 20 failed). The one failing suite,
+> `__tests__/lib/reseller/application-flow.test.ts`, fails the same way on the untouched tree and alone. `tsc --noEmit` 0 (monolith and money-service), eslint 0, Prettier clean,
+> `npm run build` exit 0 with `/usage` and `/api/usage/pro-countdown` in the route list. After the commits the 27 suites of the new work (555 tests) pass again.
+> **Manual checklist:** (1) digits tick and the note shows; (2) `expiresAt` = now + 48 h gives the amber "Expires soon" state, the access line and the link; (3) `expiresAt` 10 minutes ago
+> (before the :50 run) gives the run-out state; (4) redeem a code in a second tab: the chip appears within 30 s; (5) light and dark; (6) phone width; (7) `ar` mirrors;
+> (8) reduced motion; (9) card, bank-transfer, partner and trial PRO users show no block; (10) a FREE user's page is unchanged.
+> **Unconfirmed / found:** the 17 non-English translations are drafts no native reader has seen (Davin: not a big deal). Nothing was run against a signed-in browser. The self-review
+> (no subagent was asked for) found and fixed one defect after the full run (a re-sync aborted by hiding the tab counted as a failure; test RED then GREEN). Local `main` is 7 commits
+> behind `origin/main` (user-ban UB-1a, reseller program page); a test merge of this branch into `origin/main` is conflict-free (`git merge-tree`), but all 20 dictionaries changed there,
+> so rerun `__tests__/lib/i18n` and the page tests after merging. `lib/i18n/dictionaries` has 20 files (`ms-MY` included) while `.claude/rules/i18n-compliance.md` still says 19: the
+> rule text is out of date, not the code. The checkout also holds changes this session did not make (Stack C docs, `.claude/state/waiting-on.md`, `next-env.d.ts` quote style): left alone.
 
 <!-- session 2026-12-17 password-budget-e2e-ci-fix -->
 
