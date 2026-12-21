@@ -397,6 +397,48 @@ describe('RealtimeGateway', () => {
       expect(fakeServer.adapter).toHaveBeenCalledTimes(1);
       expect(fakeRedis.subscribe).toHaveBeenCalledWith('alerts:fired');
     });
+
+    it('also subscribes to pro-time:changed', () => {
+      expect(fakeRedis.subscribe).toHaveBeenCalledWith('pro-time:changed');
+    });
+  });
+
+  describe('pro-time signal (PRO countdown, Phase 3)', () => {
+    type MessageHandler = (channel: string, raw: string) => void;
+
+    function messageHandler(): MessageHandler {
+      const call = fakeRedis.on.mock.calls.find(
+        ([event]) => event === 'message'
+      );
+      if (!call) throw new Error('no message handler registered');
+      return call[1] as unknown as MessageHandler;
+    }
+
+    it("emits pro_time_changed with no arguments to the user's room only", () => {
+      messageHandler()('pro-time:changed', '{"userId":"user-42"}');
+
+      expect(fakeServer.to).toHaveBeenCalledTimes(1);
+      expect(fakeServer.to).toHaveBeenCalledWith('user:user-42');
+      const emit = fakeServer.to.mock.results[0]?.value.emit as jest.Mock;
+      expect(emit).toHaveBeenCalledTimes(1);
+      expect(emit).toHaveBeenCalledWith('pro_time_changed');
+    });
+
+    it('ignores a malformed message and a message on another channel', () => {
+      messageHandler()('pro-time:changed', 'nope');
+      messageHandler()('pro-time:changed', '{"userId":""}');
+      messageHandler()('other:channel', '{"userId":"user-42"}');
+
+      expect(fakeServer.to).not.toHaveBeenCalled();
+    });
+
+    it('deliverProTimeChanged emits to that user room', () => {
+      gateway.deliverProTimeChanged('user-7');
+
+      expect(fakeServer.to).toHaveBeenCalledWith('user:user-7');
+      const emit = fakeServer.to.mock.results[0]?.value.emit as jest.Mock;
+      expect(emit).toHaveBeenCalledWith('pro_time_changed');
+    });
   });
 
   describe('handleConnection', () => {
