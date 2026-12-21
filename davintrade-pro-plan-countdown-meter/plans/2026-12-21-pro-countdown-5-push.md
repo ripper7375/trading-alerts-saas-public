@@ -134,7 +134,8 @@ export function publishProTimeChanged(
 - [ ] **Step 1: Write the failing tests** (the existing harness; fake time; `result.current.wake()` is called inside `act`):
   - `wake re-syncs at once when the 5 s gap allows`: mount, advance 6 s (no call yet), `wake()`, advance 0: one call.
   - `wake inside the gap makes one call at the end of it`: mount, advance 1 s, `wake()`: no call; advance 3 999 ms: none; advance 1 ms: one call.
-  - `a burst of signals makes one call`: five `wake()` calls at +6 s: one call.
+  - `a burst inside the gap makes one call, at the end of it`: five `wake()` calls at +1 s: no call until +5 s, then exactly one.
+  - `a burst when the gap allows makes one call now and at most one follow-up`: five `wake()` calls at +6 s: one call at once and one more 5 s later, never five.
   - `a signal during a call causes one follow-up after the gap`: hold the first answer, `wake()` while it is in flight, release it: exactly one more call, 5 s after the first.
   - `wake is ignored while hidden`: hide, `wake()`, advance 60 s: no call and `jest.getTimerCount()` is 0.
   - `wake is ignored while the last call failed`: a 5xx at +30 s, then `wake()`: the next call is the 30 s backoff, not 5 s.
