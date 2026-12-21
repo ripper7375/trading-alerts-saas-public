@@ -131,6 +131,14 @@ class FakeRedis {
     if (this.failing) throw new Error('redis down');
     return this.store.delete(key) ? 1 : 0;
   });
+  /** PUBLISH, for the PRO countdown signal; `publishError` makes it reject. */
+  publishError: Error | null = null;
+  readonly publish = jest.fn(
+    async (_channel: string, _message: string): Promise<number> => {
+      if (this.publishError) throw this.publishError;
+      return 1;
+    }
+  );
 }
 
 describe('OutboxConsumerService', () => {
@@ -500,6 +508,129 @@ describe('OutboxConsumerService', () => {
       );
       expect(result).toEqual({ status: 'skipped', reason: 'user-not-found' });
       expect(mockSendResellerCodeRedeemedEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('PRO time signal (PRO countdown, Phase 3)', () => {
+    const redeemedPayload = {
+      expiresAt: '2027-01-15T12:00:00.000Z',
+      durationDays: 30,
+      codeLast4: 'GHJK',
+    };
+    const SIGNAL = ['pro-time:changed', '{"userId":"user_1"}'];
+
+    it("signals the user's open meter when a code is redeemed", async () => {
+      const result = await service.processEvent(
+        makeEvent('RESELLER_CODE_REDEEMED', redeemedPayload)
+      );
+      expect(result).toEqual({ status: 'processed' });
+      expect(redis.publish).toHaveBeenCalledTimes(1);
+      expect(redis.publish).toHaveBeenCalledWith(...SIGNAL);
+    });
+
+    it('signals when a plan is withdrawn', async () => {
+      const result = await service.processEvent(makeEvent('TIER_DOWNGRADED'));
+      expect(result).toEqual({ status: 'processed' });
+      expect(redis.publish).toHaveBeenCalledTimes(1);
+      expect(redis.publish).toHaveBeenCalledWith(...SIGNAL);
+    });
+
+    it('signals even when the e-mail payload is unusable', async () => {
+      const result = await service.processEvent(
+        makeEvent('RESELLER_CODE_REDEEMED', {})
+      );
+      expect(result).toEqual({ status: 'skipped', reason: 'invalid-payload' });
+      expect(redis.publish).toHaveBeenCalledTimes(1);
+      expect(redis.publish).toHaveBeenCalledWith(...SIGNAL);
+    });
+
+    it('does not signal any other event type, or an event with no user', async () => {
+      await service.processEvent(
+        makeEvent('TIER_UPGRADED', { billingPeriod: 'monthly', priceUsd: 9 })
+      );
+      await service.processEvent(makeEvent('PAYMENT_SUCCEEDED'));
+      await service.processEvent(makeEvent('SUBSCRIPTION_CANCELLED'));
+      await service.processEvent(makeEvent('TIER_DOWNGRADED', {}, ''));
+      expect(redis.publish).not.toHaveBeenCalled();
+    });
+
+    it('signals before the e-mail is sent', async () => {
+      await service.processEvent(
+        makeEvent('RESELLER_CODE_REDEEMED', redeemedPayload)
+      );
+      const publishedAt = redis.publish.mock.invocationCallOrder[0] ?? 0;
+      const sentAt =
+        mockSendResellerCodeRedeemedEmail.mock.invocationCallOrder[0] ?? 0;
+      expect(publishedAt).toBeGreaterThan(0);
+      expect(publishedAt).toBeLessThan(sentAt);
+    });
+
+    it('a rejecting publish changes nothing: the e-mail is sent, the event is done, one warning without the payload', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      redis.publishError = new Error('redis down');
+
+      const result = await service.processEvent(
+        makeEvent('RESELLER_CODE_REDEEMED', redeemedPayload)
+      );
+
+      expect(result).toEqual({ status: 'processed' });
+      expect(mockSendResellerCodeRedeemedEmail).toHaveBeenCalledTimes(1);
+      expect(redis.store.get('outbox-consumer:event:evt_1')?.value).toBe(
+        'done'
+      );
+      const signalWarnings = warn.mock.calls.filter((call) =>
+        String(call[0]).includes('signal')
+      );
+      expect(signalWarnings).toHaveLength(1);
+      expect(JSON.stringify(signalWarnings[0])).toContain('evt_1');
+      expect(JSON.stringify(signalWarnings[0])).not.toContain('GHJK');
+      warn.mockRestore();
+    });
+
+    it('a throwing getClient changes nothing', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      let calls = 0;
+      const brittle = new OutboxConsumerService(
+        {
+          user: { findUnique },
+          securityAlert: { create: createAlert },
+          notification: { create: createNotification },
+        } as unknown as ConstructorParameters<typeof OutboxConsumerService>[0],
+        {
+          getClient: () => {
+            calls += 1;
+            if (calls === 1) throw new Error('no client');
+            return redis;
+          },
+        } as unknown as ConstructorParameters<typeof OutboxConsumerService>[1],
+        { recordSubscribe } as unknown as ConstructorParameters<
+          typeof OutboxConsumerService
+        >[2],
+        { sendSubscribeCapi } as unknown as ConstructorParameters<
+          typeof OutboxConsumerService
+        >[3]
+      );
+
+      const result = await brittle.processEvent(
+        makeEvent('RESELLER_CODE_REDEEMED', redeemedPayload)
+      );
+
+      expect(result).toEqual({ status: 'processed' });
+      expect(mockSendResellerCodeRedeemedEmail).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
+
+    it('signals again for a redelivered event (harmless; the client coalesces)', async () => {
+      const event = makeEvent('RESELLER_CODE_REDEEMED', redeemedPayload);
+      expect(await service.processEvent(event)).toEqual({
+        status: 'processed',
+      });
+      expect(await service.processEvent(event)).toEqual({
+        status: 'skipped',
+        reason: 'duplicate',
+      });
+      expect(redis.publish).toHaveBeenCalledTimes(2);
+      expect(mockSendResellerCodeRedeemedEmail).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -258,6 +258,46 @@ describe('RealtimeGateway (real socket.io-client end-to-end)', () => {
     await expect(alertFiredPromise).resolves.toEqual(msg.marker);
   });
 
+  it('relays pro-time:changed to the user room as pro_time_changed with no data, and to no other room', async () => {
+    const tokenA = await mintTestToken({
+      sub: 'user-e2e-4',
+      id: 'user-e2e-4',
+      email: 'e2e4@example.com',
+      tier: 'PRO',
+      role: 'USER',
+      isAffiliate: false,
+    });
+    const tokenB = await mintTestToken({
+      sub: 'user-e2e-5',
+      id: 'user-e2e-5',
+      email: 'e2e5@example.com',
+      tier: 'PRO',
+      role: 'USER',
+      isAffiliate: false,
+    });
+    const clientA = connectClient({ token: tokenA });
+    const clientB = connectClient({ token: tokenB });
+    await Promise.all(
+      [clientA, clientB].map(
+        (socket) =>
+          new Promise((resolve) => socket.on('authenticated', resolve))
+      )
+    );
+
+    const argsReceivedByA = new Promise<unknown[]>((resolve) =>
+      clientA.on('pro_time_changed', (...args: unknown[]) => resolve(args))
+    );
+    const receivedByB = jest.fn();
+    clientB.on('pro_time_changed', receivedByB);
+
+    // What OutboxConsumerService publishes through publishProTimeChanged().
+    bus.publish('pro-time:changed', JSON.stringify({ userId: 'user-e2e-4' }));
+
+    await expect(argsReceivedByA).resolves.toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(receivedByB).not.toHaveBeenCalled();
+  });
+
   it('does not deliver a fired-alert message to a different user room', async () => {
     const token = await mintTestToken({
       sub: 'user-e2e-2',

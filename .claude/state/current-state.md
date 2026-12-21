@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-17
+updated_at: 2026-12-21
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -64,6 +64,7 @@ Full historical details of earlier builds live in
 - **Chart Zoom (2026-12-01):** the UI ([PR #556](https://github.com/ripper7375/trading-alerts-saas-public/pull/556),
   `43a2caa1`) and the `H1`/`H4` backend ([PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557), `cbee4ab6`) are on `main`; the menu is off in
   Production; Gate G-C passed; Phase D is blocked by `D7`.
+- **PRO countdown meter on `/usage` (2026-12-21):** all three phases (hourly plan check, the countdown, the top-up history, the push) are built and committed on branch `feat/pro-countdown-meter`, not merged and not open to users; see the `pro-countdown-push` entry below for what Davin has to do first.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
@@ -71,20 +72,20 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
-<!-- session 2026-12-17 password-budget-e2e-ci-fix -->
+<!-- session 2026-12-21 pro-countdown-push -->
 
-> **CI fix: `users.password-budget.e2e.spec.ts` (2026-12-17): committed `740fb99c`, merged as [PR #607](https://github.com/ripper7375/trading-alerts-saas-public/pull/607)
-> (`2edb03d6` on `main`); the `NestJS Services CI / operation-service` job passed on the PR (run 50044183523).**
-> **Needs from Davin:** nothing. Computer 1 can realign to `origin/main` and update PR #606 from it. PR #606 and `feat/reseller-architecture` were not touched.
-> **Changed & verified:** only `operation-service/src/users/users.password-budget.e2e.spec.ts` (a test defect; no production code).
-> The file binds the HTTP server once (`await app.listen(0)` in `beforeAll`), so `supertest` no longer starts and closes its own
-> listener when the first request of the 8-way burst finishes. Requests are tracked and awaited in `afterEach`. The burst test uses
-> `Promise.allSettled` and asserts 0 rejected, 5 x 401, 3 x 429 and 5 `bcrypt.compare` calls. `afterAll` runs `closeAllConnections?.()`
-> then `app.close()`. Before the push: the spec passed 10 of 10 runs (`--detectOpenHandles`, no warnings); `npm test -- --ci` passed
-> twice. On `main` after the merge: `prisma:generate`, the `packages/types` build, `tsc --noEmit` and `npm run build` exit 0; `npm test -- --ci`
-> 1339 (1331 passed, 8 skipped). operation-service ESLint is N/A (no config, no `lint` script).
-> **Unconfirmed / found:** the race did NOT reproduce on this machine (Windows, Node v24.22.3, 12 logical CPUs) before the fix; the diagnosis
-> (supertest 7.2.2 `lib/test.js` 61-63 and 141-154) is from reading code, and the green CI run is the only proof. One local pre-fix
-> `npm test -- --ci` run failed in two unrelated suites (`correlation-id.middleware.e2e`: worker out of memory; `two-factor.service.spec`:
-> libcrypto malloc failure), a local memory-pressure effect with 11 workers; later full runs were green. No product defect was found in
-> `users.service.ts` or `two-factor-token.util.ts`. The remote branch was deleted by GitHub on merge; the local branch was removed.
+> **PRO countdown, Phase 3: push (2026-12-21): built and verified; committed on branch `feat/pro-countdown-meter` (Plan 5); not pushed, not merged. All three phases (Plans 1 to 5) are now built; none is open to users.**
+> **Needs from Davin (whole feature):** (1) merge **Plan 1 first and deploy money-service** (the hourly plan check the meter's "PRO stays on until about HH:MM" line assumes), deploy **operation-service** (Plan 5 adds the emitter; either order with the monolith is safe), then the monolith; the Executor never deploys; (2) before opening the meter: run `e2e/tests/pro-countdown.spec.ts` and the manual checks (Phase 1: 10 points, in the rotated 2026-12-21 `pro-countdown-meter` entry of `history/2026-12-sessions.md`; Phase 2: see the entry below; Phase 3: the two-tab check below) with a seeded dev user; (3) confirm **Agreement clause 8.2** for showing the last four characters of a redeemed code to its owner; (4) the 18 translations (14 keys) are drafts; (5) done 2026-12-21 on Davin's word: the other 402 untracked stale compiled `*.js`/`*.js.map` files under `money-service/src` were deleted (each had a source sibling, none tracked or referenced); the money-service suite is green without `--moduleFileExtensions` (92 suites, 1690 tests) and `tsc` is clean; (6) local `main` was 7 commits behind `origin/main` and the Phase 1 test merge was clean: re-check before merging (all 20 dictionaries changed there). Davin confirmed on 2026-12-21 that `OUTBOX_PUBLISHER_ENABLED=true` on the money-service Railway service.
+> **Changed & verified:** operation-service: `src/realtime/pro-time-signal.ts` (channel `pro-time:changed`, event `pro_time_changed`, publish and parse), `realtime.gateway.ts` (a second `subscribe` and `deliverProTimeChanged`; handshake, auth, rooms and the alerts path untouched), `outbox-consumer.service.ts` (a no-data signal for `RESELLER_CODE_REDEEMED` and `TIER_DOWNGRADED`, before any payload check, claim or e-mail work, not awaited, failures only logged); all three diffs are insertions only and every existing test passes unedited. Monolith: `hooks/use-realtime-socket.ts` (optional `onProTimeChanged`), `components/usage/pro-time-push-bridge.tsx` (renders nothing, mounted only with `push`), `wake()` in `use-pro-countdown.ts`, `push` prop in `pro-plan-countdown.tsx`, `isProCountdownPushEnabled` (`PRO_COUNTDOWN_PUSH_ENABLED`, off only when exactly `false`) in `read.ts`, the page passes it. Totals: operation-service 82 suites passed + 1 skipped, 1369 tests passed + 8 skipped (baseline 81 and 1347), `tsc` 0; monolith `test:ci` 870 suites passed, 1 failed (the pre-existing `__tests__/lib/reseller/application-flow.test.ts`), 3 skipped; 26866 tests passed, 19 failed, 67 skipped; `tsc` 0, eslint 0, Prettier clean, `npm run build` exit 0.
+> **Rulings:** a burst of signals when the 5 s gap allows makes one call now and at most one follow-up (not exactly one): a signal that lands during a call cannot know the call already saw the new state; a burst inside the gap makes exactly one call at its end.
+> **Manual check (Davin, dev environment, operation-service deployed, seeded dev user on a code plan):** (1) open `/usage` in tab A, redeem a code in tab B: the chip and the new history row appear in about 3 to 10 s; (2) set `PRO_COUNTDOWN_PUSH_ENABLED=false` and reload: the chip takes up to 30 s and no socket is opened (Network panel); (3) stop operation-service: polling takes over with no error shown; (4) a card, bank-transfer, partner, trial and FREE user: no token request, no socket; (5) let a code plan run out and the hourly check withdraw it: the page drops the meter within seconds of the job.
+> **Unconfirmed / found:** nothing was run against a live Redis, a live gateway or a signed-in browser (the gateway end-to-end test uses an in-memory Redis double). The push cannot be faster than money-service's 5-second outbox poll.
+
+<!-- session 2026-12-21 pro-countdown-history -->
+
+> **PRO countdown, Phase 2: top-up history under the meter (2026-12-21): built and verified; committed on branch `feat/pro-countdown-meter` (Plan 4); not pushed, not merged.**
+> **Needs from Davin:** (1) confirm **Agreement clause 8.2** before the meter is opened: the last four characters of a redeemed code and its days are shown back to its owner (in the repo, clause 8.2 is the rule for the `reseller_*` wholesale keys, which this does not touch; the signed Agreement is not in the repo); (2) the manual check below once Phase 1 is opened to users; (3) everything listed in the Phase 1 entry still stands (merge and deploy Plan 1 first, e2e run, translation read).
+> **Changed & verified:** `lib/billing/pro-countdown/top-ups.ts` (server-only read of the user's `REDEEMED` codes, reduced at once to `{ redeemedAt, dayCount, codeLast4 }`; no full code, handle or id leaves the module), `types.ts` (`TopUpRow`, `TOP_UP_ROW_KEYS`), `components/usage/top-up-history.tsx`, the page wiring in `app/usage/page.tsx` (read in the existing `Promise.all`, fail-soft, shown only for an ACTIVE snapshot, behind `PRO_COUNTDOWN_ENABLED`), a guarded `router.refresh()` in `use-pro-countdown.ts` when time is added, and 5 keys `usage.pro_time.history_*` in all 20 dictionaries (drafts). Tests added: top-ups (8), top-up component (5), hook refresh (2), page (5), key table (14 keys x 20 files). Totals and the build are in the Plan 4 close line below.
+> **Rulings:** (a) the English of `history_amount` is "{amount} added", not "+{amount}": the translation scan needs a value that differs from English in all 17 languages for any key with three lowercase letters (the placeholder name counts); (b) the row field is `dayCount`, not `days`: the literal `days` in `types.ts` (imported by the page) is an untranslated dictionary key in 6 languages and tripped the scan.
+> **Manual check (Davin, seeded dev user):** (1) one row per redeemed code, newest first, in the user's own time zone; (2) redeem a code in a second tab: the chip appears and, within seconds, the new row; (3) a code plan with no redeemed code shows the empty message; (4) `ar` mirrors and the code characters stay left to right; (5) a card, bank-transfer, partner and FREE user show no history.
+> **Unconfirmed / found:** the 5 new translations are drafts no native reader has seen; nothing was run against a signed-in browser. Every `REVOKED` write in `money-service/src/reseller` filters `ACTIVE` or `PENDING_PAYMENT` codes, so a redeemed row never changes status.

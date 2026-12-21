@@ -42,7 +42,9 @@ function clone<T>(value: T): T {
 
 export function createDb() {
   let sequence = 0;
-  let clock = Date.parse('2026-12-20T08:00:00Z');
+  // Starts at the real time: the code under test measures upload age (24 h) against `new Date()`,
+  // so a fixed start date made every upload look expired once real time passed it (2026-12-21).
+  let clock = Date.now();
   const tables: Record<string, Row[]> = {
     user: [],
     resellerProfile: [],

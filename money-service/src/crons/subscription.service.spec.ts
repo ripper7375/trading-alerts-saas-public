@@ -699,6 +699,105 @@ describe('SubscriptionCronService', () => {
         'Database connection failed'
       );
     });
+
+    describe('resellerCodeOnly (OD-1, OD-8 option Y)', () => {
+      const yesterday = (): Date => new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const codePlanRow = () => ({
+        id: 'sub-code',
+        userId: 'user-code',
+        status: 'ACTIVE',
+        billingProvider: 'RESELLER_CODE',
+        planType: 'MONTHLY',
+        expiresAt: yesterday(),
+      });
+      const whereOfFirstQuery = (): Record<string, unknown> =>
+        (
+          prismaMock.subscription.findMany.mock.calls[0] as unknown as [
+            { where: Record<string, unknown> },
+          ]
+        )[0].where;
+
+      it('limits the query to Reseller-code plans when resellerCodeOnly is true', async () => {
+        prismaMock.subscription.findMany.mockResolvedValue([] as never);
+        prismaMock.user.findMany.mockResolvedValue([] as never);
+
+        await service.downgradeExpiredSubscriptions({ resellerCodeOnly: true });
+
+        expect(whereOfFirstQuery()).toMatchObject({
+          status: 'ACTIVE',
+          billingProvider: 'RESELLER_CODE',
+          dLocalPaymentId: null,
+          stripeSubscriptionId: null,
+          expiresAt: { lt: expect.any(Date) },
+        });
+        // the prepaid-rows condition still applies
+        expect(whereOfFirstQuery()['OR']).toBeDefined();
+      });
+
+      it('adds no provider filter by default, so the 01:00 and 04:00 runs still cover every prepaid plan', async () => {
+        prismaMock.subscription.findMany.mockResolvedValue([] as never);
+        prismaMock.user.findMany.mockResolvedValue([] as never);
+
+        await service.downgradeExpiredSubscriptions();
+
+        for (const key of [
+          'billingProvider',
+          'dLocalPaymentId',
+          'stripeSubscriptionId',
+        ]) {
+          expect(whereOfFirstQuery()).not.toHaveProperty(key);
+        }
+      });
+
+      it('withdraws a Reseller-code plan found by the filtered query', async () => {
+        prismaMock.subscription.findMany.mockResolvedValue([
+          codePlanRow(),
+        ] as never);
+        prismaMock.user.findMany.mockResolvedValue([
+          testFactories.createUser({
+            id: 'user-code',
+            email: 'code@test.com',
+            tier: 'PRO',
+          }),
+        ] as never);
+
+        const result = await service.downgradeExpiredSubscriptions({
+          resellerCodeOnly: true,
+        });
+
+        expect(prismaMock.user.update).toHaveBeenCalledWith({
+          where: { id: 'user-code' },
+          data: { tier: 'FREE' },
+        });
+        expect(prismaMock.subscription.update).toHaveBeenCalledWith({
+          where: { id: 'sub-code' },
+          data: { status: 'CANCELED' },
+        });
+        expect(result.downgrades).toHaveLength(1);
+      });
+
+      it('writes nothing in a dry run with resellerCodeOnly', async () => {
+        prismaMock.subscription.findMany.mockResolvedValue([
+          codePlanRow(),
+        ] as never);
+        prismaMock.user.findMany.mockResolvedValue([
+          testFactories.createUser({
+            id: 'user-code',
+            email: 'code@test.com',
+            tier: 'PRO',
+          }),
+        ] as never);
+
+        const result = await service.downgradeExpiredSubscriptions({
+          resellerCodeOnly: true,
+          dryRun: true,
+        });
+
+        expect(prismaMock.user.update).not.toHaveBeenCalled();
+        expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+        expect(result.processed).toBe(1);
+      });
+    });
   });
 
   describe('expireNoCardTrials (WP-B1)', () => {

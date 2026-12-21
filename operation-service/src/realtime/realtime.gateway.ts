@@ -25,6 +25,11 @@ import {
 } from '../alert-engine/notify-bridge.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import {
+  PRO_TIME_CHANGED_CHANNEL,
+  PRO_TIME_CHANGED_EVENT,
+  parseProTimeChanged,
+} from './pro-time-signal';
 
 const ALERTS_FIRED_CHANNEL = 'alerts:fired';
 
@@ -124,6 +129,17 @@ export class RealtimeGateway
     // redis-adapter library's internal subscriptions).
     this.alertsSubscriber = this.redisService.getClient().duplicate();
     this.alertsSubscriber.on('message', (channel: string, raw: string) => {
+      if (channel === PRO_TIME_CHANGED_CHANNEL) {
+        const signal = parseProTimeChanged(raw);
+        if (!signal) {
+          this.logger.warn(
+            `Discarded malformed ${PRO_TIME_CHANGED_CHANNEL} payload`
+          );
+          return;
+        }
+        this.deliverProTimeChanged(signal.userId);
+        return;
+      }
       if (channel !== ALERTS_FIRED_CHANNEL) return;
       const msg = parseAlertFired(raw);
       if (!msg) {
@@ -134,6 +150,9 @@ export class RealtimeGateway
     });
     await this.alertsSubscriber.subscribe(ALERTS_FIRED_CHANNEL);
     this.logger.log(`Subscribed to ${ALERTS_FIRED_CHANNEL}`);
+    // A second subscription on the same connection (PRO countdown, Phase 3).
+    await this.alertsSubscriber.subscribe(PRO_TIME_CHANGED_CHANNEL);
+    this.logger.log(`Subscribed to ${PRO_TIME_CHANGED_CHANNEL}`);
 
     this.sweepTimer = setInterval(
       () => void this.sweepRevoked(),
@@ -150,6 +169,14 @@ export class RealtimeGateway
     const room = `user:${msg.userId}`;
     this.server.to(room).emit('notification', msg.notification);
     if (msg.marker) this.server.to(room).emit('alert_fired', msg.marker);
+  }
+
+  /**
+   * Tells a user's open PRO countdown meters to re-read now (Phase 3). The
+   * event carries no data: the browser asks the snapshot API itself.
+   */
+  deliverProTimeChanged(userId: string): void {
+    this.server.to(`user:${userId}`).emit(PRO_TIME_CHANGED_EVENT);
   }
 
   async handleConnection(client: Socket): Promise<void> {
