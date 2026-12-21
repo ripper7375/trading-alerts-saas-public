@@ -6,7 +6,8 @@
  * with NestJS `@Cron()` decorators. UTC expressions are copied verbatim
  * from `vercel.json` — CRITICAL invariant, do not change the timing.
  * Exception: process-pending-disbursements moved to monthly (DECISION-LOG
- * F84); approve-matured-commissions added (daily).
+ * F84); approve-matured-commissions added (daily);
+ * downgrade-expired-reseller-code-plans added (hourly at :50, OD-1/OD-8).
  *
  * `CRON_SECRET` auth is dropped here on purpose: these are internally
  * scheduled jobs, not public HTTP endpoints, so there's no request to
@@ -289,6 +290,22 @@ export class CronsScheduler {
   async handleDowngradeExpiredSubscriptions(): Promise<DowngradeExpiredResult> {
     const result = await this.subscriptionCron.downgradeExpiredSubscriptions();
     logger.info(`[CRON] Downgraded ${result.downgrades.length} users`);
+    return result;
+  }
+
+  /**
+   * Job: downgrade-expired-reseller-code-plans — hourly at :50 UTC (OD-1,
+   * OD-8 option Y). The same withdrawal job, narrowed to Reseller-code plans so
+   * their PRO ends within about an hour of `expiresAt`; every other prepaid
+   * plan keeps the 01:00 and 04:00 runs.
+   */
+  async handleDowngradeExpiredResellerCodePlans(): Promise<DowngradeExpiredResult> {
+    const result = await this.subscriptionCron.downgradeExpiredSubscriptions({
+      resellerCodeOnly: true,
+    });
+    logger.info(
+      `[CRON] Downgraded ${result.downgrades.length} Reseller-code plan(s)`
+    );
     return result;
   }
 
@@ -586,6 +603,13 @@ export class CronsScheduler {
   async scheduledDowngradeExpiredSubscriptions(): Promise<void> {
     await this.runScheduled('downgrade-expired-subscriptions', () =>
       this.handleDowngradeExpiredSubscriptions()
+    );
+  }
+
+  @Cron('50 * * * *')
+  async scheduledDowngradeExpiredResellerCodePlans(): Promise<void> {
+    await this.runScheduled('downgrade-expired-reseller-code-plans', () =>
+      this.handleDowngradeExpiredResellerCodePlans()
     );
   }
 

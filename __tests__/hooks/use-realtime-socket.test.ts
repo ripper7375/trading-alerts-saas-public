@@ -75,6 +75,27 @@ describe('useRealtimeSocket', () => {
     });
   });
 
+  it('calls onProTimeChanged when the server emits pro_time_changed', async () => {
+    const onProTimeChanged = jest.fn();
+    renderHook(() => useRealtimeSocket({ onProTimeChanged }));
+
+    await waitFor(() =>
+      expect(capturedHandlers['pro_time_changed']).toBeDefined()
+    );
+    capturedHandlers['pro_time_changed']?.();
+
+    expect(onProTimeChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores pro_time_changed when no callback is given', async () => {
+    renderHook(() => useRealtimeSocket());
+
+    await waitFor(() =>
+      expect(capturedHandlers['pro_time_changed']).toBeDefined()
+    );
+    expect(() => capturedHandlers['pro_time_changed']?.()).not.toThrow();
+  });
+
   it('does not connect if the token endpoint returns a non-OK response', async () => {
     global.fetch = jest
       .fn()

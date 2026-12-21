@@ -64,6 +64,13 @@ export interface DowngradeExpiredResult {
 export interface DowngradeExpiredOptions {
   /** Dry run - don't update database (default: false) */
   dryRun?: boolean;
+  /**
+   * Only withdraw Reseller-code plans (`prepaidProviderOf(row) ===
+   * 'RESELLER_CODE'`: no Stripe subscription, no dLocal payment). Used by the
+   * hourly entry (OD-1, OD-8 option Y); the 01:00 and 04:00 runs leave it
+   * unset and cover every prepaid plan (default: false).
+   */
+  resellerCodeOnly?: boolean;
 }
 
 /**
@@ -249,7 +256,7 @@ export class SubscriptionCronService {
   async downgradeExpiredSubscriptions(
     options: DowngradeExpiredOptions = {}
   ): Promise<DowngradeExpiredResult> {
-    const { dryRun = false } = options;
+    const { dryRun = false, resellerCodeOnly = false } = options;
 
     const result: DowngradeExpiredResult = {
       downgrades: [],
@@ -272,6 +279,12 @@ export class SubscriptionCronService {
           // Only prepaid subscriptions - dLocal, or bank transfer/Skrill with no
           // Stripe subscription (WP-P1)
           ...prepaidRowsWhere(),
+          // Top-level keys are ANDed with the OR above: no other provider matches.
+          ...(resellerCodeOnly && {
+            billingProvider: 'RESELLER_CODE',
+            dLocalPaymentId: null,
+            stripeSubscriptionId: null,
+          }),
           expiresAt: {
             lt: now,
           },

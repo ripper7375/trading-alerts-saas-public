@@ -54,6 +54,7 @@ import { MarketingDbService } from '../marketing/marketing-db.service';
 import { describeDbError, sha256Hex } from '../marketing/marketing.util';
 import { MetaSubscribeCapiService } from '../marketing/meta-subscribe-capi.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { publishProTimeChanged } from '../realtime/pro-time-signal';
 import { RedisService } from '../redis/redis.service';
 
 export interface OutboxProcessResult {
@@ -94,6 +95,16 @@ const KNOWN_EVENT_TYPES = new Set([
   'TRANSFER_REVIEW_OVERDUE',
   // Reseller M2b. Deliberately NOT in PRICED_EVENT_TYPES: the mail prints no price.
   'RESELLER_CODE_REDEEMED',
+]);
+
+/**
+ * The two events that can change a Reseller-code plan's end date (PRO
+ * countdown meter, Phase 3): a code redeemed, and a plan withdrawn. Each tells
+ * the user's open meters to re-read (see `signalProTimeChanged`).
+ */
+const PRO_TIME_SIGNAL_EVENT_TYPES = new Set([
+  'RESELLER_CODE_REDEEMED',
+  'TIER_DOWNGRADED',
 ]);
 
 /**
@@ -392,6 +403,13 @@ export class OutboxConsumerService {
       return { status: 'skipped', reason: 'unrecognized-event-type' };
     }
 
+    // Before any payload check, claim or e-mail work: the end date moved
+    // whether or not the e-mail can be built, and the signal must never wait
+    // for, or change, what happens to the e-mail.
+    if (PRO_TIME_SIGNAL_EVENT_TYPES.has(event.eventType)) {
+      this.signalProTimeChanged(event);
+    }
+
     // For the operator, not for a user: `aggregateId` is an order.
     if (event.eventType === 'TRANSFER_REVIEW_OVERDUE') {
       return this.alertOverdueReview(event);
@@ -553,6 +571,33 @@ export class OutboxConsumerService {
       );
     }
     return { status: 'processed' };
+  }
+
+  /**
+   * Tells the user's open PRO countdown meters to re-read now: a no-data
+   * message on a Redis channel that the realtime gateway relays to the user's
+   * room. Fire and forget: it is not awaited, a rejection or a throw is only
+   * logged (event id and error name, never the payload), and nothing about it
+   * can fail, delay or repeat the e-mail. A redelivered event signals again,
+   * which is harmless.
+   */
+  private signalProTimeChanged(event: OutboxEventDto): void {
+    if (typeof event.aggregateId !== 'string' || event.aggregateId === '') {
+      return;
+    }
+    const warn = (error: unknown): void => {
+      console.warn('[Outbox] Could not signal the PRO countdown', {
+        outboxEventId: event.id,
+        error: error instanceof Error ? error.name : 'Unknown error',
+      });
+    };
+    try {
+      void Promise.resolve(
+        publishProTimeChanged(this.redis.getClient(), event.aggregateId)
+      ).catch(warn);
+    } catch (error) {
+      warn(error);
+    }
   }
 
   /**

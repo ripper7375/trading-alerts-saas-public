@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-12-17
+updated_at: 2026-12-21
 tags: [history, index]
 ---
 
@@ -30,6 +30,8 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-21 pro-countdown-meter: PRO countdown Phase 1 (hourly plan check, the countdown on /usage, translations, e2e spec) committed on feat/pro-countdown-meter; the 10-point manual checklist is here  |
+| ad-hoc      | 2026-12-17 password-budget-e2e-ci-fix: CI fix for `users.password-budget.e2e.spec.ts` (a test defect only); merged as PR #607                                                                            |
 | ad-hoc      | 2026-12-17 password-change-attempt-budget: 5 current-password attempts per 15 minutes; live and verified                                                                                                 |
 | ad-hoc      | 2026-12-17 backup-codes-attempt-budget: 5 password attempts per 15 minutes to replace the backup codes; on origin/main                                                                                   |
 | ad-hoc      | 2026-12-16 2fa-disable-attempt-budget: 5 attempts per 15 minutes to switch 2FA off; live and verified                                                                                                    |

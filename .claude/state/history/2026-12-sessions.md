@@ -10,6 +10,49 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-21 pro-countdown-meter -->
+
+> **PRO plan countdown meter on `/usage`, Phase 1 (2026-12-21): committed in 4 commits on branch `feat/pro-countdown-meter` (cut from local `main` at `088a2f65`); not pushed, not merged.**
+> **Needs from Davin:** (1) approve the Phase 2 (top-up history) and Phase 3 (push) plans: Plans 4 and 5 in `davintrade-pro-plan-countdown-meter/plans/` and the Phase 3 design `davintrade-pro-plan-countdown-meter/pro-plan-countdown-meter-phase-3-push-design.md` (written, not built, not committed). Plan 5 needs your explicit sign-off on two operation-service files (the outbox consumer and the realtime gateway) and Plan 4 on Agreement clause 8.2 (the last four characters of a redeemed code shown to its owner);
+> (2) before Phase 1 is opened to users: merge **Plan 1 first and deploy `money-service`** (the Executor never deploys), because the meter's "PRO stays on until about HH:MM"
+> line assumes the new hourly `@Cron('50 * * * *')` check is live; (3) before the same moment: run `e2e/tests/pro-countdown.spec.ts` and the manual checklist below with a seeded
+> **dev** user (the Executor never logs in): `E2E_PRO_COUNTDOWN=1`, `E2E_PRO_EMAIL`, `E2E_PRO_PASSWORD`; the seed is a PRO user whose Subscription has `billingProvider='RESELLER_CODE'`,
+> `status='ACTIVE'`, `expiresAt = now + 40 days`, no Stripe or dLocal id; (4) decide whether to delete the other ~400 untracked stale compiled `*.js` / `*.js.map` files under
+> `money-service/src` (the 34 in `src/crons` were deleted with your OK). Decisions of 2026-12-21: skip the e2e run and the translation read for now (Phase 1 is not opened to users
+> meanwhile) and go straight on to Phase 2 and Phase 3. Kill switch: `PRO_COUNTDOWN_ENABLED=false`.
+> **Changed & verified:** commits `1f688b30` (money-service hourly check, `resellerCodeOnly`), `a1c16b76` (`lib/billing/pro-countdown/*`, `app/api/usage/pro-countdown/route.ts`),
+> `1bfb270e` (components, `/usage` page, 9 keys in all 20 dictionaries, e2e spec) and the docs commit (design doc `davintrade-pro-plan-countdown-meter/pro-plan-countdown-meter-architecture-design.md`,
+> the 3 build plans, this entry). money-service suite with `--moduleFileExtensions ts js json`: 92 suites passed, 1 skipped; 1690 tests passed, 41 skipped. Monolith `npm run test:ci`:
+> 867 suites passed, 1 failed, 3 skipped; 26825 tests passed, 19 failed, 67 skipped (baseline before my edits: 853 passed, 2 failed; 26672 passed, 20 failed). The one failing suite,
+> `__tests__/lib/reseller/application-flow.test.ts`, fails the same way on the untouched tree and alone. `tsc --noEmit` 0 (monolith and money-service), eslint 0, Prettier clean,
+> `npm run build` exit 0 with `/usage` and `/api/usage/pro-countdown` in the route list. After the commits the 27 suites of the new work (555 tests) pass again.
+> **Manual checklist:** (1) digits tick and the note shows; (2) `expiresAt` = now + 48 h gives the amber "Expires soon" state, the access line and the link; (3) `expiresAt` 10 minutes ago
+> (before the :50 run) gives the run-out state; (4) redeem a code in a second tab: the chip appears within 30 s; (5) light and dark; (6) phone width; (7) `ar` mirrors;
+> (8) reduced motion; (9) card, bank-transfer, partner and trial PRO users show no block; (10) a FREE user's page is unchanged.
+> **Unconfirmed / found:** the 17 non-English translations are drafts no native reader has seen (Davin: not a big deal). Nothing was run against a signed-in browser. The self-review
+> (no subagent was asked for) found and fixed one defect after the full run (a re-sync aborted by hiding the tab counted as a failure; test RED then GREEN). Local `main` is 7 commits
+> behind `origin/main` (user-ban UB-1a, reseller program page); a test merge of this branch into `origin/main` is conflict-free (`git merge-tree`), but all 20 dictionaries changed there,
+> so rerun `__tests__/lib/i18n` and the page tests after merging. `lib/i18n/dictionaries` has 20 files (`ms-MY` included) while `.claude/rules/i18n-compliance.md` still says 19: the
+> rule text is out of date, not the code. The checkout also holds changes this session did not make (Stack C docs, `.claude/state/waiting-on.md`, `next-env.d.ts` quote style): left alone.
+
+<!-- session 2026-12-17 password-budget-e2e-ci-fix -->
+
+> **CI fix: `users.password-budget.e2e.spec.ts` (2026-12-17): committed `740fb99c`, merged as [PR #607](https://github.com/ripper7375/trading-alerts-saas-public/pull/607)
+> (`2edb03d6` on `main`); the `NestJS Services CI / operation-service` job passed on the PR (run 50044183523).**
+> **Needs from Davin:** nothing. Computer 1 can realign to `origin/main` and update PR #606 from it. PR #606 and `feat/reseller-architecture` were not touched.
+> **Changed & verified:** only `operation-service/src/users/users.password-budget.e2e.spec.ts` (a test defect; no production code).
+> The file binds the HTTP server once (`await app.listen(0)` in `beforeAll`), so `supertest` no longer starts and closes its own
+> listener when the first request of the 8-way burst finishes. Requests are tracked and awaited in `afterEach`. The burst test uses
+> `Promise.allSettled` and asserts 0 rejected, 5 x 401, 3 x 429 and 5 `bcrypt.compare` calls. `afterAll` runs `closeAllConnections?.()`
+> then `app.close()`. Before the push: the spec passed 10 of 10 runs (`--detectOpenHandles`, no warnings); `npm test -- --ci` passed
+> twice. On `main` after the merge: `prisma:generate`, the `packages/types` build, `tsc --noEmit` and `npm run build` exit 0; `npm test -- --ci`
+> 1339 (1331 passed, 8 skipped). operation-service ESLint is N/A (no config, no `lint` script).
+> **Unconfirmed / found:** the race did NOT reproduce on this machine (Windows, Node v24.22.3, 12 logical CPUs) before the fix; the diagnosis
+> (supertest 7.2.2 `lib/test.js` 61-63 and 141-154) is from reading code, and the green CI run is the only proof. One local pre-fix
+> `npm test -- --ci` run failed in two unrelated suites (`correlation-id.middleware.e2e`: worker out of memory; `two-factor.service.spec`:
+> libcrypto malloc failure), a local memory-pressure effect with 11 workers; later full runs were green. No product defect was found in
+> `users.service.ts` or `two-factor-token.util.ts`. The remote branch was deleted by GitHub on merge; the local branch was removed.
+
 <!-- session 2026-12-17 password-change-attempt-budget -->
 
 > **Password-change attempt budget (2026-12-17, Milestone 1 of 2): pushed (`881b5204`, `aa3a2581`, `9a417ff0`) with Milestone 2 at
