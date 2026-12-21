@@ -17,6 +17,7 @@ import {
 import { getSession } from '@/lib/auth/session';
 import {
   isProCountdownEnabled,
+  isProCountdownPushEnabled,
   readProCountdownSnapshot,
 } from '@/lib/billing/pro-countdown/read';
 import { readTopUps } from '@/lib/billing/pro-countdown/top-ups';
@@ -38,6 +39,8 @@ import { getTierConfig, type Tier } from '@/lib/tier-config';
  * - Remaining Time on PRO Plan: a live countdown, only for a user whose plan is
  *   a Reseller-code top-up (`lib/billing/pro-countdown`); every other PRO user
  *   sees no such block. Display-only, off with `PRO_COUNTDOWN_ENABLED=false`.
+ *   The countdown also listens for the server's "re-read now" push (off with
+ *   `PRO_COUNTDOWN_PUSH_ENABLED=false`; polling stays on either way).
  * - Top-up history: under that countdown, one row per Reseller code the user
  *   redeemed (when, how many days, the last four characters of the code).
  *
@@ -208,6 +211,7 @@ export default async function UsagePage(): Promise<React.ReactElement> {
             <ProPlanCountdown
               initialSnapshot={countdown}
               labels={countdownLabels}
+              push={isProCountdownPushEnabled()}
             />
             {topUps !== null && (
               <TopUpHistory rows={topUps} labels={topUpLabels} />

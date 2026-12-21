@@ -14,7 +14,7 @@
  * @module components/usage/use-pro-countdown
  */
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { breakdown } from '@/lib/billing/pro-countdown/breakdown';
 import {
@@ -99,6 +99,13 @@ export interface ProCountdownView {
   added: AddedChip | null;
   dateChanged: boolean;
   stale: boolean;
+  /**
+   * A push signal ("your PRO time may have changed"): re-reads the plan now,
+   * never closer than 5 s to the previous call, with bursts coalesced. Stable
+   * across renders; inert while hidden, while the last call failed, and after
+   * unmount.
+   */
+  wake: () => void;
 }
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
@@ -132,9 +139,15 @@ export function useProCountdown(
   const [added, setAdded] = useState<AddedChip | null>(null);
   const [dateChanged, setDateChanged] = useState(false);
   const [stale, setStale] = useState(false);
+  const wakeRef = useRef<() => void>(() => undefined);
+  const wake = useCallback((): void => {
+    wakeRef.current();
+  }, []);
 
   useEffect(() => {
     let disposed = false;
+    // A signal arrived while a call was in flight: one follow-up when it ends.
+    let wakePending = false;
     let hidden = document.visibilityState === 'hidden';
     let skew = computeSkewMs(
       Date.parse(first.serverNow),
@@ -271,11 +284,34 @@ export function useProCountdown(
         if (!disposed && !hidden) fail(null);
       } finally {
         fetching = false;
+        if (wakePending && !disposed) {
+          wakePending = false;
+          onSignal();
+        }
       }
     }
 
     const gapAllowsResync = (): boolean =>
       Date.now() - lastFetchAt >= RESYNC_MIN_GAP_MS;
+
+    // The push signal. Re-sync now when the 5 s gap allows, else once at the
+    // end of the gap (a trailing call, never a dropped one); a burst makes one
+    // call. The backoff and a Retry-After stay in charge after a failure.
+    const onSignal = (): void => {
+      if (disposed || hidden || failures > 0) return;
+      if (fetching) {
+        wakePending = true;
+        return;
+      }
+      clearTimeout(resyncTimer);
+      const wait = RESYNC_MIN_GAP_MS - (Date.now() - lastFetchAt);
+      if (wait <= 0) {
+        void resync();
+      } else {
+        resyncTimer = setTimeout(() => void resync(), wait);
+      }
+    };
+    wakeRef.current = onSignal;
 
     const pause = (): void => {
       hidden = true;
@@ -323,6 +359,7 @@ export function useProCountdown(
 
     return () => {
       disposed = true;
+      wakeRef.current = () => undefined;
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onWake);
       window.removeEventListener('online', onWake);
@@ -349,5 +386,6 @@ export function useProCountdown(
     added,
     dateChanged,
     stale,
+    wake,
   };
 }

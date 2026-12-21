@@ -15,6 +15,14 @@ jest.mock('@/lib/context/locale-context', () => ({
   }),
 }));
 
+let mockOnSignal: (() => void) | null = null;
+jest.mock('@/components/usage/pro-time-push-bridge', () => ({
+  ProTimePushBridge: ({ onSignal }: { onSignal: () => void }) => {
+    mockOnSignal = onSignal;
+    return <div data-testid="push-bridge-stub" />;
+  },
+}));
+
 import {
   ProPlanCountdown,
   type ProPlanCountdownLabels,
@@ -66,15 +74,50 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-function renderAt(serverNow: string) {
+function renderAt(serverNow: string, push = false) {
   jest.setSystemTime(new Date(serverNow));
   return render(
-    <ProPlanCountdown initialSnapshot={snapshotAt(serverNow)} labels={LABELS} />
+    <ProPlanCountdown
+      initialSnapshot={snapshotAt(serverNow)}
+      labels={LABELS}
+      push={push}
+    />
   );
 }
 
 const segmentText = (unit: string): string =>
   screen.getByTestId(`pro-countdown-segment-${unit}`).textContent ?? '';
+
+describe('ProPlanCountdown push', () => {
+  beforeEach(() => {
+    mockOnSignal = null;
+  });
+
+  it('renders the push bridge only when push is on', () => {
+    const off = renderAt('2026-12-21T05:44:18.000Z');
+    expect(screen.queryByTestId('push-bridge-stub')).toBeNull();
+    off.unmount();
+
+    renderAt('2026-12-21T05:44:18.000Z', true);
+    expect(screen.getByTestId('push-bridge-stub')).toBeInTheDocument();
+  });
+
+  it('the bridge signal re-reads the plan', async () => {
+    renderAt('2026-12-21T05:44:18.000Z', true);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(6_000);
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    act(() => {
+      mockOnSignal?.();
+    });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('ProPlanCountdown', () => {
   it('RUNNING shows the digits, the end date and the note', () => {

@@ -33,6 +33,12 @@ interface UseRealtimeSocketOptions {
   onNotification?: (notification: RealtimeNotification) => void;
   /** Called when a line-touch alert fires (chart marker). */
   onAlertFired?: (marker: AlertFiredMarker) => void;
+  /**
+   * Called when the server says a user's PRO time may have changed (a code was
+   * redeemed or a plan withdrawn). The event carries no data: the caller
+   * re-reads its own snapshot.
+   */
+  onProTimeChanged?: () => void;
   /** Connect at all; `false` opens no socket and asks for no token (default `true`). */
   enabled?: boolean;
 }
@@ -80,6 +86,8 @@ export function useRealtimeSocket(
   const onAlertFiredRef = useRef(options.onAlertFired);
   onNotificationRef.current = options.onNotification;
   onAlertFiredRef.current = options.onAlertFired;
+  const onProTimeChangedRef = useRef(options.onProTimeChanged);
+  onProTimeChangedRef.current = options.onProTimeChanged;
 
   useEffect(() => {
     if (!enabled || status !== 'authenticated') return;
@@ -117,6 +125,9 @@ export function useRealtimeSocket(
         });
         socket.on('alert_fired', (marker: AlertFiredMarker) => {
           onAlertFiredRef.current?.(marker);
+        });
+        socket.on('pro_time_changed', () => {
+          onProTimeChangedRef.current?.();
         });
       } catch (error) {
         console.error('Failed to establish realtime socket:', error);

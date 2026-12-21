@@ -44,8 +44,10 @@ jest.mock('next/navigation', () => ({
 // only decides whether to show the block and with which words.
 const mockCountdownEnabled = jest.fn();
 const mockReadCountdown = jest.fn();
+const mockPushEnabled = jest.fn();
 jest.mock('@/lib/billing/pro-countdown/read', () => ({
   isProCountdownEnabled: () => mockCountdownEnabled(),
+  isProCountdownPushEnabled: () => mockPushEnabled(),
   readProCountdownSnapshot: (...args: unknown[]) => mockReadCountdown(...args),
 }));
 
@@ -53,11 +55,17 @@ jest.mock('@/components/usage/pro-plan-countdown', () => ({
   ProPlanCountdown: ({
     initialSnapshot,
     labels,
+    push,
   }: {
     initialSnapshot: { endsAt: string };
     labels: { title: string };
+    push?: boolean;
   }) => (
-    <div data-testid="pro-countdown-stub" data-ends-at={initialSnapshot.endsAt}>
+    <div
+      data-testid="pro-countdown-stub"
+      data-ends-at={initialSnapshot.endsAt}
+      data-push={String(push)}
+    >
       {labels.title}
     </div>
   ),
@@ -131,6 +139,7 @@ describe('UsagePage', () => {
     mockAlertCount.mockResolvedValue(7);
     mockTokenUsage.mockResolvedValue(12_345);
     mockCountdownEnabled.mockReturnValue(true);
+    mockPushEnabled.mockReturnValue(true);
     mockReadCountdown.mockResolvedValue(NONE_SNAPSHOT);
     mockReadTopUps.mockResolvedValue([]);
   });
@@ -149,6 +158,29 @@ describe('UsagePage', () => {
         .getByText('Monthly LLM Token Quota')
         .compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+  });
+
+  it('turns the push on for the meter when the push switch is on', async () => {
+    mockReadCountdown.mockResolvedValue(ACTIVE_SNAPSHOT);
+
+    await renderUsage('PRO');
+
+    expect(screen.getByTestId('pro-countdown-stub')).toHaveAttribute(
+      'data-push',
+      'true'
+    );
+  });
+
+  it('turns the push off for the meter when the push switch is off', async () => {
+    mockReadCountdown.mockResolvedValue(ACTIVE_SNAPSHOT);
+    mockPushEnabled.mockReturnValue(false);
+
+    await renderUsage('PRO');
+
+    expect(screen.getByTestId('pro-countdown-stub')).toHaveAttribute(
+      'data-push',
+      'false'
+    );
   });
 
   it('shows no remaining-time block for a PRO user who is not on a Reseller-code plan', async () => {

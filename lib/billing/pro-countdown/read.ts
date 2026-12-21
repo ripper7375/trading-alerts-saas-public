@@ -26,6 +26,15 @@ export function isProCountdownEnabled(): boolean {
   return process.env['PRO_COUNTDOWN_ENABLED'] !== 'false';
 }
 
+/**
+ * Push switch (Phase 3): whether the meter listens for the server's "re-read
+ * now" signal. Off only when the variable is exactly 'false'; polling stays on
+ * either way.
+ */
+export function isProCountdownPushEnabled(): boolean {
+  return process.env['PRO_COUNTDOWN_PUSH_ENABLED'] !== 'false';
+}
+
 export async function readProCountdownSnapshot(
   userId: string,
   now: Date = new Date()

@@ -404,3 +404,115 @@ describe('useProCountdown', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('wake (push signal)', () => {
+  type Mounted = ReturnType<typeof mount>;
+  const wake = (result: Mounted['result']): void => {
+    act(() => {
+      result.current.wake();
+    });
+  };
+
+  it('re-syncs at once when the 5 s gap allows', async () => {
+    const { result } = mount();
+    await advance(6_000);
+    expect(mockFetch).not.toHaveBeenCalled();
+    wake(result);
+    await advance(0);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('inside the gap makes one call at the end of it', async () => {
+    const { result } = mount();
+    await advance(1_000);
+    wake(result);
+    await advance(3_999);
+    expect(mockFetch).not.toHaveBeenCalled();
+    await advance(1);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a burst inside the gap makes one call, at the end of it', async () => {
+    const { result } = mount();
+    await advance(1_000);
+    for (let i = 0; i < 5; i += 1) wake(result);
+    await advance(3_999);
+    expect(mockFetch).not.toHaveBeenCalled();
+    await advance(1);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await advance(10_000);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a burst when the gap allows makes one call now and at most one follow-up', async () => {
+    const { result } = mount();
+    await advance(6_000);
+    for (let i = 0; i < 5; i += 1) wake(result);
+    await advance(0);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await advance(5_000);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await advance(10_000);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+  it('a signal during a call causes one follow-up after the gap', async () => {
+    let release: (value: unknown) => void = () => {};
+    mockFetch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        })
+    );
+    const { result } = mount();
+    await advance(6_000);
+    wake(result);
+    await advance(0);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    wake(result);
+    wake(result);
+    release(fakeResponse(200, ACTIVE));
+    await advance(0);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await advance(4_999);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('is ignored while hidden', async () => {
+    const { result } = mount();
+    act(() => setVisibility('hidden'));
+    wake(result);
+    await advance(60_000);
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('is ignored while the last call failed (the backoff is in charge)', async () => {
+    const { result } = mount();
+    respond(500, { code: 'SNAPSHOT_FAILED' });
+    await advance(30_000);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await advance(10_000);
+    wake(result);
+    await advance(0);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await advance(20_000);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps one identity and does nothing after unmount', async () => {
+    const { result, rerender, unmount } = mount();
+    const first = result.current.wake;
+    await advance(1_000);
+    rerender();
+    expect(result.current.wake).toBe(first);
+    unmount();
+    await advance(6_000);
+    act(() => {
+      first();
+    });
+    await advance(0);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});

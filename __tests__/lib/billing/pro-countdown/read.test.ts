@@ -20,6 +20,7 @@ jest.mock('@/lib/logger', () => ({
 import {
   PRO_COUNTDOWN_RATE_LIMIT,
   isProCountdownEnabled,
+  isProCountdownPushEnabled,
   readProCountdownSnapshot,
 } from '@/lib/billing/pro-countdown/read';
 
@@ -110,5 +111,26 @@ it('the throttle constant is 30 per minute', () => {
     limit: 30,
     windowSeconds: 60,
     prefix: 'ratelimit:pro-countdown',
+  });
+});
+
+describe('isProCountdownPushEnabled', () => {
+  const original = process.env['PRO_COUNTDOWN_PUSH_ENABLED'];
+  afterEach(() => {
+    if (original === undefined)
+      delete process.env['PRO_COUNTDOWN_PUSH_ENABLED'];
+    else process.env['PRO_COUNTDOWN_PUSH_ENABLED'] = original;
+  });
+
+  it.each([
+    [undefined, true],
+    ['true', true],
+    ['', true],
+    ['FALSE', true],
+    ['false', false],
+  ])('with %p the push is enabled: %p', (value, expected) => {
+    if (value === undefined) delete process.env['PRO_COUNTDOWN_PUSH_ENABLED'];
+    else process.env['PRO_COUNTDOWN_PUSH_ENABLED'] = value;
+    expect(isProCountdownPushEnabled()).toBe(expected);
   });
 });

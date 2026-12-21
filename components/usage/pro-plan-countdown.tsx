@@ -27,6 +27,7 @@ import {
   formatDuration,
   formatSegments,
 } from './pro-countdown-format';
+import { ProTimePushBridge } from './pro-time-push-bridge';
 import { useProCountdown } from './use-pro-countdown';
 
 export interface ProPlanCountdownLabels {
@@ -50,9 +51,12 @@ export interface ProPlanCountdownLabels {
 export function ProPlanCountdown({
   initialSnapshot,
   labels,
+  push = false,
 }: {
   initialSnapshot: ActiveProCountdownSnapshot;
   labels: ProPlanCountdownLabels;
+  /** Listen for the server's "re-read now" signal (Phase 3); polling stays on. */
+  push?: boolean;
 }): React.JSX.Element {
   const { language, formatDateTime } = useLocale();
   const view = useProCountdown(initialSnapshot);
@@ -87,6 +91,7 @@ export function ProPlanCountdown({
       data-testid="pro-countdown"
       data-phase={phase}
     >
+      {push && <ProTimePushBridge onSignal={view.wake} />}
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
           {labels.title}
