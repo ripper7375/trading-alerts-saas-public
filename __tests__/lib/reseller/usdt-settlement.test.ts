@@ -274,13 +274,33 @@ describe('the admin schemas', () => {
       patchResellerSchema.safeParse({
         ...wallets,
         registeredTronWallet: WALLET,
-        payoutWalletTrc20: '',
       }).success
     ).toBe(true);
     expect(
-      patchResellerSchema.safeParse({ ...wallets, payoutWalletTrc20: '0xabc' })
+      patchResellerSchema.safeParse({ ...wallets, registeredTronWallet: '' })
+        .success
+    ).toBe(true);
+    // a one-character typo has the right shape but not the right checksum
+    expect(
+      patchResellerSchema.safeParse({
+        ...wallets,
+        registeredTronWallet: `${WALLET.slice(0, -1)}u`,
+      }).success
+    ).toBe(false);
+    // the View Bonus wallet is NOT editable through this generic PATCH any more: it needs the
+    // Step-Up route, so a client that still sends it is refused (strict schema), not ignored
+    expect(
+      patchResellerSchema.safeParse({
+        ...wallets,
+        registeredTronWallet: WALLET,
+        payoutWalletTrc20: WALLET,
+      }).success
+    ).toBe(false);
+    expect(
+      patchResellerSchema.safeParse({ ...wallets, payoutWalletTrc20: WALLET })
         .success
     ).toBe(false);
+    expect(patchResellerSchema.safeParse(wallets).success).toBe(false);
     const onboard = {
       userEmail: 'a@example.test',
       partnerHandle: 'TON',

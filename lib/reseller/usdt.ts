@@ -7,23 +7,28 @@
 
 import { z } from 'zod';
 
+import { isValidTronAddress } from './tron-address';
+
 export const USDT_TRC20_METHOD = 'USDT_TRC20';
 export const TRC20_NETWORK = 'TRC20';
 /** On `ResellerSettlement.needsReviewReason` while the settlement stays PENDING_VERIFICATION. */
 export const SOURCE_WALLET_MISMATCH = 'SOURCE_WALLET_MISMATCH';
 
-/** A TRON Base58 address: `T` followed by 33 Base58 characters. */
-export const TRON_ADDRESS_PATTERN = /^T[1-9A-HJ-NP-Za-km-z]{33}$/;
+/**
+ * A valid TRON address: `T` plus 33 Base58 characters AND a correct Base58Check checksum
+ * (`./tron-address.ts`). It keeps the `.test(value)` shape of the regex it replaced (hardening
+ * 2026-12-21), so every caller (schemas, ledger import, admin forms) now refuses a mistyped wallet.
+ */
+export const TRON_ADDRESS_PATTERN: { test(value: string): boolean } = {
+  test: (value: string): boolean => isValidTronAddress(value),
+};
 
 const TXID_PATTERN = /^[0-9a-f]{64}$/;
 
-export const tronAddressSchema = z
-  .string()
-  .trim()
-  .regex(
-    TRON_ADDRESS_PATTERN,
-    'A TRC-20 address starts with T (34 characters)'
-  );
+export const tronAddressSchema = z.string().trim().refine(isValidTronAddress, {
+  message:
+    'Not a valid TRC-20 address: it starts with T, has 34 characters and a correct checksum',
+});
 
 /** Lower-cased before it is stored, so the unique index sees one spelling per transfer. */
 export const usdtTxidSchema = z

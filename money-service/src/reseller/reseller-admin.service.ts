@@ -13,6 +13,7 @@
  */
 
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   Injectable,
@@ -40,6 +41,7 @@ import {
   type RefundReason,
   SETTLEMENT_STATUS,
 } from './reseller.constants';
+import { isValidTronAddress } from './tron-address';
 
 /** Whole cents of a Prisma Decimal / number / numeric string (exact for 2-decimal amounts). */
 export function toCents(value: { toString(): string } | number): number {
@@ -556,5 +558,61 @@ export class ResellerAdminService {
     }
 
     return { payoutMethod: profile.payoutMethod, details };
+  }
+
+  /**
+   * Sets (or, with `null`, clears) the TRC-20 wallet the View Bonus is paid to. Runs behind the
+   * Step-Up, because a swapped wallet redirects real USDT. The change and its audit row are one
+   * transaction, so a wallet never changes unrecorded. The audit row says THAT the wallet changed
+   * and whether it was cleared, never the address. Re-sending the stored value changes nothing and
+   * writes nothing. The caller has already checked the address; this method checks it again.
+   */
+  async setPayoutWallet(input: {
+    resellerId: string;
+    adminId: string;
+    payoutWalletTrc20: string | null;
+  }): Promise<{ resellerId: string; changed: boolean; cleared: boolean }> {
+    if (input.payoutWalletTrc20 !== null) {
+      if (!isValidTronAddress(input.payoutWalletTrc20)) {
+        throw new BadRequestException({
+          error: 'Not a valid TRC-20 address',
+          code: 'INVALID_TRON_ADDRESS',
+        });
+      }
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const profile = await tx.resellerProfile.findUnique({
+        where: { id: input.resellerId },
+        select: { id: true, payoutWalletTrc20: true },
+      });
+      if (!profile) {
+        throw new NotFoundException({ error: 'Reseller not found' });
+      }
+
+      const previous = profile.payoutWalletTrc20 ?? null;
+      const cleared = input.payoutWalletTrc20 === null;
+      if (previous === input.payoutWalletTrc20) {
+        return { resellerId: profile.id, changed: false, cleared };
+      }
+
+      await tx.resellerProfile.update({
+        where: { id: profile.id },
+        data: { payoutWalletTrc20: input.payoutWalletTrc20 },
+        select: { id: true },
+      });
+      await tx.resellerAuditLog.create({
+        data: {
+          resellerId: profile.id,
+          actorId: input.adminId,
+          actorRole: 'ADMIN',
+          action: RESELLER_AUDIT_ACTION.PAYOUT_WALLET_UPDATED,
+          entityType: 'ResellerProfile',
+          entityId: profile.id,
+          metadata: { cleared, hadPrevious: previous !== null },
+        },
+      });
+      return { resellerId: profile.id, changed: true, cleared };
+    }, RESELLER_TX_OPTIONS);
   }
 }

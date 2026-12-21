@@ -6,6 +6,7 @@
  *   POST /v1/reseller/contracts/:contractId/terminate-breach
  *   POST /v1/reseller/resellers/:id/payout-details/reveal
  *   POST /v1/reseller/bonus-claims/:claimId/decide            (Milestone 4)
+ *   POST /v1/reseller/resellers/:id/payout-wallet             (hardening 2026-12-21)
  *
  * Each runs behind JwtAuthGuard + AdminGuard + StepUpGuard (`money-service:payout-approval`, one
  * token, one call). The monolith (`app/api/admin/resellers/**`) validates the body first and
@@ -46,6 +47,7 @@ import {
   USDT_TRC20_METHOD,
   USDT_TXID_PATTERN,
 } from './reseller.constants';
+import { isValidTronAddress } from './tron-address';
 
 /** A USD amount with at most 2 decimals, as a JSON number. */
 const usdAmount = z
@@ -90,6 +92,23 @@ export const terminateBreachBodySchema = z
   .object({
     reason: z.string().trim().min(10).max(2000),
     revokeUnredeemedActive: z.boolean().default(false),
+  })
+  .strict();
+
+/**
+ * The View Bonus wallet change (hardening 2026-12-21). `''` or `null` clears the wallet, which is
+ * stored as NULL; anything else must pass the Base58Check checksum. The key is required, so an
+ * empty body cannot be read as "clear the wallet".
+ */
+export const payoutWalletBodySchema = z
+  .object({
+    payoutWalletTrc20: z
+      .union([z.string(), z.null()])
+      .transform((value) => (value === null ? '' : value.trim()))
+      .refine((value) => value === '' || isValidTronAddress(value), {
+        message: 'Not a valid TRC-20 address (checksum)',
+      })
+      .transform((value) => (value === '' ? null : value)),
   })
   .strict();
 
@@ -257,6 +276,29 @@ export class ResellerAdminController {
     return this.service.revealPayoutDetails({
       resellerId: id,
       adminId: request.user.id,
+    });
+  }
+
+  /**
+   * Hardening 2026-12-21: change or clear the View Bonus wallet (`payoutWalletTrc20`) behind the
+   * Step-Up. The address is checked for its Base58Check checksum here, whatever the monolith did.
+   * No IdempotencyInterceptor: re-sending the stored value is already a no-op.
+   */
+  @Post('resellers/:id/payout-wallet')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(StepUpGuard)
+  @RequireStepUp(PAYOUT_STEP_UP_AUDIENCE_APPROVAL)
+  setPayoutWallet(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest
+  ) {
+    const input = parseBody(payoutWalletBodySchema, body);
+    return this.service.setPayoutWallet({
+      resellerId: id,
+      adminId: request.user.id,
+      payoutWalletTrc20: input.payoutWalletTrc20,
     });
   }
 

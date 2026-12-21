@@ -7,6 +7,8 @@
 
 import { writeZip, type ZipEntry } from '@/lib/reseller/agreement-docx';
 
+import { makeTronAddress } from './tron-address';
+
 export const DEPOSIT_HEADERS = [
   'Date(UTC+7)',
   'Coin',
@@ -24,7 +26,8 @@ export const WITHDRAWAL_HEADERS = DEPOSIT_HEADERS.map((header) =>
   header === 'Receive amount' ? 'Amount' : header
 );
 
-export const COMPANY_WALLET = 'TCompanyReceivingWa11etTestxxxxxxx';
+/** A valid Base58Check address (the checksum is checked now), generated for this test only. */
+export const COMPANY_WALLET = makeTronAddress('company-receiving-wallet');
 export const RESELLER_WALLET = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
 export const PAYOUT_WALLET = 'TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj';
 export const STRANGER_WALLET = 'TVj7RNVHy6thbM7BWdSe9G6gXwKhjhdNZS';

@@ -633,8 +633,14 @@ describe('Milestones 3 + 4 + 5: the money_svc grants (migrations and roles.sql a
   ];
   // roles.sql states the effective privileges, so M3's SELECT, UPDATE and M5's INSERT on the
   // settlement table read as one statement there.
+  // 2026-12-21 hardening: one COLUMN grant for the Step-Up payout-wallet endpoint
+  // (migration 20261221010000_grant_money_svc_reseller_payout_wallet)
+  const EXPECTED_PAYOUT_WALLET = [
+    'GRANT UPDATE ("payoutWalletTrc20") ON TABLE "ResellerProfile" TO money_svc;',
+  ];
   const EXPECTED = [
     'GRANT SELECT ON TABLE "ResellerProfile" TO money_svc;',
+    ...EXPECTED_PAYOUT_WALLET,
     'GRANT SELECT, UPDATE ON TABLE "ResellerContract", "ResellerCode" TO money_svc;',
     'GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;',
     'GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;',

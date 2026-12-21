@@ -79,6 +79,10 @@ const revoke = (role: string): string =>
 const TABLE_GRANT =
   /GRANT\s+([A-Z ,]+?)\s+ON\s+TABLE\s+([^;]+?)\s+TO\s+(\w+);/g;
 
+/** `GRANT UPDATE ("column", ...) ON TABLE "Table" TO role;` */
+const COLUMN_GRANT =
+  /GRANT\s+([A-Z, ]+?)\s*\(([^)]+)\)\s+ON\s+TABLE\s+("\w+")\s+TO\s+(\w+);/g;
+
 interface TableGrant {
   index: number;
   privileges: string;
@@ -173,12 +177,58 @@ describe('prisma/roles/roles.sql', () => {
   });
 
   it('has no grant that the check above cannot read', () => {
-    // Database, schema and table grants are the only kinds in the script.
+    // Database, schema, table and (since 2026-12-21) column grants are the only kinds in the script.
     const all = sql.match(/\bGRANT\b/g) ?? [];
     const tables = sql.match(TABLE_GRANT) ?? [];
     const other = sql.match(/GRANT\s+\w+\s+ON\s+(DATABASE|SCHEMA)\b/g) ?? [];
+    const columns = sql.match(COLUMN_GRANT) ?? [];
 
-    expect(all).toHaveLength(tables.length + other.length);
+    expect(all).toHaveLength(tables.length + other.length + columns.length);
+  });
+
+  it('grants money_svc exactly one column privilege: UPDATE on ResellerProfile.payoutWalletTrc20', () => {
+    // the Step-Up payout-wallet endpoint writes that one column; the profile's encrypted payout and
+    // tax details, status, notes and registered wallet stay unwritable for money_svc
+    const columns = [...sql.matchAll(COLUMN_GRANT)].map((match) => ({
+      privilege: match[1],
+      columns: match[2],
+      table: match[3],
+      role: match[4],
+    }));
+
+    expect(columns).toEqual([
+      {
+        privilege: 'UPDATE',
+        columns: '"payoutWalletTrc20"',
+        table: '"ResellerProfile"',
+        role: 'money_svc',
+      },
+    ]);
+    // and it comes after the REVOKE, like every other grant
+    expect(sql.indexOf('GRANT UPDATE ("payoutWalletTrc20")')).toBeGreaterThan(
+      sql.indexOf(revoke('money_svc'))
+    );
+  });
+
+  it('has a payout-wallet migration with that one guarded column grant and a rollback', () => {
+    const raw = read(
+      'prisma/migrations/20261221010000_grant_money_svc_reseller_payout_wallet/migration.sql'
+    );
+    const migration = raw.replace(/--.*$/gm, '');
+
+    expect(migration).toMatch(
+      /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
+    );
+    expect(migration.match(/\bGRANT\b[^;]*;/g)).toEqual([
+      'GRANT UPDATE ("payoutWalletTrc20") ON TABLE "ResellerProfile" TO money_svc;',
+    ]);
+    expect(migration).not.toMatch(
+      /\b(DELETE|TRUNCATE|ALL|ALTER|DROP|CREATE|REVOKE|INSERT)\b/
+    );
+    expect(raw).toMatch(/NOT APPLIED by the Executor/);
+    expect(raw).toMatch(
+      /REVOKE UPDATE \("payoutWalletTrc20"\) ON TABLE "ResellerProfile" FROM money_svc/
+    );
   });
 
   it('stops on the first error and creates a role only when it is missing', () => {
