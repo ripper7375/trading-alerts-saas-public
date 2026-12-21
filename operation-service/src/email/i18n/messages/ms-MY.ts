@@ -186,6 +186,8 @@ export const msMY: EmailMessages = {
   'subscription.billing': 'Pengebilan:',
   'subscription.trial':
     'Percubaan Percuma 7 Hari: Kad anda tidak akan dicaj sehingga percubaan anda tamat.',
+  'subscription.carried':
+    'Anda masih mempunyai baki hari dalam pelan atau tempoh percubaan terdahulu. Hari itu dikekalkan: pembayaran baharu anda bermula selepas itu. **Hari yang dibawa ke hadapan:** {days}. **PRO anda kini sah sehingga:** {date}.',
   'subscription.proHeading': 'Apa yang Anda Dapat dengan Pro:',
   'subscription.pro1':
     '**100 Makluman Harga** - Jangan terlepas peluang dagangan',

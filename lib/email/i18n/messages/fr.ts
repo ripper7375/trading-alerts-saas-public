@@ -178,6 +178,8 @@ export const fr: EmailMessages = {
   'subscription.billing': 'Facturation :',
   'subscription.trial':
     "Essai gratuit de 7 jours : votre carte ne sera pas débitée avant la fin de l'essai.",
+  'subscription.carried':
+    "Il vous restait des jours sur votre formule ou période d'essai précédente. Ils sont conservés : votre nouveau paiement commence après eux. **Jours reportés :** {days}. **Votre PRO est maintenant valable jusqu'au :** {date}.",
   'subscription.proHeading': 'Ce que vous obtenez avec Pro :',
   'subscription.pro1':
     '**100 alertes de prix** - Ne manquez plus aucune opportunité de trading',

@@ -162,4 +162,39 @@ describe('isTransferAvailable', () => {
     });
     await expect(ask()).resolves.toBe(true);
   });
+
+  it('is yes for a running bank-transfer plan (an early renewal stacks, no day is lost)', async () => {
+    mockSubscriptionFindUnique.mockResolvedValue({
+      status: 'ACTIVE',
+      stripeSubscriptionId: null,
+      billingProvider: 'BANK_TRANSFER',
+      expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+    });
+    await expect(ask()).resolves.toBe(true);
+  });
+
+  it("is no while a partner's complimentary plan is running (a payment would only overlap it)", async () => {
+    mockSubscriptionFindUnique.mockResolvedValue({
+      status: 'ACTIVE',
+      stripeSubscriptionId: null,
+      billingProvider: 'RESELLER_COMP',
+      expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+    });
+    await expect(ask()).resolves.toBe(false);
+  });
+
+  it('is yes once the partner plan has ended', async () => {
+    mockSubscriptionFindUnique.mockResolvedValue({
+      status: 'ACTIVE',
+      stripeSubscriptionId: null,
+      billingProvider: 'RESELLER_COMP',
+      expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    });
+    await expect(ask()).resolves.toBe(true);
+  });
+
+  it('is yes for an account in a running trial (no subscription row: it may subscribe before the trial ends)', async () => {
+    mockSubscriptionFindUnique.mockResolvedValue(null);
+    await expect(ask()).resolves.toBe(true);
+  });
 });

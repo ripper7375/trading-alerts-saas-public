@@ -177,6 +177,8 @@ export const ptBR: EmailMessages = {
   'subscription.billing': 'Cobrança:',
   'subscription.trial':
     'Teste grátis de 7 dias: seu cartão não será cobrado até o fim do período de teste.',
+  'subscription.carried':
+    'Você ainda tinha dias do seu plano ou período de teste anterior. Eles foram mantidos: o seu novo pagamento começa depois deles. **Dias transferidos:** {days}. **Seu PRO agora vai até:** {date}.',
   'subscription.proHeading': 'O que você recebe com o Pro:',
   'subscription.pro1':
     '**100 alertas de preço** - Não perca nenhuma oportunidade de trading',

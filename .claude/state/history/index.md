@@ -30,6 +30,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-21 pro-countdown-history: PRO countdown Phase 2, top-up history under the meter, committed on feat/pro-countdown-meter (Plan 4)                                                                  |
 | ad-hoc      | 2026-12-21 pro-countdown-meter: PRO countdown Phase 1 (hourly plan check, the countdown on /usage, translations, e2e spec) committed on feat/pro-countdown-meter; the 10-point manual checklist is here  |
 | ad-hoc      | 2026-12-17 password-budget-e2e-ci-fix: CI fix for `users.password-budget.e2e.spec.ts` (a test defect only); merged as PR #607                                                                            |
 | ad-hoc      | 2026-12-17 password-change-attempt-budget: 5 current-password attempts per 15 minutes; live and verified                                                                                                 |

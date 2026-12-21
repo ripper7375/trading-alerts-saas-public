@@ -194,6 +194,29 @@ function redeemedDetailsOf(
   return { expiresAt, durationDays: days };
 }
 
+/**
+ * `TIER_UPGRADED` from a bank transfer paid while days were still left on an
+ * earlier plan or trial: how many were kept and when PRO now ends. Anything
+ * unreadable is left out (the mail is then sent without the paragraph), never a
+ * reason to skip the confirmation.
+ */
+function carriedOf(
+  payload: Record<string, unknown>
+): { days: number; endsAt: Date } | null {
+  const days = payload['carriedDays'];
+  const endsAt = dateOf(payload, 'endsAt');
+  if (
+    typeof days !== 'number' ||
+    !Number.isInteger(days) ||
+    days < 1 ||
+    days > 3650 ||
+    endsAt === null
+  ) {
+    return null;
+  }
+  return { days, endsAt };
+}
+
 function dateOf(payload: Record<string, unknown>, key: string): Date | null {
   const raw = payload[key];
   if (typeof raw !== 'string') return null;
@@ -782,12 +805,30 @@ export class OutboxConsumerService {
         // An event without a billingPeriod (one from before money-service
         // sent it) is shown as monthly rather than rejected.
         const billingPeriod = billingPeriodOf(payload['billingPeriod']);
+        // A bank transfer is charged in full at once (no card, no free trial),
+        // and may start after days the customer still had: say so.
+        const carry = carriedOf(payload);
+        const isTransfer = payload['provider'] === 'BANK_TRANSFER';
+        if (!carry && !isTransfer) {
+          return sendSubscriptionConfirmationEmail(
+            email,
+            name,
+            'PRO',
+            billingPeriod,
+            priceUsd
+          );
+        }
         return sendSubscriptionConfirmationEmail(
           email,
           name,
           'PRO',
           billingPeriod,
-          priceUsd
+          priceUsd,
+          undefined,
+          {
+            ...(carry && { carry }),
+            ...(isTransfer && { showTrial: false }),
+          }
         );
       }
       case 'SUBSCRIPTION_CANCELLED': {

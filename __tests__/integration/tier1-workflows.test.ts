@@ -38,6 +38,8 @@ jest.mock('@/lib/db/prisma', () => ({
     },
     subscription: {
       findFirst: (...args: unknown[]) => mockSubscriptionFindFirst(...args),
+      // the account holds no plan yet (the duplicate-payment guard reads it)
+      findUnique: jest.fn().mockResolvedValue(null),
       update: (...args: unknown[]) => mockSubscriptionUpdate(...args),
       upsert: (...args: unknown[]) => mockSubscriptionUpsert(...args),
     },

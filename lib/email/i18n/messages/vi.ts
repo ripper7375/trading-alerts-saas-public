@@ -169,6 +169,8 @@ export const vi: EmailMessages = {
   'subscription.billing': 'Thanh toán:',
   'subscription.trial':
     'Dùng thử miễn phí 7 ngày: thẻ của bạn sẽ không bị tính phí cho đến khi kết thúc thời gian dùng thử.',
+  'subscription.carried':
+    'Bạn vẫn còn ngày trong gói hoặc thời gian dùng thử trước đó. Số ngày này được giữ lại: khoản thanh toán mới của bạn bắt đầu sau đó. **Số ngày được chuyển sang:** {days}. **PRO của bạn hiện có hiệu lực đến:** {date}.',
   'subscription.proHeading': 'Bạn nhận được gì với Pro:',
   'subscription.pro1':
     '**100 cảnh báo giá** - Không bỏ lỡ cơ hội giao dịch nào',

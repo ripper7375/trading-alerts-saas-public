@@ -270,6 +270,12 @@ export class StripeService {
    *   trial (TA-X1 / D12). Fail-closed: defaults to `false`, so a caller
    *   that has not checked the user's trial history never grants a trial.
    *   Mirrors lib/stripe/stripe.ts.
+   * @param carryTrialUntil - The end of a trial the customer is already in
+   *   (a no-card trial). The first charge is held back until then
+   *   (`subscription_data.trial_end`), so subscribing early does not pay for
+   *   trial days twice. Ignored when `eligibleForTrial` is true (Stripe takes
+   *   one trial setting). The caller has checked Stripe's two-day minimum
+   *   (`trialEndForCheckout`). Mirrors lib/stripe/stripe.ts.
    */
   async createCheckoutSession(
     userId: string,
@@ -283,7 +289,8 @@ export class StripeService {
     unitAmountUsd?: number,
     billingPeriod: BillingPeriod = 'monthly',
     eligibleForTrial: boolean = false,
-    offerId?: string
+    offerId?: string,
+    carryTrialUntil?: Date
   ): Promise<Stripe.Checkout.Session> {
     const priceId = this.proTierPriceId;
     if (!priceId) {
@@ -324,6 +331,12 @@ export class StripeService {
         // caller has resolved eligibility from the database. Omitted
         // otherwise, so Stripe charges immediately on checkout.
         ...(eligibleForTrial && { trial_period_days: TRIAL_PERIOD_DAYS }),
+        // A trial the customer is already in is carried over: the first charge
+        // falls on the day it ends. Not a new trial, so no `trial` metadata.
+        ...(!eligibleForTrial &&
+          carryTrialUntil && {
+            trial_end: Math.floor(carryTrialUntil.getTime() / 1000),
+          }),
       },
       // Multi-jurisdiction tax automation (davintrade-vat-stack, Section 3.1).
       // Enabled when STRIPE_TAX_ENABLED=true (e.g. UK Ltd entity with Stripe Tax).

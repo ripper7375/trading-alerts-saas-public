@@ -113,6 +113,20 @@ enum NotificationPriority {
   HIGH
 }
 
+enum FraudAlertStatus {
+  PENDING
+  REVIEWED
+  DISMISSED
+  BLOCKED
+}
+
+enum FraudAlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
 enum RiseWorksKycStatus {
   PENDING
   SUBMITTED
@@ -563,6 +577,23 @@ model Notification {
 // retained verbatim so RiseWorks can be restored. Superseded by the WISE* models
 // below. Do not drop, rename or backfill anything in this block.
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/// NARROW subset of the root schema's FraudAlert (same table; only the columns the
+/// duplicate-PRO-payment alert writes, the rest are nullable). Additive: no migration.
+/// An admin reviews it on the monolith's fraud page.
+model FraudAlert {
+  id     String @id @default(cuid())
+  userId String
+
+  pattern        String
+  severity       FraudAlertSeverity
+  status         FraudAlertStatus   @default(PENDING)
+  description    String
+  additionalData Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
 
 model AffiliateRiseAccount {
   id String @id @default(cuid())

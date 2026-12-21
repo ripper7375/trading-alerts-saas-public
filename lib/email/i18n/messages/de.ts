@@ -177,6 +177,8 @@ export const de: EmailMessages = {
   'subscription.billing': 'Abrechnung:',
   'subscription.trial':
     '7 Tage kostenlos testen: Ihre Karte wird erst belastet, wenn die Testphase endet.',
+  'subscription.carried':
+    'Du hattest noch Tage in deinem früheren Tarif oder deiner Testphase übrig. Sie bleiben erhalten: Deine neue Zahlung beginnt danach. **Übertragene Tage:** {days}. **Dein PRO läuft jetzt bis:** {date}.',
   'subscription.proHeading': 'Das erhalten Sie mit Pro:',
   'subscription.pro1':
     '**100 Preisalarme** - Verpassen Sie keine Handelschance',

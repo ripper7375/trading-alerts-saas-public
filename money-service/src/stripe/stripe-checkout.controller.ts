@@ -30,6 +30,11 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 import { PrismaService } from '../prisma/prisma.service';
 
+import {
+  heldPlanKindOf,
+  runningTrialEndOf,
+  trialEndForCheckout,
+} from './held-plan';
 import { isPrivateOfferEnabled } from './offer-flag';
 import { findValidOffer, type OfferDb, type ValidOffer } from './offer-rules';
 import { resolveCheckoutPeriod } from './plan-cadence';
@@ -70,14 +75,58 @@ export class StripeCheckoutController {
   ): Promise<{ sessionId: string | undefined; url: string | null }> {
     try {
       const { id: userId, email, tier } = request.user;
+      const nowMs = Date.now();
 
-      if (tier === 'PRO') {
+      // Reuse an existing Stripe customer (e.g. re-subscribing after a
+      // prior cancellation) so checkout can attach `customer_update` --
+      // mirrors app/api/checkout/route.ts (davintrade-vat-stack). Also
+      // doubles as the "has this account ever subscribed before" check
+      // below (Subscription.userId is unique), and says which plan the
+      // account holds (`heldPlanKindOf`).
+      const existingSubscription = await this.prisma.subscription.findUnique({
+        where: { userId },
+        select: {
+          stripeCustomerId: true,
+          status: true,
+          stripeSubscriptionId: true,
+          dLocalPaymentId: true,
+          billingProvider: true,
+          expiresAt: true,
+        },
+      });
+
+      // TA-X1 / D12: the 7-day free trial is single-use -- mirrors
+      // app/api/checkout/route.ts. Eligible only when the account has never
+      // used a trial (`hasUsedFreeTrial`) and has no Subscription row.
+      // Fail-closed: a missing user row means no trial. (money-service's
+      // User model has no `hasUsedStripeTrial` column; nothing ever sets it
+      // to true in the monolith either, so it adds no signal.)
+      const trialHistory = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          hasUsedFreeTrial: true,
+          trialStatus: true,
+          trialEndDate: true,
+        },
+      });
+
+      // A PRO account cannot buy a second plan. The one exception is an
+      // account that is only in a running trial (no plan held): it may subscribe
+      // before the trial ends, and the days left are not paid for twice.
+      const runningTrialEnd = runningTrialEndOf(trialHistory, nowMs);
+      if (
+        tier === 'PRO' &&
+        (runningTrialEnd === null ||
+          heldPlanKindOf(existingSubscription, nowMs))
+      ) {
         throw new BadRequestException({
           error: 'Already subscribed',
           message: 'You are already on the PRO tier',
           code: 'ALREADY_PRO',
         });
       }
+      // Billing starts the day the running trial ends (null: charge at once).
+      const trialCarryEnd = trialEndForCheckout(runningTrialEnd, nowMs);
 
       const affiliateCode = body?.affiliateCode;
 
@@ -127,31 +176,13 @@ export class StripeCheckoutController {
         });
       }
 
-      // Reuse an existing Stripe customer (e.g. re-subscribing after a
-      // prior cancellation) so checkout can attach `customer_update` --
-      // mirrors app/api/checkout/route.ts (davintrade-vat-stack). Also
-      // doubles as the "has this account ever subscribed before" check
-      // below (Subscription.userId is unique).
-      const existingSubscription = await this.prisma.subscription.findUnique({
-        where: { userId },
-        select: { stripeCustomerId: true },
-      });
-
-      // TA-X1 / D12: the 7-day free trial is single-use -- mirrors
-      // app/api/checkout/route.ts. Eligible only when the account has never
-      // used a trial (`hasUsedFreeTrial`) and has no Subscription row.
-      // Fail-closed: a missing user row means no trial. (money-service's
-      // User model has no `hasUsedStripeTrial` column; nothing ever sets it
-      // to true in the monolith either, so it adds no signal.)
-      const trialHistory = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { hasUsedFreeTrial: true },
-      });
+      // A running trial is never given a second one on top.
       const eligibleForTrial =
         !offer &&
         !!trialHistory &&
         !trialHistory.hasUsedFreeTrial &&
-        !existingSubscription;
+        !existingSubscription &&
+        runningTrialEnd === null;
 
       // Recurring-commission follow-up: the one-time welcome discount (and
       // the commission it unlocks for the referring affiliate) is a
@@ -226,7 +257,15 @@ export class StripeCheckoutController {
         ...(offer ? [offer.id] : [])
       );
 
-      const checkoutSession = await this.stripeService.createCheckoutSession(
+      // The admin's PRO price (SystemConfig), not a fixed Stripe amount.
+      const unitAmountUsd = offer
+        ? offer.priceUsd
+        : billingPeriod === 'yearly'
+          ? await this.affiliateConfig.getAnnualPriceUsd()
+          : billingPeriod === 'four_month'
+            ? await this.affiliateConfig.getFourMonthPriceUsd()
+            : await this.affiliateConfig.getBasePriceUsd();
+      const sessionArgs = [
         userId,
         email,
         successUrl,
@@ -235,18 +274,24 @@ export class StripeCheckoutController {
         discountPercent,
         idempotencyKey,
         existingSubscription?.stripeCustomerId || undefined,
-        // The admin's PRO price (SystemConfig), not a fixed Stripe amount.
-        offer
-          ? offer.priceUsd
-          : billingPeriod === 'yearly'
-            ? await this.affiliateConfig.getAnnualPriceUsd()
-            : billingPeriod === 'four_month'
-              ? await this.affiliateConfig.getFourMonthPriceUsd()
-              : await this.affiliateConfig.getBasePriceUsd(),
+        unitAmountUsd,
         billingPeriod,
         eligibleForTrial,
-        ...(offer ? [offer.id] : [])
-      );
+      ] as const;
+      // Only an offer or a running trial adds trailing arguments, so a plain
+      // checkout is called as before.
+      const checkoutSession = trialCarryEnd
+        ? await this.stripeService.createCheckoutSession(
+            ...sessionArgs,
+            offer?.id,
+            trialCarryEnd
+          )
+        : offer
+          ? await this.stripeService.createCheckoutSession(
+              ...sessionArgs,
+              offer.id
+            )
+          : await this.stripeService.createCheckoutSession(...sessionArgs);
 
       return {
         sessionId: checkoutSession.id,

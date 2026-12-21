@@ -2,21 +2,22 @@
  * Whether the bank-transfer option may be shown to this visitor (WP-B2).
  *
  * Server only: the feature flag, the platform's country header
- * (`trustedCountry`), the receiving details, and the account. A card
- * subscription that is live (ACTIVE, TRIALING or PAST_DUE with a Stripe
- * subscription) blocks it, so a customer is never billed by card and by
- * transfer for the same period. The answer is a boolean, never a reason.
+ * (`trustedCountry`), the receiving details, and the account. A plan that a
+ * transfer cannot be stacked on blocks it (`blocksPrepaidPayment`): a card
+ * subscription that is live, or cancelled with paid time still ahead, so a
+ * customer is never billed by card and by transfer for the same period; and a
+ * partner's complimentary plan, which a payment would only overlap. The answer
+ * is a boolean, never a reason.
  *
  * @module lib/transfer/availability
  */
 
+import { blocksPrepaidPayment, heldPlanKindOf } from '@/lib/billing/held-plan';
 import { prisma } from '@/lib/db/prisma';
 import { isThTransferEnabled } from '@/lib/trial/th-transfer-flag';
 import { isThailand, type HeaderReader } from '@/lib/trial/trusted-country';
 
 import { transferConfigFrom } from './config';
-
-const LIVE_CARD_STATUSES = ['ACTIVE', 'TRIALING', 'PAST_DUE'];
 
 export async function isTransferAvailable(input: {
   userId: string;
@@ -50,10 +51,13 @@ export async function isTransferAvailable(input: {
 
   const subscription = await prisma.subscription.findUnique({
     where: { userId: input.userId },
-    select: { status: true, stripeSubscriptionId: true },
+    select: {
+      status: true,
+      stripeSubscriptionId: true,
+      dLocalPaymentId: true,
+      billingProvider: true,
+      expiresAt: true,
+    },
   });
-  return !(
-    subscription?.stripeSubscriptionId &&
-    LIVE_CARD_STATUSES.includes(subscription.status)
-  );
+  return !blocksPrepaidPayment(heldPlanKindOf(subscription));
 }

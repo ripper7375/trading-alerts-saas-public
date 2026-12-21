@@ -169,6 +169,8 @@ export const ja: EmailMessages = {
   'subscription.billing': 'お支払い：',
   'subscription.trial':
     '7日間の無料トライアル：トライアル終了までカードに請求されることはありません。',
+  'subscription.carried':
+    '以前のプランまたは無料トライアルにまだ日数が残っていました。その日数は維持され、今回のお支払いはその後から始まります。**引き継がれた日数:** {days}。**PRO の有効期限:** {date}。',
   'subscription.proHeading': 'Proで利用できる機能：',
   'subscription.pro1': '**価格アラート100件** - 取引のチャンスを逃しません',
   'subscription.pro2':

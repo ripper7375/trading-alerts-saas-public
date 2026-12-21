@@ -181,6 +181,8 @@ export const enUS = {
   'subscription.billing': 'Billing:',
   'subscription.trial':
     '7-Day Free Trial: Your card will not be charged until your trial ends.',
+  'subscription.carried':
+    'You still had days left on your earlier plan or trial. They are kept: your new payment starts after them. **Days carried over:** {days}. **Your PRO now runs until:** {date}.',
   'subscription.proHeading': 'What You Get with Pro:',
   'subscription.pro1':
     '**100 Price Alerts** - Never miss a trading opportunity',

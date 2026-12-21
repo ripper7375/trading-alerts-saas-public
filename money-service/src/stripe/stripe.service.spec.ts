@@ -141,6 +141,71 @@ describe('StripeService', () => {
       });
     });
 
+    describe('a trial the customer is already in (subscribing before it ends)', () => {
+      const TRIAL_END = new Date('2026-12-30T10:00:00.000Z');
+
+      const createWithCarry = async (
+        eligibleForTrial: boolean,
+        carryTrialUntil?: Date
+      ): Promise<Record<string, unknown>> => {
+        mockSessionsCreate.mockResolvedValue({ id: 'cs_carry' });
+
+        await service.createCheckoutSession(
+          'user-1',
+          'user@example.com',
+          'https://app/success',
+          'https://app/cancel',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          'monthly',
+          eligibleForTrial,
+          undefined,
+          carryTrialUntil
+        );
+
+        return mockSessionsCreate.mock.calls[0][0] as Record<string, unknown>;
+      };
+
+      it('holds the first charge until the day the trial ends (trial_end, in seconds)', async () => {
+        const params = await createWithCarry(false, TRIAL_END);
+
+        expect(params['subscription_data']).toEqual(
+          expect.objectContaining({
+            trial_end: Math.floor(TRIAL_END.getTime() / 1000),
+          })
+        );
+      });
+
+      it('is not a new trial: no trial_period_days and no trial=1 marker for the webhook', async () => {
+        const params = await createWithCarry(false, TRIAL_END);
+
+        expect(params['subscription_data']).not.toHaveProperty(
+          'trial_period_days'
+        );
+        expect(params['metadata']).not.toHaveProperty('trial');
+      });
+
+      it('takes one trial setting: a new 7-day trial wins, and trial_end is left off', async () => {
+        const params = await createWithCarry(true, TRIAL_END);
+        const subscriptionData = params['subscription_data'] as Record<
+          string,
+          unknown
+        >;
+
+        expect(subscriptionData).toHaveProperty('trial_period_days', 7);
+        expect(subscriptionData).not.toHaveProperty('trial_end');
+      });
+
+      it('charges at once when no trial end is passed', async () => {
+        const params = await createWithCarry(false);
+
+        expect(params['subscription_data']).not.toHaveProperty('trial_end');
+      });
+    });
+
     it('creates a session with the PRO price, no trial by default and no idempotency key', async () => {
       mockSessionsCreate.mockResolvedValue({
         id: 'cs_123',

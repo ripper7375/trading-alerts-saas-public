@@ -163,6 +163,8 @@ export const ar: EmailMessages = {
   'subscription.billing': 'الفوترة:',
   'subscription.trial':
     'تجربة مجانية لمدة 7 أيام: لن يتم خصم أي مبلغ من بطاقتك حتى تنتهي فترة التجربة.',
+  'subscription.carried':
+    'كان لديك أيام متبقية في خطتك السابقة أو فترتك التجريبية. تم الاحتفاظ بها، وتبدأ دفعتك الجديدة بعدها. **الأيام المُرحَّلة:** {days}. **تستمر باقتك PRO الآن حتى:** {date}.',
   'subscription.proHeading': 'ما تحصل عليه مع Pro:',
   'subscription.pro1': '**100 تنبيه سعري** - لا تفوّت أي فرصة تداول',
   'subscription.pro2':

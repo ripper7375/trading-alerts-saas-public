@@ -286,7 +286,13 @@ export async function sendSubscriptionConfirmationEmail(
   plan: 'FREE' | 'PRO',
   billingPeriod: 'monthly' | 'four_month' | 'yearly' | 'three_day',
   priceUsd: number,
-  locale?: EmailLocale
+  locale?: EmailLocale,
+  options: {
+    /** Days kept from an earlier plan or trial, and when PRO now ends. */
+    carry?: { days: number; endsAt: Date };
+    /** False for a payment that has no free trial (a bank transfer). Default true. */
+    showTrial?: boolean;
+  } = {}
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
     to,
@@ -295,6 +301,8 @@ export async function sendSubscriptionConfirmationEmail(
       plan,
       billingPeriod,
       priceUsd,
+      ...(options.carry && { carry: options.carry }),
+      ...(options.showTrial === false && { showTrial: false }),
     })
   );
 }

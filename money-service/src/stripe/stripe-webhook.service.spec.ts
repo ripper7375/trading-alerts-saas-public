@@ -33,6 +33,7 @@ describe('StripeWebhookService', () => {
     retrieveCharge: jest.Mock;
     getInvoiceMonthsById: jest.Mock;
     releaseSubscriptionSchedule: jest.Mock;
+    cancelSubscription: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -61,6 +62,7 @@ describe('StripeWebhookService', () => {
       retrieveCharge: jest.fn(),
       getInvoiceMonthsById: jest.fn().mockResolvedValue({}),
       releaseSubscriptionSchedule: jest.fn().mockResolvedValue('released'),
+      cancelSubscription: jest.fn().mockResolvedValue({ id: 'sub_123' }),
     };
 
     resellerMock = {
@@ -115,6 +117,180 @@ describe('StripeWebhookService', () => {
         cancellationReason: null,
       });
       expect(create).not.toHaveProperty('cancelAtPeriodEnd');
+    });
+
+    describe('an account that already holds another PRO plan (no double payment)', () => {
+      const DAY = 24 * 60 * 60 * 1000;
+      const ahead = new Date(Date.now() + 20 * DAY);
+      const behind = new Date(Date.now() - 2 * DAY);
+      const session = {
+        ...baseSession,
+        id: 'cs_123',
+      } as unknown as Stripe.Checkout.Session;
+
+      const expectUntouched = () => {
+        expect(prismaMock.user.update).not.toHaveBeenCalled();
+        expect(prismaMock.subscription.upsert).not.toHaveBeenCalled();
+        expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+      };
+
+      it.each([
+        [
+          'a different live card subscription (two tabs paid)',
+          {
+            status: 'ACTIVE',
+            stripeSubscriptionId: 'sub_other',
+            expiresAt: ahead,
+          },
+          'CARD',
+        ],
+        [
+          'a running redeemed reseller pass (its days would be erased)',
+          {
+            status: 'ACTIVE',
+            billingProvider: 'RESELLER_CODE',
+            expiresAt: ahead,
+          },
+          'PREPAID',
+        ],
+        [
+          'a running bank-transfer plan (its days would be erased)',
+          {
+            status: 'ACTIVE',
+            billingProvider: 'BANK_TRANSFER',
+            expiresAt: ahead,
+          },
+          'PREPAID',
+        ],
+        [
+          "a partner's complimentary plan",
+          {
+            status: 'ACTIVE',
+            billingProvider: 'RESELLER_COMP',
+            expiresAt: ahead,
+          },
+          'PARTNER_COMP',
+        ],
+      ])(
+        'leaves the account as it was, cancels the NEW subscription and raises an alert when it holds %s',
+        async (_label, plan, held) => {
+          prismaMock.subscription.findUnique.mockResolvedValue(plan as never);
+
+          await service.handleCheckoutCompleted(session);
+
+          expectUntouched();
+          // the new subscription is cancelled, never the one already held
+          expect(stripeServiceMock.cancelSubscription).toHaveBeenCalledTimes(1);
+          expect(stripeServiceMock.cancelSubscription).toHaveBeenCalledWith(
+            'sub_123'
+          );
+          expect(prismaMock.fraudAlert.create).toHaveBeenCalledWith({
+            data: expect.objectContaining({
+              userId: 'user-1',
+              pattern: 'DUPLICATE_PRO_PAYMENT',
+              severity: 'HIGH',
+              additionalData: {
+                sessionId: 'cs_123',
+                subscriptionId: 'sub_123',
+                customerId: 'cus_123',
+                held,
+                cancelled: true,
+              },
+            }),
+          });
+          expect(prismaMock.notification.create).toHaveBeenCalledWith({
+            data: expect.objectContaining({
+              userId: 'user-1',
+              type: 'SUBSCRIPTION',
+              priority: 'HIGH',
+            }),
+          });
+        }
+      );
+
+      it('still raises the alert, saying so, when the new subscription cannot be cancelled', async () => {
+        prismaMock.subscription.findUnique.mockResolvedValue({
+          status: 'ACTIVE',
+          stripeSubscriptionId: 'sub_other',
+          expiresAt: ahead,
+        } as never);
+        stripeServiceMock.cancelSubscription.mockRejectedValue(
+          new Error('stripe is away')
+        );
+
+        await expect(
+          service.handleCheckoutCompleted(session)
+        ).resolves.toBeUndefined();
+
+        expectUntouched();
+        const { data } = prismaMock.fraudAlert.create.mock.calls[0]![0]!;
+        expect(data.description).toContain('could NOT be cancelled');
+        expect(data.additionalData).toMatchObject({ cancelled: false });
+        expect(prismaMock.notification.create).toHaveBeenCalled();
+      });
+
+      it('answers Stripe even when the alert and the notice cannot be written (no retry into the same conflict)', async () => {
+        prismaMock.subscription.findUnique.mockResolvedValue({
+          status: 'ACTIVE',
+          billingProvider: 'RESELLER_COMP',
+          expiresAt: ahead,
+        } as never);
+        prismaMock.fraudAlert.create.mockRejectedValue(new Error('db blip'));
+        prismaMock.notification.create.mockRejectedValue(new Error('db blip'));
+
+        await expect(
+          service.handleCheckoutCompleted(session)
+        ).resolves.toBeUndefined();
+
+        expect(stripeServiceMock.cancelSubscription).toHaveBeenCalledTimes(1);
+        expectUntouched();
+      });
+
+      it('applies the checkout when the same subscription is delivered again (a replay)', async () => {
+        prismaMock.subscription.findUnique.mockResolvedValue({
+          status: 'ACTIVE',
+          stripeSubscriptionId: 'sub_123',
+          expiresAt: ahead,
+        } as never);
+
+        await service.handleCheckoutCompleted(session);
+
+        expect(stripeServiceMock.cancelSubscription).not.toHaveBeenCalled();
+        expect(prismaMock.fraudAlert.create).not.toHaveBeenCalled();
+        expect(prismaMock.subscription.upsert).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([
+        [
+          'a cancelled card subscription (a customer who returns)',
+          {
+            status: 'CANCELED',
+            stripeSubscriptionId: 'sub_old',
+            expiresAt: ahead,
+          },
+        ],
+        [
+          'a reseller pass that has ended',
+          {
+            status: 'ACTIVE',
+            billingProvider: 'RESELLER_CODE',
+            expiresAt: behind,
+          },
+        ],
+        ['no subscription row at all', null],
+      ])(
+        'applies the checkout when the account holds %s',
+        async (_label, plan) => {
+          prismaMock.subscription.findUnique.mockResolvedValue(plan as never);
+
+          await service.handleCheckoutCompleted(session);
+
+          expect(stripeServiceMock.cancelSubscription).not.toHaveBeenCalled();
+          expect(prismaMock.fraudAlert.create).not.toHaveBeenCalled();
+          expect(prismaMock.user.update).toHaveBeenCalled();
+          expect(prismaMock.subscription.upsert).toHaveBeenCalledTimes(1);
+        }
+      );
     });
 
     it('records a card TrialGrant when the session carries the trial marker (WP-B1)', async () => {

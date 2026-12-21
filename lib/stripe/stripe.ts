@@ -255,6 +255,12 @@ export function buildCheckoutIdempotencyKey(
  *   offer redeemed from it) and turns promotion codes off, so an offer is never
  *   stacked with a coupon. The caller has already validated the offer and passes
  *   its price as `unitAmountUsd`, with no trial and no affiliate code.
+ * @param carryTrialUntil - The end of a trial the customer is already in (a
+ *   no-card trial). The first charge is held back until then
+ *   (`subscription_data.trial_end`), so subscribing early does not pay for trial
+ *   days twice. Ignored when `eligibleForTrial` is true (Stripe takes one trial
+ *   setting). The caller has checked Stripe's two-day minimum
+ *   (`trialEndForCheckout`). Mirrors money-service's StripeService.
  * @returns Stripe Checkout Session
  */
 export async function createCheckoutSession(
@@ -269,7 +275,8 @@ export async function createCheckoutSession(
   unitAmountUsd?: number,
   billingPeriod: BillingPeriod = 'monthly',
   eligibleForTrial: boolean = false,
-  offerId?: string
+  offerId?: string,
+  carryTrialUntil?: Date
 ): Promise<Stripe.Checkout.Session> {
   if (!STRIPE_PRO_PRICE_ID) {
     throw new Error('STRIPE_PRO_PRICE_ID environment variable is not set');
@@ -311,6 +318,12 @@ export async function createCheckoutSession(
       ...(eligibleForTrial && {
         trial_period_days: TRIAL_CONFIG.DURATION_DAYS,
       }),
+      // A trial the customer is already in is carried over: the first charge
+      // falls on the day it ends. Not a new trial, so no `trial` metadata.
+      ...(!eligibleForTrial &&
+        carryTrialUntil && {
+          trial_end: Math.floor(carryTrialUntil.getTime() / 1000),
+        }),
     },
     // Multi-jurisdiction tax automation (davintrade-vat-stack, Section 3.1):
     // Stripe Tax calculates VAT/GST from the customer's IP, billing

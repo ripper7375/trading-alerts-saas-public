@@ -502,6 +502,18 @@ export function buildSubscriptionConfirmationEmail(
     billingPeriod: 'monthly' | 'four_month' | 'yearly' | 'three_day';
     /** PRO price per billing period, as charged. */
     priceUsd: number;
+    /**
+     * A payment made while the account still had days left (an earlier plan or a
+     * trial): they are kept and the new period starts after them. Says how many
+     * were carried over and when PRO now ends, so the customer does not fear the
+     * payment or the old days were lost.
+     */
+    carry?: { days: number; endsAt: Date };
+    /**
+     * Whether to print the 7-day free trial line. Default true. A bank-transfer
+     * payment is charged in full at once: it has no trial and no card.
+     */
+    showTrial?: boolean;
   }
 ): BuiltEmail {
   const ctx = createContext(locale);
@@ -518,9 +530,21 @@ export function buildSubscriptionConfirmationEmail(
 
   // The 3-day plan is charged at checkout, so it has no 7-day free trial.
   const trial =
-    plan === 'PRO' && input.billingPeriod !== 'three_day'
+    plan === 'PRO' &&
+    input.billingPeriod !== 'three_day' &&
+    input.showTrial !== false
       ? `<p style="color: #22c55e; font-weight: 600;">${ctx.h('subscription.trial')}</p>`
       : '';
+
+  const carried = input.carry
+    ? card.p(
+        ctx.h('subscription.carried', {
+          days: String(input.carry.days),
+          date: formatEmailDateTime(input.carry.endsAt, locale),
+        }),
+        '16px 0'
+      )
+    : '';
 
   const proFeatures = `${card.h3(ctx.h('subscription.proHeading'))}
         ${card.ul(ctx, [
@@ -553,6 +577,8 @@ export function buildSubscriptionConfirmationEmail(
           <p style="color: #52525b; margin: 4px 0;"><strong>${ctx.h('subscription.billing')}</strong> ${billing}</p>
           ${trial}
         </div>
+
+        ${carried}
 
         ${plan === 'PRO' ? proFeatures : freeFeatures}
 

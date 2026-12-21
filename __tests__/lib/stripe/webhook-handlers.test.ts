@@ -10,6 +10,7 @@ import type Stripe from 'stripe';
 const mockUserUpdate = jest.fn();
 const mockUserFindUnique = jest.fn();
 const mockSubscriptionFindFirst = jest.fn();
+const mockSubscriptionFindUnique = jest.fn();
 const mockSubscriptionUpdate = jest.fn();
 const mockSubscriptionUpsert = jest.fn();
 const mockInvoiceUpsert = jest.fn();
@@ -47,6 +48,7 @@ jest.mock('@/lib/db/prisma', () => ({
     },
     subscription: {
       findFirst: (...args: unknown[]) => mockSubscriptionFindFirst(...args),
+      findUnique: (...args: unknown[]) => mockSubscriptionFindUnique(...args),
       update: (...args: unknown[]) => mockSubscriptionUpdate(...args),
       upsert: (...args: unknown[]) => mockSubscriptionUpsert(...args),
     },
@@ -138,6 +140,15 @@ jest.mock('@/lib/stripe/stripe', () => ({
     mockReleaseSchedule(...args),
 }));
 
+// A payment on an account that already holds PRO is parked: its own tests are in
+// duplicate-card-payment.test.ts.
+const mockParkDuplicateCardPayment = jest.fn();
+jest.mock('@/lib/stripe/duplicate-card-payment', () => ({
+  __esModule: true,
+  parkDuplicateCardPayment: (...args: unknown[]) =>
+    mockParkDuplicateCardPayment(...args),
+}));
+
 // One free trial per card: its own tests are in card-trial-guard.test.ts.
 const mockEnforceOneTrialPerCard = jest.fn();
 jest.mock('@/lib/stripe/card-trial-guard', () => ({
@@ -162,6 +173,9 @@ describe('Stripe Webhook Handlers', () => {
     jest.clearAllMocks();
     mockGetInvoiceMonthsById.mockResolvedValue({});
     mockReleaseSchedule.mockResolvedValue('released');
+    // An account that holds no plan yet: the common case for a checkout.
+    mockSubscriptionFindUnique.mockResolvedValue(null);
+    mockParkDuplicateCardPayment.mockResolvedValue({ cancelled: true });
     mockEnforceOneTrialPerCard.mockResolvedValue({
       trialStands: true,
       decision: { outcome: 'FIRST_USE' },
@@ -204,6 +218,128 @@ describe('Stripe Webhook Handlers', () => {
         'PRO',
         'yearly',
         350
+      );
+    });
+
+    describe('an account that already holds another PRO plan (no double payment)', () => {
+      const DAY = 24 * 60 * 60 * 1000;
+      const ahead = new Date(Date.now() + 20 * DAY);
+      const behind = new Date(Date.now() - 2 * DAY);
+
+      const completeCheckout = () => {
+        mockUserUpdate.mockResolvedValue({
+          id: 'user-123',
+          email: 'user@example.com',
+          name: 'Test User',
+        });
+        mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+        mockSendSubscriptionConfirmationEmail.mockResolvedValue(undefined);
+        return handleCheckoutCompleted(mockSession);
+      };
+
+      const expectUntouched = () => {
+        expect(mockUserUpdate).not.toHaveBeenCalled();
+        expect(mockSubscriptionUpsert).not.toHaveBeenCalled();
+        expect(mockSendSubscriptionConfirmationEmail).not.toHaveBeenCalled();
+      };
+
+      it.each([
+        [
+          'a different live card subscription (two tabs paid)',
+          {
+            status: 'ACTIVE',
+            stripeSubscriptionId: 'sub_other',
+            expiresAt: ahead,
+          },
+          'CARD',
+        ],
+        [
+          'a running redeemed reseller pass (its days would be erased)',
+          {
+            status: 'ACTIVE',
+            billingProvider: 'RESELLER_CODE',
+            expiresAt: ahead,
+          },
+          'PREPAID',
+        ],
+        [
+          'a running bank-transfer plan (its days would be erased)',
+          {
+            status: 'ACTIVE',
+            billingProvider: 'BANK_TRANSFER',
+            expiresAt: ahead,
+          },
+          'PREPAID',
+        ],
+        [
+          "a partner's complimentary plan",
+          {
+            status: 'ACTIVE',
+            billingProvider: 'RESELLER_COMP',
+            expiresAt: ahead,
+          },
+          'PARTNER_COMP',
+        ],
+      ])(
+        'parks the payment and leaves the account as it was when it holds %s',
+        async (_label, plan, held) => {
+          mockSubscriptionFindUnique.mockResolvedValue(plan);
+
+          await completeCheckout();
+
+          expect(mockParkDuplicateCardPayment).toHaveBeenCalledWith({
+            userId: 'user-123',
+            sessionId: 'cs_test_123',
+            subscriptionId: 'sub_test_123',
+            customerId: 'cus_test_123',
+            held,
+          });
+          expectUntouched();
+        }
+      );
+
+      it('applies the checkout when the same subscription is delivered again (a replay)', async () => {
+        mockSubscriptionFindUnique.mockResolvedValue({
+          status: 'ACTIVE',
+          stripeSubscriptionId: 'sub_test_123',
+          expiresAt: ahead,
+        });
+
+        await completeCheckout();
+
+        expect(mockParkDuplicateCardPayment).not.toHaveBeenCalled();
+        expect(mockSubscriptionUpsert).toHaveBeenCalled();
+      });
+
+      it.each([
+        [
+          'a cancelled card subscription (a customer who returns)',
+          {
+            status: 'CANCELED',
+            stripeSubscriptionId: 'sub_old',
+            expiresAt: ahead,
+          },
+        ],
+        [
+          'a reseller pass that has ended',
+          {
+            status: 'ACTIVE',
+            billingProvider: 'RESELLER_CODE',
+            expiresAt: behind,
+          },
+        ],
+        ['no subscription row at all', null],
+      ])(
+        'applies the checkout when the account holds %s',
+        async (_label, plan) => {
+          mockSubscriptionFindUnique.mockResolvedValue(plan);
+
+          await completeCheckout();
+
+          expect(mockParkDuplicateCardPayment).not.toHaveBeenCalled();
+          expect(mockUserUpdate).toHaveBeenCalled();
+          expect(mockSubscriptionUpsert).toHaveBeenCalled();
+        }
       );
     });
 

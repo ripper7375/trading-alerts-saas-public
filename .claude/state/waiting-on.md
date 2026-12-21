@@ -26,6 +26,11 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
+- **PRO eligibility guardrails (2026-12-21) — OPEN (Davin):** committed on `fix/pro-eligibility-guardrails` (stacked on
+  `feat/pro-countdown-meter`), not pushed (see the 2026-12-21 pro-guardrails entry in `current-state.md`). Decide: whether a
+  duplicate card payment is refunded automatically (today an admin refunds from the `DUPLICATE_PRO_PAYMENT` fraud alert).
+  Deploy: money-service and operation-service; get the 18 `subscription.carried` translations read.
+
 - **VAT collection (2026-12-11) — OPEN (Davin):** before registering anywhere, follow
   [stripe-tax-activation.md](../../docs/runbooks/stripe-tax-activation.md). The Thai Stripe account cannot use
   Stripe Tax and PromptPay orders have no VAT line, so do not set `STRIPE_TAX_ENABLED`.

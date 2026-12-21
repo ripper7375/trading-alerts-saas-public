@@ -33,6 +33,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RESELLER_WHOLESALE_KIND } from '../reseller/reseller.constants';
 import { ResellerStripeSettlementService } from '../reseller/reseller-stripe-settlement.service';
 
+import { cardCheckoutConflictOf, type HeldPlanKind } from './held-plan';
 import { invoicePlan } from './invoice-plan';
 import {
   addCalendarMonths,
@@ -49,6 +50,9 @@ import {
   scheduleIdOf,
 } from './subscription-actions';
 import { tierForStripeStatus } from './tier-rule';
+
+/** The fraud-alert pattern of a card payment parked because the account already holds PRO. */
+const DUPLICATE_PRO_PAYMENT_PATTERN = 'DUPLICATE_PRO_PAYMENT';
 
 type SubscriptionStatusValue =
   | 'ACTIVE'
@@ -141,6 +145,97 @@ export class StripeWebhookService {
     });
   }
 
+  /**
+   * A card checkout was paid for an account that already holds another PRO plan.
+   * The account is left as it was; this parks the NEW subscription:
+   *
+   *   1. cancels it at once, so it never bills again (the existing plan is never
+   *      touched);
+   *   2. records a HIGH fraud alert (session, subscription, customer), so an
+   *      admin can refund the one payment that was taken -- a refund is a
+   *      decision for a person, nothing here moves money back;
+   *   3. tells the customer, in the app, that the payment is being reviewed.
+   *
+   * Never throws: a failure of any step is logged and the others still run, so
+   * the webhook answers Stripe and is not retried into the same conflict.
+   * Mirrors lib/stripe/duplicate-card-payment.ts.
+   */
+  private async parkDuplicateCardPayment(input: {
+    userId: string;
+    sessionId: string;
+    subscriptionId: string;
+    customerId: string;
+    held: HeldPlanKind;
+  }): Promise<void> {
+    const { userId, sessionId, subscriptionId, customerId, held } = input;
+    const messageOf = (error: unknown): string =>
+      error instanceof Error ? error.message : 'Unknown error';
+
+    let cancelled = false;
+    try {
+      await this.stripeService.cancelSubscription(subscriptionId);
+      cancelled = true;
+    } catch (error) {
+      logger.error('[Webhook] Could not cancel a duplicate PRO subscription', {
+        userId,
+        subscriptionId,
+        error: messageOf(error),
+      });
+    }
+
+    try {
+      await this.prisma.fraudAlert.create({
+        data: {
+          userId,
+          pattern: DUPLICATE_PRO_PAYMENT_PATTERN,
+          severity: 'HIGH',
+          description: cancelled
+            ? `A card checkout was paid while the account already holds a ${held} PRO plan. The new subscription was cancelled; refund the payment.`
+            : `A card checkout was paid while the account already holds a ${held} PRO plan. The new subscription could NOT be cancelled: cancel it in Stripe and refund the payment.`,
+          additionalData: {
+            sessionId,
+            subscriptionId,
+            customerId,
+            held,
+            cancelled,
+          },
+        },
+      });
+    } catch (error) {
+      logger.error('[Webhook] Could not record a duplicate PRO payment alert', {
+        userId,
+        sessionId,
+        error: messageOf(error),
+      });
+    }
+
+    try {
+      await this.prisma.notification.create({
+        data: {
+          userId,
+          type: 'SUBSCRIPTION',
+          title: 'Duplicate payment detected',
+          body: 'We received a PRO payment while your account already had an active plan. Your existing plan is unchanged and the new subscription will not bill you again. Our team is reviewing the payment.',
+          priority: 'HIGH',
+          link: '/settings/billing',
+        },
+      });
+    } catch (error) {
+      logger.error('[Webhook] Could not notify a duplicate PRO payment', {
+        userId,
+        error: messageOf(error),
+      });
+    }
+
+    logger.error('[Webhook] Duplicate PRO payment parked', {
+      userId,
+      sessionId,
+      subscriptionId,
+      held,
+      cancelled,
+    });
+  }
+
   async handleCheckoutCompleted(
     session: Stripe.Checkout.Session
   ): Promise<void> {
@@ -166,6 +261,33 @@ export class StripeWebhookService {
     }
 
     try {
+      // A payment that arrives while the account already holds another PRO
+      // plan would erase it (the write below clears its prepaid columns and
+      // replaces the row) or leave two card subscriptions billing. The account
+      // is left as it was and the new subscription is parked for an admin to
+      // refund. Mirrors lib/stripe/webhook-handlers.ts.
+      const heldPlan = await this.prisma.subscription.findUnique({
+        where: { userId },
+        select: {
+          status: true,
+          stripeSubscriptionId: true,
+          dLocalPaymentId: true,
+          billingProvider: true,
+          expiresAt: true,
+        },
+      });
+      const conflict = cardCheckoutConflictOf(heldPlan, subscriptionId);
+      if (conflict) {
+        await this.parkDuplicateCardPayment({
+          userId,
+          sessionId: session.id,
+          subscriptionId,
+          customerId,
+          held: conflict,
+        });
+        return;
+      }
+
       const metadataPeriod = session.metadata?.['billingPeriod'];
       const billingPeriod: 'monthly' | 'four_month' | 'yearly' =
         metadataPeriod === 'yearly' || metadataPeriod === 'four_month'

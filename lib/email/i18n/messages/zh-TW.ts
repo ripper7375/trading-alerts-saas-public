@@ -149,6 +149,8 @@ export const zhTW: EmailMessages = {
   'subscription.tier': '等級：',
   'subscription.billing': '計費：',
   'subscription.trial': '7 天免費試用：試用期結束前不會從您的信用卡扣款。',
+  'subscription.carried':
+    '您先前的方案或試用期還有剩餘天數。這些天數已保留，您本次付款的週期從其結束後開始。**順延天數：**{days}。**您的 PRO 目前有效期限至：**{date}。',
   'subscription.proHeading': 'Pro 方案包含：',
   'subscription.pro1': '**100 個價格提醒** - 不錯過任何交易機會',
   'subscription.pro2':

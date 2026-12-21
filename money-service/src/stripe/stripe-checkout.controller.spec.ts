@@ -458,7 +458,11 @@ describe('StripeCheckoutController', () => {
 
       expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
         where: { id: 'user-1' },
-        select: { hasUsedFreeTrial: true },
+        select: {
+          hasUsedFreeTrial: true,
+          trialStatus: true,
+          trialEndDate: true,
+        },
       });
       expect(eligibleArg()).toBe(true);
     });
@@ -490,6 +494,106 @@ describe('StripeCheckoutController', () => {
 
       expect(eligibleArg()).toBe(false);
     });
+  });
+
+  describe('subscribing before a running trial ends', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const inDays = (days: number): Date => new Date(Date.now() + days * DAY);
+    const trialUser = (trialEndDate: Date | null, status = 'ACTIVE') =>
+      ({
+        // a no-card trial sets hasUsedFreeTrial at its start
+        hasUsedFreeTrial: true,
+        trialStatus: status,
+        trialEndDate,
+      }) as never;
+    const callArgs = (): unknown[] => {
+      expect(stripeServiceMock.createCheckoutSession).toHaveBeenCalledTimes(1);
+      return stripeServiceMock.createCheckoutSession.mock.calls[0] as unknown[];
+    };
+
+    beforeEach(() => {
+      stripeServiceMock.createCheckoutSession.mockResolvedValue({
+        id: 'cs_carry',
+        url: 'https://checkout.stripe.com/pay/cs_carry',
+      });
+    });
+
+    it('lets a PRO account that is only in a running trial subscribe, and holds the first charge until the trial ends', async () => {
+      const end = inDays(5);
+      prismaMock.user.findUnique.mockResolvedValue(trialUser(end));
+
+      await controller.createCheckout(makeRequest({ tier: 'PRO' }), undefined);
+
+      const args = callArgs();
+      expect(args).toHaveLength(13);
+      expect(args[10]).toBe(false); // never a second trial on top
+      expect(args[11]).toBeUndefined(); // no offer
+      expect(args[12]).toEqual(end);
+    });
+
+    it('charges at once, with no carried trial, when the trial ends sooner than Stripe Checkout can hold a charge back', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(trialUser(inDays(1)));
+
+      await controller.createCheckout(makeRequest({ tier: 'PRO' }), undefined);
+
+      expect(callArgs()).toHaveLength(11);
+    });
+
+    it('never gives a running trial a second Stripe trial (an unset hasUsedFreeTrial, an old trial)', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        hasUsedFreeTrial: false,
+        trialStatus: 'ACTIVE',
+        trialEndDate: inDays(5),
+      } as never);
+
+      await controller.createCheckout(makeRequest(), undefined);
+
+      expect(callArgs()[10]).toBe(false);
+    });
+
+    it.each([
+      ['a trial that already converted', trialUser(inDays(5), 'CONVERTED')],
+      ['a trial that ended', trialUser(inDays(-1))],
+      ['a trial with no end date', trialUser(null)],
+      ['no trial at all', { hasUsedFreeTrial: false } as never],
+    ])('still refuses a PRO account with %s', async (_label, user) => {
+      prismaMock.user.findUnique.mockResolvedValue(user);
+
+      await expect(
+        controller.createCheckout(makeRequest({ tier: 'PRO' }), undefined)
+      ).rejects.toMatchObject({ response: { code: 'ALREADY_PRO' } });
+      expect(stripeServiceMock.createCheckoutSession).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'a partner complimentary plan',
+        { status: 'ACTIVE', billingProvider: 'RESELLER_COMP' },
+      ],
+      [
+        'a running redeemed code plan',
+        { status: 'ACTIVE', billingProvider: 'RESELLER_CODE' },
+      ],
+      [
+        'a live card subscription',
+        { status: 'ACTIVE', stripeSubscriptionId: 'sub_1' },
+      ],
+    ])(
+      'still refuses a PRO account whose trial row says ACTIVE but who holds %s',
+      async (_label, plan) => {
+        prismaMock.user.findUnique.mockResolvedValue(trialUser(inDays(5)));
+        prismaMock.subscription.findUnique.mockResolvedValue({
+          stripeCustomerId: null,
+          expiresAt: inDays(30),
+          ...plan,
+        } as never);
+
+        await expect(
+          controller.createCheckout(makeRequest({ tier: 'PRO' }), undefined)
+        ).rejects.toMatchObject({ response: { code: 'ALREADY_PRO' } });
+        expect(stripeServiceMock.createCheckoutSession).not.toHaveBeenCalled();
+      }
+    );
   });
 
   it('maps a STRIPE_PRO_PRICE_ID error to 500 STRIPE_CONFIG_ERROR', async () => {

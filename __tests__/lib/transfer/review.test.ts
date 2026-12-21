@@ -210,6 +210,32 @@ describe('approveTransfer', () => {
     }
   );
 
+  it("is refused while a partner's complimentary plan is running (a payment would only overlap it), and grants nothing", async () => {
+    tx.subscription.findUnique.mockResolvedValue({
+      status: 'ACTIVE',
+      billingProvider: 'RESELLER_COMP',
+      stripeSubscriptionId: null,
+      expiresAt: day('2027-03-01T00:00:00.000Z'),
+    });
+    expect(await approve()).toEqual({
+      ok: false,
+      reason: 'PARTNER_PLAN_ACTIVE',
+    });
+    expect(tx.payment.create).not.toHaveBeenCalled();
+    expect(tx.subscription.upsert).not.toHaveBeenCalled();
+    expect(rolledBack).toBe(true);
+  });
+
+  it('is approved when the partner plan has already ended', async () => {
+    tx.subscription.findUnique.mockResolvedValue({
+      status: 'ACTIVE',
+      billingProvider: 'RESELLER_COMP',
+      stripeSubscriptionId: null,
+      expiresAt: day('2026-12-01T00:00:00.000Z'),
+    });
+    expect(await approve()).toMatchObject({ ok: true });
+  });
+
   it('starts at the end of a live prepaid plan, so paying early loses no days', async () => {
     tx.subscription.findUnique.mockResolvedValue({
       status: 'ACTIVE',
@@ -220,6 +246,90 @@ describe('approveTransfer', () => {
     const result = await approve();
     expect(result).toMatchObject({
       periodEndsAt: day('2027-05-31T00:00:00.000Z'),
+    });
+  });
+
+  describe('days still left on an earlier plan or trial are kept, and the customer is told', () => {
+    const outboxPayload = () =>
+      tx.outboxEvent.create.mock.calls[0]![0].data.payload;
+    const noticeBody = (): string =>
+      tx.notification.create.mock.calls[0]![0].data.body;
+
+    it.each([
+      [
+        'a bank-transfer plan',
+        { status: 'ACTIVE', billingProvider: 'BANK_TRANSFER' },
+      ],
+      [
+        'a redeemed reseller pass',
+        { status: 'ACTIVE', billingProvider: 'RESELLER_CODE' },
+      ],
+    ])(
+      'tells the customer how many days %s carried over and when PRO now ends',
+      async (_label, plan) => {
+        tx.subscription.findUnique.mockResolvedValue({
+          ...plan,
+          stripeSubscriptionId: null,
+          // 46 days 14 hours after NOW: 47 whole days are shown
+          expiresAt: day('2027-01-31T00:00:00.000Z'),
+        });
+
+        const result = await approve();
+
+        expect(result).toMatchObject({
+          ok: true,
+          carriedDays: 47,
+          periodEndsAt: day('2027-05-31T00:00:00.000Z'),
+        });
+        // the localized e-mail (operation-service) prints these two
+        expect(outboxPayload()).toMatchObject({
+          carriedDays: 47,
+          endsAt: '2027-05-31T00:00:00.000Z',
+        });
+        // the in-app notice, day first, with the zone named
+        expect(noticeBody()).toContain('Days carried over: 47.');
+        expect(noticeBody()).toContain(
+          'Your PRO now runs until 31/05/2027 00:00 UTC.'
+        );
+        expect(noticeBody()).toContain('they are kept');
+      }
+    );
+
+    it('counts a running trial the same way', async () => {
+      tx.trialGrant.findUnique.mockResolvedValue({
+        endsAt: day('2026-12-20T10:00:00.000Z'),
+      });
+
+      const result = await approve({
+        transferredAt: day('2026-12-15T09:00:00.000Z'),
+      });
+
+      expect(result).toMatchObject({ ok: true, carriedDays: 5 });
+      expect(outboxPayload()).toMatchObject({ carriedDays: 5 });
+      expect(noticeBody()).toContain('Days carried over: 5.');
+    });
+
+    it('says nothing about carried days when nothing was left (no plan)', async () => {
+      const result = await approve();
+
+      expect(result).toMatchObject({ ok: true, carriedDays: 0 });
+      expect(outboxPayload()).not.toHaveProperty('carriedDays');
+      expect(outboxPayload()).not.toHaveProperty('endsAt');
+      expect(noticeBody()).not.toContain('carried over');
+    });
+
+    it('says nothing about carried days when the earlier plan has already ended', async () => {
+      tx.subscription.findUnique.mockResolvedValue({
+        status: 'ACTIVE',
+        billingProvider: 'BANK_TRANSFER',
+        stripeSubscriptionId: null,
+        expiresAt: day('2026-12-10T00:00:00.000Z'),
+      });
+
+      const result = await approve();
+
+      expect(result).toMatchObject({ ok: true, carriedDays: 0 });
+      expect(outboxPayload()).not.toHaveProperty('carriedDays');
     });
   });
 
