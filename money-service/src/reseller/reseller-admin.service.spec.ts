@@ -500,6 +500,132 @@ describe('ResellerAdminService', () => {
     );
   });
 
+  describe('setPayoutWallet (hardening 2026-12-21)', () => {
+    const VALID = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+    const OTHER = 'TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj';
+    const input = { resellerId: 'res-1', adminId: 'admin-1' };
+
+    it('writes the wallet and a PAYOUT_WALLET_UPDATED audit row in one transaction, without the address in the audit', async () => {
+      prisma.resellerProfile.findUnique.mockResolvedValue({
+        id: 'res-1',
+        payoutWalletTrc20: OTHER,
+      } as never);
+      prisma.resellerProfile.update.mockResolvedValue({ id: 'res-1' } as never);
+      prisma.resellerAuditLog.create.mockResolvedValue({} as never);
+
+      await expect(
+        service.setPayoutWallet({ ...input, payoutWalletTrc20: VALID })
+      ).resolves.toEqual({
+        resellerId: 'res-1',
+        changed: true,
+        cleared: false,
+      });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.resellerProfile.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'res-1' },
+          data: { payoutWalletTrc20: VALID },
+        })
+      );
+      expect(prisma.resellerAuditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          resellerId: 'res-1',
+          actorId: 'admin-1',
+          actorRole: 'ADMIN',
+          action: 'PAYOUT_WALLET_UPDATED',
+          entityType: 'ResellerProfile',
+          entityId: 'res-1',
+          metadata: { cleared: false, hadPrevious: true },
+        }),
+      });
+      const audit = JSON.stringify(
+        prisma.resellerAuditLog.create.mock.calls[0]?.[0]
+      );
+      expect(audit).not.toContain(VALID);
+      expect(audit).not.toContain(OTHER);
+    });
+
+    it('clears the wallet (stored as NULL) and says so in the audit row', async () => {
+      prisma.resellerProfile.findUnique.mockResolvedValue({
+        id: 'res-1',
+        payoutWalletTrc20: OTHER,
+      } as never);
+      prisma.resellerProfile.update.mockResolvedValue({ id: 'res-1' } as never);
+      prisma.resellerAuditLog.create.mockResolvedValue({} as never);
+
+      await expect(
+        service.setPayoutWallet({ ...input, payoutWalletTrc20: null })
+      ).resolves.toEqual({ resellerId: 'res-1', changed: true, cleared: true });
+      expect(prisma.resellerProfile.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { payoutWalletTrc20: null } })
+      );
+      expect(prisma.resellerAuditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          metadata: { cleared: true, hadPrevious: true },
+        }),
+      });
+    });
+
+    it('writes nothing and audits nothing when the stored value is sent again', async () => {
+      prisma.resellerProfile.findUnique.mockResolvedValue({
+        id: 'res-1',
+        payoutWalletTrc20: VALID,
+      } as never);
+      await expect(
+        service.setPayoutWallet({ ...input, payoutWalletTrc20: VALID })
+      ).resolves.toEqual({
+        resellerId: 'res-1',
+        changed: false,
+        cleared: false,
+      });
+      prisma.resellerProfile.findUnique.mockResolvedValue({
+        id: 'res-1',
+        payoutWalletTrc20: null,
+      } as never);
+      await expect(
+        service.setPayoutWallet({ ...input, payoutWalletTrc20: null })
+      ).resolves.toMatchObject({ changed: false });
+      expect(prisma.resellerProfile.update).not.toHaveBeenCalled();
+      expect(prisma.resellerAuditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a bad checksum itself, before it reads or writes anything', async () => {
+      await expect(
+        service.setPayoutWallet({
+          ...input,
+          payoutWalletTrc20: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6u',
+        })
+      ).rejects.toMatchObject({
+        status: 400,
+        response: { code: 'INVALID_TRON_ADDRESS' },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.resellerProfile.update).not.toHaveBeenCalled();
+    });
+
+    it('404s an unknown reseller without writing', async () => {
+      prisma.resellerProfile.findUnique.mockResolvedValue(null);
+      await expect(
+        service.setPayoutWallet({ ...input, payoutWalletTrc20: VALID })
+      ).rejects.toMatchObject({ status: 404 });
+      expect(prisma.resellerProfile.update).not.toHaveBeenCalled();
+      expect(prisma.resellerAuditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('lets the transaction roll back when the audit row cannot be written (no unrecorded wallet change)', async () => {
+      prisma.resellerProfile.findUnique.mockResolvedValue({
+        id: 'res-1',
+        payoutWalletTrc20: OTHER,
+      } as never);
+      prisma.resellerProfile.update.mockResolvedValue({ id: 'res-1' } as never);
+      prisma.resellerAuditLog.create.mockRejectedValue(new Error('db down'));
+      await expect(
+        service.setPayoutWallet({ ...input, payoutWalletTrc20: VALID })
+      ).rejects.toThrow('db down');
+    });
+  });
+
   describe('revealPayoutDetails', () => {
     it('decrypts, audits first, and returns the plaintext once', async () => {
       const details = { email: 'creator@example.com' };

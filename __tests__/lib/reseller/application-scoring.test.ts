@@ -367,7 +367,7 @@ describe('the submit schema', () => {
     messagingHandle: 'test.handle',
     idNumber: 'AA1234567',
     socialChannelUrls: ['https://example.com/@test'],
-    registeredTronWallet: `T${'a'.repeat(33)}`,
+    registeredTronWallet: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', // a real address (checksum is checked)
     bankName: 'Test Bank',
     bankBranch: '001',
     bankAccountHolder: 'Test Applicant',

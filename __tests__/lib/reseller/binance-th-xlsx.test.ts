@@ -18,6 +18,7 @@ import {
 } from '@/lib/reseller/binance-th-xlsx';
 
 import {
+  COMPANY_WALLET,
   DEPOSIT_HEADERS,
   buildBinanceXlsx,
   row,
@@ -60,7 +61,7 @@ describe('the two export layouts', () => {
         coin: 'USDT',
         amount: '1250.50000000',
         transactionFee: '0.80000000',
-        address: 'TCompanyReceivingWa11etTestxxxxxxx',
+        address: COMPANY_WALLET,
         txid: txid('a1'),
         sourceAddress: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
         status: 'Completed',

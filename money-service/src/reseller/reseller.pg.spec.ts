@@ -397,6 +397,18 @@ suite(
         )
       );
 
+      // hardening 2026-12-21: the one column grant of the Step-Up payout-wallet endpoint
+      await admin.query(
+        readFileSync(
+          join(
+            root,
+            '20261221010000_grant_money_svc_reseller_payout_wallet',
+            'migration.sql'
+          ),
+          'utf8'
+        )
+      );
+
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: MONEY_URL }),
       });
@@ -475,6 +487,17 @@ suite(
         expect(
           await money(`UPDATE "ResellerProfile" SET "notes" = 'x' WHERE false`)
         ).toBe(denied);
+        // the column grant covers payoutWalletTrc20 only, not the wallet the reseller pays from
+        expect(
+          await money(
+            `UPDATE "ResellerProfile" SET "registeredTronWallet" = NULL WHERE false`
+          )
+        ).toBe(denied);
+        expect(
+          await money(
+            `UPDATE "ResellerProfile" SET "payoutWalletTrc20" = NULL WHERE false`
+          )
+        ).toBe('ok');
         expect(
           await money(`INSERT INTO "ResellerCode" ("id") VALUES ('x')`)
         ).toBe(denied);
