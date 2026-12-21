@@ -44,6 +44,8 @@ const EXPECTED = [
   'app/api/admin/resellers/[id]/contracts/[contractId]/terminate-breach/route.ts',
   'app/api/admin/resellers/[id]/contracts/route.ts',
   'app/api/admin/resellers/[id]/payout-details/reveal/route.ts',
+  'app/api/admin/resellers/[id]/payout-wallet/route.ts',
+  'app/api/admin/resellers/[id]/public-listing/route.ts',
   'app/api/admin/resellers/[id]/route.ts',
   'app/api/admin/resellers/[id]/settlements/route.ts',
   'app/api/admin/resellers/[id]/videos/route.ts',
@@ -98,7 +100,7 @@ function dbTouchers(source: string): string[] {
 }
 
 describe('the route set', () => {
-  it('is exactly the 34 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c)', () => {
+  it('is exactly the 36 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c, 1 from the payout-wallet hardening, 1 from Milestone 6d)', () => {
     expect(ROUTES).toEqual(EXPECTED);
   });
 });
@@ -156,6 +158,11 @@ const PRIVILEGED: Array<[string, string, boolean]> = [
   [
     'app/api/admin/resellers/bonus-claims/[claimId]/route.ts',
     '/v1/reseller/bonus-claims/',
+    true,
+  ],
+  [
+    'app/api/admin/resellers/[id]/payout-wallet/route.ts',
+    '/v1/reseller/resellers/',
     true,
   ],
 ];

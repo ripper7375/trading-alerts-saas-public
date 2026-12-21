@@ -19,6 +19,12 @@ jest.mock('@/app/admin/disbursement/batches/payout-step-up', () => ({
   PayoutStepUpCodeField: () => null,
 }));
 
+// The Public Directory Listing card (Milestone 6d) loads its own data; these tests are about the
+// contracts section, so it is stubbed here (it has its own tests in public-listing-admin.test.ts).
+jest.mock('@/app/admin/resellers/[id]/_tabs/public-listing-card', () => ({
+  PublicListingCard: () => null,
+}));
+
 import { CodesTab } from '@/app/admin/resellers/[id]/_tabs/codes';
 import { OverviewTab } from '@/app/admin/resellers/[id]/_tabs/overview';
 import type {

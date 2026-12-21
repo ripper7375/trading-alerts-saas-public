@@ -56,6 +56,8 @@ function fieldLines(block: string): string[] {
 }
 
 const APPLICATION_MODELS = ['ResellerApplication', 'ResellerApplicationUpload'];
+// Milestone 6d: the public directory opt-in (1:1 with ResellerProfile), monolith-only.
+const PUBLIC_LISTING_MODEL = 'ResellerPublicListing';
 
 describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => {
   it.each(MODELS)('declares model %s', (name) => {
@@ -67,7 +69,9 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
       (m) => m[1]
     );
     // Milestone 6c: the application tables are monolith-only (no grant, no mirror).
-    expect(declared.sort()).toEqual([...MODELS, ...APPLICATION_MODELS].sort());
+    expect(declared.sort()).toEqual(
+      [...MODELS, ...APPLICATION_MODELS, PUBLIC_LISTING_MODEL].sort()
+    );
     expect(schema).not.toMatch(/\nenum Reseller/);
   });
 
@@ -456,6 +460,8 @@ const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
     // relations to models that are not mirrored
     'batches',
     'videoSubmissions',
+    // Milestone 6d: the back-relation to the monolith-only public-directory row (no column)
+    'publicListing',
   ],
   ResellerContract: ['batches', 'videoSubmissions'],
   ResellerCode: ['batch'],
@@ -633,8 +639,14 @@ describe('Milestones 3 + 4 + 5: the money_svc grants (migrations and roles.sql a
   ];
   // roles.sql states the effective privileges, so M3's SELECT, UPDATE and M5's INSERT on the
   // settlement table read as one statement there.
+  // 2026-12-21 hardening: one COLUMN grant for the Step-Up payout-wallet endpoint
+  // (migration 20261221010000_grant_money_svc_reseller_payout_wallet)
+  const EXPECTED_PAYOUT_WALLET = [
+    'GRANT UPDATE ("payoutWalletTrc20") ON TABLE "ResellerProfile" TO money_svc;',
+  ];
   const EXPECTED = [
     'GRANT SELECT ON TABLE "ResellerProfile" TO money_svc;',
+    ...EXPECTED_PAYOUT_WALLET,
     'GRANT SELECT, UPDATE ON TABLE "ResellerContract", "ResellerCode" TO money_svc;',
     'GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;',
     'GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;',
@@ -843,5 +855,83 @@ describe('the Milestone 6c application tables stay inside the monolith', () => {
       [...migration.matchAll(/ALTER TABLE "(\w+)"/g)].map((m) => m[1])
     ).toEqual(APPLICATION_MODELS);
     expect(migration).not.toMatch(/\b(GRANT|REVOKE|DROP|TRUNCATE|DELETE)\b/);
+  });
+});
+
+describe('the Milestone 6d public listing table stays inside the monolith', () => {
+  const MIGRATION =
+    'prisma/migrations/20261221020000_reseller_m6d_public_listing/migration.sql';
+
+  it.each([
+    'money-service/prisma/schema.prisma',
+    'operation-service/prisma/schema.prisma',
+    'prisma/roles/roles.sql',
+  ])('%s does not mention it', (file) => {
+    if (!existsSync(resolve(ROOT, file))) return;
+    expect(read(file)).not.toContain('ResellerPublicListing');
+  });
+
+  it('adds no column to ResellerProfile: only the back-relation field, which money-service drops', () => {
+    const block = modelBlock(schema, 'ResellerProfile');
+    const relation = fieldLines(block).filter((line) =>
+      line.startsWith('publicListing ')
+    );
+    expect(relation).toEqual(['publicListing ResellerPublicListing?']);
+    expect(modelBlock(moneySchema, 'ResellerProfile')).not.toContain(
+      'publicListing'
+    );
+    expect(modelBlock(moneySchema, 'ResellerProfile')).not.toContain(
+      'isPublished'
+    );
+  });
+
+  it('the model is 1:1 with ResellerProfile and cascades, with no score, KYC or payout column', () => {
+    const block = modelBlock(schema, 'ResellerPublicListing');
+    expect(block).toMatch(/resellerId\s+String\s+@unique/);
+    expect(block).toMatch(/onDelete: Cascade/);
+    expect(block).toMatch(/isPublished\s+Boolean\s+@default\(false\)/);
+    const fields = fieldLines(block).map((line) => line.split(/\s+/)[0]);
+    expect(fields.sort()).toEqual(
+      [
+        'createdAt',
+        'consentedAt',
+        'displayName',
+        'id',
+        'isPublished',
+        'publicContactChannel',
+        'publicContactHandle',
+        'reseller',
+        'resellerId',
+        'updatedAt',
+        'updatedBy',
+      ].sort()
+    );
+    expect(block).not.toMatch(
+      /validation|fullLegalName|contactEmail|payout|taxId|personalInfo|suspension|notes|score/i
+    );
+  });
+
+  it('the migration creates the one table, grants nothing and alters only it (FK, CHECKs)', () => {
+    const migration = read(MIGRATION).replace(/--.*$/gm, '');
+    expect(
+      [...migration.matchAll(/CREATE TABLE "(\w+)"/g)].map((m) => m[1])
+    ).toEqual([PUBLIC_LISTING_MODEL]);
+    expect(
+      [...migration.matchAll(/ALTER TABLE "(\w+)"/g)].map((m) => m[1])
+    ).toEqual([PUBLIC_LISTING_MODEL, PUBLIC_LISTING_MODEL]);
+    expect(migration).not.toMatch(
+      /\b(GRANT|REVOKE|DROP|TRUNCATE|DELETE\s+FROM|INSERT|UPDATE\s+")/
+    );
+    expect(migration).toContain('ON DELETE CASCADE');
+    expect(migration).toContain('"ResellerPublicListing_consent_chk"');
+    expect(migration).toContain(
+      `"publicContactChannel" IN ('LINE', 'TELEGRAM', 'WHATSAPP', 'ZALO', 'MESSENGER')`
+    );
+  });
+
+  it('the migration is NOT APPLIED by the Executor and says how to roll back', () => {
+    const migration = read(MIGRATION);
+    expect(migration).toContain('NOT APPLIED by the Executor');
+    expect(migration).toContain('DROP TABLE "ResellerPublicListing"');
   });
 });

@@ -116,7 +116,10 @@ export async function onboardReseller(
   return serializeResellerProfile(created);
 }
 
-/** Suspend / reactivate / tax status / notes / TRC-20 wallets. The state edges are checked here. */
+/**
+ * Suspend / reactivate / tax status / notes / the inbound TRC-20 wallet. The state edges are
+ * checked here. The View Bonus wallet is deliberately absent: see `payoutWalletUpdateSchema`.
+ */
 export async function patchReseller(
   id: string,
   input: PatchResellerInput,
@@ -176,27 +179,12 @@ export async function patchReseller(
         metadata = { notesChanged: true };
         break;
       case 'set_tron_wallets': {
-        const { registeredTronWallet, payoutWalletTrc20 } = input;
-        if (
-          registeredTronWallet === undefined &&
-          payoutWalletTrc20 === undefined
-        ) {
-          throw new AdminApiError(400, 'INVALID_INPUT', 'Nothing to change');
-        }
-        data = {
-          ...(registeredTronWallet === undefined
-            ? {}
-            : { registeredTronWallet: registeredTronWallet || null }),
-          ...(payoutWalletTrc20 === undefined
-            ? {}
-            : { payoutWalletTrc20: payoutWalletTrc20 || null }),
-        };
+        // Only the inbound wallet. The View Bonus wallet (`payoutWalletTrc20`) is changed by
+        // money-service behind the Step-Up and is never written from this module.
+        data = { registeredTronWallet: input.registeredTronWallet || null };
         action = RESELLER_ADMIN_ACTION.TRON_WALLETS_SET;
-        // which wallet changed, never its address (audit rows carry no payout detail)
-        metadata = {
-          registeredChanged: registeredTronWallet !== undefined,
-          payoutChanged: payoutWalletTrc20 !== undefined,
-        };
+        // THAT it changed, never the address (audit rows carry no payout detail)
+        metadata = { registeredChanged: true, payoutChanged: false };
         break;
       }
     }

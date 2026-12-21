@@ -22,6 +22,7 @@ import {
   ResellerAdminController,
   bonusDecisionBodySchema,
   confirmBodySchema,
+  payoutWalletBodySchema,
   refundBodySchema,
   terminateBreachBodySchema,
 } from './reseller-admin.controller';
@@ -34,6 +35,7 @@ const ROUTES = [
   'refund',
   'terminateBreach',
   'reveal',
+  'setPayoutWallet',
   'decideBonusClaim',
 ] as const;
 
@@ -56,14 +58,14 @@ describe('ResellerAdminController guards', () => {
     }
   );
 
-  it('exposes exactly five routes (a sixth must be added to this test on purpose)', () => {
+  it('exposes exactly six routes (a seventh must be added to this test on purpose)', () => {
     const routes = Object.getOwnPropertyNames(proto).filter(
       (n) => n !== 'constructor'
     );
     expect(routes.sort()).toEqual([...ROUTES].sort());
   });
 
-  it('puts the idempotency interceptor on confirm and the bonus decision, never on the plaintext reveal', () => {
+  it('puts the idempotency interceptor on confirm and the bonus decision, never on the plaintext reveal or the wallet change', () => {
     expect(Reflect.getMetadata(INTERCEPTORS_METADATA, proto.confirm)).toEqual([
       IdempotencyInterceptor,
     ]);
@@ -73,15 +75,19 @@ describe('ResellerAdminController guards', () => {
     expect(
       Reflect.getMetadata(INTERCEPTORS_METADATA, proto.reveal)
     ).toBeUndefined();
+    expect(
+      Reflect.getMetadata(INTERCEPTORS_METADATA, proto.setPayoutWallet)
+    ).toBeUndefined();
   });
 
-  it('declares the five Nest paths', () => {
+  it('declares the six Nest paths', () => {
     const paths = ROUTES.map((r) => Reflect.getMetadata('path', proto[r]));
     expect(paths).toEqual([
       'settlements/:settlementId/confirm',
       'settlements/:settlementId/refund',
       'contracts/:contractId/terminate-breach',
       'resellers/:id/payout-details/reveal',
+      'resellers/:id/payout-wallet',
       'bonus-claims/:claimId/decide',
     ]);
     expect(Reflect.getMetadata('path', ResellerAdminController)).toBe(
@@ -96,6 +102,7 @@ describe('ResellerAdminController bodies', () => {
     refundSettlement: jest.fn().mockResolvedValue({ ok: 2 }),
     terminateForBreach: jest.fn().mockResolvedValue({ ok: 3 }),
     revealPayoutDetails: jest.fn().mockResolvedValue({ ok: 4 }),
+    setPayoutWallet: jest.fn().mockResolvedValue({ ok: 6 }),
   };
   const bonus = {
     decideBonusClaim: jest.fn().mockResolvedValue({ ok: 5 }),
@@ -184,6 +191,68 @@ describe('ResellerAdminController bodies', () => {
       resellerId: 'res-7',
       adminId: 'admin-1',
     });
+  });
+});
+
+describe('the payout-wallet body (hardening 2026-12-21)', () => {
+  const service = {
+    setPayoutWallet: jest.fn().mockResolvedValue({ changed: true }),
+  };
+  const controller = new ResellerAdminController(
+    service as unknown as ResellerAdminService,
+    {} as unknown as ResellerBonusService
+  );
+  const req = { user: { id: 'admin-1' } } as never;
+  const VALID = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+  const TYPO = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6u';
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('passes a valid wallet to the service with the admin id from the token and the id from the path', () => {
+    controller.setPayoutWallet('res-7', { payoutWalletTrc20: VALID }, req);
+    expect(service.setPayoutWallet).toHaveBeenCalledWith({
+      resellerId: 'res-7',
+      adminId: 'admin-1',
+      payoutWalletTrc20: VALID,
+    });
+  });
+
+  it('trims the address, and reads an empty string or null as "clear the wallet"', () => {
+    controller.setPayoutWallet('r', { payoutWalletTrc20: `  ${VALID} ` }, req);
+    expect(service.setPayoutWallet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payoutWalletTrc20: VALID })
+    );
+    controller.setPayoutWallet('r', { payoutWalletTrc20: '' }, req);
+    expect(service.setPayoutWallet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payoutWalletTrc20: null })
+    );
+    controller.setPayoutWallet('r', { payoutWalletTrc20: null }, req);
+    expect(service.setPayoutWallet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payoutWalletTrc20: null })
+    );
+  });
+
+  it.each([
+    [
+      'a one-character typo (shape is fine, checksum is not)',
+      { payoutWalletTrc20: TYPO },
+    ],
+    ['a shape-only string', { payoutWalletTrc20: `T${'a'.repeat(33)}` }],
+    ['a missing key (an empty body must never clear the wallet)', {}],
+    [
+      'an unknown key',
+      { payoutWalletTrc20: VALID, registeredTronWallet: VALID },
+    ],
+    ['a number', { payoutWalletTrc20: 5 }],
+  ])('refuses %s and calls nothing', (_name, body) => {
+    expect(payoutWalletBodySchema.safeParse(body).success).toBe(false);
+    expect(() => controller.setPayoutWallet('r', body, req)).toThrow(
+      BadRequestException
+    );
+    expect(() => controller.setPayoutWallet('r', undefined, req)).toThrow(
+      BadRequestException
+    );
+    expect(service.setPayoutWallet).not.toHaveBeenCalled();
   });
 });
 

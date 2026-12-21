@@ -127,18 +127,29 @@ export const patchResellerSchema = z.discriminatedUnion('action', [
       notes: z.string().trim().max(2000),
     })
     .strict(),
-  /** `''` clears a wallet; an omitted one is left as it is. */
+  /**
+   * The wallet the reseller PAYS FROM (matched against USDT transfers); `''` clears it. The wallet
+   * the View Bonus is paid TO (`payoutWalletTrc20`) is NOT editable here: the schema is strict, so
+   * a client that still sends it is refused, and it changes only through
+   * `payoutWalletUpdateSchema` behind the Step-Up (hardening 2026-12-21).
+   */
   z
     .object({
       action: z.literal('set_tron_wallets'),
-      registeredTronWallet: z
-        .union([z.literal(''), tronAddressSchema])
-        .optional(),
-      payoutWalletTrc20: z.union([z.literal(''), tronAddressSchema]).optional(),
+      registeredTronWallet: z.union([z.literal(''), tronAddressSchema]),
     })
     .strict(),
 ]);
 export type PatchResellerInput = z.infer<typeof patchResellerSchema>;
+
+/**
+ * Change (or, with `''`, clear) the View Bonus wallet. Forwarded to money-service behind the
+ * Step-Up (`POST /api/admin/resellers/[id]/payout-wallet`); money-service checks it again.
+ */
+export const payoutWalletUpdateSchema = z
+  .object({ payoutWalletTrc20: z.union([z.literal(''), tronAddressSchema]) })
+  .strict();
+export type PayoutWalletUpdateInput = z.infer<typeof payoutWalletUpdateSchema>;
 
 const isoDate = z.coerce.date();
 

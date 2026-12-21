@@ -42,8 +42,16 @@ const APPLY_ROUTES = [
   `${BASE}/apply/route.ts`,
 ];
 
+/** Milestone 6d: the public directory has no session at all, so it has its own gate (below). */
+const PUBLIC_ROUTES = [`${BASE}/directory/route.ts`];
+
 const PORTAL_ROUTES = walk(BASE)
-  .filter((f) => f !== `${BASE}/redeem/route.ts` && !APPLY_ROUTES.includes(f))
+  .filter(
+    (f) =>
+      f !== `${BASE}/redeem/route.ts` &&
+      !APPLY_ROUTES.includes(f) &&
+      !PUBLIC_ROUTES.includes(f)
+  )
   .sort();
 
 const EXPECTED = [
@@ -265,4 +273,40 @@ describe('the applicant routes (Milestone 6c)', () => {
       );
     }
   );
+});
+
+describe('the public directory route (Milestone 6d)', () => {
+  it('is exactly one route, GET only: no write method is exported', () => {
+    expect(walk(`${BASE}/directory`).sort()).toEqual(PUBLIC_ROUTES);
+    const src = read(PUBLIC_ROUTES[0]!);
+    expect(src).toMatch(/export async function GET\(/);
+    expect(src).not.toMatch(
+      /export (async )?function (POST|PUT|PATCH|DELETE)\b/
+    );
+  });
+
+  it('reads no session and no client-supplied owner (it is public by design)', () => {
+    const src = read(PUBLIC_ROUTES[0]!);
+    expect(src).not.toMatch(
+      /requireReseller|requireAuth|requireAdmin|getServerSession|getSession/
+    );
+    expect(src).not.toMatch(/resellerId|ownerId|userId/);
+  });
+
+  it('is gated by the program switch and a per-address budget before it reads the database', () => {
+    const src = read(PUBLIC_ROUTES[0]!);
+    const gate = src.indexOf('isResellerProgramEnabled(');
+    const budget = src.indexOf('checkRateLimit(');
+    const lookup = src.indexOf('searchDirectory(');
+    expect(gate).toBeGreaterThan(-1);
+    expect(budget).toBeGreaterThan(gate);
+    expect(lookup).toBeGreaterThan(budget);
+    expect(src).not.toContain('prisma.');
+  });
+
+  it('validates its query with the strict schema and is never indexed', () => {
+    const src = read(PUBLIC_ROUTES[0]!);
+    expect(src).toContain('directoryQuerySchema.safeParse(');
+    expect(src).toContain("'noindex, nofollow'");
+  });
 });

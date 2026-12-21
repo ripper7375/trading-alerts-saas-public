@@ -94,7 +94,22 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
+// Reseller M6d: the public Authorized Reseller Directory, the one page under the protected
+// '/reseller' prefix that a signed-out buyer must reach (to check a seller before paying). EXACT
+// paths only: '/reseller/directory/x' and every other '/reseller/**' route stay protected. The
+// read-only JSON twin is listed too; '/api/**' is never under a protected prefix, so this is
+// documentation plus a guard against a future '/api' prefix being added.
+const PUBLIC_EXACT_PATHS = new Set<string>([
+  '/reseller/directory',
+  '/api/reseller/directory',
+]);
+
 function isProtectedPath(pathname: string): boolean {
+  const trimmed =
+    pathname.length > 1 && pathname.endsWith('/')
+      ? pathname.slice(0, -1)
+      : pathname;
+  if (PUBLIC_EXACT_PATHS.has(trimmed)) return false;
   return PROTECTED_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix));
 }
 

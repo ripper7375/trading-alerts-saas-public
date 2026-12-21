@@ -32,6 +32,8 @@ import {
 import type { ContractDto, ProfileDto } from '../../_lib/types';
 import { ActionDialog, Field, StatusBadge, selectClass } from '../../_lib/ui';
 
+import { PublicListingCard } from './public-listing-card';
+
 interface Props {
   profile: ProfileDto;
   contracts: ContractDto[];
@@ -93,6 +95,13 @@ export function OverviewTab({
     setMessage(text);
     await reload();
     return null;
+  };
+
+  // which of the two wallet fields differ from what is on file (empty = none on file)
+  const walletChange = {
+    registered:
+      wallets.registered.trim() !== (profile.registeredTronWallet ?? ''),
+    payout: wallets.payout.trim() !== (profile.payoutWalletTrc20 ?? ''),
   };
 
   const activeContract = contracts.find((c) => c.status === 'ACTIVE');
@@ -261,6 +270,8 @@ export function OverviewTab({
         </label>
       </div>
 
+      <PublicListingCard resellerId={profile.id} />
+
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">Contracts</CardTitle>
@@ -415,27 +426,44 @@ export function OverviewTab({
         </CardContent>
       </Card>
 
-      {/* TRC-20 wallets */}
+      {/* TRC-20 wallets: the View Bonus wallet needs a Step-Up code, the inbound wallet does not */}
       <ActionDialog
         open={dialog?.kind === 'wallets'}
         title="TRC-20 wallets"
-        description="Check the address with the reseller over a channel you trust: USDT sent to a wrong address cannot be recovered. Leave a field empty to clear it."
+        description="Check the address with the reseller over a channel you trust: USDT sent to a wrong address cannot be recovered. Leave a field empty to clear it. Changing the View Bonus wallet also asks for your authenticator code."
         submitLabel="Save wallets"
-        submitDisabled={[wallets.registered, wallets.payout].some(
-          (value) =>
-            value.trim() !== '' && !TRON_ADDRESS_PATTERN.test(value.trim())
-        )}
+        stepUp={walletChange.payout}
+        submitDisabled={
+          (!walletChange.registered && !walletChange.payout) ||
+          [wallets.registered, wallets.payout].some(
+            (value) =>
+              value.trim() !== '' && !TRON_ADDRESS_PATTERN.test(value.trim())
+          )
+        }
         onClose={() => setDialog(null)}
-        onSubmit={async () => {
-          const r = await adminApi(`${base}`, {
-            method: 'PATCH',
-            json: {
-              action: 'set_tron_wallets',
-              registeredTronWallet: wallets.registered.trim(),
+        onSubmit={async (code) => {
+          // The View Bonus wallet first: a refused code then changes nothing at all.
+          if (walletChange.payout) {
+            const r = await withStepUp(code, `${base}/payout-wallet`, {
               payoutWalletTrc20: wallets.payout.trim(),
-            },
-          });
-          if (!r.ok) return r.error;
+            });
+            if (!r.ok) return r.error;
+          }
+          if (walletChange.registered) {
+            const r = await adminApi(`${base}`, {
+              method: 'PATCH',
+              json: {
+                action: 'set_tron_wallets',
+                registeredTronWallet: wallets.registered.trim(),
+              },
+            });
+            if (!r.ok) {
+              if (walletChange.payout) await reload();
+              return walletChange.payout
+                ? `The View Bonus wallet was saved, but the inbound wallet was refused: ${r.error}`
+                : r.error;
+            }
+          }
           await done('Wallets saved');
           return null;
         }}
@@ -449,7 +477,10 @@ export function OverviewTab({
             }
           />
         </Field>
-        <Field label="View Bonus wallet (outbound)" htmlFor="w-payout">
+        <Field
+          label="View Bonus wallet (outbound, needs a code)"
+          htmlFor="w-payout"
+        >
           <Input
             id="w-payout"
             value={wallets.payout}

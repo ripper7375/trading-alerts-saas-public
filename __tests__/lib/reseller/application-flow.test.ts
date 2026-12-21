@@ -10,6 +10,7 @@
 import { NextRequest } from 'next/server';
 
 import { createDb } from '../../helpers/reseller-application-db';
+import { makeTronAddress } from '../../helpers/tron-address';
 
 jest.mock('server-only', () => ({}));
 jest.mock('@/lib/db/prisma', () => ({
@@ -142,7 +143,7 @@ interface Person {
 const person = (n: number): Person => ({
   idNumber: `AB${1000000 + n}`,
   account: `123456780${n}`,
-  wallet: `T${String(n).repeat(33)}`,
+  wallet: makeTronAddress(n), // a real Base58Check address: a made-up T... string no longer passes
   files: `person-${n}`,
 });
 

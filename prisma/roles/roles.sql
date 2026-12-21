@@ -109,6 +109,9 @@ GRANT SELECT ON TABLE "user_sessions" TO money_svc;
 -- No grant on "ResellerCodeBatch" or "ResellerVideoSubmission" (the latter holds the encrypted Spark
 -- Ads / Partnership Ads codes; only the monolith opens them).
 GRANT SELECT ON TABLE "ResellerProfile" TO money_svc;
+-- Hardening 2026-12-21: the Step-Up payout-wallet endpoint writes ONE column of the profile and no other;
+-- mirrors prisma/migrations/20261221010000_grant_money_svc_reseller_payout_wallet/migration.sql exactly.
+GRANT UPDATE ("payoutWalletTrc20") ON TABLE "ResellerProfile" TO money_svc;
 GRANT SELECT, UPDATE ON TABLE "ResellerContract", "ResellerCode" TO money_svc;
 GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;
 GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;
