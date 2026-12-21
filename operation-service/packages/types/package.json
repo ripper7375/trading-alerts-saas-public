@@ -26,6 +26,14 @@
     "./tier": {
       "types": "./dist/tier/index.d.ts",
       "default": "./dist/tier/index.js"
+    },
+    "./user-ban": {
+      "types": "./dist/user-ban/index.d.ts",
+      "default": "./dist/user-ban/index.js"
+    },
+    "./user-ban-server": {
+      "types": "./dist/user-ban-server/index.d.ts",
+      "default": "./dist/user-ban-server/index.js"
     }
   },
   "typesVersions": {
@@ -41,6 +49,12 @@
       ],
       "tier": [
         "dist/tier/index.d.ts"
+      ],
+      "user-ban": [
+        "dist/user-ban/index.d.ts"
+      ],
+      "user-ban-server": [
+        "dist/user-ban-server/index.d.ts"
       ]
     }
   },
