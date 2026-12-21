@@ -1,0 +1,114 @@
+/**
+ * @jest-environment node
+ *
+ * The public `/reseller` page (PR #614) is aligned with the shipped Reseller Program (M6a-M6d).
+ * These checks run on the real dictionaries, in all 20 locales, because the page itself is tested
+ * with an identity translator:
+ *  - M-01/M-02: no margin percentage, bonus rate, dollar figure or example payout is advertised;
+ *    commercial terms are pointed at Schedule A.
+ *  - M-03: the payment rails are USDT/TRC-20, Wise and Skrill (never Wise only), the daily
+ *    09:00 -> 10:00 ICT cutoff and the code top-up stacking are stated.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DIR = path.join(process.cwd(), 'lib', 'i18n', 'dictionaries');
+const PREFIX = 'reseller.landing.';
+
+const dictionaries = fs
+  .readdirSync(DIR)
+  .filter((name) => name.endsWith('.json'))
+  .map((name) => ({
+    locale: name.replace(/\.json$/, ''),
+    entries: JSON.parse(
+      fs.readFileSync(path.join(DIR, name), 'utf8')
+    ) as Record<string, string>,
+  }));
+
+function landing(entries: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(entries)
+      .filter(([key]) => key.startsWith(PREFIX))
+      .map(([key, value]) => [key.slice(PREFIX.length), value])
+  );
+}
+
+describe('reseller.landing.* copy (all locales)', () => {
+  it('covers the 20 dictionaries', () => {
+    expect(dictionaries).toHaveLength(20);
+  });
+
+  describe.each(dictionaries)('$locale', ({ entries }) => {
+    const copy = landing(entries);
+
+    it('advertises no margin percentage, bonus rate, dollar figure or example payout', () => {
+      expect(copy['example']).toBeUndefined();
+      for (const [key, value] of Object.entries(copy)) {
+        expect({ key, hasPercent: /\d\s*%|%\s*\d/.test(value) }).toEqual({
+          key,
+          hasPercent: false,
+        });
+        expect({
+          key,
+          hasMoney: /\$\s*\d|\{(min|low|high)\}/.test(value),
+        }).toEqual({
+          key,
+          hasMoney: false,
+        });
+        expect({
+          key,
+          hasRate: /18\.75|37\.50|0\.75|1\.50/.test(value),
+        }).toEqual({
+          key,
+          hasRate: false,
+        });
+      }
+    });
+
+    it('names USDT (TRC-20), Wise and Skrill, not Wise alone, for payment and bonus', () => {
+      for (const key of ['step5_text', 'payout']) {
+        expect(copy[key]).toContain('USDT');
+        expect(copy[key]).toContain('TRC-20');
+        expect(copy[key]).toContain('Wise');
+        expect(copy[key]).toContain('Skrill');
+      }
+    });
+
+    it('states the 09:00 ICT cutoff and the 10:00 ICT activation', () => {
+      const text = copy['step6_text'] ?? '';
+      for (const needle of ['09:00', '02:00', '10:00', '03:00', 'ICT']) {
+        expect(text).toContain(needle);
+      }
+    });
+
+    it('explains top-up stacking with its placeholders', () => {
+      for (const name of ['current', 'added', 'total', 'max']) {
+        expect(copy['topup_text']).toContain(`{${name}}`);
+      }
+    });
+
+    it('keeps the email placeholder and has the new button and notice keys', () => {
+      expect(copy['apply_email']).toContain('{email}');
+      for (const key of [
+        'apply',
+        'verify',
+        'redeem',
+        'unavailable_title',
+        'unavailable_text',
+        'topup_title',
+      ]) {
+        expect(typeof copy[key]).toBe('string');
+        expect(copy[key]?.length).toBeGreaterThan(3);
+      }
+    });
+  });
+
+  it('points commercial terms at Schedule A and states no figure in English', () => {
+    const en = landing(
+      dictionaries.find((d) => d.locale === 'en-US')?.entries ?? {}
+    );
+    expect(en['terms_note']).toContain('Schedule A');
+    expect(en['margin_value']).not.toMatch(/\d/);
+    expect(en['bonus_value']).toMatch(/maximum/i);
+  });
+});

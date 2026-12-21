@@ -94,12 +94,17 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-// Reseller M6d: the public Authorized Reseller Directory, the one page under the protected
-// '/reseller' prefix that a signed-out buyer must reach (to check a seller before paying). EXACT
-// paths only: '/reseller/directory/x' and every other '/reseller/**' route stay protected. The
-// read-only JSON twin is listed too; '/api/**' is never under a protected prefix, so this is
-// documentation plus a guard against a future '/api' prefix being added.
+// Reseller public pages: the program introduction ('/reseller', PR #614) and, from M6d, the
+// Authorized Reseller Directory, the one page under the protected '/reseller/' prefix that a
+// signed-out buyer must reach (to check a seller before paying). EXACT paths only:
+// '/reseller/directory/x', '/reseller/apply', '/reseller/dashboard' and every other '/reseller/**'
+// route stay protected. The read-only JSON twin is listed too; '/api/**' is never under a
+// protected prefix, so this is documentation plus a guard against a future '/api' prefix being
+// added.
 const PUBLIC_EXACT_PATHS = new Set<string>([
+  // The public introduction to the program (PR #614), with or without a trailing slash: the
+  // protected prefix below ends in '/', so a bare '/reseller/' would otherwise match it.
+  '/reseller',
   '/reseller/directory',
   '/api/reseller/directory',
 ]);

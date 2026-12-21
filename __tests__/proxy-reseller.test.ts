@@ -2,7 +2,10 @@
  * @jest-environment node
  *
  * Milestone 5: `/reseller/**` is a protected prefix (signed-out visitors go to /login with a
- * return address). `/reseller` itself is the public introduction to the program, the customer `/redeem` page stays public and Pixel-free, and `/reseller`
+ * return address). Exactly three things stay public: `/reseller` (the introduction to the program,
+ * PR #614), `/reseller/directory` (the Authorized Reseller verifier, M6d) and its JSON twin
+ * `/api/reseller/directory`. `/reseller/apply`, `/reseller/dashboard` and every other path below
+ * `/reseller` are gated. The customer `/redeem` page stays public and Pixel-free, and `/reseller`
  * is NOT a Pixel-free root. `/api/reseller/**` is covered by the central CSRF check.
  * (node, not jsdom: proxy.ts calls crypto.randomUUID() for the CSP nonce.)
  */
@@ -49,7 +52,8 @@ describe('/reseller portal gate', () => {
     }
   );
 
-  it.each(['/reseller', '/th/reseller'])(
+  // The exact landing page `/reseller` is public (PR #614); only the paths below it are gated.
+  it.each(['/reseller', '/reseller/', '/th/reseller', '/th/reseller/'])(
     'leaves the program introduction at %s public',
     async (path) => {
       const response = await proxy(makeRequest(path));
@@ -78,16 +82,48 @@ describe('/reseller portal gate', () => {
   it.each([
     '/reseller/directory/extra',
     '/reseller/directory/admin',
+    '/reseller/directory-x',
     '/reseller/apply',
+    '/reseller/apply/status',
     '/reseller/dashboard',
+    '/reseller/dashboard/codes',
+    '/reseller/anything-else',
+    '/th/reseller/apply',
+    '/th/reseller/directory/extra',
   ])('still sends a signed-out visitor from %s to /login', async (path) => {
     (getToken as jest.Mock).mockResolvedValueOnce(null);
 
     const response = await proxy(makeRequest(path));
 
     expect(response.status).toBe(307);
-    expect(response.headers.get('location') ?? '').toContain('/login');
+    const location = response.headers.get('location') ?? '';
+    expect(location).toContain('/login');
+    expect(location).toContain(`callbackUrl=${encodeURIComponent(path)}`);
   });
+
+  // The Apply button on the public /reseller page points here, so a signed-out applicant must come
+  // back to the form after signing in, and a signed-in one must pass straight through.
+  it('sends a signed-out applicant to /login and back to /reseller/apply', async () => {
+    (getToken as jest.Mock).mockResolvedValueOnce(null);
+
+    const response = await proxy(makeRequest('/reseller/apply'));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location') ?? '').toContain(
+      `callbackUrl=${encodeURIComponent('/reseller/apply')}`
+    );
+  });
+
+  it.each(['/reseller/apply', '/reseller/dashboard'])(
+    'passes a signed-in visitor through to %s',
+    async (path) => {
+      (getToken as jest.Mock).mockResolvedValueOnce({ id: 'user-1' });
+
+      const response = await proxy(makeRequest(path));
+
+      expect(response.headers.get('location')).toBeNull();
+    }
+  );
 
   it('passes a signed-in visitor through', async () => {
     (getToken as jest.Mock).mockResolvedValueOnce({ id: 'user-1' });

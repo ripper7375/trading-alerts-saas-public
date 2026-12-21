@@ -3,10 +3,10 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowRight, Check } from 'lucide-react';
 
-import { ContactSupportButton } from '@/components/reseller/contact-support-button';
-import { formatCurrencyAmount } from '@/lib/country-config';
+import { Button } from '@/components/ui/button';
 import { localizedMetadata } from '@/lib/i18n/server-metadata';
 import { getServerLocaleTools } from '@/lib/i18n/server-translator';
+import { isResellerProgramEnabled } from '@/lib/reseller/config';
 import { isResellerAccount } from '@/lib/reseller/membership';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -27,14 +27,6 @@ export const dynamic = 'force-dynamic';
 
 const SUPPORT_EMAIL = 'support@davintrade.app';
 
-/**
- * The ranges Davin approved for this public page (2026-12-20). They are advertising ranges, not the
- * program settings: each reseller's real rates are stamped on their contract.
- */
-const GROSS_MARGIN_PERCENT = { min: 40, max: 60 };
-const BONUS_PER_1000_VIEWS_USD = { min: 0.75, max: 1.5 };
-const EXAMPLE_VIEWS = 25_600;
-
 type Party = 'davintrade' | 'you' | 'customer';
 
 /** Grid columns a step covers on wide screens: from the lane it starts in to the lane it reaches. */
@@ -52,20 +44,21 @@ function fill(text: string, values: Record<string, string | number>): string {
 }
 
 /**
- * `/reseller` -- the public introduction to the reseller program. A reseller is sent on to
- * `/reseller/dashboard`. No wholesale or retail price appears here (Agreement 8.2).
+ * `/reseller` -- the public introduction to the program. A reseller is sent on to
+ * `/reseller/dashboard`. No wholesale price, retail price, margin percentage, bonus rate or example
+ * payout appears here (Agreement 8.2, workflow risks M-01/M-02): every commercial figure lives in
+ * the partner's Schedule A and in SystemConfig. While the program is off (dark launch, M-04) the
+ * page stays readable but offers no Apply or Redeem button, only an invite-only notice.
  */
 export default async function ResellerProgramPage(): Promise<React.ReactElement> {
   if (await isResellerAccount()) {
     redirect('/reseller/dashboard');
   }
 
+  const enabled = await isResellerProgramEnabled();
   const { t, language } = await getServerLocaleTools();
-  const usd = (amount: number): string =>
-    formatCurrencyAmount(amount, { currency: 'USD', language });
   const count = (value: number): string =>
     new Intl.NumberFormat(language).format(value);
-  const blocks = Math.floor(EXAMPLE_VIEWS / 1000);
 
   const names: Record<Party, string> = {
     davintrade: 'DavinTrade',
@@ -131,15 +124,56 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
     t('reseller.landing.rule_tax'),
   ];
 
-  const contact = (
+  const email = (
+    <a
+      href={`mailto:${SUPPORT_EMAIL}`}
+      className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+    >
+      {fill(t('reseller.landing.apply_email'), { email: SUPPORT_EMAIL })}
+    </a>
+  );
+
+  // Dark launch: no button that leads to a disabled screen, just a plain notice.
+  const contact = enabled ? (
     <div className="flex flex-col items-start gap-3">
-      <ContactSupportButton label={t('reseller.landing.apply')} />
-      <a
-        href={`mailto:${SUPPORT_EMAIL}`}
-        className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          asChild
+          className="h-auto whitespace-normal bg-amber-500 px-6 py-3 text-base font-bold text-slate-950 hover:bg-amber-400"
+        >
+          <Link href="/reseller/apply" prefetch={false}>
+            {t('reseller.landing.apply')}
+          </Link>
+        </Button>
+        <Button
+          asChild
+          variant="outline"
+          className="h-auto whitespace-normal px-6 py-3 text-base font-semibold"
+        >
+          <Link href="/reseller/directory" prefetch={false}>
+            {t('reseller.landing.verify')}
+          </Link>
+        </Button>
+      </div>
+      <Link
+        href="/redeem"
+        prefetch={false}
+        className="text-sm font-semibold text-amber-700 underline underline-offset-4 dark:text-amber-400"
       >
-        {fill(t('reseller.landing.apply_email'), { email: SUPPORT_EMAIL })}
-      </a>
+        {t('reseller.landing.redeem')}
+      </Link>
+      {email}
+    </div>
+  ) : (
+    <div
+      role="status"
+      className="max-w-2xl space-y-2 rounded-xl border border-amber-500/40 bg-background/60 p-4"
+    >
+      <p className="font-bold">{t('reseller.landing.unavailable_title')}</p>
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        {t('reseller.landing.unavailable_text')}
+      </p>
+      {email}
     </div>
   );
 
@@ -238,6 +272,18 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
               ))}
             </ol>
           </div>
+
+          <div className="mt-8 rounded-xl border border-border bg-card p-5 text-card-foreground">
+            <h3 className="font-bold">{t('reseller.landing.topup_title')}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {fill(t('reseller.landing.topup_text'), {
+                current: count(10),
+                added: count(30),
+                total: count(40),
+                max: count(365),
+              })}
+            </p>
+          </div>
         </section>
 
         <section
@@ -254,7 +300,7 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
                 {t('reseller.landing.margin_title')}
               </h3>
               <p className="text-balance text-2xl font-extrabold text-amber-700 dark:text-amber-400">
-                {fill(t('reseller.landing.margin_value'), GROSS_MARGIN_PERCENT)}
+                {t('reseller.landing.margin_value')}
               </p>
               <p className="leading-relaxed text-muted-foreground">
                 {t('reseller.landing.margin_text')}
@@ -266,10 +312,7 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
                 {t('reseller.landing.bonus_title')}
               </h3>
               <p className="text-balance text-2xl font-extrabold text-amber-700 dark:text-amber-400">
-                {fill(t('reseller.landing.bonus_value'), {
-                  min: usd(BONUS_PER_1000_VIEWS_USD.min),
-                  max: usd(BONUS_PER_1000_VIEWS_USD.max),
-                })}
+                {t('reseller.landing.bonus_value')}
               </p>
               <p className="leading-relaxed text-muted-foreground">
                 {t('reseller.landing.bonus_text')}
@@ -279,14 +322,6 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
               </h4>
               <p className="leading-relaxed text-muted-foreground">
                 {t('reseller.landing.formula')}
-              </p>
-              <p className="rounded-xl bg-muted p-4 text-sm leading-relaxed">
-                {fill(t('reseller.landing.example'), {
-                  views: count(EXAMPLE_VIEWS),
-                  blocks: count(blocks),
-                  low: usd(blocks * BONUS_PER_1000_VIEWS_USD.min),
-                  high: usd(blocks * BONUS_PER_1000_VIEWS_USD.max),
-                })}
               </p>
               <h4 className="pt-2 font-semibold">
                 {t('reseller.landing.payout_title')}
