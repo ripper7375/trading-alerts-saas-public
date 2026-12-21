@@ -3,7 +3,7 @@
 - **Date:** 2026-12-21 (file name follows the order: `2026-12-20-reseller-m6d`)
 - **Worktree:** `D:\SaaS Project\wt-reseller-m6d`, branch `feat/reseller-m6d` from `main` `b9efe6a0`
   (sparse checkout without `seed-code/`: a full checkout fails with `Filename too long`).
-- **State:** **uncommitted** on purpose (nothing committed, nothing pushed). Migration written,
+- **State:** committed locally on `feat/reseller-m6d` (not pushed, not merged). Migration written,
   **not applied** to staging or production.
 
 ## Before this can go live
