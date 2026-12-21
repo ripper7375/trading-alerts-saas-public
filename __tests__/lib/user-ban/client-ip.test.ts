@@ -397,3 +397,33 @@ describe('isPublicIp', () => {
     expect(isPublicIp('hello')).toBe(false);
   });
 });
+
+describe('normalizeIp: quotes around the value', () => {
+  it('strips any number of surrounding double quotes and keeps the address', () => {
+    expect(normalizeIp('"203.0.113.7"')).toBe('203.0.113.7');
+    expect(normalizeIp('""203.0.113.7""')).toBe('203.0.113.7');
+    expect(normalizeIp('  "2001:db8::1"  ')).toBe('2001:db8::1');
+  });
+
+  it('rejects an inner quote and a value made only of quotes', () => {
+    expect(normalizeIp('203.0.113."7')).toBeNull();
+    expect(normalizeIp('""')).toBeNull();
+  });
+
+  // Regression for CodeQL "polynomial regular expression on uncontrolled data": a header value that
+  // is a long run of quotes must be rejected in linear time, not backtrack quadratically.
+  it('rejects a very long run of quotes quickly', () => {
+    // The old `/^"+|"+$/g` needed about 0.4 s for 20,000 quotes between two letters and grew with
+    // the square of the length, so 200,000 would have taken tens of seconds.
+    const hostile = `x${'"'.repeat(200_000)}x`;
+    const started = Date.now();
+    expect(normalizeIp(hostile)).toBeNull();
+    expect(
+      resolveClientIp(
+        { 'x-forwarded-for': hostile } as never,
+        CLIENT_IP_PROFILE_UNTRUSTED
+      ).trusted
+    ).toBe(false);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});

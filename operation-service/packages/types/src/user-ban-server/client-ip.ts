@@ -234,9 +234,27 @@ interface ParsedIp {
   readonly parts: readonly number[];
 }
 
+/**
+ * Removes leading and trailing double quotes in one linear pass. The header value is attacker
+ * controlled, so this avoids a regex such as `/^"+|"+$/g`, which backtracks quadratically on a long
+ * run of quotes (CodeQL: polynomial regular expression on uncontrolled data).
+ */
+function stripQuotes(value: string): string {
+  const quote = 34; // '"'
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === quote) {
+    start += 1;
+  }
+  while (end > start && value.charCodeAt(end - 1) === quote) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+}
+
 /** Strips brackets, a port and surrounding quotes, then validates and canonicalises. */
 export function parseClientIp(input: string): ParsedIp | null {
-  let text = input.trim().replace(/^"+|"+$/g, '');
+  let text = stripQuotes(input.trim());
   if (text === '' || text.length > 64 || !/^[0-9a-zA-Z.:[\]%]+$/.test(text)) {
     return null;
   }
