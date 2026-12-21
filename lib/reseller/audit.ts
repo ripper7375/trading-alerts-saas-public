@@ -46,6 +46,8 @@ export const RESELLER_ADMIN_ACTION = {
   APPLICATION_REJECTED: 'APPLICATION_REJECTED',
   APPLICATION_ONBOARDED: 'APPLICATION_ONBOARDED',
   APPLICATION_PII_PURGED: 'APPLICATION_PII_PURGED',
+  // Milestone 6d: an Admin changed what the public directory shows (or hides) for a reseller.
+  PUBLIC_LISTING_UPDATED: 'PUBLIC_LISTING_UPDATED',
 } as const;
 
 export interface AuditInput {

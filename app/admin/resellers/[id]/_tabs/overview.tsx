@@ -32,6 +32,8 @@ import {
 import type { ContractDto, ProfileDto } from '../../_lib/types';
 import { ActionDialog, Field, StatusBadge, selectClass } from '../../_lib/ui';
 
+import { PublicListingCard } from './public-listing-card';
+
 interface Props {
   profile: ProfileDto;
   contracts: ContractDto[];
@@ -267,6 +269,8 @@ export function OverviewTab({
           />
         </label>
       </div>
+
+      <PublicListingCard resellerId={profile.id} />
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">

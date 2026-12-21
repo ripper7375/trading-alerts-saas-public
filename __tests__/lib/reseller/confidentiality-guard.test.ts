@@ -470,3 +470,240 @@ describe('reseller application KYC columns', () => {
     expect(serializers).not.toMatch(/\.\.\.row\b/);
   });
 });
+
+/**
+ * Milestone 6d: the public Authorized Reseller Directory answers anybody, with no session. It may
+ * say who is authorized (handle, country, three-value status, and for a verified AND published
+ * partner the public brand and chat handle). It must NEVER carry a legal name, e-mail, KYC datum,
+ * payout or tax field, score, suspension reason, note, private messaging handle, contract number or
+ * any commercial figure (PDPA, Agreement 8.2).
+ */
+describe('the public reseller directory (Milestone 6d)', () => {
+  const DIRECTORY_FILES = [
+    'lib/reseller/directory.ts',
+    'app/api/reseller/directory/route.ts',
+    'app/reseller/directory/page.tsx',
+    'components/reseller/directory/directory-card.tsx',
+    'components/reseller/directory/directory-view.tsx',
+  ];
+
+  // Code only: a comment may say what the file refuses to read.
+  const code = (file: string): string =>
+    read(file)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+
+  const FORBIDDEN_NAMES =
+    /\b(fullLegalName|entityName|contactEmail|validationScore|validationTier|hardGatesPassed|verificationChecklist|personalInfoEncrypted|payoutMethod|payoutDetailsEncrypted|payoutDetailsMasked|taxIdEncrypted|taxDocKey|taxDocStatus|suspensionReason|suspendedAt|messagingHandle|messagingChannel|contractNumber|scheduleASha256|registeredTronWallet|payoutWalletTrc20|complianceStrikes|utmUrl|idNumberHmac|bankAccountHmac|phoneMasked|notes)\b|wholesalePriceUsd|retailPriceUsd|viewBonus|amountUsd|reseller_(wholesale|retail|view_bonus)/;
+
+  it('finds the directory files', () => {
+    for (const file of DIRECTORY_FILES) {
+      expect(fs.existsSync(path.join(ROOT, file))).toBe(true);
+    }
+  });
+
+  it.each(DIRECTORY_FILES)(
+    '%s names no private column, score, payout or price',
+    (file) => {
+      expect(code(file)).not.toMatch(FORBIDDEN_NAMES);
+    }
+  );
+
+  it('only the admin operations touch the listing table; the directory reaches it through the relation select', () => {
+    const accessors = [...walk('app'), ...walk('components'), ...walk('lib')]
+      .filter((f) => /\.resellerPublicListing\b/.test(code(f)))
+      .sort();
+    expect(accessors).toEqual(['lib/reseller/public-listing-ops.ts']);
+    expect(code('lib/reseller/directory.ts')).toContain('publicListing:');
+  });
+
+  it('is a Pixel-free root and is never indexed (page robots, API X-Robots-Tag)', () => {
+    expect(read('lib/consent/paths.ts')).toContain("'/reseller/directory'");
+    expect(read('app/reseller/directory/page.tsx')).toMatch(
+      /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/
+    );
+    expect(read('app/api/reseller/directory/route.ts')).toContain(
+      "'noindex, nofollow'"
+    );
+  });
+
+  it('opens external channel links with noopener noreferrer', () => {
+    expect(read('components/reseller/directory/directory-card.tsx')).toContain(
+      'rel="noopener noreferrer"'
+    );
+  });
+});
+
+describe('the public reseller directory never returns what it was not meant to', () => {
+  // Every private field a ResellerProfile / listing could carry, with a sentinel value.
+  const POISON = {
+    id: 'SENTINEL-ID',
+    userId: 'SENTINEL-USER',
+    fullLegalName: 'SENTINEL-LEGAL-NAME',
+    entityName: 'SENTINEL-ENTITY',
+    contactEmail: 'sentinel-email@example.com',
+    messagingChannel: 'SENTINEL-CHAN',
+    messagingHandle: 'SENTINEL-PRIVATE-HANDLE',
+    validationScore: 987654,
+    validationTier: 'SENTINEL-TIER',
+    hardGatesPassed: true,
+    verificationChecklist: { s: 'SENTINEL-CHECKLIST' },
+    personalInfoEncrypted: 'SENTINEL-PII',
+    payoutMethod: 'SENTINEL-PAYOUT',
+    payoutDetailsEncrypted: 'SENTINEL-PAYOUT-CIPHER',
+    taxIdEncrypted: 'SENTINEL-TAX-CIPHER',
+    taxDocKey: 'SENTINEL-TAXKEY',
+    suspensionReason: 'SENTINEL-SUSPENSION-REASON',
+    notes: 'SENTINEL-NOTES',
+    contractNumber: 'SENTINEL-DT-RSL-2026-0001',
+    wholesalePriceUsd: '123456.78',
+    retailPriceUsd: '765432.10',
+    viewBonusRatePer1kUsd: '4242.42',
+    registeredTronWallet: 'SENTINEL-WALLET',
+    utmUrl: 'https://davintrade.com/SENTINEL-UTM',
+    updatedBy: 'SENTINEL-ADMIN',
+    consentedAt: new Date('2026-01-01T00:00:00.000Z'),
+  };
+
+  function poisonedRow(status: string, published: boolean) {
+    return {
+      ...POISON,
+      partnerHandle: 'TONY',
+      country: 'TH',
+      status,
+      primaryPlatform: 'TIKTOK',
+      primaryChannelUrl: 'https://tiktok.com/@tony',
+      contracts: [
+        {
+          ...POISON,
+          status: status === 'TERMINATED' ? 'TERMINATED_BREACH' : 'ACTIVE',
+          startDate: new Date('2026-03-15T00:00:00.000Z'),
+          endDate: new Date(Date.now() + 200 * 86_400_000),
+        },
+      ],
+      publicListing: {
+        ...POISON,
+        isPublished: published,
+        displayName: 'Tony Gold Deals',
+        publicContactChannel: 'LINE',
+        publicContactHandle: '@tonygold',
+      },
+    };
+  }
+
+  const findFirst = jest.fn();
+  const findMany = jest.fn();
+  const count = jest.fn();
+
+  beforeEach(() => {
+    jest.resetModules();
+    jest.doMock('server-only', () => ({}));
+    jest.doMock('@/lib/db/prisma', () => ({
+      prisma: {
+        resellerProfile: {
+          findFirst: (...a: unknown[]) => findFirst(...a),
+          findMany: (...a: unknown[]) => findMany(...a),
+          count: (...a: unknown[]) => count(...a),
+        },
+      },
+    }));
+    jest.doMock('@/lib/reseller/config', () => ({
+      isResellerProgramEnabled: async () => true,
+    }));
+    jest.doMock('@/lib/rate-limit', () => ({
+      checkRateLimit: async () => ({ success: true }),
+    }));
+    findFirst.mockReset();
+    findMany.mockReset().mockResolvedValue([]);
+    count.mockReset().mockResolvedValue(0);
+  });
+
+  async function call(query: string): Promise<string> {
+    const { NextRequest } = await import('next/server');
+    const { GET } = await import('@/app/api/reseller/directory/route');
+    const response = await GET(
+      new NextRequest(`http://localhost:3000/api/reseller/directory${query}`, {
+        headers: { 'x-real-ip': '203.0.113.9' },
+      })
+    );
+    expect(response.status).toBe(200);
+    return await response.text();
+  }
+
+  const FORBIDDEN_KEYS = [
+    'fullLegalName',
+    'contactEmail',
+    'validationScore',
+    'payoutDetailsEncrypted',
+    'taxIdEncrypted',
+    'suspensionReason',
+    'notes',
+    'messagingHandle',
+    'contractNumber',
+    'wholesalePriceUsd',
+    'retailPriceUsd',
+    'viewBonusRatePer1kUsd',
+    'personalInfoEncrypted',
+    'updatedBy',
+    'consentedAt',
+    '"id"',
+    'userId',
+  ];
+
+  function expectClean(body: string): void {
+    expect(body).not.toMatch(/SENTINEL|987654|123456\.78|765432\.10|4242\.42/);
+    for (const key of FORBIDDEN_KEYS) expect(body).not.toContain(key);
+  }
+
+  it('browse: a published, verified partner exposes only the public card fields', async () => {
+    count.mockResolvedValue(1);
+    findMany.mockResolvedValue([poisonedRow('ACTIVE', true)]);
+
+    const body = await call('');
+
+    expectClean(body);
+    const item = JSON.parse(body).items[0];
+    expect(Object.keys(item).sort()).toEqual(
+      [
+        'country',
+        'displayName',
+        'partnerHandle',
+        'primaryChannelUrl',
+        'primaryPlatform',
+        'publicContactChannel',
+        'publicContactHandle',
+        'status',
+        'verifiedSinceYearMonth',
+      ].sort()
+    );
+  });
+
+  it.each([
+    ['SUSPENDED', true],
+    ['TERMINATED', true],
+    ['ACTIVE', false],
+  ])(
+    'verify: %s (published: %s) exposes only handle, country and status',
+    async (status, published) => {
+      findFirst.mockResolvedValue(poisonedRow(status, published));
+
+      const body = await call('?q=%40tony');
+
+      expectClean(body);
+      expect(body).not.toMatch(/Tony Gold|tonygold|tiktok/i);
+      const item = JSON.parse(body).items[0];
+      expect(Object.keys(item).sort()).toEqual(
+        ['country', 'partnerHandle', 'status'].sort()
+      );
+    }
+  );
+
+  it('the select the directory sends names none of the poisoned fields', async () => {
+    findFirst.mockResolvedValue(poisonedRow('ACTIVE', true));
+    await call('?q=tony');
+    const select = JSON.stringify(findFirst.mock.calls[0][0].select);
+    for (const key of Object.keys(POISON)) {
+      expect(select).not.toContain(`"${key}"`);
+    }
+  });
+});
