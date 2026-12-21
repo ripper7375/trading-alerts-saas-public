@@ -165,6 +165,8 @@ export const hi: EmailMessages = {
   'subscription.billing': 'बिलिंग:',
   'subscription.trial':
     '7 दिन का निःशुल्क ट्रायल: ट्रायल समाप्त होने तक आपके कार्ड से शुल्क नहीं लिया जाएगा।',
+  'subscription.carried':
+    'आपके पिछले प्लान या ट्रायल में अभी दिन बचे थे। वे सुरक्षित हैं: आपका नया भुगतान उनके बाद शुरू होता है। **आगे बढ़ाए गए दिन:** {days}। **आपका PRO अब इस तारीख तक चलेगा:** {date}।',
   'subscription.proHeading': 'Pro में आपको क्या मिलता है:',
   'subscription.pro1': '**100 प्राइस अलर्ट** - ट्रेडिंग का कोई मौका न चूकें',
   'subscription.pro2':

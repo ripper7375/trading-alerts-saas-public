@@ -160,6 +160,8 @@ export const ko: EmailMessages = {
   'subscription.billing': '결제:',
   'subscription.trial':
     '7일 무료 체험: 체험이 끝날 때까지 카드에 요금이 청구되지 않습니다.',
+  'subscription.carried':
+    '이전 요금제 또는 체험 기간에 남은 일수가 있었습니다. 남은 일수는 그대로 유지되며, 이번 결제는 그 이후부터 시작됩니다. **이월된 일수:** {days}. **PRO 이용 기간:** {date}까지.',
   'subscription.proHeading': 'Pro에서 제공되는 기능:',
   'subscription.pro1': '**가격 알림 100개** - 거래 기회를 놓치지 마세요',
   'subscription.pro2':

@@ -169,6 +169,8 @@ export const id: EmailMessages = {
   'subscription.billing': 'Penagihan:',
   'subscription.trial':
     'Uji coba gratis 7 hari: kartu Anda tidak akan ditagih sampai uji coba berakhir.',
+  'subscription.carried':
+    'Anda masih memiliki sisa hari pada paket atau masa uji coba sebelumnya. Sisa hari itu dipertahankan: pembayaran baru Anda dimulai setelahnya. **Hari yang dibawa:** {days}. **PRO Anda kini berlaku hingga:** {date}.',
   'subscription.proHeading': 'Yang Anda dapatkan dengan Pro:',
   'subscription.pro1':
     '**100 peringatan harga** - Jangan lewatkan peluang trading',

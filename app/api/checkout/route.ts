@@ -12,6 +12,11 @@ import { getServerSession } from 'next-auth';
 
 import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import {
+  heldPlanKindOf,
+  runningTrialEndOf,
+  trialEndForCheckout,
+} from '@/lib/billing/held-plan';
+import {
   getAnnualPriceUsd,
   getBasePriceUsd,
   getDiscountPercent,
@@ -113,6 +118,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     const { id: userId, email, tier } = session.user;
+    const nowMs = Date.now();
 
     // Validate email exists
     if (!email) {
@@ -126,8 +132,46 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Check if user is already PRO
-    if (tier === 'PRO') {
+    // Look up first: `Subscription.userId` is unique, so a returning row
+    // here (any status -- ACTIVE, CANCELED, etc.) means this account has
+    // subscribed before. Also reused below to attach `customer_update` for
+    // an existing Stripe customer -- see createCheckoutSession's
+    // davintrade-vat-stack doc comment -- and says which plan the account
+    // holds (`heldPlanKindOf`).
+    const existingSubscription = await prisma.subscription.findUnique({
+      where: { userId },
+      select: {
+        stripeCustomerId: true,
+        status: true,
+        stripeSubscriptionId: true,
+        dLocalPaymentId: true,
+        billingProvider: true,
+        expiresAt: true,
+      },
+    });
+
+    // TA-X1 / D12: the 7-day free trial is single-use. Eligible only when the
+    // account has never used a trial (`hasUsedFreeTrial`, `hasUsedStripeTrial`)
+    // and has no Subscription row. Fail-closed: a missing user row means no
+    // trial.
+    const trialHistory = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        hasUsedFreeTrial: true,
+        hasUsedStripeTrial: true,
+        trialStatus: true,
+        trialEndDate: true,
+      },
+    });
+
+    // A PRO account cannot buy a second plan. The one exception is an account
+    // that is only in a running trial (no plan held): it may subscribe before
+    // the trial ends, and the days left are not paid for twice.
+    const runningTrialEnd = runningTrialEndOf(trialHistory, nowMs);
+    if (
+      tier === 'PRO' &&
+      (runningTrialEnd === null || heldPlanKindOf(existingSubscription, nowMs))
+    ) {
       return NextResponse.json(
         {
           error: 'Already subscribed',
@@ -137,6 +181,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 400 }
       );
     }
+    // Billing starts the day the running trial ends (null: charge at once).
+    const trialCarryEnd = trialEndForCheckout(runningTrialEnd, nowMs);
 
     // Parse optional affiliate code and billing period from request body
     let affiliateCode: string | undefined;
@@ -189,30 +235,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Look up first: `Subscription.userId` is unique, so a returning row
-    // here (any status -- ACTIVE, CANCELED, etc.) means this account has
-    // subscribed before. Also reused below to attach `customer_update` for
-    // an existing Stripe customer -- see createCheckoutSession's
-    // davintrade-vat-stack doc comment.
-    const existingSubscription = await prisma.subscription.findUnique({
-      where: { userId },
-      select: { stripeCustomerId: true },
-    });
-
-    // TA-X1 / D12: the 7-day free trial is single-use. Eligible only when the
-    // account has never used a trial (`hasUsedFreeTrial`, `hasUsedStripeTrial`)
-    // and has no Subscription row. Fail-closed: a missing user row means no
-    // trial.
-    const trialHistory = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { hasUsedFreeTrial: true, hasUsedStripeTrial: true },
-    });
+    // A running trial is never given a second one on top.
     const eligibleForTrial =
       !offer &&
       !!trialHistory &&
       !trialHistory.hasUsedFreeTrial &&
       !trialHistory.hasUsedStripeTrial &&
-      !existingSubscription;
+      !existingSubscription &&
+      runningTrialEnd === null;
 
     // Recurring-commission follow-up: the one-time welcome discount (and
     // the commission it unlocks for the referring affiliate) is a first-time
@@ -285,7 +315,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // only an offer adds an argument, so a public checkout is called as before
       ...offerArgument(offer)
     );
-    const checkoutSession = await createCheckoutSession(
+    // The admin's PRO price for the period (SystemConfig), not a fixed Stripe
+    // amount.
+    const unitAmountUsd = offer
+      ? offer.priceUsd
+      : billingPeriod === 'yearly'
+        ? await getAnnualPriceUsd()
+        : billingPeriod === 'four_month'
+          ? await getFourMonthPriceUsd()
+          : await getBasePriceUsd();
+    const sessionArgs = [
       userId,
       email,
       successUrl,
@@ -294,19 +333,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       discountPercent,
       idempotencyKey,
       existingSubscription?.stripeCustomerId || undefined,
-      // The admin's PRO price for the period (SystemConfig), not a fixed
-      // Stripe amount.
-      offer
-        ? offer.priceUsd
-        : billingPeriod === 'yearly'
-          ? await getAnnualPriceUsd()
-          : billingPeriod === 'four_month'
-            ? await getFourMonthPriceUsd()
-            : await getBasePriceUsd(),
+      unitAmountUsd,
       billingPeriod,
       eligibleForTrial,
-      ...offerArgument(offer)
-    );
+    ] as const;
+    // Only an offer or a running trial adds trailing arguments, so a plain
+    // checkout is called as before.
+    const checkoutSession = trialCarryEnd
+      ? await createCheckoutSession(...sessionArgs, offer?.id, trialCarryEnd)
+      : offer
+        ? await createCheckoutSession(...sessionArgs, offer.id)
+        : await createCheckoutSession(...sessionArgs);
 
     // Return session details
     return NextResponse.json({

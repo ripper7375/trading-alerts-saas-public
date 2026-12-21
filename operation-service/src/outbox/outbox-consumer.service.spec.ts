@@ -232,6 +232,106 @@ describe('OutboxConsumerService', () => {
     );
   });
 
+  describe('TIER_UPGRADED from a bank transfer', () => {
+    const transfer = (extra: Record<string, unknown> = {}) =>
+      makeEvent('TIER_UPGRADED', {
+        tier: 'PRO',
+        provider: 'BANK_TRANSFER',
+        billingPeriod: 'four_month',
+        priceUsd: 95,
+        ...extra,
+      });
+
+    it('tells the customer how many days were kept and when PRO now ends, and prints no free trial', async () => {
+      await service.processEvent(
+        transfer({ carriedDays: 47, endsAt: '2027-05-31T00:00:00.000Z' })
+      );
+      expect(mockSendSubscriptionConfirmationEmail).toHaveBeenCalledWith(
+        'ada@example.com',
+        'Ada',
+        'PRO',
+        'four_month',
+        95,
+        undefined,
+        {
+          carry: { days: 47, endsAt: new Date('2027-05-31T00:00:00.000Z') },
+          showTrial: false,
+        }
+      );
+    });
+
+    it('prints no free trial, and no days paragraph, when nothing was carried', async () => {
+      await service.processEvent(transfer());
+      expect(mockSendSubscriptionConfirmationEmail).toHaveBeenCalledWith(
+        'ada@example.com',
+        'Ada',
+        'PRO',
+        'four_month',
+        95,
+        undefined,
+        { showTrial: false }
+      );
+    });
+
+    it.each([
+      ['no days', { endsAt: '2027-05-31T00:00:00.000Z' }],
+      ['zero days', { carriedDays: 0, endsAt: '2027-05-31T00:00:00.000Z' }],
+      [
+        'a fractional day count',
+        { carriedDays: 1.5, endsAt: '2027-05-31T00:00:00.000Z' },
+      ],
+      [
+        'days that are not a number',
+        { carriedDays: '47', endsAt: '2027-05-31T00:00:00.000Z' },
+      ],
+      [
+        'an absurd day count',
+        { carriedDays: 99999, endsAt: '2027-05-31T00:00:00.000Z' },
+      ],
+      ['no end date', { carriedDays: 47 }],
+      ['an unreadable end date', { carriedDays: 47, endsAt: 'soon' }],
+    ])(
+      'still sends the confirmation, without the days paragraph, for %s',
+      async (_label, extra) => {
+        const result = await service.processEvent(transfer(extra));
+        expect(result).toEqual({ status: 'processed' });
+        expect(mockSendSubscriptionConfirmationEmail).toHaveBeenCalledWith(
+          'ada@example.com',
+          'Ada',
+          'PRO',
+          'four_month',
+          95,
+          undefined,
+          { showTrial: false }
+        );
+      }
+    );
+  });
+
+  it('prints the days paragraph for any payment whose event carries the days, and keeps the free trial line for a card', async () => {
+    await service.processEvent(
+      makeEvent('TIER_UPGRADED', {
+        tier: 'PRO',
+        provider: 'STRIPE',
+        billingPeriod: 'yearly',
+        priceUsd: 350,
+        carriedDays: 3,
+        endsAt: '2027-05-31T00:00:00.000Z',
+      })
+    );
+    expect(mockSendSubscriptionConfirmationEmail).toHaveBeenCalledWith(
+      'ada@example.com',
+      'Ada',
+      'PRO',
+      'yearly',
+      350,
+      undefined,
+      {
+        carry: { days: 3, endsAt: new Date('2027-05-31T00:00:00.000Z') },
+      }
+    );
+  });
+
   it('passes a four_month billingPeriod on TIER_UPGRADED through to the confirmation email (WP-A1)', async () => {
     await service.processEvent(
       makeEvent('TIER_UPGRADED', {

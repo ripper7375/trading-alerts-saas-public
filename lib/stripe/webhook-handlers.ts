@@ -51,8 +51,10 @@ import {
   cadenceForPlanType,
   type PlanCadence,
 } from '@/lib/billing/plan-cadence';
+import { cardCheckoutConflictOf } from '@/lib/billing/held-plan';
 import { clearedPrepaidFields } from '@/lib/billing/prepaid';
 import { enforceOneTrialPerCard } from '@/lib/stripe/card-trial-guard';
+import { parkDuplicateCardPayment } from '@/lib/stripe/duplicate-card-payment';
 import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { invoicePlan } from '@/lib/stripe/invoice-plan';
 import {
@@ -139,6 +141,32 @@ export async function handleCheckoutCompleted(
   }
 
   try {
+    // A payment that arrives while the account already holds another PRO plan
+    // would erase it (the write below clears its prepaid columns and replaces
+    // the row) or leave two card subscriptions billing. The account is left as
+    // it was and the new subscription is parked for an admin to refund.
+    const heldPlan = await prisma.subscription.findUnique({
+      where: { userId },
+      select: {
+        status: true,
+        stripeSubscriptionId: true,
+        dLocalPaymentId: true,
+        billingProvider: true,
+        expiresAt: true,
+      },
+    });
+    const conflict = cardCheckoutConflictOf(heldPlan, subscriptionId);
+    if (conflict) {
+      await parkDuplicateCardPayment({
+        userId,
+        sessionId: session.id,
+        subscriptionId,
+        customerId,
+        held: conflict,
+      });
+      return;
+    }
+
     // Determine billing period from session metadata or line items
     const metadataPeriod = session.metadata?.['billingPeriod'];
     const billingPeriod: 'monthly' | 'four_month' | 'yearly' =

@@ -173,6 +173,8 @@ export const tr: EmailMessages = {
   'subscription.billing': 'Faturalandırma:',
   'subscription.trial':
     '7 Günlük Ücretsiz Deneme: Deneme süreniz bitene kadar kartınızdan ücret alınmaz.',
+  'subscription.carried':
+    "Önceki planınızda veya deneme sürenizde hâlâ gün kalmıştı. Bu günler korunur: yeni ödemeniz bunlardan sonra başlar. **Aktarılan gün sayısı:** {days}. **PRO'nuz artık şu tarihe kadar geçerli:** {date}.",
   'subscription.proHeading': 'Pro ile Neler Elde Edersiniz:',
   'subscription.pro1':
     '**100 Fiyat Uyarısı** - Hiçbir işlem fırsatını kaçırmayın',

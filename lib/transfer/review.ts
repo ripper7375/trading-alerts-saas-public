@@ -8,7 +8,8 @@
  * - amount received must cover the order (underpaid is refused; overpaid is
  *   approved and the difference returned for the admin to refund by hand);
  * - the bank's transaction reference is required and unique;
- * - a LIVE card subscription blocks it (never billed twice);
+ * - a LIVE card subscription blocks it (never billed twice), and so does a
+ *   partner's complimentary plan (a payment would only overlap it);
  * - the new period starts at the latest of now, the trial end and the current
  *   prepaid expiry, in calendar months, so paying early loses no days;
  * - a transfer made before the trial ended earns one extra month, once per user
@@ -32,16 +33,26 @@ import {
   addCalendarMonths,
   cadenceForPlanType,
 } from '@/lib/billing/plan-cadence';
+import { heldPlanKindOf } from '@/lib/billing/held-plan';
 import { clearedPrepaidFields } from '@/lib/billing/prepaid';
 import { prisma } from '@/lib/db/prisma';
 import { currentExpiryOf } from '@/lib/dlocal/stacked-expiry';
 
-const LIVE_CARD_STATUSES = ['ACTIVE', 'TRIALING', 'PAST_DUE', 'UNPAID'];
 /** Orders an admin may still decide: a slip in review, or money that arrived late. */
 const OPEN_FOR_DECISION = ['PENDING_REVIEW', 'EXPIRED'];
 const MAX_REASON = 500;
 /** Clock skew allowed between the admin's entry and the server. */
 const FUTURE_SLACK_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** `21/12/2026 14:30 UTC`: day first, the zone named, for the one English in-app notice. */
+function dateTimeUtc(date: Date): string {
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return (
+    `${two(date.getUTCDate())}/${two(date.getUTCMonth() + 1)}/${date.getUTCFullYear()} ` +
+    `${two(date.getUTCHours())}:${two(date.getUTCMinutes())} UTC`
+  );
+}
 
 type Refusal =
   | 'NOT_FOUND'
@@ -49,6 +60,7 @@ type Refusal =
   | 'UNDERPAID'
   | 'BANK_REFERENCE_USED'
   | 'LIVE_CARD_SUBSCRIPTION'
+  | 'PARTNER_PLAN_ACTIVE'
   | 'INVALID_INPUT';
 
 export type ApproveResult =
@@ -57,6 +69,8 @@ export type ApproveResult =
       periodEndsAt: Date;
       bonusMonths: number;
       differenceThb: number;
+      /** Whole days left on an earlier plan or trial that this payment starts after (0: none). */
+      carriedDays: number;
     }
   | { ok: false; reason: Refusal };
 
@@ -126,12 +140,12 @@ export async function approveTransfer(input: {
       const subscription = await tx.subscription.findUnique({
         where: { userId: order.userId },
       });
-      if (
-        subscription?.stripeSubscriptionId &&
-        LIVE_CARD_STATUSES.includes(subscription.status)
-      ) {
-        throw new Refused('LIVE_CARD_SUBSCRIPTION');
-      }
+      // A plan this payment cannot be stacked on: a live card subscription
+      // (billed twice) or a partner's complimentary plan (the payment would only
+      // overlap it). The money has arrived, so the admin refunds the customer.
+      const held = heldPlanKindOf(subscription, now.getTime());
+      if (held === 'CARD') throw new Refused('LIVE_CARD_SUBSCRIPTION');
+      if (held === 'PARTNER_COMP') throw new Refused('PARTNER_PLAN_ACTIVE');
 
       const trial = await tx.trialGrant.findUnique({
         where: { userId: order.userId },
@@ -165,6 +179,12 @@ export async function approveTransfer(input: {
         start,
         cadence.months + bonusMonths
       );
+      // Days the customer still had (an earlier transfer or code plan, or a
+      // trial): the new period starts after them, so none is lost. The customer
+      // is told how many were kept and when PRO now ends, or may fear the
+      // payment, or the old days, were lost.
+      const carriedMs = start.getTime() - now.getTime();
+      const carriedDays = carriedMs > 0 ? Math.ceil(carriedMs / DAY_MS) : 0;
 
       const moved = await tx.transferOrder.updateMany({
         where: { id: order.id, status: { in: OPEN_FOR_DECISION } },
@@ -254,6 +274,11 @@ export async function approveTransfer(input: {
             provider: 'BANK_TRANSFER',
             billingPeriod: cadence.period,
             priceUsd: order.priceUsd,
+            // only when days were carried, so the mail says so (localized)
+            ...(carriedDays > 0 && {
+              carriedDays,
+              endsAt: periodEndsAt.toISOString(),
+            }),
           },
         },
       });
@@ -262,7 +287,11 @@ export async function approveTransfer(input: {
           userId: order.userId,
           type: 'SUBSCRIPTION',
           title: 'Payment confirmed',
-          body: `Your payment for order ${order.reference} is confirmed. PRO is active.`,
+          body:
+            `Your payment for order ${order.reference} is confirmed. PRO is active.` +
+            (carriedDays > 0
+              ? ` You still had days left on your earlier plan or trial, and they are kept: your new payment starts after them. Days carried over: ${carriedDays}. Your PRO now runs until ${dateTimeUtc(periodEndsAt)}.`
+              : ''),
           priority: 'HIGH',
         },
       });
@@ -272,6 +301,7 @@ export async function approveTransfer(input: {
         periodEndsAt,
         bonusMonths,
         differenceThb: input.amountReceivedThb - order.amountThb,
+        carriedDays,
       };
     })
   );

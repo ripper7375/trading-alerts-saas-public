@@ -728,6 +728,76 @@ describe("the reader's formats reach the message", () => {
     expect(build('en-US', 'three_day')).not.toContain('7-Day Free Trial');
   });
 
+  it('leaves the free-trial notice out when told the payment has no trial (a bank transfer)', () => {
+    const trialNotice = 'color: #22c55e; font-weight: 600;';
+    const build = (showTrial?: boolean): string =>
+      buildSubscriptionConfirmationEmail(
+        { language: 'en-US' },
+        {
+          name: 'Ada',
+          plan: 'PRO',
+          billingPeriod: 'four_month',
+          priceUsd: 95,
+          ...(showTrial === undefined ? {} : { showTrial }),
+        }
+      ).html;
+    expect(build()).toContain(trialNotice);
+    expect(build(true)).toContain(trialNotice);
+    expect(build(false)).not.toContain(trialNotice);
+    expect(build(false)).not.toContain('7-Day Free Trial');
+  });
+
+  describe('days kept from an earlier plan or trial', () => {
+    const endsAt = new Date('2027-05-31T00:00:00.000Z');
+    const build = (
+      locale: EmailLocale,
+      carry?: { days: number; endsAt: Date }
+    ): string =>
+      buildSubscriptionConfirmationEmail(locale, {
+        name: 'Ada',
+        plan: 'PRO',
+        billingPeriod: 'four_month',
+        priceUsd: 95,
+        showTrial: false,
+        ...(carry ? { carry } : {}),
+      }).html;
+
+    it("says how many days were carried over and when PRO now ends, in the reader's zone and date format", () => {
+      const html = build(
+        {
+          language: 'en-US',
+          timezone: 'Asia/Bangkok',
+          dateFormat: 'DMY',
+          timeFormat: '24h',
+        },
+        { days: 47, endsAt }
+      );
+      expect(html).toContain('Days carried over:');
+      expect(html).toContain('47');
+      // 00:00 UTC is 07:00 in Bangkok; day first, 24-hour clock
+      expect(html).toContain('31/05/2027 07:00');
+      expect(html).toContain('Your PRO now runs until:');
+      expect(html).toContain('your new payment starts after them');
+    });
+
+    it('is left out when no days were carried', () => {
+      const html = build({ language: 'en-US' });
+      expect(html).not.toContain('Days carried over');
+    });
+
+    it.each([...EMAIL_LANGUAGES])(
+      'is written in %s with both figures filled in',
+      (language) => {
+        const html = build({ language }, { days: 47, endsAt });
+        expect(html).toContain('47');
+        expect(html).toContain('2027');
+        expect(html).not.toContain('{days}');
+        expect(html).not.toContain('{date}');
+        expect(html).not.toContain('**');
+      }
+    );
+  });
+
   it('leaves the commission rate out when it is not known, instead of guessing', () => {
     const base = {
       name: 'Ada',

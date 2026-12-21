@@ -98,7 +98,12 @@ describe('POST /api/checkout -- trial eligibility (TA-X1)', () => {
     expect(res.status).toBe(200);
     expect(mockUserFindUnique).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      select: { hasUsedFreeTrial: true, hasUsedStripeTrial: true },
+      select: {
+        hasUsedFreeTrial: true,
+        hasUsedStripeTrial: true,
+        trialStatus: true,
+        trialEndDate: true,
+      },
     });
     expect(eligibleArg()).toBe(true);
   });
@@ -162,4 +167,117 @@ describe('POST /api/checkout -- trial eligibility (TA-X1)', () => {
     expect(res.status).toBe(400);
     expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
   });
+});
+
+describe('POST /api/checkout -- subscribing before a running trial ends', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const inDays = (days: number): Date => new Date(Date.now() + days * DAY);
+  // a no-card trial sets hasUsedFreeTrial at its start
+  const trialUser = (trialEndDate: Date | null, trialStatus = 'ACTIVE') => ({
+    hasUsedFreeTrial: true,
+    hasUsedStripeTrial: false,
+    trialStatus,
+    trialEndDate,
+  });
+  const callArgs = (): unknown[] => {
+    expect(mockCreateCheckoutSession).toHaveBeenCalledTimes(1);
+    return mockCreateCheckoutSession.mock.calls[0] as unknown[];
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetServerSession.mockResolvedValue({
+      user: { id: 'user-1', email: 'user@example.com', tier: 'PRO' },
+    });
+    mockSubscriptionFindUnique.mockResolvedValue(null);
+    mockCreateCheckoutSession.mockResolvedValue({
+      id: 'cs_carry',
+      url: 'https://checkout.stripe.com/pay/cs_carry',
+    });
+  });
+
+  it('lets a PRO account that is only in a running trial subscribe, and holds the first charge until the trial ends', async () => {
+    const end = inDays(5);
+    mockUserFindUnique.mockResolvedValue(trialUser(end));
+
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBe(200);
+    const args = callArgs();
+    expect(args).toHaveLength(13);
+    expect(args[10]).toBe(false); // never a second trial on top
+    expect(args[11]).toBeUndefined(); // no offer
+    expect(args[12]).toEqual(end);
+  });
+
+  it('charges at once, with no carried trial, when the trial ends sooner than Stripe Checkout can hold a charge back', async () => {
+    mockUserFindUnique.mockResolvedValue(trialUser(inDays(1)));
+
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBe(200);
+    expect(callArgs()).toHaveLength(11);
+  });
+
+  it('never gives a running trial a second Stripe trial (an unset hasUsedFreeTrial, an old trial)', async () => {
+    mockGetServerSession.mockResolvedValue({
+      user: { id: 'user-1', email: 'user@example.com', tier: 'FREE' },
+    });
+    mockUserFindUnique.mockResolvedValue({
+      hasUsedFreeTrial: false,
+      hasUsedStripeTrial: false,
+      trialStatus: 'ACTIVE',
+      trialEndDate: inDays(5),
+    });
+
+    await POST(makeRequest());
+
+    expect(callArgs()[10]).toBe(false);
+  });
+
+  it.each([
+    ['a trial that already converted', trialUser(inDays(5), 'CONVERTED')],
+    ['a trial that ended', trialUser(inDays(-1))],
+    ['a trial with no end date', trialUser(null)],
+    ['no trial at all', { hasUsedFreeTrial: false, hasUsedStripeTrial: false }],
+  ])('still refuses a PRO account with %s', async (_label, user) => {
+    mockUserFindUnique.mockResolvedValue(user);
+
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'ALREADY_PRO' });
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'a partner complimentary plan',
+      { status: 'ACTIVE', billingProvider: 'RESELLER_COMP' },
+    ],
+    [
+      'a running redeemed code plan',
+      { status: 'ACTIVE', billingProvider: 'RESELLER_CODE' },
+    ],
+    [
+      'a live card subscription',
+      { status: 'ACTIVE', stripeSubscriptionId: 'sub_1' },
+    ],
+  ])(
+    'still refuses a PRO account whose trial row says ACTIVE but who holds %s',
+    async (_label, plan) => {
+      mockUserFindUnique.mockResolvedValue(trialUser(inDays(5)));
+      mockSubscriptionFindUnique.mockResolvedValue({
+        stripeCustomerId: null,
+        expiresAt: inDays(30),
+        ...plan,
+      });
+
+      const res = await POST(makeRequest());
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ code: 'ALREADY_PRO' });
+      expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+    }
+  );
 });

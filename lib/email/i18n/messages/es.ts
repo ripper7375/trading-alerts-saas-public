@@ -175,6 +175,8 @@ export const es: EmailMessages = {
   'subscription.billing': 'Facturación:',
   'subscription.trial':
     'Prueba gratuita de 7 días: no se cobrará nada a tu tarjeta hasta que termine la prueba.',
+  'subscription.carried':
+    'Todavía te quedaban días de tu plan o prueba anterior. Se conservan: tu nuevo pago empieza después de ellos. **Días trasladados:** {days}. **Tu PRO ahora dura hasta:** {date}.',
   'subscription.proHeading': 'Lo que incluye Pro:',
   'subscription.pro1':
     '**100 alertas de precio** - No pierdas ninguna oportunidad de trading',
