@@ -19,6 +19,7 @@ import {
   CreditCard,
   Settings,
   Share2,
+  Store,
   LogOut,
   Inbox,
   HelpCircle,
@@ -224,6 +225,11 @@ export function ChatSidebar({
           },
         ]
       : []),
+    {
+      label: t('nav.reseller', 'Reseller'),
+      href: '/reseller',
+      icon: Store,
+    },
   ];
 
   return (

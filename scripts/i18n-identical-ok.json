@@ -5,6 +5,8 @@
     "reseller.method.USDT_TRC20"
   ],
   "de": [
+    "Reseller",
+    "nav.reseller",
     "Malaysia",
     "nav.zoom",
     "Affiliate (FREE)",
@@ -238,6 +240,8 @@
     "reseller.apply.email"
   ],
   "id": [
+    "Reseller",
+    "nav.reseller",
     "Malaysia",
     "terminalAds.mobile.tab_menu",
     "nav.zoom",

@@ -63,9 +63,10 @@ const PROTECTED_PREFIXES = [
   '/notifications',
   '/affiliate',
   // The reseller self-serve portal (/reseller/dashboard). The pages and /api/reseller/** also
-  // check the reseller themselves; this adds the callbackUrl. /redeem (the customer page) is
+  // check the reseller themselves; this adds the callbackUrl. The trailing slash is deliberate:
+  // /reseller itself is the public introduction to the program. /redeem (the customer page) is
   // NOT here: it stays a public, Pixel-free page.
-  '/reseller',
+  '/reseller/',
   // The two workspaces (app/terminal and app/free). Each page redirects a
   // signed-out visitor itself; gating here first adds the callbackUrl and
   // puts the check at the edge as well.
@@ -93,12 +94,17 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-// Reseller M6d: the public Authorized Reseller Directory, the one page under the protected
-// '/reseller' prefix that a signed-out buyer must reach (to check a seller before paying). EXACT
-// paths only: '/reseller/directory/x' and every other '/reseller/**' route stay protected. The
-// read-only JSON twin is listed too; '/api/**' is never under a protected prefix, so this is
-// documentation plus a guard against a future '/api' prefix being added.
+// Reseller public pages: the program introduction ('/reseller', PR #614) and, from M6d, the
+// Authorized Reseller Directory, the one page under the protected '/reseller/' prefix that a
+// signed-out buyer must reach (to check a seller before paying). EXACT paths only:
+// '/reseller/directory/x', '/reseller/apply', '/reseller/dashboard' and every other '/reseller/**'
+// route stay protected. The read-only JSON twin is listed too; '/api/**' is never under a
+// protected prefix, so this is documentation plus a guard against a future '/api' prefix being
+// added.
 const PUBLIC_EXACT_PATHS = new Set<string>([
+  // The public introduction to the program (PR #614), with or without a trailing slash: the
+  // protected prefix below ends in '/', so a bare '/reseller/' would otherwise match it.
+  '/reseller',
   '/reseller/directory',
   '/api/reseller/directory',
 ]);

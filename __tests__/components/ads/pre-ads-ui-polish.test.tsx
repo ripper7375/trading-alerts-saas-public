@@ -42,11 +42,12 @@ jest.mock('@/components/marketing/language-selector-modal', () => ({
 
 describe('MarketingNavbar spacing (TA-P12)', () => {
   // `space-x-*` sets a physical margin, so in RTL the first two items touch; `gap-*` does not
-  it('spaces the desktop navigation with gap-6', () => {
+  // the narrower gap below 2xl lets the menu, Reseller and Redeem included, fit at 1280px
+  it('spaces the desktop navigation with gap-*', () => {
     render(<MarketingNavbar />);
     const nav = screen.getByRole('navigation');
 
-    expect(nav).toHaveClass('gap-6');
+    expect(nav).toHaveClass('gap-2.5', '2xl:gap-6');
     expect(nav).not.toHaveClass('space-x-6');
   });
 
