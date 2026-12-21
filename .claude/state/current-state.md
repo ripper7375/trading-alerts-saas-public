@@ -71,10 +71,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-21 pro-countdown-history -->
+
+> **PRO countdown, Phase 2: top-up history under the meter (2026-12-21): built and verified; committed on branch `feat/pro-countdown-meter` (Plan 4); not pushed, not merged.**
+> **Needs from Davin:** (1) confirm **Agreement clause 8.2** before the meter is opened: the last four characters of a redeemed code and its days are shown back to its owner (in the repo, clause 8.2 is the rule for the `reseller_*` wholesale keys, which this does not touch; the signed Agreement is not in the repo); (2) the manual check below once Phase 1 is opened to users; (3) everything listed in the Phase 1 entry still stands (merge and deploy Plan 1 first, e2e run, translation read).
+> **Changed & verified:** `lib/billing/pro-countdown/top-ups.ts` (server-only read of the user's `REDEEMED` codes, reduced at once to `{ redeemedAt, dayCount, codeLast4 }`; no full code, handle or id leaves the module), `types.ts` (`TopUpRow`, `TOP_UP_ROW_KEYS`), `components/usage/top-up-history.tsx`, the page wiring in `app/usage/page.tsx` (read in the existing `Promise.all`, fail-soft, shown only for an ACTIVE snapshot, behind `PRO_COUNTDOWN_ENABLED`), a guarded `router.refresh()` in `use-pro-countdown.ts` when time is added, and 5 keys `usage.pro_time.history_*` in all 20 dictionaries (drafts). Tests added: top-ups (8), top-up component (5), hook refresh (2), page (5), key table (14 keys x 20 files). Totals and the build are in the Plan 4 close line below.
+> **Rulings:** (a) the English of `history_amount` is "{amount} added", not "+{amount}": the translation scan needs a value that differs from English in all 17 languages for any key with three lowercase letters (the placeholder name counts); (b) the row field is `dayCount`, not `days`: the literal `days` in `types.ts` (imported by the page) is an untranslated dictionary key in 6 languages and tripped the scan.
+> **Manual check (Davin, seeded dev user):** (1) one row per redeemed code, newest first, in the user's own time zone; (2) redeem a code in a second tab: the chip appears and, within seconds, the new row; (3) a code plan with no redeemed code shows the empty message; (4) `ar` mirrors and the code characters stay left to right; (5) a card, bank-transfer, partner and FREE user show no history.
+> **Unconfirmed / found:** the 5 new translations are drafts no native reader has seen; nothing was run against a signed-in browser. Every `REVOKED` write in `money-service/src/reseller` filters `ACTIVE` or `PENDING_PAYMENT` codes, so a redeemed row never changes status.
+
 <!-- session 2026-12-21 pro-countdown-meter -->
 
 > **PRO plan countdown meter on `/usage`, Phase 1 (2026-12-21): committed in 4 commits on branch `feat/pro-countdown-meter` (cut from local `main` at `088a2f65`); not pushed, not merged.**
-> **Needs from Davin:** (1) approve the Phase 2 (top-up history) and Phase 3 (push) plans, which are written next in `davintrade-pro-plan-countdown-meter/plans/`;
+> **Needs from Davin:** (1) approve the Phase 2 (top-up history) and Phase 3 (push) plans: Plans 4 and 5 in `davintrade-pro-plan-countdown-meter/plans/` and the Phase 3 design `davintrade-pro-plan-countdown-meter/pro-plan-countdown-meter-phase-3-push-design.md` (written, not built, not committed). Plan 5 needs your explicit sign-off on two operation-service files (the outbox consumer and the realtime gateway) and Plan 4 on Agreement clause 8.2 (the last four characters of a redeemed code shown to its owner);
 > (2) before Phase 1 is opened to users: merge **Plan 1 first and deploy `money-service`** (the Executor never deploys), because the meter's "PRO stays on until about HH:MM"
 > line assumes the new hourly `@Cron('50 * * * *')` check is live; (3) before the same moment: run `e2e/tests/pro-countdown.spec.ts` and the manual checklist below with a seeded
 > **dev** user (the Executor never logs in): `E2E_PRO_COUNTDOWN=1`, `E2E_PRO_EMAIL`, `E2E_PRO_PASSWORD`; the seed is a PRO user whose Subscription has `billingProvider='RESELLER_CODE'`,
@@ -95,21 +104,3 @@ Full historical details of earlier builds live in
 > behind `origin/main` (user-ban UB-1a, reseller program page); a test merge of this branch into `origin/main` is conflict-free (`git merge-tree`), but all 20 dictionaries changed there,
 > so rerun `__tests__/lib/i18n` and the page tests after merging. `lib/i18n/dictionaries` has 20 files (`ms-MY` included) while `.claude/rules/i18n-compliance.md` still says 19: the
 > rule text is out of date, not the code. The checkout also holds changes this session did not make (Stack C docs, `.claude/state/waiting-on.md`, `next-env.d.ts` quote style): left alone.
-
-<!-- session 2026-12-17 password-budget-e2e-ci-fix -->
-
-> **CI fix: `users.password-budget.e2e.spec.ts` (2026-12-17): committed `740fb99c`, merged as [PR #607](https://github.com/ripper7375/trading-alerts-saas-public/pull/607)
-> (`2edb03d6` on `main`); the `NestJS Services CI / operation-service` job passed on the PR (run 50044183523).**
-> **Needs from Davin:** nothing. Computer 1 can realign to `origin/main` and update PR #606 from it. PR #606 and `feat/reseller-architecture` were not touched.
-> **Changed & verified:** only `operation-service/src/users/users.password-budget.e2e.spec.ts` (a test defect; no production code).
-> The file binds the HTTP server once (`await app.listen(0)` in `beforeAll`), so `supertest` no longer starts and closes its own
-> listener when the first request of the 8-way burst finishes. Requests are tracked and awaited in `afterEach`. The burst test uses
-> `Promise.allSettled` and asserts 0 rejected, 5 x 401, 3 x 429 and 5 `bcrypt.compare` calls. `afterAll` runs `closeAllConnections?.()`
-> then `app.close()`. Before the push: the spec passed 10 of 10 runs (`--detectOpenHandles`, no warnings); `npm test -- --ci` passed
-> twice. On `main` after the merge: `prisma:generate`, the `packages/types` build, `tsc --noEmit` and `npm run build` exit 0; `npm test -- --ci`
-> 1339 (1331 passed, 8 skipped). operation-service ESLint is N/A (no config, no `lint` script).
-> **Unconfirmed / found:** the race did NOT reproduce on this machine (Windows, Node v24.22.3, 12 logical CPUs) before the fix; the diagnosis
-> (supertest 7.2.2 `lib/test.js` 61-63 and 141-154) is from reading code, and the green CI run is the only proof. One local pre-fix
-> `npm test -- --ci` run failed in two unrelated suites (`correlation-id.middleware.e2e`: worker out of memory; `two-factor.service.spec`:
-> libcrypto malloc failure), a local memory-pressure effect with 11 workers; later full runs were green. No product defect was found in
-> `users.service.ts` or `two-factor-token.util.ts`. The remote branch was deleted by GitHub on merge; the local branch was removed.

@@ -10,6 +10,24 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-17 password-budget-e2e-ci-fix -->
+
+> **CI fix: `users.password-budget.e2e.spec.ts` (2026-12-17): committed `740fb99c`, merged as [PR #607](https://github.com/ripper7375/trading-alerts-saas-public/pull/607)
+> (`2edb03d6` on `main`); the `NestJS Services CI / operation-service` job passed on the PR (run 50044183523).**
+> **Needs from Davin:** nothing. Computer 1 can realign to `origin/main` and update PR #606 from it. PR #606 and `feat/reseller-architecture` were not touched.
+> **Changed & verified:** only `operation-service/src/users/users.password-budget.e2e.spec.ts` (a test defect; no production code).
+> The file binds the HTTP server once (`await app.listen(0)` in `beforeAll`), so `supertest` no longer starts and closes its own
+> listener when the first request of the 8-way burst finishes. Requests are tracked and awaited in `afterEach`. The burst test uses
+> `Promise.allSettled` and asserts 0 rejected, 5 x 401, 3 x 429 and 5 `bcrypt.compare` calls. `afterAll` runs `closeAllConnections?.()`
+> then `app.close()`. Before the push: the spec passed 10 of 10 runs (`--detectOpenHandles`, no warnings); `npm test -- --ci` passed
+> twice. On `main` after the merge: `prisma:generate`, the `packages/types` build, `tsc --noEmit` and `npm run build` exit 0; `npm test -- --ci`
+> 1339 (1331 passed, 8 skipped). operation-service ESLint is N/A (no config, no `lint` script).
+> **Unconfirmed / found:** the race did NOT reproduce on this machine (Windows, Node v24.22.3, 12 logical CPUs) before the fix; the diagnosis
+> (supertest 7.2.2 `lib/test.js` 61-63 and 141-154) is from reading code, and the green CI run is the only proof. One local pre-fix
+> `npm test -- --ci` run failed in two unrelated suites (`correlation-id.middleware.e2e`: worker out of memory; `two-factor.service.spec`:
+> libcrypto malloc failure), a local memory-pressure effect with 11 workers; later full runs were green. No product defect was found in
+> `users.service.ts` or `two-factor-token.util.ts`. The remote branch was deleted by GitHub on merge; the local branch was removed.
+
 <!-- session 2026-12-17 password-change-attempt-budget -->
 
 > **Password-change attempt budget (2026-12-17, Milestone 1 of 2): pushed (`881b5204`, `aa3a2581`, `9a417ff0`) with Milestone 2 at

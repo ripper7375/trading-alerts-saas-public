@@ -1,13 +1,13 @@
 # PRO Plan Countdown Meter — Architecture & Design
 
-|                 |                                                                                                                                                                       |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**      | APPROVED by Davin on 2026-12-21 (v2, with OD-7 = no and OD-8 = option Y). A design, not an order: nothing has been built or changed. The build plans are in `plans/`. |
-| **Date**        | 2026-12-21                                                                                                                                                            |
-| **Prepared by** | Claude Code, from the live code (file references throughout; where I could not verify something it says so)                                                           |
-| **Surface**     | `/usage` (Usage Meter), PRO users on a **Reseller-code plan** only (D-1)                                                                                              |
-| **Covers**      | Phase 1 in full (buildable without a migration). Phase 2, the top-up history, as a design (also without a migration). Phase 3 as a sketch.                            |
-| **Language**    | English (agent artifact). Chat with Davin follows the language policy.                                                                                                |
+|                 |                                                                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**      | APPROVED by Davin on 2026-12-21 (v2, with OD-7 = no and OD-8 = option Y). Phase 1 is built and committed (branch `feat/pro-countdown-meter`); Phases 2 and 3 are planned and await approval (§14.4). The build plans are in `plans/`. |
+| **Date**        | 2026-12-21                                                                                                                                                                                                                            |
+| **Prepared by** | Claude Code, from the live code (file references throughout; where I could not verify something it says so)                                                                                                                           |
+| **Surface**     | `/usage` (Usage Meter), PRO users on a **Reseller-code plan** only (D-1)                                                                                                                                                              |
+| **Covers**      | Phase 1 in full (buildable without a migration). Phase 2, the top-up history, as a design (also without a migration). Phase 3, push: a sketch here, a full design in `pro-plan-countdown-meter-phase-3-push-design.md`.               |
+| **Language**    | English (agent artifact). Chat with Davin follows the language policy.                                                                                                                                                                |
 
 **What changed in v2**
 
@@ -500,7 +500,7 @@ prisma.resellerCode.findMany({
   take: 50,
   select: { redeemedAt: true, durationDays: true, code: true },
 });
-// On the server, immediately reduce to { redeemedAt, days, codeLast4 }.
+// On the server, immediately reduce to { redeemedAt, dayCount, codeLast4 }.
 ```
 
 - The full code never leaves the server: it embeds the reseller handle (F-6). `resellerId`, `batchId`, `contractId`, `sequenceLabel`, prices and the row `id` are not selected. A key-allowlist test pins the shape (§11).
@@ -515,11 +515,13 @@ prisma.resellerCode.findMany({
 
 | Unit | Content                                                                                                                                                       | Verified by                                   |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| P2-1 | `lib/billing/pro-countdown/top-ups.ts` (`server-only`): the read above and the reduction to `{redeemedAt, days, codeLast4}`                                   | unit tests with a seeded user, allowlist test |
+| P2-1 | `lib/billing/pro-countdown/top-ups.ts` (`server-only`): the read above and the reduction to `{redeemedAt, dayCount, codeLast4}`                               | unit tests with a seeded user, allowlist test |
 | P2-2 | `components/usage/top-up-history.tsx` and about 5 keys (`history_title`, `history_amount`, `history_code`, `history_empty`, `history_note`) × 20 dictionaries | RTL, `compulsory-translation-coverage`        |
 | P2-3 | Page wiring, `router.refresh()` on the chip, page test extension                                                                                              | `npm run test:ci`, `npm run build`            |
 
 ## 7. Phase 3 sketch — push
+
+**Status (2026-12-21):** designed in `pro-plan-countdown-meter-phase-3-push-design.md` (D-4, §14.4); the sketch below is kept for history.
 
 Reuse the Socket.IO gateway in `operation-service` (`user:{id}` rooms, JWT-authenticated). Add one event, `pro_time_changed`, carrying **no data**: it only tells the client to re-sync now, so policy stays in one place. Both in-scope writers already write an outbox row in their transaction (`RESELLER_CODE_REDEEMED` at redemption, `TIER_DOWNGRADED` at withdrawal), so the outbox consumer is a complete publisher and no money code changes. Polling stays as the safety net. Worth building only if a 30 s lag on open tabs proves to matter (OD-6: wait).
 
@@ -621,7 +623,7 @@ On 2026-12-21 Davin gave the three decisions D-1 to D-3 and accepted my recommen
 | **OD-3**    | Seconds as a fifth segment.                                                     | Included (AD-7).                                                                                                                                                                                                                                                                               |
 | **OD-4 ⚠** | Phase 2: go, later, as its own order; I had recommended an L3 database trigger. | Go, as the top-up history (D-3). **The L3 trigger part is superseded:** with codes only, the existing rows are the record (F-3), so no table, trigger, grant or backfill is needed and Phase 2 is no longer a money-flow change. Say so if you still want a general ledger for other channels. |
 | **OD-5**    | Partner and no-end-date accounts show the meter (I had recommended "yes").      | **Narrowed by D-1:** a partner complimentary plan is not a Reseller code (it is blocked from redeeming), and open-ended accounts are not code plans, so neither gets a meter. Say so if you want partner accounts to keep one.                                                                 |
-| **OD-6**    | Phase 3 push: wait.                                                             | §7 stays a sketch.                                                                                                                                                                                                                                                                             |
+| **OD-6**    | Phase 3 push: wait.                                                             | §7 stayed a sketch until D-4 (§14.4) superseded this.                                                                                                                                                                                                                                          |
 
 ### 14.2 Decisions I took (my calls; reverse any by saying so)
 
@@ -653,6 +655,14 @@ On 2026-12-21 Davin gave the three decisions D-1 to D-3 and accepted my recommen
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **OD-7**    | Phase 1 proves a top-up only when `/usage` is already open (F-7). Do you want a one-line "Last top-up: +30 days on 21 Dec 2026, 14:03" under the meter in Phase 1? It is the first row of the Phase 2 list: one more indexed read and 2 keys.                                                                                                                                                                                                                                                                                                                            | **No.** Keep the history in Phase 2 as you phased it; the redeem screen, notice and e-mail already show days and date. Take it only if Phase 2 will be weeks away, since nothing is thrown away when the full list arrives.                                                                                                                                                                             |
 | **OD-8 ⚠** | What does the hourly check (OD-1) cover? **X:** every prepaid plan (the one-line schedule change you approved). **Y:** Reseller-code plans only, as a new hourly entry that runs the same job with a provider filter; the 01:00 and 04:00 runs stay as they are. **Z:** every prepaid plan plus the slip-in-review exemption that the no-card trial job already has. The reason to ask: under X a bank-transfer customer whose slip is still in review when the plan ends loses PRO within the hour and gets an "expired" notice, until the approval re-grants it (F-8). | **Y.** It gives the meter's plans the hourly check, changes nothing for bank-transfer customers, and is additive (no existing schedule line is edited). X is acceptable if you prefer the smallest change and accept the bank-transfer effect. Z is the most code. The note, the meter and the mirror constant work the same under X, Y and Z. Decide before WU-0 is ordered; nothing else waits on it. |
+
+### 14.4 Decided after Phase 1 was built (2026-12-21)
+
+| ID      | Decision (Davin)                                                                                                                                                 | Effect                                                                                                                                   |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **D-4** | Build Phase 2 (top-up history) and Phase 3 (push) now, before Phase 1 is opened to users.                                                                        | Supersedes OD-6 ("Phase 3: wait") and the §13 note that Phase 2 is a later session. Plans 4 and 5; the Phase 3 design is its own file.   |
+| **D-5** | The e2e run and the translation review wait: Phase 1 is not opened to users meanwhile.                                                                           | The e2e spec stays opt-in and unrun; the 18 translations stay drafts no native reader has seen. Both are due before the meter is opened. |
+| **D-6** | Phase 1 is committed on branch `feat/pro-countdown-meter` (four commits: money-service, core and route, UI and translations, documents). Not pushed, not merged. | Plan 1 (money-service) still has to be merged and deployed first when the meter is opened (§12).                                         |
 
 ## 15. Risks
 

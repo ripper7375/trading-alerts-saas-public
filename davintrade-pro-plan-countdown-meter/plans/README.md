@@ -1,14 +1,16 @@
 # PRO Countdown Meter — Build Plans
 
-Design: [`../pro-plan-countdown-meter-architecture-design.md`](../pro-plan-countdown-meter-architecture-design.md) (approved by Davin on 2026-12-21, v2, OD-7 = no, OD-8 = option Y). These plans build **Phase 1**. Phase 2 (top-up history, design §6) gets its own plan once Phase 1 has landed, because it extends files Phase 1 creates.
+Design: [`../pro-plan-countdown-meter-architecture-design.md`](../pro-plan-countdown-meter-architecture-design.md) (approved by Davin on 2026-12-21, v2, OD-7 = no, OD-8 = option Y). Plans 1 to 3 build **Phase 1** (built and committed on branch `feat/pro-countdown-meter`). Plan 4 builds **Phase 2** (top-up history, design §6) and Plan 5 builds **Phase 3** (push; its own design is [`../pro-plan-countdown-meter-phase-3-push-design.md`](../pro-plan-countdown-meter-phase-3-push-design.md)). Plans 4 and 5 are written and await Davin's approval; Davin decided on 2026-12-21 to build all three phases before Phase 1 is opened to users.
 
-| #   | Plan file                                                                                            | Work units       | Touches                                                                      | Needs first   |
-| --- | ---------------------------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------- | ------------- |
-| 1   | [`2026-12-21-pro-countdown-1-hourly-plan-check.md`](2026-12-21-pro-countdown-1-hourly-plan-check.md) | WU-0 ⚠          | `money-service/src/crons/` only                                              | —             |
-| 2   | [`2026-12-21-pro-countdown-2-core-and-route.md`](2026-12-21-pro-countdown-2-core-and-route.md)       | WU-1, WU-2       | `lib/billing/pro-countdown/`, `app/api/usage/pro-countdown/`, their tests    | Plan 1 merged |
-| 3   | [`2026-12-21-pro-countdown-3-ui-page-i18n.md`](2026-12-21-pro-countdown-3-ui-page-i18n.md)           | WU-3, WU-4, WU-5 | `components/usage/`, `app/usage/page.tsx`, the 20 dictionaries, `e2e/tests/` | Plan 2 merged |
+| #   | Plan file                                                                                            | Work units       | Touches                                                                                                | Needs first              |
+| --- | ---------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------ | ------------------------ |
+| 1   | [`2026-12-21-pro-countdown-1-hourly-plan-check.md`](2026-12-21-pro-countdown-1-hourly-plan-check.md) | WU-0 ⚠          | `money-service/src/crons/` only                                                                        | —                        |
+| 2   | [`2026-12-21-pro-countdown-2-core-and-route.md`](2026-12-21-pro-countdown-2-core-and-route.md)       | WU-1, WU-2       | `lib/billing/pro-countdown/`, `app/api/usage/pro-countdown/`, their tests                              | Plan 1 merged            |
+| 3   | [`2026-12-21-pro-countdown-3-ui-page-i18n.md`](2026-12-21-pro-countdown-3-ui-page-i18n.md)           | WU-3, WU-4, WU-5 | `components/usage/`, `app/usage/page.tsx`, the 20 dictionaries, `e2e/tests/`                           | Plan 2 merged            |
+| 4   | [`2026-12-21-pro-countdown-4-top-up-history.md`](2026-12-21-pro-countdown-4-top-up-history.md)       | P2-1, P2-2, P2-3 | `lib/billing/pro-countdown/top-ups.ts`, `components/usage/`, `app/usage/page.tsx`, the 20 dictionaries | Plan 3                   |
+| 5   | [`2026-12-21-pro-countdown-5-push.md`](2026-12-21-pro-countdown-5-push.md)                           | P3-1 to P3-6 ⚠  | `operation-service/src/realtime/`, `operation-service/src/outbox/`, `hooks/`, `components/usage/`      | Plan 3 (Plan 4 optional) |
 
-Plan 1 changes when users lose PRO access (approved as OD-1 and OD-8), so it is its own change and **Davin merges and deploys it first**: a monolith that is live before the new schedule would show an expected switch-off time earlier than the real one. The Executor never deploys.
+Plan 1 changes when users lose PRO access (approved as OD-1 and OD-8), so it is its own change and **Davin merges and deploys it first**: a monolith that is live before the new schedule would show an expected switch-off time earlier than the real one. The Executor never deploys. Plan 5 changes operation-service, which deploys on its own: deploy it before the monolith (either order is safe).
 
 ## Commands used throughout (PowerShell)
 
@@ -17,6 +19,7 @@ Plan 1 changes when users lose PRO access (approved as OD-1 and OD-8), so it is 
 | One monolith test file           | `Set-Location D:\SaaS; npx.cmd jest <path> --coverage=false` (the root config forces coverage thresholds; partial runs fail without the flag) |
 | A test under another time zone   | `$env:TZ='Asia/Bangkok'; npx.cmd jest <path> --coverage=false; Remove-Item Env:TZ`                                                            |
 | One money-service spec           | `Set-Location D:\SaaS\money-service; npx.cmd jest <path> --moduleFileExtensions ts js json`                                                   |
+| One operation-service spec       | `Set-Location D:\SaaS\operation-service; npx.cmd jest <path>` (no coverage forced; its `src` has no stale compiled files)                     |
 | Types                            | monolith `npx.cmd tsc --noEmit` from `D:\SaaS`; money-service `npx.cmd tsc --noEmit` from `D:\SaaS\money-service`                             |
 | Lint changed files               | `npx.cmd eslint <files>` from `D:\SaaS`                                                                                                       |
 | Format check, changed files only | `npx.cmd prettier --check --end-of-line auto <files>` from `D:\SaaS` (never `--write` on a directory)                                         |
@@ -32,5 +35,5 @@ Plan 1 changes when users lose PRO access (approved as OD-1 and OD-8), so it is 
 - Commit, push and deploy only when Davin asks (`CLAUDE.md` §5). Every task ends with a **checkpoint** (a gate to run), not a commit. If Davin asks for commits, stage only the listed paths with `git add -- <paths>`.
 - A plan has 3+ steps, so copy its task list into `.claude/state/active-tasks.md` (gitignored) and tick items as they are verified (`.claude/protocols/session-lifecycle.md`, "Track").
 - Close each plan's session with the entry described in its last task (`session-lifecycle.md`, "Close").
-- Money, auth, secrets and CORS: nothing here touches them except Plan 1's approved schedule change. If a step seems to need more, stop and ask Davin.
+- Money, auth, secrets and CORS: nothing here touches them except Plan 1's approved schedule change and Plan 5's two operation-service edits (the outbox consumer and the realtime gateway), which need Davin's explicit sign-off. If a step seems to need more, stop and ask Davin.
 - The Executor never enters login credentials, so the browser-level checks in Plan 3 are written for Davin to run.
