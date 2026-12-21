@@ -139,4 +139,20 @@ TO core_app;
 --    cutover; see migration-cutover-table.md.
 GRANT SELECT ON TABLE "Subscription" TO core_app;
 
+-- 7. User-ban tables (UB-1a, 2026-12-21): mirrors
+--    prisma/migrations/20261221050000_grant_user_ban_tables/migration.sql exactly. Read, add and change rows;
+--    never delete or truncate (UB-7 adds the retention jobs and their own grant). The audit log is append-only:
+--    no UPDATE. money_svc gets nothing here: it only reads "User"."accountStatus" through its grant on "User".
+GRANT SELECT, INSERT, UPDATE ON TABLE
+  "user_ban_cases",
+  "security_signals",
+  "user_ban_appeals",
+  "device_records",
+  "device_user_links",
+  "blocked_identities",
+  "signup_block_events",
+  "signup_allowances"
+TO core_app;
+GRANT SELECT, INSERT ON TABLE "user_ban_audit_log" TO core_app;
+
 COMMIT;
