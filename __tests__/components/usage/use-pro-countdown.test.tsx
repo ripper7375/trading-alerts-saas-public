@@ -325,6 +325,33 @@ describe('useProCountdown', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
+  it('refreshes the page once when time is added', async () => {
+    mount();
+    respondActive('2027-05-08T18:00:00.000Z');
+    await advance(30_000);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+
+    // a further addition soon after: the 30 s guard keeps the count at one
+    respondActive('2027-06-08T18:00:00.000Z');
+    await advance(6_000);
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await advance(0);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refresh for a move under an hour or backwards', async () => {
+    mount();
+    respondActive('2027-04-08T18:59:00.000Z');
+    await advance(30_000);
+    respondActive('2027-04-07T18:00:00.000Z');
+    await advance(30_000);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
   it('does not count a re-sync aborted by hiding the tab as a failure', async () => {
     mockFetch.mockImplementationOnce(
       (_url: string, init: { signal: AbortSignal }) =>

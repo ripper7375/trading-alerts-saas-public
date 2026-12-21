@@ -10,11 +10,16 @@ import {
   ProPlanCountdown,
   type ProPlanCountdownLabels,
 } from '@/components/usage/pro-plan-countdown';
+import {
+  TopUpHistory,
+  type TopUpHistoryLabels,
+} from '@/components/usage/top-up-history';
 import { getSession } from '@/lib/auth/session';
 import {
   isProCountdownEnabled,
   readProCountdownSnapshot,
 } from '@/lib/billing/pro-countdown/read';
+import { readTopUps } from '@/lib/billing/pro-countdown/top-ups';
 import { isActiveSnapshot } from '@/lib/billing/pro-countdown/types';
 import { prisma } from '@/lib/db/prisma';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
@@ -33,6 +38,8 @@ import { getTierConfig, type Tier } from '@/lib/tier-config';
  * - Remaining Time on PRO Plan: a live countdown, only for a user whose plan is
  *   a Reseller-code top-up (`lib/billing/pro-countdown`); every other PRO user
  *   sees no such block. Display-only, off with `PRO_COUNTDOWN_ENABLED=false`.
+ * - Top-up history: under that countdown, one row per Reseller code the user
+ *   redeemed (when, how many days, the last four characters of the code).
  *
  * A FREE user sees a notice with an upgrade button instead: the meters belong
  * to the PRO plan.
@@ -91,7 +98,7 @@ export default async function UsagePage(): Promise<React.ReactElement> {
   // independent: read them together. The remaining time is display-only, so a
   // failed read (or the kill switch) just leaves that block out.
   let alertCount = 0;
-  const [alertResult, tokensUsed, countdown] = await Promise.all([
+  const [alertResult, tokensUsed, countdown, topUps] = await Promise.all([
     prisma.alert.count({ where: { userId } }).catch((error: unknown) => {
       console.error('Error fetching usage data:', error);
       return null;
@@ -101,6 +108,15 @@ export default async function UsagePage(): Promise<React.ReactElement> {
       ? readProCountdownSnapshot(userId).catch((error: unknown) => {
           console.error(
             'Error fetching PRO countdown:',
+            error instanceof Error ? error.name : 'unknown error'
+          );
+          return null;
+        })
+      : Promise.resolve(null),
+    isProCountdownEnabled()
+      ? readTopUps(userId).catch((error: unknown) => {
+          console.error(
+            'Error fetching top-up history:',
             error instanceof Error ? error.name : 'unknown error'
           );
           return null;
@@ -143,6 +159,16 @@ export default async function UsagePage(): Promise<React.ReactElement> {
     redeemCta: dict['redeem.title'] || 'Activate your PRO pass',
   };
 
+  const topUpLabels: TopUpHistoryLabels = {
+    title: dict['usage.pro_time.history_title'] || 'Top-up history',
+    amount: dict['usage.pro_time.history_amount'] || '{amount} added',
+    code: dict['usage.pro_time.history_code'] || 'Code ending {last4}',
+    empty: dict['usage.pro_time.history_empty'] || 'No top-ups to show yet.',
+    note:
+      dict['usage.pro_time.history_note'] ||
+      'Each row is a Reseller code you redeemed. Its days were added to your PRO end date.',
+  };
+
   return (
     <div className="flex h-screen w-full flex-col overflow-y-auto bg-background">
       {header}
@@ -176,12 +202,17 @@ export default async function UsagePage(): Promise<React.ReactElement> {
           }
         />
 
-        {/* Remaining time on a Reseller-code plan (every other PRO user: none) */}
+        {/* Remaining time and top-up history of a Reseller-code plan (every other PRO user: none) */}
         {isActiveSnapshot(countdown) && (
-          <ProPlanCountdown
-            initialSnapshot={countdown}
-            labels={countdownLabels}
-          />
+          <>
+            <ProPlanCountdown
+              initialSnapshot={countdown}
+              labels={countdownLabels}
+            />
+            {topUps !== null && (
+              <TopUpHistory rows={topUps} labels={topUpLabels} />
+            )}
+          </>
         )}
       </main>
     </div>

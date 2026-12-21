@@ -43,6 +43,25 @@ export type EndChange =
   | { kind: 'ADDED'; amount: { unit: 'day' | 'hour'; value: number } }
   | { kind: 'MOVED_BACK' };
 
+/**
+ * One redeemed Reseller code in the top-up history (Phase 2). Nothing else
+ * about a code may cross to the page: not the code, the reseller, a price or a
+ * row id.
+ */
+export interface TopUpRow {
+  /** ISO-8601 */
+  redeemedAt: string;
+  dayCount: number;
+  codeLast4: string;
+}
+
+/** The three allowed keys of a top-up row, in order. */
+export const TOP_UP_ROW_KEYS: readonly (keyof TopUpRow)[] = [
+  'redeemedAt',
+  'dayCount',
+  'codeLast4',
+];
+
 /** The six contract keys, in contract order. */
 export const PRO_COUNTDOWN_SNAPSHOT_KEYS: readonly (keyof ProCountdownSnapshot)[] =
   ['version', 'serverNow', 'state', 'endsAt', 'expiringAt', 'accessEndsAt'];

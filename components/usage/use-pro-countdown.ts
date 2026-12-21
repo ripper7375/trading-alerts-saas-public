@@ -224,6 +224,9 @@ export function useProCountdown(
       if (change.kind === 'ADDED') {
         chipId += 1;
         showAdded({ id: chipId, amount: change.amount });
+        // The top-up history under the meter is rendered by the server: ask
+        // for the page again so the new row appears (same guard as NONE).
+        refreshPage();
       } else if (change.kind === 'MOVED_BACK') {
         showDateChanged();
       }

@@ -20,6 +20,11 @@ const KEYS: Record<string, string[]> = {
   'usage.pro_time.date_changed': [],
   'usage.pro_time.stale': [],
   'usage.pro_time.aria_label': ['duration'],
+  'usage.pro_time.history_title': [],
+  'usage.pro_time.history_amount': ['amount'],
+  'usage.pro_time.history_code': ['last4'],
+  'usage.pro_time.history_empty': [],
+  'usage.pro_time.history_note': [],
 };
 
 const load = (file: string): Record<string, unknown> =>

@@ -1,4 +1,5 @@
 import {
+  TOP_UP_ROW_KEYS,
   PRO_COUNTDOWN_SNAPSHOT_KEYS,
   isActiveSnapshot,
   type ProCountdownSnapshot,
@@ -28,6 +29,14 @@ describe('pro-countdown types', () => {
     expect(isActiveSnapshot(none)).toBe(false);
     expect(isActiveSnapshot(null)).toBe(false);
     expect(isActiveSnapshot(undefined)).toBe(false);
+  });
+
+  it('the top-up row key list is the three allowed keys', () => {
+    expect([...TOP_UP_ROW_KEYS]).toEqual([
+      'redeemedAt',
+      'dayCount',
+      'codeLast4',
+    ]);
   });
 
   it('the snapshot key list is the six contract keys', () => {
