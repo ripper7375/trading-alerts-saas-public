@@ -47,6 +47,8 @@ model User {
   isActive             Boolean   @default(true)
   deletedAt            DateTime?
   sessionVersion       Int       @default(0)
+  // Account status (user-ban system, UB-1a): mirrors prisma/non-market-data/schema.prisma.
+  accountStatus        AccountStatus @default(ACTIVE)
   isAffiliate          Boolean   @default(false)
   verificationToken    String?   @unique
   resetToken           String?   @unique
@@ -59,6 +61,7 @@ model User {
   updatedAt            DateTime  @updatedAt
 
   @@index([email])
+  @@index([accountStatus])
 }
 
 /// Mirrors prisma/non-market-data/schema.prisma's RefreshToken exactly (F23).
@@ -446,4 +449,276 @@ model MarketDataV6 {
   @@unique([symbol, timeframe, timestamp])
   @@index([symbol, timeframe, timestamp])
   @@map("market_data_v6")
+}
+
+// User-ban system (UB-1a): mirrors prisma/non-market-data/schema.prisma exactly (enums, models, indexes,
+// table names). operation-service owns the engine and the admin and appeal routes (UB-4 onward).
+// __tests__/lib/user-ban/user-ban-schema-sync.test.ts fails when the two drift.
+
+enum AccountStatus {
+  ACTIVE
+  BANNED
+  TERMINATED
+}
+
+enum BanCaseStatus {
+  OPEN
+  APPEALED
+  UNBANNED
+  TERMINATED
+}
+
+enum BanTrigger {
+  AUTO_CRITICAL
+  AUTO_SCORE
+  MANUAL_ADMIN
+}
+
+enum SignalSeverity {
+  INFO
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+/// One ban decision about one account, from the automatic ban to the admin's final resolution.
+model UserBanCase {
+  id            String        @id @default(cuid())
+  /// BC-XXXXXX, the reference shown to the user
+  ref           String        @unique
+  /// Logical reference to "User"."id" (no foreign key)
+  userId        String
+  status        BanCaseStatus @default(OPEN)
+  trigger       BanTrigger
+  /// 'enforce' | 'enforce_critical' | 'manual'
+  mode          String
+  ruleIds       String[]
+  riskScore     Int
+  /// Generated, English
+  summary       String
+  atoHint       Boolean       @default(false)
+  /// Tier, role, subscription, affiliate and reseller status, pending money
+  userSnapshot  Json
+  /// IP hash, country, ASN, device hash, OS, browser
+  netSnapshot   Json
+  /// Affiliate and reseller statuses to restore on unban
+  priorStatuses Json
+
+  bannedAt               DateTime  @default(now())
+  /// null = the system, otherwise the admin's user id
+  bannedBy               String?
+  adminSeenAt            DateTime?
+  probationUntil         DateTime?
+  resolvedAt             DateTime?
+  resolvedBy             String?
+  /// 'UNBANNED' | 'TERMINATED'
+  resolution             String?
+  resolutionNote         String?
+  /// End of the 24-hour window in which a termination can be undone
+  undoUntil              DateTime?
+  /// Two-person rule (UB-D21): who asked for the termination, and when
+  terminationRequestedBy String?
+  terminationRequestedAt DateTime?
+  /// Optimistic concurrency
+  version                Int       @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status, bannedAt])
+  @@index([adminSeenAt])
+  @@map("user_ban_cases")
+}
+
+/// Append-only evidence and scoring ledger. One row per detection signal.
+model SecuritySignal {
+  /// ULID from the signal envelope, so inserts are idempotent
+  id           String         @id
+  createdAt    DateTime       @default(now())
+  caseId       String?
+  userId       String?
+  ruleId       String
+  severity     SignalSeverity
+  points       Int
+  /// 'shadow' | 'enforce'
+  mode         String
+  attributable Boolean
+  src          String
+  method       String?
+  route        String?
+  status       Int?
+  requestId    String?
+  /// Raw address, set to NULL after 90 days
+  ip           String?
+  ipHash       String
+  didHash      String?
+  fpHash       String?
+  /// Key id the hashes above were made with
+  kid          String
+  os           String?
+  browser      String?
+  uaHash       String?
+  country      String?
+  asn          Int?
+  /// Sanitised, at most 2 KB
+  evidence     Json
+  retainUntil  DateTime
+
+  @@index([userId, createdAt])
+  @@index([caseId])
+  @@index([ruleId, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([didHash, createdAt])
+  @@index([retainUntil])
+  @@map("security_signals")
+}
+
+/// The banned user's appeal. One per case.
+model UserBanAppeal {
+  id          String    @id @default(cuid())
+  caseId      String    @unique
+  userId      String
+  /// Plain text, 20 to 2000 characters
+  message     String
+  /// One addendum, within 24 hours
+  addendum    String?
+  locale      String?
+  ipHash      String?
+  /// 'PENDING' | 'REVIEWED'
+  status      String    @default("PENDING")
+  submittedAt DateTime  @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  String?
+
+  @@index([status, submittedAt])
+  @@map("user_ban_appeals")
+}
+
+/// Append-only: the application only inserts and reads (no update or delete grant).
+model UserBanAuditLog {
+  id        String   @id @default(cuid())
+  caseId    String?
+  /// 'SYSTEM' | 'ADMIN' | 'USER'
+  actorType String
+  actorId   String?
+  /// BAN_APPLIED, LATCH_RELEASED, UNBAN, TERMINATE, ...
+  action    String
+  detail    Json?
+  ipHash    String?
+  createdAt DateTime @default(now())
+
+  @@index([caseId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("user_ban_audit_log")
+}
+
+/// One browser or device, identified by the HMAC of its first-party cookie id.
+model DeviceRecord {
+  didHash     String   @id
+  /// Key id the hashes in this row were made with
+  kid         String
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  fpHash      String?
+  osFamily    String?
+  browser     String?
+  uaHash      String?
+  /// Anonymous-signal counter (design section 8.9)
+  reputation  Int      @default(0)
+
+  @@index([lastSeenAt])
+  @@map("device_records")
+}
+
+/// Which accounts have been seen on which device.
+model DeviceUserLink {
+  didHash     String
+  userId      String
+  /// Key id the hashes in this row were made with
+  kid         String
+  /// 'SIGNUP' | 'LOGIN'
+  kind        String
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  ipHash      String?
+
+  @@id([didHash, userId])
+  @@index([userId])
+  @@map("device_user_links")
+}
+
+/// The sign-up denylist: one row per identifier of a terminated account.
+model BlockedIdentity {
+  id        String    @id @default(cuid())
+  caseId    String
+  /// DEVICE_ID | DEVICE_FP | IP | IP_PREFIX | EMAIL | OAUTH_SUBJECT
+  kind      String
+  /// HMAC-SHA-256 with a key derived from the key ring
+  valueHash String
+  /// Key id the hash was made with (UB-D20)
+  kid       String
+  osFamily  String?
+  browser   String?
+  /// Collateral of 2 or more accounts: weight x0.5
+  shared    Boolean   @default(false)
+  createdBy String
+  createdAt DateTime  @default(now())
+  /// IP kinds: 12 months
+  expiresAt DateTime?
+  revokedAt DateTime?
+  revokedBy String?
+  note      String?
+
+  @@unique([kind, valueHash, caseId])
+  @@index([kind, valueHash])
+  @@index([caseId])
+  @@map("blocked_identities")
+}
+
+/// A sign-up that the denylist blocked or sent to review.
+model SignupBlockEvent {
+  id        String    @id @default(cuid())
+  /// SB-XXXXXX, shown to the person
+  ref       String    @unique
+  createdAt DateTime  @default(now())
+  /// 'BLOCK' | 'REVIEW'
+  decision  String
+  score     Int
+  caseIds   String[]
+  /// 'credentials' | 'google' | 'twitter' | 'linkedin' | 'application'
+  provider  String
+  emailHash String?
+  didHash   String?
+  ipHash    String?
+  /// Key id the hashes in this row were made with
+  kid       String
+  /// Set when a REVIEW sign-up created an account
+  userId    String?
+  /// 'OPEN' | 'ALLOWED' | 'DISMISSED'
+  status    String    @default("OPEN")
+  handledBy String?
+  handledAt DateTime?
+
+  @@index([decision, createdAt])
+  @@index([emailHash])
+  @@map("signup_block_events")
+}
+
+/// An admin's one-off allowance for a person a REVIEW decision held back.
+model SignupAllowance {
+  id        String   @id @default(cuid())
+  eventId   String
+  emailHash String?
+  didHash   String?
+  /// Key id the hashes in this row were made with
+  kid       String
+  expiresAt DateTime
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([emailHash])
+  @@index([didHash])
+  @@map("signup_allowances")
 }

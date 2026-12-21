@@ -59,6 +59,13 @@ datasource db {
 // ENUMS
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+/// Mirrors prisma/non-market-data/schema.prisma (user-ban system, UB-1a).
+enum AccountStatus {
+  ACTIVE
+  BANNED
+  TERMINATED
+}
+
 enum UserTier {
   FREE
   PRO
@@ -223,6 +230,8 @@ model User {
   isActive         Boolean   @default(true)
   deletedAt        DateTime?
   sessionVersion   Int       @default(0)
+  // Account status (user-ban system, UB-1a): mirror only; money-service reads it, never writes it.
+  accountStatus    AccountStatus @default(ACTIVE)
   twoFactorEnabled Boolean   @default(false)
 
   hasUsedThreeDayPlan Boolean   @default(false)

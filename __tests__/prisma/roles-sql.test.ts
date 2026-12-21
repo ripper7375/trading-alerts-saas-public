@@ -7,7 +7,8 @@
  * grants, so a table missing from it is lost on the next run. This list is the table grants
  * production held on 2026-12-16 plus migration `20261216000000_grant_money_svc_stripe_write_tables`
  * and the reseller-program grants of migrations `20261216010000`, `20261216030000` and
- * `20261216040000` (Milestones 3, 4 and 5); change it only together with the script.
+ * `20261216040000` (Milestones 3, 4 and 5), and the user-ban grants of migration `20261221050000`;
+ * change it only together with the script.
  */
 
 import { readdirSync, readFileSync } from 'fs';
@@ -67,6 +68,16 @@ const EXPECTED: Record<string, Record<string, string>> = {
     login_history: 'ALL',
     security_alerts: 'ALL',
     user_sessions: 'ALL',
+    // user-ban tables (UB-1a): no DELETE or TRUNCATE yet, the audit log is append-only
+    user_ban_cases: 'SELECT, INSERT, UPDATE',
+    security_signals: 'SELECT, INSERT, UPDATE',
+    user_ban_appeals: 'SELECT, INSERT, UPDATE',
+    user_ban_audit_log: 'SELECT, INSERT',
+    device_records: 'SELECT, INSERT, UPDATE',
+    device_user_links: 'SELECT, INSERT, UPDATE',
+    blocked_identities: 'SELECT, INSERT, UPDATE',
+    signup_block_events: 'SELECT, INSERT, UPDATE',
+    signup_allowances: 'SELECT, INSERT, UPDATE',
   },
 };
 
@@ -229,6 +240,42 @@ describe('prisma/roles/roles.sql', () => {
     expect(raw).toMatch(
       /REVOKE UPDATE \("payoutWalletTrc20"\) ON TABLE "ResellerProfile" FROM money_svc/
     );
+  });
+
+  it('has a user-ban migration with guarded grants, no delete or truncate, and a rollback', () => {
+    const raw = read(
+      'prisma/migrations/20261221050000_grant_user_ban_tables/migration.sql'
+    );
+    const migration = raw.replace(/--.*$/gm, '');
+
+    expect(migration).toMatch(
+      /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'core_app'\)/
+    );
+    // the audit log is append-only; the other eight tables are read, added to and changed
+    expect(migration.match(/\bGRANT\b[^;]*;/g)).toHaveLength(2);
+    expect(migration).toMatch(
+      /GRANT SELECT, INSERT ON TABLE "user_ban_audit_log" TO core_app;/
+    );
+    expect(migration).not.toMatch(
+      /\b(DELETE|TRUNCATE|ALL|ALTER|DROP|CREATE|REVOKE)\b/
+    );
+    expect(migration).not.toMatch(/money_svc/);
+    expect(raw).toMatch(/NOT APPLIED by the Executor/);
+    expect(raw).toMatch(/REVOKE ALL ON TABLE user_ban_cases/);
+  });
+
+  it('grants money_svc nothing on the user-ban tables', () => {
+    const money = tableGrants()
+      .filter((grant) => grant.role === 'money_svc')
+      .map((grant) => grant.table);
+
+    for (const table of Object.keys(EXPECTED.core_app!).filter((name) =>
+      /^(user_ban_|security_signals|device_|blocked_identities|signup_)/.test(
+        name
+      )
+    )) {
+      expect(money).not.toContain(table);
+    }
   });
 
   it('stops on the first error and creates a role only when it is missing', () => {
