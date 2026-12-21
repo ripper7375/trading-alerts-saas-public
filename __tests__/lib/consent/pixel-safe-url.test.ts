@@ -45,6 +45,10 @@ it.each([
   ['/redeem', '?code=DAVIN-TON-ABCDEFGHJK'],
   ['/th/redeem', ''],
   ['/th/redeem', '?code=DAVIN-TON-ABCDEFGHJK'],
+  // Reseller M6d: a buyer's handle lookup on the public directory stays with us.
+  ['/reseller/directory', ''],
+  ['/reseller/directory', '?q=%40tony&country=TH'],
+  ['/th/reseller/directory', '?q=tony'],
   // A value that smuggles a code= (a callback URL back to a coded link) is refused too.
   ['/login', '?callbackUrl=%2Fredeem%3Fcode%3DDAVIN-TON-ABCDEFGHJK'],
   ['/login', '?token=abc'],

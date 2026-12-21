@@ -2074,6 +2074,8 @@ model ResellerProfile {
   videoSubmissions ResellerVideoSubmission[]
   bonusClaims      ResellerViewBonusClaim[]
   auditLogs        ResellerAuditLog[]
+  // Milestone 6d: monolith-owned public-directory opt-in (a back-relation only, no column here).
+  publicListing ResellerPublicListing?
 
   @@index([status])
   @@index([country])
@@ -2546,4 +2548,28 @@ model ResellerApplicationUpload {
 
   @@index([userId])
   @@index([createdAt])
+}
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// PUBLIC AUTHORIZED RESELLER DIRECTORY (Milestone 6d, monolith only: money_svc has no grant)
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/// 1:1 opt-in row behind /reseller/directory. It holds ONLY what a buyer may see about a
+/// verified partner: a public brand name and one public business chat handle. NEVER a legal name,
+/// e-mail, address, payout detail, validation score or any KYC datum. `isPublished` is true only
+/// when the reseller consented (`consentedAt`, enforced by a CHECK) and an Admin switched it on.
+model ResellerPublicListing {
+  id                   String          @id @default(cuid())
+  resellerId           String          @unique
+  reseller             ResellerProfile @relation(fields: [resellerId], references: [id], onDelete: Cascade)
+  isPublished          Boolean         @default(false)
+  displayName          String? // public brand / channel name, never a legal ID name unless typed as the brand
+  publicContactChannel String? // 'LINE' | 'TELEGRAM' | 'WHATSAPP' | 'ZALO' | 'MESSENGER' (CHECK)
+  publicContactHandle  String? // public business handle only, e.g. "@mychannel" (CHECK: no URL, <= 100)
+  consentedAt          DateTime? // when an Admin recorded the reseller's explicit opt-in
+  updatedBy            String // admin user id
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@index([isPublished])
 }

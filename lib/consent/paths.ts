@@ -36,6 +36,8 @@ const PIXEL_FREE_ROOTS = [
   '/offers',
   // The reseller pass page is opened from a link or QR code that can carry the pass code.
   '/redeem',
+  // M6d: a buyer checks a seller's handle here (`?q=`); what they look up stays with us.
+  '/reseller/directory',
 ];
 
 /** Query parameters of this app that carry a secret, an account or a payment. */

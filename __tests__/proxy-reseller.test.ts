@@ -49,6 +49,37 @@ describe('/reseller portal gate', () => {
     }
   );
 
+  // Milestone 6d: the public Authorized Reseller Directory is the one exact path that a
+  // signed-out buyer may open. Everything else under /reseller stays gated.
+  it.each([
+    '/reseller/directory',
+    '/reseller/directory/',
+    '/th/reseller/directory',
+    '/api/reseller/directory',
+  ])(
+    'lets a signed-out visitor open %s without a login redirect',
+    async (path) => {
+      const response = await proxy(makeRequest(path));
+
+      expect(getToken).not.toHaveBeenCalled();
+      expect(response.headers.get('location')).toBeNull();
+    }
+  );
+
+  it.each([
+    '/reseller/directory/extra',
+    '/reseller/directory/admin',
+    '/reseller/apply',
+    '/reseller/dashboard',
+  ])('still sends a signed-out visitor from %s to /login', async (path) => {
+    (getToken as jest.Mock).mockResolvedValueOnce(null);
+
+    const response = await proxy(makeRequest(path));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location') ?? '').toContain('/login');
+  });
+
   it('passes a signed-in visitor through', async () => {
     (getToken as jest.Mock).mockResolvedValueOnce({ id: 'user-1' });
 
