@@ -38,4 +38,6 @@ Design: `docs/superpowers/specs/2026-12-22-merge-gate-design.md`.
    and `SAFE TO MERGE` or `DO NOT MERGE`.
 7. Merge only when `merge-gate` is green. **Never** `gh pr merge --admin`, never edit or disable
    the branch ruleset, never push to `main` directly, never tick a line you have not verified.
+   A PR that edits `.github/workflows/merge-gate.yml` changes its own gate: get Davin's explicit
+   yes for it, whatever the check says.
 8. After the merge, watch every deployment it started until it succeeds, then report.
