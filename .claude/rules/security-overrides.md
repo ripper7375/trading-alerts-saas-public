@@ -56,6 +56,14 @@ rule — see `errors/continuous-pr-errors/`).
   check the version the new Prisma pins.** `pnpm update mysql2 --lockfile-only` left `mysql2` where it was and moved
   unrelated optional packages. What moved only `mysql2`: set the override target to `3.27.0`, run
   `pnpm install --lockfile-only`, `git restore package.json`, run the install again.
+- **2026-12-23 same advisory in the three NestJS services: one NEW npm override each.** `money-service`,
+  `operation-service` and `railway-gateway` get `overrides.mysql2: ^3.27.0`: `prisma@7.10.1` (the last 7.x) pins
+  `mysql2` 3.24.4 exactly and no override for it existed, so a lockfile-only lift could not move it. Lockfiles:
+  `mysql2` 3.24.4 -> 3.27.0, `sql-escaper` 1.5.2 -> 1.10.5, `named-placeholders` removed. Drop the override when
+  Prisma pins `mysql2 >= 3.25.0`. `npm install --package-lock-only` also removes a stale `devOptional` flag on
+  `cross-spawn` in `money-service` and `operation-service` (it does so without the override too); that line was
+  restored to keep the diff to `mysql2`. `check-overrides.yml` watches only the root `package.json` and `security/`,
+  so it does not check the services' `overrides`.
 - **2026-10-31 one advisory accepted until the zod 4 migration (Davin and Antigravity):** `pnpm.auditConfig.ignoreGhsas`
   holds `GHSA-mrhx-c7xc-m3w5`, and `zod@>=4.0.0 <4.6.6` is overridden to `^4.6.7` (that moves only the v4 copy inside
   `@vercel/cli-config`; the app's own `zod` stays on 3.x). The ignore is a risk acceptance, not a fix: the fix exists
