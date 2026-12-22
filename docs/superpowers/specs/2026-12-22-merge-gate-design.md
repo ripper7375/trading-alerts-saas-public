@@ -1,7 +1,7 @@
 # Merge gate: deploy requirements before a PR reaches `main`
 
-Date: 2026-12-22 · Status: APPROVED by Davin (including no direct pushes to `main`). The required
-check is not yet enabled in the ruleset; see Rollout.
+Date: 2026-12-22 · Status: LIVE since 2026-12-22 (PRs #629, #632). The ruleset on `main` requires a pull request and
+`merge-gate`, with no bypass actor; verified with a red PR (blocked) and a green one.
 
 ## Intent
 

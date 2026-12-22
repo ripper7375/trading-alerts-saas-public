@@ -53,7 +53,7 @@ Thresholds live in `lib/admin/analytics/jurisdictions.ts`.
    <https://dashboard.stripe.com/tax/locations>. Without a registration Stripe calculates no tax.
 5. For Thailand, ship the VAT line for bank-transfer orders first.
 6. Set `STRIPE_TAX_ENABLED=true` on Vercel and on `money-service` (Railway), then redeploy both.
-   `money-service` is deployed by hand.
+   Changing a variable on Railway stages a redeploy: apply it.
 7. Update existing subscriptions with `automatic_tax.enabled=true`; turning Stripe Tax on does not change them.
 8. Verify with one checkout from the registered country: the tax line shows, and the invoice records the
    country.

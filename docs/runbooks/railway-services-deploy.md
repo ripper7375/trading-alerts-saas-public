@@ -15,14 +15,15 @@ pipeline have their own runbooks; see [infrastructure.md](../../.claude/architec
 | `operation-service`        | `operation-service/Dockerfile` | it touches `/operation-service/**`; otherwise the deployment is `Skipped` |
 | `operation-service-worker` | `operation-service/Dockerfile` | it touches `/operation-service/**`                                        |
 | `railway-gateway`          | `railway-gateway/Dockerfile`   | it touches `/railway-gateway/**`; otherwise `Skipped`                     |
-| `money-service`            | `money-service/Dockerfile`     | never by itself: Davin starts it (`Deploy Latest Commit`), last           |
+| `money-service`            | `money-service/Dockerfile`     | it touches `/money-service/**` (auto deploy since 2026-12-22)             |
 
-So **a push to `main` is a production deploy** of every service whose watch path it touches and, through
-Vercel, of the monolith. The gates below apply **before the push**. Railway does not wait for CI
-(`checkSuites` off on the three services with watch paths, read 2026-11-29) and the ruleset on `main` requires
-no status check, so checks are confirmed on the pull request, before the merge.
+So **a merge to `main` is a production deploy** of every service whose watch path it touches and, through
+Vercel, of the monolith. The gates below apply **before the merge**. Since 2026-12-22 the ruleset on `main`
+requires a pull request and a green `merge-gate` check, with no bypass, so direct pushes are refused. Read
+"push" below as "merge". Follow [merge-preflight](../../.claude/protocols/merge-preflight.md) as well.
+Railway still does not wait for the other CI checks (`checkSuites` off): confirm them on the pull request.
 
-- **Observed on 2026-11-29** ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
+- **Observed on 2026-11-29**, while `money-service` was still deployed by hand, ([PR #550](https://github.com/ripper7375/trading-alerts-saas-public/pull/550),
   `c86e8091`): `operation-service` deployed, `railway-gateway` was `Skipped`, `money-service` got no
   deployment. The worker, connected to GitHub that day with the same watch path, was deployed from the same
   commit. [PR #552](https://github.com/ripper7375/trading-alerts-saas-public/pull/552) (`7fbac9d0`), the same day:
@@ -64,13 +65,13 @@ paste what the dashboard shows.
    except `npm run start:worker` on the worker; no Pre-deploy Command. A Dockerfile build does not read
    `NIXPACKS_NODE_VERSION` or `RAILPACK_NODE_VERSION`.
 4. **DAVIN (gate): which services may deploy with this push.** Ask whether any service must be held back,
-   `money-service` above all. Item 6 holds only while that service stays on manual deploys: confirm that in
-   the dashboard. Do not push a change to `money-service` until he has answered.
+   `money-service` above all. Every service deploys on merge, so a service that must wait needs its auto
+   deploy switched off first. Do not merge a change to `money-service` until he has answered.
 5. **AGENT: the services build on the target Node.** `npm run build` in the service folder (`nest build`)
    and its tests pass on Node 24 locally. Verification commands: the
    [verification checklist](../../.claude/protocols/verification-checklist.md).
 6. **DAVIN (gate): approval for `money-service`.** It handles payments (Stripe; dLocal is in the code but has no production account and is to be retired). A runtime change
-   there needs Davin's explicit sign-off **before the push**; the general approval of a task does not cover it.
+   there needs Davin's explicit sign-off **before the merge**; the general approval of a task does not cover it.
 7. **DAVIN (gate): the production database matches the code.** If the push carries a Prisma migration, or
    code that reads a column or table added since production was last verified, Davin applies the migration
    to production first and confirms `prisma migrate status` is clean, using `prisma.production.config.ts`
@@ -89,7 +90,7 @@ paste what the dashboard shows.
 
 ## B. After the push
 
-Services whose watch paths changed build by themselves, in parallel; `money-service` waits for Davin. Where
+Services whose watch paths changed build by themselves, in parallel, `money-service` included. Where
 order matters (a migration, a cross-service event), the order written for that change in
 [infrastructure.md](../../.claude/architecture/infrastructure.md) wins, and it needs Davin to hold the later
 services until the earlier one is Active. Vercel builds the monolith on every push to `main`, so batch small
@@ -111,7 +112,7 @@ For each service that deploys:
    `/opt/venv` and pip installs `python-requirements.txt` without compiling (`--only-binary`); if that
    step fails, the build fails and the previous deployment keeps running. With the market open, a closed-bar
    cycle then completes without a Python, permission or module error.
-4. **`money-service` only, DAVIN:** deploy at low traffic. Afterwards watch the logs for one or two real
+4. **`money-service` only:** merge at low traffic. Afterwards watch the logs for one or two real
    webhook deliveries (2xx, no 5xx, no retries piling up) before calling it done. dLocal will never deliver (no production account, declined 2026-10-27), and while the app has not launched there may be no real delivery at all: say so in the report instead of waiting. The first real delivery after launch is also the launch-day check for a 415 from the Brotli guard (the Node.js item in waiting-on): report it, and Davin closes that half.
 
 5. **`operation-service-worker`, AGENT (from its log):** the start command is `npm run start:worker` (set in
@@ -128,7 +129,7 @@ For each service that deploys:
   the old image, including its old Node version, without a code change. DAVIN does this. The next push that
   touches the service's watch path puts the newer code back, so hold that service or revert first.
 - **Code rollback:** `git revert <commit>` is a new commit and deploys like any other push
-  (`money-service` when Davin starts it). The Node patch of an image changes only with its `FROM` line.
+  (`money-service` included). The Node patch of an image changes only with its `FROM` line.
 - After a rollback, record the failing log lines in the session report so the next attempt starts from
   evidence.
 
