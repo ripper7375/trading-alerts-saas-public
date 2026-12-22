@@ -130,6 +130,13 @@ const adminNavItems: AdminNavItem[] = [
     href: '/admin/settings/reseller',
   },
   {
+    id: 'sample-codes',
+    icon: '🎟️',
+    labelKey: 'nav.admin.sample_codes',
+    fallback: 'Free samples',
+    href: '/admin/sample-codes',
+  },
+  {
     id: 'private-offers',
     icon: '🎁',
     labelKey: 'nav.admin.private_offers',

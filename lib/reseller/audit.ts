@@ -48,6 +48,11 @@ export const RESELLER_ADMIN_ACTION = {
   APPLICATION_PII_PURGED: 'APPLICATION_PII_PURGED',
   // Milestone 6d: an Admin changed what the public directory shows (or hides) for a reseller.
   PUBLIC_LISTING_UPDATED: 'PUBLIC_LISTING_UPDATED',
+  // Free sample codes (Milestone 1). `resellerId` is null for codes the admin holds.
+  SAMPLE_BATCH_ISSUED: 'SAMPLE_BATCH_ISSUED',
+  SAMPLE_CODES_EXPORTED: 'SAMPLE_CODES_EXPORTED',
+  SAMPLE_CODE_REVOKED: 'SAMPLE_CODE_REVOKED',
+  SAMPLE_CODE_HANDED_OUT: 'SAMPLE_CODE_HANDED_OUT',
 } as const;
 
 export interface AuditInput {
