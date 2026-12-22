@@ -14,7 +14,11 @@
  *    a `ReminderSend` dedupe row plus a `ResellerAuditLog` `SLA_ALERT_TRIGGERED` row (no outbox
  *    event: operation-service handles no reseller alert type): unpaid codes past the remittance SLA,
  *    APPROVED View Bonus claims due within 2 business days or overdue, ACTIVE contracts ending in
- *    7 days or less with no renewal scheduled.
+ *    7 days or less with no renewal scheduled. View Bonus v2 M4, while
+ *    `RESELLER_WISE_PAYOUT_ENABLED` is on: a monthly payout batch not funded as its 10th nears, and
+ *    Wise transfers with active issues or no progress for 72 hours after funding.
+ *  - `create-reseller-bonus-payout-batch` (5th, 02:00 UTC, View Bonus v2 M4): the monthly Wise
+ *    batch (ResellerPayoutPlannerService), skipped while the feature is off or payouts are paused.
  *
  * Each contract and each code chunk is its own transaction, so one bad row never blocks the rest
  * and a failure rolls back only itself. Every figure comes from a stamped column, never a constant.
@@ -23,10 +27,12 @@
 import { Injectable } from '@nestjs/common';
 
 import { logger } from '../common/logger.util';
+import { DisbursementSettingsService } from '../disbursement/disbursement-settings.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { addBusinessDaysUtc } from './business-days';
 import { ResellerCompService } from './reseller-comp.service';
+import type { CreatePayoutBatchResult } from './wise-payout/reseller-payout-planner.service';
 import {
   BONUS_CLAIM_STATUS,
   CODE_STATUS,
@@ -36,10 +42,19 @@ import {
   RESELLER_TX_OPTIONS,
   SETTLEMENT_STATUS,
   SLA_ALERT_KIND,
+  SLA_BATCH_LEAD_DAYS,
   SLA_BONUS_LEAD_BUSINESS_DAYS,
   SLA_CONTRACT_EXPIRY_DAYS,
+  SLA_WISE_STUCK_HOURS,
   SYSTEM_CRON_ACTOR,
 } from './reseller.constants';
+import { payoutDeadlineForPeriod } from './wise-payout/payout-period';
+import { ResellerPayoutPlannerService } from './wise-payout/reseller-payout-planner.service';
+import {
+  PAYOUT_BATCH_STATUS,
+  PAYOUT_ITEM_STATUS,
+  isResellerWisePayoutEnabled,
+} from './wise-payout/reseller-wise.constants';
 
 const CONTRACT_BATCH = 200;
 const CODE_CHUNK = 500;
@@ -67,9 +82,15 @@ export interface ResellerSlaAlertsResult {
   bonusDueSoonAlerts: number;
   bonusOverdueAlerts: number;
   contractExpiryAlerts: number;
+  payoutBatchAlerts: number;
+  wiseTransferAlerts: number;
   alreadyAlerted: number;
   errors: string[];
 }
+
+export type CreateResellerPayoutBatchResult =
+  | { outcome: 'disabled' | 'paused' }
+  | CreatePayoutBatchResult;
 
 /** Rows one run examines per check; the rest is taken the next day (alerts are idempotent). */
 const SLA_SCAN_LIMIT = 500;
@@ -477,6 +498,8 @@ export class ResellerCronService {
       bonusDueSoonAlerts: 0,
       bonusOverdueAlerts: 0,
       contractExpiryAlerts: 0,
+      payoutBatchAlerts: 0,
+      wiseTransferAlerts: 0,
       alreadyAlerted: 0,
       errors: [],
     };
@@ -677,9 +700,125 @@ export class ResellerCronService {
       );
     }
 
+    // 4 and 5. The monthly Wise payout (View Bonus v2 M4), only while the feature is on.
+    if (isResellerWisePayoutEnabled()) {
+      try {
+        const lead = SLA_BATCH_LEAD_DAYS * DAY_MS;
+        const open = await this.prisma.resellerPayoutBatch.findMany({
+          where: {
+            status: {
+              in: [
+                PAYOUT_BATCH_STATUS.DRAFT,
+                PAYOUT_BATCH_STATUS.NEW,
+                PAYOUT_BATCH_STATUS.AWAITING_MANUAL_FUNDING,
+              ],
+            },
+          },
+          take: SLA_SCAN_LIMIT,
+          select: {
+            id: true,
+            periodKey: true,
+            status: true,
+            items: {
+              select: {
+                id: true,
+                resellerId: true,
+                reseller: { select: { userId: true } },
+              },
+            },
+          },
+        });
+        for (const batch of open) {
+          const deadline = payoutDeadlineForPeriod(batch.periodKey);
+          if (deadline.getTime() - lead > now.getTime()) continue;
+          for (const item of batch.items) {
+            const sent = await alert({
+              userId: item.reseller.userId,
+              resellerId: item.resellerId,
+              kind: SLA_ALERT_KIND.PAYOUT_BATCH_OVERDUE,
+              deadline,
+              entityType: 'ResellerPayoutItem',
+              entityId: item.id,
+              metadata: { batchId: batch.id, batchStatus: batch.status },
+            });
+            if (sent) result.payoutBatchAlerts += 1;
+          }
+        }
+      } catch (error) {
+        result.errors.push(
+          `payout-batch: ${error instanceof Error ? error.message : 'unknown'}`
+        );
+      }
+
+      try {
+        const stuckBefore = new Date(
+          now.getTime() - SLA_WISE_STUCK_HOURS * 3_600_000
+        );
+        const stuck = await this.prisma.resellerPayoutItem.findMany({
+          where: {
+            status: PAYOUT_ITEM_STATUS.PROCESSING,
+            OR: [
+              { updatedAt: { lte: stuckBefore } },
+              { transfer: { hasActiveIssues: true } },
+            ],
+          },
+          take: SLA_SCAN_LIMIT,
+          select: {
+            id: true,
+            resellerId: true,
+            createdAt: true,
+            reseller: { select: { userId: true } },
+          },
+        });
+        for (const item of stuck) {
+          const sent = await alert({
+            userId: item.reseller.userId,
+            resellerId: item.resellerId,
+            kind: SLA_ALERT_KIND.WISE_TRANSFER_STUCK,
+            deadline: item.createdAt,
+            entityType: 'ResellerPayoutItem',
+            entityId: item.id,
+            metadata: { stuckHours: SLA_WISE_STUCK_HOURS },
+          });
+          if (sent) result.wiseTransferAlerts += 1;
+        }
+      } catch (error) {
+        result.errors.push(
+          `wise-transfer: ${error instanceof Error ? error.message : 'unknown'}`
+        );
+      }
+    }
+
     logger.info('[reseller-cron] reseller-sla-alerts done', {
       ...result,
       errors: result.errors.length,
+    });
+    return result;
+  }
+
+  /**
+   * `create-reseller-bonus-payout-batch`: the monthly Wise batch. Nothing while the feature is off
+   * or while payouts are paused (the one switch for Affiliate and reseller payouts). A rerun in the
+   * same month answers `exists`.
+   */
+  async createResellerBonusPayoutBatch(
+    now: Date = new Date()
+  ): Promise<CreateResellerPayoutBatchResult> {
+    if (!isResellerWisePayoutEnabled()) {
+      return { outcome: 'disabled' };
+    }
+    const settings = await new DisbursementSettingsService(this.prisma).get();
+    if (!settings.effectiveEnabled) {
+      logger.warn('[reseller-cron] payout batch skipped: payouts are paused');
+      return { outcome: 'paused' };
+    }
+    const result = await new ResellerPayoutPlannerService(
+      this.prisma
+    ).createBatch({ now });
+    logger.info('[reseller-cron] create-reseller-bonus-payout-batch done', {
+      outcome: result.outcome,
+      periodKey: result.periodKey,
+      ...(result.outcome === 'exists' ? {} : { held: result.held.length }),
     });
     return result;
   }

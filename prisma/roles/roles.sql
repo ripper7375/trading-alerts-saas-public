@@ -116,6 +116,10 @@ GRANT SELECT, UPDATE ON TABLE "ResellerContract", "ResellerCode" TO money_svc;
 GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;
 GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;
 GRANT SELECT, UPDATE ON TABLE "ResellerViewBonusClaim" TO money_svc;
+-- View Bonus v2 M4 (monthly Wise payouts): the four payout tables; mirrors
+-- prisma/migrations/20261222040000_grant_money_svc_reseller_view_bonus_m4/migration.sql exactly.
+-- Never DELETE: a payout record is history. The video, AI review and OAuth tables stay ungranted.
+GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerWiseRecipient", "ResellerPayoutBatch", "ResellerPayoutItem", "ResellerWiseTransfer" TO money_svc;
 
 -- 5. core_app: ALL privileges on the account, session, alert and notification
 --    tables. "Watchlist" and "WatchlistItem" are deliberately absent: production

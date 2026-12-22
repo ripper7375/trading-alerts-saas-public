@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-22
+updated_at: 2026-12-23
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -72,16 +72,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-23 reseller-view-bonus-m4 -->
+
+> **Reseller View Bonus v2, Milestone 4 (2026-12-23): monthly Wise payout batches and reseller Wise recipients, behind `RESELLER_WISE_PAYOUT_ENABLED` (off), on `feat/reseller-view-bonus-m4`, in a draft PR against `main`, not merged.**
+> **Needs from Davin:** sign off the `money-service` change before the merge; close Pre-M4. **Done:** he applied the two `2026122203/04` migrations to `<PROD_DB>`. **Decided:** keep the bounce hold and the sweep bound; the notice wording waits for M0 / polish.
+> **Changed & verified:** types (both apps), lint, audit, operating docs 0; root Jest 905 suites / 28100 passed plus 4 new screen tests; money-service 93 suites / 1785 passed; PG 18 specs 53 (as `money_svc`) + 44 passed.
+> **Unconfirmed / found:** nothing ran against real Wise; no screen was viewed in a browser; `next build` not run; translations are drafts. Details: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m4.md).
+
 <!-- session 2026-12-22 reseller-view-bonus-m3 -->
 
-> **Reseller View Bonus v2, Milestone 3 (2026-12-22): YouTube OAuth and Analytics API verification, behind `RESELLER_YOUTUBE_API_ENABLED` (off), on `feat/reseller-view-bonus-m3`, in a PR against `main`, not merged. Migration `20261222020000_reseller_view_bonus_v2_m3` applied to `<PROD_DB>`; the five new variables are deliberately unset.**
-> **Needs from Davin:** merge the PR; finish Pre-M3 (separate Google Cloud project, consent verification, `YOUTUBE_OAUTH_*`). **Decided:** batch approval pays on the API figure; M0 amends v3.3 Clauses 5.2 and 5.5 and the privacy policy before the switch or v3.3 goes on.
+> **Reseller View Bonus v2, Milestone 3 (2026-12-22): YouTube OAuth and Analytics API verification, behind `RESELLER_YOUTUBE_API_ENABLED` (off). MERGED as [PR #640](https://github.com/ripper7375/trading-alerts-saas-public/pull/640) (`02cabbd0`); migration `20261222020000_reseller_view_bonus_v2_m3` applied to `<PROD_DB>`; Vercel live, Railway skipped; the five new variables are deliberately unset.**
+> **Needs from Davin:** finish Pre-M3 (separate Google Cloud project, consent verification, `YOUTUBE_OAUTH_*`). **Decided:** batch approval pays on the API figure; M0 amends v3.3 Clauses 5.2 and 5.5 and the privacy policy before the switch or v3.3 goes on.
 > **Changed & verified:** `validate:types` 0, lint 0, audit 0, root Jest 905 suites / 28059 passed after rebasing on `5fa4e2e8`, reseller migration spec 41 passed on a scratch PostgreSQL 18, operating-docs check 0.
 > **Unconfirmed / found:** nothing ran against real Google or Vercel; no screen was viewed in a browser; `next build` not run; translations are drafts. Details: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m3.md).
-
-<!-- session 2026-12-22 reseller-view-bonus-m2 -->
-
-> **Reseller View Bonus v2, Milestone 2 (2026-12-22): screen-recording upload, AI pre-screen and batch approval. MERGED as [PR #637](https://github.com/ripper7375/trading-alerts-saas-public/pull/637) (`9c5ad15d`); migration `20261222010000_reseller_view_bonus_v2_m2` applied to `<PROD_DB>`; Vercel and `money-service` deployed healthy.**
-> **Needs from Davin:** Pre-M2 before the switches go on (3-phone benchmark, evidence bucket + CORS, paid `GEMINI_API_KEY`); the handoff deviations (`maxDuration` 300; batch approval for GREEN recording claims only; the USD 100 monthly review figure). Both switches stay off and new drafts stay v3.1.
-> **Changed & verified:** `tsc` 0 (both apps), lint 0, root Jest 891 suites / 27779 passed, money-service 92 suites / 1750 passed, reseller Postgres specs 129 passed on a scratch PostgreSQL 18 with all migrations.
-> **Unconfirmed / found:** nothing ran against real R2, Gemini or Vercel; no screen was viewed in a browser; `application.pg.spec.ts` not re-run. Details: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m2.md).

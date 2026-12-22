@@ -55,6 +55,11 @@ export class CronTriggerController {
     return this.scheduler.handleResellerSlaAlerts();
   }
 
+  @Post('create-reseller-bonus-payout-batch')
+  createResellerBonusPayoutBatch() {
+    return this.scheduler.handleCreateResellerBonusPayoutBatch();
+  }
+
   @Post('daily-maintenance')
   dailyMaintenance() {
     return this.scheduler.handleDailyMaintenance();

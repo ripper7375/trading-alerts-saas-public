@@ -213,6 +213,60 @@ describe('ResellerBonusService.decideBonusClaim', () => {
     service = moduleRef.get(ResellerBonusService);
   });
 
+  describe('a claim in a monthly Wise payout (View Bonus v2 M4, R6)', () => {
+    const approved = {
+      status: 'APPROVED',
+      verifiedOrganicViews: 5_000,
+      targetGeoSharePct: { toString: () => '80.00' },
+      botCheckPassed: true,
+    };
+
+    it.each(['PAY', 'REJECT'] as const)(
+      'refuses a manual %s while the claim is linked to a payout item (409)',
+      async (action) => {
+        arrange({ claim: { ...approved, payoutItemId: 'item-1' } });
+        await expect(
+          service.decideBonusClaim({
+            ...payInput,
+            action,
+            rejectReason: 'x',
+          })
+        ).rejects.toMatchObject({
+          status: 409,
+          response: expect.objectContaining({ code: 'CLAIM_IN_PAYOUT_BATCH' }),
+        });
+        expect(prisma.resellerViewBonusClaim.updateMany).not.toHaveBeenCalled();
+      }
+    );
+
+    it('refuses a manual PAY while a Wise transfer of the reseller is bounced (409)', async () => {
+      arrange({ claim: approved });
+      prisma.resellerWiseTransfer.findFirst.mockResolvedValue({
+        id: 'rwt-1',
+      } as never);
+
+      await expect(service.decideBonusClaim(payInput)).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'PAYOUT_BOUNCE_UNRESOLVED',
+        }),
+      });
+      expect(prisma.resellerViewBonusClaim.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses a manual PAY that types the reference of a batched transfer (409)', async () => {
+      arrange({ claim: approved });
+      prisma.resellerViewBonusClaim.findFirst.mockResolvedValue({
+        id: 'claim-9',
+      } as never);
+
+      await expect(service.decideBonusClaim(payInput)).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'DUPLICATE_PAYOUT_REFERENCE',
+        }),
+      });
+    });
+  });
+
   describe('batchApproveBonusClaims (View Bonus v2 M2)', () => {
     const row = {
       claimId: 'claim-1',
@@ -620,6 +674,7 @@ describe('ResellerBonusService.decideBonusClaim', () => {
           where: {
             id: 'claim-1',
             status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'] },
+            payoutItemId: null,
           },
           data: expect.objectContaining({
             status: 'PAID',
@@ -788,6 +843,7 @@ describe('ResellerBonusService.decideBonusClaim', () => {
         where: {
           id: 'claim-1',
           status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'] },
+          payoutItemId: null,
         },
         data: expect.objectContaining({
           status: 'REJECTED',

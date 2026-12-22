@@ -385,11 +385,16 @@ describe('the reseller portal (Milestone 5)', () => {
         'app/api/reseller/integrations/youtube/callback/route.ts',
         'app/api/reseller/integrations/youtube/connect/route.ts',
         'app/api/reseller/integrations/youtube/route.ts',
+        // View Bonus v2 M4: the Wise recipient routes use the reseller guard
+        'app/api/reseller/payout-step-up/route.ts',
         'app/api/reseller/settlements/stripe-checkout/route.ts',
         'app/api/reseller/settlements/usdt-submit/route.ts',
         'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
         'app/api/reseller/videos/[videoId]/bonus-claim/upload-url/route.ts',
         'app/api/reseller/videos/route.ts',
+        'app/api/reseller/wise-recipient/requirements/refresh/route.ts',
+        'app/api/reseller/wise-recipient/requirements/route.ts',
+        'app/api/reseller/wise-recipient/route.ts',
         'app/reseller/dashboard/page.tsx',
         'components/reseller/dashboard/types.ts',
       ].sort()

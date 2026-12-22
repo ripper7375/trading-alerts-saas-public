@@ -8,7 +8,8 @@
  * 20261222000000_reseller_view_bonus_v2_m1 (View Bonus v2 M1) and
  * 20261222010000_reseller_view_bonus_v2_m2 (screen-recording evidence and its AI pre-screen, which
  * adds two monolith-only tables) and 20261222020000_reseller_view_bonus_v2_m3 (the YouTube
- * connection and the derived API fields).
+ * connection and the derived API fields) and 20261222030000_reseller_view_bonus_v2_m4 (the monthly
+ * Wise payout tables and the claim link).
  *
  * The unit test beside it (reseller-schema-sync.test.ts) compares files. This spec shows what
  * the database does: every CHECK Prisma cannot see refuses what it is there to refuse; the
@@ -32,6 +33,7 @@
  *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222000000_reseller_view_bonus_v2_m1/migration.sql
  *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222010000_reseller_view_bonus_v2_m2/migration.sql
  *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222020000_reseller_view_bonus_v2_m3/migration.sql
+ *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222030000_reseller_view_bonus_v2_m4/migration.sql
  *      (no foreign key leaves the eight Reseller tables, so they are all they need; the whole
  *      history also works);
  *   3. CYCLE_PG_URL=postgres://postgres@127.0.0.1:55432/<db> CYCLE_PG_ALLOW_WIPE=yes \
@@ -272,7 +274,7 @@ suite('Reseller tables on a real PostgreSQL', () => {
   });
 
   describe('objects', () => {
-    it('creates all 8 tables, the 2 recording tables of M2 and the connection table of M3', async () => {
+    it('creates all 8 tables, the 2 of M2, the connection table of M3 and the 4 payout tables of M4', async () => {
       const { rows } = await db.query(
         `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE 'Reseller%' ORDER BY 1`
       );
@@ -283,11 +285,15 @@ suite('Reseller tables on a real PostgreSQL', () => {
         'ResellerCode',
         'ResellerCodeBatch',
         'ResellerContract',
+        'ResellerPayoutBatch',
+        'ResellerPayoutItem',
         'ResellerPlatformConnection',
         'ResellerProfile',
         'ResellerSettlement',
         'ResellerVideoSubmission',
         'ResellerViewBonusClaim',
+        'ResellerWiseRecipient',
+        'ResellerWiseTransfer',
       ]);
     });
 
@@ -1370,6 +1376,157 @@ suite('Reseller tables on a real PostgreSQL', () => {
         ['views', () => newReview({ apiOrganicViews: -1 })],
         ['geo', () => newReview({ apiTargetGeoSharePct: '100.01' })],
       ]);
+    });
+  });
+
+  describe('View Bonus v2 M4: monthly Wise payout tables', () => {
+    const batch = (over: Row = {}): Row => ({
+      id: uid('pbt'),
+      batchNumber: uid('RSL-WISE'),
+      periodKey: '2027-01',
+      method: 'WISE',
+      status: 'DRAFT',
+      totalUsd: '20.00',
+      itemCount: 1,
+      createdBy: 'SYSTEM_CRON',
+      updatedAt: NOW,
+      ...over,
+    });
+    const item = (
+      batchId: string,
+      resellerId: string,
+      over: Row = {}
+    ): Row => ({
+      id: uid('pit'),
+      batchId,
+      resellerId,
+      payoutMethod: 'WISE',
+      amountUsd: '20.00',
+      claimIds: [],
+      status: 'PENDING',
+      updatedAt: NOW,
+      ...over,
+    });
+    const paidClaim = async (
+      g: { resellerId: string; contractId: string },
+      reference: string,
+      payoutItemId: string | null
+    ): Promise<Row> => {
+      const v = await insert('ResellerVideoSubmission', {
+        id: uid('vid'),
+        resellerId: g.resellerId,
+        contractId: g.contractId,
+        platform: 'TIKTOK',
+        title: 'Video',
+        updatedAt: NOW,
+      });
+      return insert('ResellerViewBonusClaim', {
+        id: uid('clm'),
+        videoSubmissionId: v['id'],
+        resellerId: g.resellerId,
+        contractId: g.contractId,
+        analyticsCapturedAt: NOW,
+        screenshotSha256: randomBytes(32).toString('hex'),
+        reportedOrganicViews: 12_000,
+        ratePer1kUsd: '1.50',
+        capUsd: '30.00',
+        bonusGeoMode: 'VIEWS_ONLY',
+        status: 'PAID',
+        calculatedBonusUsd: '10.00',
+        payoutReference: reference,
+        payoutItemId,
+        paidAt: NOW,
+        updatedAt: NOW,
+      });
+    };
+
+    it('lets claims of one batch share a transfer reference, but never two manual payments (R5)', async () => {
+      const g = await seedReseller();
+      // a month nothing else uses: (method, periodKey) is unique across runs
+      const b = await insert(
+        'ResellerPayoutBatch',
+        batch({ periodKey: `${randomInt(3000, 9999)}-01` })
+      );
+      const i = await insert(
+        'ResellerPayoutItem',
+        item(b['id'] as string, g.resellerId)
+      );
+      const transfer = uid('transfer');
+      await paidClaim(g, transfer, i['id'] as string);
+      await paidClaim(g, transfer, i['id'] as string);
+      const manual = uid('manual');
+      await paidClaim(g, manual, null);
+      expect(await sqlstate(() => paidClaim(g, manual, null))).toBe(UNIQUE);
+    });
+
+    it('allows one batch per method and month (R16), with the CHECKs of each table', async () => {
+      const g = await seedReseller();
+      const periodKey = `${randomInt(3000, 9999)}-02`;
+      const b = await insert('ResellerPayoutBatch', batch({ periodKey }));
+      await expectAll(UNIQUE, [
+        [
+          'same month',
+          () => insert('ResellerPayoutBatch', batch({ periodKey })),
+        ],
+      ]);
+      await expectAll(CHECK, [
+        [
+          'period',
+          () => insert('ResellerPayoutBatch', batch({ periodKey: '2027-13' })),
+        ],
+        [
+          'method',
+          () => insert('ResellerPayoutBatch', batch({ method: 'SKRILL' })),
+        ],
+        [
+          'status',
+          () => insert('ResellerPayoutBatch', batch({ status: 'PAID' })),
+        ],
+        [
+          'item status',
+          () =>
+            insert(
+              'ResellerPayoutItem',
+              item(b['id'] as string, g.resellerId, { status: 'X' })
+            ),
+        ],
+        [
+          'item amount',
+          () =>
+            insert(
+              'ResellerPayoutItem',
+              item(b['id'] as string, g.resellerId, { amountUsd: '0' })
+            ),
+        ],
+        [
+          'paid without reference',
+          () =>
+            insert(
+              'ResellerPayoutItem',
+              item(b['id'] as string, g.resellerId, { status: 'PAID' })
+            ),
+        ],
+      ]);
+    });
+
+    it('keeps a payout item while a claim points at it (ON DELETE RESTRICT)', async () => {
+      const g = await seedReseller();
+      const b = await insert(
+        'ResellerPayoutBatch',
+        batch({ periodKey: `${randomInt(3000, 9999)}-03` })
+      );
+      const i = await insert(
+        'ResellerPayoutItem',
+        item(b['id'] as string, g.resellerId)
+      );
+      await paidClaim(g, uid('ref'), i['id'] as string);
+      expect(
+        await sqlstate(() =>
+          db.query(`DELETE FROM "ResellerPayoutItem" WHERE "id" = $1`, [
+            i['id'],
+          ])
+        )
+      ).toBe(RESTRICT);
     });
   });
 

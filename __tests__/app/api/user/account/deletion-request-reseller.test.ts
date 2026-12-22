@@ -4,8 +4,8 @@
 
 /**
  * Account deletion vs the Reseller program (Milestone 3, H-10): 409 RESELLER_ACCOUNT_ACTIVE for an
- * owner with an ACTIVE / SCHEDULED contract, an open settlement or an unpaid bonus claim, checked
- * BEFORE the request goes to operation-service. operation-service's account-deletion module is
+ * owner with an ACTIVE / SCHEDULED contract, an open settlement, an unpaid bonus claim or a payout
+ * item whose money may still move, checked BEFORE the request goes to operation-service. operation-service's account-deletion module is
  * untouched.
  */
 
@@ -22,6 +22,7 @@ const mockPrisma = {
   resellerContract: { count: jest.fn() },
   resellerSettlement: { count: jest.fn() },
   resellerViewBonusClaim: { count: jest.fn() },
+  resellerPayoutItem: { count: jest.fn() },
   accountDeletionRequest: { findFirst: jest.fn(), create: jest.fn() },
   user: { findUnique: jest.fn() },
 };
@@ -61,6 +62,7 @@ beforeEach(() => {
   mockPrisma.resellerContract.count.mockResolvedValue(0);
   mockPrisma.resellerSettlement.count.mockResolvedValue(0);
   mockPrisma.resellerViewBonusClaim.count.mockResolvedValue(0);
+  mockPrisma.resellerPayoutItem.count.mockResolvedValue(0);
 });
 
 describe('resellerBlocksDeletion', () => {
@@ -89,6 +91,11 @@ describe('resellerBlocksDeletion', () => {
       'an unpaid bonus claim',
       'resellerViewBonusClaim',
       { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'] } },
+    ],
+    [
+      'a monthly payout item that is not final (View Bonus v2 M4)',
+      'resellerPayoutItem',
+      { status: { in: ['PENDING', 'PROCESSING'] } },
     ],
   ] as const)('blocks on %s', async (_label, model, filter) => {
     mockPrisma[model].count.mockResolvedValue(1);

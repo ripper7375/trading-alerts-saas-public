@@ -73,10 +73,15 @@ const EXPECTED = [
   'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
   'app/api/reseller/videos/[videoId]/bonus-claim/upload-url/route.ts',
   'app/api/reseller/videos/route.ts',
+  // View Bonus v2 M4: the Wise recipient of the monthly payout
+  'app/api/reseller/payout-step-up/route.ts',
+  'app/api/reseller/wise-recipient/requirements/refresh/route.ts',
+  'app/api/reseller/wise-recipient/requirements/route.ts',
+  'app/api/reseller/wise-recipient/route.ts',
 ].sort();
 
 describe('self-serve reseller routes', () => {
-  it('are exactly the four of the design plus report-sold, usdt-submit, the recording upload-url and the YouTube disconnect (and the customer redeem route, which is not one of them)', () => {
+  it('are exactly the four of the design plus report-sold, usdt-submit, the recording upload-url the YouTube disconnect and the Wise recipient (and the customer redeem route, which is not one of them)', () => {
     expect(PORTAL_ROUTES).toEqual(EXPECTED);
     expect(walk(BASE)).toContain(`${BASE}/redeem/route.ts`);
   });
@@ -101,6 +106,10 @@ describe('self-serve reseller routes', () => {
         'reportCodesSold(',
         'disconnectYouTube(',
         'getYouTubeStatus(',
+        'getWisePayoutStatus(',
+        'requireResellerWisePayout(',
+        'readFromMoneyService<',
+        'writeToMoneyService<',
         'portalReportSoldSchema.parse(',
         'enforcePortalRateLimit(',
         'parseJsonBody(',
@@ -133,7 +142,14 @@ describe('self-serve reseller routes', () => {
     '%s never takes a reseller id, owner id or URL from the client',
     (file) => {
       const src = read(file);
-      expect(src).not.toMatch(/searchParams|nextUrl|params\.(id|resellerId)/);
+      // the one query value is a currency code, validated, and it selects nobody's data
+      const query = file.endsWith('wise-recipient/requirements/route.ts')
+        ? src.replace(
+            "request.nextUrl.searchParams.get('targetCurrency')",
+            "'currency'"
+          )
+        : src;
+      expect(query).not.toMatch(/searchParams|nextUrl|params\.(id|resellerId)/);
       expect(src).not.toMatch(
         /resellerId\s*[:=]\s*(body|input|form|parsed|raw|params)/
       );

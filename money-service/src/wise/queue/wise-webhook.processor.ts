@@ -29,6 +29,7 @@ import type { Job } from 'bullmq';
 
 import { logger } from '../../common/logger.util';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ResellerWiseReducer } from '../../reseller/wise-payout/reseller-wise.reducer';
 import { WiseEventHandlers } from '../services/wise-event-handlers';
 import { WiseTransferStateReducer } from '../services/wise-transfer-state.reducer';
 
@@ -46,7 +47,8 @@ export class WiseWebhookProcessor
   constructor(
     private readonly prisma: PrismaService,
     private readonly reducer: WiseTransferStateReducer,
-    private readonly eventHandlers: WiseEventHandlers
+    private readonly eventHandlers: WiseEventHandlers,
+    private readonly resellerReducer: ResellerWiseReducer
   ) {
     super();
   }
@@ -75,10 +77,14 @@ export class WiseWebhookProcessor
 
     try {
       switch (event.eventType) {
+        // a reseller transfer is handled by its own reducer; everything else, including an
+        // unknown id (marked transfer-not-found), goes to the Affiliate side as before
         case 'transfers#state-change':
+          if (await this.resellerReducer.handle(event)) break;
           await this.reducer.reduceTransferEvent(event);
           break;
         case 'transfers#payout-failure':
+          if (await this.resellerReducer.handle(event)) break;
           await this.eventHandlers.handlePayoutFailure(event);
           break;
         case 'balances#update':

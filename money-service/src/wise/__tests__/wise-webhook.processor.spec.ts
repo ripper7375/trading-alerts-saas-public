@@ -13,12 +13,14 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { createPrismaMock } from '../../test-utils/prisma-mock';
 import { WiseEventHandlers } from '../services/wise-event-handlers';
 import { WiseTransferStateReducer } from '../services/wise-transfer-state.reducer';
+import { ResellerWiseReducer } from '../../reseller/wise-payout/reseller-wise.reducer';
 import { WiseWebhookProcessor } from '../queue/wise-webhook.processor';
 
 describe('WiseWebhookProcessor', () => {
   let processor: WiseWebhookProcessor;
   let prismaMock: ReturnType<typeof createPrismaMock>;
   let reducerMock: { reduceTransferEvent: jest.Mock };
+  let resellerReducerMock: { handle: jest.Mock };
   let eventHandlersMock: {
     handlePayoutFailure: jest.Mock;
     handleBalanceUpdate: jest.Mock;
@@ -33,6 +35,7 @@ describe('WiseWebhookProcessor', () => {
     reducerMock = {
       reduceTransferEvent: jest.fn().mockResolvedValue(undefined),
     };
+    resellerReducerMock = { handle: jest.fn().mockResolvedValue(false) };
     eventHandlersMock = {
       handlePayoutFailure: jest.fn().mockResolvedValue(undefined),
       handleBalanceUpdate: jest.fn().mockResolvedValue(undefined),
@@ -44,6 +47,7 @@ describe('WiseWebhookProcessor', () => {
         { provide: PrismaService, useValue: prismaMock },
         { provide: WiseTransferStateReducer, useValue: reducerMock },
         { provide: WiseEventHandlers, useValue: eventHandlersMock },
+        { provide: ResellerWiseReducer, useValue: resellerReducerMock },
       ],
     }).compile();
 
@@ -64,6 +68,22 @@ describe('WiseWebhookProcessor', () => {
       data: { attemptCount: { increment: 1 } },
     });
   });
+
+  it.each(['transfers#state-change', 'transfers#payout-failure'])(
+    'leaves a %s that the reseller reducer handled away from the Affiliate side',
+    async (eventType) => {
+      prismaMock.wiseWebhookEvent.findUnique.mockResolvedValue({
+        id: 'evt-r',
+        eventType,
+      } as never);
+      resellerReducerMock.handle.mockResolvedValue(true);
+
+      await processor.process(job('evt-r'));
+
+      expect(reducerMock.reduceTransferEvent).not.toHaveBeenCalled();
+      expect(eventHandlersMock.handlePayoutFailure).not.toHaveBeenCalled();
+    }
+  );
 
   it('routes transfers#state-change to the reducer', async () => {
     prismaMock.wiseWebhookEvent.findUnique.mockResolvedValue({

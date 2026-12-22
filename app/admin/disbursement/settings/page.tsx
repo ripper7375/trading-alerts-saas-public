@@ -797,7 +797,7 @@ export default function DisbursementSettingsPage(): React.ReactElement {
                   <p className="font-medium text-red-600 dark:text-red-400">
                     {t(
                       'admin.disbursement.settings.confirm_pause_warning',
-                      'Pausing blocks the monthly auto-payout run and every manual batch, pay and execute action until payouts are turned back on.'
+                      'Pausing blocks the monthly auto-payout run, every manual batch, pay and execute action, and the reseller View Bonus Wise payouts until payouts are turned back on.'
                     )}
                   </p>
                 )}

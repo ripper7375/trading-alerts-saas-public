@@ -13,6 +13,7 @@ import {
   type PortalVideo,
 } from './types';
 import { VideoClaimForm } from './video-claim-form';
+import { WisePayoutCard } from './wise-payout-card';
 import { YouTubeCard } from './youtube-card';
 
 const inputClass =
@@ -195,6 +196,7 @@ export function BonusTab({
           onChanged={onChanged}
         />
       ) : null}
+      {data.wisePayout ? <WisePayoutCard /> : null}
       <p className="text-muted-foreground">
         {recordingsOnly
           ? t(

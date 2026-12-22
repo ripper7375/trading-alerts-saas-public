@@ -453,6 +453,34 @@ suite(
         );
       }
 
+      // View Bonus v2 M4: the payout tables, the claim link and the rebuilt reference index, then
+      // their grant (guarded: a no-op without the role)
+      const { rows: payoutApplied } = await admin.query(
+        `SELECT 1 FROM information_schema.tables WHERE table_name = 'ResellerPayoutBatch'`
+      );
+      if (payoutApplied.length === 0) {
+        await admin.query(
+          readFileSync(
+            join(
+              root,
+              '20261222030000_reseller_view_bonus_v2_m4',
+              'migration.sql'
+            ),
+            'utf8'
+          )
+        );
+      }
+      await admin.query(
+        readFileSync(
+          join(
+            root,
+            '20261222040000_grant_money_svc_reseller_view_bonus_m4',
+            'migration.sql'
+          ),
+          'utf8'
+        )
+      );
+
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: MONEY_URL }),
       });
@@ -484,7 +512,7 @@ suite(
         }
       };
 
-      it('grants exactly the M3 set, the one M4 table and the M5 settlement INSERT, nothing else', async () => {
+      it('grants exactly the M3 set, the one M4 table, the M5 settlement INSERT and the View Bonus M4 payout tables', async () => {
         const { rows } = await admin.query(
           `SELECT table_name, privilege_type FROM information_schema.role_table_grants
           WHERE grantee = 'money_svc' AND table_name LIKE 'Reseller%' ORDER BY 1, 2`
@@ -496,12 +524,24 @@ suite(
           'ResellerCode:UPDATE',
           'ResellerContract:SELECT',
           'ResellerContract:UPDATE',
+          'ResellerPayoutBatch:INSERT',
+          'ResellerPayoutBatch:SELECT',
+          'ResellerPayoutBatch:UPDATE',
+          'ResellerPayoutItem:INSERT',
+          'ResellerPayoutItem:SELECT',
+          'ResellerPayoutItem:UPDATE',
           'ResellerProfile:SELECT',
           'ResellerSettlement:INSERT',
           'ResellerSettlement:SELECT',
           'ResellerSettlement:UPDATE',
           'ResellerViewBonusClaim:SELECT',
           'ResellerViewBonusClaim:UPDATE',
+          'ResellerWiseRecipient:INSERT',
+          'ResellerWiseRecipient:SELECT',
+          'ResellerWiseRecipient:UPDATE',
+          'ResellerWiseTransfer:INSERT',
+          'ResellerWiseTransfer:SELECT',
+          'ResellerWiseTransfer:UPDATE',
         ]);
       });
 

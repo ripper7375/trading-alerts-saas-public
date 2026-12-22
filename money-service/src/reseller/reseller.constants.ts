@@ -80,7 +80,15 @@ export const SLA_ALERT_KIND = {
   BONUS_PAYOUT: 'RESELLER_SLA_BONUS_PAYOUT',
   BONUS_PAYOUT_OVERDUE: 'RESELLER_SLA_BONUS_PAYOUT_OVERDUE',
   CONTRACT_EXPIRY: 'RESELLER_SLA_CONTRACT_EXPIRY',
+  // View Bonus v2 M4: the monthly Wise payout
+  PAYOUT_BATCH_OVERDUE: 'RESELLER_SLA_PAYOUT_BATCH_OVERDUE',
+  WISE_TRANSFER_STUCK: 'RESELLER_SLA_WISE_TRANSFER_STUCK',
 } as const;
+
+/** A batch not yet funded is flagged this long before its pay-by date. */
+export const SLA_BATCH_LEAD_DAYS = 2;
+/** A transfer with no progress for this long after funding is flagged (Wise usually takes hours). */
+export const SLA_WISE_STUCK_HOURS = 72;
 
 /** Clause 9.3: a convenience termination takes effect 7 days after the notice. */
 export const CONVENIENCE_NOTICE_DAYS = 7;
