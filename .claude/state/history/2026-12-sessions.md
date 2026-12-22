@@ -10,6 +10,21 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-22 merge-gate -->
+
+> **Deploy safety (2026-12-22): `money-service` now auto deploys, and `main` is pull-request only behind a required
+> `merge-gate` check (PRs #629, #632; ruleset `main: protect history`, no bypass). Every agent follows
+> `.claude/protocols/merge-preflight.md` before any merge.**
+> **Needs from Davin:** None. A direct push to `main` from any session or machine is now refused; open a PR.
+> **Changed & verified:** `scripts/ci/deploy-requirements.mjs` (10 `node --test` tests), `.github/workflows/merge-gate.yml`
+> (`pull_request`: GitHub blocks `pull_request_target` on public repositories), read-only role `merge_gate_ro` and
+> secret `PRODUCTION_MIGRATIONS_RO_URL`. Throwaway PRs #630, #631, #633, #634 (closed unmerged): an unapplied
+> migration was red and BLOCKED, a documentation change green, a ticked line cleared a variable but not a migration.
+> Railway: `money-service` Watch Paths `/money-service/**`; all services Skipped for the merges of #629 and #632.
+> **Unconfirmed / found:** the gate does not see webhooks, cron jobs, feature flags or third-party dashboards, and
+> cannot read Railway or Vercel variables (the agent checks names). A PR that edits the workflow changes its own gate.
+> GitHub reported 131 dependency alerts on `main` (9 critical) at push time; not looked at.
+
 <!-- session 2026-12-22 reseller-view-bonus-m1 -->
 
 > **Reseller View Bonus v2, Milestone 1 (2026-12-22): built and verified in worktree `.claude/worktrees/reseller-m1`, branch `feat/reseller-view-bonus-m1` (from `origin/main` `fe1c2048`). Committed (`c85a08dd`), not pushed; migration `20261222000000_reseller_view_bonus_v2_m1` not applied anywhere.**

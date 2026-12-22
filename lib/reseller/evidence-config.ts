@@ -56,5 +56,19 @@ export const AI_REVIEW_MAX_ATTEMPTS = 3;
 /** A QUEUED or PROCESSING review untouched for this long is stuck. */
 export const AI_REVIEW_STALE_AFTER_MS = 10 * 60_000;
 
+// ─── YouTube API reconciliation (M3) ────────────────────────────────────────────
+
+/** The recording's view count may differ from the API's organic views by this much. */
+export const API_VIDEO_VIEWS_TOLERANCE_PCT = 5;
+
+/**
+ * A recording showing this much MORE than the API is RED, not merely AMBER. Deliberately wide: a
+ * screen also shows views after the window end, which the API query never counts.
+ */
+export const API_VIDEO_VIEWS_RED_PCT = 50;
+
+/** Most pending API checks one recovery run takes. */
+export const API_RETRY_BATCH = 10;
+
 /** Most claims one batch approval may carry (money-service enforces the same). */
 export const BONUS_BATCH_APPROVE_MAX = 50;

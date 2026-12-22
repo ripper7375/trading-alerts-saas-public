@@ -93,6 +93,8 @@ export const PORTAL_BUDGETS = {
     limit: 10,
     windowSeconds: 3600,
   },
+  // View Bonus v2 M3: connect, callback and disconnect share one budget
+  youtube: { prefix: 'reseller:youtube', limit: 20, windowSeconds: 3600 },
   reportSold: {
     prefix: 'reseller:report-sold',
     limit: 30,

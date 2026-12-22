@@ -6,7 +6,14 @@ import type {
   ResellerDashboardDto,
 } from '@/lib/reseller/portal-ops';
 
-export type DashboardData = ResellerDashboardDto;
+/** Present only while the YouTube feature is on (View Bonus v2 M3). */
+export interface YouTubeConnectionStatus {
+  connected: boolean;
+  channelTitle: string | null;
+}
+export type DashboardData = ResellerDashboardDto & {
+  youtube?: YouTubeConnectionStatus;
+};
 export type PortalCode = PortalCodeDto;
 export type PortalVideo = PortalVideoDto;
 export type PortalClaim = PortalClaimDto;

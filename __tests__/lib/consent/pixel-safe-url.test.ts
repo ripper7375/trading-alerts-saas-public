@@ -45,6 +45,9 @@ it.each([
   ['/redeem', '?code=DAVIN-TON-ABCDEFGHJK'],
   ['/th/redeem', ''],
   ['/th/redeem', '?code=DAVIN-TON-ABCDEFGHJK'],
+  // View Bonus v2 M3: Google returns to the YouTube callback with `code` and `state` in the URL.
+  ['/api/reseller/integrations/youtube/callback', '?code=abc&state=def'],
+  ['/api/reseller/integrations/youtube/callback', ''],
   // Reseller M6d: a buyer's handle lookup on the public directory stays with us.
   ['/reseller/directory', ''],
   ['/reseller/directory', '?q=%40tony&country=TH'],

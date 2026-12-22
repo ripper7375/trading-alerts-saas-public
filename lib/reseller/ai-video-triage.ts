@@ -15,6 +15,8 @@ import { z } from 'zod';
 import { computeBonusCents } from './bonus-math';
 import {
   AI_REVIEW_AUDIT_SAMPLE_PCT,
+  API_VIDEO_VIEWS_RED_PCT,
+  API_VIDEO_VIEWS_TOLERANCE_PCT,
   AI_REVIEW_MIN_CONFIDENCE,
   AI_REVIEW_MONTHLY_PAYOUT_REVIEW_USD,
   EVIDENCE_DURATION_TARGET_SECONDS,
@@ -163,7 +165,22 @@ export function buildVideoReviewPrompt(post: {
 
 export type TriageLane = 'GREEN' | 'AMBER' | 'RED';
 
+/**
+ * What the YouTube API said about a `YOUTUBE_SHORTS` claim (M3). Where it is `VERIFIED` its figures
+ * are authoritative and the recording has to agree with them.
+ */
+export interface ApiEvidence {
+  status: 'VERIFIED' | 'PENDING_DATA' | 'FAILED' | 'SKIPPED';
+  errorCode: string | null;
+  publishedAt: Date | null;
+  organicViews: number | null;
+  targetGeoSharePct: number | null;
+  paidViewsDetected: boolean | null;
+}
+
 export interface TriageContext {
+  /** `null` / absent: no API check applies (other platform, or the feature is off). */
+  api?: ApiEvidence | null;
   platform: string;
   /** The claim's stamp: the share is computed only for `VIEWS_AND_GEO`. */
   bonusGeoMode: string;
@@ -208,6 +225,12 @@ function targetShareHundredths(
   return { target: Math.min(target, 10_000), total, countries: seen.size };
 }
 
+/** Failures that point at the claim itself rather than at the check. */
+const API_RED_ERRORS: Record<string, string> = {
+  OWNERSHIP_MISMATCH: 'API_OWNERSHIP_MISMATCH',
+  VIDEO_NOT_FOUND: 'API_VIDEO_NOT_FOUND',
+};
+
 const dayOf = (value: string): number => Date.parse(`${value}T00:00:00.000Z`);
 const startOfDay = (value: Date): number =>
   Math.floor(value.getTime() / DAY_MS) * DAY_MS;
@@ -231,8 +254,53 @@ export function triageReview(
   if (analysis.paidOrAdViewsDetected) red.push('PAID_OR_AD_VIEWS');
   if (analysis.instructionLikeTextSeen) red.push('INSTRUCTION_TEXT');
   if (!analysis.reloadObserved) amber.push('RELOAD_NOT_OBSERVED');
-  // no API match exists yet (M3), so only the phone app can be GREEN
-  if (analysis.interfaceShown !== 'MOBILE_APP') amber.push('NOT_MOBILE_APP');
+
+  const api =
+    context.platform === 'YOUTUBE_SHORTS' ? (context.api ?? null) : null;
+  const verified = api?.status === 'VERIFIED' ? api : null;
+  let apiDateMatches = false;
+  if (api?.status === 'PENDING_DATA') amber.push('API_PENDING_DATA');
+  if (api?.status === 'FAILED') {
+    const serious = API_RED_ERRORS[api.errorCode ?? ''];
+    if (serious) red.push(serious);
+    else amber.push('API_UNVERIFIED');
+  }
+  if (verified) {
+    if (verified.publishedAt === null || context.publishedAt === null) {
+      amber.push('API_PUBLISH_DATE_UNKNOWN');
+    } else if (
+      Math.abs(
+        startOfDay(verified.publishedAt) - startOfDay(context.publishedAt)
+      ) >
+      PUBLISH_DATE_TOLERANCE_DAYS * DAY_MS
+    ) {
+      red.push('API_PUBLISH_DATE_MISMATCH');
+    } else apiDateMatches = true;
+    if (verified.paidViewsDetected) amber.push('API_AD_TRAFFIC');
+    if (verified.organicViews !== null && analysis.organicViews !== null) {
+      // integer arithmetic: exactly 5 % is within tolerance
+      const gap = (analysis.organicViews - verified.organicViews) * 100;
+      const base = Math.max(verified.organicViews, 1);
+      if (gap > base * API_VIDEO_VIEWS_RED_PCT) red.push('API_VIEWS_MISMATCH');
+      else if (Math.abs(gap) > base * API_VIDEO_VIEWS_TOLERANCE_PCT) {
+        amber.push('API_VIEWS_MISMATCH');
+      }
+    }
+  }
+
+  // only the phone app can be GREEN, except where the API itself confirms the same clean video: then
+  // a browser recording (desktop YouTube Studio) may be GREEN too
+  const apiBacksBrowser =
+    verified !== null &&
+    apiDateMatches &&
+    verified.paidViewsDetected === false &&
+    analysis.matchesSubmittedPost === 'YES' &&
+    analysis.tamperSignals.length === 0 &&
+    (analysis.interfaceShown === 'DESKTOP_BROWSER' ||
+      analysis.interfaceShown === 'MOBILE_BROWSER');
+  if (analysis.interfaceShown !== 'MOBILE_APP' && !apiBacksBrowser) {
+    amber.push('NOT_MOBILE_APP');
+  }
   if (analysis.organicViews === null) amber.push('VIEWS_UNREADABLE');
   if (analysis.confidence < AI_REVIEW_MIN_CONFIDENCE) {
     amber.push('LOW_CONFIDENCE');
@@ -253,7 +321,17 @@ export function triageReview(
   );
   if (share.total > MAX_COUNTRY_SUM_PCT * 100) red.push('GEO_SUM_INVALID');
   let extractedGeoPct: number | null = null;
-  if (context.bonusGeoMode !== 'VIEWS_ONLY') {
+  if (context.bonusGeoMode !== 'VIEWS_ONLY' && verified) {
+    // the API's share decides; the screen's is kept for the record only
+    if (share.countries > 0) extractedGeoPct = share.target / 100;
+    if (verified.targetGeoSharePct === null) amber.push('API_GEO_UNAVAILABLE');
+    else if (
+      Math.round(verified.targetGeoSharePct * 100) <
+      Math.round(context.minGeoSharePct * 100)
+    ) {
+      red.push('GEO_BELOW_MINIMUM');
+    }
+  } else if (context.bonusGeoMode !== 'VIEWS_ONLY') {
     if (share.countries === 0) amber.push('GEO_UNREADABLE');
     else {
       extractedGeoPct = share.target / 100;
@@ -286,9 +364,10 @@ export function triageReview(
     }
   }
 
-  if (analysis.organicViews !== null) {
+  const countedViews = verified?.organicViews ?? analysis.organicViews;
+  if (countedViews !== null) {
     const estimate = computeBonusCents({
-      verifiedOrganicViews: analysis.organicViews,
+      verifiedOrganicViews: countedViews,
       rateCents: context.rateCents,
       capCents: context.capCents,
     });

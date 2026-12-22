@@ -63,6 +63,8 @@ const EVIDENCE_MODELS = [
   'ResellerBonusEvidenceUpload',
   'ResellerBonusAiReview',
 ];
+// View Bonus v2 M3: the OAuth connection (holds an encrypted refresh token), monolith-only.
+const PLATFORM_CONNECTION_MODEL = 'ResellerPlatformConnection';
 
 describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => {
   it.each(MODELS)('declares model %s', (name) => {
@@ -81,6 +83,7 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
         ...APPLICATION_MODELS,
         PUBLIC_LISTING_MODEL,
         ...EVIDENCE_MODELS,
+        PLATFORM_CONNECTION_MODEL,
       ].sort()
     );
     expect(schema).not.toMatch(/\nenum Reseller/);
@@ -456,6 +459,7 @@ const M3_NOT_MIRRORED = [
   'ResellerVideoSubmission',
   'ResellerBonusEvidenceUpload',
   'ResellerBonusAiReview',
+  'ResellerPlatformConnection',
 ] as const;
 
 const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
@@ -484,6 +488,8 @@ const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
     'videoSubmissions',
     // Milestone 6d: the back-relation to the monolith-only public-directory row (no column)
     'publicListing',
+    // View Bonus v2 M3: back-relation to the monolith-only OAuth connections (no column)
+    'platformConnections',
   ],
   ResellerContract: ['batches', 'videoSubmissions'],
   ResellerCode: ['batch'],
@@ -1125,5 +1131,51 @@ describe('View Bonus v2 M2: the migration', () => {
     expect(block).toMatch(/claimId\s+String\s+@unique/);
     expect(block).toMatch(/onDelete: Restrict/);
     expect(block).not.toMatch(/\bFloat\b/);
+  });
+});
+
+describe('View Bonus v2 M3: the YouTube migration stays monolith-only', () => {
+  const m3 = read(
+    'prisma/migrations/20261222020000_reseller_view_bonus_v2_m3/migration.sql'
+  );
+  const code = m3
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+
+  it('grants nothing and names money_svc in no statement', () => {
+    expect(code).not.toMatch(/\bGRANT\b|\bREVOKE\b|money_svc/i);
+    expect(read('prisma/roles/roles.sql')).not.toMatch(
+      /ResellerPlatformConnection|ResellerBonusAiReview/
+    );
+  });
+
+  it('touches only the connection and the AI review tables', () => {
+    const tables = new Set(
+      [...code.matchAll(/(?:TABLE|ON) "(Reseller\w+)"(?!\()/g)].map((m) => m[1])
+    );
+    expect([...tables].sort()).toEqual([
+      'ResellerBonusAiReview',
+      'ResellerPlatformConnection',
+    ]);
+  });
+
+  it('stores no raw API payload: the added columns are the derived fields only', () => {
+    expect(
+      [...code.matchAll(/ADD COLUMN "(\w+)"/g)].map((m) => m[1]).sort()
+    ).toEqual(
+      [
+        'apiErrorCode',
+        'apiOrganicViews',
+        'apiPaidViewsDetected',
+        'apiPublishedAt',
+        'apiStatus',
+        'apiTargetGeoSharePct',
+        'apiVerifiedAt',
+        'apiVideoId',
+        'verificationSource',
+      ].sort()
+    );
+    expect(code).not.toMatch(/JSONB?/i);
   });
 });

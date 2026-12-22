@@ -6,6 +6,9 @@
  * Scheduled daily in `vercel.json`; the admin queue's Retry button does the same for one claim at
  * once. Harmless while the feature is switched off (there is nothing queued).
  *
+ * M3: the same run finishes the YouTube API checks still waiting for data (`apiChecked`), which is
+ * a no-op while `RESELLER_YOUTUBE_API_ENABLED` is off.
+ *
  * @module app/api/cron/reseller-ai-review/route
  */
 
@@ -13,7 +16,10 @@ import { timingSafeEqual } from 'crypto';
 
 import { NextRequest, NextResponse } from 'next/server';
 
-import { recoverStuckAiReviews } from '@/lib/reseller/ai-video-review';
+import {
+  recoverStuckAiReviews,
+  retryPendingYouTubeVerifications,
+} from '@/lib/reseller/ai-video-review';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,7 +48,9 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     return reply({ error: 'Unauthorized' }, 401);
   }
   try {
-    return reply(await recoverStuckAiReviews({ limit: BATCH }), 200);
+    const recovery = await recoverStuckAiReviews({ limit: BATCH });
+    const apiChecked = await retryPendingYouTubeVerifications();
+    return reply({ ...recovery, apiChecked }, 200);
   } catch {
     return reply({ error: 'Reseller AI review unavailable' }, 503);
   }

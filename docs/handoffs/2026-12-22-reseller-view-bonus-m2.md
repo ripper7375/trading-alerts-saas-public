@@ -1,6 +1,6 @@
 # Reseller View Bonus v2: Milestone 2 completion handoff (2026-12-22)
 
-**Status:** M2 built, verified, committed and opened as a Draft PR. **Not merged**, not deployed, and the migration is not applied to `<STAGING_DB>` / `<PROD_DB>`. Both new switches are off and new contract drafts stay **v3.1**.
+**Status (updated 2026-12-22):** M2 is **merged** (PR #637, `9c5ad15d`), migration `20261222010000_reseller_view_bonus_v2_m2` is **applied to `<PROD_DB>`**, and Vercel and `money-service` deployed healthy (reported by Davin). Both new switches are off and new contract drafts stay **v3.1**. The sections below describe the state before the merge.
 
 - Worktree `D:\SaaS\.claude\worktrees\reseller-m2`, branch `feat/reseller-view-bonus-m2`, built on `origin/main` `acf03f1e`, rebased on `7480bcf3`.
 - Spec: addendum v2.0 §3.2, §4, §5 (untracked, in `D:\SaaS`); ADR: `docs/adr/102-gemini-paid-tier-for-reseller-recording-review.md`.
