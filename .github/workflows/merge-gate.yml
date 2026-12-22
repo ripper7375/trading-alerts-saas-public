@@ -4,15 +4,17 @@ name: Merge gate
 # migration, missing grant, new environment variable. Design and limits:
 # docs/superpowers/specs/2026-12-22-merge-gate-design.md
 #
-# pull_request_target: the workflow and script always run as written on main, so
-# a PR cannot weaken its own gate. This job has a production secret, therefore it
-# MUST NEVER check out, install or execute anything from the PR. The PR's commits
-# are fetched only to be read as data with git.
+# Trigger is pull_request: GitHub blocks pull_request_target on public
+# repositories by default. So this file is read from the PR (a PR that edits it
+# can change its own gate: that needs Davin's explicit yes), while the script
+# that judges the PR is checked out from main. This job has a production secret:
+# it MUST NEVER check out, install or execute anything from the PR. The PR's
+# commits are fetched only to be read as data with git.
 #
 # No path filter: a required check has to report on every PR.
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited, ready_for_review]
 
@@ -37,6 +39,7 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ github.event.pull_request.base.ref }}
           fetch-depth: 0
           persist-credentials: false
 
