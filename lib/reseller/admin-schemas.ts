@@ -384,6 +384,8 @@ const reviewVideoSchema = z
     checkCommercialDisclosed: z.boolean(),
     checkAge18PlusTargeted: z.boolean(),
     checkUtmLinkPlaced: z.boolean(),
+    /** X only: the post is a video, not a text or image post (required to approve). */
+    checkXVideoPost: z.boolean().optional(),
     reviewNotes: optionalText(2000),
   })
   .strict();
@@ -529,7 +531,8 @@ export const bonusDecisionSchema = z
     };
     if (value.action === 'APPROVE') {
       need('verifiedOrganicViews');
-      need('targetGeoSharePct');
+      // targetGeoSharePct is required only for a VIEWS_AND_GEO claim: money-service decides that
+      // from the claim's stamp, which this schema cannot see
       need('botCheckPassed');
     }
     if (value.action === 'PAY') {

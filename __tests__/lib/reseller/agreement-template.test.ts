@@ -6,7 +6,7 @@
  */
 
 import {
-  AGREEMENT_TEMPLATE_VERSION,
+  DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
   canonicalJson,
   canonicalizeScheduleA,
   computeScheduleASha256,
@@ -16,7 +16,7 @@ import {
 
 // Test fixture values only; real figures come from SystemConfig at contract creation.
 const TERMS: ScheduleATerms = {
-  agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+  agreementTemplateVersion: DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
   agreementLanguage: 'EN',
   pricingMode: 'CONTRACT_LOCKED',
   startDate: new Date('2027-01-01T00:00:00.000Z'),
@@ -65,7 +65,7 @@ describe('computeScheduleASha256', () => {
       startDate: '2027-01-01T00:00:00Z',
       pricingMode: 'CONTRACT_LOCKED',
       agreementLanguage: 'EN',
-      agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+      agreementTemplateVersion: DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
     };
     expect(computeScheduleASha256(shuffled)).toBe(
       computeScheduleASha256(TERMS)
@@ -88,7 +88,7 @@ describe('computeScheduleASha256', () => {
     ['jurisdiction', { governingJurisdiction: 'Delaware, USA' }],
     ['venue', { localCourtVenue: 'Kuala Lumpur, Malaysia' }],
     ['language', { agreementLanguage: 'TH' as const }],
-    ['template version', { agreementTemplateVersion: 'v9' }],
+    ['template version', { agreementTemplateVersion: 'v3.2' }],
     ['start date', { startDate: '2027-01-02T00:00:00.000Z' }],
     ['end date', { endDate: '2028-01-01T00:00:00.000Z' }],
   ])('changes when the %s changes', (_label, change) => {
@@ -150,7 +150,105 @@ describe('formatScheduleASummary', () => {
     expect(lines.some((l) => l.value.includes('$'))).toBe(false);
     expect(lines[0]).toEqual({
       label: 'Template',
-      value: `${AGREEMENT_TEMPLATE_VERSION} (EN)`,
+      value: `${DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION} (EN)`,
     });
+  });
+});
+
+describe('version-aware Schedule A (View Bonus v2)', () => {
+  // Computed with the v3.1 canonicalizer BEFORE the version dispatch was added. If this changes,
+  // every signed v3.1 contract stops matching its stored hash.
+  const PINNED_V31 =
+    'd794c3f627a154bd5ba2975bf93a3820501eab807c42dc042d0c9084ef8c71a0';
+  const PINNED_TERMS: ScheduleATerms = {
+    ...TERMS,
+    agreementTemplateVersion: 'v3.1',
+    retailPriceUsd: '20.00',
+    viewBonusRatePer1kUsd: '1.50',
+    viewBonusCapUsd: '30.00',
+    minGeoSharePct: '50.01',
+  };
+  const BONUS = {
+    allowedPlatforms: ['X', 'TIKTOK', 'FACEBOOK_REELS'],
+    bonusGeoMode: 'VIEWS_AND_GEO',
+    bonusGeoPlatforms: ['TIKTOK'],
+    viewBonusGraceDays: 7,
+    maxBonusVideosPerContract: null,
+    bonusPayoutTerms: 'MONTHLY_5TH_BY_10TH',
+    bonusEvidenceMode: 'VIDEO_RECORDING',
+    bonusMinPayoutUsd: '15.00',
+  };
+  const V33: ScheduleATerms = {
+    ...PINNED_TERMS,
+    ...BONUS,
+    agreementTemplateVersion: 'v3.3',
+  };
+
+  it('hashes a v3.1 row to the pinned literal value', () => {
+    expect(computeScheduleASha256(PINNED_TERMS)).toBe(PINNED_V31);
+  });
+
+  it('keeps new drafts on v3.1 until the recording upload is live', () => {
+    expect(DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION).toBe('v3.1');
+  });
+
+  it('ignores the View Bonus v2 columns of a v3.1 / v3.2 row', () => {
+    expect(computeScheduleASha256({ ...PINNED_TERMS, ...BONUS })).toBe(
+      PINNED_V31
+    );
+    const v32 = canonicalizeScheduleA({
+      ...PINNED_TERMS,
+      ...BONUS,
+      agreementTemplateVersion: 'v3.2',
+    });
+    expect(v32.schemaVersion).toBe(1);
+    expect(v32).not.toHaveProperty('allowedPlatforms');
+  });
+
+  it('gives v3.3 field set 2 with sorted platforms and a two-decimal minimum', () => {
+    const c = canonicalizeScheduleA(V33);
+    expect(c.schemaVersion).toBe(2);
+    expect(c).toMatchObject({
+      allowedPlatforms: ['FACEBOOK_REELS', 'TIKTOK', 'X'],
+      bonusGeoPlatforms: ['TIKTOK'],
+      maxBonusVideosPerContract: null,
+      bonusMinPayoutUsd: '15.00',
+    });
+  });
+
+  it.each([
+    ['platforms', { allowedPlatforms: ['TIKTOK'] }],
+    ['geo mode', { bonusGeoMode: 'VIEWS_ONLY' }],
+    ['geo platforms', { bonusGeoPlatforms: ['X'] }],
+    ['grace', { viewBonusGraceDays: 8 }],
+    ['video cap', { maxBonusVideosPerContract: 4 }],
+    ['payout terms', { bonusPayoutTerms: 'PER_CLAIM_7BD' }],
+    ['evidence mode', { bonusEvidenceMode: 'IMAGE_SCREENSHOT' }],
+    ['minimum payout', { bonusMinPayoutUsd: '16.00' }],
+  ])('a v3.3 hash changes when the %s changes', (_label, change) => {
+    expect(computeScheduleASha256({ ...V33, ...change })).not.toBe(
+      computeScheduleASha256(V33)
+    );
+  });
+
+  it.each(Object.keys(BONUS))('a v3.3 row without %s is refused', (key) => {
+    expect(() => computeScheduleASha256({ ...V33, [key]: undefined })).toThrow(
+      /Schedule A/
+    );
+  });
+
+  it('refuses a template version it does not know', () => {
+    expect(() =>
+      computeScheduleASha256({ ...V33, agreementTemplateVersion: 'v9' })
+    ).toThrow(/unknown/);
+  });
+
+  it('adds the View Bonus terms to the summary of v3.3 only', () => {
+    const labels = (terms: ScheduleATerms) =>
+      formatScheduleASummary(terms).map((line) => line.label);
+    expect(labels(V33)).toContain('Maximum bonus videos per contract');
+    expect(labels(PINNED_TERMS)).not.toContain(
+      'Maximum bonus videos per contract'
+    );
   });
 });

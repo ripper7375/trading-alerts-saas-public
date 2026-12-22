@@ -125,7 +125,8 @@ const percent = z
 const isoDate = z.string().trim().min(1).pipe(z.coerce.date());
 
 /**
- * The View Bonus decision body (Milestone 4). `APPROVE` carries the three reviewed numbers; `PAY`
+ * The View Bonus decision body (Milestone 4). `APPROVE` carries the reviewed numbers (the
+ * target-country share only when the claim's geo mode asks for it); `PAY`
  * carries the payout details (the reviewed numbers are optional there and default to the stored
  * ones of an already approved claim); `REJECT` carries the reason. Strict: unknown keys are refused.
  */
@@ -153,7 +154,8 @@ export const bonusDecisionBodySchema = z
     };
     if (value.action === 'APPROVE') {
       need('verifiedOrganicViews');
-      need('targetGeoSharePct');
+      // targetGeoSharePct depends on the claim's stamped geo mode: ResellerBonusService
+      // requires it for a VIEWS_AND_GEO claim
       need('botCheckPassed');
     }
     if (value.action === 'PAY') {

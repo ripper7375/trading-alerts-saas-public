@@ -47,7 +47,9 @@ type CheckKey = (typeof CHECKS)[number][0];
 const PLATFORMS = [
   ['TIKTOK', 'TikTok'],
   ['INSTAGRAM_REELS', 'Instagram Reels'],
+  ['FACEBOOK_REELS', 'Facebook Reels'],
   ['YOUTUBE_SHORTS', 'YouTube Shorts'],
+  ['X', 'X'],
 ] as const;
 
 const nowLocal = (): string => new Date().toISOString().slice(0, 16);
@@ -81,6 +83,7 @@ export function VideosTab({
     'APPROVE' | 'REQUEST_CHANGES' | 'REJECT'
   >('APPROVE');
   const [notes, setNotes] = useState('');
+  const [xIsVideo, setXIsVideo] = useState(false);
 
   // publish
   const [publishing, setPublishing] = useState<VideoDto | null>(null);
@@ -107,6 +110,7 @@ export function VideosTab({
   const [strikeReason, setStrikeReason] = useState('');
 
   const allChecked = CHECKS.every(([key]) => checks[key]);
+  const needsXCheck = reviewing?.platform === 'X';
 
   const patch = async (
     body: Record<string, unknown>
@@ -250,6 +254,7 @@ export function VideosTab({
                             setChecks(emptyChecks());
                             setDecision('APPROVE');
                             setNotes('');
+                            setXIsVideo(false);
                             setReviewing(v);
                           }}
                         >
@@ -411,7 +416,8 @@ export function VideosTab({
         }
         destructive={decision === 'REJECT'}
         submitDisabled={
-          (decision === 'APPROVE' && !allChecked) ||
+          (decision === 'APPROVE' &&
+            (!allChecked || (needsXCheck && !xIsVideo))) ||
           (decision !== 'APPROVE' && notes.trim().length < 10)
         }
         onClose={() => setReviewing(null)}
@@ -422,6 +428,7 @@ export function VideosTab({
             videoId: reviewing.id,
             decision,
             ...checks,
+            ...(needsXCheck ? { checkXVideoPost: xIsVideo } : {}),
             ...(notes.trim() ? { reviewNotes: notes.trim() } : {}),
           });
           if (!message) setMessage('Review saved.');
@@ -441,6 +448,16 @@ export function VideosTab({
               {label}
             </label>
           ))}
+          {needsXCheck ? (
+            <label className="flex items-center gap-2 border-t pt-1">
+              <input
+                type="checkbox"
+                checked={xIsVideo}
+                onChange={(e) => setXIsVideo(e.target.checked)}
+              />
+              This X post is a video (not a text or image post)
+            </label>
+          ) : null}
         </div>
         <Field label="Decision" htmlFor="v-decision">
           <select

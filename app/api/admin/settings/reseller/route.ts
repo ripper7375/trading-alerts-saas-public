@@ -1,7 +1,7 @@
 /**
  * Reseller program settings API (Reseller Milestone 1)
  *
- * GET   /api/admin/settings/reseller — the 13 `reseller_*` settings, each with
+ * GET   /api/admin/settings/reseller — the 20 `reseller_*` settings, each with
  *       its `source` (`database | default | unset | invalid`), bounds, who last
  *       changed it, the env kill-switch state, the last 10 changes and an
  *       optimistic-concurrency `version`.
@@ -28,6 +28,7 @@ import { z } from 'zod';
 import { AuthError } from '@/lib/auth/errors';
 import { requireAdmin } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
+import { PRIMARY_PLATFORMS } from '@/lib/reseller/application-constants';
 import {
   RESELLER_MAX_ELIGIBLE_COUNTRIES,
   RESELLER_SETTING_DEFINITIONS,
@@ -35,6 +36,7 @@ import {
   RESELLER_SETTING_NAMES,
   RESELLER_SETTINGS_CATEGORY,
   RESELLER_UNSET_OLD_VALUE,
+  type JsonResellerSettingDefinition,
   type ResellerSettingName,
   type ResellerSettingValue,
   resolveResellerSettings,
@@ -52,17 +54,28 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 function fieldSchema(name: ResellerSettingName): z.ZodTypeAny {
   const definition = RESELLER_SETTING_DEFINITIONS[name];
   if (definition.valueType === 'boolean') return z.boolean();
-  if (definition.valueType === 'json') {
-    return z
-      .array(z.string().regex(/^[A-Z]{2}$/))
-      .min(1)
-      .max(RESELLER_MAX_ELIGIBLE_COUNTRIES)
-      .refine((list) => new Set(list).size === list.length, {
-        message: 'Countries must be unique',
-      });
+  if (definition.valueType === 'json') return listSchema(definition);
+  if (definition.valueType === 'string') {
+    return z.enum(definition.options as unknown as [string, ...string[]]);
   }
   const base = z.number().min(definition.min).max(definition.max);
-  return definition.integer ? base.int() : base.multipleOf(0.01);
+  const number = definition.integer ? base.int() : base.multipleOf(0.01);
+  return definition.nullable ? number.nullable() : number;
+}
+
+function listSchema(definition: JsonResellerSettingDefinition): z.ZodTypeAny {
+  const platforms = definition.items === 'platform';
+  return z
+    .array(
+      platforms ? z.enum(PRIMARY_PLATFORMS) : z.string().regex(/^[A-Z]{2}$/)
+    )
+    .min(1)
+    .max(platforms ? PRIMARY_PLATFORMS.length : RESELLER_MAX_ELIGIBLE_COUNTRIES)
+    .refine((list) => new Set(list).size === list.length, {
+      message: platforms
+        ? 'Platforms must be unique'
+        : 'Countries must be unique',
+    });
 }
 
 const patchSchema = z
@@ -177,12 +190,16 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
         valueType: definition.valueType,
         value: setting.value,
         default: definition.default,
+        ...(definition.valueType === 'string'
+          ? { options: definition.options }
+          : {}),
         ...(definition.valueType === 'number'
           ? {
               min: definition.min,
               max: definition.max,
               integer: definition.integer,
               money: definition.money,
+              nullable: definition.nullable ?? false,
             }
           : {}),
         source: setting.source,

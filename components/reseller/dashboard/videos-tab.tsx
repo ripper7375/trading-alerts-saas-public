@@ -16,6 +16,13 @@ import { portalPost, type DashboardData, type PortalVideo } from './types';
 const inputClass =
   'w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground';
 
+/** Refusals of a published link (`lib/reseller/video-ops.ts`). */
+const LINK_ERRORS = [
+  'PUBLISHED_URL_HOST_NOT_ALLOWED',
+  'PUBLISHED_URL_NOT_CANONICAL',
+  'DUPLICATE_PUBLISHED_POST',
+];
+
 /** A `datetime-local` value as an ISO instant (the browser's local time). */
 const toIso = (value: string): string => new Date(value).toISOString();
 
@@ -35,12 +42,15 @@ function Field({
 }
 
 function SubmitDraft({
+  platforms,
   onChanged,
 }: {
+  /** The platforms the reseller's contract covers. */
+  platforms: string[];
   onChanged: () => void;
 }): React.ReactElement {
   const { t } = useLocale();
-  const [platform, setPlatform] = useState('TIKTOK');
+  const [platform, setPlatform] = useState(platforms[0] ?? 'TIKTOK');
   const [title, setTitle] = useState('');
   const [caption, setCaption] = useState('');
   const [draftUrl, setDraftUrl] = useState('');
@@ -89,11 +99,13 @@ function SubmitDraft({
             value={platform}
             onChange={(e) => setPlatform(e.target.value)}
           >
-            {Object.keys(PLATFORM_LABELS).map((p) => (
-              <option key={p} value={p}>
-                {labelOf(t, PLATFORM_LABELS, p)}
-              </option>
-            ))}
+            {Object.keys(PLATFORM_LABELS)
+              .filter((p) => platforms.includes(p))
+              .map((p) => (
+                <option key={p} value={p}>
+                  {labelOf(t, PLATFORM_LABELS, p)}
+                </option>
+              ))}
           </select>
         </Field>
         <Field label={t('reseller.videos.title_label', 'Title')}>
@@ -164,10 +176,15 @@ function PublishForm({
     if (reply.ok) onChanged();
     else {
       setError(
-        t(
-          'reseller.videos.error',
-          'This could not be saved. Check the form and try again.'
-        )
+        LINK_ERRORS.includes(reply.data.code ?? '')
+          ? t(
+              'reseller.videos.error_link',
+              'Paste the full link of the post on the platform of this video (not a short or share link). One post can be used only once.'
+            )
+          : t(
+              'reseller.videos.error',
+              'This could not be saved. Check the form and try again.'
+            )
       );
     }
   };
@@ -368,7 +385,12 @@ export function VideosTab({
 
   return (
     <div className="space-y-6">
-      {canSubmit ? <SubmitDraft onChanged={onChanged} /> : null}
+      {canSubmit ? (
+        <SubmitDraft
+          platforms={data.contract?.allowedPlatforms ?? []}
+          onChanged={onChanged}
+        />
+      ) : null}
       <section className="space-y-4">
         <h2 className="text-lg font-semibold text-foreground">
           {t('reseller.videos.title', 'Your videos')}

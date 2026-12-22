@@ -23,7 +23,7 @@ function ClaimForm({
   video: PortalVideo;
   onChanged: () => void;
 }): React.ReactElement {
-  const { t } = useLocale();
+  const { t, formatDate } = useLocale();
   const [views, setViews] = useState('');
   const [captured, setCaptured] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -62,10 +62,20 @@ function ClaimForm({
               'reseller.bonus.error_file',
               'The screenshot must be a JPEG, PNG or WebP image of up to 4 MB.'
             )
-          : t(
-              'reseller.bonus.error_generic',
-              'The claim could not be submitted. Check the form and try again.'
-            )
+          : code === 'BONUS_CLAIM_WINDOW_EXPIRED'
+            ? t(
+                'reseller.bonus.error_window',
+                'The claim period for this video has ended.'
+              )
+            : code === 'BONUS_CONTRACT_CAP_REACHED'
+              ? t(
+                  'reseller.bonus.cap_full',
+                  'This contract has reached its limit of bonus videos.'
+                )
+              : t(
+                  'reseller.bonus.error_generic',
+                  'The claim could not be submitted. Check the form and try again.'
+                )
     );
   };
 
@@ -76,6 +86,14 @@ function ClaimForm({
       data-testid="reseller-claim-form"
     >
       <p className="font-medium text-foreground">{video.title}</p>
+      {video.claimClosesAt ? (
+        <p className="text-sm text-muted-foreground">
+          {t('reseller.bonus.closes', 'Claim closes on {date}').replace(
+            '{date}',
+            formatDate(video.claimClosesAt)
+          )}
+        </p>
+      ) : null}
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">
           {t('reseller.bonus.views', 'Organic views shown in your analytics')}
@@ -144,6 +162,21 @@ export function BonusTab({
       v.claimOpensAt &&
       new Date(v.claimOpensAt).getTime() > Date.now()
   );
+  // published videos whose claim period ran out without a claim that stands
+  const expired = data.videos.filter(
+    (v) =>
+      v.status === 'PUBLISHED' &&
+      v.claimClosesAt !== null &&
+      new Date(v.claimClosesAt).getTime() < Date.now() &&
+      !data.bonusClaims.some(
+        (c) => c.videoSubmissionId === v.id && c.status !== 'REJECTED'
+      )
+  );
+  const { contract } = data;
+  const capFull =
+    contract !== null &&
+    contract.maxBonusVideos !== null &&
+    contract.bonusVideosUsed >= contract.maxBonusVideos;
 
   return (
     <div className="space-y-6">
@@ -158,6 +191,14 @@ export function BonusTab({
         <h2 className="text-lg font-semibold text-foreground">
           {t('reseller.bonus.ready_title', 'Videos ready to claim')}
         </h2>
+        {capFull ? (
+          <p className="text-sm text-muted-foreground">
+            {t(
+              'reseller.bonus.cap_full',
+              'This contract has reached its limit of bonus videos.'
+            )}
+          </p>
+        ) : null}
         {ready.length === 0 ? (
           <p className="text-muted-foreground">
             {t('reseller.bonus.none_ready', 'No video is ready to claim yet.')}
@@ -174,6 +215,15 @@ export function BonusTab({
               '{date}',
               formatDate(video.claimOpensAt as string)
             )}
+          </p>
+        ))}
+        {expired.map((video) => (
+          <p key={video.id} className="text-sm text-muted-foreground">
+            {video.title}:{' '}
+            {t(
+              'reseller.bonus.expired',
+              'claim period ended on {date}'
+            ).replace('{date}', formatDate(video.claimClosesAt as string))}
           </p>
         ))}
       </section>

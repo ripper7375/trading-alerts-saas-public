@@ -31,6 +31,8 @@ import type { PatchVideoInput, SubmitVideoInput } from './admin-schemas';
 import { VIDEO_CHECK_KEYS } from './admin-schemas';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { RESELLER_VIDEO_SELECT, serializeResellerVideo } from './serializers';
+import { stringList } from './bonus-terms';
+import { parsePublishedPost } from './urls';
 
 const DAY_MS = 86_400_000;
 /** Clock skew allowed for a date an admin typed "just now". */
@@ -162,13 +164,20 @@ export async function submitVideo(
         startDate: { lte: now },
         endDate: { gt: now },
       },
-      select: { id: true },
+      select: { id: true, allowedPlatforms: true },
     });
     if (!contract) {
       throw new AdminApiError(
         409,
         'CONTRACT_NOT_ACTIVE',
         'The reseller has no active contract in term'
+      );
+    }
+    if (!stringList(contract.allowedPlatforms).includes(input.platform)) {
+      throw new AdminApiError(
+        422,
+        'PLATFORM_NOT_ALLOWED_BY_CONTRACT',
+        'The contract does not cover videos on this platform'
       );
     }
 
@@ -239,7 +248,12 @@ async function reviewVideo(
     const video = await ownedVideo(
       await tx.resellerVideoSubmission.findUnique({
         where: { id: input.videoId },
-        select: { id: true, resellerId: true, status: true },
+        select: {
+          id: true,
+          resellerId: true,
+          status: true,
+          platform: true,
+        },
       }),
       resellerId
     );
@@ -258,6 +272,15 @@ async function reviewVideo(
         422,
         'CHECKS_INCOMPLETE',
         'All 7 compliance checks must pass before a video is approved'
+      );
+    }
+    // X posts can be text or images, which never earn a View Bonus
+    const isX = video.platform === 'X';
+    if (approve && isX && input.checkXVideoPost !== true) {
+      throw new AdminApiError(
+        422,
+        'X_VIDEO_CHECK_REQUIRED',
+        'Confirm that this X post is a video before approving it'
       );
     }
     const status = approve
@@ -300,6 +323,7 @@ async function reviewVideo(
         decision: input.decision,
         status,
         checksPassed: checksPassed.length,
+        ...(isX ? { checkXVideoPost: input.checkXVideoPost === true } : {}),
       },
       ipAddress,
     });
@@ -309,12 +333,46 @@ async function reviewVideo(
 
 type PublishInput = Extract<PatchVideoInput, { action: 'publish' }>;
 
+const PUBLISHED_URL_MESSAGE = {
+  HOST_NOT_ALLOWED: 'The link must be a post on the platform of this video',
+  NO_POST_ID:
+    'Paste the full link of the post (not a short or share link), so the post can be identified',
+} as const;
+
 async function publishVideo(
   resellerId: string,
   input: PublishInput,
   adminId: string,
   ipAddress: string | null,
   actorRole: 'ADMIN' | 'RESELLER' = 'ADMIN'
+): Promise<ResellerVideoDto> {
+  try {
+    return await publishVideoTx(
+      resellerId,
+      input,
+      adminId,
+      ipAddress,
+      actorRole
+    );
+  } catch (error) {
+    // the only unique index a publish can hit: one live submission per post
+    if ((error as { code?: string }).code === 'P2002') {
+      throw new AdminApiError(
+        409,
+        'DUPLICATE_PUBLISHED_POST',
+        'This post was already submitted for another video'
+      );
+    }
+    throw error;
+  }
+}
+
+async function publishVideoTx(
+  resellerId: string,
+  input: PublishInput,
+  adminId: string,
+  ipAddress: string | null,
+  actorRole: 'ADMIN' | 'RESELLER'
 ): Promise<ResellerVideoDto> {
   return prisma.$transaction(async (tx) => {
     const video = await ownedVideo(
@@ -324,6 +382,7 @@ async function publishVideo(
           id: true,
           resellerId: true,
           status: true,
+          platform: true,
           prePublishApproved: true,
           reviewedAt: true,
           contract: {
@@ -361,6 +420,17 @@ async function publishVideo(
     if (problem) {
       throw new AdminApiError(422, problem.code, problem.message);
     }
+    const post = parsePublishedPost(video.platform, input.publishedUrl);
+    if (!post.ok) {
+      throw new AdminApiError(
+        422,
+        post.reason === 'HOST_NOT_ALLOWED'
+          ? 'PUBLISHED_URL_HOST_NOT_ALLOWED'
+          : 'PUBLISHED_URL_NOT_CANONICAL',
+        PUBLISHED_URL_MESSAGE[post.reason],
+        { field: 'publishedUrl' }
+      );
+    }
 
     const moved = await tx.resellerVideoSubmission.updateMany({
       where: { id: video.id, status: 'APPROVED', prePublishApproved: true },
@@ -368,6 +438,7 @@ async function publishVideo(
         status: 'PUBLISHED',
         publishedUrl: input.publishedUrl,
         publishedAt: input.publishedAt,
+        canonicalPostId: post.canonicalPostId,
       },
     });
     if (moved.count !== 1) {
@@ -384,7 +455,10 @@ async function publishVideo(
       action: RESELLER_ADMIN_ACTION.VIDEO_PUBLISHED,
       entityType: 'ResellerVideoSubmission',
       entityId: video.id,
-      metadata: { publishedAt: input.publishedAt.toISOString() },
+      metadata: {
+        publishedAt: input.publishedAt.toISOString(),
+        canonicalPostId: post.canonicalPostId,
+      },
       ipAddress,
     });
     return loadVideoDto(tx, video.id);

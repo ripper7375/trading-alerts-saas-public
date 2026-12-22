@@ -17,6 +17,7 @@ const mock = {
   settlementMany: jest.fn(),
   videoMany: jest.fn(),
   claimMany: jest.fn(),
+  claimGroup: jest.fn(),
 };
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
@@ -36,6 +37,7 @@ jest.mock('@/lib/db/prisma', () => ({
     },
     resellerViewBonusClaim: {
       findMany: (...a: unknown[]) => mock.claimMany(...a),
+      groupBy: (...a: unknown[]) => mock.claimGroup(...a),
     },
   },
 }));
@@ -88,6 +90,11 @@ beforeEach(() => {
     viewBonusRatePer1kUsd: dec('1.00'),
     viewBonusCapUsd: dec('50.00'),
     viewBonusWindowDays: 30,
+    viewBonusGraceDays: null,
+    maxBonusVideosPerContract: null,
+    allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+    bonusGeoMode: 'VIEWS_AND_GEO',
+    bonusGeoPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
     minGeoSharePct: dec('60.00'),
     eligibleCountries: ['US', 'GB'],
     terminationEffectiveAt: null,
@@ -101,6 +108,7 @@ beforeEach(() => {
   mock.settlementMany.mockResolvedValue([]);
   mock.videoMany.mockResolvedValue([]);
   mock.claimMany.mockResolvedValue([]);
+  mock.claimGroup.mockResolvedValue([]);
 });
 
 describe('serializePortalCode', () => {
@@ -299,6 +307,72 @@ describe('buildResellerDashboard', () => {
     const dto = await buildResellerDashboard(context, NOW);
 
     expect(dto.videos[0]!.canClaimBonus).toBe(true);
+  });
+
+  it('shows the claim deadline and the cap usage, and withholds the claim when either is spent', async () => {
+    const publishedAt = new Date('2026-11-01T00:00:00.000Z');
+    const videoRow = {
+      id: 'v1',
+      resellerId: 'rs1',
+      contractId: 'ct1',
+      platform: 'TIKTOK',
+      title: 'Clip',
+      publishedAt,
+      status: 'PUBLISHED',
+      prePublishApproved: true,
+      reviewedAt: null,
+      createdAt: publishedAt,
+      updatedAt: publishedAt,
+    };
+    mock.videoMany.mockResolvedValue([videoRow]);
+    const terms = {
+      id: 'ct1',
+      viewBonusWindowDays: 30,
+      viewBonusGraceDays: null as number | null,
+      maxBonusVideosPerContract: null as number | null,
+    };
+    const on = async (over: Partial<typeof terms>) => {
+      mock.contractMany.mockResolvedValue([{ ...terms, ...over }]);
+      return (await buildResellerDashboard(context, NOW)).videos[0]!;
+    };
+
+    // opened 2026-12-01; NOW is 2026-12-20
+    await expect(on({})).resolves.toMatchObject({
+      claimClosesAt: null,
+      canClaimBonus: true,
+    });
+    await expect(on({ viewBonusGraceDays: 30 })).resolves.toMatchObject({
+      claimClosesAt: '2026-12-31T00:00:00.000Z',
+      canClaimBonus: true,
+    });
+    await expect(on({ viewBonusGraceDays: 7 })).resolves.toMatchObject({
+      claimClosesAt: '2026-12-08T00:00:00.000Z',
+      canClaimBonus: false,
+    });
+
+    mock.claimGroup.mockResolvedValue([
+      { contractId: 'ct1', _count: { _all: 2 } },
+    ]);
+    await expect(on({ maxBonusVideosPerContract: 3 })).resolves.toMatchObject({
+      canClaimBonus: true,
+    });
+    await expect(on({ maxBonusVideosPerContract: 2 })).resolves.toMatchObject({
+      canClaimBonus: false,
+    });
+    expect(mock.claimGroup).toHaveBeenCalledWith({
+      by: ['contractId'],
+      where: { resellerId: 'rs1', status: { not: 'REJECTED' } },
+      _count: { _all: true },
+    });
+    expect((await buildResellerDashboard(context, NOW)).contract).toMatchObject(
+      {
+        bonusGeoMode: 'VIEWS_AND_GEO',
+        bonusGraceDays: null,
+        maxBonusVideos: null,
+        bonusVideosUsed: 2,
+        allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+      }
+    );
   });
 
   it('has no contract block and cannot pay when the reseller has no live contract', async () => {

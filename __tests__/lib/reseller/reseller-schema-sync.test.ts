@@ -137,6 +137,15 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
         'minGeoSharePct',
         'eligibleCountries',
         'scheduleASha256',
+        // View Bonus v2 terms (M1)
+        'allowedPlatforms',
+        'bonusGeoMode',
+        'bonusGeoPlatforms',
+        'viewBonusGraceDays',
+        'maxBonusVideosPerContract',
+        'bonusPayoutTerms',
+        'bonusEvidenceMode',
+        'bonusMinPayoutUsd',
       ],
       ResellerCode: ['durationDays', 'pendingExpiresAt'],
       ResellerSettlement: [
@@ -147,7 +156,7 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
         'priceSource',
         'priceResolvedAt',
       ],
-      ResellerViewBonusClaim: ['ratePer1kUsd', 'capUsd'],
+      ResellerViewBonusClaim: ['ratePer1kUsd', 'capUsd', 'bonusGeoMode'],
     };
     for (const [model, columns] of Object.entries(commercial)) {
       const lines = fieldLines(modelBlock(schema, model));
@@ -933,5 +942,101 @@ describe('the Milestone 6d public listing table stays inside the monolith', () =
     const migration = read(MIGRATION);
     expect(migration).toContain('NOT APPLIED by the Executor');
     expect(migration).toContain('DROP TABLE "ResellerPublicListing"');
+  });
+});
+
+// ─── View Bonus v2 M1: per-contract bonus terms, the geo stamp and the one-post lock ─────────────
+
+describe('View Bonus v2 M1: the migration', () => {
+  const M1V2 = '20261222000000_reseller_view_bonus_v2_m1';
+  const full = read(`prisma/migrations/${M1V2}/migration.sql`);
+  const code = full
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+  const CONTRACT_TERMS = [
+    'allowedPlatforms',
+    'bonusGeoMode',
+    'bonusGeoPlatforms',
+    'viewBonusGraceDays',
+    'maxBonusVideosPerContract',
+    'bonusPayoutTerms',
+    'bonusEvidenceMode',
+    'bonusMinPayoutUsd',
+  ];
+
+  it('sorts after the reseller migrations before it and says NOT APPLIED, the order and a rollback', () => {
+    expect(M1V2 > '20261221020000_reseller_m6d_public_listing').toBe(true);
+    expect(full).toMatch(/NOT APPLIED by the Executor/);
+    expect(full).toMatch(/Rollout order: apply this migration FIRST/);
+    expect(full).toMatch(/Rollback/);
+  });
+
+  it('adds exactly the ten columns, grants nothing and creates no table or type', () => {
+    expect(
+      [...code.matchAll(/ADD COLUMN "(\w+)"/g)].map((m) => m[1]).sort()
+    ).toEqual([...CONTRACT_TERMS, 'bonusGeoMode', 'canonicalPostId'].sort());
+    expect(code).not.toMatch(/\bGRANT\b|\bREVOKE\b|money_svc/);
+    expect(code).not.toMatch(/CREATE TABLE|CREATE TYPE|DROP COLUMN|DROP TABLE/);
+    expect(code).not.toMatch(/^\s*(UPDATE|DELETE|INSERT)\b/m);
+  });
+
+  it('drops every fill-in DEFAULT it adds, so no term has a database default', () => {
+    const withDefault = [
+      ...code.matchAll(
+        /ADD COLUMN "(\w+)" [^,;]*?(?:,\d\))?[^,;]*?\bDEFAULT\b/g
+      ),
+    ].map((m) => m[1]);
+    const dropped = [
+      ...code.matchAll(/ALTER COLUMN "(\w+)" DROP DEFAULT/g),
+    ].map((m) => m[1]);
+    expect(dropped.sort()).toEqual(withDefault.sort());
+    // the two nullable terms never had one
+    expect(dropped).not.toContain('viewBonusGraceDays');
+    expect(dropped).toHaveLength(7);
+  });
+
+  it('seals every new term in the replaced reseller_contract_guard(), before the defaults go', () => {
+    const guard =
+      /CREATE OR REPLACE FUNCTION "reseller_contract_guard"\(\)[\s\S]*?\n\$\$;/.exec(
+        code
+      )?.[0] ?? '';
+    // every column the Milestone 1 guard sealed is still sealed
+    const sealedBefore = [
+      ...(/CREATE FUNCTION "reseller_contract_guard"\(\)[\s\S]*?\n\$\$;/
+        .exec(sql)?.[0]
+        .matchAll(/NEW\."(\w+)" IS DISTINCT FROM/g) ?? []),
+    ].map((m) => m[1]);
+    expect(sealedBefore.length).toBeGreaterThan(15);
+    for (const column of [...sealedBefore, ...CONTRACT_TERMS]) {
+      expect(guard).toContain(
+        `NEW."${column}" IS DISTINCT FROM OLD."${column}"`
+      );
+    }
+    expect(code.indexOf('CREATE OR REPLACE FUNCTION')).toBeLessThan(
+      code.indexOf('DROP DEFAULT')
+    );
+  });
+
+  it('holds one live submission per post with a partial unique index', () => {
+    expect(code).toMatch(
+      /CREATE UNIQUE INDEX "ResellerVideoSubmission_canonical_post_unique_idx"\s+ON "ResellerVideoSubmission" \("platform", "canonicalPostId"\)\s+WHERE "canonicalPostId" IS NOT NULL AND "status" NOT IN \('REJECTED'\)/
+    );
+  });
+
+  it('mirrors the contract terms and the claim stamp in money-service, identically', () => {
+    for (const [model, columns] of [
+      ['ResellerContract', CONTRACT_TERMS],
+      ['ResellerViewBonusClaim', ['bonusGeoMode']],
+    ] as const) {
+      const root = fieldMap(modelBlock(schema, model));
+      const mirror = fieldMap(modelBlock(moneySchema, model));
+      for (const column of columns) {
+        expect(root.get(column)).toBeDefined();
+        expect(mirror.get(column)).toBe(root.get(column));
+      }
+    }
+    // the post id lives on the video table, which money-service never sees
+    expect(moneySchema).not.toContain('canonicalPostId');
   });
 });

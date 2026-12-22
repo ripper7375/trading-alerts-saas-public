@@ -53,6 +53,9 @@ export type RefundReason = (typeof REFUND_REASONS)[number];
 /** Clause 5.3: an approved View Bonus is paid within 7 business days (Mon to Fri, UTC). */
 export const BONUS_PAYOUT_BUSINESS_DAYS = 7;
 
+/** The claim stamp that waives the target-country share (the other value is VIEWS_AND_GEO). */
+export const BONUS_GEO_MODE_VIEWS_ONLY = 'VIEWS_ONLY';
+
 /** The rails a View Bonus can be paid through (Clause 5.3; USDT added in Milestone 6a). */
 export const BONUS_PAYOUT_METHODS = ['SKRILL', 'WISE', 'USDT_TRC20'] as const;
 

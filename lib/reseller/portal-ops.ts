@@ -18,7 +18,7 @@ import 'server-only';
 
 import { prisma } from '@/lib/db/prisma';
 
-import { claimOpensAt } from './bonus-ops';
+import { claimWindow, stringList } from './bonus-terms';
 import { isResellerStripeCheckoutEnabled } from './config';
 import {
   RESELLER_BONUS_CLAIM_SELECT,
@@ -82,17 +82,32 @@ export function serializePortalCode(row: {
 
 type VideoDto = ReturnType<typeof serializeResellerVideo>;
 
+/** What the claim rules need to know about one video's contract and earlier claims. */
+export interface PortalVideoBonus {
+  windowDays: number | null;
+  graceDays: number | null;
+  /** The contract's cap on bonus videos is used up. */
+  capReached: boolean;
+  priorClaims: ReadonlyArray<{ status: string; reviewedAt: Date | null }>;
+}
+
 /** The video as its owner sees it: no admin identity, no internal ids. */
 export function serializePortalVideo(
   dto: VideoDto,
-  bonus: { windowDays: number | null; hasOpenClaim: boolean },
+  bonus: PortalVideoBonus,
   now: Date
 ) {
   const publishedAt = dto.publishedAt ? new Date(dto.publishedAt) : null;
-  const opensAt =
+  const period =
     publishedAt && bonus.windowDays !== null
-      ? claimOpensAt(publishedAt, bonus.windowDays)
+      ? claimWindow({
+          publishedAt,
+          windowDays: bonus.windowDays,
+          graceDays: bonus.graceDays,
+          priorClaims: bonus.priorClaims,
+        })
       : null;
+  const hasOpenClaim = bonus.priorClaims.some((c) => c.status !== 'REJECTED');
   return {
     id: dto.id,
     platform: dto.platform,
@@ -119,13 +134,18 @@ export function serializePortalVideo(
     hasMetaPartnershipCode: dto.hasMetaPartnershipCode,
     metaPartnershipExpiresAt: dto.metaPartnershipExpiresAt,
     createdAt: dto.createdAt,
-    claimOpensAt: opensAt ? opensAt.toISOString() : null,
+    claimOpensAt: period ? period.opensAt.toISOString() : null,
+    /** null = the contract sets no claim deadline. */
+    claimClosesAt: period?.closesAt ? period.closesAt.toISOString() : null,
     canClaimBonus:
       dto.status === 'PUBLISHED' &&
       dto.prePublishApproved &&
-      opensAt !== null &&
-      opensAt.getTime() <= now.getTime() &&
-      !bonus.hasOpenClaim,
+      period !== null &&
+      period.opensAt.getTime() <= now.getTime() &&
+      (period.closesAt === null ||
+        now.getTime() <= period.closesAt.getTime()) &&
+      !hasOpenClaim &&
+      !bonus.capReached,
   };
 }
 
@@ -245,6 +265,17 @@ export async function buildResellerDashboard(
   };
   for (const row of grouped) counts[row.status] = row._count._all;
 
+  // non-rejected claims per contract: what the bonus-video cap counts
+  const usedByContract = new Map<string, number>(
+    (
+      await prisma.resellerViewBonusClaim.groupBy({
+        by: ['contractId'],
+        where: { resellerId, status: { not: 'REJECTED' } },
+        _count: { _all: true },
+      })
+    ).map((row) => [row.contractId, row._count._all])
+  );
+
   const contract = contractRow
     ? {
         contractNumber: contractRow.contractNumber,
@@ -264,6 +295,12 @@ export async function buildResellerDashboard(
         bonusCapUsd: contractRow.viewBonusCapUsd.toString(),
         bonusWindowDays: contractRow.viewBonusWindowDays,
         minGeoSharePct: contractRow.minGeoSharePct.toString(),
+        allowedPlatforms: stringList(contractRow.allowedPlatforms),
+        bonusGeoMode: contractRow.bonusGeoMode,
+        bonusGeoPlatforms: stringList(contractRow.bonusGeoPlatforms),
+        bonusGraceDays: contractRow.viewBonusGraceDays,
+        maxBonusVideos: contractRow.maxBonusVideosPerContract,
+        bonusVideosUsed: usedByContract.get(contractRow.id) ?? 0,
         eligibleCountries: Array.isArray(contractRow.eligibleCountries)
           ? (contractRow.eligibleCountries as unknown[]).filter(
               (c): c is string => typeof c === 'string'
@@ -275,21 +312,30 @@ export async function buildResellerDashboard(
       }
     : null;
 
-  const windowByContract = new Map<string, number>();
-  if (contractRow) {
-    windowByContract.set(contractRow.id, contractRow.viewBonusWindowDays);
-  }
-  const openClaimVideos = new Set(
-    claimRows
-      .filter((c) => c.status !== 'REJECTED')
-      .map((c) => c.videoSubmissionId)
-  );
-  const contractWindows = await prisma.resellerContract.findMany({
+  const videoContracts = await prisma.resellerContract.findMany({
     where: { id: { in: [...new Set(videoRows.map((v) => v.contractId))] } },
-    select: { id: true, viewBonusWindowDays: true },
+    select: {
+      id: true,
+      viewBonusWindowDays: true,
+      viewBonusGraceDays: true,
+      maxBonusVideosPerContract: true,
+    },
   });
-  for (const c of contractWindows)
-    windowByContract.set(c.id, c.viewBonusWindowDays);
+  const termsByContract = new Map(videoContracts.map((c) => [c.id, c]));
+  const videoBonus = (row: {
+    id: string;
+    contractId: string;
+  }): PortalVideoBonus => {
+    const terms = termsByContract.get(row.contractId);
+    const max = terms?.maxBonusVideosPerContract ?? null;
+    return {
+      windowDays: terms?.viewBonusWindowDays ?? null,
+      graceDays: terms?.viewBonusGraceDays ?? null,
+      capReached:
+        max !== null && (usedByContract.get(row.contractId) ?? 0) >= max,
+      priorClaims: claimRows.filter((c) => c.videoSubmissionId === row.id),
+    };
+  };
 
   return {
     reseller: {
@@ -330,14 +376,7 @@ export async function buildResellerDashboard(
       })
     ),
     videos: videoRows.map((row) =>
-      serializePortalVideo(
-        serializeResellerVideo(row),
-        {
-          windowDays: windowByContract.get(row.contractId) ?? null,
-          hasOpenClaim: openClaimVideos.has(row.id),
-        },
-        now
-      )
+      serializePortalVideo(serializeResellerVideo(row), videoBonus(row), now)
     ),
     bonusClaims: claimRows.map((row) =>
       serializePortalClaim(serializeResellerBonusClaim(row))

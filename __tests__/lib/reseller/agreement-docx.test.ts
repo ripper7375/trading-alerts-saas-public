@@ -3,7 +3,7 @@
  */
 /**
  * lib/reseller/agreement-docx.ts — the dependency-free `.docx` ZIP/XML auto-fill, against the REAL
- * bundled EN-v3 and TH-v3 templates (lib/reseller/templates/).
+ * bundled v3.1 and v3.3 EN / TH templates (lib/reseller/templates/).
  */
 
 import fs from 'fs';
@@ -25,10 +25,11 @@ import {
   readZip,
   writeZip,
   type AgreementValues,
+  type TemplatedAgreementVersion,
   type ZipEntry,
 } from '@/lib/reseller/agreement-docx';
 import {
-  AGREEMENT_TEMPLATE_VERSION,
+  DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
   computeScheduleASha256,
   type AgreementLanguage,
   type ScheduleATerms,
@@ -39,7 +40,7 @@ const venue = `Courts of Bangkok & "Sons" <Ltd> 'x'`;
 
 function termsOf(language: AgreementLanguage): ScheduleATerms {
   return {
-    agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+    agreementTemplateVersion: DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
     agreementLanguage: language,
     pricingMode: 'CONTRACT_LOCKED',
     startDate: new Date('2027-01-01T00:00:00.000Z'),
@@ -58,6 +59,22 @@ function termsOf(language: AgreementLanguage): ScheduleATerms {
     eligibleCountries: ['TH', 'MY', 'VN', 'my'],
     governingJurisdiction: 'Wyoming, USA',
     localCourtVenue: venue,
+  };
+}
+
+/** The same figures as a v3.3 contract, with the View Bonus v2 terms. */
+function v33TermsOf(language: AgreementLanguage): ScheduleATerms {
+  return {
+    ...termsOf(language),
+    agreementTemplateVersion: 'v3.3',
+    allowedPlatforms: ['TIKTOK', 'FACEBOOK_REELS', 'X'],
+    bonusGeoMode: 'VIEWS_AND_GEO',
+    bonusGeoPlatforms: ['TIKTOK'],
+    viewBonusGraceDays: 9,
+    maxBonusVideosPerContract: null,
+    bonusPayoutTerms: 'MONTHLY_5TH_BY_10TH',
+    bonusEvidenceMode: 'VIDEO_RECORDING',
+    bonusMinPayoutUsd: '15',
   };
 }
 
@@ -157,7 +174,9 @@ describe('buildAgreementValues', () => {
   it('derives the 18 values from the canonical Schedule A', () => {
     const terms = termsOf('EN');
     const v = buildAgreementValues('DT-2027-001', terms);
-    expect(Object.keys(v).sort()).toEqual([...AGREEMENT_PLACEHOLDERS].sort());
+    expect(Object.keys(v).sort()).toEqual(
+      [...AGREEMENT_PLACEHOLDERS['v3.1']].sort()
+    );
     expect(v).toEqual({
       contractNumber: 'DT-2027-001',
       scheduleASha256: computeScheduleASha256(terms),
@@ -178,6 +197,47 @@ describe('buildAgreementValues', () => {
       governingJurisdiction: 'Wyoming, USA',
       localCourtVenue: venue,
     });
+  });
+
+  it('adds the six View Bonus terms of v3.3, naming platforms and "no limit" per language', () => {
+    const v = buildAgreementValues('DT-2027-002', v33TermsOf('EN'));
+    expect(Object.keys(v).sort()).toEqual(
+      [...AGREEMENT_PLACEHOLDERS['v3.3']].sort()
+    );
+    expect(AGREEMENT_PLACEHOLDERS['v3.3']).toHaveLength(24);
+    expect(v).toMatchObject({
+      allowedPlatforms: 'Facebook Reels, TikTok, X',
+      bonusGeoMode: 'VIEWS_AND_GEO',
+      bonusGeoPlatforms: 'TikTok',
+      viewBonusGraceDays: '9',
+      maxBonusVideosPerContract: 'Unlimited',
+      bonusMinPayoutUsd: '15.00',
+    });
+    expect(
+      buildAgreementValues('X', v33TermsOf('TH')).maxBonusVideosPerContract
+    ).toBe('ไม่จำกัด');
+  });
+
+  it.each([
+    ['per-claim payout', { bonusPayoutTerms: 'PER_CLAIM_7BD' }],
+    ['screenshot evidence', { bonusEvidenceMode: 'IMAGE_SCREENSHOT' }],
+    ['no claim deadline', { viewBonusGraceDays: null }],
+  ])('refuses v3.3 wording for %s', (_label, change) => {
+    expect(() =>
+      buildAgreementValues('X', { ...v33TermsOf('EN'), ...change })
+    ).toThrow(/v3\.3 wording/);
+  });
+
+  it('has no template for the reserved v3.2 or an unknown version', () => {
+    for (const agreementTemplateVersion of ['v3.2', 'v9']) {
+      expect(() =>
+        buildAgreementValues('X', {
+          ...termsOf('EN'),
+          agreementTemplateVersion,
+        })
+      ).toThrow();
+    }
+    expect(() => loadAgreementTemplate('v3.2', 'EN')).toThrow(/No agreement/);
   });
 
   it('refuses an empty contract number and figures Schedule A refuses', () => {
@@ -265,31 +325,39 @@ describe('coalesceSplitTokens / fillXmlPart (synthetic runs)', () => {
   });
 });
 
-describe.each(['EN', 'TH'] as const)(
-  'the bundled %s-v3 template',
-  (language) => {
+describe.each([
+  ['v3.1', 'EN', termsOf],
+  ['v3.1', 'TH', termsOf],
+  ['v3.3', 'EN', v33TermsOf],
+  ['v3.3', 'TH', v33TermsOf],
+] as const)(
+  'the bundled %s %s template',
+  (version: TemplatedAgreementVersion, language, makeTerms) => {
+    const placeholders = AGREEMENT_PLACEHOLDERS[version];
     const file = path.join(
       process.cwd(),
       'lib',
       'reseller',
       'templates',
-      AGREEMENT_TEMPLATE_FILES[language]
+      AGREEMENT_TEMPLATE_FILES[version][language]
     );
 
-    it('is bundled and holds exactly the 18 documented placeholders', () => {
+    it('is bundled and holds exactly the documented placeholders of its version', () => {
       expect(fs.existsSync(file)).toBe(true);
       expect(
-        listPlaceholders(readZip(loadAgreementTemplate(language))).sort()
-      ).toEqual([...AGREEMENT_PLACEHOLDERS].sort());
+        listPlaceholders(
+          readZip(loadAgreementTemplate(version, language))
+        ).sort()
+      ).toEqual([...placeholders].sort());
     });
 
-    it('renders a valid .docx with all 18 values and no {{ or }} left in any XML part', () => {
-      const terms = termsOf(language);
+    it('renders a valid .docx with every value and no {{ or }} left in any XML part', () => {
+      const terms = makeTerms(language);
       const values: AgreementValues = buildAgreementValues(
         'DT-2027-001',
         terms
       );
-      const source = loadAgreementTemplate(language);
+      const source = loadAgreementTemplate(version, language);
       const buffer = fillAgreementDocx(source, values);
 
       // re-parse the output archive (every entry's CRC is verified on read)
@@ -317,10 +385,10 @@ describe.each(['EN', 'TH'] as const)(
       const visible = [...xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)]
         .map((m) => m[1])
         .join('\n');
-      for (const name of AGREEMENT_PLACEHOLDERS) {
+      for (const name of placeholders) {
         expect({
           name,
-          found: visible.includes(escapeXml(values[name])),
+          found: visible.includes(escapeXml(values[name] as string)),
         }).toEqual({
           name,
           found: true,
@@ -345,7 +413,7 @@ describe.each(['EN', 'TH'] as const)(
     it('generateDraftAgreement names the file by contract number and language', () => {
       const draft = generateDraftAgreement({
         contractNumber: 'DT/2027 001',
-        terms: termsOf(language),
+        terms: makeTerms(language),
       });
       expect(draft.filename).toBe(
         `DavinTrade_Reseller_Agreement_DT_2027_001_${language}.docx`

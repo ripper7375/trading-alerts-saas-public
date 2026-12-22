@@ -49,22 +49,24 @@ function client(
 }
 
 describe('reseller settings catalog', () => {
-  it('defines exactly 14 keys, all reseller_*, unique', () => {
-    expect(RESELLER_SETTING_NAMES).toHaveLength(14);
-    expect(RESELLER_SETTING_KEY_LIST).toHaveLength(14);
-    expect(new Set(RESELLER_SETTING_KEY_LIST).size).toBe(14);
+  it('defines exactly 20 keys, all reseller_*, unique', () => {
+    expect(RESELLER_SETTING_NAMES).toHaveLength(20);
+    expect(RESELLER_SETTING_KEY_LIST).toHaveLength(20);
+    expect(new Set(RESELLER_SETTING_KEY_LIST).size).toBe(20);
     expect(
       RESELLER_SETTING_KEY_LIST.every((k) => k.startsWith('reseller_'))
     ).toBe(true);
     expect(RESELLER_SETTINGS_CATEGORY).toBe('reseller');
   });
 
-  it('gives the four money keys NO code default and every other key one', () => {
+  it('gives the four money keys NO code default and every other key one (a cap may default to "no limit")', () => {
     expect(RESELLER_MONEY_SETTING_NAMES).toHaveLength(4);
     for (const name of RESELLER_SETTING_NAMES) {
       const definition = RESELLER_SETTING_DEFINITIONS[name];
       if (RESELLER_MONEY_SETTING_NAMES.includes(name as never)) {
         expect(definition.default).toBeNull();
+      } else if (name === 'maxBonusVideosPerContract') {
+        expect(definition).toMatchObject({ default: null, nullable: true });
       } else {
         expect(definition.default).not.toBeNull();
       }
@@ -73,6 +75,103 @@ describe('reseller settings catalog', () => {
 
   it('is off by default (opt-in go-live)', () => {
     expect(RESELLER_SETTING_DEFINITIONS.enabled.default).toBe(false);
+  });
+
+  it('holds the View Bonus v2 keys, bounds and defaults', () => {
+    const d = RESELLER_SETTING_DEFINITIONS;
+    expect(d.viewBonusWindowDays).toMatchObject({
+      min: 1,
+      max: 90,
+      default: 30,
+    });
+    expect(d.viewBonusGraceDays).toMatchObject({
+      key: 'reseller_view_bonus_grace_days',
+      min: 1,
+      max: 60,
+      default: 7,
+    });
+    expect(d.bonusGeoMode).toMatchObject({
+      key: 'reseller_view_bonus_geo_mode',
+      options: ['VIEWS_ONLY', 'VIEWS_AND_GEO'],
+      default: 'VIEWS_AND_GEO',
+    });
+    expect(d.bonusGeoPlatforms).toMatchObject({
+      key: 'reseller_view_bonus_geo_platforms',
+      default: ['TIKTOK', 'INSTAGRAM_REELS', 'YOUTUBE_SHORTS'],
+    });
+    expect(d.allowedPlatforms).toMatchObject({
+      key: 'reseller_allowed_platforms',
+      default: [
+        'TIKTOK',
+        'INSTAGRAM_REELS',
+        'FACEBOOK_REELS',
+        'YOUTUBE_SHORTS',
+        'X',
+      ],
+    });
+    expect(d.maxBonusVideosPerContract).toMatchObject({
+      key: 'reseller_max_bonus_videos_per_contract',
+      min: 1,
+      max: 1000,
+      default: null,
+    });
+    expect(d.bonusMinPayoutUsd).toMatchObject({
+      key: 'reseller_bonus_min_payout_usd',
+      min: 0,
+      max: 500,
+      default: 15,
+      money: false,
+    });
+  });
+});
+
+describe('View Bonus v2 values', () => {
+  it('reads the geo mode, the platform lists and the nullable cap; refuses junk', () => {
+    expect(parseResellerSettingValue('bonusGeoMode', 'VIEWS_ONLY')).toBe(
+      'VIEWS_ONLY'
+    );
+    expect(parseResellerSettingValue('bonusGeoMode', 'BOTH')).toBeUndefined();
+    expect(
+      parseResellerSettingValue('allowedPlatforms', '["X","TIKTOK"]')
+    ).toEqual(['X', 'TIKTOK']);
+    for (const bad of ['[]', '["SNAP"]', '["X","X"]', '["TH"]', 'X']) {
+      expect(
+        parseResellerSettingValue('allowedPlatforms', bad)
+      ).toBeUndefined();
+    }
+    expect(parseResellerSettingValue('maxBonusVideosPerContract', 'null')).toBe(
+      null
+    );
+    expect(parseResellerSettingValue('maxBonusVideosPerContract', '12')).toBe(
+      12
+    );
+    for (const bad of ['0', '1001', '2.5', '']) {
+      expect(
+        parseResellerSettingValue('maxBonusVideosPerContract', bad)
+      ).toBeUndefined();
+    }
+    // only the nullable setting reads the text "null"
+    expect(
+      parseResellerSettingValue('viewBonusGraceDays', 'null')
+    ).toBeUndefined();
+    expect(
+      serializeResellerSettingValue('maxBonusVideosPerContract', null)
+    ).toBe('null');
+    expect(serializeResellerSettingValue('bonusMinPayoutUsd', 15)).toBe(
+      '15.00'
+    );
+    expect(serializeResellerSettingValue('bonusGeoMode', 'VIEWS_ONLY')).toBe(
+      'VIEWS_ONLY'
+    );
+  });
+
+  it('treats a missing cap row as the default "no limit", never as unset money', () => {
+    const resolved = resolveResellerSettings(MONEY_ROWS, undefined);
+    expect(resolved.settings.maxBonusVideosPerContract).toMatchObject({
+      value: null,
+      source: 'default',
+    });
+    expect(resolved.moneyUnset).toEqual([]);
   });
 });
 
@@ -247,7 +346,7 @@ describe('resolveResellerSettings sources', () => {
 });
 
 describe('getResellerSettings (display reader)', () => {
-  it('reads SystemConfig once, uncached, for exactly the 14 keys', async () => {
+  it('reads SystemConfig once, uncached, for exactly the 20 keys', async () => {
     const c = client(MONEY_ROWS);
     const first = await getResellerSettings(c);
     await getResellerSettings(c);

@@ -1,10 +1,12 @@
 /**
  * Reseller Agreement `.docx` auto-fill (pre-merge polish).
  *
- * The parameterized EN-v3 / TH-v3 Word templates carry 18 `{{token}}` placeholders (the contract
- * number, the Schedule A hash and the 16 Schedule A figures). This module fills them from a contract
- * row so the admin downloads a Draft that already shows the figures the system will enforce, and the
- * Schedule A SHA-256 on the page is the one the activation step checks.
+ * The parameterized Word templates carry `{{token}}` placeholders: 18 in the v3.1 EN / TH pair (the
+ * contract number, the Schedule A hash and the 16 Schedule A figures), 24 in the v3.3 pair (the
+ * same plus six View Bonus v2 terms). This module fills them from a contract row so the admin
+ * downloads a Draft that already shows the figures the system will enforce, and the Schedule A
+ * SHA-256 on the page is the one the activation step checks. The template is chosen by the
+ * contract's OWN version and language, so a v3.1 row never prints newer wording.
  *
  * No dependency: a `.docx` is a ZIP of XML parts, read and written here with `node:zlib` (Stored and
  * Deflate entries, CRC-32 verified on read and written on write, central directory and local headers
@@ -32,6 +34,8 @@ import {
   canonicalizeScheduleA,
   computeScheduleASha256,
   type AgreementLanguage,
+  type AgreementTemplateVersion,
+  type CanonicalScheduleA,
   type ScheduleATerms,
 } from './agreement-template';
 
@@ -233,8 +237,7 @@ export function writeZip(entries: readonly ZipEntry[]): Buffer {
 
 // ─── placeholders ───────────────────────────────────────────────────────────────────────────────
 
-/** The 18 placeholders of the EN-v3 / TH-v3 templates. */
-export const AGREEMENT_PLACEHOLDERS = [
+const V31_PLACEHOLDERS = [
   'contractNumber',
   'scheduleASha256',
   'startDate',
@@ -255,15 +258,107 @@ export const AGREEMENT_PLACEHOLDERS = [
   'localCourtVenue',
 ] as const;
 
-export type AgreementPlaceholder = (typeof AGREEMENT_PLACEHOLDERS)[number];
+/** v3.3 also prints these; payout timing and evidence type are fixed in its wording. */
+const V33_EXTRA_PLACEHOLDERS = [
+  'allowedPlatforms',
+  'bonusGeoMode',
+  'bonusGeoPlatforms',
+  'viewBonusGraceDays',
+  'maxBonusVideosPerContract',
+  'bonusMinPayoutUsd',
+] as const;
 
-export type AgreementValues = Record<AgreementPlaceholder, string>;
+/** Versions that have a bundled template (`v3.2` is reserved and has none). */
+export type TemplatedAgreementVersion = Exclude<
+  AgreementTemplateVersion,
+  'v3.2'
+>;
 
-/** The template file of each language (bundled in `lib/reseller/templates/`). */
-export const AGREEMENT_TEMPLATE_FILES: Record<AgreementLanguage, string> = {
-  EN: 'DavinTrade_LLC_Reseller_Agreement_EN-v3.docx',
-  TH: 'DavinTrade_LLC_Reseller_Agreement_TH-v3.docx',
+export type AgreementPlaceholder =
+  | (typeof V31_PLACEHOLDERS)[number]
+  | (typeof V33_EXTRA_PLACEHOLDERS)[number];
+
+/** The placeholders of each version's templates. */
+export const AGREEMENT_PLACEHOLDERS: Record<
+  TemplatedAgreementVersion,
+  readonly AgreementPlaceholder[]
+> = {
+  'v3.1': V31_PLACEHOLDERS,
+  'v3.3': [...V31_PLACEHOLDERS, ...V33_EXTRA_PLACEHOLDERS],
 };
+
+/** The values of one contract: its version's placeholders, no others. */
+export type AgreementValues = Record<
+  (typeof V31_PLACEHOLDERS)[number],
+  string
+> &
+  Partial<Record<(typeof V33_EXTRA_PLACEHOLDERS)[number], string>>;
+
+type V33Values = Record<(typeof V33_EXTRA_PLACEHOLDERS)[number], string>;
+
+/** The template files of each version and language (bundled in `lib/reseller/templates/`). */
+export const AGREEMENT_TEMPLATE_FILES: Record<
+  TemplatedAgreementVersion,
+  Record<AgreementLanguage, string>
+> = {
+  'v3.1': {
+    EN: 'DavinTrade_LLC_Reseller_Agreement_EN-v3.docx',
+    TH: 'DavinTrade_LLC_Reseller_Agreement_TH-v3.docx',
+  },
+  'v3.3': {
+    EN: 'DavinTrade_LLC_Reseller_Agreement_EN-v3.3.docx',
+    TH: 'DavinTrade_LLC_Reseller_Agreement_TH-v3.3.docx',
+  },
+};
+
+function templatedVersion(version: string): TemplatedAgreementVersion {
+  if (version !== 'v3.1' && version !== 'v3.3') {
+    throw new Error(`No agreement template for version ${version}`);
+  }
+  return version;
+}
+
+const PLATFORM_NAMES: Record<string, string> = {
+  TIKTOK: 'TikTok',
+  INSTAGRAM_REELS: 'Instagram Reels',
+  FACEBOOK_REELS: 'Facebook Reels',
+  YOUTUBE_SHORTS: 'YouTube Shorts',
+  X: 'X',
+};
+
+const NO_LIMIT: Record<AgreementLanguage, string> = {
+  EN: 'Unlimited',
+  TH: 'ไม่จำกัด',
+};
+
+/**
+ * The six extra values of v3.3. Its wording states monthly payment and screen recording evidence,
+ * so a row saying otherwise is refused rather than printed under a sentence that is not true.
+ */
+function v33Values(c: CanonicalScheduleA): V33Values {
+  if (
+    c.bonusPayoutTerms !== 'MONTHLY_5TH_BY_10TH' ||
+    c.bonusEvidenceMode !== 'VIDEO_RECORDING' ||
+    c.viewBonusGraceDays === null
+  ) {
+    throw new Error(
+      'These terms do not match the v3.3 wording (monthly payout, screen recording, claim deadline)'
+    );
+  }
+  const names = (list: string[] | undefined): string =>
+    (list ?? []).map((p) => PLATFORM_NAMES[p] ?? p).join(', ');
+  return {
+    allowedPlatforms: names(c.allowedPlatforms),
+    bonusGeoMode: c.bonusGeoMode as string,
+    bonusGeoPlatforms: names(c.bonusGeoPlatforms),
+    viewBonusGraceDays: String(c.viewBonusGraceDays),
+    maxBonusVideosPerContract:
+      c.maxBonusVideosPerContract === null
+        ? NO_LIMIT[c.agreementLanguage]
+        : String(c.maxBonusVideosPerContract),
+    bonusMinPayoutUsd: c.bonusMinPayoutUsd as string,
+  };
+}
 
 const TOKEN = /\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g;
 // XML 1.0 forbids these control characters in text
@@ -284,15 +379,17 @@ export function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-/** The 18 text values for a contract: Schedule A in canonical form plus the number and the hash. */
+/** The text values for a contract: Schedule A in canonical form plus the number and the hash. */
 export function buildAgreementValues(
   contractNumber: string,
   terms: ScheduleATerms
 ): AgreementValues {
   const c = canonicalizeScheduleA(terms);
+  const version = templatedVersion(c.agreementTemplateVersion);
   const number = contractNumber.trim();
   if (number === '') throw new Error('The contract number is empty');
   return {
+    ...(version === 'v3.3' ? v33Values(c) : {}),
     contractNumber: number,
     scheduleASha256: computeScheduleASha256(terms),
     startDate: c.startDate.slice(0, 10),
@@ -432,12 +529,15 @@ export function fillXmlPart(xml: string, values: AgreementValues): string {
     /[{}]/.test(paragraph) ? coalesceSplitTokens(paragraph) : paragraph
   );
   return joined.replace(TOKEN, (_whole, name: string) => {
-    if (!(AGREEMENT_PLACEHOLDERS as readonly string[]).includes(name)) {
+    const value = Object.prototype.hasOwnProperty.call(values, name)
+      ? values[name as AgreementPlaceholder]
+      : undefined;
+    if (value === undefined) {
       throw new Error(
         `Unknown placeholder {{${name}}} in the agreement template`
       );
     }
-    return escapeXml(values[name as AgreementPlaceholder]);
+    return escapeXml(value);
   });
 }
 
@@ -490,9 +590,12 @@ export function fillAgreementDocx(
   return writeZip(filled);
 }
 
-/** Loads the bundled template of `language`. */
-export function loadAgreementTemplate(language: AgreementLanguage): Buffer {
-  const file = AGREEMENT_TEMPLATE_FILES[language];
+/** Loads the bundled template of a version and language. */
+export function loadAgreementTemplate(
+  version: string,
+  language: AgreementLanguage
+): Buffer {
+  const file = AGREEMENT_TEMPLATE_FILES[templatedVersion(version)][language];
   if (!file) throw new Error(`No agreement template for ${String(language)}`);
   return fs.readFileSync(
     path.join(process.cwd(), 'lib', 'reseller', 'templates', file)
@@ -514,7 +617,10 @@ export function generateDraftAgreement(input: {
 }): DraftAgreement {
   const values = buildAgreementValues(input.contractNumber, input.terms);
   const buffer = fillAgreementDocx(
-    loadAgreementTemplate(input.terms.agreementLanguage),
+    loadAgreementTemplate(
+      input.terms.agreementTemplateVersion.trim(),
+      input.terms.agreementLanguage
+    ),
     values
   );
   const safeNumber = values.contractNumber.replace(/[^A-Za-z0-9._-]/g, '_');

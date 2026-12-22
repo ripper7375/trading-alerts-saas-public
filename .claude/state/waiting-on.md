@@ -26,6 +26,10 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
+- **Reseller View Bonus v2 M1 (2026-12-22) - OPEN (Davin):** built on `feat/reseller-view-bonus-m1`, uncommitted. Apply
+  `20261222000000_reseller_view_bonus_v2_m1`, then deploy the monolith and money-service at once, program off. Read the
+  v3.3 wording first. Follow-up: give `application.pg.spec.ts` a checksummed `wallet()`. See the
+  [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m1.md).
 - **PRO eligibility guardrails (2026-12-21) — OPEN (Davin):** committed on `fix/pro-eligibility-guardrails` (stacked on
   `feat/pro-countdown-meter`), not pushed (see the 2026-12-21 pro-guardrails entry in `current-state.md`). Decide: whether a
   duplicate card payment is refunded automatically (today an admin refunds from the `DUPLICATE_PRO_PAYMENT` fraud alert).

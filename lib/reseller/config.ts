@@ -35,6 +35,9 @@ import type { PrismaClient } from '.prisma/non-market-client';
 
 import { prisma } from '@/lib/db/prisma';
 
+import { PRIMARY_PLATFORMS } from './application-constants';
+import { BONUS_GEO_MODES, LEGACY_PLATFORMS } from './bonus-terms';
+
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // DEFINITIONS
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -62,7 +65,13 @@ export type ResellerSettingName =
   | 'remittanceSlaHours'
   | 'viewBonusWindowDays'
   | 'minGeoSharePct'
-  | 'eligibleCountries';
+  | 'eligibleCountries'
+  | 'viewBonusGraceDays'
+  | 'bonusGeoMode'
+  | 'bonusGeoPlatforms'
+  | 'allowedPlatforms'
+  | 'maxBonusVideosPerContract'
+  | 'bonusMinPayoutUsd';
 
 export interface BooleanResellerSettingDefinition {
   key: string;
@@ -82,20 +91,34 @@ export interface NumberResellerSettingDefinition {
   integer: boolean;
   /** true for the four money keys: unset means unset, never a fallback. */
   money: boolean;
+  /** true = `null` ("no limit") is a valid value, stored as the text `null`. */
+  nullable?: boolean;
   description: string;
 }
 
 export interface JsonResellerSettingDefinition {
   key: string;
   valueType: 'json';
+  /** What the list holds: ISO country codes, or platform codes. */
+  items: 'country' | 'platform';
   default: string[];
+  description: string;
+}
+
+/** A text setting with a fixed set of values. */
+export interface EnumResellerSettingDefinition {
+  key: string;
+  valueType: 'string';
+  options: readonly string[];
+  default: string;
   description: string;
 }
 
 export type ResellerSettingDefinition =
   | BooleanResellerSettingDefinition
   | NumberResellerSettingDefinition
-  | JsonResellerSettingDefinition;
+  | JsonResellerSettingDefinition
+  | EnumResellerSettingDefinition;
 
 export const RESELLER_SETTING_DEFINITIONS: {
   enabled: BooleanResellerSettingDefinition;
@@ -112,6 +135,12 @@ export const RESELLER_SETTING_DEFINITIONS: {
   viewBonusWindowDays: NumberResellerSettingDefinition;
   minGeoSharePct: NumberResellerSettingDefinition;
   eligibleCountries: JsonResellerSettingDefinition;
+  viewBonusGraceDays: NumberResellerSettingDefinition;
+  bonusGeoMode: EnumResellerSettingDefinition;
+  bonusGeoPlatforms: JsonResellerSettingDefinition;
+  allowedPlatforms: JsonResellerSettingDefinition;
+  maxBonusVideosPerContract: NumberResellerSettingDefinition;
+  bonusMinPayoutUsd: NumberResellerSettingDefinition;
 } = {
   enabled: {
     key: 'reseller_program_enabled',
@@ -228,12 +257,12 @@ export const RESELLER_SETTING_DEFINITIONS: {
     key: 'reseller_view_bonus_window_days',
     valueType: 'number',
     default: 30,
-    min: 30,
-    max: 30,
+    min: 1,
+    max: 90,
     integer: true,
     money: false,
     description:
-      'Days after publication before a Day-30 View Bonus claim is eligible (fixed at 30 in the MVP).',
+      'Days after publication before a View Bonus claim is eligible; copied into each new contract.',
   },
   minGeoSharePct: {
     key: 'reseller_view_bonus_min_geo_share_pct',
@@ -249,9 +278,68 @@ export const RESELLER_SETTING_DEFINITIONS: {
   eligibleCountries: {
     key: 'reseller_eligible_countries',
     valueType: 'json',
+    items: 'country',
     default: ['TH', 'MY', 'VN', 'ID', 'BR'],
     description:
       'Eligible target jurisdictions (ISO-3166-1 alpha-2) for View Bonus geo verification.',
+  },
+  viewBonusGraceDays: {
+    key: 'reseller_view_bonus_grace_days',
+    valueType: 'number',
+    default: 7,
+    min: 1,
+    max: 60,
+    integer: true,
+    money: false,
+    description:
+      'Days a claim stays open after the claim window ends (agreement v3.3 and later).',
+  },
+  bonusGeoMode: {
+    key: 'reseller_view_bonus_geo_mode',
+    valueType: 'string',
+    options: BONUS_GEO_MODES,
+    default: 'VIEWS_AND_GEO',
+    description:
+      'VIEWS_AND_GEO also requires the target-country share on the geo-checked platforms; VIEWS_ONLY never does (agreement v3.3 and later).',
+  },
+  bonusGeoPlatforms: {
+    key: 'reseller_view_bonus_geo_platforms',
+    valueType: 'json',
+    items: 'platform',
+    default: [...LEGACY_PLATFORMS],
+    description:
+      'Platforms whose claims need the target-country share under VIEWS_AND_GEO (agreement v3.3 and later).',
+  },
+  allowedPlatforms: {
+    key: 'reseller_allowed_platforms',
+    valueType: 'json',
+    items: 'platform',
+    default: [...PRIMARY_PLATFORMS],
+    description:
+      'Platforms a new contract may submit videos on (agreement v3.3 and later).',
+  },
+  maxBonusVideosPerContract: {
+    key: 'reseller_max_bonus_videos_per_contract',
+    valueType: 'number',
+    default: null,
+    min: 1,
+    max: 1000,
+    integer: true,
+    money: false,
+    nullable: true,
+    description:
+      'Most videos per contract that can earn a View Bonus; empty = no limit (agreement v3.3 and later).',
+  },
+  bonusMinPayoutUsd: {
+    key: 'reseller_bonus_min_payout_usd',
+    valueType: 'number',
+    default: 15,
+    min: 0,
+    max: 500,
+    integer: false,
+    money: false,
+    description:
+      'Smallest monthly View Bonus payout (USD); less rolls over to the next month (agreement v3.3 and later).',
   },
 };
 
@@ -270,6 +358,12 @@ export const RESELLER_SETTING_NAMES: ResellerSettingName[] = [
   'viewBonusWindowDays',
   'minGeoSharePct',
   'eligibleCountries',
+  'viewBonusGraceDays',
+  'bonusGeoMode',
+  'bonusGeoPlatforms',
+  'allowedPlatforms',
+  'maxBonusVideosPerContract',
+  'bonusMinPayoutUsd',
 ];
 
 export const RESELLER_MONEY_SETTING_NAMES: ResellerMoneySettingName[] = [
@@ -279,7 +373,7 @@ export const RESELLER_MONEY_SETTING_NAMES: ResellerMoneySettingName[] = [
   'viewBonusCapUsd',
 ];
 
-/** All 14 SystemConfig keys, in RESELLER_SETTING_NAMES order. */
+/** All 20 SystemConfig keys, in RESELLER_SETTING_NAMES order. */
 export const RESELLER_SETTING_KEY_LIST: string[] = RESELLER_SETTING_NAMES.map(
   (name) => RESELLER_SETTING_DEFINITIONS[name].key
 );
@@ -293,7 +387,8 @@ const COUNTRY_CODE = /^[A-Z]{2}$/;
 // TYPES
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-export type ResellerSettingValue = boolean | number | string[];
+/** `null` only for a nullable setting saved as "no limit". */
+export type ResellerSettingValue = boolean | number | string | string[] | null;
 
 export type ResellerSettingSource =
   | 'database'
@@ -308,7 +403,7 @@ export interface ResellerSettingRow {
 
 export interface ResolvedResellerSetting<T extends ResellerSettingValue> {
   key: string;
-  /** `null` only for a money key that is `unset` or `invalid`. */
+  /** `null` for a money key that is `unset` or `invalid`, or a nullable key with no limit. */
   value: T | null;
   source: ResellerSettingSource;
   /** The stored text when `source === 'invalid'`. */
@@ -331,6 +426,12 @@ export interface ResolvedResellerSettings {
     viewBonusWindowDays: ResolvedResellerSetting<number>;
     minGeoSharePct: ResolvedResellerSetting<number>;
     eligibleCountries: ResolvedResellerSetting<string[]>;
+    viewBonusGraceDays: ResolvedResellerSetting<number>;
+    bonusGeoMode: ResolvedResellerSetting<string>;
+    bonusGeoPlatforms: ResolvedResellerSetting<string[]>;
+    allowedPlatforms: ResolvedResellerSetting<string[]>;
+    maxBonusVideosPerContract: ResolvedResellerSetting<number>;
+    bonusMinPayoutUsd: ResolvedResellerSetting<number>;
   };
   /** DB switch (default false). */
   enabled: boolean;
@@ -398,6 +499,20 @@ export function isValidCountryList(value: unknown): value is string[] {
   );
 }
 
+/** Platform list as stored: a non-empty JSON array of unique, known platform codes. */
+export function isValidPlatformList(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (p) =>
+        typeof p === 'string' &&
+        (PRIMARY_PLATFORMS as readonly string[]).includes(p)
+    ) &&
+    new Set(value).size === value.length
+  );
+}
+
 /**
  * Parse one stored value. Returns undefined when unparseable or out of
  * bounds; the caller decides what that means (default, or "invalid"). Never throws.
@@ -416,13 +531,21 @@ export function parseResellerSettingValue(
     return undefined;
   }
   if (definition.valueType === 'json') {
+    const isValid =
+      definition.items === 'platform'
+        ? isValidPlatformList
+        : isValidCountryList;
     try {
       const parsed: unknown = JSON.parse(text);
-      return isValidCountryList(parsed) ? parsed : undefined;
+      return isValid(parsed) ? parsed : undefined;
     } catch {
       return undefined;
     }
   }
+  if (definition.valueType === 'string') {
+    return definition.options.includes(text) ? text : undefined;
+  }
+  if (definition.nullable && text === 'null') return null;
   if (text === '') return undefined;
   const value = Number(text);
   if (!Number.isFinite(value)) return undefined;
@@ -439,6 +562,7 @@ export function serializeResellerSettingValue(
 ): string {
   const definition: ResellerSettingDefinition =
     RESELLER_SETTING_DEFINITIONS[name];
+  if (value === null) return 'null';
   if (definition.valueType === 'number' && !definition.integer) {
     return (value as number).toFixed(2);
   }
@@ -452,7 +576,7 @@ export function serializeResellerSettingValue(
 
 /**
  * Resolve every key from the SystemConfig rows. A missing row takes the code
- * default for the ten non-money keys (`source: 'default'`) and is `unset` for a
+ * default for the sixteen non-money keys (`source: 'default'`) and is `unset` for a
  * money key. A present but unparseable / out-of-bounds row is `invalid`: a
  * non-money key shows its default, a money key shows `null`.
  */
@@ -471,7 +595,11 @@ export function resolveResellerSettings(
     const raw = byKey.get(definition.key);
     const fallback: ResellerSettingValue | null = definition.default;
     if (raw === undefined) {
-      return fallback === null
+      // a nullable key's missing row is its default ("no limit"), not "unset"
+      const unset =
+        fallback === null &&
+        !(definition.valueType === 'number' && definition.nullable);
+      return unset
         ? { key: definition.key, value: null, source: 'unset' }
         : { key: definition.key, value: fallback, source: 'default' };
     }

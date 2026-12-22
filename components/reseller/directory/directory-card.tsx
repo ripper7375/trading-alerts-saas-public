@@ -9,7 +9,9 @@ import type { DirectoryItem, DirectoryStatus } from '@/lib/reseller/directory';
 const PLATFORM_NAMES: Record<string, string> = {
   TIKTOK: 'TikTok',
   INSTAGRAM_REELS: 'Instagram Reels',
+  FACEBOOK_REELS: 'Facebook Reels',
   YOUTUBE_SHORTS: 'YouTube Shorts',
+  X: 'X',
 };
 
 /** Brand names: the same in every language. */

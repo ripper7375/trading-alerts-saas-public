@@ -44,6 +44,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { ToastContainer } from '@/components/ui/toast-container';
 import { useToast } from '@/hooks/use-toast';
 import { useLocale } from '@/lib/context/locale-context';
+import { PRIMARY_PLATFORMS } from '@/lib/reseller/application-constants';
+import { BONUS_GEO_MODES } from '@/lib/reseller/bonus-terms';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -62,7 +64,12 @@ type NumericName =
   | 'pendingCodeTtlDays'
   | 'remittanceSlaHours'
   | 'viewBonusWindowDays'
-  | 'minGeoSharePct';
+  | 'minGeoSharePct'
+  | 'viewBonusGraceDays'
+  | 'maxBonusVideosPerContract'
+  | 'bonusMinPayoutUsd';
+
+type PlatformListName = 'bonusGeoPlatforms' | 'allowedPlatforms';
 
 type MoneyName = Extract<
   NumericName,
@@ -85,6 +92,8 @@ interface SettingMeta<T> {
   max?: number;
   integer?: boolean;
   money?: boolean;
+  /** true = an empty field means "no limit" (saved as null). */
+  nullable?: boolean;
   source: Source;
   invalidStoredValue?: string;
   description: string;
@@ -108,6 +117,9 @@ type SettingsMap = Record<NumericName, SettingMeta<number>> & {
   enabled: SettingMeta<boolean>;
   stripeCheckoutEnabled: SettingMeta<boolean>;
   eligibleCountries: SettingMeta<string[]>;
+  bonusGeoMode: SettingMeta<string>;
+  bonusGeoPlatforms: SettingMeta<string[]>;
+  allowedPlatforms: SettingMeta<string[]>;
 };
 
 interface SettingsResponse {
@@ -122,6 +134,9 @@ type Draft = Record<NumericName, string> & {
   enabled: boolean;
   stripeCheckoutEnabled: boolean;
   eligibleCountries: string;
+  bonusGeoMode: string;
+  bonusGeoPlatforms: string[];
+  allowedPlatforms: string[];
 };
 
 interface PendingChange {
@@ -143,7 +158,17 @@ const INVENTORY: NumericName[] = [
   'pendingCodeTtlDays',
   'remittanceSlaHours',
 ];
-const BONUS: NumericName[] = ['viewBonusWindowDays', 'minGeoSharePct'];
+const BONUS: NumericName[] = [
+  'viewBonusWindowDays',
+  'minGeoSharePct',
+  'viewBonusGraceDays',
+  'maxBonusVideosPerContract',
+  'bonusMinPayoutUsd',
+];
+const PLATFORM_LISTS: PlatformListName[] = [
+  'allowedPlatforms',
+  'bonusGeoPlatforms',
+];
 const NUMERIC: NumericName[] = [...MONEY, ...INVENTORY, ...BONUS];
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -155,6 +180,9 @@ function toDraft(data: SettingsResponse): Draft {
     enabled: data.settings.enabled.value === true,
     stripeCheckoutEnabled: data.settings.stripeCheckoutEnabled.value === true,
     eligibleCountries: (data.settings.eligibleCountries.value ?? []).join(', '),
+    bonusGeoMode: data.settings.bonusGeoMode.value ?? 'VIEWS_AND_GEO',
+    bonusGeoPlatforms: data.settings.bonusGeoPlatforms.value ?? [],
+    allowedPlatforms: data.settings.allowedPlatforms.value ?? [],
   } as Draft;
   for (const name of NUMERIC) {
     const value = data.settings[name].value;
@@ -174,6 +202,11 @@ function parseNumeric(text: string, meta: SettingMeta<number>): number | null {
   if (!meta.integer && Math.abs(value * 100 - Math.round(value * 100)) > 1e-6)
     return null;
   return value;
+}
+
+/** A platform list in the catalog's order, so ticking order never counts as a change. */
+function orderPlatforms(list: string[]): string[] {
+  return PRIMARY_PLATFORMS.filter((platform) => list.includes(platform));
 }
 
 /** Parsed country list, or null when it is empty, malformed or has duplicates. */
@@ -314,6 +347,33 @@ export default function ResellerSettingsPage(): React.ReactElement {
           'admin.reseller.settings.geo_label',
           'Min. viewers in eligible countries (%)'
         );
+      case 'viewBonusGraceDays':
+        return t(
+          'admin.reseller.settings.grace_label',
+          'Claim grace period (days after the window)'
+        );
+      case 'maxBonusVideosPerContract':
+        return t(
+          'admin.reseller.settings.max_videos_label',
+          'Max bonus videos per contract (empty = no limit)'
+        );
+      case 'bonusMinPayoutUsd':
+        return t(
+          'admin.reseller.settings.min_payout_label',
+          'Minimum monthly bonus payout (USD)'
+        );
+      case 'bonusGeoMode':
+        return t('admin.reseller.settings.geo_mode_label', 'Bonus geo mode');
+      case 'bonusGeoPlatforms':
+        return t(
+          'admin.reseller.settings.geo_platforms_label',
+          'Platforms that need the country share'
+        );
+      case 'allowedPlatforms':
+        return t(
+          'admin.reseller.settings.allowed_platforms_label',
+          'Platforms a new contract allows'
+        );
       default:
         return t(
           'admin.reseller.settings.countries_label',
@@ -328,9 +388,11 @@ export default function ResellerSettingsPage(): React.ReactElement {
     for (const name of NUMERIC) {
       const meta = data.settings[name];
       const parsed = parseNumeric(draft[name], meta);
-      // An unset money key may stay empty (nothing to save); anything else
-      // must be a valid number.
-      if (parsed === null && !(meta.value === null && draft[name] === '')) {
+      // An unset money key may stay empty (nothing to save), and an empty
+      // nullable field means "no limit"; anything else must be a valid number.
+      const emptyAllowed =
+        draft[name] === '' && (meta.nullable || meta.value === null);
+      if (parsed === null && !emptyAllowed) {
         errors[name] = t(
           meta.integer
             ? 'admin.reseller.settings.error_range_integer'
@@ -348,6 +410,14 @@ export default function ResellerSettingsPage(): React.ReactElement {
         'admin.reseller.settings.error_countries',
         'Enter at least one unique two-letter country code, separated by commas.'
       );
+    }
+    for (const name of PLATFORM_LISTS) {
+      if (draft[name].length === 0) {
+        errors[name] = t(
+          'admin.reseller.settings.error_platforms',
+          'Select at least one platform.'
+        );
+      }
     }
     const wholesale = parseNumeric(
       draft.wholesalePriceUsd,
@@ -399,8 +469,17 @@ export default function ResellerSettingsPage(): React.ReactElement {
       });
     }
     for (const name of NUMERIC) {
-      const parsed = parseNumeric(draft[name], data.settings[name]);
-      if (parsed !== null && parsed !== data.settings[name].value) {
+      const meta = data.settings[name];
+      const parsed = parseNumeric(draft[name], meta);
+      const cleared =
+        meta.nullable === true && draft[name] === '' && meta.value !== null;
+      if (cleared) {
+        changes.push({
+          setting: name,
+          from: String(meta.value),
+          to: t('admin.reseller.settings.value_no_limit', 'no limit'),
+        });
+      } else if (parsed !== null && parsed !== meta.value) {
         changes.push({
           setting: name,
           from:
@@ -419,6 +498,25 @@ export default function ResellerSettingsPage(): React.ReactElement {
         from: savedCountries.join(', '),
         to: countries.join(', '),
       });
+    }
+    const savedMode = data.settings.bonusGeoMode.value ?? '';
+    if (draft.bonusGeoMode !== savedMode) {
+      changes.push({
+        setting: 'bonusGeoMode',
+        from: savedMode,
+        to: draft.bonusGeoMode,
+      });
+    }
+    for (const name of PLATFORM_LISTS) {
+      const saved = orderPlatforms(data.settings[name].value ?? []);
+      const next = orderPlatforms(draft[name]);
+      if (next.length > 0 && next.join(',') !== saved.join(',')) {
+        changes.push({
+          setting: name,
+          from: saved.join(', '),
+          to: next.join(', '),
+        });
+      }
     }
     return changes;
   }, [data, draft, t]);
@@ -442,7 +540,16 @@ export default function ResellerSettingsPage(): React.ReactElement {
         body[change.setting] = change.to === 'true';
       else if (change.setting === 'eligibleCountries')
         body['eligibleCountries'] = parseCountries(draft.eligibleCountries);
-      else body[change.setting] = Number(change.to);
+      else if (change.setting === 'bonusGeoMode')
+        body['bonusGeoMode'] = draft.bonusGeoMode;
+      else if (
+        change.setting === 'bonusGeoPlatforms' ||
+        change.setting === 'allowedPlatforms'
+      )
+        body[change.setting] = orderPlatforms(draft[change.setting]);
+      else
+        body[change.setting] =
+          draft[change.setting] === '' ? null : Number(draft[change.setting]);
     }
 
     try {
@@ -538,7 +645,9 @@ export default function ResellerSettingsPage(): React.ReactElement {
   const sourceLabel = (source: Source): string =>
     t(`admin.reseller.settings.source_${source}`, source);
 
-  const renderMeta = (meta: SettingMeta<number | boolean | string[]>) => (
+  const renderMeta = (
+    meta: SettingMeta<number | boolean | string | string[]>
+  ) => (
     <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
       {meta.default !== null && (
         <p>
@@ -637,6 +746,58 @@ export default function ResellerSettingsPage(): React.ReactElement {
       </div>
     );
   };
+
+  const renderPlatforms = (name: PlatformListName) => (
+    <div
+      key={name}
+      className="grid gap-2 border-t border-border pt-4 sm:grid-cols-3 sm:gap-6"
+    >
+      <div>
+        <p className="text-sm font-medium text-foreground">{labelFor(name)}</p>
+        <div className="mt-1">
+          <Badge
+            variant="outline"
+            data-testid={`source-${name}`}
+            className={sourceBadgeClass(settings[name].source)}
+          >
+            {sourceLabel(settings[name].source)}
+          </Badge>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {settings[name].description}
+        </p>
+      </div>
+      <div className="sm:col-span-2">
+        <div className="flex flex-wrap gap-4">
+          {PRIMARY_PLATFORMS.map((platform) => (
+            <label
+              key={platform}
+              className="flex items-center gap-2 text-sm text-foreground"
+            >
+              <input
+                type="checkbox"
+                data-testid={`input-${name}-${platform}`}
+                checked={draft[name].includes(platform)}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    [name]: e.target.checked
+                      ? orderPlatforms([...draft[name], platform])
+                      : draft[name].filter((p) => p !== platform),
+                  })
+                }
+              />
+              {platform}
+            </label>
+          ))}
+        </div>
+        {fieldErrors[name] && (
+          <p className="mt-1 text-xs text-red-500">{fieldErrors[name]}</p>
+        )}
+        {renderMeta(settings[name])}
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -846,6 +1007,53 @@ export default function ResellerSettingsPage(): React.ReactElement {
           {renderNumeric('viewBonusCapUsd', '0.01')}
           {renderNumeric('viewBonusWindowDays', '1')}
           {renderNumeric('minGeoSharePct', '0.01')}
+          <p className="border-t border-border pt-4 text-sm text-muted-foreground">
+            {t(
+              'admin.reseller.settings.v33_note',
+              'The settings below apply to agreement v3.3 contracts only. New drafts still use v3.1, which keeps its own terms.'
+            )}
+          </p>
+          {renderNumeric('viewBonusGraceDays', '1')}
+          {renderNumeric('maxBonusVideosPerContract', '1')}
+          {renderNumeric('bonusMinPayoutUsd', '0.01')}
+          <div className="grid gap-2 border-t border-border pt-4 sm:grid-cols-3 sm:gap-6">
+            <div>
+              <Label htmlFor="setting-bonusGeoMode" className="text-foreground">
+                {labelFor('bonusGeoMode')}
+              </Label>
+              <div className="mt-1">
+                <Badge
+                  variant="outline"
+                  data-testid="source-bonusGeoMode"
+                  className={sourceBadgeClass(settings.bonusGeoMode.source)}
+                >
+                  {sourceLabel(settings.bonusGeoMode.source)}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {settings.bonusGeoMode.description}
+              </p>
+            </div>
+            <div className="sm:col-span-2">
+              <select
+                id="setting-bonusGeoMode"
+                data-testid="input-bonusGeoMode"
+                className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+                value={draft.bonusGeoMode}
+                onChange={(e) =>
+                  setDraft({ ...draft, bonusGeoMode: e.target.value })
+                }
+              >
+                {BONUS_GEO_MODES.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {mode}
+                  </option>
+                ))}
+              </select>
+              {renderMeta(settings.bonusGeoMode)}
+            </div>
+          </div>
+          {PLATFORM_LISTS.map(renderPlatforms)}
           <div className="grid gap-2 border-t border-border pt-4 sm:grid-cols-3 sm:gap-6">
             <div>
               <Label

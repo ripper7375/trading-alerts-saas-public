@@ -94,7 +94,7 @@ describe('/api/admin/settings/reseller', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get('Cache-Control')).toBe('no-store');
-      expect(Object.keys(body.settings)).toHaveLength(14);
+      expect(Object.keys(body.settings)).toHaveLength(20);
       for (const name of [
         'wholesalePriceUsd',
         'retailPriceUsd',
@@ -451,6 +451,54 @@ describe('/api/admin/settings/reseller', () => {
           }),
         })
       );
+    });
+
+    it('stores the View Bonus v2 settings, including a null cap ("no limit")', async () => {
+      db.systemConfig.findMany.mockResolvedValue([]);
+      const response = await PATCH(
+        patchRequest({
+          allowedPlatforms: ['TIKTOK', 'X'],
+          bonusGeoMode: 'VIEWS_ONLY',
+          maxBonusVideosPerContract: null,
+          viewBonusWindowDays: 14,
+          reason: 'view bonus v2 terms',
+          expectedVersion: null,
+        })
+      );
+      expect(response.status).toBe(200);
+      const written = Object.fromEntries(
+        db.systemConfig.upsert.mock.calls.map((c) => [
+          c[0].where.key,
+          [c[0].create.value, c[0].create.valueType],
+        ])
+      );
+      expect(written).toEqual({
+        reseller_allowed_platforms: ['["TIKTOK","X"]', 'json'],
+        reseller_view_bonus_geo_mode: ['VIEWS_ONLY', 'string'],
+        reseller_max_bonus_videos_per_contract: ['null', 'number'],
+        reseller_view_bonus_window_days: ['14', 'number'],
+      });
+    });
+
+    it.each([
+      ['an unknown platform', { allowedPlatforms: ['SNAP'] }],
+      ['an empty platform list', { bonusGeoPlatforms: [] }],
+      ['an unknown geo mode', { bonusGeoMode: 'BOTH' }],
+      ['a window of 91 days', { viewBonusWindowDays: 91 }],
+      ['a grace of 0 days', { viewBonusGraceDays: 0 }],
+      ['a null grace', { viewBonusGraceDays: null }],
+      ['a cap of 1001', { maxBonusVideosPerContract: 1001 }],
+      ['a minimum payout of 501', { bonusMinPayoutUsd: 501 }],
+    ])('refuses %s', async (_label, change) => {
+      const response = await PATCH(
+        patchRequest({
+          ...change,
+          reason: 'bad value',
+          expectedVersion: null,
+        })
+      );
+      expect(response.status).toBe(400);
+      expect(db.systemConfig.upsert).not.toHaveBeenCalled();
     });
   });
 });

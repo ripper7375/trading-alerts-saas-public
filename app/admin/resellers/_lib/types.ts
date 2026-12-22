@@ -44,6 +44,14 @@ export interface ContractDto {
   viewBonusWindowDays: number;
   minGeoSharePct: string;
   eligibleCountries: string[];
+  allowedPlatforms: string[];
+  bonusGeoMode: string;
+  bonusGeoPlatforms: string[];
+  viewBonusGraceDays: number | null;
+  maxBonusVideosPerContract: number | null;
+  bonusPayoutTerms: string;
+  bonusEvidenceMode: string;
+  bonusMinPayoutUsd: string;
   agreementTemplateVersion: string;
   agreementLanguage: string;
   scheduleASha256: string;
@@ -157,6 +165,9 @@ export interface BonusClaimDto {
   verifiedOrganicViews: number | null;
   targetGeoSharePct: string | null;
   geoVerified: boolean;
+  /** 'VIEWS_ONLY' = no target-country share is required. */
+  bonusGeoMode: string;
+  reviewedAt: string | null;
   botCheckPassed: boolean;
   ratePer1kUsd: string;
   capUsd: string;

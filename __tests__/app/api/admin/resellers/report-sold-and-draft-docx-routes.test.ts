@@ -39,7 +39,7 @@ import { GET as draftGET } from '@/app/api/admin/resellers/[id]/contracts/[contr
 import { AuthError } from '@/lib/auth/errors';
 import { readZip } from '@/lib/reseller/agreement-docx';
 import {
-  AGREEMENT_TEMPLATE_VERSION,
+  DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
   computeScheduleASha256,
   type ScheduleATerms,
 } from '@/lib/reseller/agreement-template';
@@ -56,7 +56,7 @@ function contractRow(over: Record<string, unknown> = {}) {
     resellerId: 'res-1',
     contractNumber: 'DT-2027-001',
     status: 'DRAFT',
-    agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+    agreementTemplateVersion: DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
     agreementLanguage: 'EN',
     startDate: new Date('2027-01-01T00:00:00.000Z'),
     endDate: new Date('2027-12-31T00:00:00.000Z'),
@@ -72,6 +72,14 @@ function contractRow(over: Record<string, unknown> = {}) {
     viewBonusWindowDays: 30,
     minGeoSharePct: dec('50.00'),
     eligibleCountries: ['TH', 'MY'],
+    allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+    bonusGeoMode: 'VIEWS_AND_GEO',
+    bonusGeoPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+    viewBonusGraceDays: null,
+    maxBonusVideosPerContract: null,
+    bonusPayoutTerms: 'PER_CLAIM_7BD',
+    bonusEvidenceMode: 'IMAGE_SCREENSHOT',
+    bonusMinPayoutUsd: dec('0.00'),
     governingJurisdiction: 'Wyoming, USA',
     localCourtVenue: 'Courts of Bangkok & Sons',
     scheduleASha256: '',

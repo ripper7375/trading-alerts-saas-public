@@ -9,12 +9,37 @@ import { PrismaService } from '../prisma/prisma.service';
 import { createPrismaMock } from '../test-utils/prisma-mock';
 
 import { addBusinessDaysUtc } from './business-days';
+import { nextMonthlyPayoutDeadlineUtc, payoutDueAtFor } from './payout-due';
 import {
   ResellerBonusService,
   computeBonusCents,
 } from './reseller-bonus.service';
 
 type PrismaMock = ReturnType<typeof createPrismaMock>;
+
+describe('payout due dates (View Bonus v2)', () => {
+  const due = (at: string) =>
+    nextMonthlyPayoutDeadlineUtc(new Date(at)).toISOString();
+
+  it('pays a month of approvals by the 10th of the next month, UTC', () => {
+    expect(due('2027-03-01T00:00:00.000Z')).toBe('2027-04-10T23:59:59.000Z');
+    expect(due('2027-03-31T23:59:59.999Z')).toBe('2027-04-10T23:59:59.000Z');
+    expect(due('2027-04-01T00:00:00.000Z')).toBe('2027-05-10T23:59:59.000Z');
+    expect(due('2027-01-31T12:00:00.000Z')).toBe('2027-02-10T23:59:59.000Z');
+    expect(due('2027-12-15T12:00:00.000Z')).toBe('2028-01-10T23:59:59.000Z');
+  });
+
+  it('chooses by the contract terms and returns null for unknown ones', () => {
+    const at = new Date('2026-12-16T09:30:00.000Z');
+    expect(payoutDueAtFor('PER_CLAIM_7BD', at)?.toISOString()).toBe(
+      '2026-12-25T09:30:00.000Z'
+    );
+    expect(payoutDueAtFor('MONTHLY_5TH_BY_10TH', at)?.toISOString()).toBe(
+      '2027-01-10T23:59:59.000Z'
+    );
+    expect(payoutDueAtFor('WEEKLY', at)).toBeNull();
+  });
+});
 
 describe('addBusinessDaysUtc', () => {
   it('skips Saturday and Sunday and keeps the time of day', () => {
@@ -126,6 +151,7 @@ describe('ResellerBonusService.decideBonusClaim', () => {
     reviewedBy: null,
     reviewedAt: null,
     payoutDueAt: null,
+    bonusGeoMode: 'VIEWS_AND_GEO',
     ...over,
   });
 
@@ -152,6 +178,7 @@ describe('ResellerBonusService.decideBonusClaim', () => {
     wallet?: string | null;
     minGeo?: string;
     moved?: number;
+    payoutTerms?: string;
   }) {
     prisma.resellerViewBonusClaim.findUnique.mockResolvedValue(
       (opts.claim === null ? null : claim(opts.claim ?? {})) as never
@@ -160,6 +187,7 @@ describe('ResellerBonusService.decideBonusClaim', () => {
       id: 'con-1',
       resellerId: 'res-1',
       minGeoSharePct: { toString: () => opts.minGeo ?? '60.00' },
+      bonusPayoutTerms: opts.payoutTerms ?? 'PER_CLAIM_7BD',
     } as never);
     prisma.resellerProfile.findUnique.mockResolvedValue({
       id: 'res-1',
@@ -352,6 +380,82 @@ describe('ResellerBonusService.decideBonusClaim', () => {
         service.decideBonusClaim(approveInput)
       ).rejects.toMatchObject({ status: 409 });
       expect(prisma.resellerAuditLog.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('geo mode and payout terms (View Bonus v2)', () => {
+    const noShare = { ...approveInput, targetGeoSharePct: undefined };
+    const viewsOnly = { claim: { bonusGeoMode: 'VIEWS_ONLY' } };
+
+    it('requires the share of a VIEWS_AND_GEO claim (400), writing nothing', async () => {
+      arrange({});
+      await expect(service.decideBonusClaim(noShare)).rejects.toMatchObject({
+        status: 400,
+      });
+      expect(prisma.resellerViewBonusClaim.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('approves a VIEWS_ONLY claim without a share, storing none', async () => {
+      arrange(viewsOnly);
+      await expect(service.decideBonusClaim(noShare)).resolves.toMatchObject({
+        status: 'APPROVED',
+        geoVerified: false,
+        calculatedBonusUsd: '50.00',
+      });
+      expect(prisma.resellerViewBonusClaim.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            targetGeoSharePct: null,
+            geoVerified: false,
+          }),
+        })
+      );
+    });
+
+    it('does not refuse a VIEWS_ONLY claim for a low share', async () => {
+      arrange(viewsOnly);
+      await expect(
+        service.decideBonusClaim({ ...approveInput, targetGeoSharePct: 1 })
+      ).resolves.toMatchObject({ status: 'APPROVED', geoVerified: false });
+    });
+
+    it('still requires the bot check and a payable bonus for VIEWS_ONLY', async () => {
+      arrange(viewsOnly);
+      await expect(
+        service.decideBonusClaim({ ...noShare, botCheckPassed: false })
+      ).rejects.toMatchObject({ status: 422 });
+      await expect(
+        service.decideBonusClaim({ ...noShare, verifiedOrganicViews: 999 })
+      ).rejects.toMatchObject({ status: 422 });
+    });
+
+    it('requires the share for any stamp other than VIEWS_ONLY (fail closed)', async () => {
+      arrange({ claim: { bonusGeoMode: 'SOMETHING' } });
+      await expect(service.decideBonusClaim(noShare)).rejects.toMatchObject({
+        status: 400,
+      });
+    });
+
+    it('sets the monthly due date from the contract terms', async () => {
+      arrange({ payoutTerms: 'MONTHLY_5TH_BY_10TH' });
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-16T09:30:00.000Z'));
+      try {
+        await expect(
+          service.decideBonusClaim(approveInput)
+        ).resolves.toMatchObject({
+          payoutDueAt: '2027-01-10T23:59:59.000Z',
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('refuses to approve under payout terms it does not know', async () => {
+      arrange({ payoutTerms: 'WEEKLY' });
+      await expect(
+        service.decideBonusClaim(approveInput)
+      ).rejects.toMatchObject({ status: 409 });
+      expect(prisma.resellerViewBonusClaim.updateMany).not.toHaveBeenCalled();
     });
   });
 

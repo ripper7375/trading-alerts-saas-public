@@ -179,6 +179,12 @@ async function world(
     viewBonusCapUsd: '30.00',
     viewBonusWindowDays: 30,
     minGeoSharePct: '60.00',
+    allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+    bonusGeoMode: 'VIEWS_AND_GEO',
+    bonusGeoPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+    bonusPayoutTerms: 'PER_CLAIM_7BD',
+    bonusEvidenceMode: 'IMAGE_SCREENSHOT',
+    bonusMinPayoutUsd: '0.00',
     eligibleCountries: ['TH'],
     governingJurisdiction: 'Test',
     localCourtVenue: 'Test',
@@ -303,6 +309,7 @@ async function claim(w: World, over: Row = {}): Promise<string> {
     reportedOrganicViews: 10_000,
     ratePer1kUsd: '5.00',
     capUsd: '50.00',
+    bonusGeoMode: 'VIEWS_AND_GEO',
     updatedAt: NOW,
     ...over,
   });
@@ -408,6 +415,25 @@ suite(
           'utf8'
         )
       );
+
+      // View Bonus v2 M1 changes tables (columns, the contract guard): apply its migration FILE
+      // unless the database already has the whole history
+      const { rows: applied } = await admin.query(
+        `SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'ResellerContract' AND column_name = 'bonusPayoutTerms'`
+      );
+      if (applied.length === 0) {
+        await admin.query(
+          readFileSync(
+            join(
+              root,
+              '20261222000000_reseller_view_bonus_v2_m1',
+              'migration.sql'
+            ),
+            'utf8'
+          )
+        );
+      }
 
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: MONEY_URL }),
@@ -846,6 +872,12 @@ suite(
           viewBonusCapUsd: '30.00',
           viewBonusWindowDays: 30,
           minGeoSharePct: '60.00',
+          allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+          bonusGeoMode: 'VIEWS_AND_GEO',
+          bonusGeoPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+          bonusPayoutTerms: 'PER_CLAIM_7BD',
+          bonusEvidenceMode: 'IMAGE_SCREENSHOT',
+          bonusMinPayoutUsd: '0.00',
           eligibleCountries: ['TH'],
           governingJurisdiction: 'Test',
           localCourtVenue: 'Test',
@@ -1156,6 +1188,60 @@ suite(
         await expect(claim(w, { screenshotSha256: sha })).resolves.toEqual(
           expect.any(String)
         );
+      });
+    });
+
+    describe('View Bonus v2: dual geo mode and payout terms (money_svc, no new grant)', () => {
+      const noShare = (id: string) => ({
+        ...approveBonus(id),
+        targetGeoSharePct: undefined,
+      });
+      const row = (id: string) =>
+        one(
+          `SELECT "status", "targetGeoSharePct", "geoVerified", "payoutDueAt"
+             FROM "ResellerViewBonusClaim" WHERE "id" = $1`,
+          [id]
+        );
+
+      it('requires the share of a VIEWS_AND_GEO claim and none of a VIEWS_ONLY one', async () => {
+        const w = await world();
+        const geo = await claim(w);
+        const viewsOnly = await claim(w, { bonusGeoMode: 'VIEWS_ONLY' });
+
+        await expect(
+          bonusSvc.decideBonusClaim(noShare(geo))
+        ).rejects.toMatchObject({ status: 400 });
+        await expect(
+          bonusSvc.decideBonusClaim(noShare(viewsOnly))
+        ).resolves.toMatchObject({ status: 'APPROVED', geoVerified: false });
+        expect(await row(viewsOnly)).toMatchObject({
+          status: 'APPROVED',
+          targetGeoSharePct: null,
+          geoVerified: false,
+        });
+        expect(await status('ResellerViewBonusClaim', geo)).toBe('SUBMITTED');
+      });
+
+      it('dates the payout from the contract: 10th of next month for MONTHLY_5TH_BY_10TH', async () => {
+        const w = await world({
+          contract: {
+            agreementTemplateVersion: 'v3.3',
+            bonusPayoutTerms: 'MONTHLY_5TH_BY_10TH',
+            bonusEvidenceMode: 'VIDEO_RECORDING',
+          },
+        });
+        const id = await claim(w);
+        const before = new Date();
+        const result = await bonusSvc.decideBonusClaim(approveBonus(id));
+        const due = new Date(result.payoutDueAt as string);
+
+        expect(due.getUTCDate()).toBe(10);
+        expect(due.getUTCHours()).toBe(23);
+        const months =
+          (due.getUTCFullYear() - before.getUTCFullYear()) * 12 +
+          due.getUTCMonth() -
+          before.getUTCMonth();
+        expect(months).toBe(1);
       });
     });
 

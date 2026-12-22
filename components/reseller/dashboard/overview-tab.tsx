@@ -8,6 +8,7 @@ import { useLocale } from '@/lib/context/locale-context';
 import {
   CODE_STATUS_LABELS,
   CONTRACT_STATUS_LABELS,
+  PLATFORM_LABELS,
   TAX_STATUS_LABELS,
   labelOf,
 } from './labels';
@@ -115,14 +116,49 @@ export function OverviewTab({
             >
               {contract.bonusWindowDays}
             </Row>
+            {contract.bonusGraceDays !== null ? (
+              <Row
+                label={t(
+                  'reseller.contract.grace_days',
+                  'Days to file a claim after it opens'
+                )}
+              >
+                {contract.bonusGraceDays}
+              </Row>
+            ) : null}
+            {contract.maxBonusVideos !== null ? (
+              <Row
+                label={t('reseller.contract.max_videos', 'Bonus videos used')}
+              >
+                {contract.bonusVideosUsed} / {contract.maxBonusVideos}
+              </Row>
+            ) : null}
             <Row
               label={t(
                 'reseller.contract.min_geo',
                 'Minimum audience share from eligible countries'
               )}
             >
-              {contract.minGeoSharePct}%
+              {contract.bonusGeoMode === 'VIEWS_ONLY'
+                ? t(
+                    'reseller.contract.geo_views_only',
+                    'Not required (views only)'
+                  )
+                : `${contract.minGeoSharePct}%`}
             </Row>
+            {contract.bonusGeoMode === 'VIEWS_AND_GEO' ? (
+              <Row
+                label={t(
+                  'reseller.contract.geo_platforms',
+                  'Platforms where the audience share applies'
+                )}
+              >
+                {contract.allowedPlatforms
+                  .filter((p) => contract.bonusGeoPlatforms.includes(p))
+                  .map((p) => labelOf(t, PLATFORM_LABELS, p))
+                  .join(', ')}
+              </Row>
+            ) : null}
           </dl>
         ) : (
           <p
