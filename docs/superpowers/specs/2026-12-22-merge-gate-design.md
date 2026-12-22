@@ -50,10 +50,14 @@ events, cron registration, feature flags, third-party dashboards. Part 3 covers 
 
 ### 2. Required check: `.github/workflows/merge-gate.yml`
 
-- Trigger `pull_request_target` (the workflow always runs as written on `main`, so a PR cannot weaken
-  its own gate). Types: `opened`, `synchronize`, `reopened`, `edited`, `ready_for_review`.
+- Trigger `pull_request`. The first version used `pull_request_target`, which GitHub blocks on
+  public repositories by default (the run ends in `startup_failure`). Allowing it needs a
+  repository-wide policy, so the gate changed instead. Cost: the workflow file is read from the PR,
+  so a PR that edits it can change its own gate; such a PR needs Davin's explicit yes. The script is
+  still checked out from `main`. Types: `opened`, `synchronize`, `reopened`, `edited`,
+  `ready_for_review`.
 - No path filter: a required check must report on every PR.
-- Checks out `main` only. PR files are read as data and never executed. No dependency install.
+- Checks out `main` only (never the PR). PR files are read as data and never executed. No dependency install.
 - **Migrations:** `psql` reads `_prisma_migrations` on production. Every migration added by the PR
   must be recorded as applied. Migration names are validated before they reach SQL. Only the PR's
   migrations are checked, so the held `20261114000000_add_trendline_context_tables` does not turn it
