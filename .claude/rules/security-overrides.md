@@ -49,6 +49,13 @@ rule — see `errors/continuous-pr-errors/`).
   `^4.24.15` (Davin's sign-off in the chat, 2026-10-18: auth), `undici` `^6.28.1`, `postcss` `^8.5.18`.
   The PR needs the GitHub label `security-override` (`check-overrides.yml`). The CI step "Production audit
   gate (high and critical)" is blocking from this PR on: a new advisory means a new dedicated PR.
+- **2026-12-22 `mysql2` GHSA-f763-mv98-7rv9 (high, patched `>=3.25.0`): lockfile-only lift, override unchanged.** The
+  target of `mysql2@<3.22.0` (`^3.22.0`) already allows the fix, so only `pnpm-lock.yaml` changed: `mysql2` 3.24.6 ->
+  3.27.0 with its own children. A Prisma bump would not have cleared it: 7.10.1 pins `mysql2` 3.24.4, itself vulnerable.
+  **This supersedes the 2026-10-18 note above for `mysql2`: a Prisma bump alone no longer makes the override removable;
+  check the version the new Prisma pins.** `pnpm update mysql2 --lockfile-only` left `mysql2` where it was and moved
+  unrelated optional packages. What moved only `mysql2`: set the override target to `3.27.0`, run
+  `pnpm install --lockfile-only`, `git restore package.json`, run the install again.
 - **2026-10-31 one advisory accepted until the zod 4 migration (Davin and Antigravity):** `pnpm.auditConfig.ignoreGhsas`
   holds `GHSA-mrhx-c7xc-m3w5`, and `zod@>=4.0.0 <4.6.6` is overridden to `^4.6.7` (that moves only the v4 copy inside
   `@vercel/cli-config`; the app's own `zod` stays on 3.x). The ignore is a risk acceptance, not a fix: the fix exists
