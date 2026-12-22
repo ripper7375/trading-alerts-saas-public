@@ -2081,6 +2081,10 @@ model ResellerProfile {
   platformConnections ResellerPlatformConnection[]
   bonusClaims      ResellerViewBonusClaim[]
   auditLogs        ResellerAuditLog[]
+
+  // View Bonus v2 M4: Wise payout destination and monthly payout items
+  wiseRecipient ResellerWiseRecipient?
+  payoutItems   ResellerPayoutItem[]
   // Milestone 6d: monolith-owned public-directory opt-in (a back-relation only, no column here).
   publicListing ResellerPublicListing?
 
@@ -2423,6 +2427,10 @@ model ResellerViewBonusClaim {
   paidAt          DateTime?
   paidBy          String?
 
+  // View Bonus v2 M4: the monthly Wise payout item carrying this claim. NULL = not in a batch.
+  payoutItemId String?
+  payoutItem   ResellerPayoutItem? @relation(fields: [payoutItemId], references: [id], onDelete: Restrict)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2430,6 +2438,7 @@ model ResellerViewBonusClaim {
 
   @@index([resellerId, status])
   @@index([status, payoutDueAt])
+  @@index([payoutItemId])
 }
 
 /// A presigned upload of a screen recording that no claim has taken yet (View Bonus v2 M2,
@@ -3028,4 +3037,150 @@ model SampleCode {
   @@index([holderUserId, status])
   @@index([redeemerDeviceHash])
   @@index([redeemerIpHash, redeemedAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Reseller View Bonus v2, Milestone 4: monthly Wise payouts (isolated from the
+// Affiliate PaymentBatch / DisbursementTransaction / WiseTransfer tables).
+// Statuses are Strings with CHECK constraints in the migration.
+// ─────────────────────────────────────────────────────────────
+
+/// Mirrors AffiliateWiseRecipient. No bank detail is stored: only the last 4 digits and a hash.
+model ResellerWiseRecipient {
+  id String @id @default(cuid())
+
+  resellerId String          @unique
+  reseller   ResellerProfile @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+
+  wiseRecipientId String? @unique
+  wiseProfileId   String
+
+  accountHolderName String
+  targetCurrency    String
+  recipientCountry  String
+  legalType         String
+  requirementsType  String
+
+  accountTail        String?
+  detailsFingerprint String?
+  detailsChangedAt   DateTime? // added or destination changed: payouts are held 72 h from here
+
+  status          String    @default("DRAFT") // 'DRAFT' | 'PENDING_DETAILS' | 'ACTIVE' | 'INVALID' | 'ARCHIVED' (CHECK)
+  lastValidatedAt DateTime?
+  invalidReason   String?
+  metadata        Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payoutItems ResellerPayoutItem[]
+  transfers   ResellerWiseTransfer[]
+
+  @@index([status])
+}
+
+/// One monthly payout run. `periodKey` (YYYY-MM, the cut-off month) is unique per method, so a
+/// second cron run cannot create a second batch even when the Redis lock fails open.
+model ResellerPayoutBatch {
+  id          String @id @default(cuid())
+  batchNumber String @unique
+  periodKey   String
+  method      String // 'WISE' (CHECK)
+  status      String // 'DRAFT' | 'NEW' | 'AWAITING_MANUAL_FUNDING' | 'FUNDED' | 'CANCELLED' (CHECK)
+
+  wiseBatchGroupId String? @unique
+  wiseVersion      Int?
+  payInDetails     Json?
+
+  totalUsd  Decimal @db.Decimal(10, 2)
+  itemCount Int
+
+  fundingSource   String?
+  fundedAt        DateTime?
+  fundedByUserId  String?
+  fundingEvidence Json?
+  completedAt     DateTime? // the Wise batch group was completed (ready for funding)
+  cancelledAt     DateTime?
+
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items ResellerPayoutItem[]
+
+  @@unique([method, periodKey])
+  @@index([status])
+}
+
+/// One reseller's share of a batch. `claimIds` is the set the amount was computed from; it outlives
+/// a release, so a later re-delivery can find exactly the claims the money paid for.
+model ResellerPayoutItem {
+  id      String              @id @default(cuid())
+  batchId String
+  batch   ResellerPayoutBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  resellerId String
+  reseller   ResellerProfile @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+
+  resellerWiseRecipientId String?
+  resellerWiseRecipient   ResellerWiseRecipient? @relation(fields: [resellerWiseRecipientId], references: [id], onDelete: Restrict)
+
+  payoutMethod String // snapshotted at batch creation
+  amountUsd    Decimal @db.Decimal(10, 2)
+  claimIds     Json // string[] of ResellerViewBonusClaim ids
+  status       String // 'PENDING' | 'PROCESSING' | 'PAID' | 'FAILED' | 'REVERSED' | 'CANCELLED' (CHECK)
+
+  payoutReference String?
+  paidAt          DateTime?
+  failureReason   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transfer ResellerWiseTransfer?
+  claims   ResellerViewBonusClaim[]
+
+  @@unique([batchId, resellerId])
+  @@index([resellerId, status])
+}
+
+/// The Wise side of one payout item (1:1). `customerTransactionId` is written before the Wise call.
+model ResellerWiseTransfer {
+  id String @id @default(cuid())
+
+  payoutItemId String             @unique
+  payoutItem   ResellerPayoutItem @relation(fields: [payoutItemId], references: [id], onDelete: Restrict)
+
+  resellerWiseRecipientId String?
+  resellerWiseRecipient   ResellerWiseRecipient? @relation(fields: [resellerWiseRecipientId], references: [id], onDelete: Restrict)
+
+  wiseTransferId        String  @unique
+  wiseQuoteId           String
+  customerTransactionId String  @unique
+  reference             String?
+
+  sourceCurrency String
+  sourceValue    Decimal
+  targetCurrency String
+  targetValue    Decimal
+  rate           Decimal
+  feeAmount      Decimal @default(0)
+  feeBearer      String
+
+  currentState        String    @default("created")
+  previousState       String?
+  lastEventOccurredAt DateTime?
+  stateHistory        Json?
+
+  payoutFailureCode        String?
+  payoutFailureDescription String?
+  hasActiveIssues          Boolean @default(false)
+
+  paidAppliedAt  DateTime?
+  paidRevertedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([currentState])
 }

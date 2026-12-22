@@ -110,6 +110,14 @@ export const SYSTEM_CRON_JOBS: SystemCronJob[] = [
     descriptionKey: 'admin.system.job_reseller_sla_alerts_desc',
   },
   {
+    id: 'create-reseller-bonus-payout-batch',
+    label: 'Create Reseller Bonus Payout Batch',
+    labelKey: 'admin.system.job_create_reseller_bonus_payout_batch',
+    description:
+      'Monthly (5th, 02:00 UTC): drafts the Wise batch of last month\u2019s approved View Bonuses. Does nothing while the feature is off or payouts are paused.',
+    descriptionKey: 'admin.system.job_create_reseller_bonus_payout_batch_desc',
+  },
+  {
     id: 'sync-riseworks-accounts',
     label: 'Sync RiseWorks Accounts',
     labelKey: 'admin.system.job_sync_riseworks_accounts',

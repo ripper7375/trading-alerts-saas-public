@@ -13,6 +13,8 @@ export interface YouTubeConnectionStatus {
 }
 export type DashboardData = ResellerDashboardDto & {
   youtube?: YouTubeConnectionStatus;
+  /** Present while the monthly Wise payout is on and the reseller is paid through Wise. */
+  wisePayout?: { enabled: true };
 };
 export type PortalCode = PortalCodeDto;
 export type PortalVideo = PortalVideoDto;

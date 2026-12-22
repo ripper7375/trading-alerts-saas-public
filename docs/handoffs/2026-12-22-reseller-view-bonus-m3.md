@@ -1,7 +1,8 @@
 # Reseller View Bonus v2: Milestone 3 completion handoff (2026-12-22)
 
-**Status:** M3 built and verified on `feat/reseller-view-bonus-m3`, in a PR against `main` (not merged
-when this was written; the PR is the current source for that). Migration
+**Status (updated 2026-12-23):** M3 **merged** as
+[PR #640](https://github.com/ripper7375/trading-alerts-saas-public/pull/640) (`02cabbd0`); the Vercel deploy
+is live and the Railway deploy was skipped (no `money-service` change). Migration
 `20261222020000_reseller_view_bonus_v2_m3` is **applied to `<PROD_DB>`** (by Davin, 2026-12-22); the
 only migration still pending there is the held `20261114000000_add_trendline_context_tables`. All
 five new variables are **deliberately unset** (no `YOUTUBE*` name on Vercel, checked 2026-12-22), so

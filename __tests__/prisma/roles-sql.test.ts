@@ -7,7 +7,8 @@
  * grants, so a table missing from it is lost on the next run. This list is the table grants
  * production held on 2026-12-16 plus migration `20261216000000_grant_money_svc_stripe_write_tables`
  * and the reseller-program grants of migrations `20261216010000`, `20261216030000` and
- * `20261216040000` (Milestones 3, 4 and 5), and the user-ban grants of migration `20261221050000`;
+ * `20261216040000` (Milestones 3, 4 and 5), the user-ban grants of migration `20261221050000` and
+ * the View Bonus v2 M4 payout tables of migration `20261222040000`;
  * change it only together with the script.
  */
 
@@ -41,7 +42,11 @@ const EXPECTED: Record<string, Record<string, string>> = {
     ResellerContract: 'SELECT, UPDATE',
     ResellerProfile: 'SELECT',
     ResellerSettlement: 'SELECT, INSERT, UPDATE',
+    ResellerPayoutBatch: 'SELECT, INSERT, UPDATE',
+    ResellerPayoutItem: 'SELECT, INSERT, UPDATE',
     ResellerViewBonusClaim: 'SELECT, UPDATE',
+    ResellerWiseRecipient: 'SELECT, INSERT, UPDATE',
+    ResellerWiseTransfer: 'SELECT, INSERT, UPDATE',
     RiseWorksWebhookEvent: 'ALL',
     Subscription: 'ALL',
     SystemConfig: 'ALL',

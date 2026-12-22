@@ -65,6 +65,13 @@ const EVIDENCE_MODELS = [
 ];
 // View Bonus v2 M3: the OAuth connection (holds an encrypted refresh token), monolith-only.
 const PLATFORM_CONNECTION_MODEL = 'ResellerPlatformConnection';
+// View Bonus v2 M4: the monthly Wise payout tables (mirrored into money-service, unlike the above).
+const PAYOUT_MODELS = [
+  'ResellerWiseRecipient',
+  'ResellerPayoutBatch',
+  'ResellerPayoutItem',
+  'ResellerWiseTransfer',
+] as const;
 
 describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => {
   it.each(MODELS)('declares model %s', (name) => {
@@ -84,6 +91,7 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
         PUBLIC_LISTING_MODEL,
         ...EVIDENCE_MODELS,
         PLATFORM_CONNECTION_MODEL,
+        ...PAYOUT_MODELS,
       ].sort()
     );
     expect(schema).not.toMatch(/\nenum Reseller/);
@@ -451,6 +459,7 @@ const M3_MIRRORED = [
   'ResellerSettlement',
   'ResellerViewBonusClaim',
   'ResellerAuditLog',
+  ...PAYOUT_MODELS,
 ] as const;
 
 /** Never mirrored: the video table holds the encrypted Spark / Partnership Ads codes. */
@@ -504,10 +513,14 @@ const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
     'aiReview',
   ],
   ResellerAuditLog: [],
+  ResellerWiseRecipient: [],
+  ResellerPayoutBatch: [],
+  ResellerPayoutItem: [],
+  ResellerWiseTransfer: [],
 };
 
 describe('Milestones 3 + 4: the money-service mirror subset', () => {
-  it('declares exactly the 6 mirrored models and neither the video nor the batch table', () => {
+  it('declares exactly the mirrored models and neither the video nor the batch table', () => {
     const declared = [...moneySchema.matchAll(/\nmodel (Reseller\w*) \{/g)].map(
       (m) => m[1]
     );
@@ -587,7 +600,11 @@ describe('Milestones 3 + 4: the money-service mirror subset', () => {
     expect(
       blockAttributes(modelBlock(moneySchema, 'ResellerViewBonusClaim'))
     ).toEqual(
-      ['@@index([resellerId, status])', '@@index([status, payoutDueAt])'].sort()
+      [
+        '@@index([payoutItemId])',
+        '@@index([resellerId, status])',
+        '@@index([status, payoutDueAt])',
+      ].sort()
     );
     expect(
       blockAttributes(modelBlock(schema, 'ResellerViewBonusClaim'))
@@ -648,6 +665,11 @@ describe('Milestones 3 + 4 + 5: the money_svc grants (migrations and roles.sql a
     `prisma/migrations/${GRANT_MIGRATION_M5}/migration.sql`
   );
   const roles = read('prisma/roles/roles.sql');
+  const GRANT_MIGRATION_PAYOUT =
+    '20261222040000_grant_money_svc_reseller_view_bonus_m4';
+  const grantSqlPayout = read(
+    `prisma/migrations/${GRANT_MIGRATION_PAYOUT}/migration.sql`
+  );
 
   /** Normalized GRANT statements that mention a Reseller table. */
   function resellerGrants(source: string): string[] {
@@ -686,7 +708,42 @@ describe('Milestones 3 + 4 + 5: the money_svc grants (migrations and roles.sql a
     'GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerSettlement" TO money_svc;',
     'GRANT SELECT, INSERT ON TABLE "ResellerAuditLog" TO money_svc;',
     ...EXPECTED_M4,
+    'GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerWiseRecipient", "ResellerPayoutBatch", "ResellerPayoutItem", "ResellerWiseTransfer" TO money_svc;',
   ].sort();
+
+  it('View Bonus v2 M4 grants exactly one statement on the four payout tables, guarded, with a rollback', () => {
+    expect(resellerGrants(grantSqlPayout)).toEqual([
+      'GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerWiseRecipient", "ResellerPayoutBatch", "ResellerPayoutItem", "ResellerWiseTransfer" TO money_svc;',
+    ]);
+    expect(grantSqlPayout).toMatch(
+      /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
+    );
+    expect(grantSqlPayout).toMatch(/NOT APPLIED by the Executor/);
+    expect(grantSqlPayout).toMatch(/Rollback/);
+    const code = grantSqlPayout
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+    expect(code).not.toMatch(
+      /\b(CREATE|ALTER|DROP|REVOKE|DELETE|TRUNCATE|ALL)\b/
+    );
+    expect(code).not.toMatch(
+      /ResellerVideoSubmission|ResellerBonusAiReview|ResellerPlatformConnection/
+    );
+  });
+
+  it('keeps every relation of the payout tables and the claim link ON DELETE RESTRICT', () => {
+    for (const name of PAYOUT_MODELS) {
+      for (const line of fieldLines(modelBlock(schema, name))) {
+        if (line.includes('@relation')) {
+          expect(line).toContain('onDelete: Restrict');
+        }
+      }
+    }
+    expect(
+      fieldMap(modelBlock(schema, 'ResellerViewBonusClaim')).get('payoutItem')
+    ).toContain('onDelete: Restrict');
+  });
 
   it('sorts after the Milestone 1 migration, and M4 sorts after M3 and the audit-IP retention migration', () => {
     expect(GRANT_MIGRATION > MIGRATION_NAME).toBe(true);

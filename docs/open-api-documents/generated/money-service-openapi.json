@@ -109,6 +109,18 @@
         "tags": ["CronTrigger"]
       }
     },
+    "/v1/cron-trigger/create-reseller-bonus-payout-batch": {
+      "post": {
+        "operationId": "CronTriggerController_createResellerBonusPayoutBatch",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["CronTrigger"]
+      }
+    },
     "/v1/cron-trigger/daily-maintenance": {
       "post": {
         "operationId": "CronTriggerController_dailyMaintenance",
@@ -926,6 +938,181 @@
           }
         },
         "tags": ["ResellerCheckout"]
+      }
+    },
+    "/v1/reseller/wise-recipient": {
+      "get": {
+        "operationId": "ResellerWiseRecipientController_getMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerWiseRecipient"]
+      },
+      "post": {
+        "operationId": "ResellerWiseRecipientController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerWiseRecipient"]
+      }
+    },
+    "/v1/reseller/wise-recipient/requirements": {
+      "get": {
+        "operationId": "ResellerWiseRecipientController_requirements",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerWiseRecipient"]
+      }
+    },
+    "/v1/reseller/wise-recipient/requirements/refresh": {
+      "post": {
+        "operationId": "ResellerWiseRecipientController_refresh",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerWiseRecipient"]
+      }
+    },
+    "/v1/reseller/payout-batches": {
+      "get": {
+        "operationId": "ResellerPayoutBatchesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerPayoutBatches"]
+      }
+    },
+    "/v1/reseller/payout-batches/preview": {
+      "get": {
+        "operationId": "ResellerPayoutBatchesController_preview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerPayoutBatches"]
+      }
+    },
+    "/v1/reseller/payout-batches/{batchId}": {
+      "get": {
+        "operationId": "ResellerPayoutBatchesController_get",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerPayoutBatches"]
+      }
+    },
+    "/v1/reseller/payout-batches/{batchId}/prepare": {
+      "post": {
+        "operationId": "ResellerPayoutBatchesController_prepare",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerPayoutBatches"]
+      }
+    },
+    "/v1/reseller/payout-batches/{batchId}/complete": {
+      "post": {
+        "operationId": "ResellerPayoutBatchesController_complete",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerPayoutBatches"]
+      }
+    },
+    "/v1/reseller/payout-batches/{batchId}/mark-funded": {
+      "post": {
+        "operationId": "ResellerPayoutBatchesController_markFunded",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerPayoutBatches"]
+      }
+    },
+    "/v1/reseller/payout-batches/{batchId}/cancel": {
+      "post": {
+        "operationId": "ResellerPayoutBatchesController_cancel",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerPayoutBatches"]
       }
     }
   },

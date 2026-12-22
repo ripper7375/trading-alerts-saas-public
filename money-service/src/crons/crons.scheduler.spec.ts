@@ -580,6 +580,11 @@ describe('CronsScheduler', () => {
         'handleResellerSlaAlerts',
         'reseller-sla-alerts',
       ],
+      [
+        'scheduledCreateResellerBonusPayoutBatch',
+        'handleCreateResellerBonusPayoutBatch',
+        'create-reseller-bonus-payout-batch',
+      ],
     ];
 
     it('covers every @Cron entry point', () => {
@@ -695,6 +700,12 @@ describe('CronsScheduler', () => {
       expect(cronTimeOf('scheduledExpireResellerContracts')).toBe('30 0 * * *');
       expect(cronTimeOf('scheduledExpirePendingResellerCodes')).toBe(
         '45 0 * * *'
+      );
+    });
+
+    it('create-reseller-bonus-payout-batch runs on the 5th at 02:00 UTC (View Bonus v2 M4)', () => {
+      expect(cronTimeOf('scheduledCreateResellerBonusPayoutBatch')).toBe(
+        '0 2 5 * *'
       );
     });
 

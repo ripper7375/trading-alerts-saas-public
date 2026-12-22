@@ -41,6 +41,7 @@ import {
 import { TransactionLoggerService } from '../disbursement/transaction-logger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  CreateResellerPayoutBatchResult,
   ExpirePendingResellerCodesResult,
   ExpireResellerContractsResult,
   ResellerCronService,
@@ -545,6 +546,17 @@ export class CronsScheduler {
   }
 
   /**
+   * Job: create-reseller-bonus-payout-batch (View Bonus v2 M4) — monthly, "0 2 5 * *" (the 5th,
+   * 02:00 UTC). Drafts the Wise batch of last month's approved bonuses; a no-op while
+   * `RESELLER_WISE_PAYOUT_ENABLED` is off or payouts are paused. New job, not in `vercel.json`.
+   */
+  async handleCreateResellerBonusPayoutBatch(): Promise<CreateResellerPayoutBatchResult> {
+    const result = await this.resellerCron.createResellerBonusPayoutBatch();
+    logger.info(`[CRON] Reseller payout batch: ${result.outcome}`);
+    return result;
+  }
+
+  /**
    * Job: purge-processed-webhook-events — daily, "30 5 * * *". Housekeeping
    * for the ProcessedWebhookEvent claim table (Remediation Tier 2 §6.1): rows
    * older than 90 days are deleted. New job, not in `vercel.json`.
@@ -657,6 +669,13 @@ export class CronsScheduler {
   async scheduledResellerSlaAlerts(): Promise<void> {
     await this.runScheduled('reseller-sla-alerts', () =>
       this.handleResellerSlaAlerts()
+    );
+  }
+
+  @Cron('0 2 5 * *')
+  async scheduledCreateResellerBonusPayoutBatch(): Promise<void> {
+    await this.runScheduled('create-reseller-bonus-payout-batch', () =>
+      this.handleCreateResellerBonusPayoutBatch()
     );
   }
 

@@ -21,6 +21,10 @@
  *    no other claim used (for USDT the TXID), and the payment date.
  *  - Every transition is a conditional `updateMany` (`count === 1`) inside one transaction with its
  *    `ResellerAuditLog` row: a refusal or a lost race leaves nothing behind.
+ *  - View Bonus v2 M4: a claim linked to a monthly Wise payout item is paid by Wise's webhook only
+ *    (PAY and REJECT refused); while a transfer of the reseller is `bounced_back` (money neither
+ *    delivered nor refunded) no manual PAY is taken, and a batched transfer's reference cannot be
+ *    typed again.
  *  - View Bonus v2 M2: `batchApproveBonusClaims` approves up to 50 claims under one Step-Up token,
  *    APPROVE only, each with the values the admin saw; a claim whose stored values or state moved is
  *    skipped. A recording claim has no `reportedOrganicViews` (nothing is typed).
@@ -48,6 +52,7 @@ import {
   TAX_DOC_PAYABLE,
   USDT_TRC20_METHOD,
 } from './reseller.constants';
+import { WISE_BOUNCED_STATE } from './wise-payout/reseller-wise.constants';
 
 export type BonusDecisionAction = 'UNDER_REVIEW' | 'APPROVE' | 'PAY' | 'REJECT';
 
@@ -220,6 +225,17 @@ export class ResellerBonusService {
           this.assertUnchanged(claim, input);
         }
 
+        if (
+          (input.action === 'PAY' || input.action === 'REJECT') &&
+          claim.payoutItemId
+        ) {
+          throw new ConflictException({
+            error:
+              'The claim is in a monthly Wise payout batch; cancel the batch first, or wait for Wise',
+            code: 'CLAIM_IN_PAYOUT_BATCH',
+          });
+        }
+
         if (input.action === 'UNDER_REVIEW') {
           const moved = await tx.resellerViewBonusClaim.updateMany({
             where: {
@@ -256,7 +272,11 @@ export class ResellerBonusService {
             });
           }
           const moved = await tx.resellerViewBonusClaim.updateMany({
-            where: { id: claim.id, status: { in: [...FROM_STATES.REJECT] } },
+            where: {
+              id: claim.id,
+              status: { in: [...FROM_STATES.REJECT] },
+              payoutItemId: null,
+            },
             data: {
               status: BONUS_CLAIM_STATUS.REJECTED,
               calculatedBonusUsd: null,
@@ -446,8 +466,17 @@ export class ResellerBonusService {
             code: 'INVALID_INPUT',
           });
         }
+        await this.assertNoPayoutConflict(
+          tx,
+          claim.resellerId,
+          input.payoutReference
+        );
         const moved = await tx.resellerViewBonusClaim.updateMany({
-          where: { id: claim.id, status: { in: [...FROM_STATES.PAY] } },
+          where: {
+            id: claim.id,
+            status: { in: [...FROM_STATES.PAY] },
+            payoutItemId: null,
+          },
           data: {
             ...measured,
             status: BONUS_CLAIM_STATUS.PAID,
@@ -494,6 +523,42 @@ export class ResellerBonusService {
         });
       }
       throw error;
+    }
+  }
+
+  /**
+   * A manual payment must not double a Wise one: not while a transfer of this reseller is bounced
+   * (it may still be delivered), and not under the reference of a batched transfer (the unique
+   * index no longer covers batched claims).
+   */
+  private async assertNoPayoutConflict(
+    tx: Pick<PrismaService, 'resellerWiseTransfer' | 'resellerViewBonusClaim'>,
+    resellerId: string,
+    payoutReference: string
+  ): Promise<void> {
+    const bounced = await tx.resellerWiseTransfer.findFirst({
+      where: {
+        currentState: WISE_BOUNCED_STATE,
+        payoutItem: { resellerId },
+      },
+      select: { id: true },
+    });
+    if (bounced) {
+      throw new ConflictException({
+        error:
+          'A Wise transfer to this reseller bounced and is not resolved yet; wait for Wise',
+        code: 'PAYOUT_BOUNCE_UNRESOLVED',
+      });
+    }
+    const batched = await tx.resellerViewBonusClaim.findFirst({
+      where: { payoutReference, payoutItemId: { not: null } },
+      select: { id: true },
+    });
+    if (batched) {
+      throw new ConflictException({
+        error: 'That payout reference was already used for another bonus claim',
+        code: 'DUPLICATE_PAYOUT_REFERENCE',
+      });
     }
   }
 

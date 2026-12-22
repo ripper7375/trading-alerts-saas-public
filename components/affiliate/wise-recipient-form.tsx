@@ -44,12 +44,30 @@ const CURRENCY_OPTIONS = [
 
 type FormStep = 'select-currency' | 'fill-details' | 'submitting' | 'done';
 
+/** Where the form reads requirements, confirms identity and saves. */
+export interface WiseRecipientEndpoints {
+  requirements: string;
+  refresh: string;
+  stepUp: string;
+  save: string;
+}
+
+const AFFILIATE_ENDPOINTS: WiseRecipientEndpoints = {
+  requirements: '/api/wise/recipients/requirements',
+  refresh: '/api/wise/recipients/requirements/refresh',
+  stepUp: '/api/affiliate/payout-step-up',
+  save: '/api/wise/recipients',
+};
+
 interface Props {
   onSubmitted?: (recipient: WiseRecipientSummary) => void;
+  /** The reseller portal reuses this form with its own routes (View Bonus v2 M4). */
+  endpoints?: WiseRecipientEndpoints;
 }
 
 export default function WiseRecipientForm({
   onSubmitted,
+  endpoints = AFFILIATE_ENDPOINTS,
 }: Props): React.ReactElement {
   const { t } = useLocale();
   const [step, setStep] = useState<FormStep>('select-currency');
@@ -102,7 +120,7 @@ export default function WiseRecipientForm({
         recipientCountry,
         legalType,
       });
-      const res = await fetch(`/api/wise/recipients/requirements?${params}`);
+      const res = await fetch(`${endpoints.requirements}?${params}`);
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -148,7 +166,7 @@ export default function WiseRecipientForm({
     if (!quoteId) return;
 
     try {
-      const res = await fetch('/api/wise/recipients/requirements/refresh', {
+      const res = await fetch(endpoints.refresh, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ quoteId, partial: details }),
@@ -303,7 +321,7 @@ export default function WiseRecipientForm({
     try {
       // CODE-06B: the password (and the code, when asked) buys a 120-second token; money-service
       // refuses the recipient without it. The password goes to this route only.
-      const stepUpRes = await fetch('/api/affiliate/payout-step-up', {
+      const stepUpRes = await fetch(endpoints.stepUp, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
@@ -317,7 +335,7 @@ export default function WiseRecipientForm({
         return;
       }
 
-      const res = await fetch('/api/wise/recipients', {
+      const res = await fetch(endpoints.save, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -347,6 +347,8 @@ export class ResellerAdminService {
     revokedActiveCodes: number;
     settlementsFlagged: number;
     bonusClaimsHeld: number;
+    /** APPROVED claims left in a monthly payout batch (View Bonus v2 M4). */
+    bonusClaimsInPayout: number;
     compRevoked: boolean;
   }> {
     const now = new Date();
@@ -435,15 +437,25 @@ export class ResellerAdminService {
       });
 
       // Design L10: unpaid bonus claims wait for an admin decision (APPROVE / PAY / REJECT all
-      // start from UNDER_REVIEW); a PAID or REJECTED claim is final.
+      // start from UNDER_REVIEW); a PAID or REJECTED claim is final. A claim in an in-flight
+      // monthly payout item stays as it is (View Bonus v2 M4): its money may already be moving,
+      // and Wise's webhook settles or releases it. Cancel the batch first to pull it back.
       const held = await tx.resellerViewBonusClaim.updateMany({
         where: {
           contractId: contract.id,
           status: {
             in: [BONUS_CLAIM_STATUS.SUBMITTED, BONUS_CLAIM_STATUS.APPROVED],
           },
+          payoutItemId: null,
         },
         data: { status: BONUS_CLAIM_STATUS.UNDER_REVIEW },
+      });
+      const inPayout = await tx.resellerViewBonusClaim.count({
+        where: {
+          contractId: contract.id,
+          status: BONUS_CLAIM_STATUS.APPROVED,
+          payoutItemId: { not: null },
+        },
       });
 
       const compRevoked = await this.comp.revokeInTransaction(
@@ -471,6 +483,7 @@ export class ResellerAdminService {
             fraudOverride: input.revokeUnredeemedActive,
             settlementsFlagged: flagged.count,
             bonusClaimsHeld: held.count,
+            bonusClaimsInPayout: inPayout,
             compRevoked,
           },
         },
@@ -483,6 +496,7 @@ export class ResellerAdminService {
         revokedActiveCodes: activeRevoked,
         settlementsFlagged: flagged.count,
         bonusClaimsHeld: held.count,
+        bonusClaimsInPayout: inPayout,
         compRevoked,
       };
     }, RESELLER_TX_OPTIONS);

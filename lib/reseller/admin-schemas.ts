@@ -588,3 +588,12 @@ export const bonusDecisionSchema = z
       : value
   );
 export type BonusDecisionInput = z.infer<typeof bonusDecisionSchema>;
+
+// View Bonus v2 M4: the admin's statement that a payout batch was funded at the bank
+export const payoutBatchFundedSchema = z
+  .object({
+    fundedAt: z.string().datetime({ offset: true }),
+    bankReference: z.string().trim().max(255).optional(),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();

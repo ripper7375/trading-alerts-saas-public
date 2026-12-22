@@ -400,6 +400,8 @@ describe('ResellerAdminService', () => {
         where: {
           contractId: 'con-1',
           status: { in: ['SUBMITTED', 'APPROVED'] },
+          // View Bonus v2 M4: never a claim in an in-flight monthly payout item (R6)
+          payoutItemId: null,
         },
         data: { status: 'UNDER_REVIEW' },
       });
@@ -407,6 +409,22 @@ describe('ResellerAdminService', () => {
         data: expect.objectContaining({
           metadata: expect.objectContaining({ bonusClaimsHeld: 2 }),
         }),
+      });
+    });
+
+    it('leaves a claim in a monthly Wise batch alone and reports it (View Bonus v2 M4)', async () => {
+      arrange();
+      prisma.resellerViewBonusClaim.count.mockResolvedValue(1 as never);
+
+      const result = await service.terminateForBreach(input);
+
+      expect(result.bonusClaimsInPayout).toBe(1);
+      expect(prisma.resellerViewBonusClaim.count).toHaveBeenCalledWith({
+        where: {
+          contractId: 'con-1',
+          status: 'APPROVED',
+          payoutItemId: { not: null },
+        },
       });
     });
 

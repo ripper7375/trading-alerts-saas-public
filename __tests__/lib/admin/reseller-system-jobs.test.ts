@@ -3,7 +3,7 @@
  */
 
 /**
- * The three Reseller crons (Milestones 3 and 4) are registered everywhere an admin or the platform needs
+ * The Reseller crons (Milestones 3 and 4, View Bonus v2 M4) are registered everywhere an admin or the platform needs
  * them: the `/admin/system/jobs` registry, money-service's trigger controller and scheduler, the
  * generated money-api client, and (for the retention route) `vercel.json` on a free minute.
  */
@@ -34,6 +34,12 @@ const RESELLER_JOBS: Array<[string, string, string, string]> = [
     'handleResellerSlaAlerts',
     'scheduledResellerSlaAlerts',
     '0 8 * * *',
+  ],
+  [
+    'create-reseller-bonus-payout-batch',
+    'handleCreateResellerBonusPayoutBatch',
+    'scheduledCreateResellerBonusPayoutBatch',
+    '0 2 5 * *',
   ],
 ];
 
@@ -83,8 +89,13 @@ describe('every registered job has a trigger endpoint', () => {
   });
 });
 
-describe('the generated client carries the five Step-Up paths', () => {
+describe('the generated client carries the Step-Up paths', () => {
   it.each([
+    '/v1/reseller/payout-batches/{batchId}/prepare',
+    '/v1/reseller/payout-batches/{batchId}/complete',
+    '/v1/reseller/payout-batches/{batchId}/mark-funded',
+    '/v1/reseller/payout-batches/{batchId}/cancel',
+    '/v1/reseller/wise-recipient',
     '/v1/reseller/settlements/{settlementId}/confirm',
     '/v1/reseller/settlements/{settlementId}/refund',
     '/v1/reseller/contracts/{contractId}/terminate-breach',

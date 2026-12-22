@@ -10,6 +10,13 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-22 reseller-view-bonus-m2 -->
+
+> **Reseller View Bonus v2, Milestone 2 (2026-12-22): screen-recording upload, AI pre-screen and batch approval. MERGED as [PR #637](https://github.com/ripper7375/trading-alerts-saas-public/pull/637) (`9c5ad15d`); migration `20261222010000_reseller_view_bonus_v2_m2` applied to `<PROD_DB>`; Vercel and `money-service` deployed healthy.**
+> **Needs from Davin:** Pre-M2 before the switches go on (3-phone benchmark, evidence bucket + CORS, paid `GEMINI_API_KEY`); the handoff deviations (`maxDuration` 300; batch approval for GREEN recording claims only; the USD 100 monthly review figure). Both switches stay off and new drafts stay v3.1.
+> **Changed & verified:** `tsc` 0 (both apps), lint 0, root Jest 891 suites / 27779 passed, money-service 92 suites / 1750 passed, reseller Postgres specs 129 passed on a scratch PostgreSQL 18 with all migrations.
+> **Unconfirmed / found:** nothing ran against real R2, Gemini or Vercel; no screen was viewed in a browser; `application.pg.spec.ts` not re-run. Details: [handoff](../../../docs/handoffs/2026-12-22-reseller-view-bonus-m2.md).
+
 <!-- session 2026-12-22 merge-gate -->
 
 > **Deploy safety (2026-12-22): `money-service` now auto deploys, and `main` is pull-request only behind a required

@@ -108,3 +108,26 @@ export function parsePortalVideoBody(raw: unknown): PortalVideoBody {
   void _ignored;
   return { action: 'submit', input: submitVideoSchema.parse(fields) };
 }
+
+// View Bonus v2 M4: the reseller's Wise payout recipient (money-service validates it again)
+export const portalWiseRecipientSchema = z
+  .object({
+    targetCurrency: z.string().regex(/^[A-Z]{3}$/),
+    recipientCountry: z.string().regex(/^[A-Z]{2}$/),
+    legalType: z.enum(['PRIVATE', 'BUSINESS']),
+    accountHolderName: z.string().trim().min(1).max(255),
+    requirementsType: z.string().trim().min(1).max(100),
+    details: z.record(z.string(), z.unknown()),
+  })
+  .strict();
+
+export const portalWiseRequirementsSchema = z.object({
+  targetCurrency: z.string().regex(/^[A-Z]{3}$/),
+});
+
+export const portalWiseRefreshSchema = z
+  .object({
+    quoteId: z.string().min(1).max(100),
+    partial: z.record(z.string(), z.unknown()),
+  })
+  .strict();

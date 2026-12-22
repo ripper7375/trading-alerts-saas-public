@@ -43,6 +43,7 @@ import { WiseSignatureVerifier } from './wise-signature.verifier';
 import { WiseStateMapper } from './services/wise-state.mapper';
 import { WiseTransferService } from './services/wise-transfer.service';
 import { WiseTransferStateReducer } from './services/wise-transfer-state.reducer';
+import { ResellerWiseReducer } from '../reseller/wise-payout/reseller-wise.reducer';
 
 @Module({
   imports: [BullModule.registerQueue({ name: WISE_WEBHOOK_QUEUE })],
@@ -72,7 +73,18 @@ import { WiseTransferStateReducer } from './services/wise-transfer-state.reducer
     // event in the same transaction as the recipient write. Stateless; the
     // publisher cron that delivers the rows lives in CronsModule.
     OutboxService,
+    // View Bonus v2 M4: the webhook processor routes a reseller transfer here
+    ResellerWiseReducer,
   ],
-  exports: [WisePaymentProvider],
+  // the core services are reused by the reseller's monthly Wise payout (View Bonus v2 M4)
+  exports: [
+    WisePaymentProvider,
+    WiseConfig,
+    WiseApiClient,
+    WiseQuoteService,
+    WiseRecipientService,
+    WiseSignatureVerifier,
+    WiseStateMapper,
+  ],
 })
 export class WiseModule {}
