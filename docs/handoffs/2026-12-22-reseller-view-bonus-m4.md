@@ -2,9 +2,11 @@
 
 **Status:** M4 built and verified on `feat/reseller-view-bonus-m4` (worktree
 `.claude/worktrees/reseller-m4`, from `origin/main` `02cabbd0`), in a draft PR against `main` (not
-merged when this was written; the PR is the current source for that). **Not deployed; no migration
-applied to `<STAGING_DB>` or `<PROD_DB>`.** The whole feature is behind
-`RESELLER_WISE_PAYOUT_ENABLED` (off unless `true`). **Pre-M4 (D-9) is not confirmed.**
+merged when this was written; the PR is the current source for that). **Not deployed.** Davin applied
+both migrations to `<PROD_DB>` (his confirmation, 2026-12-23; `merge-gate` reads both as finished in
+`_prisma_migrations`). The tables, column and grant were not separately inspected. Nothing was applied
+to `<STAGING_DB>` by the Executor. The whole feature is behind `RESELLER_WISE_PAYOUT_ENABLED` (off
+unless `true`). **Pre-M4 (D-9) is not confirmed.**
 
 - Spec: addendum v2.0 §3.4, §4, §5 (untracked, in `D:\SaaS`); review Items 8, 10, 11, R5–R8, R16, R18–R20.
 - Manual `WISE`, `SKRILL` and `USDT_TRC20` (per claim, Binance TH ledger) payouts are unchanged.
@@ -21,10 +23,9 @@ applied to `<STAGING_DB>` or `<PROD_DB>`.** The whole feature is behind
 
 ## Rollout order
 
-1. Apply both migrations to `<PROD_DB>` (`prisma db execute` + `migrate resolve`, commands in the
-   grant file's header). **Both apps select `payoutItemId`, so the old database breaks the claim
-   decision under the new code.**
-2. Merge. `money-service` auto-deploys on `main`, and Vercel builds the monolith. Leave
+1. **Done (Davin, 2026-12-23):** apply both migrations to `<PROD_DB>`. Do not run them again. (Both
+   apps select `payoutItemId`, so the old database would break the claim decision under the new code.)
+2. After Davin's sign-off for the `money-service` change, merge. `money-service` auto-deploys on `main`, and Vercel builds the monolith. Leave
    `RESELLER_WISE_PAYOUT_ENABLED` unset on both.
 3. Close Pre-M4. Then set `RESELLER_WISE_PAYOUT_ENABLED=true` on **both** Vercel and `money-service`.
 

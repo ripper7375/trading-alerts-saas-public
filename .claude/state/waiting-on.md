@@ -27,8 +27,8 @@ search it with `Grep` instead of bulk-reading.
 ## Payments & Launch
 
 - **Reseller View Bonus v2 M4 (2026-12-23) - OPEN (Davin):** draft PR from `feat/reseller-view-bonus-m4`, not merged.
-  Needs: apply `20261222030000` and `20261222040000` to `<PROD_DB>` **before** the merge (either deploy breaks without
-  them), sign off the `money-service` change, and Pre-M4 (Wise Business USD batch groups) before
+  `20261222030000` and `20261222040000` are applied to `<PROD_DB>` (Davin, 2026-12-23). Needs: sign off the
+  `money-service` change before the merge, and Pre-M4 (Wise Business USD batch groups) before
   `RESELLER_WISE_PAYOUT_ENABLED=true`. See the [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m4.md).
 - **Payout-change notice says "affiliate account" (2026-12-23) - deferred by Davin to the M0 / polish follow-up:** fix
   before `RESELLER_WISE_PAYOUT_ENABLED` goes on (`operation-service` email `payoutDetails.body` and the in-app alert,
