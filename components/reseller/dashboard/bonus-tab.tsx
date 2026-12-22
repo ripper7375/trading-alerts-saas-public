@@ -12,6 +12,7 @@ import {
   type DashboardData,
   type PortalVideo,
 } from './types';
+import { VideoClaimForm } from './video-claim-form';
 
 const inputClass =
   'w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground';
@@ -173,6 +174,10 @@ export function BonusTab({
       )
   );
   const { contract } = data;
+  // each video follows its own contract: a recording (v3.3) or a screenshot (v3.1 / v3.2)
+  const needsRecording = (v: PortalVideo): boolean =>
+    v.claimEvidenceMode === 'VIDEO_RECORDING';
+  const recordingsOnly = ready.length > 0 && ready.every(needsRecording);
   const capFull =
     contract !== null &&
     contract.maxBonusVideos !== null &&
@@ -181,10 +186,15 @@ export function BonusTab({
   return (
     <div className="space-y-6">
       <p className="text-muted-foreground">
-        {t(
-          'reseller.bonus.help',
-          'When the claim window of a published video has ended, upload a screenshot of its Audience Analytics to claim your View Bonus.'
-        )}
+        {recordingsOnly
+          ? t(
+              'reseller.bonus.help_video',
+              'When the claim window of a published video has ended, record your screen showing its analytics to claim your View Bonus.'
+            )
+          : t(
+              'reseller.bonus.help',
+              'When the claim window of a published video has ended, upload a screenshot of its Audience Analytics to claim your View Bonus.'
+            )}
       </p>
 
       <section className="space-y-3 rounded-lg border border-border bg-card p-5">
@@ -204,9 +214,17 @@ export function BonusTab({
             {t('reseller.bonus.none_ready', 'No video is ready to claim yet.')}
           </p>
         ) : (
-          ready.map((video) => (
-            <ClaimForm key={video.id} video={video} onChanged={onChanged} />
-          ))
+          ready.map((video) =>
+            needsRecording(video) ? (
+              <VideoClaimForm
+                key={video.id}
+                video={video}
+                onChanged={onChanged}
+              />
+            ) : (
+              <ClaimForm key={video.id} video={video} onChanged={onChanged} />
+            )
+          )
         )}
         {waiting.map((video) => (
           <p key={video.id} className="text-sm text-muted-foreground">

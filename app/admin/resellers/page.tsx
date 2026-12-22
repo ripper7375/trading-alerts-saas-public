@@ -139,6 +139,9 @@ export default function AdminResellersPage(): React.ReactElement {
           <Button asChild variant="outline">
             <Link href="/admin/resellers/applications">Applications</Link>
           </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/resellers/bonus-queue">View Bonus queue</Link>
+          </Button>
           <Button onClick={() => setOnboarding(true)}>Onboard reseller</Button>
         </div>
       </div>

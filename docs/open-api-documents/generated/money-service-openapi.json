@@ -862,6 +862,39 @@
         "tags": ["ResellerAdmin"]
       }
     },
+    "/v1/reseller/resellers/{id}/payout-wallet": {
+      "post": {
+        "operationId": "ResellerAdminController_setPayoutWallet",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerAdmin"]
+      }
+    },
+    "/v1/reseller/bonus-claims/batch-decide": {
+      "post": {
+        "operationId": "ResellerAdminController_batchDecideBonusClaims",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["ResellerAdmin"]
+      }
+    },
     "/v1/reseller/bonus-claims/{claimId}/decide": {
       "post": {
         "operationId": "ResellerAdminController_decideBonusClaim",

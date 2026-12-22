@@ -1368,7 +1368,7 @@ model ResellerViewBonusClaim {
   screenshotSha256    String
   retentionPurgedAt   DateTime?
 
-  reportedOrganicViews Int
+  reportedOrganicViews Int?
   verifiedOrganicViews Int?
   targetGeoSharePct    Decimal? @db.Decimal(5, 2)
   geoVerified          Boolean  @default(false)

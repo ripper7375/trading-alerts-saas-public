@@ -57,6 +57,9 @@ export const BONUS_PAYOUT_BUSINESS_DAYS = 7;
 export const BONUS_GEO_MODE_VIEWS_ONLY = 'VIEWS_ONLY';
 
 /** The rails a View Bonus can be paid through (Clause 5.3; USDT added in Milestone 6a). */
+/** Most claims one batch approval carries: well inside the monolith's 15 s write timeout. */
+export const BONUS_BATCH_APPROVE_MAX = 50;
+
 export const BONUS_PAYOUT_METHODS = ['SKRILL', 'WISE', 'USDT_TRC20'] as const;
 
 export const USDT_TRC20_METHOD = 'USDT_TRC20';

@@ -21,12 +21,17 @@
  *    no other claim used (for USDT the TXID), and the payment date.
  *  - Every transition is a conditional `updateMany` (`count === 1`) inside one transaction with its
  *    `ResellerAuditLog` row: a refusal or a lost race leaves nothing behind.
+ *  - View Bonus v2 M2: `batchApproveBonusClaims` approves up to 50 claims under one Step-Up token,
+ *    APPROVE only, each with the values the admin saw; a claim whose stored values or state moved is
+ *    skipped. A recording claim has no `reportedOrganicViews` (nothing is typed).
  */
 
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -58,6 +63,27 @@ export interface DecideBonusClaimInput {
   payoutReference?: string;
   paidAt?: Date;
   rejectReason?: string;
+  /**
+   * Batch approval: the reviewed numbers are what the admin SAW, so a claim whose stored numbers
+   * differ from them is refused (`CLAIM_VALUES_CHANGED`) instead of silently overwritten.
+   */
+  batch?: boolean;
+}
+
+export interface BatchApproveRow {
+  claimId: string;
+  expectedViews: number;
+  expectedTargetGeoSharePct?: number;
+  expectedBotCheckPassed: boolean;
+}
+
+export interface BatchApproveResult {
+  approved: Array<{
+    claimId: string;
+    calculatedBonusUsd: string | null;
+    payoutDueAt: string | null;
+  }>;
+  skipped: Array<{ claimId: string; code: string }>;
 }
 
 export interface DecideBonusClaimResult {
@@ -114,7 +140,60 @@ function isUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class ResellerBonusService {
+  private readonly logger = new Logger(ResellerBonusService.name);
+
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * One APPROVE per row, each in its own transaction, so a refused or raced claim never rolls the
+   * others back. Never pays: the action is fixed here, not taken from the caller.
+   */
+  async batchApproveBonusClaims(input: {
+    adminId: string;
+    claims: BatchApproveRow[];
+  }): Promise<BatchApproveResult> {
+    const result: BatchApproveResult = { approved: [], skipped: [] };
+    for (const row of input.claims) {
+      try {
+        const decided = await this.decideBonusClaim({
+          claimId: row.claimId,
+          adminId: input.adminId,
+          action: 'APPROVE',
+          verifiedOrganicViews: row.expectedViews,
+          ...(row.expectedTargetGeoSharePct === undefined
+            ? {}
+            : { targetGeoSharePct: row.expectedTargetGeoSharePct }),
+          botCheckPassed: row.expectedBotCheckPassed,
+          batch: true,
+        });
+        result.approved.push({
+          claimId: row.claimId,
+          calculatedBonusUsd: decided.calculatedBonusUsd,
+          payoutDueAt: decided.payoutDueAt,
+        });
+      } catch (error) {
+        result.skipped.push({
+          claimId: row.claimId,
+          code: this.skipCode(row.claimId, error),
+        });
+      }
+    }
+    return result;
+  }
+
+  private skipCode(claimId: string, error: unknown): string {
+    if (error instanceof HttpException) {
+      const body = error.getResponse() as { code?: unknown } | string;
+      if (typeof body === 'object' && typeof body.code === 'string') {
+        return body.code;
+      }
+      if (error.getStatus() === 404) return 'NOT_FOUND';
+    }
+    this.logger.error(
+      `batch approval failed for claim ${claimId}: ${error instanceof Error ? error.name : 'unknown'}`
+    );
+    return 'INTERNAL_ERROR';
+  }
 
   async decideBonusClaim(
     input: DecideBonusClaimInput
@@ -135,6 +214,10 @@ export class ResellerBonusService {
             code: 'CLAIM_STATE_INVALID',
             status: claim.status,
           });
+        }
+
+        if (input.batch) {
+          this.assertUnchanged(claim, input);
         }
 
         if (input.action === 'UNDER_REVIEW') {
@@ -343,6 +426,7 @@ export class ResellerBonusService {
               from: claim.status,
               ...measured,
               payoutDueAt: payoutDueAt.toISOString(),
+              ...(input.batch ? { batch: true } : {}),
             }
           );
           return {
@@ -410,6 +494,32 @@ export class ResellerBonusService {
         });
       }
       throw error;
+    }
+  }
+
+  /** The stored numbers still are the ones the admin approved (an unset value cannot differ). */
+  private assertUnchanged(
+    claim: {
+      reportedOrganicViews: number | null;
+      verifiedOrganicViews: number | null;
+      targetGeoSharePct: { toString(): string } | null;
+      botCheckPassed: boolean;
+    },
+    input: DecideBonusClaimInput
+  ): void {
+    const views = claim.verifiedOrganicViews ?? claim.reportedOrganicViews;
+    const viewsMoved = views !== null && views !== input.verifiedOrganicViews;
+    const geoMoved =
+      claim.targetGeoSharePct !== null &&
+      input.targetGeoSharePct !== undefined &&
+      hundredths(claim.targetGeoSharePct) !==
+        hundredths(input.targetGeoSharePct);
+    const botMoved = claim.botCheckPassed && input.botCheckPassed === false;
+    if (viewsMoved || geoMoved || botMoved) {
+      throw new ConflictException({
+        error: 'The claim changed since it was reviewed',
+        code: 'CLAIM_VALUES_CHANGED',
+      });
     }
   }
 

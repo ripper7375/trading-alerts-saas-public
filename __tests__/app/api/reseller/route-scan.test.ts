@@ -60,11 +60,12 @@ const EXPECTED = [
   'app/api/reseller/settlements/stripe-checkout/route.ts',
   'app/api/reseller/settlements/usdt-submit/route.ts',
   'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
+  'app/api/reseller/videos/[videoId]/bonus-claim/upload-url/route.ts',
   'app/api/reseller/videos/route.ts',
 ].sort();
 
 describe('self-serve reseller routes', () => {
-  it('are exactly the four of the design plus report-sold and usdt-submit (and the customer redeem route, which is not one of them)', () => {
+  it('are exactly the four of the design plus report-sold, usdt-submit and the recording upload-url (and the customer redeem route, which is not one of them)', () => {
     expect(PORTAL_ROUTES).toEqual(EXPECTED);
     expect(walk(BASE)).toContain(`${BASE}/redeem/route.ts`);
   });
@@ -84,6 +85,8 @@ describe('self-serve reseller routes', () => {
         'submitVideo(',
         'patchVideo(',
         'submitBonusClaim(',
+        'createEvidenceUpload(',
+        'commitVideoBonusClaim(',
         'reportCodesSold(',
         'portalReportSoldSchema.parse(',
         'enforcePortalRateLimit(',
@@ -143,6 +146,33 @@ describe('self-serve reseller routes', () => {
     expect(checkout).not.toMatch(
       /from 'stripe'|getStripeClient|prisma|resellerSettlement|resellerCode/
     );
+  });
+
+  it('the recording routes take their own budgets, strict bodies and the session reseller, and run the AI after the answer', () => {
+    const upload = read(
+      'app/api/reseller/videos/[videoId]/bonus-claim/upload-url/route.ts'
+    );
+    expect(upload).toContain('PORTAL_BUDGETS.bonusClaimUploadUrl');
+    expect(upload).not.toContain('PORTAL_BUDGETS.bonusClaim)');
+    expect(upload).toContain('portalEvidenceUploadSchema');
+    expect(upload).not.toMatch(/prisma|lib\/storage/);
+    const commit = read(
+      'app/api/reseller/videos/[videoId]/bonus-claim/route.ts'
+    );
+    expect(commit).toContain('PORTAL_BUDGETS.bonusClaim)');
+    expect(commit).toContain('portalVideoClaimSchema');
+    expect(commit).toContain('after(() => processBonusAiReview(claim.id))');
+    // after() runs inside the route's own limit, so the AI job needs the headroom
+    expect(commit).toMatch(/export const maxDuration = 300;/);
+    expect(commit).not.toMatch(/prisma|lib\/storage/);
+    const schemas = read('lib/reseller/portal-schemas.ts');
+    for (const name of [
+      'portalEvidenceUploadSchema',
+      'portalVideoClaimSchema',
+    ]) {
+      const block = schemas.slice(schemas.indexOf(`export const ${name}`));
+      expect(block.slice(0, block.indexOf(';'))).toContain('.strict()');
+    }
   });
 
   it('usdt-submit takes its budget, a strict body and the session reseller, and unlocks nothing', () => {

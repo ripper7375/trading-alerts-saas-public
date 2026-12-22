@@ -1,17 +1,26 @@
 /**
- * POST /api/reseller/videos/[videoId]/bonus-claim  (multipart, Milestone 5)
+ * POST /api/reseller/videos/[videoId]/bonus-claim
  *
- * The reseller files the Day-30 View Bonus claim for ONE OF THEIR OWN videos: the Audience
- * Analytics screenshot (`file`, JPEG / PNG / WebP, at most 4 MB, stored under `reseller-analytics/`,
- * SHA-256 deduplicated), `reportedOrganicViews`, `analyticsCapturedAt`. A video that belongs to
- * another reseller answers 404 before anything is stored; the video must be pre-publish approved
- * and published, and the contract's Day-N window must have elapsed. It pays nothing: the Step-Up
- * decision stays an admin action.
+ * The reseller files the View Bonus claim for ONE OF THEIR OWN videos. A video that belongs to
+ * another reseller answers 404 before anything is stored or read; the video must be pre-publish
+ * approved and published, and the contract's Day-N window must have elapsed. It pays nothing: the
+ * Step-Up decision stays an admin action. The contract decides the evidence:
+ *
+ *  - `IMAGE_SCREENSHOT` (v3.1 / v3.2), multipart (Milestone 5): the Audience Analytics screenshot
+ *    (`file`, JPEG / PNG / WebP, at most 4 MB, stored under `reseller-analytics/`, SHA-256
+ *    deduplicated), `reportedOrganicViews`, `analyticsCapturedAt`.
+ *  - `VIDEO_RECORDING` (v3.3), JSON (View Bonus v2 M2): `{ uploadId }` of a recording already PUT
+ *    through `upload-url`. The server checks its size, magic bytes and SHA-256, then queues the AI
+ *    pre-screen, which runs after the answer is sent.
  */
 
-import { NextRequest } from 'next/server';
+import { after, NextRequest } from 'next/server';
 
-import { submitBonusClaim } from '@/lib/reseller/bonus-ops';
+import { processBonusAiReview } from '@/lib/reseller/ai-video-review';
+import {
+  commitVideoBonusClaim,
+  submitBonusClaim,
+} from '@/lib/reseller/bonus-ops';
 import { submitBonusClaimSchema } from '@/lib/reseller/admin-schemas';
 import { requireReseller } from '@/lib/reseller/guard';
 import {
@@ -21,10 +30,21 @@ import {
   enforcePortalRateLimit,
   handlePortalError,
   isMultipart,
+  parseJsonBody,
   parseMultipart,
   portalJson,
 } from '@/lib/reseller/portal-api';
 import { serializePortalClaim } from '@/lib/reseller/portal-ops';
+import { portalVideoClaimSchema } from '@/lib/reseller/portal-schemas';
+
+export const runtime = 'nodejs';
+
+/**
+ * Seconds. The commit itself needs a few (hashing 30 MB takes about 66 ms plus the transfer), but
+ * `after()` runs inside THIS limit: the AI pre-screen (download, upload to the provider, its
+ * processing, inference, delete) needs the rest. A job cut off is picked up by the recovery cron.
+ */
+export const maxDuration = 300;
 
 interface RouteContext {
   params: Promise<{ videoId: string }>;
@@ -35,26 +55,46 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     const { session, reseller } = await requireReseller();
     await enforcePortalRateLimit(session.user.id, PORTAL_BUDGETS.bonusClaim);
     const { videoId } = await params;
-    if (!isMultipart(request)) {
+    const actor = { role: 'RESELLER' as const, resellerId: reseller.id };
+
+    if (isMultipart(request)) {
+      const form = await parseMultipart(request);
+      const input = submitBonusClaimSchema.parse({
+        reportedOrganicViews: form.fields['reportedOrganicViews'],
+        analyticsCapturedAt: form.fields['analyticsCapturedAt'],
+      });
+      const claim = await submitBonusClaim(
+        videoId,
+        input,
+        form.file?.bytes ?? null,
+        session.user.id,
+        clientIp(request),
+        actor
+      );
+      return portalJson({ claim: serializePortalClaim(claim) }, 201);
+    }
+
+    if (
+      !(request.headers.get('content-type') ?? '')
+        .toLowerCase()
+        .startsWith('application/json')
+    ) {
       throw new AdminApiError(
         400,
         'INVALID_INPUT',
-        'Send the screenshot as multipart form data'
+        'Send the screenshot as multipart form data, or the upload id as JSON'
       );
     }
-    const form = await parseMultipart(request);
-    const input = submitBonusClaimSchema.parse({
-      reportedOrganicViews: form.fields['reportedOrganicViews'],
-      analyticsCapturedAt: form.fields['analyticsCapturedAt'],
-    });
-    const claim = await submitBonusClaim(
+    const input = await parseJsonBody(request, portalVideoClaimSchema);
+    const claim = await commitVideoBonusClaim(
       videoId,
-      input,
-      form.file?.bytes ?? null,
+      input.uploadId,
       session.user.id,
       clientIp(request),
-      { role: 'RESELLER', resellerId: reseller.id }
+      actor
     );
+    // best-effort: a job that does not finish is recovered by the cron or the admin's Retry
+    after(() => processBonusAiReview(claim.id));
     return portalJson({ claim: serializePortalClaim(claim) }, 201);
   } catch (error) {
     return handlePortalError(

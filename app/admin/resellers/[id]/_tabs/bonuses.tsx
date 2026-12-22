@@ -113,9 +113,14 @@ export function BonusesTab({
     )?.maxBonusVideosPerContract;
     return typeof max === 'number' && slotsUsed(contractId) >= max;
   };
+  /** Recording contracts take no screenshot: the reseller uploads the recording in the portal. */
+  const takesScreenshot = (contractId: string): boolean =>
+    contracts.find((c) => c.id === contractId)?.bonusEvidenceMode !==
+    'VIDEO_RECORDING';
   const eligible = videos.filter((v) => {
     const period = windowOf(v);
     return (
+      takesScreenshot(v.contractId) &&
       v.status === 'PUBLISHED' &&
       v.prePublishApproved &&
       period !== null &&
@@ -150,7 +155,9 @@ export function BonusesTab({
     setViews(
       claim.verifiedOrganicViews !== null
         ? String(claim.verifiedOrganicViews)
-        : String(claim.reportedOrganicViews)
+        : claim.reportedOrganicViews === null
+          ? ''
+          : String(claim.reportedOrganicViews)
     );
     setGeo(claim.targetGeoSharePct ?? '');
     setBot(claim.botCheckPassed);
@@ -328,11 +335,14 @@ export function BonusesTab({
                   <td className="px-4 py-2">
                     <div className="font-medium">{c.videoTitle ?? '-'}</div>
                     <div className="text-xs text-muted-foreground">
-                      screenshot of {fmtDate(c.analyticsCapturedAt)}
+                      {c.evidenceType === 'VIDEO' ? 'recording' : 'screenshot'}{' '}
+                      of {fmtDate(c.analyticsCapturedAt)}
                     </div>
                   </td>
                   <td className="px-4 py-2">
-                    {c.reportedOrganicViews.toLocaleString('en-US')} reported
+                    {c.reportedOrganicViews === null
+                      ? 'not typed (recording)'
+                      : `${c.reportedOrganicViews.toLocaleString('en-US')} reported`}
                     {c.verifiedOrganicViews !== null ? (
                       <div className="text-xs text-muted-foreground">
                         {c.verifiedOrganicViews.toLocaleString('en-US')}{' '}
@@ -386,11 +396,13 @@ export function BonusesTab({
                         variant="outline"
                         onClick={() => void viewScreenshot(c)}
                       >
-                        Screenshot
+                        {c.evidenceType === 'VIDEO'
+                          ? 'Recording'
+                          : 'Screenshot'}
                       </Button>
                     ) : c.screenshotPurged ? (
                       <span className="text-xs text-muted-foreground">
-                        screenshot deleted
+                        evidence deleted
                       </span>
                     ) : null}
                     {c.status === 'SUBMITTED' ? (

@@ -16,6 +16,11 @@
  * Object naming lives in `chart-keys.ts` so callers that only need to parse a
  * variant do not load the AWS SDK.
  *
+ * View Bonus v2 M2 adds a SECOND store, `evidence`: the reseller screen recordings, in their own
+ * private bucket behind their own token (`R2_RESELLER_*`). The chart bucket's key lives on the MT5
+ * VPS, so evidence never falls back to it: with the evidence variables unset, every evidence call
+ * throws.
+ *
  * @module lib/storage/r2
  */
 
@@ -79,6 +84,155 @@ function signedUrlTtlSeconds(): number {
   const raw = process.env['R2_SIGNED_URL_TTL_SECONDS'];
   const parsed = raw ? Number.parseInt(raw, 10) : NaN;
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 60;
+}
+
+// ─── The evidence store (reseller screen recordings) ─────────────────────────
+
+/** `main` is the chart bucket (also slips, screenshots, documents); `evidence` the recordings. */
+export type ObjectStore = 'main' | 'evidence';
+
+const EVIDENCE_ENV = [
+  'R2_ACCOUNT_ID',
+  'R2_RESELLER_BUCKET',
+  'R2_RESELLER_ACCESS_KEY_ID',
+  'R2_RESELLER_SECRET_ACCESS_KEY',
+] as const;
+
+/** Why the evidence store cannot be used, or `null` when it can. */
+function evidenceStorageProblem(): string | null {
+  const missing = EVIDENCE_ENV.filter((name) => !process.env[name]);
+  if (missing.length > 0) return `${missing.join(', ')} not set`;
+  if (process.env['R2_RESELLER_BUCKET'] === process.env['R2_BUCKET']) {
+    return 'R2_RESELLER_BUCKET must not be the R2_BUCKET bucket';
+  }
+  if (
+    process.env['R2_RESELLER_ACCESS_KEY_ID'] === process.env['R2_ACCESS_KEY_ID']
+  ) {
+    return 'R2_RESELLER_ACCESS_KEY_ID must be its own token, not R2_ACCESS_KEY_ID';
+  }
+  return null;
+}
+
+export function evidenceStorageConfigured(): boolean {
+  return evidenceStorageProblem() === null;
+}
+
+let evidenceClient: S3Client | null = null;
+
+function getEvidenceClient(): S3Client {
+  const problem = evidenceStorageProblem();
+  if (problem) {
+    throw new Error(`Reseller evidence storage is not configured: ${problem}`);
+  }
+  if (evidenceClient) return evidenceClient;
+
+  evidenceClient = new S3Client({
+    region: 'auto',
+    endpoint: `https://${requireEnv('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`,
+    credentials: {
+      accessKeyId: requireEnv('R2_RESELLER_ACCESS_KEY_ID'),
+      secretAccessKey: requireEnv('R2_RESELLER_SECRET_ACCESS_KEY'),
+    },
+    // The SDK default signs the CRC32 of an EMPTY body into a presigned PUT
+    // (x-amz-checksum-crc32=AAAAAA==), which the browser's real file cannot match.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+    requestHandler: {
+      connectionTimeout: 3_000,
+      requestTimeout: 10_000,
+    },
+  });
+  return evidenceClient;
+}
+
+function storeOf(store: ObjectStore): { client: S3Client; bucket: string } {
+  return store === 'evidence'
+    ? {
+        client: getEvidenceClient(),
+        bucket: requireEnv('R2_RESELLER_BUCKET'),
+      }
+    : { client: getClient(), bucket: requireEnv('R2_BUCKET') };
+}
+
+/**
+ * A presigned PUT for one recording in the evidence store. `Content-Type`, `Content-Length` and
+ * `If-None-Match: *` are part of the signature: the browser must send exactly that type and that
+ * many bytes, and a second PUT to the same key is refused, so a committed recording can never be
+ * overwritten while the URL still lives.
+ */
+export async function getSignedEvidenceUploadUrl(input: {
+  key: string;
+  contentType: string;
+  contentLength: number;
+  expiresInSeconds: number;
+}): Promise<string> {
+  const { client: s3, bucket } = storeOf('evidence');
+  return getSignedUrl(
+    s3,
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: input.key,
+      ContentType: input.contentType,
+      ContentLength: input.contentLength,
+      IfNoneMatch: '*',
+    }),
+    {
+      expiresIn: input.expiresInSeconds,
+      signableHeaders: new Set(['content-type', 'if-none-match']),
+    }
+  );
+}
+
+/** Size and type of a stored object, or `null` when it does not exist. */
+export async function headPrivateObject(
+  key: string,
+  options: { store: ObjectStore }
+): Promise<{ contentLength: number; contentType: string | null } | null> {
+  const { client: s3, bucket } = storeOf(options.store);
+  try {
+    const head = await s3.send(
+      new HeadObjectCommand({ Bucket: bucket, Key: key })
+    );
+    return {
+      contentLength: head.ContentLength ?? 0,
+      contentType: head.ContentType ?? null,
+    };
+  } catch (error) {
+    if (isObjectNotFound(error)) return null;
+    throw error;
+  }
+}
+
+/** Bytes `start` to `end` (inclusive) of a stored object. */
+export async function getObjectRange(
+  key: string,
+  start: number,
+  end: number,
+  options: { store: ObjectStore }
+): Promise<Uint8Array> {
+  const { client: s3, bucket } = storeOf(options.store);
+  const response = await s3.send(
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Range: `bytes=${start}-${end}`,
+    })
+  );
+  if (!response.Body) throw new Error('the object has no body');
+  return response.Body.transformToByteArray();
+}
+
+/** A stored object as a stream of chunks, for hashing or downloading without one big buffer. */
+export async function getObjectStream(
+  key: string,
+  options: { store: ObjectStore }
+): Promise<AsyncIterable<Uint8Array>> {
+  const { client: s3, bucket } = storeOf(options.store);
+  const response = await s3.send(
+    new GetObjectCommand({ Bucket: bucket, Key: key })
+  );
+  if (!response.Body) throw new Error('the object has no body');
+  return response.Body as AsyncIterable<Uint8Array>;
 }
 
 /**
@@ -233,12 +387,18 @@ export async function putPrivateObject(input: {
  */
 export async function getSignedObjectUrl(
   key: string,
-  options: { attachmentFilename?: string } = {}
+  options: {
+    attachmentFilename?: string;
+    /** Overrides `R2_SIGNED_URL_TTL_SECONDS` for this URL only. */
+    expiresInSeconds?: number;
+    store?: ObjectStore;
+  } = {}
 ): Promise<string> {
+  const { client: s3, bucket } = storeOf(options.store ?? 'main');
   return getSignedUrl(
-    getClient(),
+    s3,
     new GetObjectCommand({
-      Bucket: requireEnv('R2_BUCKET'),
+      Bucket: bucket,
       Key: key,
       ...(options.attachmentFilename
         ? {
@@ -246,13 +406,15 @@ export async function getSignedObjectUrl(
           }
         : {}),
     }),
-    { expiresIn: signedUrlTtlSeconds() }
+    { expiresIn: options.expiresInSeconds ?? signedUrlTtlSeconds() }
   );
 }
 
 /** Removes an object. A key that is already gone is not an error in S3 or R2. */
-export async function deleteObject(key: string): Promise<void> {
-  await getClient().send(
-    new DeleteObjectCommand({ Bucket: requireEnv('R2_BUCKET'), Key: key })
-  );
+export async function deleteObject(
+  key: string,
+  options: { store?: ObjectStore } = {}
+): Promise<void> {
+  const { client: s3, bucket } = storeOf(options.store ?? 'main');
+  await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }

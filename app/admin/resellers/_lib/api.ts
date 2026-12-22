@@ -72,7 +72,8 @@ export async function withStepUp<T = Record<string, unknown>>(
   code: string,
   path: string,
   json?: unknown,
-  method: 'POST' | 'PATCH' = 'POST'
+  method: 'POST' | 'PATCH' = 'POST',
+  headers: Record<string, string> = {}
 ): Promise<ApiResult<T>> {
   let token: string;
   try {
@@ -92,7 +93,7 @@ export async function withStepUp<T = Record<string, unknown>>(
   return adminApi<T>(path, {
     method,
     ...(json === undefined ? {} : { json }),
-    headers: { [PAYOUT_STEP_UP_HEADER]: token },
+    headers: { ...headers, [PAYOUT_STEP_UP_HEADER]: token },
   });
 }
 

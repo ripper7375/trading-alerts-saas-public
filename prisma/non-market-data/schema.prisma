@@ -2372,9 +2372,9 @@ model ResellerVideoSubmission {
   @@index([publishedAt])
 }
 
-/// A Day-30 organic-views View Bonus claim backed by an Audience Analytics
-/// screenshot (Clauses 5.2, 5.3). At most one non-REJECTED claim per video and one
-/// use per screenshot hash (partial unique indexes in the migration).
+/// A View Bonus claim backed by one piece of evidence (Clauses 5.2, 5.3): an Audience
+/// Analytics screenshot (v3.1 / v3.2) or a screen recording (v3.3). At most one non-REJECTED
+/// claim per video and one use per evidence hash (partial unique indexes in the migration).
 model ResellerViewBonusClaim {
   id                String                  @id @default(cuid())
   videoSubmissionId String
@@ -2386,11 +2386,18 @@ model ResellerViewBonusClaim {
   contract   ResellerContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
 
   analyticsCapturedAt DateTime
-  screenshotKey       String? // private R2 key (nulled after 90 days)
+  screenshotKey       String? // private R2 key of the evidence (nulled after 90 days)
   screenshotSha256    String
   retentionPurgedAt   DateTime?
 
-  reportedOrganicViews Int
+  // View Bonus v2 M2: what the key above holds. A VIDEO claim lives in the dedicated evidence
+  // bucket; an IMAGE claim in the program's main private bucket.
+  evidenceType  String  @default("IMAGE") // 'IMAGE' | 'VIDEO' (CHECK)
+  evidenceMime  String? // derived from the file's magic bytes, VIDEO claims
+  evidenceBytes Int?
+
+  // NULL for a VIDEO claim: the reseller types no figure (CHECK: an IMAGE claim has one)
+  reportedOrganicViews Int?
   verifiedOrganicViews Int?
   targetGeoSharePct    Decimal? @db.Decimal(5, 2)
   geoVerified          Boolean  @default(false)
@@ -2417,8 +2424,57 @@ model ResellerViewBonusClaim {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  aiReview ResellerBonusAiReview?
+
   @@index([resellerId, status])
   @@index([status, payoutDueAt])
+}
+
+/// A presigned upload of a screen recording that no claim has taken yet (View Bonus v2 M2,
+/// monolith only: money_svc has no grant). Committing the claim sets consumedAt; the retention
+/// cron deletes the object of an unconsumed row older than 24 hours.
+model ResellerBonusEvidenceUpload {
+  id                String    @id @default(cuid())
+  resellerId        String // logical reference to ResellerProfile.id (no FK)
+  videoSubmissionId String // logical reference to ResellerVideoSubmission.id (no FK)
+  objectKey         String    @unique
+  contentType       String // the declared, signed Content-Type
+  declaredBytes     Int // the signed Content-Length
+  expiresAt         DateTime // when the presigned PUT URL stops working
+  consumedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([consumedAt, createdAt])
+  @@index([resellerId, createdAt])
+}
+
+/// The AI pre-screen of one screen-recording claim (View Bonus v2 M2). Monolith only: money_svc
+/// has no grant and no mirror, so handles and captions never reach money-service (R14). The model
+/// output in analysisJson is cleared with the 90-day evidence purge (R15). The lane only sorts the
+/// admin queue: it approves and rejects nothing.
+model ResellerBonusAiReview {
+  id      String                 @id @default(cuid())
+  claimId String                 @unique
+  claim   ResellerViewBonusClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+
+  status          String    @default("QUEUED") // 'QUEUED' | 'PROCESSING' | 'DONE' | 'FAILED' (CHECK)
+  attempts        Int       @default(0)
+  triageLane      String? // 'GREEN' | 'AMBER' | 'RED' (CHECK)
+  confidence      Decimal?  @db.Decimal(4, 3)
+  extractedViews  Int?
+  extractedGeoPct Decimal?  @db.Decimal(5, 2) // computed in TypeScript, never taken from the model
+  analysisJson    Json?
+  modelName       String?
+  errorCode       String?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  purgedAt        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, updatedAt])
+  @@index([triageLane])
 }
 
 /// Append-only audit trail. The `reseller_audit_append_only` trigger refuses

@@ -6,6 +6,7 @@
  *   POST /v1/reseller/contracts/:contractId/terminate-breach
  *   POST /v1/reseller/resellers/:id/payout-details/reveal
  *   POST /v1/reseller/bonus-claims/:claimId/decide            (Milestone 4)
+ *   POST /v1/reseller/bonus-claims/batch-decide               (View Bonus v2 M2, APPROVE only)
  *   POST /v1/reseller/resellers/:id/payout-wallet             (hardening 2026-12-21)
  *
  * Each runs behind JwtAuthGuard + AdminGuard + StepUpGuard (`money-service:payout-approval`, one
@@ -42,6 +43,7 @@ import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interc
 import { ResellerAdminService } from './reseller-admin.service';
 import { ResellerBonusService } from './reseller-bonus.service';
 import {
+  BONUS_BATCH_APPROVE_MAX,
   BONUS_PAYOUT_METHODS,
   REFUND_REASONS,
   USDT_TRC20_METHOD,
@@ -183,6 +185,34 @@ export const bonusDecisionBodySchema = z
       : value
   );
 
+/**
+ * The batch approval body (View Bonus v2 M2). The action is the literal `APPROVE`: a batch can
+ * never pay. Each claim carries the values the admin reviewed. Strict, 1 to 50 distinct claims.
+ */
+export const bonusBatchDecisionBodySchema = z
+  .object({
+    action: z.literal('APPROVE'),
+    claims: z
+      .array(
+        z
+          .object({
+            claimId: z.string().trim().min(1).max(64),
+            expectedViews: z.number().int().min(0).max(2_000_000_000),
+            expectedTargetGeoSharePct: percent.optional(),
+            expectedBotCheckPassed: z.boolean(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(BONUS_BATCH_APPROVE_MAX),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      new Set(value.claims.map((c) => c.claimId)).size === value.claims.length,
+    { message: 'A claim is listed twice', path: ['claims'] }
+  );
+
 function parseBody<T>(
   schema: z.ZodType<T, z.ZodTypeDef, unknown>,
   body: unknown
@@ -301,6 +331,26 @@ export class ResellerAdminController {
       resellerId: id,
       adminId: request.user.id,
       payoutWalletTrc20: input.payoutWalletTrc20,
+    });
+  }
+
+  /**
+   * View Bonus v2 M2: approve up to 50 claims with ONE Step-Up token. APPROVE only, so nothing is
+   * paid; a claim that moved since the admin saw it comes back in `skipped`.
+   */
+  @Post('bonus-claims/batch-decide')
+  @HttpCode(200)
+  @UseGuards(StepUpGuard)
+  @RequireStepUp(PAYOUT_STEP_UP_AUDIENCE_APPROVAL)
+  @UseInterceptors(IdempotencyInterceptor)
+  batchDecideBonusClaims(
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest
+  ) {
+    const input = parseBody(bonusBatchDecisionBodySchema, body);
+    return this.bonus.batchApproveBonusClaims({
+      adminId: request.user.id,
+      claims: input.claims,
     });
   }
 
