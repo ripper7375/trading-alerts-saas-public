@@ -26,8 +26,8 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
-- **Reseller View Bonus v2 M2 (2026-12-22) - OPEN (Davin):** built on `feat/reseller-view-bonus-m2`, not committed.
-  Order: apply `20261222010000_reseller_view_bonus_v2_m2` (after M1's), deploy money-service, then Vercel. Both new
+- **Reseller View Bonus v2 M2 (2026-12-22) - OPEN (Davin):** Draft PR from `feat/reseller-view-bonus-m2`, do not merge yet.
+  Order: apply `20261222010000_reseller_view_bonus_v2_m2` (after M1's), then merge (deploys money-service and Vercel together). Both new
   switches stay off and new drafts stay v3.1 until Pre-M2 closes (3-phone benchmark, evidence bucket + CORS, paid
   `GEMINI_API_KEY`). See the [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m2.md).
 - **Reseller View Bonus v2 M1 (2026-12-22) - OPEN (Davin):** committed on `feat/reseller-view-bonus-m1`, not pushed. Apply

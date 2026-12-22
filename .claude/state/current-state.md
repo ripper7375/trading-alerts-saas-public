@@ -74,8 +74,8 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-22 reseller-view-bonus-m2 -->
 
-> **Reseller View Bonus v2, Milestone 2 (2026-12-22): screen-recording upload, AI pre-screen and batch approval built and verified in worktree `.claude/worktrees/reseller-m2`, branch `feat/reseller-view-bonus-m2` (from `origin/main` `acf03f1e`). Not committed, not pushed; migration `20261222010000_reseller_view_bonus_v2_m2` not applied anywhere.**
-> **Needs from Davin:** review and commit; the deviations in the handoff (commit route `maxDuration` 300 instead of 60; batch approval for GREEN recording claims only; the USD 100 monthly review figure); a separate security PR for the `mysql2` advisory, which predates this work and fails the CI audit gate. Both switches stay off and new drafts stay v3.1 until Pre-M2 closes.
+> **Reseller View Bonus v2, Milestone 2 (2026-12-22): screen-recording upload, AI pre-screen and batch approval built and verified; committed on `feat/reseller-view-bonus-m2`, rebased on `origin/main` `7480bcf3`, opened as a Draft PR (`MIGRATE FIRST`), not merged; migration `20261222010000_reseller_view_bonus_v2_m2` not applied anywhere.**
+> **Needs from Davin:** review; apply that migration before any merge; set or knowingly leave unset the new Vercel variables; sign off the `money-service` runtime change; the deviations in the handoff (commit route `maxDuration` 300 instead of 60; batch approval for GREEN recording claims only; the USD 100 monthly review figure). Both switches stay off and new drafts stay v3.1 until Pre-M2 closes.
 > **Changed & verified:** `tsc` 0 (both apps), lint 0, root Jest 891 suites / 27779 passed, money-service 92 suites / 1750 passed, reseller Postgres specs 129 passed on a scratch PostgreSQL 18 with all migrations.
 > **Unconfirmed / found:** nothing ran against real R2, Gemini or Vercel; no screen was viewed in a browser; `application.pg.spec.ts` not re-run. Details: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m2.md).
 

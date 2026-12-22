@@ -1,8 +1,8 @@
 # Reseller View Bonus v2: Milestone 2 completion handoff (2026-12-22)
 
-**Status:** M2 built and verified locally. **Not committed**, not pushed, merged, deployed, or applied to `<STAGING_DB>` / `<PROD_DB>`. Both new switches are off and new contract drafts stay **v3.1**.
+**Status:** M2 built, verified, committed and opened as a Draft PR. **Not merged**, not deployed, and the migration is not applied to `<STAGING_DB>` / `<PROD_DB>`. Both new switches are off and new contract drafts stay **v3.1**.
 
-- Worktree `D:\SaaS\.claude\worktrees\reseller-m2`, branch `feat/reseller-view-bonus-m2`, base `origin/main` `acf03f1e`.
+- Worktree `D:\SaaS\.claude\worktrees\reseller-m2`, branch `feat/reseller-view-bonus-m2`, built on `origin/main` `acf03f1e`, rebased on `7480bcf3`.
 - Spec: addendum v2.0 §3.2, §4, §5 (untracked, in `D:\SaaS`); ADR: `docs/adr/102-gemini-paid-tier-for-reseller-recording-review.md`.
 - **Migration:** `20261222010000_reseller_view_bonus_v2_m2` (after M1's `20261222000000_reseller_view_bonus_v2_m1`).
 
@@ -10,8 +10,8 @@
 
 1. Keep the reseller program off. Leave `RESELLER_VIDEO_EVIDENCE_ENABLED` and `RESELLER_AI_REVIEW_ENABLED` unset.
 2. Apply M1's migration if not yet applied (its header), then M2's.
-3. Deploy **money-service** (it must read a `NULL` `reportedOrganicViews`).
-4. Deploy **Vercel**.
+3. Merge the PR. **One merge starts both auto-deploys** (money-service and Vercel), so they cannot be ordered by merging; with both switches off no `NULL` `reportedOrganicViews` is ever written, so either may finish first.
+4. Confirm the **money-service** deploy succeeded (it must read a `NULL` `reportedOrganicViews`) before any switch goes on.
 5. Only after Pre-M2 closes: create the evidence bucket and CORS, set the variables below, **rebuild** (the CSP host is fixed at build time), then turn the switches on. Flipping new drafts to v3.3 is a separate later change (`DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION`).
 
 The M2 migration keeps a database default `evidenceType = 'IMAGE'`, so the old build can still file claims between steps 2 and 4. (M1's migration has no such window: see its handoff.)
@@ -67,12 +67,12 @@ The M2 migration keeps a database default `evidenceType = 'IMAGE'`, so the old b
 | PG crypto-ledger, directory, portal, redeem, report-sold, usdt                         | 0     | 46 passed                               |
 | All migrations on an empty PostgreSQL 18 (`prisma migrate deploy`)                     | 0     | no drift on the M2 tables or columns    |
 | Prettier check on changed files                                                        | 0     |                                         |
-| `pnpm audit --prod --audit-level=high`                                                 | **1** | pre-existing, see below                 |
+| `pnpm audit --prod --audit-level=high` (after the rebase)                              | 0     | `mysql2` 3.27.0 from PR #636            |
 
 A temporary end-to-end spec also ran the whole flow on the real schema (upload intent, commit, AI review with a fake model, queue, retry, recovery, retention) with R2 faked, passed, and was deleted.
 
 - **`application.pg.spec.ts`** was not re-run; M1 recorded that it fails on a stale wallet fixture.
-- **`pnpm audit`:** one high advisory (`mysql2` under `prisma`, GHSA-f763-mv98-7rv9) also fails on the base lockfile. The blocking CI audit gate will therefore fail on any PR until a dedicated security PR raises it (override changes are not allowed on feature branches). `@google/genai` adds no advisory.
+- **After the rebase** on `7480bcf3`: frozen-lockfile install, audit, client generation, `validate:types`, `validate:lint` and money-service `tsc` all exit 0. The only conflict was in `.claude/state`, so the Jest suites were not re-run locally.
 
 **Not checked:** nothing ran against real R2, Gemini or Vercel; no screen was viewed in a browser (the worktree has no `.env`; the two new screens have component tests); CORS is not applied; model accuracy is unmeasured; the translations are drafts.
 
