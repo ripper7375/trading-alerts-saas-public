@@ -7,7 +7,8 @@
  * why the real table governs. `WiseTransferStateReducer` coverage proves
  * the at-most-once guards (§5.3) and the staleness guard (§5.4) against a
  * mocked `PrismaService`, mirroring `dlocal-webhook.controller.spec.ts`'s
- * `$transaction` mock pattern.
+ * `$transaction` mock pattern. The retry block at the end uses an in-memory
+ * fake instead, because that mock pattern never rolls anything back.
  */
 import { Test } from '@nestjs/testing';
 import type { WiseWebhookEvent } from '@prisma/client';
@@ -17,6 +18,116 @@ import { createPrismaMock } from '../../test-utils/prisma-mock';
 import { WiseStateMapper } from '../services/wise-state.mapper';
 import { WiseTransferStateReducer } from '../services/wise-transfer-state.reducer';
 import type { WiseWebhookEnvelope } from '../wise.types';
+
+type FakeRow = Record<string, unknown>;
+type FakeTables = Record<string, FakeRow[]>;
+
+/**
+ * In-memory Prisma with real commit/rollback: `$transaction` works on a copy
+ * of the tables and only replaces the committed ones if the callback
+ * resolves. A write that goes through the outer client is committed at once,
+ * exactly like a statement outside a transaction. `failNext` makes one call
+ * reject before it writes anything.
+ */
+function createTransactionalFakePrisma(initial: FakeTables) {
+  const copyTables = (tables: FakeTables): FakeTables =>
+    Object.fromEntries(
+      Object.entries(tables).map(([name, rows]) => [
+        name,
+        rows.map((row) => ({ ...row })),
+      ])
+    );
+
+  const matches = (row: FakeRow, where: FakeRow): boolean =>
+    Object.entries(where).every(([field, expected]) =>
+      typeof expected === 'object' && expected !== null && 'not' in expected
+        ? row[field] !== expected.not
+        : row[field] === expected
+    );
+
+  const applyData = (row: FakeRow, data: FakeRow): void => {
+    for (const [field, value] of Object.entries(data)) {
+      const step = value as { increment?: number; decrement?: number } | null;
+      if (step?.increment !== undefined) {
+        row[field] = (row[field] as number) + step.increment;
+      } else if (step?.decrement !== undefined) {
+        row[field] = (row[field] as number) - step.decrement;
+      } else {
+        row[field] = value;
+      }
+    }
+  };
+
+  let committed = copyTables(initial);
+  let failingCall: string | null = null;
+
+  const createClient = (tables: () => FakeTables) =>
+    Object.fromEntries(
+      Object.keys(initial).map((name) => {
+        const call = async <T>(method: string, run: () => T): Promise<T> => {
+          if (failingCall === `${name}.${method}`) {
+            failingCall = null;
+            throw new Error(`simulated failure in ${name}.${method}`);
+          }
+          return run();
+        };
+        const find = (where: FakeRow): FakeRow | undefined =>
+          tables()[name].find((row) => matches(row, where));
+        const findOrThrow = (where: FakeRow): FakeRow => {
+          const row = find(where);
+          if (!row) throw new Error(`no ${name} row matches`);
+          return row;
+        };
+
+        return [
+          name,
+          {
+            findUnique: ({ where }: { where: FakeRow }) =>
+              call('findUnique', () => {
+                const row = find(where);
+                return row ? { ...row } : null;
+              }),
+            findUniqueOrThrow: ({ where }: { where: FakeRow }) =>
+              call('findUniqueOrThrow', () => ({ ...findOrThrow(where) })),
+            update: ({ where, data }: { where: FakeRow; data: FakeRow }) =>
+              call('update', () => {
+                const row = findOrThrow(where);
+                applyData(row, data);
+                return { ...row };
+              }),
+            updateMany: ({ where, data }: { where: FakeRow; data: FakeRow }) =>
+              call('updateMany', () => {
+                const rows = tables()[name].filter((row) =>
+                  matches(row, where)
+                );
+                rows.forEach((row) => applyData(row, data));
+                return { count: rows.length };
+              }),
+          },
+        ];
+      })
+    );
+
+  return {
+    client: {
+      ...createClient(() => committed),
+      $transaction: async <T>(
+        callback: (tx: unknown) => Promise<T>
+      ): Promise<T> => {
+        const working = copyTables(committed);
+        const result = await callback(createClient(() => working));
+        committed = working;
+        return result;
+      },
+    },
+    failNext: (call: string): void => {
+      failingCall = call;
+    },
+    row: (table: string, id: string): FakeRow | undefined =>
+      committed[table].find((row) => row.id === id),
+    snapshot: (): FakeTables => copyTables(committed),
+  };
+}
 
 describe('WiseStateMapper', () => {
   const mapper = new WiseStateMapper();
@@ -328,6 +439,188 @@ describe('WiseTransferStateReducer', () => {
         processedAt: expect.any(Date),
         skippedReason: 'transfer-not-found',
       },
+    });
+  });
+
+  describe('when BullMQ retries an attempt that failed part-way', () => {
+    const PAID_AT = '2026-07-26T10:00:00.000Z';
+    const REFUNDED_AT = '2026-07-26T11:00:00.000Z';
+
+    function tablesBeforePayment(): FakeTables {
+      return {
+        wiseTransfer: [{ ...wiseTransfer }],
+        disbursementTransaction: [
+          {
+            ...disbursementTransaction,
+            status: 'PROCESSING',
+            completedAt: null,
+            failedAt: null,
+          },
+        ],
+        commission: [{ ...commission, status: 'APPROVED', paidAt: null }],
+        affiliateProfile: [
+          { id: 'aff-1', pendingCommissions: 100, paidCommissions: 0 },
+        ],
+        wiseWebhookEvent: [
+          {
+            id: 'evt-1',
+            processed: false,
+            processedAt: null,
+            skippedReason: null,
+          },
+        ],
+      };
+    }
+
+    function tablesAfterPayment(): FakeTables {
+      const paidAt = new Date(PAID_AT);
+      return {
+        ...tablesBeforePayment(),
+        wiseTransfer: [
+          {
+            ...wiseTransfer,
+            previousState: 'processing',
+            currentState: 'outgoing_payment_sent',
+            lastEventOccurredAt: paidAt,
+            balanceAppliedAt: paidAt,
+          },
+        ],
+        disbursementTransaction: [
+          {
+            ...disbursementTransaction,
+            status: 'COMPLETED',
+            completedAt: paidAt,
+            failedAt: null,
+          },
+        ],
+        commission: [{ ...commission, status: 'PAID', paidAt }],
+        affiliateProfile: [
+          { id: 'aff-1', pendingCommissions: 0, paidCommissions: 100 },
+        ],
+      };
+    }
+
+    async function setup(tables: FakeTables) {
+      const fake = createTransactionalFakePrisma(tables);
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          WiseTransferStateReducer,
+          WiseStateMapper,
+          { provide: PrismaService, useValue: fake.client },
+        ],
+      }).compile();
+      return { fake, reducer: moduleRef.get(WiseTransferStateReducer) };
+    }
+
+    it.each([
+      'disbursementTransaction.update',
+      'wiseTransfer.updateMany',
+      'commission.update',
+      'affiliateProfile.update',
+      'wiseWebhookEvent.update',
+    ])(
+      'outgoing_payment_sent ends PAID with one balance move after %s failed',
+      async (failingCall) => {
+        const { fake, reducer } = await setup(tablesBeforePayment());
+        const event = stateChangeEvent('outgoing_payment_sent', PAID_AT);
+
+        fake.failNext(failingCall);
+        await expect(reducer.reduceTransferEvent(event)).rejects.toThrow(
+          `simulated failure in ${failingCall}`
+        );
+        await reducer.reduceTransferEvent(event);
+
+        expect(fake.row('commission', 'comm-1')).toMatchObject({
+          status: 'PAID',
+          paidAt: new Date(PAID_AT),
+        });
+        expect(fake.row('affiliateProfile', 'aff-1')).toMatchObject({
+          pendingCommissions: 0,
+          paidCommissions: 100,
+        });
+        expect(fake.row('disbursementTransaction', 'dt-1')).toMatchObject({
+          status: 'COMPLETED',
+        });
+        expect(fake.row('wiseWebhookEvent', 'evt-1')).toMatchObject({
+          processed: true,
+          skippedReason: null,
+        });
+      }
+    );
+
+    it.each([
+      'disbursementTransaction.update',
+      'wiseTransfer.updateMany',
+      'commission.update',
+      'affiliateProfile.update',
+      'wiseWebhookEvent.update',
+    ])(
+      'funds_refunded ends APPROVED with one balance restore after %s failed',
+      async (failingCall) => {
+        const { fake, reducer } = await setup(tablesAfterPayment());
+        const event = stateChangeEvent('funds_refunded', REFUNDED_AT);
+
+        fake.failNext(failingCall);
+        await expect(reducer.reduceTransferEvent(event)).rejects.toThrow(
+          `simulated failure in ${failingCall}`
+        );
+        await reducer.reduceTransferEvent(event);
+
+        expect(fake.row('commission', 'comm-1')).toMatchObject({
+          status: 'APPROVED',
+          paidAt: null,
+        });
+        expect(fake.row('affiliateProfile', 'aff-1')).toMatchObject({
+          pendingCommissions: 100,
+          paidCommissions: 0,
+        });
+        expect(fake.row('disbursementTransaction', 'dt-1')).toMatchObject({
+          status: 'FAILED',
+        });
+        expect(fake.row('wiseWebhookEvent', 'evt-1')).toMatchObject({
+          processed: true,
+          skippedReason: null,
+        });
+      }
+    );
+
+    it('commits nothing from the failed attempt, so the event stays unprocessed if every retry fails', async () => {
+      const { fake, reducer } = await setup(tablesBeforePayment());
+      const before = fake.snapshot();
+
+      fake.failNext('affiliateProfile.update');
+      await expect(
+        reducer.reduceTransferEvent(
+          stateChangeEvent('outgoing_payment_sent', PAID_AT)
+        )
+      ).rejects.toThrow('simulated failure in affiliateProfile.update');
+
+      expect(fake.snapshot()).toEqual(before);
+    });
+
+    it('still skips an older event as stale-order once the retry has succeeded', async () => {
+      const { fake, reducer } = await setup(tablesBeforePayment());
+      const event = stateChangeEvent('outgoing_payment_sent', PAID_AT);
+
+      fake.failNext('commission.update');
+      await expect(reducer.reduceTransferEvent(event)).rejects.toThrow(
+        'simulated failure in commission.update'
+      );
+      await reducer.reduceTransferEvent(event);
+      await reducer.reduceTransferEvent(
+        stateChangeEvent('processing', '2026-07-26T09:59:59.000Z')
+      );
+
+      expect(fake.row('wiseWebhookEvent', 'evt-1')).toMatchObject({
+        processed: true,
+        skippedReason: 'stale-order',
+      });
+      expect(fake.row('wiseTransfer', 'wt-1')).toMatchObject({
+        currentState: 'outgoing_payment_sent',
+      });
+      expect(fake.row('commission', 'comm-1')).toMatchObject({
+        status: 'PAID',
+      });
     });
   });
 });
