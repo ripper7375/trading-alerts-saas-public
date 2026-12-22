@@ -26,7 +26,7 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
-- **Reseller View Bonus v2 M1 (2026-12-22) - OPEN (Davin):** built on `feat/reseller-view-bonus-m1`, uncommitted. Apply
+- **Reseller View Bonus v2 M1 (2026-12-22) - OPEN (Davin):** committed on `feat/reseller-view-bonus-m1`, not pushed. Apply
   `20261222000000_reseller_view_bonus_v2_m1`, then deploy the monolith and money-service at once, program off. Read the
   v3.3 wording first. Follow-up: give `application.pg.spec.ts` a checksummed `wallet()`. See the
   [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m1.md).

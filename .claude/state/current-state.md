@@ -74,8 +74,8 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-22 reseller-view-bonus-m1 -->
 
-> **Reseller View Bonus v2, Milestone 1 (2026-12-22): built and verified in worktree `.claude/worktrees/reseller-m1`, branch `feat/reseller-view-bonus-m1` (from `origin/main` `fe1c2048`). Not committed, not pushed; migration `20261222000000_reseller_view_bonus_v2_m1` not applied anywhere.**
-> **Needs from Davin:** review and commit; read the v3.3 agreement wording and the translation drafts; follow the rollout order (migration, then monolith and money-service at once) with the reseller program off. v3.1 stays the version for new drafts until M2 is live.
+> **Reseller View Bonus v2, Milestone 1 (2026-12-22): built and verified in worktree `.claude/worktrees/reseller-m1`, branch `feat/reseller-view-bonus-m1` (from `origin/main` `fe1c2048`). Committed (`c85a08dd`), not pushed; migration `20261222000000_reseller_view_bonus_v2_m1` not applied anywhere.**
+> **Needs from Davin:** review; read the v3.3 agreement wording and the translation drafts; follow the rollout order (migration, then monolith and money-service at once) with the reseller program off. v3.1 stays the version for new drafts until M2 is live.
 > **Verified:** `tsc` 0 (both apps), lint 0, root Jest 883 suites / 27624 passed, money-service 92 suites / 1735 passed, reseller Postgres specs 124 passed. `application.pg.spec.ts` fails on a stale wallet fixture older than this work. Details and deviations: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m1.md).
 
 <!-- session 2026-12-21 pro-guardrails -->

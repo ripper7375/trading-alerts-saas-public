@@ -1,6 +1,6 @@
 # Reseller View Bonus v2: Milestone 1 completion handoff (2026-12-22)
 
-**Status:** M1 built and verified locally. Not committed, pushed, merged, deployed, or applied to
+**Status:** M1 built and verified locally. Committed (`c85a08dd`); not pushed, merged, deployed, or applied to
 `<STAGING_DB>` / `<PROD_DB>`. The v3.3 agreement cannot be created through any route yet.
 
 - Worktree `D:\SaaS\.claude\worktrees\reseller-m1`, branch `feat/reseller-view-bonus-m1`.
