@@ -49,15 +49,35 @@ export function useCheckoutRenewal(): CheckoutRenewal {
   return useContext(RenewalContext);
 }
 
-type RenewalCheck = 'checking' | 'allowed' | 'denied';
+/** What the server's subscription read says a PRO visitor may still do here. */
+type ProAccess = 'checking' | 'renewal' | 'trial' | 'denied';
+
+/**
+ * A running no-card trial and no plan yet: the account is PRO, and may still
+ * subscribe before the trial ends.
+ */
+function isInTrialOnly(data: {
+  subscription?: unknown;
+  trial?: { status?: string; endsAt?: string | null };
+}): boolean {
+  return (
+    data?.subscription === null &&
+    data.trial?.status === 'ACTIVE' &&
+    Date.parse(data.trial.endsAt ?? '') > Date.now()
+  );
+}
 
 /**
  * Shared existing sign-in and active-PRO boundaries for all checkout routes.
  *
- * One exception to the active-PRO boundary (S4, W6): `?renew=1` opens the
- * checkout for a PRO user whose plan is a dLocal one, and only when
- * `GET /api/subscription` offers `renew_now`. The marker alone proves nothing;
- * the create-payment route decides again on the server.
+ * Two exceptions to the active-PRO boundary, both read from
+ * `GET /api/subscription` and decided again by the server when money is asked
+ * for:
+ *
+ * - `?renew=1` (S4, W6) opens the checkout for a PRO user whose plan is a
+ *   dLocal one, when the read offers `renew_now`. The marker alone proves
+ *   nothing.
+ * - a user whose PRO is only a running trial may subscribe before it ends.
  */
 export function CheckoutAccess({
   children,
@@ -73,16 +93,16 @@ export function CheckoutAccess({
   const callbackUrl = `${pathname}${query ? `?${query}` : ''}`;
   const renewalRequested = wantsRenewal(searchParams);
   const isPro = session?.user?.tier === 'PRO';
-  const [renewalCheck, setRenewalCheck] = useState<RenewalCheck>('checking');
+  const [proAccess, setProAccess] = useState<ProAccess>('checking');
   const [renewalExpiresAt, setRenewalExpiresAt] = useState<string | null>(null);
   useEffect(() => {
     if (status === 'unauthenticated')
       router.replace(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   }, [status, router, callbackUrl]);
   useEffect(() => {
-    if (!renewalRequested || !isPro) return;
+    if (!isPro) return;
     let cancelled = false;
-    setRenewalCheck('checking');
+    setProAccess('checking');
     fetch('/api/subscription')
       .then((response) => {
         if (!response.ok) throw new Error('subscription unavailable');
@@ -90,17 +110,20 @@ export function CheckoutAccess({
       })
       .then((data) => {
         if (cancelled) return;
-        const allowed =
+        const renewal =
+          renewalRequested &&
           Array.isArray(data?.allowedActions) &&
           data.allowedActions.includes('renew_now') &&
           data?.subscription?.provider === 'DLOCAL';
         setRenewalExpiresAt(
-          allowed ? (data.subscription.expiresAt ?? null) : null
+          renewal ? (data.subscription.expiresAt ?? null) : null
         );
-        setRenewalCheck(allowed ? 'allowed' : 'denied');
+        setProAccess(
+          renewal ? 'renewal' : isInTrialOnly(data) ? 'trial' : 'denied'
+        );
       })
       .catch(() => {
-        if (!cancelled) setRenewalCheck('denied');
+        if (!cancelled) setProAccess('denied');
       });
     return () => {
       cancelled = true;
@@ -117,10 +140,11 @@ export function CheckoutAccess({
     );
   // Already PRO tier notification
   if (session.user.tier === 'PRO') {
-    if (renewalRequested && renewalCheck === 'checking') {
+    if (proAccess === 'checking') {
       return <CheckoutFallback />;
     }
-    if (renewalRequested && renewalCheck === 'allowed') {
+    if (proAccess === 'trial') return <>{children}</>;
+    if (proAccess === 'renewal') {
       return (
         <RenewalContext.Provider
           value={{ renewing: true, expiresAt: renewalExpiresAt }}

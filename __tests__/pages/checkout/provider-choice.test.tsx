@@ -425,7 +425,7 @@ describe('checkout access boundaries', () => {
 
   it.each(routes)(
     'shows the existing active-PRO notice instead of purchasing on $path',
-    ({ path, Page }) => {
+    async ({ path, Page }) => {
       setRoute(path);
       mockUseSession.mockReturnValue({
         data: { user: { id: 'buyer-1', tier: 'PRO' } },
@@ -433,7 +433,9 @@ describe('checkout access boundaries', () => {
       });
       render(<Page />);
       expect(
-        screen.getByRole('heading', { name: "You're Already a PRO Member" })
+        await screen.findByRole('heading', {
+          name: "You're Already a PRO Member",
+        })
       ).toBeInTheDocument();
       expect(
         screen.getByRole('link', { name: 'Manage Subscription' })
@@ -443,7 +445,9 @@ describe('checkout access boundaries', () => {
         screen.queryByRole('button', { name: 'Continue to Payment' })
       ).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Country')).not.toBeInTheDocument();
-      expect(mockFetch).not.toHaveBeenCalled();
+      // the one read that tells a trial account apart from a paying one
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch).toHaveBeenCalledWith('/api/subscription');
     }
   );
 });

@@ -198,14 +198,17 @@ afterEach(() => {
 });
 
 describe('the renewal gate on the checkout routes', () => {
-  it('without the marker an active PRO user is still stopped, and nothing is requested', () => {
+  it('without the marker an active PRO user with a plan is still stopped, after one subscription read', async () => {
     setRoute('/checkout/dlocal?plan=MONTHLY');
     subscriptionIs(dLocalSubscription);
 
     render(<DLocalCheckoutPage />);
 
-    expect(alreadyPro()).toBeInTheDocument();
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText("You're Already a PRO Member")
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Country')).toBeNull();
+    expect(subscriptionCalls()).toHaveLength(1);
   });
 
   it('with the marker, opens the checkout once the server offers renew_now for a dLocal plan', async () => {
