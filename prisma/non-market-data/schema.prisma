@@ -2927,3 +2927,68 @@ model SignupAllowance {
   @@index([didHash])
   @@map("signup_allowances")
 }
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// FREE SAMPLE CODES (Milestone 1: data and issuing)
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// CHECK constraints and the partial unique index "SampleCode_one_per_user" are
+// hand-written in migration 20261222010000_free_sample_codes_m1. No FK to User.
+
+/// One admin issue of free-sample codes to a holder: the admin themself or one reseller.
+model SampleCodeBatch {
+  id               String   @id @default(cuid())
+  batchNumber      String   @unique // e.g. "FS-20261222-7Q4K"
+  holderType       String   // 'ADMIN' | 'RESELLER' (CHECK)
+  holderUserId     String   // logical User.id of the admin, or of the reseller's account
+  holderResellerId String?  // ResellerProfile.id when holderType = 'RESELLER'
+  codeCount        Int
+  trialDays        Int      // copied from SystemConfig at issue
+  expiresAt        DateTime // unredeemed codes stop working
+  campaign         String?  // marketing label, e.g. "TikTok-Dec"
+  note             String?
+  createdBy        String   // admin User.id
+  createdAt        DateTime @default(now())
+
+  codes SampleCode[]
+
+  @@index([holderResellerId, createdAt])
+  @@index([holderUserId, createdAt])
+  @@index([createdAt])
+}
+
+/// A free PRO trial code. EXPIRED is derived from expiresAt, never stored.
+model SampleCode {
+  id               String          @id @default(cuid())
+  code             String          @unique // FREE-<TAG>-<10 chars>
+  sequenceLabel    String          @unique // "<batchNumber>-001"
+  batchId          String
+  batch            SampleCodeBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  holderType       String
+  holderUserId     String
+  holderResellerId String?
+  status           String          @default("ACTIVE") // 'ACTIVE' | 'REDEEMED' | 'REVOKED'
+  trialDays        Int
+  expiresAt        DateTime
+
+  handedOutAt   DateTime? // holder marked "given to someone"
+  handedOutNote String?   // short label, no recipient personal data
+
+  redeemedByUserId   String? // logical User.id
+  redeemedAt         DateTime?
+  redeemerCountry    String?
+  redeemerIpHash     String? // keyed HMAC, purged after 90 days (M5)
+  redeemerDeviceHash String? // keyed HMAC, purged after 90 days (M5)
+
+  revokedAt    DateTime?
+  revokedBy    String?
+  revokeReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([batchId])
+  @@index([holderResellerId, status])
+  @@index([holderUserId, status])
+  @@index([redeemerDeviceHash])
+  @@index([redeemerIpHash, redeemedAt])
+}
