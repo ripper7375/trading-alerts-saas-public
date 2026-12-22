@@ -163,7 +163,9 @@ export function isMultipart(request: Request): boolean {
 export async function forwardPrivileged(
   request: NextRequest,
   path: string,
-  body: unknown
+  body: unknown,
+  /** Shapes money-service's answer before it goes to the browser. */
+  present?: (data: unknown) => unknown
 ): Promise<NextResponse> {
   const headers = new Headers({ 'Content-Type': 'application/json' });
   for (const name of ['X-Payout-Step-Up', 'Idempotency-Key']) {
@@ -180,7 +182,7 @@ export async function forwardPrivileged(
     path,
     { forwardHeaders: ['X-Payout-Step-Up'] }
   );
-  return adminJson(data);
+  return adminJson(present ? present(data) : data);
 }
 
 /** The client address for an audit row (`x-forwarded-for` first hop), or null. */

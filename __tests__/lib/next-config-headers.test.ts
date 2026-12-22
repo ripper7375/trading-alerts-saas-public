@@ -369,3 +369,39 @@ describe('WS-18: every path gets its CSP from exactly one place', () => {
     });
   });
 });
+
+describe('security headers: the reseller evidence bucket (View Bonus v2 M2)', () => {
+  const saved = {
+    bucket: process.env['R2_RESELLER_BUCKET'],
+    account: process.env['R2_ACCOUNT_ID'],
+  };
+  const restore = (name: string, value: string | undefined): void => {
+    if (value === undefined) Reflect.deleteProperty(process.env, name);
+    else process.env[name] = value;
+  };
+  afterAll(() => {
+    restore('R2_RESELLER_BUCKET', saved.bucket);
+    restore('R2_ACCOUNT_ID', saved.account);
+  });
+
+  it('adds the exact R2 host to connect-src at build time, never a wildcard', async () => {
+    process.env['R2_RESELLER_BUCKET'] = 'reseller-evidence';
+    process.env['R2_ACCOUNT_ID'] = 'abc123';
+    const csp = (await headersFor('production')).get(
+      'Content-Security-Policy'
+    ) as string;
+
+    expect(directive(csp, 'connect-src').split(' ')).toContain(
+      'https://reseller-evidence.abc123.r2.cloudflarestorage.com'
+    );
+    expect(csp).not.toContain('*.r2.cloudflarestorage.com');
+  });
+
+  it('adds nothing while the variables are unset', async () => {
+    restore('R2_RESELLER_BUCKET', undefined);
+    const csp = (await headersFor('production')).get(
+      'Content-Security-Policy'
+    ) as string;
+    expect(csp).not.toContain('r2.cloudflarestorage.com');
+  });
+});

@@ -15,6 +15,7 @@ import {
   NONCE_HEADER,
   buildContentSecurityPolicy,
   generateCspNonce,
+  r2EvidenceOrigin,
 } from '@/lib/security/csp';
 
 type Header = { key: string; value: string };
@@ -157,5 +158,57 @@ describe('buildContentSecurityPolicy', () => {
         'content-security-policy-report-only': policy,
       })
     ).toBe(nonce);
+  });
+});
+
+describe('the reseller evidence bucket origin (View Bonus v2 M2)', () => {
+  const ACCOUNT = '0123456789abcdef0123456789abcdef';
+  const saved = {
+    bucket: process.env['R2_RESELLER_BUCKET'],
+    account: process.env['R2_ACCOUNT_ID'],
+  };
+  const restore = (name: string, value: string | undefined): void => {
+    if (value === undefined) Reflect.deleteProperty(process.env, name);
+    else process.env[name] = value;
+  };
+  afterEach(() => {
+    restore('R2_RESELLER_BUCKET', saved.bucket);
+    restore('R2_ACCOUNT_ID', saved.account);
+  });
+
+  it.each(ENVIRONMENTS)(
+    'is the exact bucket host in both policies, never a wildcard (%s)',
+    async (nodeEnv, isProduction) => {
+      process.env['R2_RESELLER_BUCKET'] = 'reseller-evidence';
+      process.env['R2_ACCOUNT_ID'] = ACCOUNT;
+      const origin = `https://reseller-evidence.${ACCOUNT}.r2.cloudflarestorage.com`;
+
+      expect(r2EvidenceOrigin()).toBe(origin);
+      const nonce = buildContentSecurityPolicy('abc123', { isProduction });
+      const fixed = await staticPolicy(nodeEnv);
+      for (const csp of [nonce, fixed]) {
+        expect(directive(csp, 'connect-src').split(' ')).toContain(origin);
+        expect(csp).not.toContain('*.r2.cloudflarestorage.com');
+        // only connect-src: no media-src, the admin viewer opens a new tab
+        expect(csp.split(origin)).toHaveLength(2);
+        expect(csp).not.toContain('media-src');
+      }
+    }
+  );
+
+  it.each([
+    ['unset', undefined, ACCOUNT],
+    ['a bucket with a space', 'a b', ACCOUNT],
+    ['a bucket with a dot', 'a.b', ACCOUNT],
+    ['an injected directive', "x; script-src 'unsafe-inline'", ACCOUNT],
+    ['no account', 'reseller-evidence', undefined],
+  ])('adds nothing for %s', async (_name, bucket, account) => {
+    restore('R2_RESELLER_BUCKET', bucket);
+    restore('R2_ACCOUNT_ID', account);
+    expect(r2EvidenceOrigin()).toBeNull();
+    const nonce = buildContentSecurityPolicy('abc123', { isProduction: true });
+    const fixed = await staticPolicy('production');
+    expect(nonce).not.toContain('r2.cloudflarestorage.com');
+    expect(fixed).not.toContain('r2.cloudflarestorage.com');
   });
 });

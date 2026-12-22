@@ -213,6 +213,116 @@ describe('ResellerBonusService.decideBonusClaim', () => {
     service = moduleRef.get(ResellerBonusService);
   });
 
+  describe('batchApproveBonusClaims (View Bonus v2 M2)', () => {
+    const row = {
+      claimId: 'claim-1',
+      expectedViews: 12_345,
+      expectedTargetGeoSharePct: 70,
+      expectedBotCheckPassed: true,
+    };
+    const batch = (claims = [row]) =>
+      service.batchApproveBonusClaims({ adminId: 'admin-1', claims });
+    const approvedData = () =>
+      prisma.resellerViewBonusClaim.updateMany.mock.calls.map(
+        (call) => (call[0] as { data: Record<string, unknown> }).data
+      );
+
+    it('approves a recording claim (no reported views) with the expected values and marks the audit row', async () => {
+      arrange({ claim: { reportedOrganicViews: null } });
+
+      await expect(batch()).resolves.toEqual({
+        approved: [
+          {
+            claimId: 'claim-1',
+            calculatedBonusUsd: '50.00',
+            payoutDueAt: expect.any(String),
+          },
+        ],
+        skipped: [],
+      });
+      expect(approvedData()[0]).toMatchObject({
+        status: 'APPROVED',
+        verifiedOrganicViews: 12_345,
+        botCheckPassed: true,
+      });
+      expect(
+        prisma.resellerAuditLog.create.mock.calls[0]?.[0].data.metadata
+      ).toMatchObject({ batch: true });
+    });
+
+    it.each([
+      ['reported views', { reportedOrganicViews: 9_999 }],
+      [
+        'verified views',
+        { reportedOrganicViews: 12_345, verifiedOrganicViews: 11_000 },
+      ],
+      ['geo share', { targetGeoSharePct: { toString: () => '65.00' } }],
+    ])(
+      'skips a claim whose stored %s moved, writing nothing',
+      async (_n, over) => {
+        arrange({ claim: { reportedOrganicViews: null, ...over } });
+
+        await expect(batch()).resolves.toEqual({
+          approved: [],
+          skipped: [{ claimId: 'claim-1', code: 'CLAIM_VALUES_CHANGED' }],
+        });
+        expect(prisma.resellerViewBonusClaim.updateMany).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each([
+      ['APPROVED', { status: 'APPROVED' }, 'CLAIM_STATE_INVALID'],
+      ['REJECTED', { status: 'REJECTED' }, 'CLAIM_STATE_INVALID'],
+    ])('skips a claim already %s', async (_n, over, code) => {
+      arrange({ claim: { reportedOrganicViews: null, ...over } });
+      await expect(batch()).resolves.toMatchObject({
+        skipped: [{ claimId: 'claim-1', code }],
+      });
+    });
+
+    it('skips a lost race, a failed bot check and an unknown claim, and still does the others', async () => {
+      arrange({ claim: { reportedOrganicViews: null } });
+      prisma.resellerViewBonusClaim.updateMany
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValue({ count: 1 });
+      prisma.resellerViewBonusClaim.findUnique.mockImplementation(
+        (async (args: { where: { id: string } }) =>
+          args.where.id === 'gone'
+            ? null
+            : claim({
+                id: args.where.id,
+                reportedOrganicViews: null,
+              })) as never
+      );
+
+      const result = await batch([
+        row,
+        { ...row, claimId: 'gone' },
+        { ...row, claimId: 'claim-2', expectedBotCheckPassed: false },
+        { ...row, claimId: 'claim-3' },
+      ]);
+
+      expect(result.approved.map((a) => a.claimId)).toEqual(['claim-3']);
+      expect(result.skipped).toEqual([
+        { claimId: 'claim-1', code: 'CLAIM_STATE_INVALID' },
+        { claimId: 'gone', code: 'NOT_FOUND' },
+        { claimId: 'claim-2', code: 'BONUS_NOT_ELIGIBLE' },
+      ]);
+      // one transaction per claim: a refusal rolls back only its own
+      expect(prisma.$transaction).toHaveBeenCalledTimes(4);
+    });
+
+    it('never pays: no payout column is ever written', async () => {
+      arrange({ claim: { reportedOrganicViews: null } });
+      await batch();
+      for (const data of approvedData()) {
+        expect(data).not.toHaveProperty('paidAt');
+        expect(data).not.toHaveProperty('payoutReference');
+        expect(data['status']).toBe('APPROVED');
+      }
+    });
+  });
+
   it('answers 404 for an unknown claim', async () => {
     arrange({ claim: null });
     await expect(service.decideBonusClaim(approveInput)).rejects.toMatchObject({

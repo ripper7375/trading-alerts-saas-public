@@ -13,6 +13,9 @@
  *    (PAID or REJECTED; `paidAt`, else `reviewedAt`). Same order as the slips: the R2 object first,
  *    then `screenshotKey` is nulled and `retentionPurgedAt` set; the SHA-256 stays. An object a
  *    newer claim of the same video still points at (the key is content-addressed) is left alone.
+ *  - View Bonus v2 M2: a screen recording (`evidenceType` VIDEO) follows the same 90-day rule, in
+ *    the dedicated evidence bucket. The AI review's model output (`analysisJson`) is cleared with
+ *    it (`purgedAt`). A recording uploaded but never filed as a claim is deleted after 24 hours.
  *  - Spark Ads / Partnership Ads codes are nulled once their own expiry has passed.
  *  - The encrypted payout details are cleared 90 days after a TERMINATED reseller's final close.
  *
@@ -31,11 +34,14 @@
 
 import 'server-only';
 
+import { Prisma } from '.prisma/non-market-client';
+
 import { prisma } from '@/lib/db/prisma';
 
 import { UPLOAD_TTL_MS } from './application-ops';
 import { parseChecklist } from './application-scoring';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
+import { EVIDENCE_UPLOAD_PURGE_AFTER_MS } from './evidence-config';
 import { purgeTerminatedPayoutDetails } from './profile-ops';
 import {
   RESELLER_PREFIXES,
@@ -54,6 +60,9 @@ export interface ResellerRetentionResult {
   slipsFailed: number;
   screenshotsDeleted: number;
   screenshotsFailed: number;
+  aiReviewsPurged: number;
+  evidenceUploadsDeleted: number;
+  evidenceUploadsFailed: number;
   adCodesPurged: number;
   payoutDetailsPurged: number;
   applicationsPurged: number;
@@ -72,6 +81,9 @@ export async function runResellerRetention(
     slipsFailed: 0,
     screenshotsDeleted: 0,
     screenshotsFailed: 0,
+    aiReviewsPurged: 0,
+    evidenceUploadsDeleted: 0,
+    evidenceUploadsFailed: 0,
     adCodesPurged: 0,
     payoutDetailsPurged: 0,
     applicationsPurged: 0,
@@ -121,6 +133,22 @@ export async function runResellerRetention(
   }
 
   await purgeAnalyticsScreenshots(now, cutoff, result);
+
+  try {
+    await purgeAiReviews(now, result);
+  } catch (error) {
+    console.error('[reseller-retention] could not purge AI reviews', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+
+  try {
+    await purgeUnclaimedEvidence(now, result);
+  } catch (error) {
+    console.error('[reseller-retention] could not purge unused recordings', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
+  }
 
   try {
     const codes = await purgeExpiredAdCodes(now);
@@ -186,7 +214,7 @@ async function purgeAnalyticsScreenshots(
         { status: 'REJECTED', reviewedAt: { lte: cutoff } },
       ],
     },
-    select: { id: true, screenshotKey: true },
+    select: { id: true, screenshotKey: true, evidenceType: true },
     orderBy: { createdAt: 'asc' },
     take: BATCH,
   });
@@ -212,7 +240,10 @@ async function purgeAnalyticsScreenshots(
       if (stillNeeded === 0) {
         await deleteResellerObject({
           key,
-          prefix: RESELLER_PREFIXES.analytics,
+          prefix:
+            claim.evidenceType === 'VIDEO'
+              ? RESELLER_PREFIXES.evidence
+              : RESELLER_PREFIXES.analytics,
         });
       }
       await prisma.resellerViewBonusClaim.updateMany({
@@ -229,6 +260,62 @@ async function purgeAnalyticsScreenshots(
             ? 'key-outside-prefix'
             : 'storage',
       });
+    }
+  }
+}
+
+/**
+ * The model output of every claim whose evidence was purged (R15). Run after the file purge, so it
+ * also catches a review left behind by an earlier failed run.
+ */
+async function purgeAiReviews(
+  now: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  const purged = await prisma.resellerBonusAiReview.updateMany({
+    where: { purgedAt: null, claim: { retentionPurgedAt: { not: null } } },
+    data: { analysisJson: Prisma.DbNull, purgedAt: now },
+  });
+  result.aiReviewsPurged = purged.count;
+}
+
+/**
+ * Recordings uploaded (or announced) but never filed as a claim, after 24 hours. Only keys this
+ * database recorded are deleted; deleting a key that was never written is not an error.
+ */
+async function purgeUnclaimedEvidence(
+  now: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  const uploads = await prisma.resellerBonusEvidenceUpload.findMany({
+    where: {
+      consumedAt: null,
+      createdAt: {
+        lte: new Date(now.getTime() - EVIDENCE_UPLOAD_PURGE_AFTER_MS),
+      },
+    },
+    select: { id: true, objectKey: true },
+    orderBy: { createdAt: 'asc' },
+    take: BATCH,
+  });
+  for (const upload of uploads) {
+    try {
+      await deleteResellerObject({
+        key: upload.objectKey,
+        prefix: RESELLER_PREFIXES.evidence,
+      });
+      await prisma.resellerBonusEvidenceUpload.deleteMany({
+        where: { id: upload.id, consumedAt: null },
+      });
+      result.evidenceUploadsDeleted += 1;
+    } catch {
+      result.evidenceUploadsFailed += 1;
+      console.error(
+        '[reseller-retention] could not delete an unused recording',
+        {
+          uploadId: upload.id,
+        }
+      );
     }
   }
 }

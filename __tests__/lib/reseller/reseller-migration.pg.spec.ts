@@ -5,7 +5,9 @@
 /**
  * The eight Reseller tables against a REAL PostgreSQL (Reseller Milestone 1), as created by
  * prisma/migrations/20261216000000_add_reseller_program_tables/migration.sql and changed by
- * 20261222000000_reseller_view_bonus_v2_m1 (View Bonus v2 M1).
+ * 20261222000000_reseller_view_bonus_v2_m1 (View Bonus v2 M1) and
+ * 20261222010000_reseller_view_bonus_v2_m2 (screen-recording evidence and its AI pre-screen, which
+ * adds two monolith-only tables).
  *
  * The unit test beside it (reseller-schema-sync.test.ts) compares files. This spec shows what
  * the database does: every CHECK Prisma cannot see refuses what it is there to refuse; the
@@ -27,6 +29,7 @@
  *   2. create an empty database and apply the migration FILES themselves, in this order:
  *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261216000000_add_reseller_program_tables/migration.sql
  *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222000000_reseller_view_bonus_v2_m1/migration.sql
+ *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222010000_reseller_view_bonus_v2_m2/migration.sql
  *      (no foreign key leaves the eight Reseller tables, so they are all they need; the whole
  *      history also works);
  *   3. CYCLE_PG_URL=postgres://postgres@127.0.0.1:55432/<db> CYCLE_PG_ALLOW_WIPE=yes \
@@ -267,12 +270,14 @@ suite('Reseller tables on a real PostgreSQL', () => {
   });
 
   describe('objects', () => {
-    it('creates all 8 tables', async () => {
+    it('creates all 8 tables, plus the 2 recording tables of View Bonus v2 M2', async () => {
       const { rows } = await db.query(
         `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE 'Reseller%' ORDER BY 1`
       );
       expect(rows.map((r) => r.table_name)).toEqual([
         'ResellerAuditLog',
+        'ResellerBonusAiReview',
+        'ResellerBonusEvidenceUpload',
         'ResellerCode',
         'ResellerCodeBatch',
         'ResellerContract',
@@ -1127,6 +1132,130 @@ suite('Reseller tables on a real PostgreSQL', () => {
           })
         )
       ).toBe(CHECK);
+    });
+  });
+
+  describe('View Bonus v2 M2: recording evidence and AI review', () => {
+    async function videoClaim(
+      over: Row = {},
+      omit: string[] = []
+    ): Promise<Row> {
+      const g = await seedReseller();
+      const v = await insert('ResellerVideoSubmission', {
+        id: uid('vid'),
+        resellerId: g.resellerId,
+        contractId: g.contractId,
+        platform: 'TIKTOK',
+        title: 'Video',
+        updatedAt: NOW,
+      });
+      const row: Row = {
+        id: uid('clm'),
+        videoSubmissionId: v['id'],
+        resellerId: g.resellerId,
+        contractId: g.contractId,
+        analyticsCapturedAt: NOW,
+        screenshotSha256: randomBytes(32).toString('hex'),
+        reportedOrganicViews: null,
+        evidenceType: 'VIDEO',
+        ratePer1kUsd: '1.50',
+        capUsd: '30.00',
+        bonusGeoMode: 'VIEWS_AND_GEO',
+        updatedAt: NOW,
+        ...over,
+      };
+      for (const key of omit) delete row[key];
+      return insert('ResellerViewBonusClaim', row);
+    }
+
+    it('lets only a VIDEO claim go without reported views, and defaults evidence to IMAGE', async () => {
+      await expect(videoClaim()).resolves.toMatchObject({
+        reportedOrganicViews: null,
+        evidenceType: 'VIDEO',
+      });
+      // the old build does not name the column: it files image claims
+      await expect(
+        videoClaim({ reportedOrganicViews: 5 }, ['evidenceType'])
+      ).resolves.toMatchObject({ evidenceType: 'IMAGE' });
+      expect(await sqlstate(() => videoClaim({ evidenceType: 'IMAGE' }))).toBe(
+        CHECK
+      );
+      expect(await sqlstate(() => videoClaim({ evidenceType: 'GIF' }))).toBe(
+        CHECK
+      );
+      expect(await sqlstate(() => videoClaim({ evidenceBytes: 0 }))).toBe(
+        CHECK
+      );
+    });
+
+    it('holds one upload per object key, with a positive size and a video type', async () => {
+      const upload = (over: Row = {}): Row => ({
+        id: uid('up'),
+        resellerId: 'r',
+        videoSubmissionId: 'v',
+        objectKey: uid('reseller-evidence/v/key'),
+        contentType: 'video/mp4',
+        declaredBytes: 10,
+        expiresAt: END,
+        ...over,
+      });
+      const first = upload();
+      await insert('ResellerBonusEvidenceUpload', first);
+      expect(
+        await sqlstate(() =>
+          insert(
+            'ResellerBonusEvidenceUpload',
+            upload({ objectKey: first['objectKey'] })
+          )
+        )
+      ).toBe(UNIQUE);
+      await expectAll(CHECK, [
+        [
+          'zero bytes',
+          () =>
+            insert('ResellerBonusEvidenceUpload', upload({ declaredBytes: 0 })),
+        ],
+        [
+          'an image type',
+          () =>
+            insert(
+              'ResellerBonusEvidenceUpload',
+              upload({ contentType: 'image/png' })
+            ),
+        ],
+      ]);
+    });
+
+    it('holds one AI review per claim, with known status and lane, tied to a real claim', async () => {
+      const claimRow = await videoClaim();
+      const review = (over: Row = {}): Row => ({
+        id: uid('air'),
+        claimId: claimRow['id'],
+        updatedAt: NOW,
+        ...over,
+      });
+      await expect(
+        insert('ResellerBonusAiReview', review())
+      ).resolves.toMatchObject({ status: 'QUEUED', attempts: 0 });
+      expect(
+        await sqlstate(() => insert('ResellerBonusAiReview', review()))
+      ).toBe(UNIQUE);
+      const other = async (over: Row) =>
+        insert('ResellerBonusAiReview', {
+          ...review(over),
+          claimId: (await videoClaim())['id'],
+        });
+      await expectAll(CHECK, [
+        ['status', () => other({ status: 'LOST' })],
+        ['lane', () => other({ triageLane: 'BLUE' })],
+        ['confidence', () => other({ confidence: '1.500' })],
+        ['attempts', () => other({ attempts: -1 })],
+      ]);
+      expect(
+        await sqlstate(() =>
+          insert('ResellerBonusAiReview', review({ claimId: 'nope' }))
+        )
+      ).toBe(FK);
     });
   });
 

@@ -25,8 +25,18 @@ const mockClaimCount = jest.fn();
 const mockClaimUpdateMany = jest.fn();
 const mockVideoUpdateMany = jest.fn();
 const mockProfileUpdateMany = jest.fn();
+const mockReviewUpdateMany = jest.fn();
+const mockUploadFindMany = jest.fn();
+const mockUploadDeleteMany = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
+    resellerBonusAiReview: {
+      updateMany: (...a: unknown[]) => mockReviewUpdateMany(...a),
+    },
+    resellerBonusEvidenceUpload: {
+      findMany: (...a: unknown[]) => mockUploadFindMany(...a),
+      deleteMany: (...a: unknown[]) => mockUploadDeleteMany(...a),
+    },
     resellerViewBonusClaim: {
       findMany: (...a: unknown[]) => mockClaimFindMany(...a),
       count: (...a: unknown[]) => mockClaimCount(...a),
@@ -87,6 +97,9 @@ beforeEach(() => {
   mockVideoUpdateMany.mockResolvedValue({ count: 0 });
   mockProfileUpdateMany.mockResolvedValue({ count: 0 });
   mockDeleteObject.mockResolvedValue(undefined);
+  mockReviewUpdateMany.mockResolvedValue({ count: 0 });
+  mockUploadFindMany.mockResolvedValue([]);
+  mockUploadDeleteMany.mockResolvedValue({ count: 1 });
 });
 
 describe('runResellerRetention', () => {
@@ -325,5 +338,74 @@ describe('/api/cron/reseller-retention', () => {
     expect(ok.status).toBe(200);
     expect(ok.headers.get('cache-control')).toBe('no-store');
     expect(await ok.json()).toMatchObject({ slipsDeleted: 0, ipPurge: 'done' });
+  });
+});
+
+describe('View Bonus v2 M2: recordings and AI reviews', () => {
+  const cutoff = new Date(NOW.getTime() - 90 * DAY);
+  const VIDEO_KEY =
+    'reseller-evidence/vid-1/11111111-1111-4111-8111-111111111111.mp4';
+
+  it('deletes a decided recording from the EVIDENCE store, after 90 days like a screenshot', async () => {
+    mockClaimFindMany.mockResolvedValue([
+      { id: 'c1', screenshotKey: VIDEO_KEY, evidenceType: 'VIDEO' },
+    ]);
+    mockClaimCount.mockResolvedValue(0);
+
+    const result = await runResellerRetention(NOW);
+
+    expect(mockDeleteObject).toHaveBeenCalledWith(VIDEO_KEY, {
+      store: 'evidence',
+    });
+    expect(mockClaimFindMany.mock.calls[0]?.[0]?.where.OR).toEqual([
+      { status: 'PAID', paidAt: { lte: cutoff } },
+      { status: 'REJECTED', reviewedAt: { lte: cutoff } },
+    ]);
+    expect(result.screenshotsDeleted).toBe(1);
+  });
+
+  it('clears the AI model output of every claim whose evidence was purged', async () => {
+    mockReviewUpdateMany.mockResolvedValue({ count: 3 });
+
+    const result = await runResellerRetention(NOW);
+
+    const call = mockReviewUpdateMany.mock.calls[0]?.[0];
+    expect(call.where).toEqual({
+      purgedAt: null,
+      claim: { retentionPurgedAt: { not: null } },
+    });
+    expect(call.data.purgedAt).toEqual(NOW);
+    expect(call.data).toHaveProperty('analysisJson');
+    expect(result.aiReviewsPurged).toBe(3);
+  });
+
+  it('deletes a recording nobody filed after 24 hours, object first, and keeps a filed one', async () => {
+    mockUploadFindMany.mockResolvedValue([{ id: 'u1', objectKey: VIDEO_KEY }]);
+
+    const result = await runResellerRetention(NOW);
+
+    expect(mockUploadFindMany.mock.calls[0]?.[0]?.where).toEqual({
+      consumedAt: null,
+      createdAt: { lte: new Date(NOW.getTime() - DAY) },
+    });
+    expect(mockDeleteObject).toHaveBeenCalledWith(VIDEO_KEY, {
+      store: 'evidence',
+    });
+    expect(mockUploadDeleteMany).toHaveBeenCalledWith({
+      where: { id: 'u1', consumedAt: null },
+    });
+    expect(result.evidenceUploadsDeleted).toBe(1);
+  });
+
+  it('keeps the upload row when the object cannot be deleted, and refuses a key outside the prefix', async () => {
+    mockUploadFindMany.mockResolvedValue([
+      { id: 'u1', objectKey: 'transfer-slips/x.png' },
+    ]);
+
+    const result = await runResellerRetention(NOW);
+
+    expect(mockDeleteObject).not.toHaveBeenCalled();
+    expect(mockUploadDeleteMany).not.toHaveBeenCalled();
+    expect(result.evidenceUploadsFailed).toBe(1);
   });
 });

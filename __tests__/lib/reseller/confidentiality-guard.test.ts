@@ -280,6 +280,12 @@ describe('ResellerVideoSubmission ad-code ciphertext columns', () => {
   });
 });
 
+const strip = (file: string): string =>
+  read(file)
+    .split('\n')
+    .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
+    .join('\n');
+
 describe('ResellerViewBonusClaim R2 key', () => {
   it('only the serializer, bonus-ops and retention name screenshotKey', () => {
     const files = [
@@ -291,6 +297,26 @@ describe('ResellerViewBonusClaim R2 key', () => {
       'lib/reseller/bonus-ops.ts',
       'lib/reseller/retention.ts',
       'lib/reseller/serializers.ts',
+    ]);
+  });
+
+  it('no AI module, queue or evidence file names it (the worker gets the key from bonus-ops)', () => {
+    for (const f of [
+      'lib/reseller/ai-video-review.ts',
+      'lib/reseller/bonus-queue-ops.ts',
+      'lib/reseller/gemini-video-adapter.ts',
+    ]) {
+      expect(read(f)).not.toMatch(/screenshotKey/);
+    }
+  });
+
+  it('only the adapter reads GEMINI_API_KEY (and the gate asks whether it is set)', () => {
+    const users = [...walk('app'), ...walk('components'), ...walk('lib')]
+      .filter((f) => /GEMINI_API_KEY/.test(strip(f)))
+      .sort();
+    expect(users).toEqual([
+      'lib/reseller/evidence-gates.ts',
+      'lib/reseller/gemini-video-adapter.ts',
     ]);
   });
 });
@@ -358,6 +384,7 @@ describe('the reseller portal (Milestone 5)', () => {
         'app/api/reseller/settlements/stripe-checkout/route.ts',
         'app/api/reseller/settlements/usdt-submit/route.ts',
         'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
+        'app/api/reseller/videos/[videoId]/bonus-claim/upload-url/route.ts',
         'app/api/reseller/videos/route.ts',
         'app/reseller/dashboard/page.tsx',
         'components/reseller/dashboard/types.ts',

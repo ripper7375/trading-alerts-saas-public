@@ -59,6 +59,9 @@ const EXPECTED = [
   'app/api/admin/resellers/applications/route.ts',
   'app/api/admin/resellers/bonus-claims/[claimId]/route.ts',
   'app/api/admin/resellers/bonus-claims/[claimId]/screenshot/route.ts',
+  'app/api/admin/resellers/bonus-claims/[claimId]/retry-ai/route.ts',
+  'app/api/admin/resellers/bonus-claims/batch-decide/route.ts',
+  'app/api/admin/resellers/bonus-claims/queue/route.ts',
   'app/api/admin/resellers/codes/[codeId]/revoke/route.ts',
   'app/api/admin/resellers/crypto-ledger/import/route.ts',
   'app/api/admin/resellers/crypto-ledger/route.ts',
@@ -100,7 +103,7 @@ function dbTouchers(source: string): string[] {
 }
 
 describe('the route set', () => {
-  it('is exactly the 36 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c, 1 from the payout-wallet hardening, 1 from Milestone 6d)', () => {
+  it('is exactly the 39 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c, 1 from the payout-wallet hardening, 1 from Milestone 6d, 3 from View Bonus v2 M2)', () => {
     expect(ROUTES).toEqual(EXPECTED);
   });
 });
@@ -165,6 +168,11 @@ const PRIVILEGED: Array<[string, string, boolean]> = [
     '/v1/reseller/resellers/',
     true,
   ],
+  [
+    'app/api/admin/resellers/bonus-claims/batch-decide/route.ts',
+    '/v1/reseller/bonus-claims/batch-decide',
+    true,
+  ],
 ];
 
 describe.each(PRIVILEGED)('Step-Up route %s', (file, moneyPath, hasBody) => {
@@ -224,6 +232,36 @@ describe('the View Bonus decision route (Milestone 4)', () => {
     );
     expect(source.indexOf('requireAdmin()')).toBeLessThan(
       source.indexOf('parseJsonBody(')
+    );
+  });
+});
+
+describe('the batch approval route (View Bonus v2 M2)', () => {
+  const source = read(
+    'app/api/admin/resellers/bonus-claims/batch-decide/route.ts'
+  )
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+
+  it('is a POST only, needs an Idempotency-Key and validates before the drift check', () => {
+    expect(source).toMatch(/export async function POST\b/);
+    expect(source).not.toMatch(
+      /export async function (GET|PATCH|PUT|DELETE)\b/
+    );
+    expect(source).toContain("request.headers.get('Idempotency-Key')");
+    expect(source).toContain(
+      'parseJsonBody(request, bonusBatchDecisionSchema)'
+    );
+    expect(source.indexOf('parseJsonBody(')).toBeLessThan(
+      source.indexOf('checkBatchAgainstReviews(')
+    );
+  });
+
+  it('has no local decision: it forwards APPROVE and writes nothing', () => {
+    expect(source).not.toMatch(/prisma|@\/lib\/db/);
+    expect(source).not.toMatch(/'PAY'/);
+    expect(source).not.toMatch(
+      /\.(update|updateMany|create|createMany|delete|deleteMany|upsert|\$transaction)\(/
     );
   });
 });

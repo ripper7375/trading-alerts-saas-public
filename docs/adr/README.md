@@ -122,3 +122,4 @@ One file per decision. The architecture itself is in [STACK-D-ARCHITECTURE.md](.
 | 099 | [The prompt and the reply, as built in step 7](099-prompt-and-reply-as-built-in-step-7.md)                                           | 5 · Prompt & AI reply           | Settled               | 2026-10-16 |
 | 100 | [The M5 active indicator is most_recent](100-m5-active-indicator-is-most-recent.md)                                                  | 1 · Market data & chart         | Settled               | 2026-11-26 |
 | 101 | [MCD0 1.1.0: new fit and geo bounds, R-squared on M5 only](101-mcd0-1-1-0-thresholds-and-r2-per-timeframe.md)                        | 2 · Sensors                     | Settled               | 2026-11-26 |
+| 102 | [Google Gemini, paid tier, for the Reseller screen-recording pre-screen](102-gemini-paid-tier-for-reseller-recording-review.md)      | 5 · Prompt & AI reply           | Settled               | 2026-12-22 |

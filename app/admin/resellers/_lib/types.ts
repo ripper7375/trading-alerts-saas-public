@@ -161,7 +161,10 @@ export interface BonusClaimDto {
   analyticsCapturedAt: string;
   hasScreenshot: boolean;
   screenshotPurged: boolean;
-  reportedOrganicViews: number;
+  /** 'IMAGE' (screenshot) or 'VIDEO' (screen recording, View Bonus v2 M2). */
+  evidenceType: string;
+  /** null for a recording claim: nothing is typed. */
+  reportedOrganicViews: number | null;
   verifiedOrganicViews: number | null;
   targetGeoSharePct: string | null;
   geoVerified: boolean;

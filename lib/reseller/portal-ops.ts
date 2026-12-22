@@ -88,6 +88,8 @@ export interface PortalVideoBonus {
   graceDays: number | null;
   /** The contract's cap on bonus videos is used up. */
   capReached: boolean;
+  /** The evidence this video's contract asks for (View Bonus v2 M2). */
+  evidenceMode: string | null;
   priorClaims: ReadonlyArray<{ status: string; reviewedAt: Date | null }>;
 }
 
@@ -135,6 +137,7 @@ export function serializePortalVideo(
     metaPartnershipExpiresAt: dto.metaPartnershipExpiresAt,
     createdAt: dto.createdAt,
     claimOpensAt: period ? period.opensAt.toISOString() : null,
+    claimEvidenceMode: bonus.evidenceMode,
     /** null = the contract sets no claim deadline. */
     claimClosesAt: period?.closesAt ? period.closesAt.toISOString() : null,
     canClaimBonus:
@@ -176,6 +179,7 @@ export function serializePortalClaim(dto: ClaimDto) {
     videoTitle: dto.videoTitle,
     videoPlatform: dto.videoPlatform,
     analyticsCapturedAt: dto.analyticsCapturedAt,
+    evidenceType: dto.evidenceType,
     reportedOrganicViews: dto.reportedOrganicViews,
     verifiedOrganicViews: dto.verifiedOrganicViews,
     calculatedBonusUsd: dto.calculatedBonusUsd,
@@ -319,6 +323,7 @@ export async function buildResellerDashboard(
       viewBonusWindowDays: true,
       viewBonusGraceDays: true,
       maxBonusVideosPerContract: true,
+      bonusEvidenceMode: true,
     },
   });
   const termsByContract = new Map(videoContracts.map((c) => [c.id, c]));
@@ -331,6 +336,7 @@ export async function buildResellerDashboard(
     return {
       windowDays: terms?.viewBonusWindowDays ?? null,
       graceDays: terms?.viewBonusGraceDays ?? null,
+      evidenceMode: terms?.bonusEvidenceMode ?? null,
       capReached:
         max !== null && (usedByContract.get(row.contractId) ?? 0) >= max,
       priorClaims: claimRows.filter((c) => c.videoSubmissionId === row.id),
