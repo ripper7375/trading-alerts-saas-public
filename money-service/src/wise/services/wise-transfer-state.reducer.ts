@@ -15,10 +15,15 @@
  * / `balanceRevertedAt` so a reconciliation-cron-synthesised event (or any
  * other path that reaches this method more than once for the same
  * transfer) still can't double-apply or double-revert a balance.
+ *
+ * Every write for one event commits in ONE transaction. The ordering guard
+ * reads `WiseTransfer.lastEventOccurredAt`, so if that column committed ahead
+ * of the commission change, a retry of a half-failed attempt would be skipped
+ * as `stale-order` and the commission would never be settled.
  */
 
 import { Injectable } from '@nestjs/common';
-import type { WiseWebhookEvent } from '@prisma/client';
+import type { Prisma, WiseWebhookEvent } from '@prisma/client';
 
 import { logger } from '../../common/logger.util';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -45,7 +50,7 @@ export class WiseTransferStateReducer {
         'Wise transfer state-change event is missing required fields, skipping',
         { webhookEventId: event.id }
       );
-      await this.markSkipped(event.id, 'malformed-payload');
+      await this.markSkipped(this.prisma, event.id, 'malformed-payload');
       return;
     }
 
@@ -61,7 +66,7 @@ export class WiseTransferStateReducer {
         webhookEventId: event.id,
         wiseTransferId,
       });
-      await this.markSkipped(event.id, 'transfer-not-found');
+      await this.markSkipped(this.prisma, event.id, 'transfer-not-found');
       return;
     }
 
@@ -83,43 +88,51 @@ export class WiseTransferStateReducer {
           lastEventOccurredAt: wiseTransfer.lastEventOccurredAt.toISOString(),
         }
       );
-      await this.markSkipped(event.id, 'stale-order');
+      await this.markSkipped(this.prisma, event.id, 'stale-order');
       return;
     }
 
     const mapping = this.stateMapper.mapTransferState(data.current_state);
 
-    await this.prisma.wiseTransfer.update({
-      where: { id: wiseTransfer.id },
-      data: {
-        previousState: wiseTransfer.currentState,
-        currentState: data.current_state,
-        lastEventOccurredAt: occurredAt,
-        ...(mapping.setHasActiveIssues ? { hasActiveIssues: true } : {}),
-      },
-    });
-
-    if (mapping.disbursementStatus) {
-      await this.prisma.disbursementTransaction.update({
-        where: { id: wiseTransfer.disbursementTransactionId },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.wiseTransfer.update({
+        where: { id: wiseTransfer.id },
         data: {
-          status: mapping.disbursementStatus,
-          ...(mapping.disbursementStatus === 'COMPLETED'
-            ? { completedAt: occurredAt }
-            : {}),
-          ...(mapping.disbursementStatus === 'FAILED' ||
-          mapping.disbursementStatus === 'CANCELLED'
-            ? { failedAt: occurredAt }
-            : {}),
+          previousState: wiseTransfer.currentState,
+          currentState: data.current_state,
+          lastEventOccurredAt: occurredAt,
+          ...(mapping.setHasActiveIssues ? { hasActiveIssues: true } : {}),
         },
       });
-    }
 
-    if (mapping.commissionAction === 'MARK_PAID') {
-      await this.applyCommissionPaid(wiseTransfer.id, occurredAt);
-    } else if (mapping.commissionAction === 'REVERT_IF_PAID') {
-      await this.revertCommissionIfPaid(wiseTransfer.id);
-    }
+      if (mapping.disbursementStatus) {
+        await tx.disbursementTransaction.update({
+          where: { id: wiseTransfer.disbursementTransactionId },
+          data: {
+            status: mapping.disbursementStatus,
+            ...(mapping.disbursementStatus === 'COMPLETED'
+              ? { completedAt: occurredAt }
+              : {}),
+            ...(mapping.disbursementStatus === 'FAILED' ||
+            mapping.disbursementStatus === 'CANCELLED'
+              ? { failedAt: occurredAt }
+              : {}),
+          },
+        });
+      }
+
+      if (mapping.commissionAction === 'MARK_PAID') {
+        await this.applyCommissionPaid(tx, wiseTransfer.id, occurredAt);
+      } else if (mapping.commissionAction === 'REVERT_IF_PAID') {
+        await this.revertCommissionIfPaid(tx, wiseTransfer.id);
+      }
+
+      if (mapping.skippedReason) {
+        await this.markSkipped(tx, event.id, mapping.skippedReason);
+      } else {
+        await this.markProcessed(tx, event.id);
+      }
+    });
 
     if (mapping.alert) {
       logger.error('Wise transfer needs admin attention', {
@@ -127,13 +140,6 @@ export class WiseTransferStateReducer {
         currentState: data.current_state,
       });
     }
-
-    if (mapping.skippedReason) {
-      await this.markSkipped(event.id, mapping.skippedReason);
-      return;
-    }
-
-    await this.markProcessed(event.id);
   }
 
   /**
@@ -144,37 +150,36 @@ export class WiseTransferStateReducer {
    * `updateMany` lock.
    */
   private async applyCommissionPaid(
+    tx: Prisma.TransactionClient,
     wiseTransferId: string,
     paidAt: Date
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const guard = await tx.wiseTransfer.updateMany({
-        where: { id: wiseTransferId, balanceAppliedAt: null },
-        data: { balanceAppliedAt: new Date() },
-      });
-      if (guard.count === 0) return;
+    const guard = await tx.wiseTransfer.updateMany({
+      where: { id: wiseTransferId, balanceAppliedAt: null },
+      data: { balanceAppliedAt: new Date() },
+    });
+    if (guard.count === 0) return;
 
-      const transfer = await tx.wiseTransfer.findUniqueOrThrow({
-        where: { id: wiseTransferId },
-      });
+    const transfer = await tx.wiseTransfer.findUniqueOrThrow({
+      where: { id: wiseTransferId },
+    });
 
-      const disbursement = await tx.disbursementTransaction.update({
-        where: { id: transfer.disbursementTransactionId },
-        data: { status: 'COMPLETED', completedAt: paidAt },
-      });
+    const disbursement = await tx.disbursementTransaction.update({
+      where: { id: transfer.disbursementTransactionId },
+      data: { status: 'COMPLETED', completedAt: paidAt },
+    });
 
-      const commission = await tx.commission.update({
-        where: { id: disbursement.commissionId },
-        data: { status: 'PAID', paidAt },
-      });
+    const commission = await tx.commission.update({
+      where: { id: disbursement.commissionId },
+      data: { status: 'PAID', paidAt },
+    });
 
-      await tx.affiliateProfile.update({
-        where: { id: commission.affiliateProfileId },
-        data: {
-          pendingCommissions: { decrement: commission.commissionAmount },
-          paidCommissions: { increment: commission.commissionAmount },
-        },
-      });
+    await tx.affiliateProfile.update({
+      where: { id: commission.affiliateProfileId },
+      data: {
+        pendingCommissions: { decrement: commission.commissionAmount },
+        paidCommissions: { increment: commission.commissionAmount },
+      },
     });
   }
 
@@ -192,53 +197,58 @@ export class WiseTransferStateReducer {
    * → APPROVED, clear paidAt") — NOT `'FAILED'`, which is not a valid
    * `CommissionStatus` member (see this order's Deviations).
    */
-  private async revertCommissionIfPaid(wiseTransferId: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const guard = await tx.wiseTransfer.updateMany({
-        where: {
-          id: wiseTransferId,
-          balanceAppliedAt: { not: null },
-          balanceRevertedAt: null,
-        },
-        data: { balanceRevertedAt: new Date() },
-      });
-      if (guard.count === 0) return;
+  private async revertCommissionIfPaid(
+    tx: Prisma.TransactionClient,
+    wiseTransferId: string
+  ): Promise<void> {
+    const guard = await tx.wiseTransfer.updateMany({
+      where: {
+        id: wiseTransferId,
+        balanceAppliedAt: { not: null },
+        balanceRevertedAt: null,
+      },
+      data: { balanceRevertedAt: new Date() },
+    });
+    if (guard.count === 0) return;
 
-      const transfer = await tx.wiseTransfer.findUniqueOrThrow({
-        where: { id: wiseTransferId },
-      });
+    const transfer = await tx.wiseTransfer.findUniqueOrThrow({
+      where: { id: wiseTransferId },
+    });
 
-      const disbursement = await tx.disbursementTransaction.findUniqueOrThrow({
-        where: { id: transfer.disbursementTransactionId },
-      });
+    const disbursement = await tx.disbursementTransaction.findUniqueOrThrow({
+      where: { id: transfer.disbursementTransactionId },
+    });
 
-      const commission = await tx.commission.update({
-        where: { id: disbursement.commissionId },
-        data: { status: 'APPROVED', paidAt: null },
-      });
+    const commission = await tx.commission.update({
+      where: { id: disbursement.commissionId },
+      data: { status: 'APPROVED', paidAt: null },
+    });
 
-      await tx.affiliateProfile.update({
-        where: { id: commission.affiliateProfileId },
-        data: {
-          pendingCommissions: { increment: commission.commissionAmount },
-          paidCommissions: { decrement: commission.commissionAmount },
-        },
-      });
+    await tx.affiliateProfile.update({
+      where: { id: commission.affiliateProfileId },
+      data: {
+        pendingCommissions: { increment: commission.commissionAmount },
+        paidCommissions: { decrement: commission.commissionAmount },
+      },
     });
   }
 
-  private async markProcessed(webhookEventId: string): Promise<void> {
-    await this.prisma.wiseWebhookEvent.update({
+  private async markProcessed(
+    db: Prisma.TransactionClient,
+    webhookEventId: string
+  ): Promise<void> {
+    await db.wiseWebhookEvent.update({
       where: { id: webhookEventId },
       data: { processed: true, processedAt: new Date() },
     });
   }
 
   private async markSkipped(
+    db: Prisma.TransactionClient,
     webhookEventId: string,
     reason: string
   ): Promise<void> {
-    await this.prisma.wiseWebhookEvent.update({
+    await db.wiseWebhookEvent.update({
       where: { id: webhookEventId },
       data: { processed: true, processedAt: new Date(), skippedReason: reason },
     });
