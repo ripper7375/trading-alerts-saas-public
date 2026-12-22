@@ -20,13 +20,24 @@ const isProduction = process.env.NODE_ENV === 'production';
 // 'unsafe-inline': nothing renders a nonce into these responses.
 // 'unsafe-eval' (React's debugging in development) and the local development
 // service on localhost:3001 are NOT part of the production policy.
+// The reseller screen-recording upload (View Bonus v2 M2): the exact R2 bucket origin, never a
+// wildcard, and only when the variables are a plain host. Same rule as r2EvidenceOrigin() in
+// lib/security/csp.ts. Read at build time: set the variables before building.
+const evidenceBucket = process.env.R2_RESELLER_BUCKET || '';
+const evidenceAccount = process.env.R2_ACCOUNT_ID || '';
+const R2_EVIDENCE_ORIGIN =
+  /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(evidenceBucket) &&
+  /^[a-z0-9]{1,64}$/i.test(evidenceAccount)
+    ? `https://${evidenceBucket}.${evidenceAccount}.r2.cloudflarestorage.com`
+    : null;
+
 const STATIC_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProduction ? '' : " 'unsafe-eval'"} https://js.stripe.com https://checkout.stripe.com https://s3.tradingview.com https://challenges.cloudflare.com https://connect.facebook.net`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.googleusercontent.com https://*.githubusercontent.com https://*.stripe.com https://*.public.blob.vercel-storage.com https://i.ytimg.com https://*.tradingview.com https://www.facebook.com",
   "font-src 'self' data:",
-  `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://operation-service-production.up.railway.app wss://operation-service-production.up.railway.app${isProduction ? '' : ' http://localhost:3001 ws://localhost:3001'} https://chat-api.davintrade.app wss://chat-api.davintrade.app https://*.vercel-analytics.com https://*.tradingview.com https://www.facebook.com`,
+  `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://operation-service-production.up.railway.app wss://operation-service-production.up.railway.app${isProduction ? '' : ' http://localhost:3001 ws://localhost:3001'} https://chat-api.davintrade.app wss://chat-api.davintrade.app https://*.vercel-analytics.com https://*.tradingview.com https://www.facebook.com${R2_EVIDENCE_ORIGIN ? ` ${R2_EVIDENCE_ORIGIN}` : ''}`,
   "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://www.youtube-nocookie.com https://www.tradingview-widget.com https://*.tradingview.com https://challenges.cloudflare.com",
   "frame-ancestors 'self'",
   "form-action 'self'",

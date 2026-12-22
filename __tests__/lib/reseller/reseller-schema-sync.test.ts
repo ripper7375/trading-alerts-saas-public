@@ -58,6 +58,11 @@ function fieldLines(block: string): string[] {
 const APPLICATION_MODELS = ['ResellerApplication', 'ResellerApplicationUpload'];
 // Milestone 6d: the public directory opt-in (1:1 with ResellerProfile), monolith-only.
 const PUBLIC_LISTING_MODEL = 'ResellerPublicListing';
+// View Bonus v2 M2: upload intents and AI reviews of screen recordings, monolith-only.
+const EVIDENCE_MODELS = [
+  'ResellerBonusEvidenceUpload',
+  'ResellerBonusAiReview',
+];
 
 describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => {
   it.each(MODELS)('declares model %s', (name) => {
@@ -69,8 +74,14 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
       (m) => m[1]
     );
     // Milestone 6c: the application tables are monolith-only (no grant, no mirror).
+    // View Bonus v2 M2: so are the evidence upload and AI review tables.
     expect(declared.sort()).toEqual(
-      [...MODELS, ...APPLICATION_MODELS, PUBLIC_LISTING_MODEL].sort()
+      [
+        ...MODELS,
+        ...APPLICATION_MODELS,
+        PUBLIC_LISTING_MODEL,
+        ...EVIDENCE_MODELS,
+      ].sort()
     );
     expect(schema).not.toMatch(/\nenum Reseller/);
   });
@@ -443,6 +454,8 @@ const M3_MIRRORED = [
 const M3_NOT_MIRRORED = [
   'ResellerCodeBatch',
   'ResellerVideoSubmission',
+  'ResellerBonusEvidenceUpload',
+  'ResellerBonusAiReview',
 ] as const;
 
 const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
@@ -475,8 +488,15 @@ const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
   ResellerContract: ['batches', 'videoSubmissions'],
   ResellerCode: ['batch'],
   ResellerSettlement: [],
-  // the one relation to an unmirrored model; `videoSubmissionId` stays a plain scalar
-  ResellerViewBonusClaim: ['videoSubmission'],
+  // relations to unmirrored models (`videoSubmissionId` stays a plain scalar) and the M2
+  // evidence columns money-service never reads
+  ResellerViewBonusClaim: [
+    'videoSubmission',
+    'evidenceType',
+    'evidenceMime',
+    'evidenceBytes',
+    'aiReview',
+  ],
   ResellerAuditLog: [],
 };
 
@@ -1038,5 +1058,72 @@ describe('View Bonus v2 M1: the migration', () => {
     }
     // the post id lives on the video table, which money-service never sees
     expect(moneySchema).not.toContain('canonicalPostId');
+  });
+});
+
+// ─── View Bonus v2 M2: screen-recording evidence and the AI pre-screen ────────────────────────────
+
+describe('View Bonus v2 M2: the migration', () => {
+  const M2V2 = '20261222010000_reseller_view_bonus_v2_m2';
+  const full = read(`prisma/migrations/${M2V2}/migration.sql`);
+  const code = full
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+
+  it('sorts after Milestone 1 and says NOT APPLIED, the rollout order and a rollback', () => {
+    expect(M2V2 > '20261222000000_reseller_view_bonus_v2_m1').toBe(true);
+    expect(full).toMatch(/NOT APPLIED by the Executor/);
+    expect(full).toMatch(/Rollout order: apply this migration FIRST/);
+    expect(full).toMatch(/then deploy money-service/);
+    expect(full).toMatch(/Rollback/);
+  });
+
+  it('adds exactly the three claim columns and the two monolith tables, and grants nothing', () => {
+    expect(
+      [...code.matchAll(/ADD COLUMN "(\w+)"/g)].map((m) => m[1]).sort()
+    ).toEqual(['evidenceBytes', 'evidenceMime', 'evidenceType']);
+    expect(
+      [...code.matchAll(/CREATE TABLE "(\w+)"/g)].map((m) => m[1])
+    ).toEqual(EVIDENCE_MODELS);
+    expect(code).toMatch(/ALTER COLUMN "reportedOrganicViews" DROP NOT NULL/);
+    expect(code).not.toMatch(/\bGRANT\b|\bREVOKE\b|money_svc/);
+    expect(code).not.toMatch(/CREATE TYPE|AS ENUM|DROP TABLE|DROP COLUMN/);
+    expect(code).not.toMatch(/^\s*(UPDATE|DELETE|INSERT)\b/m);
+  });
+
+  it('keeps the IMAGE default for the old build and still demands a figure for an image claim', () => {
+    expect(code).toMatch(/"evidenceType" TEXT NOT NULL DEFAULT 'IMAGE'/);
+    expect(code).not.toMatch(/ALTER COLUMN "evidenceType" DROP DEFAULT/);
+    expect(code).toMatch(
+      /CHECK \("evidenceType" = 'VIDEO' OR "reportedOrganicViews" IS NOT NULL\)/
+    );
+    expect(modelBlock(schema, 'ResellerViewBonusClaim')).toMatch(
+      /evidenceType\s+String\s+@default\("IMAGE"\)/
+    );
+  });
+
+  it('mirrors the nullable view count in money-service', () => {
+    for (const source of [schema, moneySchema]) {
+      expect(modelBlock(source, 'ResellerViewBonusClaim')).toMatch(
+        /reportedOrganicViews Int\?\n/
+      );
+    }
+  });
+
+  it.each(['money-service/prisma/schema.prisma', 'prisma/roles/roles.sql'])(
+    '%s knows nothing of the two monolith tables',
+    (file) => {
+      expect(read(file)).not.toMatch(
+        /ResellerBonusEvidenceUpload|ResellerBonusAiReview/
+      );
+    }
+  );
+
+  it('gives the AI review no column money-service would need and no USD float', () => {
+    const block = modelBlock(schema, 'ResellerBonusAiReview');
+    expect(block).toMatch(/claimId\s+String\s+@unique/);
+    expect(block).toMatch(/onDelete: Restrict/);
+    expect(block).not.toMatch(/\bFloat\b/);
   });
 });

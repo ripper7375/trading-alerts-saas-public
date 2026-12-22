@@ -82,6 +82,12 @@ export const PORTAL_BUDGETS = {
     limit: 10,
     windowSeconds: 3600,
   },
+  // View Bonus v2 M2: its own budget, so asking for an upload URL does not halve the claim budget
+  bonusClaimUploadUrl: {
+    prefix: 'reseller:bonus-claim-upload',
+    limit: 20,
+    windowSeconds: 3600,
+  },
   usdtSubmit: {
     prefix: 'reseller:usdt-submit',
     limit: 10,

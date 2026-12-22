@@ -435,6 +435,24 @@ suite(
         );
       }
 
+      // View Bonus v2 M2: the claim's nullable views and the two monolith-only tables
+      const { rows: evidenceApplied } = await admin.query(
+        `SELECT 1 FROM information_schema.tables
+          WHERE table_name = 'ResellerBonusAiReview'`
+      );
+      if (evidenceApplied.length === 0) {
+        await admin.query(
+          readFileSync(
+            join(
+              root,
+              '20261222010000_reseller_view_bonus_v2_m2',
+              'migration.sql'
+            ),
+            'utf8'
+          )
+        );
+      }
+
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: MONEY_URL }),
       });
@@ -1242,6 +1260,56 @@ suite(
           due.getUTCMonth() -
           before.getUTCMonth();
         expect(months).toBe(1);
+      });
+    });
+
+    describe('View Bonus v2 M2: recording claims and batch approval (money_svc, no new grant)', () => {
+      const views = (id: string, expectedViews = 7_400) => ({
+        claimId: id,
+        expectedViews,
+        expectedTargetGeoSharePct: 72.5,
+        expectedBotCheckPassed: true,
+      });
+      const recording = async (w: World): Promise<string> =>
+        claim(w, {
+          reportedOrganicViews: null,
+          evidenceType: 'VIDEO',
+          screenshotKey: `reseller-evidence/v/${uid('k')}.mp4`,
+        });
+
+      it('approves a recording claim with no reported views and skips one whose figures moved', async () => {
+        const w = await world();
+        const video = await recording(w);
+        const image = await claim(w); // 10,000 reported
+
+        const result = await bonusSvc.batchApproveBonusClaims({
+          adminId: 'admin-9',
+          claims: [views(video), views(image, 9_999)],
+        });
+
+        expect(result.approved.map((a) => a.claimId)).toEqual([video]);
+        expect(result.skipped).toEqual([
+          { claimId: image, code: 'CLAIM_VALUES_CHANGED' },
+        ]);
+        expect(await status('ResellerViewBonusClaim', video)).toBe('APPROVED');
+        expect(await status('ResellerViewBonusClaim', image)).toBe('SUBMITTED');
+      });
+
+      it('gives money_svc nothing on the AI review and upload tables', async () => {
+        for (const table of [
+          'ResellerBonusAiReview',
+          'ResellerBonusEvidenceUpload',
+        ]) {
+          const c = new Client({ connectionString: MONEY_URL });
+          await c.connect();
+          try {
+            await expect(
+              c.query(`SELECT 1 FROM "${table}" LIMIT 1`)
+            ).rejects.toMatchObject({ code: '42501' });
+          } finally {
+            await c.end();
+          }
+        }
       });
     });
 

@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { AGREEMENT_LANGUAGES } from '@/lib/reseller/agreement-template';
 import { PARTNER_HANDLE_PATTERN } from '@/lib/reseller/code-generator';
+import { BONUS_BATCH_APPROVE_MAX } from '@/lib/reseller/evidence-config';
 import {
   MESSAGING_CHANNELS,
   PAYOUT_METHODS,
@@ -502,6 +503,34 @@ const sharePct = z
   .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, {
     message: 'At most 2 decimals',
   });
+
+/**
+ * `POST /api/admin/resellers/bonus-claims/batch-decide` (View Bonus v2 M2): APPROVE only, 1 to 50
+ * distinct claims, each with the values the admin reviewed. money-service validates the same.
+ */
+export const bonusBatchDecisionSchema = z
+  .object({
+    action: z.literal('APPROVE'),
+    claims: z
+      .array(
+        z
+          .object({
+            claimId: z.string().trim().min(1).max(64),
+            expectedViews: wholeCount(2_000_000_000),
+            expectedTargetGeoSharePct: sharePct.optional(),
+            expectedBotCheckPassed: z.boolean(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(BONUS_BATCH_APPROVE_MAX),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      new Set(value.claims.map((c) => c.claimId)).size === value.claims.length,
+    { message: 'A claim is listed twice', path: ['claims'] }
+  );
 
 /**
  * The body of `PATCH /api/admin/resellers/bonus-claims/[claimId]`, validated here and then forwarded

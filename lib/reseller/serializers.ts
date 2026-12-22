@@ -615,6 +615,7 @@ export const RESELLER_BONUS_CLAIM_SELECT = {
   analyticsCapturedAt: true,
   screenshotKey: true,
   retentionPurgedAt: true,
+  evidenceType: true,
   reportedOrganicViews: true,
   verifiedOrganicViews: true,
   targetGeoSharePct: true,
@@ -645,7 +646,10 @@ export interface ResellerBonusClaimRow {
   analyticsCapturedAt: Date;
   screenshotKey: string | null;
   retentionPurgedAt: Date | null;
-  reportedOrganicViews: number;
+  /** 'IMAGE' | 'VIDEO' (View Bonus v2 M2). */
+  evidenceType: string;
+  /** NULL for a recording claim: nothing is typed. */
+  reportedOrganicViews: number | null;
   verifiedOrganicViews: number | null;
   targetGeoSharePct: DecimalLike | null;
   geoVerified: boolean;
@@ -668,7 +672,7 @@ export interface ResellerBonusClaimRow {
   videoSubmission?: { title: string; platform: string } | null;
 }
 
-/** The claim without its R2 key (`hasScreenshot`) and without the screenshot hash. */
+/** The claim without its R2 key (`hasScreenshot`: the evidence still exists) and without its hash. */
 export function serializeResellerBonusClaim(row: ResellerBonusClaimRow) {
   return {
     id: row.id,
@@ -680,6 +684,7 @@ export function serializeResellerBonusClaim(row: ResellerBonusClaimRow) {
     analyticsCapturedAt: row.analyticsCapturedAt.toISOString(),
     hasScreenshot: row.screenshotKey !== null,
     screenshotPurged: row.retentionPurgedAt !== null,
+    evidenceType: row.evidenceType,
     reportedOrganicViews: row.reportedOrganicViews,
     verifiedOrganicViews: row.verifiedOrganicViews,
     targetGeoSharePct: money(row.targetGeoSharePct),

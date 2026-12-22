@@ -20,6 +20,7 @@ import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interc
 
 import {
   ResellerAdminController,
+  bonusBatchDecisionBodySchema,
   bonusDecisionBodySchema,
   confirmBodySchema,
   payoutWalletBodySchema,
@@ -37,6 +38,7 @@ const ROUTES = [
   'reveal',
   'setPayoutWallet',
   'decideBonusClaim',
+  'batchDecideBonusClaims',
 ] as const;
 
 describe('ResellerAdminController guards', () => {
@@ -58,7 +60,7 @@ describe('ResellerAdminController guards', () => {
     }
   );
 
-  it('exposes exactly six routes (a seventh must be added to this test on purpose)', () => {
+  it('exposes exactly seven routes (an eighth must be added to this test on purpose)', () => {
     const routes = Object.getOwnPropertyNames(proto).filter(
       (n) => n !== 'constructor'
     );
@@ -73,6 +75,9 @@ describe('ResellerAdminController guards', () => {
       Reflect.getMetadata(INTERCEPTORS_METADATA, proto.decideBonusClaim)
     ).toEqual([IdempotencyInterceptor]);
     expect(
+      Reflect.getMetadata(INTERCEPTORS_METADATA, proto.batchDecideBonusClaims)
+    ).toEqual([IdempotencyInterceptor]);
+    expect(
       Reflect.getMetadata(INTERCEPTORS_METADATA, proto.reveal)
     ).toBeUndefined();
     expect(
@@ -80,7 +85,7 @@ describe('ResellerAdminController guards', () => {
     ).toBeUndefined();
   });
 
-  it('declares the six Nest paths', () => {
+  it('declares the seven Nest paths', () => {
     const paths = ROUTES.map((r) => Reflect.getMetadata('path', proto[r]));
     expect(paths).toEqual([
       'settlements/:settlementId/confirm',
@@ -89,6 +94,7 @@ describe('ResellerAdminController guards', () => {
       'resellers/:id/payout-details/reveal',
       'resellers/:id/payout-wallet',
       'bonus-claims/:claimId/decide',
+      'bonus-claims/batch-decide',
     ]);
     expect(Reflect.getMetadata('path', ResellerAdminController)).toBe(
       'reseller'
@@ -407,5 +413,58 @@ describe('ResellerAdminController.decideBonusClaim', () => {
       )
     ).toThrow(BadRequestException);
     expect(bonus.decideBonusClaim).not.toHaveBeenCalled();
+  });
+});
+
+describe('bonusBatchDecisionBodySchema (View Bonus v2 M2)', () => {
+  const row = {
+    claimId: 'c1',
+    expectedViews: 12_000,
+    expectedTargetGeoSharePct: 72.5,
+    expectedBotCheckPassed: true,
+  };
+  const ok = (body: unknown) =>
+    bonusBatchDecisionBodySchema.safeParse(body).success;
+
+  it('accepts APPROVE with 1 to 50 distinct claims', () => {
+    expect(ok({ action: 'APPROVE', claims: [row] })).toBe(true);
+    const fifty = Array.from({ length: 50 }, (_, i) => ({
+      ...row,
+      claimId: `c${i}`,
+    }));
+    expect(ok({ action: 'APPROVE', claims: fifty })).toBe(true);
+    expect(
+      ok({
+        action: 'APPROVE',
+        claims: [...fifty, { ...row, claimId: 'c51' }],
+      })
+    ).toBe(false);
+    expect(ok({ action: 'APPROVE', claims: [] })).toBe(false);
+  });
+
+  it.each(['PAY', 'REJECT', 'UNDER_REVIEW', undefined])(
+    'refuses the action %s: a batch can never pay',
+    (action) => {
+      expect(ok({ action, claims: [row] })).toBe(false);
+    }
+  );
+
+  it('refuses a duplicate claim, a payout field and a missing expected value', () => {
+    expect(ok({ action: 'APPROVE', claims: [row, row] })).toBe(false);
+    expect(
+      ok({ action: 'APPROVE', claims: [row], payoutReference: 'X-123' })
+    ).toBe(false);
+    expect(
+      ok({
+        action: 'APPROVE',
+        claims: [{ ...row, payoutReference: 'X-123' }],
+      })
+    ).toBe(false);
+    const { expectedViews, ...noViews } = row;
+    expect(expectedViews).toBe(12_000);
+    expect(ok({ action: 'APPROVE', claims: [noViews] })).toBe(false);
+    const { expectedBotCheckPassed, ...noBot } = row;
+    expect(expectedBotCheckPassed).toBe(true);
+    expect(ok({ action: 'APPROVE', claims: [noBot] })).toBe(false);
   });
 });

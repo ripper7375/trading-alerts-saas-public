@@ -12,7 +12,24 @@ import {
   type PatchVideoInput,
   type SubmitVideoInput,
 } from './admin-schemas';
+import { EVIDENCE_VIDEO_CONTENT_TYPES } from './evidence-config';
 import { tronAddressSchema, usdtTxidSchema } from './usdt';
+
+/**
+ * `{ contentType, bytes }`: what the browser is about to PUT (View Bonus v2 M2). The size limit is
+ * checked in the operation, so it answers 413 with the limit.
+ */
+export const portalEvidenceUploadSchema = z
+  .object({
+    contentType: z.enum(EVIDENCE_VIDEO_CONTENT_TYPES),
+    bytes: z.number().int().positive(),
+  })
+  .strict();
+
+/** `{ uploadId }`: file the claim on a recording already PUT. No views, no date: none is typed. */
+export const portalVideoClaimSchema = z
+  .object({ uploadId: z.string().trim().min(1).max(64) })
+  .strict();
 
 /** A checkout covers 1 to this many codes (the same cap money-service applies). */
 export const PORTAL_CHECKOUT_MAX_CODES = 50;
