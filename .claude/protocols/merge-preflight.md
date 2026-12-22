@@ -23,6 +23,8 @@ Design: `docs/superpowers/specs/2026-12-22-merge-gate-design.md`.
 4. **New environment variable:** check **names only** (Railway `get-service-config`
    `variableNames`, never `list-variables`; Vercel `vercel env ls`). If it is missing, stop and
    name it; Davin enters the value. A flag left unset on purpose is stated as such.
+   A runtime change in `money-service` also needs Davin's explicit sign-off before the merge
+   (payments; runbook `docs/runbooks/railway-services-deploy.md` A.6).
 5. Confirm each finding in the PR description, only after verifying it:
 
    ```markdown
