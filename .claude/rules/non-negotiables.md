@@ -46,6 +46,10 @@ tags: [governance, safety, verification, escalation]
    The lookup table is gitignored: `davintrade-pre-launch-security-check-lists/infrastructure-address-aliases.local.md`.
    Example credentials in docs are angle-bracket placeholders (`<PASSWORD>`). Secrets Detection fails
    a push that adds a Railway proxy `host:port`, a credentialed URL or a tracked non-template `.env*`.
+10. **Merging to `main` deploys to production.** Before ANY merge, follow
+    `.claude/protocols/merge-preflight.md` and tell Davin `SAFE TO MERGE` or `DO NOT MERGE`. An
+    unapplied migration or grant, or a missing environment variable, means do not merge. Never
+    `--admin`, never edit the branch ruleset, never push to `main` directly.
 
 Also binding everywhere: never modify `overrides`/`pnpm.overrides` in `package.json` outside a
 dedicated PR on `main` (details: `.claude/rules/security-overrides.md`). Never commit or push

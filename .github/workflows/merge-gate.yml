@@ -1,0 +1,64 @@
+name: Merge gate
+
+# Blocks a PR that needs a production step which has not been done: unapplied
+# migration, missing grant, new environment variable. Design and limits:
+# docs/superpowers/specs/2026-12-22-merge-gate-design.md
+#
+# pull_request_target: the workflow and script always run as written on main, so
+# a PR cannot weaken its own gate. This job has a production secret, therefore it
+# MUST NEVER check out, install or execute anything from the PR. The PR's commits
+# are fetched only to be read as data with git.
+#
+# No path filter: a required check has to report on every PR.
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merge-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  merge-gate:
+    name: merge-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse fork pull requests
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::The merge gate does not run for forks. Move the branch into this repository."
+          exit 1
+
+      - name: Checkout main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the pull request commits as data
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "pull/${PR_NUMBER}/head"
+
+      - name: Check deploy requirements
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # A role that can only read _prisma_migrations. The fallback is the
+          # secret check-production-migrations.yml already uses.
+          MERGE_GATE_DB_URL: ${{ secrets.PRODUCTION_MIGRATIONS_RO_URL || secrets.PRODUCTION_DIRECT_URL }}
+        run: |
+          # Public logs: mask the database address before anything can print it.
+          if [ -n "$MERGE_GATE_DB_URL" ]; then
+            echo "::add-mask::$(node -e 'console.log(new URL(process.env.MERGE_GATE_DB_URL.trim()).host)')"
+            echo "::add-mask::$(node -e 'console.log(new URL(process.env.MERGE_GATE_DB_URL.trim()).hostname)')"
+          fi
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          node scripts/ci/deploy-requirements.mjs \
+            --base HEAD --head "$HEAD_SHA" \
+            --body-file "$RUNNER_TEMP/pr-body.md"

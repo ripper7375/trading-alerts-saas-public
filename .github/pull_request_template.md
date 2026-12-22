@@ -20,6 +20,18 @@ Closes #
 
 ---
 
+## Deploy requirements
+
+<!--
+Merging deploys to production. The merge-gate check lists what needs confirming;
+add one ticked line per finding, only after verifying it, for example:
+- [x] env money-service NAME: present on Railway, checked YYYY-MM-DD
+A migration cannot be ticked off: apply it to production first.
+See .claude/protocols/merge-preflight.md
+-->
+
+---
+
 ## 🧪 Testing
 
 ### How has this been tested?
