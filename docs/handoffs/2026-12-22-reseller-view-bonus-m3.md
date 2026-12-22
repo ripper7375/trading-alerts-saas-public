@@ -132,9 +132,10 @@ A temporary end-to-end spec ran connect, pending retry, GREEN in the queue, disc
 cleanup on the real schema (Google and Redis faked), passed, and was deleted. It ran before the
 last change (disconnect now also clears the channel id and title), which unit tests cover.
 
-`origin/main` gained PR #638 (free sample codes) after this branch was cut. Only
-`prisma/non-market-data/schema.prisma` overlaps; a trial merge has no conflict and validates. The
-branch is not rebased.
+**After rebasing onto `origin/main` `5fa4e2e8` (PRs #638, #639; no conflicts):** Prisma generate 0,
+`validate:types` 0, lint 0, audit 0, root Jest 0 (905 suites, 28059 passed, 89 skipped), i18n coverage
+0, migration spec 0 (41 passed), `migrate deploy` on an empty database 0. The table above is from
+before the rebase.
 
 **Not checked:** nothing ran against real Google or Vercel; no screen was viewed in a browser (no
 `.env` in the worktree; the card and the queue line have component tests); `next build` not run;
