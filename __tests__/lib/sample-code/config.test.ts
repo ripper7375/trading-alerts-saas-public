@@ -1,0 +1,173 @@
+/**
+ * @jest-environment node
+ */
+
+/** Free sample settings (M1): approved defaults and bounds, sources, env kill switch, version. */
+
+const mockFindMany = jest.fn();
+jest.mock('@/lib/db/prisma', () => ({
+  __esModule: true,
+  prisma: {
+    systemConfig: { findMany: (...a: unknown[]) => mockFindMany(...a) },
+  },
+}));
+
+import {
+  SAMPLE_CODE_SETTINGS_CATEGORY,
+  SAMPLE_CODE_SETTING_DEFINITIONS,
+  SAMPLE_CODE_SETTING_NAMES,
+  computeSettingsVersion,
+  getSampleCodeSettings,
+  isSampleCodeProgramEnabled,
+  parseSampleCodeSettingValue,
+  resolveSampleCodeSettings,
+} from '@/lib/sample-code/config';
+
+const ORIGINAL_ENV = process.env['SAMPLE_CODE_PROGRAM_ENABLED'];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  delete process.env['SAMPLE_CODE_PROGRAM_ENABLED'];
+});
+
+afterAll(() => {
+  if (ORIGINAL_ENV === undefined) {
+    delete process.env['SAMPLE_CODE_PROGRAM_ENABLED'];
+  } else {
+    process.env['SAMPLE_CODE_PROGRAM_ENABLED'] = ORIGINAL_ENV;
+  }
+});
+
+describe('definitions', () => {
+  it('holds the eight approved keys, defaults and bounds (blueprint §2.3, §6.1)', () => {
+    expect(SAMPLE_CODE_SETTINGS_CATEGORY).toBe('sample_code');
+    const table = SAMPLE_CODE_SETTING_NAMES.map((name) => {
+      const d = SAMPLE_CODE_SETTING_DEFINITIONS[name];
+      return d.valueType === 'number'
+        ? [d.key, d.default, d.min, d.max]
+        : [d.key, d.default];
+    });
+    expect(table).toEqual([
+      ['sample_code_program_enabled', false],
+      ['sample_code_trial_days', 7, 1, 30],
+      ['sample_code_ttl_days', 60, 7, 365],
+      ['sample_code_max_batch_size', 100, 1, 500],
+      ['sample_code_max_outstanding_per_reseller', 50, 0, 1000],
+      ['sample_code_max_redemptions_per_device', 1, 0, 10],
+      ['sample_code_ip_alert_threshold_24h', 3, 0, 100],
+      ['sample_code_ip_block_threshold_24h', 10, 0, 1000],
+    ]);
+  });
+});
+
+describe('parseSampleCodeSettingValue', () => {
+  it.each([
+    ['trialDays', '1', 1],
+    ['trialDays', '30', 30],
+    ['maxOutstandingPerReseller', '0', 0],
+    ['enabled', 'true', true],
+    ['enabled', 'FALSE', false],
+  ] as const)('accepts %s = %p', (name, raw, expected) => {
+    expect(parseSampleCodeSettingValue(name, raw)).toBe(expected);
+  });
+
+  it.each([
+    ['trialDays', '0'],
+    ['trialDays', '31'],
+    ['trialDays', '7.5'],
+    ['trialDays', ''],
+    ['ttlDays', '6'],
+    ['maxBatchSize', '501'],
+    ['maxBatchSize', 'ten'],
+    ['enabled', 'yes'],
+  ] as const)('refuses %s = %p', (name, raw) => {
+    expect(parseSampleCodeSettingValue(name, raw)).toBeUndefined();
+  });
+});
+
+describe('resolveSampleCodeSettings', () => {
+  it('uses the code defaults when there is no row, with the program off', () => {
+    const resolved = resolveSampleCodeSettings([], undefined);
+    expect(resolved.settings.enabled).toEqual({
+      key: 'sample_code_program_enabled',
+      value: false,
+      source: 'default',
+    });
+    expect(resolved.settings.trialDays.value).toBe(7);
+    expect(resolved.settings.maxBatchSize.value).toBe(100);
+    expect(resolved.effectiveEnabled).toBe(false);
+  });
+
+  it('tags a stored value as database and a bad one as invalid (default applies)', () => {
+    const resolved = resolveSampleCodeSettings(
+      [
+        { key: 'sample_code_trial_days', value: '14' },
+        { key: 'sample_code_ttl_days', value: '9999' },
+      ],
+      undefined
+    );
+    expect(resolved.settings.trialDays).toMatchObject({
+      value: 14,
+      source: 'database',
+    });
+    expect(resolved.settings.ttlDays).toEqual({
+      key: 'sample_code_ttl_days',
+      value: 60,
+      source: 'invalid',
+      invalidStoredValue: '9999',
+    });
+  });
+
+  it('lets SAMPLE_CODE_PROGRAM_ENABLED=false override a switched-on row', () => {
+    const rows = [{ key: 'sample_code_program_enabled', value: 'true' }];
+    expect(resolveSampleCodeSettings(rows, undefined).effectiveEnabled).toBe(
+      true
+    );
+    const killed = resolveSampleCodeSettings(rows, 'false');
+    expect(killed.enabled).toBe(true);
+    expect(killed.envKillSwitch).toBe(true);
+    expect(killed.effectiveEnabled).toBe(false);
+  });
+
+  it('does not let the env var switch the program on', () => {
+    expect(resolveSampleCodeSettings([], 'true').effectiveEnabled).toBe(false);
+  });
+});
+
+describe('readers', () => {
+  it('reads only the sample keys', async () => {
+    mockFindMany.mockResolvedValue([]);
+    await getSampleCodeSettings();
+    const keys = mockFindMany.mock.calls[0][0].where.key.in as string[];
+    expect(keys).toHaveLength(8);
+    expect(keys.every((k) => k.startsWith('sample_code_'))).toBe(true);
+  });
+
+  it('honours the env kill switch from the process environment', async () => {
+    mockFindMany.mockResolvedValue([
+      { key: 'sample_code_program_enabled', value: 'true' },
+    ]);
+    expect(await isSampleCodeProgramEnabled()).toBe(true);
+    process.env['SAMPLE_CODE_PROGRAM_ENABLED'] = 'false';
+    expect(await isSampleCodeProgramEnabled()).toBe(false);
+  });
+
+  it('answers false, never on, when the settings cannot be read', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockFindMany.mockRejectedValue(new Error('db down'));
+    expect(await isSampleCodeProgramEnabled()).toBe(false);
+    error.mockRestore();
+  });
+});
+
+describe('computeSettingsVersion', () => {
+  it('is null without rows and the newest updatedAt otherwise', () => {
+    expect(computeSettingsVersion([])).toBeNull();
+    expect(
+      computeSettingsVersion([
+        { updatedAt: new Date('2026-12-01T00:00:00.000Z') },
+        { updatedAt: new Date('2026-12-22T00:00:00.000Z') },
+      ])
+    ).toBe('2026-12-22T00:00:00.000Z');
+  });
+});
