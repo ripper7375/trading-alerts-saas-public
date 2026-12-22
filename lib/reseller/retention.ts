@@ -17,6 +17,9 @@
  *    the dedicated evidence bucket. The AI review's model output (`analysisJson`) is cleared with
  *    it (`purgedAt`). A recording uploaded but never filed as a claim is deleted after 24 hours.
  *  - Spark Ads / Partnership Ads codes are nulled once their own expiry has passed.
+ *  - View Bonus v2 M3: YouTube connections end on breach, termination or account deletion (token
+ *    wiped), are re-verified before 30 days, and API figures are never kept longer than that
+ *    (`youtube-connection-ops.ts`). The 90-day evidence purge clears them too.
  *  - The encrypted payout details are cleared 90 days after a TERMINATED reseller's final close.
  *
  *  - Reseller applications (Milestone 6c), 90 days after a REJECTED decision: the three KYC files
@@ -49,6 +52,7 @@ import {
   deleteResellerObject,
 } from './storage';
 import { purgeExpiredAdCodes } from './video-ops';
+import { maintainYouTubeConnections } from './youtube-connection-ops';
 
 export const RESELLER_RETENTION_DAYS = 90;
 const DAY_MS = 86_400_000;
@@ -64,6 +68,7 @@ export interface ResellerRetentionResult {
   evidenceUploadsDeleted: number;
   evidenceUploadsFailed: number;
   adCodesPurged: number;
+  youtubeDisconnected: number;
   payoutDetailsPurged: number;
   applicationsPurged: number;
   applicationsFailed: number;
@@ -85,6 +90,7 @@ export async function runResellerRetention(
     evidenceUploadsDeleted: 0,
     evidenceUploadsFailed: 0,
     adCodesPurged: 0,
+    youtubeDisconnected: 0,
     payoutDetailsPurged: 0,
     applicationsPurged: 0,
     applicationsFailed: 0,
@@ -146,6 +152,15 @@ export async function runResellerRetention(
     await purgeUnclaimedEvidence(now, result);
   } catch (error) {
     console.error('[reseller-retention] could not purge unused recordings', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+
+  try {
+    const youtube = await maintainYouTubeConnections(now);
+    result.youtubeDisconnected = youtube.disconnected;
+  } catch (error) {
+    console.error('[reseller-retention] could not maintain YouTube links', {
       kind: error instanceof Error ? error.name : 'unknown',
     });
   }
@@ -274,7 +289,16 @@ async function purgeAiReviews(
 ): Promise<void> {
   const purged = await prisma.resellerBonusAiReview.updateMany({
     where: { purgedAt: null, claim: { retentionPurgedAt: { not: null } } },
-    data: { analysisJson: Prisma.DbNull, purgedAt: now },
+    data: {
+      analysisJson: Prisma.DbNull,
+      purgedAt: now,
+      // M3: the API figures go with the reading; the decision record stays
+      apiVideoId: null,
+      apiPublishedAt: null,
+      apiOrganicViews: null,
+      apiTargetGeoSharePct: null,
+      apiPaidViewsDetected: null,
+    },
   });
   result.aiReviewsPurged = purged.count;
 }

@@ -45,18 +45,29 @@ const APPLY_ROUTES = [
 /** Milestone 6d: the public directory has no session at all, so it has its own gate (below). */
 const PUBLIC_ROUTES = [`${BASE}/directory/route.ts`];
 
+/**
+ * View Bonus v2 M3: the two OAuth redirect routes answer with a redirect (not JSON) and the callback
+ * has to read Google's query, so they have their own gate (below).
+ */
+const OAUTH_ROUTES = [
+  `${BASE}/integrations/youtube/callback/route.ts`,
+  `${BASE}/integrations/youtube/connect/route.ts`,
+];
+
 const PORTAL_ROUTES = walk(BASE)
   .filter(
     (f) =>
       f !== `${BASE}/redeem/route.ts` &&
       !APPLY_ROUTES.includes(f) &&
-      !PUBLIC_ROUTES.includes(f)
+      !PUBLIC_ROUTES.includes(f) &&
+      !OAUTH_ROUTES.includes(f)
   )
   .sort();
 
 const EXPECTED = [
   'app/api/reseller/codes/report-sold/route.ts',
   'app/api/reseller/dashboard/route.ts',
+  'app/api/reseller/integrations/youtube/route.ts',
   'app/api/reseller/settlements/stripe-checkout/route.ts',
   'app/api/reseller/settlements/usdt-submit/route.ts',
   'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',
@@ -65,7 +76,7 @@ const EXPECTED = [
 ].sort();
 
 describe('self-serve reseller routes', () => {
-  it('are exactly the four of the design plus report-sold, usdt-submit and the recording upload-url (and the customer redeem route, which is not one of them)', () => {
+  it('are exactly the four of the design plus report-sold, usdt-submit, the recording upload-url and the YouTube disconnect (and the customer redeem route, which is not one of them)', () => {
     expect(PORTAL_ROUTES).toEqual(EXPECTED);
     expect(walk(BASE)).toContain(`${BASE}/redeem/route.ts`);
   });
@@ -88,6 +99,8 @@ describe('self-serve reseller routes', () => {
         'createEvidenceUpload(',
         'commitVideoBonusClaim(',
         'reportCodesSold(',
+        'disconnectYouTube(',
+        'getYouTubeStatus(',
         'portalReportSoldSchema.parse(',
         'enforcePortalRateLimit(',
         'parseJsonBody(',
@@ -230,6 +243,60 @@ describe('self-serve reseller routes', () => {
     const src = read('lib/reseller/portal-api.ts');
     expect(src).toContain("url.protocol === 'https:'");
     expect(src).toContain("endsWith('.stripe.com')");
+  });
+});
+
+describe('the YouTube OAuth routes (View Bonus v2 M3)', () => {
+  it('are exactly connect and callback, GET only', () => {
+    expect(walk(`${BASE}/integrations`).sort()).toEqual(
+      [...OAUTH_ROUTES, `${BASE}/integrations/youtube/route.ts`].sort()
+    );
+    for (const file of OAUTH_ROUTES) {
+      expect(read(file)).toMatch(/export async function GET\(/);
+      expect(read(file)).not.toMatch(
+        /export (async )?function (POST|PUT|PATCH|DELETE)\b/
+      );
+    }
+  });
+
+  it.each(OAUTH_ROUTES)(
+    '%s: requireReseller() first, then the switch and a budget; no-store, nothing logged from Google',
+    (file) => {
+      const src = read(file);
+      const body = src.slice(src.indexOf('export async function GET'));
+      const guard = body.indexOf('await requireReseller()');
+      const gate = body.indexOf('isYouTubeApiEnabled()');
+      const budget = body.indexOf('enforcePortalRateLimit(');
+      expect(guard).toBeGreaterThan(-1);
+      expect(gate).toBeGreaterThan(guard);
+      expect(budget).toBeGreaterThan(gate);
+      for (const toucher of [
+        'startYouTubeConnect(',
+        'consumeOAuthState(',
+        'completeYouTubeConnect(',
+      ]) {
+        const at = body.indexOf(toucher);
+        if (at > -1) expect([toucher, at > budget]).toEqual([toucher, true]);
+      }
+      expect(src).toContain("'Cache-Control': 'no-store'");
+      expect(src).not.toMatch(/prisma|requireAdmin|getServerSession/);
+      // `error.code` is our own short code; the `code` variable must never be logged
+      expect(src).not.toMatch(
+        /console\.\w+\([^)]*(?:(?<![.\w])(?:code|state|token)\b|request\.url)/
+      );
+    }
+  );
+
+  it('the callback takes nothing but state, code and error from the query, and checks the state first', () => {
+    const src = read(`${BASE}/integrations/youtube/callback/route.ts`);
+    expect(
+      [...src.matchAll(/query\.get\('(\w+)'\)/g)].map((m) => m[1]).sort()
+    ).toEqual(['code', 'error', 'state']);
+    expect(src.indexOf('consumeOAuthState(')).toBeLessThan(
+      src.indexOf('completeYouTubeConnect(reseller.id')
+    );
+    // the redirect target is built here, never taken from the request
+    expect(src).toContain('`/reseller/dashboard?youtube=${result}`');
   });
 });
 

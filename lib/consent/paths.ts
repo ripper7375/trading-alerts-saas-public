@@ -30,6 +30,8 @@ const PIXEL_FREE_ROOTS = [
   '/settings/account',
   // WP-B1b: LINE returns here with `code` and `state` in the URL.
   '/api/trial',
+  // View Bonus v2 M3: Google returns to the YouTube callback with `code` and `state` in the URL.
+  '/api/reseller/integrations',
   // WP-B2: the transfer order page carries an order reference (a payment identifier) in its path.
   '/checkout/transfer',
   // The private offer page carries the offer's id (a one-person link) in its path.

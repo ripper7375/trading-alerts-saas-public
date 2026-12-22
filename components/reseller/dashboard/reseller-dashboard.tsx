@@ -23,9 +23,13 @@ export function ResellerDashboard(): React.ReactElement {
   const { t } = useLocale();
   const params = useSearchParams();
   const checkout = params.get('checkout');
+  // the word the YouTube callback returns with (View Bonus v2 M3)
+  const youtube = params.get('youtube');
   const [data, setData] = useState<DashboardData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<TabId>(checkout ? 'inventory' : 'overview');
+  const [tab, setTab] = useState<TabId>(
+    checkout ? 'inventory' : youtube ? 'bonus' : 'overview'
+  );
   const polls = useRef(0);
 
   const load = useCallback(async (): Promise<DashboardData | null> => {
@@ -156,7 +160,11 @@ export function ResellerDashboard(): React.ReactElement {
             <VideosTab data={data} onChanged={() => void load()} />
           ) : null}
           {tab === 'bonus' ? (
-            <BonusTab data={data} onChanged={() => void load()} />
+            <BonusTab
+              data={data}
+              onChanged={() => void load()}
+              youtubeResult={youtube}
+            />
           ) : null}
         </>
       ) : null}

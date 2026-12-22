@@ -7,7 +7,8 @@
  * prisma/migrations/20261216000000_add_reseller_program_tables/migration.sql and changed by
  * 20261222000000_reseller_view_bonus_v2_m1 (View Bonus v2 M1) and
  * 20261222010000_reseller_view_bonus_v2_m2 (screen-recording evidence and its AI pre-screen, which
- * adds two monolith-only tables).
+ * adds two monolith-only tables) and 20261222020000_reseller_view_bonus_v2_m3 (the YouTube
+ * connection and the derived API fields).
  *
  * The unit test beside it (reseller-schema-sync.test.ts) compares files. This spec shows what
  * the database does: every CHECK Prisma cannot see refuses what it is there to refuse; the
@@ -30,6 +31,7 @@
  *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261216000000_add_reseller_program_tables/migration.sql
  *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222000000_reseller_view_bonus_v2_m1/migration.sql
  *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222010000_reseller_view_bonus_v2_m2/migration.sql
+ *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222020000_reseller_view_bonus_v2_m3/migration.sql
  *      (no foreign key leaves the eight Reseller tables, so they are all they need; the whole
  *      history also works);
  *   3. CYCLE_PG_URL=postgres://postgres@127.0.0.1:55432/<db> CYCLE_PG_ALLOW_WIPE=yes \
@@ -270,7 +272,7 @@ suite('Reseller tables on a real PostgreSQL', () => {
   });
 
   describe('objects', () => {
-    it('creates all 8 tables, plus the 2 recording tables of View Bonus v2 M2', async () => {
+    it('creates all 8 tables, the 2 recording tables of M2 and the connection table of M3', async () => {
       const { rows } = await db.query(
         `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE 'Reseller%' ORDER BY 1`
       );
@@ -281,6 +283,7 @@ suite('Reseller tables on a real PostgreSQL', () => {
         'ResellerCode',
         'ResellerCodeBatch',
         'ResellerContract',
+        'ResellerPlatformConnection',
         'ResellerProfile',
         'ResellerSettlement',
         'ResellerVideoSubmission',
@@ -1256,6 +1259,117 @@ suite('Reseller tables on a real PostgreSQL', () => {
           insert('ResellerBonusAiReview', review({ claimId: 'nope' }))
         )
       ).toBe(FK);
+    });
+  });
+
+  describe('View Bonus v2 M3: YouTube connection and API fields', () => {
+    const connection = (resellerId: string, over: Row = {}): Row => ({
+      id: uid('conn'),
+      resellerId,
+      platform: 'YOUTUBE_SHORTS',
+      externalChannelId: uid('UC'),
+      refreshTokenEncrypted: 'v1:aa:bb:cc',
+      scopes: 'read-only',
+      updatedAt: NOW,
+      ...over,
+    });
+    const newProfile = async (): Promise<string> =>
+      (await insert('ResellerProfile', profile()))['id'] as string;
+
+    it('holds one YouTube connection per reseller, of that platform only', async () => {
+      const resellerId = await newProfile();
+      await insert('ResellerPlatformConnection', connection(resellerId));
+      expect(
+        await sqlstate(() =>
+          insert('ResellerPlatformConnection', connection(resellerId))
+        )
+      ).toBe(UNIQUE);
+      expect(
+        await sqlstate(async () =>
+          insert(
+            'ResellerPlatformConnection',
+            connection(await newProfile(), { platform: 'TIKTOK' })
+          )
+        )
+      ).toBe(CHECK);
+      expect(
+        await sqlstate(() =>
+          insert('ResellerPlatformConnection', connection('nobody'))
+        )
+      ).toBe(FK);
+    });
+
+    it('cannot keep a token on a revoked connection, and restricts the profile delete', async () => {
+      const resellerId = await newProfile();
+      const row = await insert(
+        'ResellerPlatformConnection',
+        connection(resellerId)
+      );
+      const id = row['id'] as string;
+      expect(
+        await sqlstate(() =>
+          update('ResellerPlatformConnection', id, { revokedAt: NOW })
+        )
+      ).toBe(CHECK);
+      expect(
+        await sqlstate(() =>
+          update('ResellerPlatformConnection', id, {
+            revokedAt: NOW,
+            refreshTokenEncrypted: null,
+          })
+        )
+      ).toBe('ok');
+      expect(
+        await sqlstate(() =>
+          db.query(`DELETE FROM "ResellerProfile" WHERE "id" = $1`, [
+            resellerId,
+          ])
+        )
+      ).toBe(RESTRICT);
+    });
+
+    it('defaults a review to the recording only, and checks the new fields', async () => {
+      const g = await seedReseller();
+      const newReview = async (over: Row = {}): Promise<Row> => {
+        const v = await insert('ResellerVideoSubmission', {
+          id: uid('vid'),
+          resellerId: g.resellerId,
+          contractId: g.contractId,
+          platform: 'YOUTUBE_SHORTS',
+          title: 'Short',
+          updatedAt: NOW,
+        });
+        const c = await insert('ResellerViewBonusClaim', {
+          id: uid('clm'),
+          videoSubmissionId: v['id'],
+          resellerId: g.resellerId,
+          contractId: g.contractId,
+          analyticsCapturedAt: NOW,
+          screenshotSha256: randomBytes(32).toString('hex'),
+          evidenceType: 'VIDEO',
+          ratePer1kUsd: '1.50',
+          capUsd: '30.00',
+          bonusGeoMode: 'VIEWS_AND_GEO',
+          updatedAt: NOW,
+        });
+        return insert('ResellerBonusAiReview', {
+          id: uid('air'),
+          claimId: c['id'],
+          updatedAt: NOW,
+          ...over,
+        });
+      };
+      await expect(newReview()).resolves.toMatchObject({
+        verificationSource: 'VIDEO_AI',
+        apiStatus: 'NOT_APPLICABLE',
+        apiOrganicViews: null,
+      });
+      await expectAll(CHECK, [
+        ['source', () => newReview({ verificationSource: 'GUESS' })],
+        ['status', () => newReview({ apiStatus: 'DONE' })],
+        ['views', () => newReview({ apiOrganicViews: -1 })],
+        ['geo', () => newReview({ apiTargetGeoSharePct: '100.01' })],
+      ]);
     });
   });
 

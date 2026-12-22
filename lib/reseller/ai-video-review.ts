@@ -10,6 +10,11 @@
  *
  * It writes ONLY `ResellerBonusAiReview`: never the claim, never money. Logs carry ids and short
  * codes, never model output. Server only.
+ *
+ * M3: for a `YOUTUBE_SHORTS` claim the YouTube API check (`youtube-verification.ts`) runs beside the
+ * model, and its figures are authoritative in the triage. A check that is still waiting for data is
+ * finished later by `retryPendingYouTubeVerifications`, from the stored reading (the model is not
+ * asked again).
  */
 
 import 'server-only';
@@ -23,6 +28,8 @@ import {
   buildVideoReviewPrompt,
   triageReview,
   videoAnalysisSchema,
+  type ApiEvidence,
+  type VideoAnalysis,
 } from './ai-video-triage';
 import { usdStringToCents } from './bonus-math';
 import { loadEvidenceForReview } from './bonus-ops';
@@ -30,11 +37,14 @@ import { stringList } from './bonus-terms';
 import {
   AI_REVIEW_MAX_ATTEMPTS,
   AI_REVIEW_STALE_AFTER_MS,
+  API_RETRY_BATCH,
   MAX_EVIDENCE_VIDEO_BYTES,
 } from './evidence-config';
 import { isAiVideoReviewEnabled } from './evidence-gates';
 import { createGeminiVideoModel } from './gemini-video-adapter';
 import { streamEvidence } from './storage';
+import { isYouTubeApiEnabled } from './youtube-config';
+import { verifyClaimWithYouTube } from './youtube-verification';
 
 export interface AiReviewDeps {
   model?: VideoReviewModel;
@@ -82,8 +92,8 @@ async function monthlyBonusCents(
   return rows.reduce((sum, r) => sum + centsOf(r.calculatedBonusUsd), 0);
 }
 
-async function analyzeClaim(claimId: string, deps: AiReviewDeps, now: Date) {
-  const claim = await prisma.resellerViewBonusClaim.findUnique({
+function loadTriageClaim(claimId: string) {
+  return prisma.resellerViewBonusClaim.findUnique({
     where: { id: claimId },
     select: {
       resellerId: true,
@@ -105,6 +115,40 @@ async function analyzeClaim(claimId: string, deps: AiReviewDeps, now: Date) {
       },
     },
   });
+}
+
+type TriageClaim = NonNullable<Awaited<ReturnType<typeof loadTriageClaim>>>;
+
+async function judge(
+  claimId: string,
+  claim: TriageClaim,
+  analysis: VideoAnalysis,
+  api: ApiEvidence | null,
+  now: Date,
+  random: number
+) {
+  return triageReview(analysis, {
+    api,
+    platform: claim.videoSubmission.platform,
+    bonusGeoMode: claim.bonusGeoMode,
+    eligibleCountries: stringList(claim.contract.eligibleCountries),
+    minGeoSharePct: Number(claim.contract.minGeoSharePct.toString()),
+    publishedAt: claim.videoSubmission.publishedAt,
+    uploadedAt: claim.createdAt,
+    rateCents: centsOf(claim.ratePer1kUsd),
+    capCents: centsOf(claim.capUsd),
+    monthlyBonusCents: await monthlyBonusCents(claim.resellerId, claimId, now),
+    random,
+  });
+}
+
+async function analyzeClaim(
+  claimId: string,
+  deps: AiReviewDeps,
+  now: Date,
+  apiCheck: Promise<ApiEvidence | null>
+) {
+  const claim = await loadTriageClaim(claimId);
   const evidence = await loadEvidenceForReview(claimId);
   if (!claim || !evidence) throw new AiReviewError('EVIDENCE_MISSING');
 
@@ -126,18 +170,14 @@ async function analyzeClaim(claimId: string, deps: AiReviewDeps, now: Date) {
   const parsed = videoAnalysisSchema.safeParse(raw);
   if (!parsed.success) throw new AiReviewError('BAD_MODEL_OUTPUT');
 
-  const verdict = triageReview(parsed.data, {
-    platform: claim.videoSubmission.platform,
-    bonusGeoMode: claim.bonusGeoMode,
-    eligibleCountries: stringList(claim.contract.eligibleCountries),
-    minGeoSharePct: Number(claim.contract.minGeoSharePct.toString()),
-    publishedAt: claim.videoSubmission.publishedAt,
-    uploadedAt: claim.createdAt,
-    rateCents: centsOf(claim.ratePer1kUsd),
-    capCents: centsOf(claim.capUsd),
-    monthlyBonusCents: await monthlyBonusCents(claim.resellerId, claimId, now),
-    random: (deps.random ?? Math.random)(),
-  });
+  const verdict = await judge(
+    claimId,
+    claim,
+    parsed.data,
+    await apiCheck,
+    now,
+    (deps.random ?? Math.random)()
+  );
   return { analysis: parsed.data, verdict, modelName: response.modelName };
 }
 
@@ -164,7 +204,9 @@ export async function processBonusAiReview(
           completedAt: clock(),
         },
       });
-      return moved.count === 1 ? 'failed' : 'skipped';
+      if (moved.count !== 1) return 'skipped';
+      await verifyClaimWithYouTube(claimId, clock());
+      return 'failed';
     }
 
     const startedAt = clock();
@@ -186,11 +228,14 @@ export async function processBonusAiReview(
     // only this run may write its own result: a newer attempt has a higher count
     const mine = { claimId, status: 'PROCESSING', attempts };
 
+    // beside the model, not after it; it never rejects
+    const apiCheck = verifyClaimWithYouTube(claimId, clock());
     try {
       const { analysis, verdict, modelName } = await analyzeClaim(
         claimId,
         deps,
-        clock()
+        clock(),
+        apiCheck
       );
       await prisma.resellerBonusAiReview.updateMany({
         where: mine,
@@ -215,6 +260,7 @@ export async function processBonusAiReview(
       });
       return 'done';
     } catch (error) {
+      await apiCheck;
       const errorCode = errorCodeOf(error);
       const givenUp = attempts >= AI_REVIEW_MAX_ATTEMPTS;
       console.error('[reseller-ai-review] attempt failed', {
@@ -297,4 +343,92 @@ export async function recoverStuckAiReviews(
     result.retried += 1;
   }
   return result;
+}
+
+/** A stored reading, or `null` when it was purged or never written. */
+function storedReading(
+  json: unknown
+): { analysis: VideoAnalysis; auditSampled: boolean } | null {
+  const parsed = videoAnalysisSchema.safeParse(json);
+  if (!parsed.success) return null;
+  return {
+    analysis: parsed.data,
+    auditSampled: (json as { auditSampled?: unknown }).auditSampled === true,
+  };
+}
+
+/**
+ * Finishes the YouTube API checks that were waiting for data (the 48 h lag, a provider outage, a
+ * channel connected after the claim) and sorts those claims again. `limit` bounds one run.
+ */
+export async function retryPendingYouTubeVerifications(
+  options: { limit?: number } & AiReviewDeps = {}
+): Promise<number> {
+  if (!isYouTubeApiEnabled()) return 0;
+  const clock = options.now ?? (() => new Date());
+  const rows = await prisma.resellerBonusAiReview.findMany({
+    where: {
+      apiStatus: 'PENDING_DATA',
+      status: { in: ['DONE', 'FAILED'] },
+      claim: { status: { in: ['SUBMITTED', 'UNDER_REVIEW'] } },
+    },
+    orderBy: { updatedAt: 'asc' },
+    take: options.limit ?? API_RETRY_BATCH,
+    select: {
+      claimId: true,
+      status: true,
+      updatedAt: true,
+      analysisJson: true,
+    },
+  });
+
+  let checked = 0;
+  for (const row of rows) {
+    try {
+      // conditional on updatedAt: two runs cannot both take the row. Touching it also sends a
+      // still-pending check to the back of the line.
+      const taken = await prisma.resellerBonusAiReview.updateMany({
+        where: { claimId: row.claimId, updatedAt: row.updatedAt },
+        data: { updatedAt: clock() },
+      });
+      if (taken.count !== 1) continue;
+      const api = await verifyClaimWithYouTube(row.claimId, clock());
+      checked += 1;
+      const reading = storedReading(row.analysisJson);
+      if (!api || api.status === 'PENDING_DATA') continue;
+      // no reading (the model gave up or was off): the claim stays in the manual lane
+      if (row.status !== 'DONE' || !reading) continue;
+      const claim = await loadTriageClaim(row.claimId);
+      if (!claim) continue;
+      const verdict = await judge(
+        row.claimId,
+        claim,
+        reading.analysis,
+        api,
+        clock(),
+        reading.auditSampled ? 0 : (options.random ?? Math.random)()
+      );
+      await prisma.resellerBonusAiReview.updateMany({
+        where: { claimId: row.claimId, status: 'DONE', apiStatus: api.status },
+        data: {
+          triageLane: verdict.lane,
+          extractedGeoPct:
+            verdict.extractedGeoPct === null
+              ? null
+              : verdict.extractedGeoPct.toFixed(2),
+          analysisJson: {
+            ...reading.analysis,
+            reasons: verdict.reasons,
+            auditSampled: verdict.auditSampled,
+          },
+        },
+      });
+    } catch (error) {
+      console.error('[reseller-ai-review] could not finish an API check', {
+        claimId: row.claimId,
+        kind: error instanceof Error ? error.name : 'unknown',
+      });
+    }
+  }
+  return checked;
 }

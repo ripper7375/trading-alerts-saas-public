@@ -381,6 +381,10 @@ describe('the reseller portal (Milestone 5)', () => {
       [
         'app/api/reseller/codes/report-sold/route.ts',
         'app/api/reseller/dashboard/route.ts',
+        // View Bonus v2 M3: the YouTube routes use the reseller guard
+        'app/api/reseller/integrations/youtube/callback/route.ts',
+        'app/api/reseller/integrations/youtube/connect/route.ts',
+        'app/api/reseller/integrations/youtube/route.ts',
         'app/api/reseller/settlements/stripe-checkout/route.ts',
         'app/api/reseller/settlements/usdt-submit/route.ts',
         'app/api/reseller/videos/[videoId]/bonus-claim/route.ts',

@@ -16,6 +16,7 @@ import { AdminApiError } from './admin-api';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { AI_REVIEW_STALE_AFTER_MS } from './evidence-config';
 import { isAiVideoReviewEnabled } from './evidence-gates';
+import { isYouTubeApiEnabled } from './youtube-config';
 
 export const QUEUE_LANES = [
   'GREEN',
@@ -60,6 +61,13 @@ const QUEUE_SELECT = {
       analysisJson: true,
       errorCode: true,
       modelName: true,
+      verificationSource: true,
+      apiStatus: true,
+      apiOrganicViews: true,
+      apiTargetGeoSharePct: true,
+      apiPaidViewsDetected: true,
+      apiPublishedAt: true,
+      apiErrorCode: true,
     },
   },
 } as const;
@@ -91,6 +99,53 @@ function reasonsOf(json: unknown): string[] {
     : [];
 }
 
+/**
+ * The figures an approval is made on: the API's where it verified the video (authoritative for
+ * YouTube Shorts), otherwise what the model read from the recording.
+ */
+function countedFigures<G extends { toString(): string }>(review: {
+  apiStatus?: string;
+  apiOrganicViews?: number | null;
+  apiTargetGeoSharePct?: G | null;
+  extractedViews: number | null;
+  extractedGeoPct: G | null;
+}): { views: number | null; geoPct: G | null; fromApi: boolean } {
+  return review.apiStatus === 'VERIFIED'
+    ? {
+        views: review.apiOrganicViews ?? null,
+        geoPct: review.apiTargetGeoSharePct ?? null,
+        fromApi: true,
+      }
+    : {
+        views: review.extractedViews,
+        geoPct: review.extractedGeoPct,
+        fromApi: false,
+      };
+}
+
+/** How far the recording is from the API's organic views, in percent (+ = shows more). */
+function viewsGapPct(
+  extracted: number | null,
+  api: number | null
+): number | null {
+  if (extracted === null || api === null) return null;
+  return Math.round(((extracted - api) * 1000) / Math.max(api, 1)) / 10;
+}
+
+function apiSummary(review: NonNullable<Row['aiReview']>) {
+  if (!review.apiStatus || review.apiStatus === 'NOT_APPLICABLE') return null;
+  return {
+    status: review.apiStatus,
+    source: review.verificationSource,
+    organicViews: review.apiOrganicViews,
+    targetGeoSharePct: review.apiTargetGeoSharePct?.toString() ?? null,
+    paidViewsDetected: review.apiPaidViewsDetected,
+    publishedAt: review.apiPublishedAt?.toISOString() ?? null,
+    errorCode: review.apiErrorCode,
+    viewsGapPct: viewsGapPct(review.extractedViews, review.apiOrganicViews),
+  };
+}
+
 function toItem(row: Row) {
   const review = row.aiReview;
   return {
@@ -111,6 +166,17 @@ function toItem(row: Row) {
     capUsd: row.capUsd.toString(),
     reportedOrganicViews: row.reportedOrganicViews,
     lane: laneOf(row),
+    api: review ? apiSummary(review) : null,
+    figures: review
+      ? (() => {
+          const counted = countedFigures(review);
+          return {
+            views: counted.views,
+            geoPct: counted.geoPct?.toString() ?? null,
+            fromApi: counted.fromApi,
+          };
+        })()
+      : null,
     ai: review
       ? {
           status: review.status,
@@ -162,13 +228,15 @@ export async function retryBonusAiReview(
   ipAddress: string | null,
   now: Date = new Date()
 ): Promise<{ claimId: string; status: 'QUEUED' }> {
-  if (!isAiVideoReviewEnabled()) {
-    throw new AdminApiError(
+  const off = (): AdminApiError =>
+    new AdminApiError(
       503,
       'AI_REVIEW_DISABLED',
       'The AI pre-screen is switched off; review the recording by hand'
     );
-  }
+  // with the AI off a Retry still re-runs the YouTube API check of a Shorts claim
+  const aiEnabled = isAiVideoReviewEnabled();
+  if (!aiEnabled && !isYouTubeApiEnabled()) throw off();
   const claim = await prisma.resellerViewBonusClaim.findUnique({
     where: { id: claimId },
     select: {
@@ -177,11 +245,15 @@ export async function retryBonusAiReview(
       status: true,
       evidenceType: true,
       retentionPurgedAt: true,
+      videoSubmission: { select: { platform: true } },
       aiReview: { select: { status: true, updatedAt: true } },
     },
   });
   if (!claim) {
     throw new AdminApiError(404, 'NOT_FOUND', 'Bonus claim not found');
+  }
+  if (!aiEnabled && claim.videoSubmission.platform !== 'YOUTUBE_SHORTS') {
+    throw off();
   }
   if (
     claim.evidenceType !== 'VIDEO' ||
@@ -217,6 +289,15 @@ export async function retryBonusAiReview(
     errorCode: null,
     startedAt: null,
     completedAt: null,
+    verificationSource: 'VIDEO_AI',
+    apiStatus: 'NOT_APPLICABLE',
+    apiVideoId: null,
+    apiPublishedAt: null,
+    apiOrganicViews: null,
+    apiTargetGeoSharePct: null,
+    apiPaidViewsDetected: null,
+    apiVerifiedAt: null,
+    apiErrorCode: null,
   };
   await prisma.resellerBonusAiReview.upsert({
     where: { claimId },
@@ -265,6 +346,9 @@ export async function checkBatchAgainstReviews(rows: BatchRow[]): Promise<{
           triageLane: true,
           extractedViews: true,
           extractedGeoPct: true,
+          apiStatus: true,
+          apiOrganicViews: true,
+          apiTargetGeoSharePct: true,
         },
       },
     },
@@ -292,13 +376,14 @@ export async function checkBatchAgainstReviews(rows: BatchRow[]): Promise<{
       continue;
     }
     const geoRequired = claim.bonusGeoMode !== 'VIEWS_ONLY';
-    const storedGeo = review.extractedGeoPct;
+    const counted = countedFigures(review);
+    const storedGeo = counted.geoPct;
     const geoDiffers =
       row.expectedTargetGeoSharePct === undefined
         ? geoRequired
         : storedGeo === null ||
           hundredths(storedGeo) !== hundredths(row.expectedTargetGeoSharePct);
-    if (review.extractedViews !== row.expectedViews || geoDiffers) {
+    if (counted.views !== row.expectedViews || geoDiffers) {
       skip('AI_VALUES_CHANGED');
       continue;
     }

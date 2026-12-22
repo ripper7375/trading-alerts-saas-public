@@ -13,6 +13,7 @@ import {
   type PortalVideo,
 } from './types';
 import { VideoClaimForm } from './video-claim-form';
+import { YouTubeCard } from './youtube-card';
 
 const inputClass =
   'w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground';
@@ -150,9 +151,11 @@ function ClaimForm({
 export function BonusTab({
   data,
   onChanged,
+  youtubeResult = null,
 }: {
   data: DashboardData;
   onChanged: () => void;
+  youtubeResult?: string | null;
 }): React.ReactElement {
   const { t, formatDate } = useLocale();
   const ready = data.videos.filter((v) => v.canClaimBonus);
@@ -185,6 +188,13 @@ export function BonusTab({
 
   return (
     <div className="space-y-6">
+      {data.youtube ? (
+        <YouTubeCard
+          status={data.youtube}
+          result={youtubeResult}
+          onChanged={onChanged}
+        />
+      ) : null}
       <p className="text-muted-foreground">
         {recordingsOnly
           ? t(

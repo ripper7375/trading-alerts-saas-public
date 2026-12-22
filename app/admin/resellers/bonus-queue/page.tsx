@@ -11,6 +11,9 @@
  *
  * The lane only sorts. Batch approval sends the figures shown here; a claim that changed meanwhile
  * is skipped, never silently approved. Nothing is paid from this page.
+ *
+ * M3: a YouTube Shorts claim also shows what the YouTube API said (read-only). Where it verified the
+ * video, its organic views and target share are the figures approved.
  */
 
 import Link from 'next/link';
@@ -48,10 +51,10 @@ const newKey = (): string => `bonus-batch-${crypto.randomUUID()}`;
 
 /** The figures a batch approval sends for one GREEN claim: exactly what the table shows. */
 function batchRow(item: BonusQueueItem) {
-  const geo = item.ai?.extractedGeoPct;
+  const geo = item.figures?.geoPct;
   return {
     claimId: item.claimId,
-    expectedViews: item.ai?.extractedViews ?? 0,
+    expectedViews: item.figures?.views ?? 0,
     ...(item.bonusGeoMode !== 'VIEWS_ONLY' && geo !== null && geo !== undefined
       ? { expectedTargetGeoSharePct: Number(geo) }
       : {}),
@@ -60,13 +63,41 @@ function batchRow(item: BonusQueueItem) {
 }
 
 const estimate = (item: BonusQueueItem): string | null =>
-  item.ai?.extractedViews === null || item.ai?.extractedViews === undefined
+  item.figures?.views === null || item.figures?.views === undefined
     ? null
     : previewBonusUsd({
-        verifiedOrganicViews: String(item.ai.extractedViews),
+        verifiedOrganicViews: String(item.figures.views),
         ratePer1kUsd: item.ratePer1kUsd,
         capUsd: item.capUsd,
       });
+
+const signed = (value: number): string => `${value > 0 ? '+' : ''}${value}%`;
+
+/** The API's answer and how far the recording is from it. */
+function ApiLine({ item }: { item: BonusQueueItem }) {
+  const api = item.api;
+  if (!api) return null;
+  const tone =
+    api.status === 'VERIFIED' ? 'text-green-700' : 'text-muted-foreground';
+  return (
+    <div className={`text-xs ${tone}`}>
+      YouTube API {api.status}
+      {api.status === 'VERIFIED' ? (
+        <>
+          {' '}
+          · organic {api.organicViews ?? '-'} · target{' '}
+          {api.targetGeoSharePct ?? '-'}% ·{' '}
+          {api.paidViewsDetected ? 'ad traffic seen' : 'no ad traffic'}
+          {api.viewsGapPct === null
+            ? ''
+            : ` · recording ${signed(api.viewsGapPct)}`}
+        </>
+      ) : api.errorCode ? (
+        ` · ${api.errorCode}`
+      ) : null}
+    </div>
+  );
+}
 
 export default function BonusQueuePage(): React.ReactElement {
   const [lane, setLane] = useState<QueueLane>('GREEN');
@@ -289,6 +320,7 @@ export default function BonusQueuePage(): React.ReactElement {
                       reported views {item.reportedOrganicViews ?? '-'}
                     </div>
                   )}
+                  <ApiLine item={item} />
                 </td>
                 <td className="px-3 py-2">{usd(estimate(item))}</td>
                 <td className="max-w-xs px-3 py-2 text-xs">
@@ -361,11 +393,14 @@ export default function BonusQueuePage(): React.ReactElement {
                   <td className="px-2 py-1">
                     {item.partnerHandle}: {item.videoTitle}
                   </td>
-                  <td className="px-2 py-1">{item.ai?.extractedViews}</td>
+                  <td className="px-2 py-1">
+                    {item.figures?.views}
+                    {item.figures?.fromApi ? ' (YouTube API)' : ''}
+                  </td>
                   <td className="px-2 py-1">
                     {item.bonusGeoMode === 'VIEWS_ONLY'
                       ? 'not required'
-                      : `${item.ai?.extractedGeoPct}%`}
+                      : `${item.figures?.geoPct}%`}
                   </td>
                   <td className="px-2 py-1">{usd(estimate(item))}</td>
                 </tr>

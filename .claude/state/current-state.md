@@ -72,24 +72,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-22 reseller-view-bonus-m3 -->
+
+> **Reseller View Bonus v2, Milestone 3 (2026-12-22): YouTube OAuth and Analytics API verification, behind `RESELLER_YOUTUBE_API_ENABLED` (off), on `feat/reseller-view-bonus-m3`, in a PR against `main`, not merged. Migration `20261222020000_reseller_view_bonus_v2_m3` applied to `<PROD_DB>`; the five new variables are deliberately unset.**
+> **Needs from Davin:** merge the PR; finish Pre-M3 (separate Google Cloud project, consent verification, `YOUTUBE_OAUTH_*`). **Decided:** batch approval pays on the API figure; M0 amends v3.3 Clauses 5.2 and 5.5 and the privacy policy before the switch or v3.3 goes on.
+> **Changed & verified:** `validate:types` 0, lint 0, audit 0, root Jest 905 suites / 28059 passed after rebasing on `5fa4e2e8`, reseller migration spec 41 passed on a scratch PostgreSQL 18, operating-docs check 0.
+> **Unconfirmed / found:** nothing ran against real Google or Vercel; no screen was viewed in a browser; `next build` not run; translations are drafts. Details: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m3.md).
+
 <!-- session 2026-12-22 reseller-view-bonus-m2 -->
 
-> **Reseller View Bonus v2, Milestone 2 (2026-12-22): screen-recording upload, AI pre-screen and batch approval built and verified; committed on `feat/reseller-view-bonus-m2`, rebased on `origin/main` `7480bcf3`, opened as a Draft PR (`MIGRATE FIRST`), not merged; migration `20261222010000_reseller_view_bonus_v2_m2` not applied anywhere.**
-> **Needs from Davin:** review; apply that migration before any merge; set or knowingly leave unset the new Vercel variables; sign off the `money-service` runtime change; the deviations in the handoff (commit route `maxDuration` 300 instead of 60; batch approval for GREEN recording claims only; the USD 100 monthly review figure). Both switches stay off and new drafts stay v3.1 until Pre-M2 closes.
+> **Reseller View Bonus v2, Milestone 2 (2026-12-22): screen-recording upload, AI pre-screen and batch approval. MERGED as [PR #637](https://github.com/ripper7375/trading-alerts-saas-public/pull/637) (`9c5ad15d`); migration `20261222010000_reseller_view_bonus_v2_m2` applied to `<PROD_DB>`; Vercel and `money-service` deployed healthy.**
+> **Needs from Davin:** Pre-M2 before the switches go on (3-phone benchmark, evidence bucket + CORS, paid `GEMINI_API_KEY`); the handoff deviations (`maxDuration` 300; batch approval for GREEN recording claims only; the USD 100 monthly review figure). Both switches stay off and new drafts stay v3.1.
 > **Changed & verified:** `tsc` 0 (both apps), lint 0, root Jest 891 suites / 27779 passed, money-service 92 suites / 1750 passed, reseller Postgres specs 129 passed on a scratch PostgreSQL 18 with all migrations.
 > **Unconfirmed / found:** nothing ran against real R2, Gemini or Vercel; no screen was viewed in a browser; `application.pg.spec.ts` not re-run. Details: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m2.md).
-
-<!-- session 2026-12-22 merge-gate -->
-
-> **Deploy safety (2026-12-22): `money-service` now auto deploys, and `main` is pull-request only behind a required
-> `merge-gate` check (PRs #629, #632; ruleset `main: protect history`, no bypass). Every agent follows
-> `.claude/protocols/merge-preflight.md` before any merge.**
-> **Needs from Davin:** None. A direct push to `main` from any session or machine is now refused; open a PR.
-> **Changed & verified:** `scripts/ci/deploy-requirements.mjs` (10 `node --test` tests), `.github/workflows/merge-gate.yml`
-> (`pull_request`: GitHub blocks `pull_request_target` on public repositories), read-only role `merge_gate_ro` and
-> secret `PRODUCTION_MIGRATIONS_RO_URL`. Throwaway PRs #630, #631, #633, #634 (closed unmerged): an unapplied
-> migration was red and BLOCKED, a documentation change green, a ticked line cleared a variable but not a migration.
-> Railway: `money-service` Watch Paths `/money-service/**`; all services Skipped for the merges of #629 and #632.
-> **Unconfirmed / found:** the gate does not see webhooks, cron jobs, feature flags or third-party dashboards, and
-> cannot read Railway or Vercel variables (the agent checks names). A PR that edits the workflow changes its own gate.
-> GitHub reported 131 dependency alerts on `main` (9 critical) at push time; not looked at.

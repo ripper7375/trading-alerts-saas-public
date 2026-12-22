@@ -2077,6 +2077,8 @@ model ResellerProfile {
   codes            ResellerCode[]
   settlements      ResellerSettlement[]
   videoSubmissions ResellerVideoSubmission[]
+  /// View Bonus v2 M3: monolith-only OAuth connections (never mirrored into money-service)
+  platformConnections ResellerPlatformConnection[]
   bonusClaims      ResellerViewBonusClaim[]
   auditLogs        ResellerAuditLog[]
   // Milestone 6d: monolith-owned public-directory opt-in (a back-relation only, no column here).
@@ -2470,11 +2472,46 @@ model ResellerBonusAiReview {
   completedAt     DateTime?
   purgedAt        DateTime?
 
+  // View Bonus v2 M3: YouTube API reconciliation. Derived decision fields only, never a raw API
+  // payload (R10). The `api*` figures are cleared on disconnect/revoke and with the 90-day purge.
+  verificationSource   String    @default("VIDEO_AI") // 'VIDEO_AI' | 'YOUTUBE_API_AND_VIDEO' (CHECK)
+  apiStatus            String    @default("NOT_APPLICABLE") // see the CHECK
+  apiVideoId           String?
+  apiPublishedAt       DateTime?
+  apiOrganicViews      Int?
+  apiTargetGeoSharePct Decimal?  @db.Decimal(5, 2)
+  apiPaidViewsDetected Boolean?
+  apiVerifiedAt        DateTime?
+  apiErrorCode         String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status, updatedAt])
   @@index([triageLane])
+  @@index([apiStatus])
+}
+
+/// View Bonus v2 M3: a reseller's read-only OAuth connection to their own platform account.
+/// Monolith only: NO money_svc grant and no money-service mirror. The refresh token is AES-256-GCM
+/// ciphertext under YOUTUBE_OAUTH_ENCRYPTION_KEY and is nulled on disconnect/revoke.
+model ResellerPlatformConnection {
+  id         String          @id @default(cuid())
+  resellerId String
+  reseller   ResellerProfile @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+
+  platform              String // 'YOUTUBE_SHORTS' (CHECK)
+  externalChannelId     String
+  externalChannelTitle  String?
+  refreshTokenEncrypted String?
+  scopes                String
+  connectedAt           DateTime  @default(now())
+  revokedAt             DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([resellerId, platform])
 }
 
 /// Append-only audit trail. The `reseller_audit_append_only` trigger refuses

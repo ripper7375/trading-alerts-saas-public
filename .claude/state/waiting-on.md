@@ -26,13 +26,17 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
-- **Reseller View Bonus v2 M2 (2026-12-22) - OPEN (Davin):** Draft PR from `feat/reseller-view-bonus-m2`, do not merge yet.
-  Order: apply `20261222010000_reseller_view_bonus_v2_m2` (after M1's), then merge (deploys money-service and Vercel together). Both new
-  switches stay off and new drafts stay v3.1 until Pre-M2 closes (3-phone benchmark, evidence bucket + CORS, paid
-  `GEMINI_API_KEY`). See the [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m2.md).
-- **Reseller View Bonus v2 M1 (2026-12-22) - OPEN (Davin):** committed on `feat/reseller-view-bonus-m1`, not pushed. Apply
-  `20261222000000_reseller_view_bonus_v2_m1`, then deploy the monolith and money-service at once, program off. Read the
-  v3.3 wording first. Follow-up: give `application.pg.spec.ts` a checksummed `wallet()`. See the
+- **Reseller View Bonus v2 M3 (2026-12-22) - OPEN (Davin):** PR from `feat/reseller-view-bonus-m3`, not merged; its
+  migration is applied to `<PROD_DB>`. `RESELLER_YOUTUBE_API_ENABLED` and `YOUTUBE_OAUTH_*` stay unset until Pre-M3
+  closes (separate Google Cloud project, consent verification) **and** M0 amends v3.3 Clauses 5.2 and 5.5 plus the
+  privacy policy (batch approval pays on the API figure, decided 2026-12-22). See the
+  [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m3.md).
+- **Reseller View Bonus v2 M2 (2026-12-22) - OPEN (Davin):** merged (PR #637, `9c5ad15d`), migration applied to
+  `<PROD_DB>`, deployed. Both switches stay off and new drafts stay v3.1 until Pre-M2 closes (3-phone benchmark,
+  evidence bucket + CORS, paid `GEMINI_API_KEY`). See the
+  [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m2.md).
+- **Reseller View Bonus v2 M1 (2026-12-22) - on `main` (PR #627, `acf03f1e`):** still open: read the v3.3 wording;
+  give `application.pg.spec.ts` a checksummed `wallet()`. See the
   [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m1.md).
 - **PRO eligibility guardrails (2026-12-21) — OPEN (Davin):** PR #625 (`5302c338`) had two defects, fixed 2026-12-22 on
   `fix/pro-guardrails-invoice-and-trial-ui`: a parked duplicate's invoice could overwrite the existing plan, and
