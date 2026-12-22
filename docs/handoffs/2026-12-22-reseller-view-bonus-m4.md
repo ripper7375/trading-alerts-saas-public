@@ -33,8 +33,11 @@ applied to `<STAGING_DB>` or `<PROD_DB>`.** The whole feature is behind
 | Variable                                                | Where                    | Meaning                                  |
 | ------------------------------------------------------- | ------------------------ | ---------------------------------------- |
 | `RESELLER_WISE_PAYOUT_ENABLED`                          | Vercel and money-service | `true` turns M4 on; anything else is off |
-| `WISE_FUNDING_MODE`                                     | money-service (existing) | keep `MANUAL`                            |
+| `WISE_FUNDING_MODE`                                     | money-service (not set)  | unset means `MANUAL`; keep it so         |
 | `WISE_API_TOKEN`, `WISE_PROFILE_ID`, `WISE_ENVIRONMENT` | money-service (existing) | reused; no new secret                    |
+
+Names checked 2026-12-23: the three reused Wise variables are on `money-service`;
+`RESELLER_WISE_PAYOUT_ENABLED` is on neither `money-service` nor Vercel production.
 
 To stop payouts once live, use the pause switch (`/admin/disbursement/settings`), which now covers
 reseller payouts too. Turning the flag off hides `cancel` / `mark-funded` for drafted batches.
