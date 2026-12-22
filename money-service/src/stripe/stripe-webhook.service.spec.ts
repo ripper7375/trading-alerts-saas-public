@@ -983,6 +983,80 @@ describe('StripeWebhookService', () => {
     });
   });
 
+  describe('an invoice of a subscription the account does not hold (a parked duplicate)', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const ahead = new Date(Date.now() + 300 * DAY);
+    const invoice = {
+      id: 'in_parked',
+      customer: 'cus_1',
+      subscription: 'sub_parked',
+      amount_paid: 9500,
+      currency: 'usd',
+      lines: { data: [] },
+      status_transitions: {},
+    } as unknown as Stripe.Invoice;
+
+    /** No row holds the invoice's subscription id; `row` shares its customer. */
+    const sharesCustomer = (row: Record<string, unknown>) => {
+      prismaMock.subscription.findFirst.mockImplementation((async (args: {
+        where: { stripeCustomerId?: string };
+      }) =>
+        args.where.stripeCustomerId
+          ? {
+              id: 'row-1',
+              userId: 'user-1',
+              stripeCustomerId: 'cus_1',
+              planType: 'YEARLY',
+              affiliateCodeId: null,
+              ...row,
+            }
+          : null) as never);
+    };
+
+    it.each([
+      [
+        'a running bank-transfer plan',
+        {
+          status: 'ACTIVE',
+          billingProvider: 'BANK_TRANSFER',
+          expiresAt: ahead,
+        },
+      ],
+      [
+        'a running dLocal plan',
+        { status: 'ACTIVE', dLocalPaymentId: 'dl_1', expiresAt: ahead },
+      ],
+      [
+        'another live card subscription',
+        {
+          status: 'ACTIVE',
+          stripeSubscriptionId: 'sub_kept',
+          expiresAt: ahead,
+        },
+      ],
+    ])('leaves %s untouched, paid or failed', async (_label, row) => {
+      sharesCustomer(row);
+
+      await service.handleInvoiceSucceeded(invoice);
+      await service.handleInvoiceFailed(invoice);
+
+      expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+    });
+
+    it('still applies to a dead card row: a returning customer whose first invoice arrives first', async () => {
+      sharesCustomer({
+        status: 'CANCELED',
+        stripeSubscriptionId: 'sub_old',
+        expiresAt: ahead,
+      });
+
+      await service.handleInvoiceSucceeded(invoice);
+
+      expect(prismaMock.subscription.update).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('handleInvoiceFailed', () => {
     const failedInvoice = {
       customer: 'cus_123',

@@ -658,9 +658,26 @@ export class StripeWebhookService {
       });
       if (bySubscription) return bySubscription;
     }
-    return this.prisma.subscription.findFirst({
+    const byCustomer = await this.prisma.subscription.findFirst({
       where: { stripeCustomerId: customerId },
     });
+    // The invoice of another subscription must not be applied to a row that
+    // holds a live plan of its own: a parked duplicate checkout
+    // (parkDuplicateCardPayment) is still invoiced on the same Stripe
+    // customer. A dead row still matches, so the first invoice of a returning
+    // customer can arrive before the checkout event. Mirrors
+    // lib/stripe/webhook-handlers.ts.
+    if (
+      stripeSubscriptionId &&
+      cardCheckoutConflictOf(byCustomer, stripeSubscriptionId)
+    ) {
+      logger.warn(
+        '[Webhook] Ignoring the invoice of a subscription the account does not hold',
+        { subscriptionId: stripeSubscriptionId }
+      );
+      return null;
+    }
+    return byCustomer;
   }
 
   async handleInvoiceFailed(invoice: Stripe.Invoice): Promise<void> {
