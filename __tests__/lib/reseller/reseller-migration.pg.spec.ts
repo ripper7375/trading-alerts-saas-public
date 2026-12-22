@@ -4,7 +4,8 @@
 
 /**
  * The eight Reseller tables against a REAL PostgreSQL (Reseller Milestone 1), as created by
- * prisma/migrations/20261216000000_add_reseller_program_tables/migration.sql.
+ * prisma/migrations/20261216000000_add_reseller_program_tables/migration.sql and changed by
+ * 20261222000000_reseller_view_bonus_v2_m1 (View Bonus v2 M1).
  *
  * The unit test beside it (reseller-schema-sync.test.ts) compares files. This spec shows what
  * the database does: every CHECK Prisma cannot see refuses what it is there to refuse; the
@@ -23,9 +24,11 @@
  *
  * To run it on a throwaway database (see .claude/architecture/database-traps.md):
  *   1. start a scratch PostgreSQL 18 (initdb on a high port, `Start-Process postgres.exe`);
- *   2. create an empty database and apply the migration FILE itself:
+ *   2. create an empty database and apply the migration FILES themselves, in this order:
  *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261216000000_add_reseller_program_tables/migration.sql
- *      (no foreign key leaves the eight Reseller tables, so they are all it needs);
+ *        psql -v ON_ERROR_STOP=1 -d <db> -f prisma/migrations/20261222000000_reseller_view_bonus_v2_m1/migration.sql
+ *      (no foreign key leaves the eight Reseller tables, so they are all they need; the whole
+ *      history also works);
  *   3. CYCLE_PG_URL=postgres://postgres@127.0.0.1:55432/<db> CYCLE_PG_ALLOW_WIPE=yes \
  *        npx jest --testMatch '**\/__tests__/lib/reseller/*.pg.spec.ts' --coverage=false
  *      (the root Jest only collects *.test.ts);
@@ -152,6 +155,12 @@ const contract = (resellerId: string, over: Row = {}): Row => ({
   viewBonusWindowDays: 30,
   minGeoSharePct: '50.01',
   eligibleCountries: ['TH', 'MY'],
+  allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+  bonusGeoMode: 'VIEWS_AND_GEO',
+  bonusGeoPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+  bonusPayoutTerms: 'PER_CLAIM_7BD',
+  bonusEvidenceMode: 'IMAGE_SCREENSHOT',
+  bonusMinPayoutUsd: '0.00',
   governingJurisdiction: 'Test Jurisdiction',
   localCourtVenue: 'Test Venue',
   agreementTemplateVersion: 'v3.1',
@@ -274,15 +283,16 @@ suite('Reseller tables on a real PostgreSQL', () => {
       ]);
     });
 
-    it('has the 7 partial unique indexes, each partial', async () => {
+    it('has the 8 partial unique indexes, each partial', async () => {
       const { rows } = await db.query(
         `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname IN (
            'ResellerContract_one_active_per_reseller_idx','ResellerContract_one_scheduled_per_reseller_idx',
            'ResellerSettlement_method_ref_unique_idx','ResellerSettlement_slip_sha_unique_idx',
            'ResellerViewBonusClaim_one_active_per_video_idx','ResellerViewBonusClaim_screenshot_sha_unique_idx',
-           'ResellerViewBonusClaim_payout_ref_unique_idx')`
+           'ResellerViewBonusClaim_payout_ref_unique_idx',
+           'ResellerVideoSubmission_canonical_post_unique_idx')`
       );
-      expect(rows).toHaveLength(7);
+      expect(rows).toHaveLength(8);
       for (const r of rows) {
         expect(r.indexdef).toMatch(/CREATE UNIQUE INDEX/);
         expect(r.indexdef).toMatch(/ WHERE /);
@@ -442,6 +452,14 @@ suite('Reseller tables on a real PostgreSQL', () => {
         { viewBonusWindowDays: 31 },
         { minGeoSharePct: '60.00' },
         { eligibleCountries: ['US'] },
+        { allowedPlatforms: ['X'] },
+        { bonusGeoMode: 'VIEWS_ONLY' },
+        { bonusGeoPlatforms: ['X'] },
+        { viewBonusGraceDays: 7 },
+        { maxBonusVideosPerContract: 3 },
+        { bonusPayoutTerms: 'MONTHLY_5TH_BY_10TH' },
+        { bonusEvidenceMode: 'VIDEO_RECORDING' },
+        { bonusMinPayoutUsd: '15.00' },
         { startDate: new Date(START.getTime() + DAY) },
         { endDate: new Date(END.getTime() + DAY) },
         { scheduleASha256: 'b'.repeat(64) },
@@ -936,8 +954,85 @@ suite('Reseller tables on a real PostgreSQL', () => {
       reportedOrganicViews: 12_000,
       ratePer1kUsd: '1.50',
       capUsd: '30.00',
+      bonusGeoMode: 'VIEWS_AND_GEO',
       updatedAt: NOW,
       ...over,
+    });
+
+    it('refuses a claim without a geo mode, or with one outside the two', async () => {
+      const g = await seedReseller();
+      const vid = await video(g);
+      const without = claim(g, vid);
+      delete without['bonusGeoMode'];
+      // no database default: the application must stamp it
+      expect(
+        await sqlstate(() => insert('ResellerViewBonusClaim', without))
+      ).toBe('23502');
+      expect(
+        await sqlstate(() =>
+          insert(
+            'ResellerViewBonusClaim',
+            claim(g, vid, { bonusGeoMode: 'BOTH' })
+          )
+        )
+      ).toBe(CHECK);
+      expect(
+        await sqlstate(() =>
+          insert(
+            'ResellerViewBonusClaim',
+            claim(g, vid, { bonusGeoMode: 'VIEWS_ONLY' })
+          )
+        )
+      ).toBe('ok');
+    });
+
+    it('lets one post live on one submission only, per platform, until that one is REJECTED', async () => {
+      const g = await seedReseller();
+      const post = uid('post');
+      const [a, b] = [await video(g), await video(g)];
+      await update('ResellerVideoSubmission', a, { canonicalPostId: post });
+      expect(
+        await sqlstate(() =>
+          update('ResellerVideoSubmission', b, { canonicalPostId: post })
+        )
+      ).toBe(UNIQUE);
+      // the same id on another platform is another post
+      await update('ResellerVideoSubmission', b, { platform: 'X' });
+      expect(
+        await sqlstate(() =>
+          update('ResellerVideoSubmission', b, { canonicalPostId: post })
+        )
+      ).toBe('ok');
+      // a REJECTED submission frees its post
+      await update('ResellerVideoSubmission', a, { status: 'REJECTED' });
+      const c = await video(g);
+      expect(
+        await sqlstate(() =>
+          update('ResellerVideoSubmission', c, { canonicalPostId: post })
+        )
+      ).toBe('ok');
+    });
+
+    it('bounds the View Bonus v2 contract terms', async () => {
+      const id = (await insert('ResellerProfile', profile()))['id'] as string;
+      await expectAll(
+        CHECK,
+        (
+          [
+            { bonusGeoMode: 'BOTH' },
+            { viewBonusGraceDays: 0 },
+            { viewBonusGraceDays: 61 },
+            { maxBonusVideosPerContract: 0 },
+            { maxBonusVideosPerContract: 1001 },
+            { bonusPayoutTerms: 'WEEKLY' },
+            { bonusEvidenceMode: 'TEXT' },
+            { bonusMinPayoutUsd: '-0.01' },
+          ] as Row[]
+        ).map((over): [string, () => Promise<unknown>] => [
+          JSON.stringify(over),
+          () => insert('ResellerContract', contract(id, over)),
+        ])
+      );
     });
 
     it('allows one non-REJECTED claim per video and a re-submission after a REJECTED one', async () => {

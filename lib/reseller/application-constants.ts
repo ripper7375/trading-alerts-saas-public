@@ -11,7 +11,9 @@
 export const PRIMARY_PLATFORMS = [
   'TIKTOK',
   'INSTAGRAM_REELS',
+  'FACEBOOK_REELS',
   'YOUTUBE_SHORTS',
+  'X',
 ] as const;
 export const MESSAGING_CHANNELS = [
   'LINE',

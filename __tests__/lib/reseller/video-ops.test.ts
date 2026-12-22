@@ -274,6 +274,7 @@ describe('submitVideo', () => {
     });
     mockDb['resellerContract']!['findFirst']!.mockResolvedValue({
       id: 'con-1',
+      allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
     });
     video['create']!.mockResolvedValue({ id: 'vid-1' });
     await submitVideo('res-1', input, 'admin', '1.2.3.4');
@@ -284,7 +285,7 @@ describe('submitVideo', () => {
         startDate: { lte: NOW },
         endDate: { gt: NOW },
       },
-      select: { id: true },
+      select: { id: true, allowedPlatforms: true },
     });
     expect(video['create']).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -300,6 +301,27 @@ describe('submitVideo', () => {
       }),
     });
   });
+
+  it.each(['FACEBOOK_REELS', 'X'] as const)(
+    'refuses %s on a contract that does not cover it (422), creating nothing',
+    async (platform) => {
+      mockDb['resellerProfile']!['findUnique']!.mockResolvedValue({
+        id: 'res-1',
+        status: 'ACTIVE',
+      });
+      mockDb['resellerContract']!['findFirst']!.mockResolvedValue({
+        id: 'con-1',
+        allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+      });
+      await expect(
+        submitVideo('res-1', { ...input, platform }, 'admin', null)
+      ).rejects.toMatchObject({
+        status: 422,
+        code: 'PLATFORM_NOT_ALLOWED_BY_CONTRACT',
+      });
+      expect(video['create']).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('review', () => {
@@ -402,6 +424,58 @@ describe('review', () => {
   });
 });
 
+describe('review of an X video', () => {
+  const review = (over: Record<string, unknown> = {}) =>
+    ({
+      action: 'review',
+      videoId: 'vid-1',
+      decision: 'APPROVE',
+      ...allChecks,
+      ...over,
+    }) as never;
+  beforeEach(() => {
+    video['findUnique']!.mockResolvedValue({
+      id: 'vid-1',
+      resellerId: 'res-1',
+      status: 'DRAFT_SUBMITTED',
+      platform: 'X',
+    });
+  });
+
+  it.each([undefined, false])(
+    'is not approved while the video-post check is %s',
+    async (checkXVideoPost) => {
+      await expect(
+        patchVideo('res-1', review({ checkXVideoPost }), 'a', null)
+      ).rejects.toMatchObject({
+        status: 422,
+        code: 'X_VIDEO_CHECK_REQUIRED',
+      });
+      expect(video['updateMany']).not.toHaveBeenCalled();
+    }
+  );
+
+  it('is approved once confirmed, and the audit row records it', async () => {
+    await patchVideo('res-1', review({ checkXVideoPost: true }), 'a', null);
+    expect(video['updateMany']).toHaveBeenCalled();
+    expect(audit['create']).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        metadata: expect.objectContaining({ checkXVideoPost: true }),
+      }),
+    });
+  });
+
+  it('can still be sent back for changes without the confirmation', async () => {
+    await patchVideo(
+      'res-1',
+      review({ decision: 'REJECT', reviewNotes: 'this is a text post' }),
+      'a',
+      null
+    );
+    expect(video['updateMany']).toHaveBeenCalled();
+  });
+});
+
 describe('publish', () => {
   const publish = {
     action: 'publish' as const,
@@ -413,6 +487,7 @@ describe('publish', () => {
     id: 'vid-1',
     resellerId: 'res-1',
     status: 'APPROVED',
+    platform: 'TIKTOK',
     prePublishApproved: true,
     reviewedAt: new Date('2026-12-10T00:00:00.000Z'),
     contract: {
@@ -433,7 +508,40 @@ describe('publish', () => {
         status: 'PUBLISHED',
         publishedUrl: publish.publishedUrl,
         publishedAt: publish.publishedAt,
+        canonicalPostId: '1',
       },
+    });
+  });
+
+  it.each([
+    ['another site', 'https://example.com/@x/video/1', 'HOST_NOT_ALLOWED'],
+    [
+      'another platform',
+      'https://youtube.com/shorts/abcdefghijk',
+      'HOST_NOT_ALLOWED',
+    ],
+    ['a short link', 'https://vm.tiktok.com/ZMabc123/', 'NOT_CANONICAL'],
+  ])('refuses %s (422)', async (_label, publishedUrl, reason) => {
+    video['findUnique']!.mockResolvedValue(approved());
+    await expect(
+      patchVideo('res-1', { ...publish, publishedUrl } as never, 'a', null)
+    ).rejects.toMatchObject({
+      status: 422,
+      code: `PUBLISHED_URL_${reason}`,
+    });
+    expect(video['updateMany']).not.toHaveBeenCalled();
+  });
+
+  it('turns the unique-post index into 409 DUPLICATE_PUBLISHED_POST', async () => {
+    video['findUnique']!.mockResolvedValue(approved());
+    video['updateMany']!.mockRejectedValue(
+      Object.assign(new Error('unique'), { code: 'P2002' })
+    );
+    await expect(
+      patchVideo('res-1', publish as never, 'a', null)
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'DUPLICATE_PUBLISHED_POST',
     });
   });
 

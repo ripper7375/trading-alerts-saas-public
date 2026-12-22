@@ -21,7 +21,7 @@ jest.mock('server-only', () => ({}));
 jest.mock('@/lib/db/prisma', () => {
   const url = process.env['CYCLE_PG_URL'] ?? '';
   if (!url) return { prisma: {} };
-  /* eslint-disable @typescript-eslint/no-require-imports */
+
   const { PrismaClient } = require('.prisma/non-market-client');
   const { PrismaPg } = require('@prisma/adapter-pg');
   return {
@@ -119,6 +119,12 @@ async function seedReseller(handle: string) {
     viewBonusCapUsd: '30.00',
     viewBonusWindowDays: 30,
     minGeoSharePct: '60.00',
+    allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+    bonusGeoMode: 'VIEWS_AND_GEO',
+    bonusGeoPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+    bonusPayoutTerms: 'PER_CLAIM_7BD',
+    bonusEvidenceMode: 'IMAGE_SCREENSHOT',
+    bonusMinPayoutUsd: '0.00',
     eligibleCountries: ['TH'],
     governingJurisdiction: 'Test',
     localCourtVenue: 'Test',

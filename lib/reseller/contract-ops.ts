@@ -21,12 +21,23 @@ import type {
   CreateDraftContractInput,
 } from './admin-schemas';
 import {
-  AGREEMENT_TEMPLATE_VERSION,
+  DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
   computeScheduleASha256,
+  scheduleASchemaVersionOf,
+  type AgreementTemplateVersion,
   type ScheduleATerms,
 } from './agreement-template';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
-import { getResellerSettings, requireResellerPricing } from './config';
+import {
+  legacyBonusTerms,
+  stringList,
+  type ContractBonusTerms,
+} from './bonus-terms';
+import {
+  getResellerSettings,
+  requireResellerPricing,
+  type ResolvedResellerSettings,
+} from './config';
 import { serializeResellerContract } from './serializers';
 import {
   RESELLER_PREFIXES,
@@ -92,6 +103,14 @@ export function scheduleATermsOf(row: {
   eligibleCountries: unknown;
   governingJurisdiction: string;
   localCourtVenue: string;
+  allowedPlatforms: unknown;
+  bonusGeoMode: string;
+  bonusGeoPlatforms: unknown;
+  viewBonusGraceDays: number | null;
+  maxBonusVideosPerContract: number | null;
+  bonusPayoutTerms: string;
+  bonusEvidenceMode: string;
+  bonusMinPayoutUsd: { toFixed(d: number): string };
 }): ScheduleATerms {
   return {
     agreementTemplateVersion: row.agreementTemplateVersion,
@@ -116,6 +135,48 @@ export function scheduleATermsOf(row: {
       : [],
     governingJurisdiction: row.governingJurisdiction,
     localCourtVenue: row.localCourtVenue,
+    // hashed from v3.3 only: the canonical form ignores them for v3.1 / v3.2
+    allowedPlatforms: stringList(row.allowedPlatforms),
+    bonusGeoMode: row.bonusGeoMode,
+    bonusGeoPlatforms: stringList(row.bonusGeoPlatforms),
+    viewBonusGraceDays: row.viewBonusGraceDays,
+    maxBonusVideosPerContract: row.maxBonusVideosPerContract,
+    bonusPayoutTerms: row.bonusPayoutTerms,
+    bonusEvidenceMode: row.bonusEvidenceMode,
+    bonusMinPayoutUsd: row.bonusMinPayoutUsd,
+  };
+}
+
+/**
+ * The View Bonus terms a new draft of `templateVersion` carries. A v3.1 / v3.2 draft gets exactly
+ * what that wording states, whatever the settings say; a v3.3 draft copies the SystemConfig
+ * figures, with the monthly payout and screen recording evidence its wording fixes.
+ */
+export function newContractBonusTerms(
+  templateVersion: AgreementTemplateVersion,
+  settings: ResolvedResellerSettings['settings']
+): ContractBonusTerms {
+  if (scheduleASchemaVersionOf(templateVersion) === 1) {
+    return legacyBonusTerms();
+  }
+  // an unreadable cap must not silently become "no limit"
+  if (settings.maxBonusVideosPerContract.source === 'invalid') {
+    throw new AdminApiError(
+      503,
+      'RESELLER_SETTINGS_INVALID',
+      'The maximum bonus videos setting is invalid. Save it again first.'
+    );
+  }
+  return {
+    allowedPlatforms: [...(settings.allowedPlatforms.value ?? [])].sort(),
+    bonusGeoMode: settings.bonusGeoMode
+      .value as ContractBonusTerms['bonusGeoMode'],
+    bonusGeoPlatforms: [...(settings.bonusGeoPlatforms.value ?? [])].sort(),
+    viewBonusGraceDays: settings.viewBonusGraceDays.value,
+    maxBonusVideosPerContract: settings.maxBonusVideosPerContract.value,
+    bonusPayoutTerms: 'MONTHLY_5TH_BY_10TH',
+    bonusEvidenceMode: 'VIDEO_RECORDING',
+    bonusMinPayoutUsd: (settings.bonusMinPayoutUsd.value as number).toFixed(2),
   };
 }
 
@@ -131,7 +192,9 @@ export async function createDraftContract(
   resellerId: string,
   input: CreateDraftContractInput,
   adminId: string,
-  ipAddress: string | null
+  ipAddress: string | null,
+  /** Not a request field: the routes always use the default. */
+  templateVersion: AgreementTemplateVersion = DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION
 ) {
   // 503 RESELLER_PRICING_UNSET before anything else is read or written.
   const pricing = await requireResellerPricing();
@@ -186,8 +249,10 @@ export async function createDraftContract(
     minGeoSharePct: s.minGeoSharePct.value as number,
   };
 
+  const bonusTerms = newContractBonusTerms(templateVersion, s);
+
   const scheduleASha256 = computeScheduleASha256({
-    agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+    agreementTemplateVersion: templateVersion,
     agreementLanguage: input.agreementLanguage,
     pricingMode: 'CONTRACT_LOCKED',
     startDate: input.startDate,
@@ -197,6 +262,7 @@ export async function createDraftContract(
     viewBonusRatePer1kUsd: pricing.viewBonusRatePer1kUsd,
     viewBonusCapUsd: pricing.viewBonusCapUsd,
     ...terms,
+    ...bonusTerms,
     eligibleCountries: countries,
     governingJurisdiction: input.governingJurisdiction,
     localCourtVenue: input.localCourtVenue,
@@ -220,10 +286,11 @@ export async function createDraftContract(
             viewBonusRatePer1kUsd: pricing.viewBonusRatePer1kUsd,
             viewBonusCapUsd: pricing.viewBonusCapUsd,
             ...terms,
+            ...bonusTerms,
             eligibleCountries: countries,
             governingJurisdiction: input.governingJurisdiction,
             localCourtVenue: input.localCourtVenue,
-            agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+            agreementTemplateVersion: templateVersion,
             agreementLanguage: input.agreementLanguage,
             scheduleASha256,
             renewedFromContractId: input.renewedFromContractId ?? null,

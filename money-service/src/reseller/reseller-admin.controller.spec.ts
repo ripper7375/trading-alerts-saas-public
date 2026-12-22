@@ -319,11 +319,19 @@ describe('bonusDecisionBodySchema (Milestone 4)', () => {
     ).toBe(true);
   });
 
+  it('lets APPROVE omit the geo share: the service requires it from the claim geo mode', () => {
+    expect(
+      bonusDecisionBodySchema.safeParse({
+        ...approve,
+        targetGeoSharePct: undefined,
+      }).success
+    ).toBe(true);
+  });
+
   it.each([
     ['an unknown key', { ...approve, adminId: 'evil' }],
     ['an unknown action', { action: 'REFUND' }],
     ['APPROVE without views', { ...approve, verifiedOrganicViews: undefined }],
-    ['APPROVE without geo', { ...approve, targetGeoSharePct: undefined }],
     [
       'APPROVE without the bot check',
       { ...approve, botCheckPassed: undefined },

@@ -19,6 +19,7 @@
 
 import { decryptPaymentDetails } from '@/lib/affiliate/payment-details-crypto';
 
+import { stringList } from './bonus-terms';
 import {
   formatScheduleASummary,
   type ScheduleASummaryLine,
@@ -226,6 +227,14 @@ export interface ResellerContractRow {
   eligibleCountries: unknown;
   governingJurisdiction: string;
   localCourtVenue: string;
+  allowedPlatforms: unknown;
+  bonusGeoMode: string;
+  bonusGeoPlatforms: unknown;
+  viewBonusGraceDays: number | null;
+  maxBonusVideosPerContract: number | null;
+  bonusPayoutTerms: string;
+  bonusEvidenceMode: string;
+  bonusMinPayoutUsd: DecimalLike;
   agreementTemplateVersion: string;
   agreementLanguage: string;
   scheduleASha256: string;
@@ -277,6 +286,14 @@ function scheduleASummaryOf(row: ResellerContractRow): ScheduleASummaryLine[] {
         : [],
       governingJurisdiction: row.governingJurisdiction,
       localCourtVenue: row.localCourtVenue,
+      allowedPlatforms: stringList(row.allowedPlatforms),
+      bonusGeoMode: row.bonusGeoMode,
+      bonusGeoPlatforms: stringList(row.bonusGeoPlatforms),
+      viewBonusGraceDays: row.viewBonusGraceDays,
+      maxBonusVideosPerContract: row.maxBonusVideosPerContract,
+      bonusPayoutTerms: row.bonusPayoutTerms,
+      bonusEvidenceMode: row.bonusEvidenceMode,
+      bonusMinPayoutUsd: row.bonusMinPayoutUsd?.toString(),
     });
   } catch {
     return [];
@@ -310,6 +327,14 @@ export function serializeResellerContract(row: ResellerContractRow) {
       : [],
     governingJurisdiction: row.governingJurisdiction,
     localCourtVenue: row.localCourtVenue,
+    allowedPlatforms: stringList(row.allowedPlatforms),
+    bonusGeoMode: row.bonusGeoMode,
+    bonusGeoPlatforms: stringList(row.bonusGeoPlatforms),
+    viewBonusGraceDays: row.viewBonusGraceDays,
+    maxBonusVideosPerContract: row.maxBonusVideosPerContract,
+    bonusPayoutTerms: row.bonusPayoutTerms,
+    bonusEvidenceMode: row.bonusEvidenceMode,
+    bonusMinPayoutUsd: money(row.bonusMinPayoutUsd ?? null),
     agreementTemplateVersion: row.agreementTemplateVersion,
     agreementLanguage: row.agreementLanguage,
     scheduleASha256: row.scheduleASha256,
@@ -595,6 +620,7 @@ export const RESELLER_BONUS_CLAIM_SELECT = {
   targetGeoSharePct: true,
   geoVerified: true,
   botCheckPassed: true,
+  bonusGeoMode: true,
   ratePer1kUsd: true,
   capUsd: true,
   calculatedBonusUsd: true,
@@ -624,6 +650,8 @@ export interface ResellerBonusClaimRow {
   targetGeoSharePct: DecimalLike | null;
   geoVerified: boolean;
   botCheckPassed: boolean;
+  /** 'VIEWS_ONLY' | 'VIEWS_AND_GEO', stamped at creation. */
+  bonusGeoMode: string;
   ratePer1kUsd: DecimalLike;
   capUsd: DecimalLike;
   calculatedBonusUsd: DecimalLike | null;
@@ -657,6 +685,7 @@ export function serializeResellerBonusClaim(row: ResellerBonusClaimRow) {
     targetGeoSharePct: money(row.targetGeoSharePct),
     geoVerified: row.geoVerified,
     botCheckPassed: row.botCheckPassed,
+    bonusGeoMode: row.bonusGeoMode,
     ratePer1kUsd: money(row.ratePer1kUsd),
     capUsd: money(row.capUsd),
     calculatedBonusUsd: money(row.calculatedBonusUsd),

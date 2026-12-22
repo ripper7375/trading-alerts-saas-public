@@ -58,7 +58,7 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 
 import {
-  AGREEMENT_TEMPLATE_VERSION,
+  DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
   computeScheduleASha256,
 } from '@/lib/reseller/agreement-template';
 import {
@@ -182,6 +182,13 @@ describe('createDraftContract', () => {
         viewBonusWindowDays: setting(30),
         minGeoSharePct: setting(70),
         eligibleCountries: setting(['TH', 'VN']),
+        // deliberately not the legacy values: a v3.1 draft must ignore all six
+        viewBonusGraceDays: setting(9),
+        bonusGeoMode: setting('VIEWS_ONLY'),
+        bonusGeoPlatforms: setting(['X']),
+        allowedPlatforms: setting(['X', 'TIKTOK', 'FACEBOOK_REELS']),
+        maxBonusVideosPerContract: setting(4),
+        bonusMinPayoutUsd: setting(25),
       },
     });
     mockDb['resellerProfile']!['findUnique']!.mockResolvedValue({
@@ -237,7 +244,7 @@ describe('createDraftContract', () => {
       viewBonusWindowDays: 30,
       minGeoSharePct: 70,
       eligibleCountries: ['TH', 'VN'],
-      agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+      agreementTemplateVersion: DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
       agreementLanguage: 'EN',
       governingJurisdiction: 'Wyoming, USA',
       localCourtVenue: 'Bangkok',
@@ -311,6 +318,65 @@ describe('createDraftContract', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
+  it('gives a v3.1 draft the terms that wording states, whatever the settings say', async () => {
+    await createDraftContract('res1', input, 'adm', null);
+    const data = mockDb['resellerContract']!['create']!.mock.calls[0]![0].data;
+    expect(data).toMatchObject({
+      agreementTemplateVersion: 'v3.1',
+      allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+      bonusGeoMode: 'VIEWS_AND_GEO',
+      bonusGeoPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+      viewBonusGraceDays: null,
+      maxBonusVideosPerContract: null,
+      bonusPayoutTerms: 'PER_CLAIM_7BD',
+      bonusEvidenceMode: 'IMAGE_SCREENSHOT',
+      bonusMinPayoutUsd: '0.00',
+    });
+  });
+
+  it('copies the SystemConfig figures into a v3.3 draft and hashes them', async () => {
+    await createDraftContract('res1', input, 'adm', null, 'v3.3');
+    const data = mockDb['resellerContract']!['create']!.mock.calls[0]![0].data;
+    expect(data).toMatchObject({
+      agreementTemplateVersion: 'v3.3',
+      allowedPlatforms: ['FACEBOOK_REELS', 'TIKTOK', 'X'],
+      bonusGeoMode: 'VIEWS_ONLY',
+      bonusGeoPlatforms: ['X'],
+      viewBonusGraceDays: 9,
+      maxBonusVideosPerContract: 4,
+      bonusPayoutTerms: 'MONTHLY_5TH_BY_10TH',
+      bonusEvidenceMode: 'VIDEO_RECORDING',
+      bonusMinPayoutUsd: '25.00',
+    });
+    expect(
+      computeScheduleASha256(
+        scheduleATermsOf({
+          ...data,
+          wholesalePriceUsd: D('20.00'),
+          retailPriceUsd: D('30.00'),
+          viewBonusRatePer1kUsd: D('1.00'),
+          viewBonusCapUsd: D('50.00'),
+          minGeoSharePct: D('70.00'),
+          bonusMinPayoutUsd: D('25.00'),
+        })
+      )
+    ).toBe(data.scheduleASha256);
+  });
+
+  it('refuses a v3.3 draft when the stored video cap is unreadable (never "no limit")', async () => {
+    const resolved = await mockSettings();
+    resolved.settings.maxBonusVideosPerContract = {
+      value: null,
+      source: 'invalid',
+      key: 'k',
+    };
+    mockSettings.mockResolvedValue(resolved);
+    await expect(
+      createDraftContract('res1', input, 'adm', null, 'v3.3')
+    ).rejects.toMatchObject({ status: 503, code: 'RESELLER_SETTINGS_INVALID' });
+    expect(mockDb['resellerContract']!['create']).not.toHaveBeenCalled();
+  });
+
   it('retries the contract number when two admins race', async () => {
     mockDb['resellerContract']!['create']!.mockRejectedValueOnce(
       Object.assign(new Error('dup'), { code: 'P2002' })
@@ -339,7 +405,7 @@ describe('activateContract refusals (nothing is stored when the request is wrong
     status: 'DRAFT',
     startDate: new Date('2027-01-01T00:00:00.000Z'),
     endDate: new Date('2027-12-31T00:00:00.000Z'),
-    agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+    agreementTemplateVersion: DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
     agreementLanguage: 'EN',
     wholesalePriceUsd: D('20.00'),
     retailPriceUsd: D('30.00'),
@@ -355,6 +421,14 @@ describe('activateContract refusals (nothing is stored when the request is wrong
     eligibleCountries: ['TH'],
     governingJurisdiction: 'Wyoming, USA',
     localCourtVenue: 'Bangkok',
+    allowedPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+    bonusGeoMode: 'VIEWS_AND_GEO',
+    bonusGeoPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
+    viewBonusGraceDays: null,
+    maxBonusVideosPerContract: null,
+    bonusPayoutTerms: 'PER_CLAIM_7BD',
+    bonusEvidenceMode: 'IMAGE_SCREENSHOT',
+    bonusMinPayoutUsd: D('0.00'),
     renewedFromContractId: null,
     scheduleASha256: '',
   };
@@ -365,7 +439,7 @@ describe('activateContract refusals (nothing is stored when the request is wrong
     signedAt: new Date('2026-12-15T00:00:00.000Z'),
     signerName: 'Ton',
     signerEmail: 'ton@example.com',
-    agreementTemplateVersion: AGREEMENT_TEMPLATE_VERSION,
+    agreementTemplateVersion: DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
     scheduleASha256: draft.scheduleASha256,
   };
 

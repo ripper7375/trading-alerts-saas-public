@@ -44,7 +44,12 @@ const respond = (body: unknown, ok = true): Promise<Response> =>
 
 const contract = {
   id: 'con-1',
+  contractNumber: 'DT-RSL-2027-0001',
   viewBonusWindowDays: 30,
+  viewBonusGraceDays: null,
+  maxBonusVideosPerContract: null,
+  bonusGeoMode: 'VIEWS_AND_GEO',
+  bonusGeoPlatforms: ['TIKTOK'],
   minGeoSharePct: '60.00',
 } as unknown as ContractDto;
 
@@ -60,6 +65,8 @@ const claim = (over: Partial<BonusClaimDto> = {}): BonusClaimDto => ({
   verifiedOrganicViews: null,
   targetGeoSharePct: null,
   geoVerified: false,
+  bonusGeoMode: 'VIEWS_AND_GEO',
+  reviewedAt: null,
   botCheckPassed: false,
   ratePer1kUsd: '1.50',
   capUsd: '30.00',
@@ -268,6 +275,75 @@ describe('BonusesTab', () => {
         }) as HTMLButtonElement
       ).disabled
     ).toBe(true);
+  });
+});
+
+describe('BonusesTab, View Bonus v2', () => {
+  const tab = (over: {
+    contract?: Partial<ContractDto>;
+    claims?: BonusClaimDto[];
+    videos?: VideoDto[];
+  }) =>
+    render(
+      <BonusesTab
+        contracts={[{ ...contract, ...over.contract }]}
+        videos={over.videos ?? []}
+        claims={over.claims ?? []}
+        taxDocStatus="VERIFIED"
+        reload={reload}
+      />
+    );
+  const published = (daysAgo: number): VideoDto =>
+    ({
+      id: 'v2',
+      contractId: 'con-1',
+      title: 'Ready',
+      platform: 'TIKTOK',
+      status: 'PUBLISHED',
+      prePublishApproved: true,
+      publishedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+    }) as VideoDto;
+  const fileButton = () =>
+    screen.getByRole('button', {
+      name: 'File Day-30 claim',
+    }) as HTMLButtonElement;
+
+  it('asks for no country share on a VIEWS_ONLY claim and says so instead of "geo not verified"', () => {
+    tab({ claims: [claim({ bonusGeoMode: 'VIEWS_ONLY' })] });
+    expect(document.body.textContent).toContain('Not required (VIEWS_ONLY)');
+    expect(document.body.textContent).not.toContain('geo not verified');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.change(screen.getByLabelText('Verified organic views'), {
+      target: { value: '12000' },
+    });
+    fireEvent.click(screen.getByLabelText('Bot / paid-traffic check passed'));
+    fireEvent.change(screen.getByLabelText('Authenticator code'), {
+      target: { value: '123456' },
+    });
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Approve the bonus',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(false);
+  });
+
+  it('offers no claim past the deadline or over the contract cap, and shows both', () => {
+    tab({ contract: { viewBonusGraceDays: 7 }, videos: [published(38)] });
+    expect(fileButton().disabled).toBe(true);
+    expect(document.body.textContent).toContain('closes');
+  });
+
+  it('counts the standing claims of the contract against its cap', () => {
+    tab({
+      contract: { maxBonusVideosPerContract: 1 },
+      videos: [published(31)],
+      claims: [claim({ videoSubmissionId: 'other' })],
+    });
+    expect(fileButton().disabled).toBe(true);
+    expect(document.body.textContent).toContain('bonus videos 1 / 1');
   });
 });
 

@@ -25,6 +25,7 @@ import {
   isDavintradeUtmUrl,
   parseHttpsUrl,
   toCsv,
+  parsePublishedPost,
 } from '@/lib/reseller/urls';
 import {
   MAX_PDF_BYTES,
@@ -240,5 +241,94 @@ describe('guarded R2 calls', () => {
       'reseller-slips/R/0123456789abcdef.png',
       {}
     );
+  });
+});
+
+describe('parsePublishedPost', () => {
+  const idOf = (platform: string, url: string): string => {
+    const post = parsePublishedPost(platform, url);
+    return post.ok ? post.canonicalPostId : post.reason;
+  };
+
+  it.each([
+    [
+      'TIKTOK',
+      'https://www.tiktok.com/@a/video/7301234567890123456',
+      '7301234567890123456',
+    ],
+    [
+      'TIKTOK',
+      'https://tiktok.com/@a/video/7301234567890123456/?is_from_webapp=1',
+      '7301234567890123456',
+    ],
+    [
+      'INSTAGRAM_REELS',
+      'https://www.instagram.com/reel/C9aBc_d-Ef1/',
+      'C9aBc_d-Ef1',
+    ],
+    [
+      'INSTAGRAM_REELS',
+      'https://instagram.com/creator/reels/C9aBc_d-Ef1?igsh=x',
+      'C9aBc_d-Ef1',
+    ],
+    ['INSTAGRAM_REELS', 'https://instagram.com/p/C9aBc_d-Ef1/', 'C9aBc_d-Ef1'],
+    [
+      'FACEBOOK_REELS',
+      'https://www.facebook.com/reel/123456789012',
+      '123456789012',
+    ],
+    [
+      'FACEBOOK_REELS',
+      'https://web.facebook.com/page/videos/a-title/123456789012/',
+      '123456789012',
+    ],
+    [
+      'FACEBOOK_REELS',
+      'https://m.facebook.com/watch/?v=123456789012',
+      '123456789012',
+    ],
+    ['YOUTUBE_SHORTS', 'https://youtube.com/shorts/dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+    [
+      'YOUTUBE_SHORTS',
+      'https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=3',
+      'dQw4w9WgXcQ',
+    ],
+    ['YOUTUBE_SHORTS', 'https://youtu.be/dQw4w9WgXcQ?si=abc', 'dQw4w9WgXcQ'],
+    [
+      'X',
+      'https://x.com/someone/status/1234567890123456789',
+      '1234567890123456789',
+    ],
+    [
+      'X',
+      'https://mobile.twitter.com/i/web/status/1234567890123456789',
+      '1234567890123456789',
+    ],
+  ])('reads the post id of a %s link: %s', (platform, url, id) => {
+    expect(idOf(platform, url)).toBe(id);
+  });
+
+  it.each([
+    ['TIKTOK', 'https://vm.tiktok.com/ZMabc123/'],
+    ['TIKTOK', 'https://vt.tiktok.com/ZSabc123/'],
+    ['TIKTOK', 'https://www.tiktok.com/t/ZTabc123/'],
+    ['INSTAGRAM_REELS', 'https://instagram.com/share/reel/BAabc123def'],
+    ['INSTAGRAM_REELS', 'https://instagram.com/creator/'],
+    ['FACEBOOK_REELS', 'https://fb.watch/abcDEF123/'],
+    ['FACEBOOK_REELS', 'https://facebook.com/share/r/abcDEF123/'],
+    ['YOUTUBE_SHORTS', 'https://youtube.com/@creator'],
+    ['X', 'https://x.com/someone'],
+  ])('refuses a %s link without a post id: %s', (platform, url) => {
+    expect(idOf(platform, url)).toBe('NO_POST_ID');
+  });
+
+  it.each([
+    ['TIKTOK', 'https://instagram.com/reel/C9aBc_d-Ef1/'],
+    ['TIKTOK', 'https://tiktok.com.evil.example/@a/video/1'],
+    ['YOUTUBE_SHORTS', 'https://music.youtube.com/watch?v=dQw4w9WgXcQ'],
+    ['X', 'http://x.com/a/status/1'],
+    ['SNAPCHAT', 'https://snapchat.com/spotlight/1'],
+  ])('refuses a %s link on a host that is not allowed: %s', (platform, url) => {
+    expect(idOf(platform, url)).toBe('HOST_NOT_ALLOWED');
   });
 });

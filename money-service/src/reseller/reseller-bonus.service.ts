@@ -11,8 +11,11 @@
  *
  *  - The bonus is `min(floor(verifiedViews / 1000) * rate, cap)` computed in INTEGER CENTS from the
  *    rate and cap stamped on the claim at creation (never a constant, never a float USD product).
- *  - APPROVE and PAY need `geoVerified && botCheckPassed`, where `geoVerified` is the target-country
- *    share meeting the contract's `minGeoSharePct` (compared in hundredths of a percent).
+ *  - APPROVE and PAY need `botCheckPassed`, and for a claim stamped `VIEWS_AND_GEO` also
+ *    `geoVerified`: the target-country share meeting the contract's `minGeoSharePct` (compared in
+ *    hundredths of a percent). A `VIEWS_ONLY` claim needs no share (View Bonus v2 M1); the stamp,
+ *    not this service, says which, because money-service never sees the video's platform.
+ *  - APPROVE sets `payoutDueAt` from the contract's `bonusPayoutTerms` (`payout-due.ts`).
  *  - PAY also needs the W-8BEN gate (`taxDocStatus` VERIFIED or NOT_REQUIRED), a Skrill, Wise or
  *    USDT/TRC-20 method (USDT only to a registered `payoutWalletTrc20`), a payout reference that
  *    no other claim used (for USDT the TXID), and the payment date.
@@ -30,11 +33,11 @@ import {
 
 import { PrismaService } from '../prisma/prisma.service';
 
-import { addBusinessDaysUtc } from './business-days';
+import { payoutDueAtFor } from './payout-due';
 import { centsToDecimalString, toCents } from './reseller-admin.service';
 import {
   BONUS_CLAIM_STATUS,
-  BONUS_PAYOUT_BUSINESS_DAYS,
+  BONUS_GEO_MODE_VIEWS_ONLY,
   RESELLER_AUDIT_ACTION,
   RESELLER_TX_OPTIONS,
   TAX_DOC_PAYABLE,
@@ -204,7 +207,12 @@ export class ResellerBonusService {
         // APPROVE and PAY: the reviewed numbers, the eligibility gate and the bonus in cents.
         const contract = await tx.resellerContract.findUnique({
           where: { id: claim.contractId },
-          select: { id: true, resellerId: true, minGeoSharePct: true },
+          select: {
+            id: true,
+            resellerId: true,
+            minGeoSharePct: true,
+            bonusPayoutTerms: true,
+          },
         });
         if (!contract || contract.resellerId !== claim.resellerId) {
           throw new ConflictException({
@@ -255,25 +263,30 @@ export class ResellerBonusService {
         const botCheckPassed = input.botCheckPassed ?? claim.botCheckPassed;
         const botCheckMissing =
           input.action === 'APPROVE' && input.botCheckPassed === undefined;
+        // Fail closed: only an explicit VIEWS_ONLY stamp waives the share.
+        const geoRequired = claim.bonusGeoMode !== BONUS_GEO_MODE_VIEWS_ONLY;
         if (
           views === null ||
           views === undefined ||
-          geoHundredths === null ||
+          (geoRequired && geoHundredths === null) ||
           botCheckMissing
         ) {
           throw new BadRequestException({
-            error:
-              'The verified views, the target-country share and the bot check are required',
+            error: geoRequired
+              ? 'The verified views, the target-country share and the bot check are required'
+              : 'The verified views and the bot check are required',
             code: 'INVALID_INPUT',
           });
         }
 
         const geoVerified =
+          geoHundredths !== null &&
           geoHundredths >= hundredths(contract.minGeoSharePct);
-        if (!geoVerified || !botCheckPassed) {
+        if ((geoRequired && !geoVerified) || !botCheckPassed) {
           throw new UnprocessableEntityException({
-            error:
-              'The claim does not meet the geo share and bot check conditions',
+            error: geoRequired
+              ? 'The claim does not meet the geo share and bot check conditions'
+              : 'The claim does not meet the bot check condition',
             code: 'BONUS_NOT_ELIGIBLE',
             geoVerified,
             botCheckPassed,
@@ -294,17 +307,21 @@ export class ResellerBonusService {
 
         const measured = {
           verifiedOrganicViews: views,
-          targetGeoSharePct: centsToDecimalString(geoHundredths),
+          targetGeoSharePct:
+            geoHundredths === null ? null : centsToDecimalString(geoHundredths),
           geoVerified,
           botCheckPassed,
           calculatedBonusUsd: centsToDecimalString(bonusCents),
         };
 
         if (input.action === 'APPROVE') {
-          const payoutDueAt = addBusinessDaysUtc(
-            now,
-            BONUS_PAYOUT_BUSINESS_DAYS
-          );
+          const payoutDueAt = payoutDueAtFor(contract.bonusPayoutTerms, now);
+          if (payoutDueAt === null) {
+            throw new ConflictException({
+              error: 'The contract has payout terms this service does not know',
+              code: 'PAYOUT_TERMS_UNKNOWN',
+            });
+          }
           const moved = await tx.resellerViewBonusClaim.updateMany({
             where: { id: claim.id, status: { in: [...FROM_STATES.APPROVE] } },
             data: {

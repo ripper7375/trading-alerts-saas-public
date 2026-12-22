@@ -32,6 +32,9 @@ const mockDb: Record<string, Record<string, jest.Mock>> = {
   },
   resellerAuditLog: { create: jest.fn() },
 };
+const mockQueryRaw = jest.fn();
+(mockDb as Record<string, unknown>)['$queryRaw'] = (...a: unknown[]) =>
+  mockQueryRaw(...a);
 const mockTransaction = jest.fn((fn: (tx: unknown) => unknown) => fn(mockDb));
 jest.mock('@/lib/db/prisma', () => ({
   prisma: new Proxy(
@@ -45,10 +48,10 @@ jest.mock('@/lib/db/prisma', () => ({
 
 import {
   claimConflictOf,
-  claimOpensAt,
   signBonusScreenshot,
   submitBonusClaim,
 } from '@/lib/reseller/bonus-ops';
+import { claimOpensAt, claimWindow } from '@/lib/reseller/bonus-terms';
 import { sha16 } from '@/lib/reseller/storage';
 import { slipSha256 } from '@/lib/transfer/slip-image';
 
@@ -72,16 +75,33 @@ function video(over: Record<string, unknown> = {}) {
     status: 'PUBLISHED',
     prePublishApproved: true,
     publishedAt: PUBLISHED,
+    platform: 'TIKTOK',
     contract: {
       id: 'con-1',
       status: 'ACTIVE',
       viewBonusRatePer1kUsd: decimal('1.50'),
       viewBonusCapUsd: decimal('30.00'),
       viewBonusWindowDays: 30,
+      // the terms of a v3.1 contract
+      viewBonusGraceDays: null as number | null,
+      maxBonusVideosPerContract: null as number | null,
+      bonusGeoMode: 'VIEWS_AND_GEO',
+      bonusGeoPlatforms: ['INSTAGRAM_REELS', 'TIKTOK', 'YOUTUBE_SHORTS'],
     },
+    bonusClaims: [] as Array<{ status: string; reviewedAt: Date | null }>,
     ...over,
   };
 }
+
+/** The video with some contract terms replaced, as `findUnique` returns it. */
+const videoOn = (
+  terms: Record<string, unknown>,
+  over: Record<string, unknown> = {}
+) => video({ contract: { ...video().contract, ...terms }, ...over });
+const found = (row: unknown) =>
+  mockDb['resellerVideoSubmission']!['findUnique']!.mockResolvedValue(row);
+const createdData = () =>
+  mockDb['resellerViewBonusClaim']!['create']!.mock.calls[0]?.[0].data;
 
 const file = () =>
   submitBonusClaim('vid-1', input as never, png, 'admin-1', '1.2.3.4');
@@ -342,6 +362,147 @@ describe('submitBonusClaim', () => {
     await expect(file()).rejects.toThrow('db down');
     expect(mockStorage.deleteResellerObject).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('claimWindow', () => {
+  const published = new Date('2026-12-01T00:00:00.000Z');
+  const at = (days: number) => new Date(published.getTime() + days * DAY);
+  const window = (
+    graceDays: number | null,
+    priorClaims: Array<{ status: string; reviewedAt: Date | null }> = []
+  ) =>
+    claimWindow({
+      publishedAt: published,
+      windowDays: 30,
+      graceDays,
+      priorClaims,
+    });
+
+  it('closes graceDays after it opens, and never when there is no grace term', () => {
+    expect(window(7)).toEqual({ opensAt: at(30), closesAt: at(37) });
+    expect(window(null)).toEqual({ opensAt: at(30), closesAt: null });
+  });
+
+  it('gives 7 days from the first rejection, only when that is later', () => {
+    const rejected = (day: number) => ({
+      status: 'REJECTED',
+      reviewedAt: at(day),
+    });
+    expect(window(7, [rejected(36)]).closesAt).toEqual(at(43));
+    expect(window(7, [rejected(31)]).closesAt).toEqual(at(38));
+    expect(window(7, [rejected(28)]).closesAt).toEqual(at(37));
+  });
+
+  it('gives nothing after a second rejection', () => {
+    const rejected = (day: number) => ({
+      status: 'REJECTED',
+      reviewedAt: at(day),
+    });
+    expect(window(7, [rejected(31), rejected(36)]).closesAt).toEqual(at(37));
+  });
+});
+
+describe('claim deadline, video cap and geo stamp (View Bonus v2)', () => {
+  // opened at day 30, closed at day 37; published 38 days ago
+  const late = new Date(NOW.getTime() - 38 * DAY);
+
+  it('refuses a claim past the deadline (422 BONUS_CLAIM_WINDOW_EXPIRED) before storing anything', async () => {
+    found(videoOn({ viewBonusGraceDays: 7 }, { publishedAt: late }));
+    await expect(file()).rejects.toMatchObject({
+      status: 422,
+      code: 'BONUS_CLAIM_WINDOW_EXPIRED',
+      extra: {
+        claimClosesAt: new Date(late.getTime() + 37 * DAY).toISOString(),
+      },
+    });
+    expect(mockStorage.putResellerObject).not.toHaveBeenCalled();
+  });
+
+  it('accepts a claim on the last instant, and a late one on a contract with no deadline', async () => {
+    found(
+      videoOn(
+        { viewBonusGraceDays: 7 },
+        { publishedAt: new Date(NOW.getTime() - 37 * DAY) }
+      )
+    );
+    await expect(file()).resolves.toMatchObject({ status: 'SUBMITTED' });
+    found(video({ publishedAt: late }));
+    await expect(file()).resolves.toMatchObject({ status: 'SUBMITTED' });
+  });
+
+  it('accepts a corrected claim within 7 days of the first rejection, not after a second', async () => {
+    const rejected = {
+      status: 'REJECTED',
+      reviewedAt: new Date(NOW.getTime() - 6 * DAY),
+    };
+    const terms = { viewBonusGraceDays: 7 };
+    found(videoOn(terms, { publishedAt: late, bonusClaims: [rejected] }));
+    await expect(file()).resolves.toMatchObject({ status: 'SUBMITTED' });
+    found(
+      videoOn(terms, {
+        publishedAt: late,
+        bonusClaims: [rejected, rejected],
+      })
+    );
+    await expect(file()).rejects.toMatchObject({
+      code: 'BONUS_CLAIM_WINDOW_EXPIRED',
+    });
+  });
+
+  it('locks the contract row, then counts its standing claims against the cap', async () => {
+    found(videoOn({ maxBonusVideosPerContract: 3 }));
+    mockDb['resellerViewBonusClaim']!['count']!.mockResolvedValue(2);
+    await expect(file()).resolves.toMatchObject({ status: 'SUBMITTED' });
+
+    expect(mockQueryRaw).toHaveBeenCalledTimes(1);
+    const sql = mockQueryRaw.mock.calls[0]![0] as {
+      strings: string[];
+      values: unknown[];
+    };
+    expect(sql.strings.join('?')).toContain(
+      'FROM "ResellerContract" WHERE "id" = ? FOR UPDATE'
+    );
+    expect(sql.values).toEqual(['con-1']);
+    const count = mockDb['resellerViewBonusClaim']!['count']!;
+    expect(count).toHaveBeenCalledWith({
+      where: { contractId: 'con-1', status: { not: 'REJECTED' } },
+    });
+    expect(mockQueryRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+      count.mock.invocationCallOrder[0]!
+    );
+  });
+
+  it('refuses the claim over the cap (422 BONUS_CONTRACT_CAP_REACHED) and creates nothing', async () => {
+    found(videoOn({ maxBonusVideosPerContract: 3 }));
+    mockDb['resellerViewBonusClaim']!['count']!.mockResolvedValueOnce(
+      3
+    ).mockResolvedValue(0);
+    await expect(file()).rejects.toMatchObject({
+      status: 422,
+      code: 'BONUS_CONTRACT_CAP_REACHED',
+    });
+    expect(mockDb['resellerViewBonusClaim']!['create']).not.toHaveBeenCalled();
+    expect(mockStorage.deleteResellerObject).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes no lock on a contract without a cap', async () => {
+    await file();
+    expect(mockQueryRaw).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['VIEWS_AND_GEO', 'TIKTOK', 'VIEWS_AND_GEO'],
+    ['VIEWS_AND_GEO', 'X', 'VIEWS_ONLY'],
+    ['VIEWS_AND_GEO', 'FACEBOOK_REELS', 'VIEWS_ONLY'],
+    ['VIEWS_ONLY', 'TIKTOK', 'VIEWS_ONLY'],
+  ])(
+    'stamps the claim: contract %s, platform %s -> %s',
+    async (bonusGeoMode, platform, stamped) => {
+      found(videoOn({ bonusGeoMode }, { platform }));
+      await file();
+      expect(createdData().bonusGeoMode).toBe(stamped);
+    }
+  );
 });
 
 describe('signBonusScreenshot', () => {

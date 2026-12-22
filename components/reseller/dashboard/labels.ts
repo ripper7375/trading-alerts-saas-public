@@ -67,7 +67,9 @@ export const VIDEO_STATUS_LABELS: LabelMap = {
 export const PLATFORM_LABELS: LabelMap = {
   TIKTOK: ['reseller.platform.TIKTOK', 'TikTok'],
   INSTAGRAM_REELS: ['reseller.platform.INSTAGRAM_REELS', 'Instagram Reels'],
+  FACEBOOK_REELS: ['reseller.platform.FACEBOOK_REELS', 'Facebook Reels'],
   YOUTUBE_SHORTS: ['reseller.platform.YOUTUBE_SHORTS', 'YouTube Shorts'],
+  X: ['reseller.platform.X', 'X'],
 };
 
 export const CLAIM_STATUS_LABELS: LabelMap = {

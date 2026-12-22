@@ -4,7 +4,8 @@
  * Day-30 View Bonuses tab (Reseller Milestone 4, Clauses 5.2 and 5.3).
  *
  *   1. "File a claim": the Audience Analytics screenshot of a published video, once the contract's
- *      Day-N window has elapsed. No authenticator code; nothing is decided or paid.
+ *      Day-N window has elapsed and before its claim deadline, within the contract's bonus-video
+ *      cap. No authenticator code; nothing is decided or paid.
  *   2. Decisions (start review, approve, mark paid, reject) each ask for a fresh authenticator code
  *      (Step-Up). The call goes to money-service, which computes the bonus in integer cents from
  *      the rate and cap stamped on the claim and refuses an ineligible claim, an unverified W-8BEN
@@ -18,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { previewBonusUsd } from '@/lib/reseller/bonus-math';
+import { claimWindow } from '@/lib/reseller/bonus-terms';
 import { USDT_TRC20_METHOD, normalizeTxid } from '@/lib/reseller/usdt';
 
 import {
@@ -40,7 +42,6 @@ interface Props {
   reload: () => Promise<void>;
 }
 
-const DAY_MS = 86_400_000;
 const nowLocal = (): string => new Date().toISOString().slice(0, 16);
 const toIso = (local: string): string => `${local}:00.000Z`;
 /** W-8BEN states under which a bonus can be paid (money-service enforces the same). */
@@ -79,28 +80,62 @@ export function BonusesTab({
   const [paidAt, setPaidAt] = useState(nowLocal());
   const [reason, setReason] = useState('');
 
-  const windowOpensAt = (v: VideoDto): number | null => {
+  const windowOf = (
+    v: VideoDto
+  ): { opens: number; closes: number | null } | null => {
     const contract = contracts.find((c) => c.id === v.contractId);
     if (!contract || !v.publishedAt) return null;
-    return (
-      new Date(v.publishedAt).getTime() + contract.viewBonusWindowDays * DAY_MS
-    );
+    const period = claimWindow({
+      publishedAt: new Date(v.publishedAt),
+      windowDays: contract.viewBonusWindowDays,
+      graceDays: contract.viewBonusGraceDays,
+      priorClaims: claims
+        .filter((c) => c.videoSubmissionId === v.id)
+        .map((c) => ({
+          status: c.status,
+          reviewedAt: c.reviewedAt ? new Date(c.reviewedAt) : null,
+        })),
+    });
+    return {
+      opens: period.opensAt.getTime(),
+      closes: period.closesAt?.getTime() ?? null,
+    };
   };
   const hasOpenClaim = (id: string): boolean =>
     claims.some((c) => c.videoSubmissionId === id && c.status !== 'REJECTED');
+  /** Non-rejected claims of a contract: what its bonus-video cap counts. */
+  const slotsUsed = (contractId: string): number =>
+    claims.filter((c) => c.contractId === contractId && c.status !== 'REJECTED')
+      .length;
+  const capReached = (contractId: string): boolean => {
+    const max = contracts.find(
+      (c) => c.id === contractId
+    )?.maxBonusVideosPerContract;
+    return typeof max === 'number' && slotsUsed(contractId) >= max;
+  };
   const eligible = videos.filter((v) => {
-    const opens = windowOpensAt(v);
+    const period = windowOf(v);
     return (
       v.status === 'PUBLISHED' &&
       v.prePublishApproved &&
-      opens !== null &&
-      opens <= Date.now() &&
-      !hasOpenClaim(v.id)
+      period !== null &&
+      period.opens <= Date.now() &&
+      (period.closes === null || Date.now() <= period.closes) &&
+      !hasOpenClaim(v.id) &&
+      !capReached(v.contractId)
     );
   });
   const waiting = videos.filter((v) => {
-    const opens = windowOpensAt(v);
-    return v.status === 'PUBLISHED' && opens !== null && opens > Date.now();
+    const period = windowOf(v);
+    return (
+      v.status === 'PUBLISHED' && period !== null && period.opens > Date.now()
+    );
+  });
+  const claimPeriods = videos.flatMap((v) => {
+    const period = windowOf(v);
+    return v.status === 'PUBLISHED' && period && !hasOpenClaim(v.id)
+      ? [{ video: v, ...period }]
+      : [];
   });
 
   const viewScreenshot = async (c: BonusClaimDto): Promise<void> => {
@@ -138,10 +173,17 @@ export function BonusesTab({
     : null;
   const minGeo = deciding ? contractOf(deciding.claim)?.minGeoSharePct : null;
   const geoNumber = geo.trim() === '' ? NaN : Number(geo);
-  const geoOk =
-    minGeo !== null && minGeo !== undefined && !Number.isNaN(geoNumber)
+  /** The claim's own stamp decides whether the target-country share is asked for. */
+  const geoRequired = deciding?.claim.bonusGeoMode !== 'VIEWS_ONLY';
+  const geoOk = !geoRequired
+    ? true
+    : minGeo !== null && minGeo !== undefined && !Number.isNaN(geoNumber)
       ? Math.round(geoNumber * 100) >= Math.round(Number(minGeo) * 100)
       : false;
+  const geoInRange =
+    !geoRequired && geo.trim() === ''
+      ? true
+      : !Number.isNaN(geoNumber) && geoNumber >= 0 && geoNumber <= 100;
   const taxOk = TAX_PAYABLE.includes(taxDocStatus);
   // USDT is paid only to the registered wallet, and its reference is the TXID
   const usdtOk =
@@ -152,7 +194,7 @@ export function BonusesTab({
     if (!deciding) return {};
     const reviewed = {
       verifiedOrganicViews: Number(views),
-      targetGeoSharePct: Number(geo),
+      ...(geo.trim() === '' ? {} : { targetGeoSharePct: Number(geo) }),
       botCheckPassed: bot,
     };
     switch (deciding.action) {
@@ -175,9 +217,7 @@ export function BonusesTab({
 
   const reviewedValid =
     /^\d{1,10}$/.test(views.trim()) &&
-    !Number.isNaN(geoNumber) &&
-    geoNumber >= 0 &&
-    geoNumber <= 100 &&
+    geoInRange &&
     geoOk &&
     bot &&
     preview !== null &&
@@ -235,6 +275,29 @@ export function BonusesTab({
           window · W-8BEN status: <strong>{taxDocStatus}</strong>
         </span>
       </div>
+      <ul className="space-y-1 text-xs text-muted-foreground">
+        {contracts
+          .filter((c) => videos.some((v) => v.contractId === c.id))
+          .map((c) => (
+            <li key={c.id}>
+              {c.contractNumber}: bonus videos {slotsUsed(c.id)} /{' '}
+              {c.maxBonusVideosPerContract ?? 'no limit'} · geo mode{' '}
+              {c.bonusGeoMode}
+              {c.bonusGeoMode === 'VIEWS_AND_GEO'
+                ? ` on ${c.bonusGeoPlatforms.join(', ')}`
+                : ''}
+            </li>
+          ))}
+        {claimPeriods.map((p) => (
+          <li key={p.video.id}>
+            {p.video.title}: claim opens{' '}
+            {fmtDate(new Date(p.opens).toISOString())}
+            {p.closes === null
+              ? ', no deadline'
+              : `, closes ${fmtDate(new Date(p.closes).toISOString())}`}
+          </li>
+        ))}
+      </ul>
       {!taxOk ? (
         <p className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           The W-8BEN is not verified. A bonus can be approved but not paid until
@@ -282,8 +345,12 @@ export function BonusesTab({
                       ? `${c.targetGeoSharePct}%`
                       : '-'}
                     <div className="text-xs text-muted-foreground">
-                      {c.geoVerified ? 'geo ok' : 'geo not verified'} ·{' '}
-                      {c.botCheckPassed ? 'bot check ok' : 'bot check open'}
+                      {c.bonusGeoMode === 'VIEWS_ONLY'
+                        ? 'Not required (VIEWS_ONLY)'
+                        : c.geoVerified
+                          ? 'geo ok'
+                          : 'geo not verified'}{' '}
+                      · {c.botCheckPassed ? 'bot check ok' : 'bot check open'}
                     </div>
                   </td>
                   <td className="px-4 py-2">
@@ -484,9 +551,11 @@ export function BonusesTab({
                 label="Share from the target countries (%)"
                 htmlFor="d-geo"
                 hint={
-                  minGeo
-                    ? `The contract requires at least ${minGeo}%.`
-                    : undefined
+                  !geoRequired
+                    ? 'Not required (VIEWS_ONLY). Optional.'
+                    : minGeo
+                      ? `The contract requires at least ${minGeo}%.`
+                      : undefined
                 }
               >
                 <Input

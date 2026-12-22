@@ -362,7 +362,9 @@ export default function AdminResellersPage(): React.ReactElement {
             >
               <option value="TIKTOK">TikTok</option>
               <option value="INSTAGRAM_REELS">Instagram Reels</option>
+              <option value="FACEBOOK_REELS">Facebook Reels</option>
               <option value="YOUTUBE_SHORTS">YouTube Shorts</option>
+              <option value="X">X</option>
             </select>
           </Field>
           <Field label="Messaging app" htmlFor="rs-msg">

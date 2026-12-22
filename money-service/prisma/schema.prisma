@@ -1180,6 +1180,17 @@ model ResellerContract {
   minGeoSharePct        Decimal @db.Decimal(5, 2)
   eligibleCountries     Json // string[] of ISO-3166-1 alpha-2 codes
 
+  // View Bonus v2 terms (no @default: a v3.1 / v3.2 draft copies the fixed legacy
+  // terms, a v3.3 draft copies the SystemConfig figures)
+  allowedPlatforms          Json // string[] of platform codes the reseller may submit on
+  bonusGeoMode              String // 'VIEWS_ONLY' | 'VIEWS_AND_GEO' (CHECK)
+  bonusGeoPlatforms         Json // string[] of platforms that need the target-country share
+  viewBonusGraceDays        Int? // 1..60; NULL = no claim deadline (CHECK)
+  maxBonusVideosPerContract Int? // 1..1000; NULL = unlimited (CHECK)
+  bonusPayoutTerms          String // 'PER_CLAIM_7BD' | 'MONTHLY_5TH_BY_10TH' (CHECK)
+  bonusEvidenceMode         String // 'IMAGE_SCREENSHOT' | 'VIDEO_RECORDING' (CHECK)
+  bonusMinPayoutUsd         Decimal @db.Decimal(10, 2)
+
   // Legal execution and binding (Clause 11.1, 11.2)
   governingJurisdiction    String
   localCourtVenue          String
@@ -1362,6 +1373,7 @@ model ResellerViewBonusClaim {
   targetGeoSharePct    Decimal? @db.Decimal(5, 2)
   geoVerified          Boolean  @default(false)
   botCheckPassed       Boolean  @default(false)
+  bonusGeoMode         String // stamped at creation: 'VIEWS_ONLY' | 'VIEWS_AND_GEO' (CHECK)
 
   // Snapshotted bonus math (Clause 5.2; computed in integer cents)
   ratePer1kUsd       Decimal  @db.Decimal(10, 2)

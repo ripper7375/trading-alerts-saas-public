@@ -9,9 +9,13 @@
  *
  * The hash covers the canonical JSON of the Schedule A terms: keys sorted,
  * money as fixed two-decimal strings, dates as UTC ISO-8601 with milliseconds,
- * country codes sorted. The same terms always give the same hash, whatever
- * order the caller built the object in or whether a number arrived as a
+ * country and platform codes sorted. The same terms always give the same hash,
+ * whatever order the caller built the object in or whether a number arrived as a
  * `Decimal`, a string or a number.
+ *
+ * The field set follows the contract's OWN template version, never the newest
+ * one: a v3.1 row hashes today exactly as it did when it was signed. v3.1 and
+ * v3.2 use field set 1; v3.3 (View Bonus v2) adds eight View Bonus terms.
  *
  * Pure module: no database, no environment, nothing from SystemConfig. The
  * figures come in as arguments.
@@ -21,15 +25,46 @@
 
 import { createHash } from 'node:crypto';
 
-/**
- * Version of the parameterized Agreement template (EN and TH) that Schedule A
- * is rendered into. Bump it whenever the template wording or the set of
- * Schedule A fields changes; it is part of the hashed payload.
- */
-export const AGREEMENT_TEMPLATE_VERSION = 'v3.1';
+import { PRIMARY_PLATFORMS } from './application-constants';
+import {
+  BONUS_EVIDENCE_MODES,
+  BONUS_GEO_MODES,
+  BONUS_PAYOUT_TERMS,
+} from './bonus-terms';
 
-/** Schedule A field set version; a different field set can never hash equal. */
-export const SCHEDULE_A_SCHEMA_VERSION = 1;
+/**
+ * The template version new contract drafts are created on. It stays `v3.1`
+ * until the screen-recording upload of View Bonus v2 (M2) is live: v3.3 wording
+ * requires a recording the product cannot accept yet.
+ */
+export const DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION: AgreementTemplateVersion =
+  'v3.1';
+
+/**
+ * Every version a contract row may carry. `v3.2` is reserved for the legal
+ * entity wording change: it hashes like `v3.1` but has no bundled template yet.
+ */
+export const AGREEMENT_TEMPLATE_VERSIONS = ['v3.1', 'v3.2', 'v3.3'] as const;
+export type AgreementTemplateVersion =
+  (typeof AGREEMENT_TEMPLATE_VERSIONS)[number];
+
+/**
+ * The Schedule A field set of a template version; a different field set can
+ * never hash equal. Throws on a version this build does not know.
+ */
+export function scheduleASchemaVersionOf(templateVersion: string): 1 | 2 {
+  switch (templateVersion) {
+    case 'v3.1':
+    case 'v3.2':
+      return 1;
+    case 'v3.3':
+      return 2;
+    default:
+      throw new Error(
+        `Schedule A agreementTemplateVersion is unknown: ${templateVersion}`
+      );
+  }
+}
 
 export const AGREEMENT_LANGUAGES = ['EN', 'TH'] as const;
 export type AgreementLanguage = (typeof AGREEMENT_LANGUAGES)[number];
@@ -63,6 +98,15 @@ export interface ScheduleATerms {
   eligibleCountries: readonly string[];
   governingJurisdiction: string;
   localCourtVenue: string;
+  // View Bonus v2 terms: required from v3.3, ignored for v3.1 / v3.2
+  allowedPlatforms?: readonly string[];
+  bonusGeoMode?: string;
+  bonusGeoPlatforms?: readonly string[];
+  viewBonusGraceDays?: number | null;
+  maxBonusVideosPerContract?: number | null;
+  bonusPayoutTerms?: string;
+  bonusEvidenceMode?: string;
+  bonusMinPayoutUsd?: ScheduleAAmount;
 }
 
 const TWO_DECIMALS = /^\d+(\.\d{1,2})?$/;
@@ -123,8 +167,98 @@ function canonicalCountries(value: readonly string[]): string[] {
   return [...new Set(codes)].sort();
 }
 
+function canonicalPlatforms(
+  label: string,
+  value: readonly string[] | undefined
+): string[] {
+  if (value === undefined || value.length === 0) {
+    throw new Error(`Schedule A ${label} is empty`);
+  }
+  const known = PRIMARY_PLATFORMS as readonly string[];
+  if (!value.every((p) => known.includes(p))) {
+    throw new Error(`Schedule A ${label} holds an unknown platform`);
+  }
+  return [...new Set(value)].sort();
+}
+
+function canonicalChoice<T extends string>(
+  label: string,
+  value: string | undefined,
+  options: readonly T[]
+): T {
+  if (value === undefined || !(options as readonly string[]).includes(value)) {
+    throw new Error(`Schedule A ${label} is not a known value`);
+  }
+  return value as T;
+}
+
+/** `null` ("no limit") is a term of its own; a missing value is an error. */
+function canonicalLimit(
+  label: string,
+  value: number | null | undefined
+): number | null {
+  if (value === null) return null;
+  if (value === undefined) throw new Error(`Schedule A ${label} is missing`);
+  return canonicalInteger(label, value);
+}
+
+/** The View Bonus v2 terms of field set 2, in canonical form. */
+export interface CanonicalBonusTerms {
+  allowedPlatforms: string[];
+  bonusGeoMode: (typeof BONUS_GEO_MODES)[number];
+  bonusGeoPlatforms: string[];
+  viewBonusGraceDays: number | null;
+  maxBonusVideosPerContract: number | null;
+  bonusPayoutTerms: (typeof BONUS_PAYOUT_TERMS)[number];
+  bonusEvidenceMode: (typeof BONUS_EVIDENCE_MODES)[number];
+  bonusMinPayoutUsd: string;
+}
+
+function canonicalBonusTerms(terms: ScheduleATerms): CanonicalBonusTerms {
+  if (terms.bonusMinPayoutUsd === undefined) {
+    throw new Error('Schedule A bonusMinPayoutUsd is missing');
+  }
+  return {
+    allowedPlatforms: canonicalPlatforms(
+      'allowedPlatforms',
+      terms.allowedPlatforms
+    ),
+    bonusGeoMode: canonicalChoice(
+      'bonusGeoMode',
+      terms.bonusGeoMode,
+      BONUS_GEO_MODES
+    ),
+    bonusGeoPlatforms: canonicalPlatforms(
+      'bonusGeoPlatforms',
+      terms.bonusGeoPlatforms
+    ),
+    viewBonusGraceDays: canonicalLimit(
+      'viewBonusGraceDays',
+      terms.viewBonusGraceDays
+    ),
+    maxBonusVideosPerContract: canonicalLimit(
+      'maxBonusVideosPerContract',
+      terms.maxBonusVideosPerContract
+    ),
+    bonusPayoutTerms: canonicalChoice(
+      'bonusPayoutTerms',
+      terms.bonusPayoutTerms,
+      BONUS_PAYOUT_TERMS
+    ),
+    bonusEvidenceMode: canonicalChoice(
+      'bonusEvidenceMode',
+      terms.bonusEvidenceMode,
+      BONUS_EVIDENCE_MODES
+    ),
+    bonusMinPayoutUsd: canonicalAmount(
+      'bonusMinPayoutUsd',
+      terms.bonusMinPayoutUsd
+    ),
+  };
+}
+
 /** The terms in canonical, hash-ready form (every value a string or integer). */
-export interface CanonicalScheduleA {
+export interface CanonicalScheduleA extends Partial<CanonicalBonusTerms> {
   schemaVersion: number;
   agreementTemplateVersion: string;
   agreementLanguage: AgreementLanguage;
@@ -169,12 +303,15 @@ export function canonicalizeScheduleA(
   if (!(endDate > startDate)) {
     throw new Error('Schedule A endDate must be after startDate');
   }
+  const templateVersion = canonicalText(
+    'agreementTemplateVersion',
+    terms.agreementTemplateVersion
+  );
+  const schemaVersion = scheduleASchemaVersionOf(templateVersion);
   return {
-    schemaVersion: SCHEDULE_A_SCHEMA_VERSION,
-    agreementTemplateVersion: canonicalText(
-      'agreementTemplateVersion',
-      terms.agreementTemplateVersion
-    ),
+    ...(schemaVersion === 2 ? canonicalBonusTerms(terms) : {}),
+    schemaVersion,
+    agreementTemplateVersion: templateVersion,
     agreementLanguage: terms.agreementLanguage,
     pricingMode: terms.pricingMode,
     startDate,
@@ -261,6 +398,43 @@ export function formatScheduleASummary(
 ): ScheduleASummaryLine[] {
   const c = canonicalizeScheduleA(terms);
   const day = (iso: string): string => iso.slice(0, 10);
+  const bonusLines: ScheduleASummaryLine[] =
+    c.schemaVersion === 1
+      ? []
+      : [
+          {
+            label: 'Platforms covered',
+            value: (c.allowedPlatforms ?? []).join(', '),
+          },
+          { label: 'View Bonus geo mode', value: String(c.bonusGeoMode) },
+          {
+            label: 'Platforms that need the country share',
+            value: (c.bonusGeoPlatforms ?? []).join(', '),
+          },
+          {
+            label: 'Claim grace period (days)',
+            value:
+              c.viewBonusGraceDays === null
+                ? 'no deadline'
+                : String(c.viewBonusGraceDays),
+          },
+          {
+            label: 'Maximum bonus videos per contract',
+            value:
+              c.maxBonusVideosPerContract === null
+                ? 'no limit'
+                : String(c.maxBonusVideosPerContract),
+          },
+          {
+            label: 'View Bonus payout terms',
+            value: String(c.bonusPayoutTerms),
+          },
+          { label: 'View Bonus evidence', value: String(c.bonusEvidenceMode) },
+          {
+            label: 'Minimum monthly bonus payout',
+            value: `USD ${c.bonusMinPayoutUsd}`,
+          },
+        ];
   return [
     {
       label: 'Template',
@@ -292,6 +466,7 @@ export function formatScheduleASummary(
       value: `${c.minGeoSharePct}%`,
     },
     { label: 'Eligible countries', value: c.eligibleCountries.join(', ') },
+    ...bonusLines,
     { label: 'Governing jurisdiction', value: c.governingJurisdiction },
     { label: 'Local court venue', value: c.localCourtVenue },
   ];

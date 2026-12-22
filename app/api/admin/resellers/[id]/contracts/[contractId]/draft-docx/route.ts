@@ -1,8 +1,9 @@
 /**
  * GET /api/admin/resellers/[id]/contracts/[contractId]/draft-docx  (pre-merge polish)
  *
- * The Reseller Agreement Draft for this contract: the bundled EN-v3 / TH-v3 Word template with its
- * 18 placeholders filled from the stored Schedule A row (`lib/reseller/agreement-docx.ts`). The
+ * The Reseller Agreement Draft for this contract: the bundled EN / TH Word template of the
+ * contract's own template version, filled from the stored Schedule A row
+ * (`lib/reseller/agreement-docx.ts`). The
  * Schedule A hash printed in the document is recomputed from those figures and must equal the one
  * stored on the contract (the one the admin types at activation), otherwise the download is refused.
  * The contract is looked up scoped to the reseller in the path (404 on mismatch). Every download is

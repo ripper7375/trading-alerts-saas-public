@@ -1,9 +1,12 @@
 /**
- * Day-30 View Bonus claims, the monolith half (Milestone 4, design 5.3.C, Clauses 5.2 and 5.3).
+ * View Bonus claims, the monolith half (Milestone 4, design 5.3.C, Clauses 5.2 and 5.3; View
+ * Bonus v2 M1: claim deadline, per-contract video cap and the geo mode stamp).
  *
  * `submitBonusClaim` records a claim: it validates the video and the window FIRST, stores the
  * Audience Analytics screenshot under `reseller-analytics/<videoId>/<sha16>.<ext>`, and inserts a
- * `SUBMITTED` claim stamped with the CONTRACT's rate and cap (never a constant). It decides and
+ * `SUBMITTED` claim stamped with the CONTRACT's rate and cap (never a constant) and the geo mode
+ * that applies to the video's platform. The contract's `maxBonusVideosPerContract` is counted under
+ * a row lock on the contract, so two claims cannot both take the last slot. It decides and
  * pays nothing: the Step-Up decision (`APPROVE`, `PAY`, `REJECT`, with the integer-cent bonus, the
  * geo / bot gate and the W-8BEN gate) runs in money-service, which the PATCH route forwards to with
  * no local fallback. `signBonusScreenshot` is the audited 60-second viewer.
@@ -11,11 +14,14 @@
 
 import 'server-only';
 
+import { Prisma } from '.prisma/non-market-client';
+
 import { prisma } from '@/lib/db/prisma';
 
 import { AdminApiError } from './admin-api';
 import type { SubmitBonusClaimInput } from './admin-schemas';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
+import { claimWindow, effectiveClaimGeoMode } from './bonus-terms';
 import {
   RESELLER_BONUS_CLAIM_SELECT,
   serializeResellerBonusClaim,
@@ -30,7 +36,6 @@ import {
   slipSha256,
 } from './storage';
 
-const DAY_MS = 86_400_000;
 const SKEW_MS = 5 * 60_000;
 
 /** A claim can still be filed after these contract statuses (design L10): the video was published in term. */
@@ -43,11 +48,6 @@ const CLAIMABLE_CONTRACT_STATUSES = [
 export type ResellerBonusClaimDto = ReturnType<
   typeof serializeResellerBonusClaim
 >;
-
-/** The earliest instant a Day-30 claim can be filed: `publishedAt + viewBonusWindowDays`. Pure. */
-export function claimOpensAt(publishedAt: Date, windowDays: number): Date {
-  return new Date(publishedAt.getTime() + windowDays * DAY_MS);
-}
 
 /** Which unique rule a Prisma `P2002` on a claim broke (the hash index, or the one-per-video index). */
 export function claimConflictOf(
@@ -124,6 +124,7 @@ export async function submitBonusClaim(
       status: true,
       prePublishApproved: true,
       publishedAt: true,
+      platform: true,
       contract: {
         select: {
           id: true,
@@ -131,8 +132,13 @@ export async function submitBonusClaim(
           viewBonusRatePer1kUsd: true,
           viewBonusCapUsd: true,
           viewBonusWindowDays: true,
+          viewBonusGraceDays: true,
+          maxBonusVideosPerContract: true,
+          bonusGeoMode: true,
+          bonusGeoPlatforms: true,
         },
       },
+      bonusClaims: { select: { status: true, reviewedAt: true } },
     },
   });
   if (
@@ -163,16 +169,31 @@ export async function submitBonusClaim(
       'The contract no longer allows new bonus claims'
     );
   }
-  const opensAt = claimOpensAt(
-    video.publishedAt,
-    video.contract.viewBonusWindowDays
-  );
+  const { opensAt, closesAt } = claimWindow({
+    publishedAt: video.publishedAt,
+    windowDays: video.contract.viewBonusWindowDays,
+    graceDays: video.contract.viewBonusGraceDays,
+    priorClaims: video.bonusClaims,
+  });
   if (now.getTime() < opensAt.getTime()) {
     throw new AdminApiError(
       422,
       'BONUS_WINDOW_NOT_ELAPSED',
       `The Day-${video.contract.viewBonusWindowDays} window has not elapsed yet`,
       { claimOpensAt: opensAt.toISOString() }
+    );
+  }
+  // a video that already has a claim that stands answers CLAIM_ALREADY_OPEN below, not "expired"
+  if (
+    closesAt !== null &&
+    now.getTime() > closesAt.getTime() &&
+    video.bonusClaims.every((c) => c.status === 'REJECTED')
+  ) {
+    throw new AdminApiError(
+      422,
+      'BONUS_CLAIM_WINDOW_EXPIRED',
+      'The claim period for this video has ended',
+      { claimClosesAt: closesAt.toISOString() }
     );
   }
   if (
@@ -220,6 +241,28 @@ export async function submitBonusClaim(
           );
         }
 
+        const maxVideos = video.contract.maxBonusVideosPerContract;
+        if (maxVideos !== null) {
+          // Serialize claims of this contract: two cannot both take the last slot.
+          await tx.$queryRaw(
+            Prisma.sql`SELECT "id" FROM "ResellerContract" WHERE "id" = ${video.contract.id} FOR UPDATE`
+          );
+          const used = await tx.resellerViewBonusClaim.count({
+            where: {
+              contractId: video.contract.id,
+              status: { not: 'REJECTED' },
+            },
+          });
+          if (used >= maxVideos) {
+            throw new AdminApiError(
+              422,
+              'BONUS_CONTRACT_CAP_REACHED',
+              `This contract pays a View Bonus on at most ${maxVideos} videos`,
+              { maxBonusVideosPerContract: maxVideos }
+            );
+          }
+        }
+
         const created = await tx.resellerViewBonusClaim.create({
           data: {
             videoSubmissionId: video.id,
@@ -232,6 +275,7 @@ export async function submitBonusClaim(
             // the contract's own stamped figures, copied as they are
             ratePer1kUsd: video.contract.viewBonusRatePer1kUsd,
             capUsd: video.contract.viewBonusCapUsd,
+            bonusGeoMode: effectiveClaimGeoMode(video.contract, video.platform),
             status: 'SUBMITTED',
           },
           select: RESELLER_BONUS_CLAIM_SELECT,
