@@ -34,12 +34,15 @@ export const redeemLinkOf = (origin: string, code: string): string =>
 
 export function CodeList({
   mine = false,
+  resellerId,
   holders = [],
   batch = null,
   onClearBatch,
   onChanged,
 }: {
   mine?: boolean;
+  /** Fixes the list to one reseller (the reseller's admin page): no holder to switch to. */
+  resellerId?: string;
   holders?: SampleHolderDto[];
   /** Set by "View codes" in the history. */
   batch?: { id: string; batchNumber: string } | null;
@@ -65,7 +68,9 @@ export function CodeList({
     const params = new URLSearchParams({ page: String(page) });
     if (mine) params.set('mine', '1');
     if (status) params.set('status', status);
-    if (holder === 'ADMIN' || holder === 'RESELLER') {
+    if (resellerId) {
+      params.set('resellerId', resellerId);
+    } else if (holder === 'ADMIN' || holder === 'RESELLER') {
       params.set('holderType', holder);
     } else if (holder) {
       params.set('resellerId', holder);
@@ -79,7 +84,7 @@ export function CodeList({
       setList(result.data);
       setError(null);
     } else setError(result.error);
-  }, [page, mine, status, holder, batchId, last4, complete]);
+  }, [page, mine, resellerId, status, holder, batchId, last4, complete]);
 
   useEffect(() => {
     void load();
@@ -122,7 +127,7 @@ export function CodeList({
             </option>
           ))}
         </select>
-        {mine ? null : (
+        {mine || resellerId ? null : (
           <>
             <select
               aria-label="Filter codes by holder"

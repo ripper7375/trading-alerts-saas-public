@@ -47,7 +47,50 @@ const codeRow = {
 
 const pagination = { page: 1, pageSize: 25, pages: 1, total: 1 };
 
+const metrics = {
+  issued: 10,
+  available: 7,
+  handedOut: 4,
+  redeemed: 3,
+  expired: 0,
+  revoked: 0,
+  redemptionRatePct: 30,
+  converted: { d7: 0, d14: 1, d30: 2 },
+  resellerRedeemed: 3,
+  convertedSameReseller: { d7: 0, d14: 0, d30: 1 },
+};
+
 const ANSWERS: Record<string, unknown> = {
+  '/api/admin/sample-codes/summary': {
+    totals: metrics,
+    byBatch: [
+      {
+        ...metrics,
+        batchId: 'batch-1',
+        batchNumber: 'FS-SUMMARY-BATCH',
+        holderType: 'RESELLER',
+        holderLabel: 'TON',
+        campaign: 'TikTok-Dec',
+        createdAt: '2026-12-22T00:00:00.000Z',
+      },
+    ],
+    byHolder: [
+      {
+        ...metrics,
+        holderType: 'RESELLER',
+        holderResellerId: 'res-1',
+        holderLabel: 'TON holder',
+      },
+      {
+        ...metrics,
+        convertedSameReseller: null,
+        holderType: 'ADMIN',
+        holderResellerId: null,
+        holderLabel: 'Davin admin',
+      },
+    ],
+    byCampaign: [{ ...metrics, campaign: null }],
+  },
   '/api/admin/sample-codes/holders': {
     holders: [
       {
@@ -210,4 +253,25 @@ it('copies the share link with the code after #, and revokes with a reason', asy
     '/api/admin/sample-codes/code-1/revoke',
     { reason: 'posted in a public chat' },
   ]);
+});
+
+it('shows the funnel by holder, campaign or batch', async () => {
+  const user = await open();
+  expect(await screen.findByTestId('funnel-rate')).toHaveTextContent('30%');
+  expect(screen.getByTestId('funnel-d7')).toHaveTextContent('0');
+  expect(screen.getByTestId('funnel-d14')).toHaveTextContent('1');
+  expect(screen.getByTestId('funnel-d30')).toHaveTextContent('2');
+  expect(screen.getByTestId('funnel-same-reseller')).toHaveTextContent('1');
+
+  const table = screen.getByRole('table', { name: 'Funnel by holder' });
+  const reseller = within(table).getByText('TON holder').closest('tr')!;
+  expect(within(reseller).getByText('0 / 0 / 1')).toBeInTheDocument();
+  const admin = within(table).getByText('Davin admin').closest('tr')!;
+  expect(within(admin).getByText('-')).toBeInTheDocument();
+
+  const group = screen.getByLabelText('Group the funnel by');
+  await user.selectOptions(group, 'campaign');
+  expect(screen.getByText('No campaign')).toBeInTheDocument();
+  await user.selectOptions(group, 'batch');
+  expect(screen.getByText('FS-SUMMARY-BATCH')).toBeInTheDocument();
 });

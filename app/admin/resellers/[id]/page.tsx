@@ -2,7 +2,8 @@
 
 /**
  * Admin: one reseller (Reseller Milestones 3 and 4). Tabs: Overview & Contract, Codes & Batches,
- * Wholesale Settlements & Unlock, Video Compliance & Spark Ads, Day-30 View Bonuses, Audit Trail.
+ * Wholesale Settlements & Unlock, Video Compliance & Spark Ads, Day-30 View Bonuses, Free samples,
+ * Audit Trail.
  * Privileged actions (payout reveal, confirm, refund, breach, View Bonus decisions) ask for a fresh
  * authenticator code through the same Step-Up as payout batches.
  *
@@ -23,10 +24,19 @@ import { AuditTab } from './_tabs/audit';
 import { BonusesTab } from './_tabs/bonuses';
 import { CodesTab } from './_tabs/codes';
 import { OverviewTab } from './_tabs/overview';
+import { SamplesTab } from './_tabs/samples';
 import { SettlementsTab } from './_tabs/settlements';
 import { VideosTab } from './_tabs/videos';
 
-const TABS = ['overview', 'codes', 'settlements', 'videos', 'bonuses', 'audit'];
+const TABS = [
+  'overview',
+  'codes',
+  'settlements',
+  'videos',
+  'bonuses',
+  'samples',
+  'audit',
+];
 
 export default function AdminResellerDetailPage(): React.ReactElement {
   const params = useParams<{ id: string }>();
@@ -105,6 +115,7 @@ export default function AdminResellerDetailPage(): React.ReactElement {
             Video Compliance &amp; Spark Ads
           </TabsTrigger>
           <TabsTrigger value="bonuses">Day-30 View Bonuses</TabsTrigger>
+          <TabsTrigger value="samples">Free samples</TabsTrigger>
           <TabsTrigger value="audit">Audit Trail</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
@@ -159,6 +170,9 @@ export default function AdminResellerDetailPage(): React.ReactElement {
             }
             reload={load}
           />
+        </TabsContent>
+        <TabsContent value="samples">
+          <SamplesTab resellerId={id} />
         </TabsContent>
         <TabsContent value="audit">
           <AuditTab audit={detail.audit} />

@@ -12,7 +12,9 @@
  * completed transfer or dLocal payment.
  *
  * Funnel definitions: a trial start is a real `TrialGrant` (card or no-card, not
- * a duplicate-card trial that ended at once) in the month; a conversion is the
+ * a duplicate-card trial that ended at once) in the month; free sample trials
+ * (`path = 'sample_code'`) are their own series and are not in the trial starts
+ * or the funnel total; a conversion is the
  * month of a user's FIRST payment, a trial or not, so a card trial counts when
  * its first invoice is paid and not when the checkout is completed. Staff (any
  * role but USER) and accounts marked staff or tester on their trial record are
@@ -70,6 +72,8 @@ export interface UsersAnalyticsResponse {
     freeUsers: number;
     proUsers: number;
     trialStarts: number;
+    /** Trials started with a free sample code; not part of `trialStarts`. */
+    sampleTrialStarts: number;
     newConversions: number;
     conversionRatePct: number;
     activeStartSubs: number;
@@ -90,6 +94,7 @@ interface MonthlySeriesRow {
   free_users: number;
   pro_users: number;
   trial_starts: number;
+  sample_trial_starts: number;
   new_conversions: number;
   active_start_subs: number;
   churned_subs: number;
@@ -143,9 +148,14 @@ async function fetchUsersAnalytics(): Promise<UsersAnalyticsResponse> {
           WHERE u."createdAt" < (ms.month_start + INTERVAL '1 month') AND u.tier = 'PRO') AS pro_users,
         (SELECT COUNT(g.id)::int FROM "TrialGrant" g
           JOIN ordinary o ON o.id = g."userId"
-          WHERE g.excluded IS NULL
+          WHERE g.excluded IS NULL AND g.path IN ('card', 'no_card')
             AND g."startedAt" >= ms.month_start
             AND g."startedAt" < (ms.month_start + INTERVAL '1 month')) AS trial_starts,
+        (SELECT COUNT(g.id)::int FROM "TrialGrant" g
+          JOIN ordinary o ON o.id = g."userId"
+          WHERE g.excluded IS NULL AND g.path = 'sample_code'
+            AND g."startedAt" >= ms.month_start
+            AND g."startedAt" < (ms.month_start + INTERVAL '1 month')) AS sample_trial_starts,
         (SELECT COUNT(fp."userId")::int FROM first_paid fp
           WHERE fp.first_paid_at >= ms.month_start
             AND fp.first_paid_at < (ms.month_start + INTERVAL '1 month')) AS new_conversions,
@@ -208,6 +218,7 @@ async function fetchUsersAnalytics(): Promise<UsersAnalyticsResponse> {
       freeUsers,
       proUsers,
       trialStarts: row.trial_starts ?? 0,
+      sampleTrialStarts: row.sample_trial_starts ?? 0,
       newConversions: row.new_conversions ?? 0,
       conversionRatePct:
         totalUsersAtEnd > 0 ? round2((proUsers / totalUsersAtEnd) * 100) : 0,

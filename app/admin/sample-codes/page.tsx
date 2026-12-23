@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Free sample codes: the admin console (Milestone 1). Basic counts, issuing, batch history, code
- * search and the admin's own stock. The funnel and the per-reseller tab are Milestone 5. Admin
+ * Free sample codes: the admin console. Basic counts, the funnel (M5), issuing, batch history, code
+ * search and the admin's own stock. Admin
  * pages carry English text; `app/admin/layout.tsx` guards the role and two-factor session, and
  * every `/api/admin/sample-codes/**` call checks it again.
  */
@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { SampleFunnelSummaryDto } from '@/lib/sample-code/reporting';
 import type {
   SampleBatchListDto,
   SampleHolderListDto,
@@ -21,6 +22,7 @@ import { ErrorLine } from '../resellers/_lib/ui';
 
 import { BatchHistory } from './_components/batch-history';
 import { CodeList } from './_components/code-list';
+import { FunnelSummary } from './_components/funnel-summary';
 import { IssueForm } from './_components/issue-form';
 
 const COUNTS = [
@@ -36,6 +38,7 @@ export default function SampleCodesAdminPage(): React.ReactElement {
   const [holders, setHolders] = useState<SampleHolderListDto | null>(null);
   const [history, setHistory] = useState<SampleBatchListDto | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
+  const [summary, setSummary] = useState<SampleFunnelSummaryDto | null>(null);
   const [batch, setBatch] = useState<{
     id: string;
     batchNumber: string;
@@ -43,15 +46,17 @@ export default function SampleCodesAdminPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [holdersResult, historyResult] = await Promise.all([
+    const [holdersResult, historyResult, summaryResult] = await Promise.all([
       adminApi<SampleHolderListDto>('/api/admin/sample-codes/holders'),
       adminApi<SampleBatchListDto>(
         `/api/admin/sample-codes/batches?page=${historyPage}`
       ),
+      adminApi<SampleFunnelSummaryDto>('/api/admin/sample-codes/summary'),
     ]);
     if (holdersResult.data) setHolders(holdersResult.data);
     if (historyResult.data) setHistory(historyResult.data);
-    setError(holdersResult.error ?? historyResult.error);
+    if (summaryResult.data?.totals) setSummary(summaryResult.data);
+    setError(holdersResult.error ?? historyResult.error ?? summaryResult.error);
   }, [historyPage]);
 
   useEffect(() => {
@@ -92,6 +97,8 @@ export default function SampleCodesAdminPage(): React.ReactElement {
           </Card>
         ))}
       </div>
+
+      {summary ? <FunnelSummary data={summary} /> : null}
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
