@@ -3514,7 +3514,7 @@
   "usage.pro_time.history_amount": "Ditambah {amount}",
   "usage.pro_time.history_code": "Kod berakhir dengan {last4}",
   "usage.pro_time.history_empty": "Belum ada tambah nilai untuk dipaparkan.",
-  "usage.pro_time.history_note": "Setiap baris ialah kod pengedar yang anda tebus. Harinya ditambah pada tarikh tamat PRO anda.",
+  "usage.pro_time.history_note": "Setiap baris ialah kod yang anda tebus. Harinya ditambah pada tarikh tamat PRO anda.",
   "nav.profile": "Tetapan Akaun",
   "nav.security": "Keselamatan & 2FA",
   "nav.sessions_header": "SESI",

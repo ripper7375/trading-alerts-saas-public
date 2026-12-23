@@ -1,13 +1,14 @@
 /**
  * Top-up history for the PRO countdown (Phase 2, design doc §6): one row per
- * Reseller code the user redeemed, read from the `ResellerCode` rows that
- * already exist (no migration). A redeemed code never leaves `REDEEMED`, so the
- * list is stable.
+ * code the user redeemed, read from the `ResellerCode` and `SampleCode` rows
+ * that already exist (no migration), newest first. A redeemed code never leaves
+ * `REDEEMED`, so the list is stable. The free sample is listed even after a
+ * pass is stacked on it (D-4), so the history adds up to the time left.
  *
- * The full code embeds the reseller handle and never leaves this module: every
- * row is reduced to `{ redeemedAt, days, codeLast4 }` at once. The last-four
- * rule is the one `lib/reseller/redeem.ts` writes into the outbox payload; a
- * test pins the two together (redeem.ts, a money flow, is not edited).
+ * A full code never leaves this module: every row is reduced to
+ * `{ redeemedAt, dayCount, codeLast4 }` at once. The last-four rule is the one
+ * `lib/reseller/redeem.ts` and `lib/sample-code/redeem.ts` write; a test pins
+ * them together (neither redeem module is edited).
  *
  * @module lib/billing/pro-countdown/top-ups
  */
@@ -40,11 +41,28 @@ export function toTopUpRows(rows: ReadonlyArray<RedeemedCodeRow>): TopUpRow[] {
 }
 
 export async function readTopUps(userId: string): Promise<TopUpRow[]> {
-  const rows = await prisma.resellerCode.findMany({
-    where: { redeemedByUserId: userId, status: 'REDEEMED' },
-    orderBy: { redeemedAt: 'desc' },
-    take: TOP_UP_HISTORY_LIMIT,
-    select: { redeemedAt: true, durationDays: true, code: true },
-  });
-  return toTopUpRows(rows);
+  const where = { redeemedByUserId: userId, status: 'REDEEMED' };
+  const orderBy = { redeemedAt: 'desc' } as const;
+  const [passes, samples] = await Promise.all([
+    prisma.resellerCode.findMany({
+      where,
+      orderBy,
+      take: TOP_UP_HISTORY_LIMIT,
+      select: { redeemedAt: true, durationDays: true, code: true },
+    }),
+    prisma.sampleCode.findMany({
+      where,
+      orderBy,
+      take: TOP_UP_HISTORY_LIMIT,
+      select: { redeemedAt: true, trialDays: true, code: true },
+    }),
+  ]);
+  const sampleRows = samples.map(({ redeemedAt, trialDays, code }) => ({
+    redeemedAt,
+    durationDays: trialDays,
+    code,
+  }));
+  return toTopUpRows([...passes, ...sampleRows])
+    .sort((a, b) => Date.parse(b.redeemedAt) - Date.parse(a.redeemedAt))
+    .slice(0, TOP_UP_HISTORY_LIMIT);
 }

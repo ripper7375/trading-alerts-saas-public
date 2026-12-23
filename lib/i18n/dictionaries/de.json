@@ -45,7 +45,7 @@
   "usage.pro_time.history_amount": "{amount} hinzugefügt",
   "usage.pro_time.history_code": "Code endet auf {last4}",
   "usage.pro_time.history_empty": "Noch keine Aufladungen vorhanden.",
-  "usage.pro_time.history_note": "Jede Zeile ist ein Reseller-Code, den Sie eingelöst haben. Seine Tage wurden Ihrem PRO-Enddatum hinzugefügt.",
+  "usage.pro_time.history_note": "Jede Zeile ist ein Code, den Sie eingelöst haben. Seine Tage wurden Ihrem PRO-Enddatum hinzugefügt.",
   "nav.profile": "Kontoeinstellungen",
   "nav.security": "Sicherheit & 2FA",
   "nav.billing": "Abrechnung & Rechnungen",

@@ -1593,7 +1593,7 @@
   "usage.pro_time.history_amount": "{amount} 추가됨",
   "usage.pro_time.history_code": "끝자리 {last4} 코드",
   "usage.pro_time.history_empty": "아직 표시할 충전 내역이 없습니다.",
-  "usage.pro_time.history_note": "각 행은 사용하신 리셀러 코드입니다. 해당 일수가 PRO 종료일에 추가되었습니다.",
+  "usage.pro_time.history_note": "각 행은 사용하신 코드입니다. 해당 일수가 PRO 종료일에 추가되었습니다.",
   "nav.profile": "계정 설정",
   "nav.security": "보안 및 2FA",
   "nav.sessions_header": "세션",

@@ -69,3 +69,19 @@ it('en-US and en-GB carry the same English text', () => {
     expect(us[key]).toBe(english[key]);
   }
 });
+
+const HISTORY_NOTE = 'usage.pro_time.history_note';
+
+it('the history note is about any code, because a free sample has no reseller', () => {
+  expect(english[HISTORY_NOTE]).toBe(
+    'Each row is a code you redeemed. Its days were added to your PRO end date.'
+  );
+  const reseller =
+    /reseller|revendedor|revendeur|rivenditore|pengedar|bayi|đại lý|موزّع|ری سیلر|रीसेलर|รีเซลเลอร์|リセラー|리셀러|经销商|經銷商/i;
+  for (const file of files) {
+    expect([file, reseller.test(String(load(file)[HISTORY_NOTE]))]).toEqual([
+      file,
+      false,
+    ]);
+  }
+});

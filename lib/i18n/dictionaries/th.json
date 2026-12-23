@@ -47,7 +47,7 @@
   "usage.pro_time.history_amount": "เพิ่ม {amount}",
   "usage.pro_time.history_code": "โค้ดลงท้ายด้วย {last4}",
   "usage.pro_time.history_empty": "ยังไม่มีรายการเติมเวลาที่จะแสดง",
-  "usage.pro_time.history_note": "แต่ละแถวคือโค้ดรีเซลเลอร์ที่คุณแลกไว้ จำนวนวันของโค้ดถูกเพิ่มเข้าวันสิ้นสุด PRO ของคุณแล้ว",
+  "usage.pro_time.history_note": "แต่ละแถวคือโค้ดที่คุณแลกไว้ จำนวนวันของโค้ดถูกเพิ่มเข้าวันสิ้นสุด PRO ของคุณแล้ว",
   "nav.profile": "ตั้งค่าโปรไฟล์",
   "nav.security": "ความปลอดภัยและ 2FA",
   "nav.billing": "การชำระเงินและใบเสร็จ",

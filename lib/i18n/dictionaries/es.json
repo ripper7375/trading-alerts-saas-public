@@ -45,7 +45,7 @@
   "usage.pro_time.history_amount": "Añadido: {amount}",
   "usage.pro_time.history_code": "Código terminado en {last4}",
   "usage.pro_time.history_empty": "Aún no hay recargas que mostrar.",
-  "usage.pro_time.history_note": "Cada fila es un código de revendedor que canjeaste. Sus días se añadieron a tu fecha de fin de PRO.",
+  "usage.pro_time.history_note": "Cada fila es un código que canjeaste. Sus días se añadieron a tu fecha de fin de PRO.",
   "nav.profile": "Configuración de la cuenta",
   "nav.security": "Seguridad y 2FA",
   "nav.billing": "Facturación y facturas",

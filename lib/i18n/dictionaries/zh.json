@@ -1593,7 +1593,7 @@
   "usage.pro_time.history_amount": "已增加 {amount}",
   "usage.pro_time.history_code": "代码尾号 {last4}",
   "usage.pro_time.history_empty": "暂无可显示的充值记录。",
-  "usage.pro_time.history_note": "每一行是您已兑换的一个经销商代码，其天数已加入您的 PRO 结束日期。",
+  "usage.pro_time.history_note": "每一行是您已兑换的一个代码，其天数已加入您的 PRO 结束日期。",
   "nav.profile": "账户设置",
   "nav.security": "安全与双重认证",
   "nav.sessions_header": "交易时段",

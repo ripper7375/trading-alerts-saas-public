@@ -45,7 +45,7 @@
   "usage.pro_time.history_amount": "Ditambah {amount}",
   "usage.pro_time.history_code": "Kode berakhiran {last4}",
   "usage.pro_time.history_empty": "Belum ada top-up untuk ditampilkan.",
-  "usage.pro_time.history_note": "Setiap baris adalah kode reseller yang Anda tukarkan. Harinya ditambahkan ke tanggal berakhir PRO Anda.",
+  "usage.pro_time.history_note": "Setiap baris adalah kode yang Anda tukarkan. Harinya ditambahkan ke tanggal berakhir PRO Anda.",
   "nav.profile": "Pengaturan Akun",
   "nav.security": "Keamanan & 2FA",
   "nav.billing": "Penagihan & Faktur",

@@ -45,7 +45,7 @@
   "usage.pro_time.history_amount": "{amount}を追加",
   "usage.pro_time.history_code": "末尾が{last4}のコード",
   "usage.pro_time.history_empty": "表示できるチャージはまだありません。",
-  "usage.pro_time.history_note": "各行は、あなたが利用したリセラーコードです。その日数がPROの終了日に追加されました。",
+  "usage.pro_time.history_note": "各行は、あなたが利用したコードです。その日数がPROの終了日に追加されました。",
   "nav.profile": "アカウント設定",
   "nav.security": "セキュリティ・2FA",
   "nav.billing": "請求・請求書",
