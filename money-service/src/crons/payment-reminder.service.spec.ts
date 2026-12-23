@@ -26,6 +26,10 @@ function setup(options: {
   /** userIds with a slip waiting for review */
   inReview?: string[];
   alreadySent?: Sent[];
+  /** TrialGrant.path by userId; a user without one has no grant */
+  trialPaths?: Record<string, string>;
+  /** TrialGrant.startedAt by userId; five days ago when not given */
+  trialStarts?: Record<string, Date>;
   /** slips waiting for review */
   slips?: Array<{
     id: string;
@@ -63,6 +67,13 @@ function setup(options: {
   };
 
   const prisma = {
+    trialGrant: {
+      findUnique: jest.fn(async ({ where }: { where: { userId: string } }) => {
+        const path = options.trialPaths?.[where.userId];
+        const startedAt = options.trialStarts?.[where.userId] ?? inHours(-120);
+        return path === undefined ? null : { path, startedAt };
+      }),
+    },
     user: {
       findMany: jest.fn().mockResolvedValue(options.trialists ?? []),
     },
@@ -267,18 +278,152 @@ describe('PaymentReminderService', () => {
   });
 
   it.each([{}, { TH_TRANSFER_ENABLED: 'false' }])(
-    'does nothing at all while the transfer flag is off (%o)',
+    'sends no transfer-page reminder while the transfer flag is off (%o)',
     async (env) => {
-      const { run, events, prisma } = setup({
-        trialists: [{ id: 'u1', trialEndDate: inHours(48) }],
+      const { run, events, sent, prisma } = setup({
+        trialists: [
+          { id: 'u1', trialEndDate: inHours(48) },
+          { id: 'u3', trialEndDate: inHours(48) },
+        ],
         prepaid: [{ userId: 'u2', expiresAt: inHours(48) }],
+        trialPaths: { u1: 'no_card' },
         env,
       });
       await expect(run()).resolves.toEqual({ sent: 0, errors: [] });
       expect(events).toEqual([]);
-      expect(prisma.user.findMany).not.toHaveBeenCalled();
+      // Nothing is recorded either, so it can still go out once the flag is on.
+      expect(sent).toEqual([]);
+      expect(prisma.subscription.findMany).not.toHaveBeenCalled();
     }
   );
+
+  describe('free sample trials (M3)', () => {
+    const trialEndDate = inHours(48);
+    const sample = {
+      trialists: [{ id: 'u1', trialEndDate }],
+      trialPaths: { u1: 'sample_code' },
+    };
+
+    it.each([
+      ['on', { TH_TRANSFER_ENABLED: 'true' }],
+      ['off', { TH_TRANSFER_ENABLED: 'false' }],
+      ['unset', {}],
+    ])(
+      'sends the sample reminder with the transfer flag %s',
+      async (_label, env) => {
+        const { run, events, sent, prisma } = setup({ ...sample, env });
+
+        await expect(run()).resolves.toEqual({ sent: 1, errors: [] });
+
+        expect(events).toEqual([
+          {
+            aggregateType: 'User',
+            aggregateId: 'u1',
+            eventType: 'SAMPLE_TRIAL_ENDING_REMINDER',
+            payload: { endsAt: trialEndDate.toISOString() },
+          },
+        ]);
+        expect(sent).toEqual([
+          { userId: 'u1', kind: 'TRIAL_DAY5', periodEndsAt: trialEndDate },
+        ]);
+        expect(prisma.trialGrant.findUnique).toHaveBeenCalledWith({
+          where: { userId: 'u1' },
+          select: { path: true, startedAt: true },
+        });
+      }
+    );
+
+    it.each([0, 1, 23.9])(
+      'says nothing %s hours after a short sample began',
+      async (age) => {
+        const { run, events, sent } = setup({
+          ...sample,
+          trialStarts: { u1: inHours(-age) },
+        });
+        await run();
+        expect(events).toEqual([]);
+        // Not recorded either, so a later run can still send it.
+        expect(sent).toEqual([]);
+      }
+    );
+
+    it.each([
+      [24, 48, 'TRIAL_DAY5'],
+      [25, 23, 'TRIAL_DAY7'],
+    ])(
+      'reminds a sample that began %s hours ago with %s hours left (%s)',
+      async (age, left, kind) => {
+        const { run, sent, events } = setup({
+          trialists: [{ id: 'u1', trialEndDate: inHours(left) }],
+          trialPaths: { u1: 'sample_code' },
+          trialStarts: { u1: inHours(-age) },
+        });
+        await run();
+        expect(sent.map((s) => s.kind)).toEqual([kind]);
+        expect(events.map((e) => e.eventType)).toEqual([
+          'SAMPLE_TRIAL_ENDING_REMINDER',
+        ]);
+      }
+    );
+
+    it('does not hold a LINE trial back in its first day', async () => {
+      const { run, events } = setup({
+        trialists: [{ id: 'u1', trialEndDate }],
+        trialPaths: { u1: 'no_card' },
+        trialStarts: { u1: inHours(-1) },
+      });
+      await run();
+      expect(events).toHaveLength(1);
+    });
+
+    it('uses the Day 5 and Day 7 kinds, once each', async () => {
+      const day7 = setup({
+        trialists: [{ id: 'u1', trialEndDate: inHours(20) }],
+        trialPaths: { u1: 'sample_code' },
+        alreadySent: [
+          { userId: 'u1', kind: 'TRIAL_DAY5', periodEndsAt: inHours(20) },
+        ],
+      });
+      await day7.run();
+      await expect(day7.run()).resolves.toEqual({ sent: 0, errors: [] });
+      expect(day7.sent.map((s) => s.kind)).toEqual([
+        'TRIAL_DAY5',
+        'TRIAL_DAY7',
+      ]);
+      expect(day7.events).toHaveLength(1);
+    });
+
+    it.each([
+      ['a LINE trial', { u1: 'no_card' }],
+      ['a card grant', { u1: 'card' }],
+      ['a path this service does not know', { u1: 'something_new' }],
+      ['no grant at all', {}],
+    ])(
+      'keeps the earlier reminder for %s',
+      async (_label, trialPaths: Record<string, string>) => {
+        const { run, events } = setup({
+          trialists: [{ id: 'u1', trialEndDate }],
+          trialPaths,
+        });
+        await run();
+        expect(events.map((e) => e.eventType)).toEqual([
+          'TRIAL_ENDING_REMINDER',
+        ]);
+      }
+    );
+
+    it('says nothing to a sample user who already subscribed', async () => {
+      const { run, events } = setup({ ...sample, subscribed: ['u1'] });
+      await run();
+      expect(events).toEqual([]);
+    });
+
+    it('says nothing while their slip is waiting for review', async () => {
+      const { run, events } = setup({ ...sample, inReview: ['u1'] });
+      await run();
+      expect(events).toEqual([]);
+    });
+  });
 
   it('carries on past one user that fails, and reports it', async () => {
     const { run, events, prisma } = setup({

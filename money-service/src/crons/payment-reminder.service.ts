@@ -5,6 +5,9 @@
  *   hours before it ends and its seventh 24 hours before. Day 7 is not sent
  *   with less than 6 hours left: too late to pay and have a slip checked.
  *   A card trial has a Subscription row and charges itself, so it gets none.
+ *   A free sample (`TrialGrant.path = 'sample_code'`) is reminded at the same two
+ *   moments, with its own event: its mail offers a PRO pass or a plan. Not in
+ *   its first 24 hours: a short sample is inside a window the moment it starts.
  * - **Renewal of a bank-transfer period**, 7 and 3 days before it expires.
  *
  * This job only decides. In one transaction it records the send in
@@ -16,9 +19,10 @@
  * - **A slip waiting 12 hours or more** is reported to the operator: the
  *   customer has paid, and a no-card trial keeps PRO for only 24 hours.
  *
- * The customer reminders are off with `TH_TRANSFER_ENABLED`: they link to the
- * transfer page, which does not exist while the flag is off. The slip alert is
- * not: a slip already sent still has to be decided.
+ * The LINE-trial and renewal reminders are off with `TH_TRANSFER_ENABLED`: they
+ * link to the transfer page, which does not exist while the flag is off. The
+ * sample reminder is not (it has no link to that page), and neither is the slip
+ * alert: a slip already sent still has to be decided.
  *
  * @module crons/payment-reminder.service
  */
@@ -33,6 +37,8 @@ const HOUR_MS = 60 * 60 * 1000;
 const TRIAL_DAY5_MS = 72 * HOUR_MS;
 const TRIAL_DAY7_MS = 24 * HOUR_MS;
 const TRIAL_LAST_SEND_MS = 6 * HOUR_MS;
+/** A sample's welcome has just said when it ends. */
+const SAMPLE_QUIET_MS = 24 * HOUR_MS;
 const RENEWAL_FIRST_MS = 7 * 24 * HOUR_MS;
 const RENEWAL_SECOND_MS = 3 * 24 * HOUR_MS;
 const SLIP_OVERDUE_MS = 12 * HOUR_MS;
@@ -57,7 +63,10 @@ interface Reminder {
   userId: string;
   kind: ReminderKind;
   periodEndsAt: Date;
-  eventType: 'TRIAL_ENDING_REMINDER' | 'PREPAID_EXPIRING_REMINDER';
+  eventType:
+    | 'TRIAL_ENDING_REMINDER'
+    | 'SAMPLE_TRIAL_ENDING_REMINDER'
+    | 'PREPAID_EXPIRING_REMINDER';
   payload: Record<string, string>;
 }
 
@@ -78,10 +87,9 @@ export class PaymentReminderService {
     const { now = new Date(), env = process.env } = options;
     const result: PaymentRemindersResult = { sent: 0, errors: [] };
     await this.alertOverdueSlips(now, result);
-    if (env['TH_TRANSFER_ENABLED'] !== 'true') return result;
-
-    await this.remindTrials(now, result);
-    await this.remindRenewals(now, result);
+    const transferOpen = env['TH_TRANSFER_ENABLED'] === 'true';
+    await this.remindTrials(now, transferOpen, result);
+    if (transferOpen) await this.remindRenewals(now, result);
 
     logger.info('Payment reminders completed', {
       sent: result.sent,
@@ -147,6 +155,7 @@ export class PaymentReminderService {
 
   private async remindTrials(
     now: Date,
+    transferOpen: boolean,
     result: PaymentRemindersResult
   ): Promise<void> {
     const trialists = await this.prisma.user.findMany({
@@ -175,11 +184,27 @@ export class PaymentReminderService {
           select: { id: true },
         });
         if (subscription) return null;
+        const grant = await this.prisma.trialGrant.findUnique({
+          where: { userId: user.id },
+          select: { path: true, startedAt: true },
+        });
+        // Anything but a sample, an unknown path included, is reminded as before.
+        const isSample = grant?.path === 'sample_code';
+        if (!isSample && !transferOpen) return null;
+        // Nothing is recorded, so a later run still sends it.
+        if (
+          grant?.path === 'sample_code' &&
+          now.getTime() - grant.startedAt.getTime() < SAMPLE_QUIET_MS
+        ) {
+          return null;
+        }
         return {
           userId: user.id,
           kind: left <= TRIAL_DAY7_MS ? 'TRIAL_DAY7' : 'TRIAL_DAY5',
           periodEndsAt: endsAt,
-          eventType: 'TRIAL_ENDING_REMINDER',
+          eventType: isSample
+            ? 'SAMPLE_TRIAL_ENDING_REMINDER'
+            : 'TRIAL_ENDING_REMINDER',
           payload: { endsAt: endsAt.toISOString() },
         };
       });

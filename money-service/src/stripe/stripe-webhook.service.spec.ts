@@ -34,6 +34,7 @@ describe('StripeWebhookService', () => {
     getInvoiceMonthsById: jest.Mock;
     releaseSubscriptionSchedule: jest.Mock;
     cancelSubscription: jest.Mock;
+    getSubscription: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -60,6 +61,7 @@ describe('StripeWebhookService', () => {
     };
     stripeServiceMock = {
       retrieveCharge: jest.fn(),
+      getSubscription: jest.fn().mockResolvedValue({ status: 'trialing' }),
       getInvoiceMonthsById: jest.fn().mockResolvedValue({}),
       releaseSubscriptionSchedule: jest.fn().mockResolvedValue('released'),
       cancelSubscription: jest.fn().mockResolvedValue({ id: 'sub_123' }),
@@ -394,10 +396,88 @@ describe('StripeWebhookService', () => {
             provider: 'STRIPE',
             billingPeriod: 'monthly',
             priceUsd: 35,
+            newTrial: false,
           },
         })
       );
     });
+
+    it.each([
+      ['has ended', () => Promise.resolve({ status: 'active' }), false],
+      ['cannot be read', () => Promise.reject(new Error('away')), true],
+    ])(
+      'follows Stripe when the trial the checkout attached %s (D-5)',
+      async (_label, answer: () => Promise<unknown>, newTrial) => {
+        stripeServiceMock.getSubscription.mockImplementation(answer);
+
+        await service.handleCheckoutCompleted({
+          ...baseSession,
+          metadata: { userId: 'user-1', trial: '1' },
+        } as unknown as Stripe.Checkout.Session);
+
+        expect(stripeServiceMock.getSubscription).toHaveBeenCalledWith(
+          'sub_123'
+        );
+        expect(outboxServiceMock.recordInTransaction).toHaveBeenCalledWith(
+          prismaMock,
+          expect.objectContaining({
+            eventType: 'TIER_UPGRADED',
+            payload: expect.objectContaining({ newTrial }),
+          })
+        );
+      }
+    );
+
+    it('waits no longer than 5 seconds for that answer before it writes the upgrade (D-5)', async () => {
+      jest.useFakeTimers();
+      try {
+        stripeServiceMock.getSubscription.mockImplementation(
+          () => new Promise(() => undefined)
+        );
+
+        const handled = service.handleCheckoutCompleted({
+          ...baseSession,
+          metadata: { userId: 'user-1', trial: '1' },
+        } as unknown as Stripe.Checkout.Session);
+
+        await jest.advanceTimersByTimeAsync(4_999);
+        expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+
+        await jest.advanceTimersByTimeAsync(1);
+        expect(outboxServiceMock.recordInTransaction).toHaveBeenCalledWith(
+          prismaMock,
+          expect.objectContaining({
+            eventType: 'TIER_UPGRADED',
+            payload: expect.objectContaining({ newTrial: true }),
+          })
+        );
+        await handled;
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it.each([
+      ['attached a new trial', { trial: '1' }, true],
+      ['attached none', {}, false],
+      ['carries another value', { trial: 'true' }, false],
+    ])(
+      'tells the confirmation e-mail that the checkout %s (D-5)',
+      async (_label, marker: Record<string, string>, newTrial) => {
+        await service.handleCheckoutCompleted({
+          ...baseSession,
+          metadata: { userId: 'user-1', ...marker },
+        } as unknown as Stripe.Checkout.Session);
+
+        expect(outboxServiceMock.recordInTransaction).toHaveBeenCalledWith(
+          prismaMock,
+          expect.objectContaining({
+            eventType: 'TIER_UPGRADED',
+            payload: expect.objectContaining({ newTrial }),
+          })
+        );
+      }
+    );
 
     it('carries the yearly SystemConfig price in the TIER_UPGRADED payload for a yearly checkout', async () => {
       await service.handleCheckoutCompleted({

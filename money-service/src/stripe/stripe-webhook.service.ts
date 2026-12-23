@@ -54,6 +54,13 @@ import { tierForStripeStatus } from './tier-rule';
 /** The fraud-alert pattern of a card payment parked because the account already holds PRO. */
 const DUPLICATE_PRO_PAYMENT_PATTERN = 'DUPLICATE_PRO_PAYMENT';
 
+/**
+ * How long checkout waits to read the trial state. The answer only decides one
+ * e-mail line, and the client's own limit (80 s per attempt) would hold back
+ * the upgrade's writes.
+ */
+const TRIAL_STATE_TIMEOUT_MS = 5_000;
+
 type SubscriptionStatusValue =
   | 'ACTIVE'
   | 'INACTIVE'
@@ -347,6 +354,13 @@ export class StripeWebhookService {
         }
       }
 
+      // D-5: the confirmation may promise a free trial only when this checkout
+      // attached one that still runs. Asked before the transaction: no network
+      // call is made while it is open.
+      const newTrial =
+        session.metadata?.['trial'] === '1' &&
+        (await this.isStillTrialing(subscriptionId));
+
       await this.prisma.$transaction(async (tx) => {
         await tx.user.update({
           where: { id: userId },
@@ -435,6 +449,7 @@ export class StripeWebhookService {
             provider: 'STRIPE',
             billingPeriod,
             priceUsd: amountUsd,
+            newTrial,
           },
         });
       });
@@ -448,6 +463,36 @@ export class StripeWebhookService {
         error: error instanceof Error ? error.message : 'Unknown error',
       });
       throw error;
+    }
+  }
+
+  /**
+   * D-5: whether Stripe still has the subscription in its trial. The other
+   * stack may have ended the trial of a repeated card on an earlier try of this
+   * same event. When Stripe cannot be asked, or does not answer in time, the
+   * answer is yes (the checkout's own marker then stands): reading this must
+   * never fail the webhook.
+   */
+  private async isStillTrialing(subscriptionId: string): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const subscription = await Promise.race([
+        this.stripeService.getSubscription(subscriptionId),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('Stripe did not answer in time')),
+            TRIAL_STATE_TIMEOUT_MS
+          );
+        }),
+      ]);
+      return subscription.status === 'trialing';
+    } catch (error) {
+      logger.warn('[Webhook] Could not read the trial state', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      return true;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
