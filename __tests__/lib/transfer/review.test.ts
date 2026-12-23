@@ -17,6 +17,7 @@
  */
 
 const tx = {
+  $queryRaw: jest.fn(),
   transferOrder: {
     findUnique: jest.fn(),
     findFirst: jest.fn(),
@@ -362,6 +363,58 @@ describe('approveTransfer', () => {
     expect(after).toMatchObject({ bonusMonths: 0 });
   });
 
+  describe('a free sample trial earns no bonus month (D-2)', () => {
+    const trialEnd = day('2026-12-20T10:00:00.000Z');
+    const paidDuringTrial = { transferredAt: day('2026-12-15T09:00:00.000Z') };
+
+    it('gets no bonus, and still keeps its sample days', async () => {
+      tx.trialGrant.findUnique.mockResolvedValue({
+        endsAt: trialEnd,
+        path: 'sample_code',
+      });
+      const result = await approve(paidDuringTrial);
+      // 4 months from the sample's end, not 5
+      expect(result).toMatchObject({
+        bonusMonths: 0,
+        periodEndsAt: day('2027-04-20T10:00:00.000Z'),
+      });
+      expect(result.ok && result.carriedDays).toBeGreaterThan(0);
+      expect(tx.transferOrder.findFirst).not.toHaveBeenCalled();
+      expect(tx.trialGrant.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ select: { endsAt: true, path: true } })
+      );
+    });
+
+    it.each([['no_card'], ['card']])(
+      'leaves the bonus of a %s trial as it was',
+      async (path) => {
+        tx.trialGrant.findUnique.mockResolvedValue({ endsAt: trialEnd, path });
+        expect(await approve(paidDuringTrial)).toMatchObject({
+          bonusMonths: 1,
+          periodEndsAt: day('2027-05-20T10:00:00.000Z'),
+        });
+      }
+    );
+  });
+
+  it('locks the User row before it reads the plan and the trial (P-M2-1 F2)', async () => {
+    await approve();
+
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    const [sql, userId] = tx.$queryRaw.mock.calls[0] as [string[], string];
+    expect(sql.join('?')).toBe(
+      'SELECT "id" FROM "User" WHERE "id" = ? FOR UPDATE'
+    );
+    expect(userId).toBe('user-1');
+    const locked = tx.$queryRaw.mock.invocationCallOrder[0]!;
+    expect(locked).toBeLessThan(
+      tx.subscription.findUnique.mock.invocationCallOrder[0]!
+    );
+    expect(locked).toBeLessThan(
+      tx.trialGrant.findUnique.mock.invocationCallOrder[0]!
+    );
+  });
+
   it('gives the bonus month only once per user', async () => {
     tx.trialGrant.findUnique.mockResolvedValue({
       endsAt: day('2026-12-20T00:00:00.000Z'),
@@ -567,6 +620,30 @@ describe('refundTransfer', () => {
       stripeSubscriptionId: null,
       expiresAt: day('2027-05-15T10:00:00.000Z'),
     });
+  });
+
+  it('locks the User row before it writes anything or reads the plan', async () => {
+    await refundTransfer({ orderId: 'order-1', adminId: 'admin-1' });
+
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    const [sql, userId] = tx.$queryRaw.mock.calls[0] as [string[], string];
+    expect(sql.join('?')).toBe(
+      'SELECT "id" FROM "User" WHERE "id" = ? FOR UPDATE'
+    );
+    expect(userId).toBe('user-1');
+    const locked = tx.$queryRaw.mock.invocationCallOrder[0]!;
+    for (const later of [
+      tx.transferOrder.updateMany,
+      tx.subscription.findUnique,
+    ]) {
+      expect(locked).toBeLessThan(later.mock.invocationCallOrder[0]!);
+    }
+  });
+
+  it('takes no lock for an order that does not exist', async () => {
+    tx.transferOrder.findUnique.mockResolvedValue(null);
+    await refundTransfer({ orderId: 'nope', adminId: 'admin-1' });
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('marks the order and payment refunded', async () => {

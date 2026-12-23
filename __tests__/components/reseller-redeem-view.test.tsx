@@ -1,16 +1,18 @@
 /**
- * The /redeem page view (Reseller M2): a code in `?code=` is moved to
- * sessionStorage and removed from the address bar, never reaches
- * `callbackUrl`, the success card shows the days and a localised date, and every
- * refusal has its own words. Nothing shows a price.
+ * The /redeem page view (Reseller M2, free samples M2): a code in `?code=` is
+ * moved to localStorage for 24 hours and removed from the address bar, never
+ * reaches `callbackUrl`, the success card shows the days and a localised date,
+ * and every refusal has its own words. Nothing shows a price.
  */
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import {
   PENDING_CODE_STORAGE_KEY,
+  PENDING_CODE_TTL_MS,
   RedeemView,
   formatTypedCode,
+  looksLikeSampleCode,
 } from '@/components/reseller/redeem-view';
 import { LocaleProvider } from '@/lib/context/locale-context';
 import { LOCALE_STORAGE_KEY } from '@/lib/i18n/locale-resolver';
@@ -25,7 +27,20 @@ jest.mock('next-auth/react', () => ({
 }));
 
 const CODE = 'DAVIN-TON-ABCDEFGHJK';
+const SAMPLE = 'FREE-TON-ABCDEFGHJK';
 let fetchMock: jest.Mock;
+
+function keepCode(code: string, savedAt: number = Date.now()): void {
+  window.localStorage.setItem(
+    PENDING_CODE_STORAGE_KEY,
+    JSON.stringify({ code, savedAt })
+  );
+}
+
+function keptCode(): string | null {
+  const raw = window.localStorage.getItem(PENDING_CODE_STORAGE_KEY);
+  return raw === null ? null : (JSON.parse(raw) as { code: string }).code;
+}
 
 function setPrefs(language = 'en-US'): void {
   window.localStorage.setItem(
@@ -59,8 +74,8 @@ function answer(status: number, body: Record<string, unknown>): void {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  window.localStorage.clear();
   setPrefs();
-  window.sessionStorage.clear();
   window.history.replaceState({}, '', '/redeem');
   mockUpdate.mockResolvedValue(undefined);
   fetchMock = jest.fn();
@@ -68,12 +83,15 @@ beforeEach(() => {
 });
 
 describe('?code= handling (C-05)', () => {
-  it('moves the code to sessionStorage and removes it from the address bar', async () => {
+  it('keeps the code in localStorage with the time, and removes it from the address bar', async () => {
     window.history.replaceState({}, '', `/redeem?code=${CODE.toLowerCase()}`);
+    const before = Date.now();
     mount(true);
-    await waitFor(() =>
-      expect(window.sessionStorage.getItem(PENDING_CODE_STORAGE_KEY)).toBe(CODE)
-    );
+    await waitFor(() => expect(keptCode()).toBe(CODE));
+    const { savedAt } = JSON.parse(
+      window.localStorage.getItem(PENDING_CODE_STORAGE_KEY)!
+    ) as { savedAt: number };
+    expect(savedAt).toBeGreaterThanOrEqual(before);
     expect(window.location.search).toBe('');
     expect(window.location.href).not.toContain('DAVIN');
     expect(window.location.href).not.toContain('davin-ton');
@@ -86,10 +104,58 @@ describe('?code= handling (C-05)', () => {
     expect(window.location.pathname).toBe('/th/redeem');
   });
 
-  it('fills the box from a waiting code once signed in', async () => {
-    window.sessionStorage.setItem(PENDING_CODE_STORAGE_KEY, CODE);
+  it('takes a code from the #code= fragment and clears it at once', async () => {
+    window.history.replaceState({}, '', `/redeem#code=${SAMPLE}`);
+    mount(true);
+    await waitFor(() => expect(keptCode()).toBe(SAMPLE));
+    expect(window.location.hash).toBe('');
+  });
+
+  it('fills the box from a waiting code once signed in, and asks to finish', async () => {
+    keepCode(CODE);
     mount(true);
     expect(await screen.findByDisplayValue(CODE)).toBeInTheDocument();
+    expect(screen.getByTestId('redeem-pending')).toHaveTextContent(
+      'Your code is waiting. Finish activating it below.'
+    );
+  });
+
+  it.each([
+    ['expired', () => keepCode(CODE, Date.now() - PENDING_CODE_TTL_MS)],
+    ['dated in the future', () => keepCode(CODE, Date.now() + 60_000)],
+    [
+      'not JSON',
+      () => window.localStorage.setItem(PENDING_CODE_STORAGE_KEY, CODE),
+    ],
+    [
+      'JSON of another shape',
+      () => window.localStorage.setItem(PENDING_CODE_STORAGE_KEY, 'null'),
+    ],
+  ])('silently drops a waiting code that is %s', async (_name, plant) => {
+    plant();
+    mount(true);
+    await waitFor(() =>
+      expect(window.localStorage.getItem(PENDING_CODE_STORAGE_KEY)).toBeNull()
+    );
+    expect(screen.getByRole('textbox')).toHaveValue('');
+    expect(screen.queryByTestId('redeem-pending')).toBeNull();
+    expect(screen.queryByTestId('redeem-error')).toBeNull();
+  });
+
+  it('keeps a code for just under 24 hours', async () => {
+    keepCode(CODE, Date.now() - PENDING_CODE_TTL_MS + 60_000);
+    mount(true);
+    expect(await screen.findByDisplayValue(CODE)).toBeInTheDocument();
+  });
+
+  it('logged out: Create Account comes back to /redeem', async () => {
+    const { container } = mount(false);
+    await screen.findByTestId('redeem-signed-out');
+    expect(
+      Array.from(container.querySelectorAll('a')).map((a) =>
+        a.getAttribute('href')
+      )
+    ).toContain('/register?callbackUrl=%2Fredeem');
   });
 
   it('logged out: offers sign-in with callbackUrl=/redeem and no code anywhere', async () => {
@@ -101,7 +167,7 @@ describe('?code= handling (C-05)', () => {
     );
     expect(hrefs).toContain('/login?callbackUrl=%2Fredeem');
     expect(container.innerHTML).not.toContain('DAVIN');
-    expect(window.sessionStorage.getItem(PENDING_CODE_STORAGE_KEY)).toBe(CODE);
+    expect(keptCode()).toBe(CODE);
   });
 });
 
@@ -139,7 +205,7 @@ describe('redeeming', () => {
   });
 
   it('on success refreshes the session, shows the days and a localised date, clears the waiting code', async () => {
-    window.sessionStorage.setItem(PENDING_CODE_STORAGE_KEY, CODE);
+    keepCode(CODE);
     answer(200, {
       ok: true,
       tier: 'PRO',
@@ -155,7 +221,8 @@ describe('redeeming', () => {
     );
     expect(card.textContent).not.toMatch(/\$/);
     expect(mockUpdate).toHaveBeenCalledTimes(1);
-    expect(window.sessionStorage.getItem(PENDING_CODE_STORAGE_KEY)).toBeNull();
+    expect(keptCode()).toBeNull();
+    expect(screen.queryByTestId('redeem-carried-days')).toBeNull();
     expect(card.querySelector('a')).toHaveAttribute('href', '/dashboard');
   });
 
@@ -229,5 +296,185 @@ describe('redeeming', () => {
     expect(await screen.findByTestId('redeem-error')).toHaveTextContent(
       'Something went wrong. Please try again.'
     );
+  });
+});
+
+describe('free sample codes (§11.3)', () => {
+  const NOTICE =
+    'Free PRO sample. No card needed. Do not pay anyone for this code.';
+
+  async function type(value: string): Promise<void> {
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value },
+    });
+  }
+
+  it.each([['FREE-'], ['free-ton'], ['ＦＲＥＥ‑'], ['FR\u200bEE–']])(
+    'reads %p as a sample code',
+    (typed) => {
+      expect(looksLikeSampleCode(formatTypedCode(typed))).toBe(true);
+    }
+  );
+
+  it.each([['DAVIN-TON'], ['FREE'], ['']])(
+    'does not read %p as a sample code',
+    (typed) => {
+      expect(looksLikeSampleCode(typed)).toBe(false);
+    }
+  );
+
+  it('uses neutral words and placeholder for both kinds of code', async () => {
+    mount(true);
+    expect(await screen.findByRole('textbox')).toHaveAttribute(
+      'placeholder',
+      'XXXX-XXX-XXXXXXXXXX'
+    );
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Activate your PRO code'
+    );
+    expect(document.body.textContent).not.toMatch(/reseller/i);
+  });
+
+  it('shows the free notice, with no day count, only for a FREE- code', async () => {
+    mount(true);
+    await type('davin-ton');
+    expect(screen.queryByTestId('redeem-sample-notice')).toBeNull();
+    await type('free-ton');
+    const notice = screen.getByTestId('redeem-sample-notice');
+    expect(notice).toHaveTextContent(NOTICE);
+    expect(notice.textContent).not.toMatch(/\d/);
+  });
+
+  it('warns a signed-out visitor who arrived with a sample link, without showing the code', async () => {
+    window.history.replaceState({}, '', `/redeem#code=${SAMPLE}`);
+    const { container } = mount(false);
+    expect(await screen.findByTestId('redeem-sample-notice')).toHaveTextContent(
+      NOTICE
+    );
+    expect(container.innerHTML).not.toContain('FREE-TON');
+  });
+
+  it('on success says until when the free sample runs', async () => {
+    answer(200, {
+      ok: true,
+      tier: 'PRO',
+      expiresAt: '2026-12-29T12:00:00.000Z',
+      durationDays: 7,
+      stacked: false,
+      kind: 'FREE_SAMPLE',
+    });
+    mount(true);
+    await type(SAMPLE);
+    fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
+    const card = await screen.findByTestId('redeem-success');
+    expect(card).toHaveTextContent(
+      'Your free PRO sample is active until 12/29/2026.'
+    );
+    expect(card).not.toHaveTextContent('days of PRO were added');
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('a paid pass redeemed on running days says how many were kept, with date and time', async () => {
+    answer(200, {
+      ok: true,
+      tier: 'PRO',
+      expiresAt: '2027-02-03T17:30:00.000Z',
+      durationDays: 30,
+      stacked: true,
+      carriedDays: 5,
+    });
+    mount(true);
+    await type(CODE);
+    fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
+    expect(await screen.findByTestId('redeem-carried-days')).toHaveTextContent(
+      // the day and hour follow the viewer's timezone
+      /^Days you still had: 5\. They were kept, and PRO now ends on 02\/0[34]\/2027 \d{1,2}:30 [AP]M\.$/
+    );
+  });
+
+  it.each([
+    [
+      'SAMPLE_PROGRAM_DISABLED',
+      503,
+      'Free samples cannot be redeemed right now. Please try again later.',
+    ],
+    [
+      'ALREADY_PRO',
+      409,
+      'Your account already has PRO, so a free sample cannot be added. The code was not used up.',
+    ],
+    [
+      'FREE_TRIAL_ALREADY_USED',
+      409,
+      'You have already used your free PRO trial. The code was not used up. Ask your reseller for a PRO pass or choose a plan.',
+    ],
+    [
+      'ACCOUNT_NOT_ELIGIBLE',
+      409,
+      'Free samples are for new accounts. The code was not used up.',
+    ],
+    [
+      'SAMPLE_LIMIT_REACHED',
+      429,
+      'This sample cannot be redeemed right now. Contact your reseller.',
+    ],
+    [
+      'SELF_REDEMPTION_FORBIDDEN',
+      403,
+      'You cannot redeem a code issued to your own partner account.',
+    ],
+  ])('shows its own words for %s', async (code, status, text) => {
+    answer(status, { ok: false, code });
+    mount(true);
+    await type(SAMPLE);
+    fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
+    expect(await screen.findByTestId('redeem-error')).toHaveTextContent(text);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('a dead code is not offered again (P-M2-1 F3)', () => {
+  async function submitWaiting(): Promise<void> {
+    mount(true);
+    await screen.findByDisplayValue(CODE);
+    fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
+    await screen.findByTestId('redeem-error');
+  }
+
+  it.each([
+    ['CODE_INVALID', 404],
+    ['CODE_UNAVAILABLE', 410],
+    ['CODE_ALREADY_REDEEMED', 409],
+  ])('forgets the waiting code after %s', async (code, status) => {
+    keepCode(CODE);
+    answer(status, { ok: false, code });
+    await submitWaiting();
+    expect(keptCode()).toBeNull();
+    expect(screen.queryByTestId('redeem-pending')).toBeNull();
+  });
+
+  // Nothing is wrong with the code itself: it can be tried again.
+  it.each([
+    ['CODE_NOT_ACTIVATED', 409],
+    ['RATE_LIMITED', 429],
+    ['SAMPLE_PROGRAM_DISABLED', 503],
+    ['ALREADY_PRO', 409],
+    ['REDEEM_FAILED', 500],
+  ])('keeps the waiting code after %s', async (code, status) => {
+    keepCode(CODE);
+    answer(status, { ok: false, code });
+    await submitWaiting();
+    expect(keptCode()).toBe(CODE);
+  });
+});
+
+describe('bidi marks from a right-to-left app (P-M2-1)', () => {
+  it.each([
+    ['\u200eFREE-TON'],
+    ['\u200fFR\u2066EE-TON'],
+    ['\u2067free\u2069-ton'],
+    ['\u2068\u200fFREE-'],
+  ])('reads %p as a sample code', (typed) => {
+    expect(looksLikeSampleCode(typed)).toBe(true);
   });
 });

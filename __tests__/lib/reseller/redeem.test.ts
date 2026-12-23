@@ -316,6 +316,7 @@ describe('a clean redemption', () => {
       expiresAt: new Date(NOW.getTime() + 30 * DAY),
       durationDays: 30,
       stacked: false,
+      carriedDays: 0,
     });
   });
 
@@ -516,6 +517,45 @@ describe('stacked expiry (D2, H-14)', () => {
     });
     expect(await redeem()).toMatchObject({
       expiresAt: new Date(NOW.getTime() + 50 * DAY),
+    });
+  });
+
+  describe('days carried over (D-5)', () => {
+    const notice = (): string =>
+      mockDb.notification.create.mock.calls[0]?.[0]?.data?.body as string;
+
+    it('is 0, and the notice unchanged, when nothing was running', async () => {
+      expect(await redeem()).toMatchObject({ carriedDays: 0, stacked: false });
+      expect(notice()).toBe(
+        `Your PRO pass is active until ${new Date(NOW.getTime() + 30 * DAY).toISOString().slice(0, 10)}.`
+      );
+    });
+
+    it('counts the days left of a sample trial, rounded up', async () => {
+      mockDb.trialGrant.findUnique.mockResolvedValue({
+        endsAt: new Date(NOW.getTime() + 4 * DAY + 3_600_000),
+      });
+      expect(await redeem()).toMatchObject({ carriedDays: 5, stacked: true });
+      const end = new Date(NOW.getTime() + 34 * DAY + 3_600_000)
+        .toISOString()
+        .slice(0, 16)
+        .replace('T', ' ');
+      expect(notice()).toBe(
+        `Your PRO pass is active until ${end} UTC. The days you still had were kept: 5. Your new pass starts after them.`
+      );
+    });
+
+    it('counts the days left of a running pass', async () => {
+      mockDb.subscription.findUnique.mockResolvedValue({
+        id: 'sub-1',
+        status: 'ACTIVE',
+        billingProvider: 'RESELLER_CODE',
+        stripeSubscriptionId: null,
+        dLocalPaymentId: null,
+        expiresAt: new Date(NOW.getTime() + 30 * DAY),
+      });
+      expect(await redeem()).toMatchObject({ carriedDays: 30 });
+      expect(notice()).toContain('were kept: 30.');
     });
   });
 

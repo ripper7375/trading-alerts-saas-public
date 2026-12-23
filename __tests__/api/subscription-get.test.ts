@@ -1,4 +1,8 @@
 /**
+ * @jest-environment node
+ */
+
+/**
  * GET /api/subscription -- Manage Subscription S1, defect B2 (and the
  * allowedActions / displayState / openInvoiceUrl additions).
  *
@@ -28,12 +32,24 @@ jest.mock('@/lib/auth/auth-options', () => ({
 
 const mockUserFindUnique = jest.fn();
 const mockSubscriptionFindUnique = jest.fn();
+const mockTrialGrantFindUnique = jest.fn();
+const mockSampleCodeFindFirst = jest.fn();
+const mockProfileFindUnique = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
   prisma: {
     user: { findUnique: (...a: unknown[]) => mockUserFindUnique(...a) },
     subscription: {
       findUnique: (...a: unknown[]) => mockSubscriptionFindUnique(...a),
+    },
+    trialGrant: {
+      findUnique: (...a: unknown[]) => mockTrialGrantFindUnique(...a),
+    },
+    sampleCode: {
+      findFirst: (...a: unknown[]) => mockSampleCodeFindFirst(...a),
+    },
+    resellerProfile: {
+      findUnique: (...a: unknown[]) => mockProfileFindUnique(...a),
     },
   },
 }));
@@ -57,6 +73,7 @@ jest.mock('@/lib/stripe/stripe', () => ({
 }));
 
 import { GET } from '@/app/api/subscription/route';
+import { DIRECTORY_PROFILE_SELECT } from '@/lib/reseller/directory';
 
 const INVOICE_URL = 'https://invoice.stripe.com/i/acct_1/test_1';
 
@@ -989,5 +1006,146 @@ describe('GET /api/subscription -- a monthly plan that is no longer on sale', ()
 
   it('does not say so for a yearly subscriber', async () => {
     expect(await monthlyNotOnSale('true', 'YEARLY')).toBe(false);
+  });
+});
+
+describe('GET /api/subscription -- trial path and reseller contact (free samples M2)', () => {
+  const DAY = 86_400_000;
+  const SAMPLE_TRIAL = {
+    tier: 'PRO',
+    trialStatus: 'ACTIVE',
+    trialConvertedAt: null,
+    trialCancelledAt: null,
+    hasUsedFreeTrial: true,
+    trialEndDate: new Date('2026-12-29T12:00:00.000Z'),
+  };
+  const LISTING = {
+    isPublished: true,
+    displayName: 'Ton Trading',
+    publicContactChannel: 'LINE',
+    publicContactHandle: '@tontrading',
+  };
+  const running = {
+    status: 'ACTIVE',
+    startDate: new Date(Date.now() - 30 * DAY),
+    endDate: new Date(Date.now() + 30 * DAY),
+  };
+  /** A verified, published partner, as `DIRECTORY_PROFILE_SELECT` reads one. */
+  const profile = (over: Record<string, unknown> = {}) => ({
+    partnerHandle: 'TON',
+    country: 'TH',
+    status: 'ACTIVE',
+    primaryPlatform: 'TIKTOK',
+    primaryChannelUrl: 'https://example.test/ton',
+    contracts: [running],
+    publicListing: LISTING,
+    ...over,
+  });
+
+  beforeEach(() => {
+    mockUserFindUnique.mockResolvedValue(SAMPLE_TRIAL);
+    mockSubscriptionFindUnique.mockResolvedValue(null);
+    mockTrialGrantFindUnique.mockResolvedValue({ path: 'sample_code' });
+    mockSampleCodeFindFirst.mockResolvedValue({ holderResellerId: 'r1' });
+    mockProfileFindUnique.mockResolvedValue(profile());
+  });
+
+  it('says the trial came from a sample and shows the published contact only', async () => {
+    const { body } = await get();
+
+    expect(body.trial.path).toBe('sample_code');
+    expect(body.trial.resellerContact).toEqual({
+      displayName: 'Ton Trading',
+      channel: 'LINE',
+      handle: '@tontrading',
+    });
+    expect(mockSampleCodeFindFirst).toHaveBeenCalledWith({
+      where: { redeemedByUserId: 'u1' },
+      select: { holderResellerId: true },
+    });
+    // The public directory's own allowlist: no legal name, e-mail or id.
+    expect(mockProfileFindUnique).toHaveBeenCalledWith({
+      where: { id: 'r1' },
+      select: DIRECTORY_PROFILE_SELECT,
+    });
+  });
+
+  // P-M2-1 F1: whoever the directory would not show with a contact.
+  it.each([
+    ['a suspended reseller', { status: 'SUSPENDED' }],
+    ['a terminated reseller', { status: 'TERMINATED' }],
+    ['a reseller still onboarding', { status: 'PENDING_ONBOARDING' }],
+    [
+      'an expired contract',
+      {
+        contracts: [{ ...running, endDate: new Date(Date.now() - DAY) }],
+      },
+    ],
+    [
+      'a contract that has not started',
+      {
+        contracts: [{ ...running, startDate: new Date(Date.now() + DAY) }],
+      },
+    ],
+    ['no contract', { contracts: [] }],
+    [
+      'an unpublished listing',
+      { publicListing: { ...LISTING, isPublished: false } },
+    ],
+    [
+      'a nameless listing',
+      { publicListing: { ...LISTING, displayName: null } },
+    ],
+    ['no listing', { publicListing: null }],
+  ])('shows no contact for %s', async (_name, over) => {
+    mockProfileFindUnique.mockResolvedValue(profile(over));
+    const { body } = await get();
+    expect(body.trial.path).toBe('sample_code');
+    expect(body.trial).not.toHaveProperty('resellerContact');
+  });
+
+  it('keeps the name but drops a chat channel the directory does not allow', async () => {
+    mockProfileFindUnique.mockResolvedValue(
+      profile({
+        publicListing: { ...LISTING, publicContactChannel: 'DISCORD' },
+      })
+    );
+    const { body } = await get();
+    expect(body.trial.resellerContact).toEqual({
+      displayName: 'Ton Trading',
+      channel: null,
+      handle: null,
+    });
+  });
+
+  it('shows no contact for a code the admin handed out', async () => {
+    mockSampleCodeFindFirst.mockResolvedValue({ holderResellerId: null });
+    const { body } = await get();
+    expect(body.trial).not.toHaveProperty('resellerContact');
+    expect(mockProfileFindUnique).not.toHaveBeenCalled();
+  });
+
+  it.each([['no_card'], ['card']])(
+    'never reads a sample or a listing for a %s trial',
+    async (path) => {
+      mockTrialGrantFindUnique.mockResolvedValue({ path });
+      const { body } = await get();
+      expect(body.trial.path).toBe(path);
+      expect(mockSampleCodeFindFirst).not.toHaveBeenCalled();
+      expect(body.trial).not.toHaveProperty('resellerContact');
+    }
+  );
+
+  it('answers path null for an account that never had a trial', async () => {
+    mockTrialGrantFindUnique.mockResolvedValue(null);
+    const { body } = await get();
+    expect(body.trial.path).toBeNull();
+  });
+
+  it('keeps the billing answer when the contact cannot be read', async () => {
+    mockSampleCodeFindFirst.mockRejectedValue(new Error('down'));
+    const { status, body } = await get();
+    expect(status).toBe(200);
+    expect(body.trial).not.toHaveProperty('resellerContact');
   });
 });

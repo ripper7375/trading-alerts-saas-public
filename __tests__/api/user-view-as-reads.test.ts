@@ -1,4 +1,8 @@
 /**
+ * @jest-environment node
+ */
+
+/**
  * The settings read routes under admin "view as user".
  *
  * With ?view_as=user and a valid view, each route must read the VIEWED
@@ -112,6 +116,7 @@ jest.mock('@/lib/db/prisma', () => ({
       findMany: (...a: unknown[]) => mockPaymentFindMany(...a),
       findFirst: (...a: unknown[]) => mockPaymentFindFirst(...a),
     },
+    trialGrant: { findUnique: jest.fn() },
     subscription: {
       findUnique: (...a: unknown[]) => mockSubscriptionFindUnique(...a),
     },

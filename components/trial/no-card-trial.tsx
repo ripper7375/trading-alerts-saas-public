@@ -10,12 +10,14 @@
  * - `TrialOutcomeNotice`: the message for `?trial=<outcome>` that the LINE
  *   callback redirects to on the billing page.
  * - `NoCardTrialBanner`: "Your free trial ends on ..." for a PRO user whose
- *   trial has no Subscription row behind it.
+ *   trial has no Subscription row behind it, with the two ways to keep PRO, and
+ *   for a free sample trial the reseller's published contact.
  *
  * @module components/trial/no-card-trial
  */
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/lib/context/locale-context';
@@ -159,10 +161,31 @@ export function TrialOutcomeNotice(): React.ReactElement | null {
   );
 }
 
+const CHAT_APP_NAMES: Record<string, string> = {
+  LINE: 'LINE',
+  TELEGRAM: 'Telegram',
+  WHATSAPP: 'WhatsApp',
+  ZALO: 'Zalo',
+  MESSENGER: 'Messenger',
+};
+
+/** What a reseller's published listing shows (`trial.resellerContact`). */
+export interface TrialResellerContact {
+  displayName: string;
+  channel: string | null;
+  handle: string | null;
+}
+
 export function NoCardTrialBanner({
   endsAt,
+  resellerContact,
+  showActions = true,
 }: {
   endsAt: string;
+  /** Only for a free sample trial whose reseller has a published listing. */
+  resellerContact?: TrialResellerContact;
+  /** False in the admin's read-only view of another user. */
+  showActions?: boolean;
 }): React.ReactElement {
   const { t, formatDate } = useLocale();
   return (
@@ -170,10 +193,42 @@ export function NoCardTrialBanner({
       role="status"
       className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-foreground"
     >
-      {t(
-        'billing.no_card_trial_active',
-        'Your free trial ends on {date}. Choose a plan to keep PRO.'
-      ).replace('{date}', formatDate(endsAt))}
+      <p>
+        {t(
+          'billing.no_card_trial_active',
+          'Your free trial ends on {date}. Choose a plan to keep PRO.'
+        ).replace('{date}', formatDate(endsAt))}
+      </p>
+      {resellerContact && (
+        <p className="mt-2" data-testid="trial-reseller-contact">
+          {t(
+            'billing.trial_reseller_contact',
+            'Your free sample came from {name}. Ask them for a PRO pass.'
+          ).replace('{name}', resellerContact.displayName)}
+          {resellerContact.channel && resellerContact.handle && (
+            <>
+              {' '}
+              <span className="font-semibold" dir="ltr">
+                {CHAT_APP_NAMES[resellerContact.channel] ??
+                  resellerContact.channel}
+                : {resellerContact.handle}
+              </span>
+            </>
+          )}
+        </p>
+      )}
+      {showActions && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild size="sm">
+            <Link href="/redeem">
+              {t('billing.redeem_pro_code', 'Redeem a PRO pass code')}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/pricing">{t('billing.see_plans', 'See plans')}</Link>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

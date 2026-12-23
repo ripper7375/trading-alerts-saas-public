@@ -51,7 +51,9 @@ export function TrialBadge({
  * ends in the reader's own timezone. Before subscribing the time runs (a trial
  * started now would end seven days from now); once the trial is running it
  * stops at the real end, so it can be checked at any time. Once the trial is
- * over, and for anyone with no right to it, none of this is shown.
+ * over, and for anyone with no right to it, none of this is shown. A running
+ * trial with no card subscription (LINE, free sample) has nothing to cancel, so
+ * it shows the end date only.
  */
 export function TrialFootnote({
   offer,
@@ -89,23 +91,25 @@ export function TrialFootnote({
       data-testid="trial-footnote"
       className="mx-auto max-w-3xl space-y-1 text-center text-xs text-slate-700 dark:text-slate-300"
     >
-      <p>
-        <MarkedText
-          text={t(
-            'pricing.trial_cancel_hint',
-            'You may cancel your PRO plan at any time before the 7-Day Free Trial ends, without any charge, by clicking **Cancel Plan** here.'
-          )}
-          render={(part) => (
-            <Link
-              href="/settings/billing/cancel"
-              data-testid="trial-cancel-link"
-              className={`${STRESS} uppercase underline-offset-2 hover:underline`}
-            >
-              {part}
-            </Link>
-          )}
-        />
-      </p>
+      {(offer.phase === 'eligible' || offer.hasCardSubscription) && (
+        <p>
+          <MarkedText
+            text={t(
+              'pricing.trial_cancel_hint',
+              'You may cancel your PRO plan at any time before the 7-Day Free Trial ends, without any charge, by clicking **Cancel Plan** here.'
+            )}
+            render={(part) => (
+              <Link
+                href="/settings/billing/cancel"
+                data-testid="trial-cancel-link"
+                className={`${STRESS} uppercase underline-offset-2 hover:underline`}
+              >
+                {part}
+              </Link>
+            )}
+          />
+        </p>
+      )}
       {endsAt && (
         <p data-testid="trial-expiry">
           <MarkedText

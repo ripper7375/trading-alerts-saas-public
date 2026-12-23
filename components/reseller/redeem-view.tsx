@@ -10,9 +10,26 @@ import { useLocale } from '@/lib/context/locale-context';
 /** Where a code from `?code=` waits while the visitor signs in. */
 export const PENDING_CODE_STORAGE_KEY = 'davintrade.reseller.pendingCode';
 
+/**
+ * How long a waiting code is kept. It lives in localStorage, not sessionStorage:
+ * the verification e-mail of a new account opens a new tab.
+ */
+export const PENDING_CODE_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Answers that say the code itself will never work: stop keeping it. */
+const DEAD_CODE_ANSWERS: readonly string[] = [
+  'CODE_INVALID',
+  'CODE_UNAVAILABLE',
+  'CODE_ALREADY_REDEEMED',
+];
+
 interface Success {
   days: number;
   expiresAt: string;
+  /** A free sample code, not a paid pass. */
+  sample: boolean;
+  /** Days still left on a trial or pass that the new days were added after. */
+  carriedDays: number;
 }
 
 interface Failure {
@@ -25,40 +42,87 @@ export function formatTypedCode(raw: string): string {
   return raw.replace(/\s+/g, '').toUpperCase().slice(0, 40);
 }
 
+// Zero-width characters and the bidi marks a right-to-left chat app adds.
+const INVISIBLE = /[\u00AD\u200B-\u200F\u2060\u2066-\u2069\uFEFF\s]/g;
+const DASHES = /[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
+
+/**
+ * Whether what is typed reads as a free sample code. Only for the notice on this
+ * page: the server decides which flow a code goes to (`canonicalizeTypedCode`,
+ * which is not imported here because its module needs Node's `crypto`).
+ */
+export function looksLikeSampleCode(code: string): boolean {
+  return code
+    .normalize('NFKC')
+    .replace(INVISIBLE, '')
+    .replace(DASHES, '-')
+    .toUpperCase()
+    .startsWith('FREE-');
+}
+
+/** The waiting code, or ''. A malformed or expired entry is dropped silently. */
 function readPendingCode(): string {
   try {
-    return window.sessionStorage.getItem(PENDING_CODE_STORAGE_KEY) ?? '';
+    const raw = window.localStorage.getItem(PENDING_CODE_STORAGE_KEY);
+    if (raw === null) return '';
+    type Entry = { code?: unknown; savedAt?: unknown } | null;
+    let entry: Entry = null;
+    try {
+      entry = JSON.parse(raw) as Entry;
+    } catch {
+      // Not JSON: dropped below.
+    }
+    const age =
+      typeof entry?.savedAt === 'number' ? Date.now() - entry.savedAt : NaN;
+    if (
+      typeof entry?.code === 'string' &&
+      age >= 0 &&
+      age < PENDING_CODE_TTL_MS
+    ) {
+      return formatTypedCode(entry.code);
+    }
+    window.localStorage.removeItem(PENDING_CODE_STORAGE_KEY);
+    return '';
   } catch {
     return '';
   }
 }
 
-function writePendingCode(value: string | null): void {
+function writePendingCode(code: string | null): void {
   try {
-    if (value) window.sessionStorage.setItem(PENDING_CODE_STORAGE_KEY, value);
-    else window.sessionStorage.removeItem(PENDING_CODE_STORAGE_KEY);
+    if (code) {
+      window.localStorage.setItem(
+        PENDING_CODE_STORAGE_KEY,
+        JSON.stringify({ code, savedAt: Date.now() })
+      );
+    } else {
+      window.localStorage.removeItem(PENDING_CODE_STORAGE_KEY);
+    }
   } catch {
     // Storage can be blocked: the visitor types the code again.
   }
 }
 
 /**
- * The reseller pass page. `signedIn` is decided on the server; the code from a
- * `?code=` link is taken from the address in the browser only, kept in
- * sessionStorage and removed from the address bar at once, so it never reaches
- * the server-rendered HTML, a log, a referrer or `callbackUrl`.
+ * The page for reseller pass codes (`DAVIN-`) and free sample codes (`FREE-`).
+ * `signedIn` is decided on the server; the code from a `?code=` link is taken
+ * from the address in the browser only, kept in localStorage for up to 24 hours
+ * and removed from the address bar at once, so it never reaches the
+ * server-rendered HTML, a log, a referrer or `callbackUrl`.
  */
 export function RedeemView({
   signedIn,
 }: {
   signedIn: boolean;
 }): React.ReactElement {
-  const { t, formatDate } = useLocale();
+  const { t, formatDate, formatDateTime } = useLocale();
   const { update } = useSession();
   const [code, setCode] = useState('');
   const [phase, setPhase] = useState<'idle' | 'working' | 'done'>('idle');
   const [success, setSuccess] = useState<Success | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  /** The code that was waiting when the page opened, '' when there was none. */
+  const [waiting, setWaiting] = useState('');
   const started = useRef(false);
 
   // Take a code off the address and out of sight, then restore a waiting one.
@@ -81,7 +145,9 @@ export function RedeemView({
         window.location.pathname
       );
     }
-    if (signedIn) setCode(readPendingCode());
+    const pending = readPendingCode();
+    setWaiting(pending);
+    if (signedIn) setCode(pending);
   }, [signedIn]);
 
   const submit = useCallback(
@@ -102,13 +168,18 @@ export function RedeemView({
           expiresAt?: string;
           durationDays?: number;
           earliestRedeemAt?: string;
+          carriedDays?: number;
+          kind?: string;
         };
         if (res.ok && body.ok && body.expiresAt) {
           writePendingCode(null);
+          setWaiting('');
           setCode('');
           setSuccess({
             days: body.durationDays ?? 0,
             expiresAt: body.expiresAt,
+            sample: body.kind === 'FREE_SAMPLE',
+            carriedDays: body.carriedDays ?? 0,
           });
           setPhase('done');
           // The tier lives in the session token: refresh it so the next page
@@ -119,6 +190,10 @@ export function RedeemView({
             // The next sign-in or refresh shows PRO.
           }
           return;
+        }
+        if (body.code && DEAD_CODE_ANSWERS.includes(body.code)) {
+          writePendingCode(null);
+          setWaiting('');
         }
         setFailure({
           code: body.code ?? 'REDEEM_FAILED',
@@ -189,6 +264,31 @@ export function RedeemView({
           'redeem.error.disabled',
           'Pass codes cannot be redeemed right now. Please try again later.'
         );
+      case 'SAMPLE_PROGRAM_DISABLED':
+        return t(
+          'redeem.error.sample_disabled',
+          'Free samples cannot be redeemed right now. Please try again later.'
+        );
+      case 'ALREADY_PRO':
+        return t(
+          'redeem.error.already_pro',
+          'Your account already has PRO, so a free sample cannot be added. The code was not used up.'
+        );
+      case 'FREE_TRIAL_ALREADY_USED':
+        return t(
+          'redeem.error.trial_used',
+          'You have already used your free PRO trial. The code was not used up. Ask your reseller for a PRO pass or choose a plan.'
+        );
+      case 'ACCOUNT_NOT_ELIGIBLE':
+        return t(
+          'redeem.error.not_eligible',
+          'Free samples are for new accounts. The code was not used up.'
+        );
+      case 'SAMPLE_LIMIT_REACHED':
+        return t(
+          'redeem.error.sample_limit',
+          'This sample cannot be redeemed right now. Contact your reseller.'
+        );
       default:
         return t(
           'redeem.error.generic',
@@ -197,17 +297,27 @@ export function RedeemView({
     }
   };
 
+  const isSample = looksLikeSampleCode(signedIn ? code : waiting);
+  const sampleNotice = (
+    <p
+      className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-foreground"
+      data-testid="redeem-sample-notice"
+    >
+      {t(
+        'redeem.sample.notice',
+        'Free PRO sample. No card needed. Do not pay anyone for this code.'
+      )}
+    </p>
+  );
+
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col justify-center gap-6 px-4 py-12">
       <header className="space-y-2 text-center">
         <h1 className="text-3xl font-bold text-foreground">
-          {t('redeem.title', 'Activate your PRO pass')}
+          {t('redeem.title', 'Activate your PRO code')}
         </h1>
         <p className="text-muted-foreground">
-          {t(
-            'redeem.subtitle',
-            'Enter the code you received from your DavinTrade reseller to unlock PRO.'
-          )}
+          {t('redeem.subtitle', 'Enter your code to unlock PRO.')}
         </p>
       </header>
 
@@ -219,15 +329,18 @@ export function RedeemView({
           <p className="text-foreground">
             {t(
               'redeem.signin_prompt',
-              'Sign in or create a free account to activate your PRO pass.'
+              'Sign in or create a free account to activate your code.'
             )}
           </p>
+          {isSample && sampleNotice}
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild>
               <Link href="/login?callbackUrl=%2Fredeem">{t('Sign In')}</Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href="/register">{t('Create Account')}</Link>
+              <Link href="/register?callbackUrl=%2Fredeem">
+                {t('Create Account')}
+              </Link>
             </Button>
           </div>
         </div>
@@ -241,13 +354,28 @@ export function RedeemView({
             {t('redeem.success_title', 'PRO is active')}
           </h2>
           <p className="text-foreground">
-            {t(
-              'redeem.success_body',
-              '{days} days of PRO were added. Your pass is active until {date}.'
-            )
-              .replace('{days}', String(success.days))
-              .replace('{date}', formatDate(success.expiresAt))}
+            {success.sample
+              ? t(
+                  'redeem.sample.success_body',
+                  'Your free PRO sample is active until {date}.'
+                ).replace('{date}', formatDate(success.expiresAt))
+              : t(
+                  'redeem.success_body',
+                  '{days} days of PRO were added. Your pass is active until {date}.'
+                )
+                  .replace('{days}', String(success.days))
+                  .replace('{date}', formatDate(success.expiresAt))}
           </p>
+          {success.carriedDays > 0 && (
+            <p className="text-foreground" data-testid="redeem-carried-days">
+              {t(
+                'redeem.carried_days',
+                'Days you still had: {days}. They were kept, and PRO now ends on {date}.'
+              )
+                .replace('{days}', String(success.carriedDays))
+                .replace('{date}', formatDateTime(success.expiresAt))}
+            </p>
+          )}
           <Button asChild>
             <Link href="/dashboard">{t('Go to Dashboard')}</Link>
           </Button>
@@ -258,9 +386,21 @@ export function RedeemView({
           className="space-y-4 rounded-lg border border-border bg-card p-6"
           data-testid="redeem-form"
         >
+          {waiting !== '' && code === waiting && (
+            <p
+              className="text-sm font-medium text-foreground"
+              data-testid="redeem-pending"
+            >
+              {t(
+                'redeem.pending_prompt',
+                'Your code is waiting. Finish activating it below.'
+              )}
+            </p>
+          )}
+          {isSample && sampleNotice}
           <label className="block space-y-2">
             <span className="text-sm font-medium text-foreground">
-              {t('redeem.code_label', 'Pass code')}
+              {t('redeem.code_label', 'Code')}
             </span>
             <input
               type="text"
@@ -272,7 +412,7 @@ export function RedeemView({
               autoCorrect="off"
               spellCheck={false}
               dir="ltr"
-              placeholder="DAVIN-XXX-XXXXXXXXXX"
+              placeholder="XXXX-XXX-XXXXXXXXXX"
               className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-base tracking-wide text-foreground"
             />
           </label>
@@ -294,12 +434,14 @@ export function RedeemView({
               ? t('redeem.submitting', 'Activating...')
               : t('redeem.submit', 'Activate PRO')}
           </Button>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'redeem.help',
-              'Each code can be used once. If you already have a pass, the new days are added after it ends.'
-            )}
-          </p>
+          {!isSample && (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'redeem.help',
+                'Each code can be used once. If you already have a pass, the new days are added after it ends.'
+              )}
+            </p>
+          )}
         </form>
       )}
     </main>

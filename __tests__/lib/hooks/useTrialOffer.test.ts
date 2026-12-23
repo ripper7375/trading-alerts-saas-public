@@ -22,7 +22,21 @@ describe('trialOfferFrom (what the pricing page may say about the trial)', () =>
     expect(offer).toEqual({
       phase: 'in_trial',
       endsAt: new Date('2026-12-15T10:00:00.000Z'),
+      hasCardSubscription: true,
     });
+  });
+
+  it('knows a card subscription even when Stripe’s end date could not be read', () => {
+    expect(
+      trialOfferFrom(
+        {
+          displayState: 'TRIALING',
+          subscription: { provider: 'STRIPE', trialEnd: null },
+          trial: { status: 'ACTIVE', endsAt: '2026-12-15T10:00:00.000Z' },
+        },
+        NOW
+      )
+    ).toMatchObject({ phase: 'in_trial', hasCardSubscription: true });
   });
 
   it('knows a no-card trial that is running, by the account’s end date', () => {
@@ -37,6 +51,7 @@ describe('trialOfferFrom (what the pricing page may say about the trial)', () =>
     expect(offer).toEqual({
       phase: 'in_trial',
       endsAt: new Date('2026-12-16T01:00:00.000Z'),
+      hasCardSubscription: false,
     });
   });
 

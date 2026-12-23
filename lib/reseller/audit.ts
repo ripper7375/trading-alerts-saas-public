@@ -57,6 +57,8 @@ export const RESELLER_ADMIN_ACTION = {
   SAMPLE_CODES_EXPORTED: 'SAMPLE_CODES_EXPORTED',
   SAMPLE_CODE_REVOKED: 'SAMPLE_CODE_REVOKED',
   SAMPLE_CODE_HANDED_OUT: 'SAMPLE_CODE_HANDED_OUT',
+  // Free sample codes (Milestone 2): written with actorRole 'USER'.
+  SAMPLE_CODE_REDEEMED: 'SAMPLE_CODE_REDEEMED',
 } as const;
 
 export interface AuditInput {

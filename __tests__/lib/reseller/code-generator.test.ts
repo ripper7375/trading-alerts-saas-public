@@ -188,3 +188,13 @@ describe('normalizeResellerCode (C-16)', () => {
     spy.mockRestore();
   });
 });
+
+describe('bidi marks from a right-to-left chat app (free samples P-M2-1)', () => {
+  const MARKS = ['\u200e', '\u200f', '\u2066', '\u2067', '\u2068', '\u2069'];
+
+  it.each(MARKS)('strips %p from a pasted pass code', (mark) => {
+    expect(
+      normalizeResellerCode(`${mark}DAVIN-${mark}TON-ABCDEFGHJK${mark}`)
+    ).toBe('DAVIN-TON-ABCDEFGHJK');
+  });
+});

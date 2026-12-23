@@ -41,6 +41,7 @@ jest.mock('@/lib/db/prisma', () => ({
       findUnique: (...a: unknown[]) => mockSubscriptionFindUnique(...a),
       update: (...a: unknown[]) => mockSubscriptionUpdate(...a),
     },
+    trialGrant: { findUnique: jest.fn() },
     affiliateProfile: {
       upsert: (...a: unknown[]) => mockProfileUpsert(...a),
     },
@@ -269,6 +270,7 @@ describe('GET /api/subscription', () => {
         hasUsedFreeTrial: false,
         endsAt: null,
         eligibleForCardTrial: true,
+        path: null,
       },
     });
   });

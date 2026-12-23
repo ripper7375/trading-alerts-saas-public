@@ -137,6 +137,11 @@ export async function approveTransfer(input: {
       const cadence = cadenceForPlanType(order.planType);
       if (!cadence) throw new Refused('INVALID_INPUT');
 
+      // The same row lock the code and free sample redemptions take, BEFORE the
+      // plan and the trial are read: a trial started at this moment is either
+      // seen here (its days are carried over) or waits for this approval.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${order.userId} FOR UPDATE`;
+
       const subscription = await tx.subscription.findUnique({
         where: { userId: order.userId },
       });
@@ -149,12 +154,18 @@ export async function approveTransfer(input: {
 
       const trial = await tx.trialGrant.findUnique({
         where: { userId: order.userId },
-        select: { endsAt: true },
+        select: { endsAt: true, path: true },
       });
       const trialEnd = trial?.endsAt ?? null;
 
+      // The bonus month rewards paying during the trial. A free sample code's
+      // trial does not earn it (D-2); its days are still carried over below.
       let bonusMonths = 0;
-      if (trialEnd && transferred < trialEnd.getTime()) {
+      if (
+        trialEnd &&
+        trial?.path !== 'sample_code' &&
+        transferred < trialEnd.getTime()
+      ) {
         const earlier = await tx.transferOrder.findFirst({
           where: {
             userId: order.userId,
@@ -362,6 +373,11 @@ export async function refundTransfer(input: {
         where: { id: input.orderId },
       });
       if (!order) throw new Refused('NOT_FOUND');
+
+      // Same lock order as approveTransfer and the code redemptions: the User row
+      // first. Without it, an approval of another order of this customer and this
+      // refund take User and Subscription in opposite orders and can deadlock.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${order.userId} FOR UPDATE`;
 
       const moved = await tx.transferOrder.updateMany({
         where: { id: order.id, status: 'APPROVED' },
