@@ -1,7 +1,7 @@
 # Handoff: e-mail SDK upgrade, production dependency cleanup (2026-12-23)
 
-**State:** committed on local branch `fix/security-email-deps` (from `origin/main` `e4b31ada`), approved by Davin for the
-commit only. **Not pushed, not merged, not deployed.** No migration, no new environment variable.
+**State:** branch `fix/security-email-deps`, rebased onto `origin/main` `b1df0272` and offered as a pull request (approved
+by Davin). **Not merged, not deployed.** No migration, no new environment variable.
 
 ## Change
 
@@ -31,6 +31,9 @@ commit only. **Not pushed, not merged, not deployed.** No migration, no new envi
 
 ## Results (Node 24.22.3)
 
+Root rows ran on `e4b31ada`; the `operation-service` rows were rerun after the rebase onto `b1df0272`, and the pre-push
+hook reruns the root type check and tests there.
+
 | Step                                   | Result                                             |
 | -------------------------------------- | -------------------------------------------------- |
 | `pnpm install --frozen-lockfile`       | exit 0                                             |
@@ -38,7 +41,7 @@ commit only. **Not pushed, not merged, not deployed.** No migration, no new envi
 | root `type-check`, `lint`, `build`     | exit 0                                             |
 | root `test:ci`                         | exit 0: 28,300 passed, 101 skipped                 |
 | `operation-service` `npm ci`, `build`  | exit 0                                             |
-| `operation-service` `jest`             | exit 0: 1,384 passed, 8 skipped (`--maxWorkers=2`) |
+| `operation-service` `jest`             | exit 0: 1,391 passed, 8 skipped (`--maxWorkers=2`) |
 | `operation-service` `npm audit`        | exit 1: one high that the root already accepts     |
 
 ## Notes
