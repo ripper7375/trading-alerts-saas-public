@@ -135,6 +135,9 @@ export const ur: EmailMessages = {
   'payoutDetails.heading': 'ادائیگی کی تفصیلات تبدیل ہو گئیں',
   'payoutDetails.body':
     'السلام علیکم {name}، آپ کے Trading Alerts ایفیلی ایٹ اکاؤنٹ میں ادائیگی کی تفصیلات شامل یا تبدیل کی گئی ہیں۔',
+  'payoutDetails.resellerBody':
+    'السلام علیکم {name}، آپ کے DavinTrade ری سیلر اکاؤنٹ میں ادائیگی کی تفصیلات شامل یا تبدیل کی گئی ہیں۔',
+  'payoutDetails.resellerDashboard': 'ری سیلر ڈیش بورڈ کھولیں',
   'payoutDetails.holdLabel': 'ادائیگیاں اس وقت تک روکی گئی ہیں:',
   'payoutDetails.hold':
     'آپ کے تحفظ کے لیے، ان تفصیلات پر ادائیگیاں {hours} گھنٹے کے لیے روک دی گئی ہیں۔ آپ کی کمائی محفوظ ہے اور روک ختم ہونے کے بعد ادا کر دی جائے گی۔',

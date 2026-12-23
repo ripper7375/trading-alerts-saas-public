@@ -932,6 +932,53 @@ describe('the payout-details notice (WS-9, CODE-06A)', () => {
   });
 });
 
+describe('the payout-details notice for a reseller account', () => {
+  const input = {
+    name: 'Ada',
+    changedAt: new Date('2026-10-23T09:30:00.000Z'),
+    holdUntil: new Date('2026-10-26T09:30:00.000Z'),
+    holdHours: 72,
+  };
+  // How each catalog words "affiliate"; none of it belongs in a reseller's mail.
+  const AFFILIATE_WORDING =
+    /affiliat|afiliad|afiliat|afiliasi|affilié|Partnerkonto|アフィリエイト|제휴|联盟|聯盟|พาร์ตเนอร์|ortaklık|الشريك|एफ़िलिएट|ایفیلی|đối tác/i;
+
+  it.each(Object.keys(EMAIL_CATALOGS) as EmailLanguage[])(
+    'names the reseller account and links to its dashboard in %s',
+    (language) => {
+      const reseller = buildPayoutDetailsChangedEmail(
+        { language },
+        { ...input, accountKind: 'RESELLER' }
+      );
+      const affiliate = buildPayoutDetailsChangedEmail({ language }, input);
+
+      expect(reseller.html).toContain('DavinTrade');
+      expect(reseller.html).toContain('/reseller/dashboard');
+      // the way to secure the account is still the first thing offered
+      expect(reseller.html.indexOf('/settings/security')).toBeGreaterThan(-1);
+      expect(reseller.html.indexOf('/settings/security')).toBeLessThan(
+        reseller.html.indexOf('/reseller/dashboard')
+      );
+      for (const part of [reseller.subject, reseller.html, reseller.text]) {
+        expect(part).not.toMatch(AFFILIATE_WORDING);
+        expect(part).not.toMatch(/wholesale|USDT|\$\s?\d/i);
+      }
+
+      expect(affiliate.html).toMatch(AFFILIATE_WORDING);
+      expect(affiliate.html).not.toContain('/reseller/');
+    }
+  );
+
+  it('keeps the affiliate notice the same whether the kind is named or not', () => {
+    expect(
+      buildPayoutDetailsChangedEmail(
+        { language: 'en-US' },
+        { ...input, accountKind: 'AFFILIATE' }
+      )
+    ).toEqual(buildPayoutDetailsChangedEmail({ language: 'en-US' }, input));
+  });
+});
+
 describe('what a person or a provider supplied is escaped', () => {
   const hostile = '<img src=x onerror="alert(1)">';
 

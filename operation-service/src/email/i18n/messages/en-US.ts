@@ -149,6 +149,9 @@ export const enUS = {
   'payoutDetails.heading': 'Payout Details Changed',
   'payoutDetails.body':
     'Hi {name}, payout details were added or changed on your Trading Alerts affiliate account.',
+  'payoutDetails.resellerBody':
+    'Hi {name}, payout details were added or changed on your DavinTrade reseller account.',
+  'payoutDetails.resellerDashboard': 'Open your reseller dashboard',
   'payoutDetails.holdLabel': 'Payouts on hold until:',
   'payoutDetails.hold':
     'For your protection, payouts to these details are on hold for {hours} hours. Your earnings are safe and will be paid once the hold ends.',

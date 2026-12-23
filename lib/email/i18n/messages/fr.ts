@@ -142,6 +142,9 @@ export const fr: EmailMessages = {
   'payoutDetails.heading': 'Coordonnées de paiement modifiées',
   'payoutDetails.body':
     'Bonjour {name}, les coordonnées de paiement de votre compte affilié Trading Alerts ont été ajoutées ou modifiées.',
+  'payoutDetails.resellerBody':
+    'Bonjour {name}, les coordonnées de paiement de votre compte revendeur DavinTrade ont été ajoutées ou modifiées.',
+  'payoutDetails.resellerDashboard': 'Ouvrir votre tableau de bord revendeur',
   'payoutDetails.holdLabel': "Paiements suspendus jusqu'au :",
   'payoutDetails.hold':
     'Pour votre protection, les paiements vers ces coordonnées sont suspendus pendant {hours} heures. Vos gains sont en sécurité et seront versés à la fin de la suspension.',

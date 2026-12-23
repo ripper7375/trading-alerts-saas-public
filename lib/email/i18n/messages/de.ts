@@ -141,6 +141,9 @@ export const de: EmailMessages = {
   'payoutDetails.heading': 'Auszahlungsdaten geändert',
   'payoutDetails.body':
     'Hallo {name}, für Ihr Trading-Alerts-Partnerkonto wurden Auszahlungsdaten hinzugefügt oder geändert.',
+  'payoutDetails.resellerBody':
+    'Hallo {name}, für Ihr DavinTrade-Reseller-Konto wurden Auszahlungsdaten hinzugefügt oder geändert.',
+  'payoutDetails.resellerDashboard': 'Ihr Reseller-Dashboard öffnen',
   'payoutDetails.holdLabel': 'Auszahlungen gesperrt bis:',
   'payoutDetails.hold':
     'Zu Ihrer Sicherheit sind Auszahlungen an diese Daten für {hours} Stunden gesperrt. Ihre Einnahmen sind sicher und werden nach Ende der Sperre ausgezahlt.',

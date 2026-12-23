@@ -132,6 +132,9 @@ export const hi: EmailMessages = {
   'payoutDetails.heading': 'भुगतान विवरण बदले गए',
   'payoutDetails.body':
     'नमस्ते {name}, आपके Trading Alerts एफ़िलिएट खाते में भुगतान विवरण जोड़े या बदले गए हैं।',
+  'payoutDetails.resellerBody':
+    'नमस्ते {name}, आपके DavinTrade रीसेलर खाते में भुगतान विवरण जोड़े या बदले गए हैं।',
+  'payoutDetails.resellerDashboard': 'रीसेलर डैशबोर्ड खोलें',
   'payoutDetails.holdLabel': 'भुगतान इस समय तक रोके गए हैं:',
   'payoutDetails.hold':
     'आपकी सुरक्षा के लिए, इन विवरणों पर भुगतान {hours} घंटे के लिए रोके गए हैं। आपकी कमाई सुरक्षित है और रोक समाप्त होने के बाद उसका भुगतान कर दिया जाएगा।',

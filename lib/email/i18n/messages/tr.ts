@@ -139,6 +139,9 @@ export const tr: EmailMessages = {
   'payoutDetails.heading': 'Ödeme Bilgileri Değiştirildi',
   'payoutDetails.body':
     'Merhaba {name}, Trading Alerts ortaklık hesabınıza ödeme bilgileri eklendi veya bu bilgiler değiştirildi.',
+  'payoutDetails.resellerBody':
+    'Merhaba {name}, DavinTrade bayi hesabınıza ödeme bilgileri eklendi veya bu bilgiler değiştirildi.',
+  'payoutDetails.resellerDashboard': 'Bayi panelinizi açın',
   'payoutDetails.holdLabel': 'Ödemeler şu zamana kadar bekletilir:',
   'payoutDetails.hold':
     'Sizi korumak için bu bilgilere yapılacak ödemeler {hours} saat boyunca bekletilir. Kazançlarınız güvendedir ve bekletme sona erdiğinde ödenecektir.',

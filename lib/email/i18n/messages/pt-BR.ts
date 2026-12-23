@@ -142,6 +142,9 @@ export const ptBR: EmailMessages = {
   'payoutDetails.heading': 'Dados de pagamento alterados',
   'payoutDetails.body':
     'Olá, {name}, os dados de pagamento da sua conta de afiliado do Trading Alerts foram adicionados ou alterados.',
+  'payoutDetails.resellerBody':
+    'Olá, {name}, os dados de pagamento da sua conta de revendedor da DavinTrade foram adicionados ou alterados.',
+  'payoutDetails.resellerDashboard': 'Abrir o painel de revendedor',
   'payoutDetails.holdLabel': 'Pagamentos retidos até:',
   'payoutDetails.hold':
     'Para a sua proteção, os pagamentos para esses dados ficam retidos por {hours} horas. Seus ganhos estão seguros e serão pagos quando a retenção terminar.',

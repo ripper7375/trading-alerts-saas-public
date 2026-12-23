@@ -116,6 +116,8 @@ export class ResellerWiseRecipientService {
           aggregateId: input.userId,
           eventType: 'PAYOUT_DETAILS_CHANGED',
           payload: {
+            // words the owner's notice; absent means an affiliate's account
+            accountKind: 'RESELLER',
             resellerId: input.resellerId,
             changeKind,
             changedAt: changedAt.toISOString(),

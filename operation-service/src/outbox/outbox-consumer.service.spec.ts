@@ -1330,10 +1330,42 @@ describe('OutboxConsumerService', () => {
           changedAt: new Date('2026-10-23T09:30:00.000Z'),
           holdUntil: new Date('2026-10-26T09:30:00.000Z'),
           holdHours: 72,
+          accountKind: 'AFFILIATE',
         }
       );
       expect(result).toEqual({ status: 'processed' });
     });
+
+    it.each([
+      ['omitted (an older money-service build)', {}, 'AFFILIATE', 'affiliate'],
+      ["'AFFILIATE'", { accountKind: 'AFFILIATE' }, 'AFFILIATE', 'affiliate'],
+      [
+        "'RESELLER'",
+        { accountKind: 'RESELLER' },
+        'RESELLER',
+        'DavinTrade reseller',
+      ],
+    ])(
+      'words the e-mail and the alert for accountKind %s',
+      async (_label, extra, accountKind, account) => {
+        const result = await service.processEvent(
+          makeEvent('PAYOUT_DETAILS_CHANGED', { ...payload, ...extra })
+        );
+
+        expect(result).toEqual({ status: 'processed' });
+        expect(mockSendPayoutDetailsChangedEmail).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.any(String),
+          expect.objectContaining({ accountKind })
+        );
+        const data = (
+          createAlert.mock.calls[0][0] as { data: Record<string, unknown> }
+        ).data;
+        expect(data['message']).toBe(
+          `Payout details were added or changed on your ${account} account. Payouts to them are on hold for 72 hours. If this was not you, secure your account now.`
+        );
+      }
+    );
 
     it('then writes the in-app alert for the same User, with no bank detail in it', async () => {
       await service.processEvent(
@@ -1403,6 +1435,9 @@ describe('OutboxConsumerService', () => {
       ['no holdUntil', { ...payload, holdUntil: undefined }],
       ['a non-numeric holdHours', { ...payload, holdHours: '72' }],
       ['a non-positive holdHours', { ...payload, holdHours: 0 }],
+      ['an unknown accountKind', { ...payload, accountKind: 'ADMIN' }],
+      ['a lower-case accountKind', { ...payload, accountKind: 'reseller' }],
+      ['a null accountKind', { ...payload, accountKind: null }],
     ])(
       'skips an event with %s instead of sending a wrong notice',
       async (_label, bad) => {

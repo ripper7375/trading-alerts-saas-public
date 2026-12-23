@@ -120,6 +120,9 @@ export const zh: EmailMessages = {
   'payoutDetails.heading': '收款信息已更改',
   'payoutDetails.body':
     '{name}，您好：您的 Trading Alerts 联盟账户已添加或更改收款信息。',
+  'payoutDetails.resellerBody':
+    '{name}，您好：您的 DavinTrade 分销商账户已添加或更改收款信息。',
+  'payoutDetails.resellerDashboard': '打开分销商控制面板',
   'payoutDetails.holdLabel': '付款暂缓至：',
   'payoutDetails.hold':
     '为了保护您的账户，向这些收款信息付款将暂缓 {hours} 小时。您的收益是安全的，暂缓期结束后将会支付。',

@@ -307,6 +307,22 @@ describe("the senders find the recipient's language through the registered resol
     expect(sent.html).toContain('/settings/security');
   });
 
+  it('sends a reseller the reseller wording of the payout-details notice', async () => {
+    const { send, email } = isolatedSender();
+
+    await email.sendPayoutDetailsChangedEmail('a@b.test', 'Ada', {
+      changedAt: new Date('2026-10-23T09:30:00.000Z'),
+      holdUntil: new Date('2026-10-26T09:30:00.000Z'),
+      holdHours: 72,
+      accountKind: 'RESELLER',
+    });
+
+    const sent = send.mock.calls[0]?.[0] as { html: string };
+    expect(sent.html).toContain('DavinTrade reseller account');
+    expect(sent.html).toContain('/reseller/dashboard');
+    expect(sent.html).not.toContain('affiliate');
+  });
+
   it('greets an account with no name by the localized word', async () => {
     const { send, email, registry } = isolatedSender();
     registry.setRecipientLocaleResolver(async () => ({ language: 'de' }));

@@ -48,7 +48,7 @@ import {
   sendPayoutDetailsChangedEmail,
   sendSubscriptionConfirmationEmail,
 } from '../email/email.util';
-import { buildReminderNotice } from '../email/i18n';
+import { buildReminderNotice, type PayoutAccountKind } from '../email/i18n';
 import { localeFor } from '../email/recipient-locale';
 import { MarketingDbService } from '../marketing/marketing-db.service';
 import { describeDbError, sha256Hex } from '../marketing/marketing.util';
@@ -128,18 +128,33 @@ function priceUsdOf(payload: Record<string, unknown>): number | null {
  * (WS-9, CODE-06A): when the details changed, when payouts to them may start,
  * and how many hours the hold is. A payload without all three readable is
  * skipped rather than sent with a wrong date.
+ *
+ * `accountKind` is optional in the payload: only a reseller's event needs to
+ * name it, and an event without it (queued by, or emitted by, an older
+ * money-service) is an affiliate's. A value that is present and unknown is
+ * skipped rather than worded for the wrong account.
  */
 interface PayoutNotice {
   changedAt: Date;
   holdUntil: Date;
   holdHours: number;
+  accountKind: PayoutAccountKind;
 }
+
+/** How the in-app alert names each kind of account. */
+const PAYOUT_ACCOUNT_NAMES: Record<PayoutAccountKind, string> = {
+  AFFILIATE: 'affiliate account',
+  RESELLER: 'DavinTrade reseller account',
+};
 
 function payoutNoticeOf(payload: Record<string, unknown>): PayoutNotice | null {
   const changedAt = parseDate(payload['changedAt']);
   const holdUntil = parseDate(payload['holdUntil']);
   const holdHours = payload['holdHours'];
+  const rawKind = payload['accountKind'];
+  const accountKind = rawKind === undefined ? 'AFFILIATE' : rawKind;
   if (
+    (accountKind !== 'AFFILIATE' && accountKind !== 'RESELLER') ||
     changedAt === null ||
     holdUntil === null ||
     typeof holdHours !== 'number' ||
@@ -148,7 +163,7 @@ function payoutNoticeOf(payload: Record<string, unknown>): PayoutNotice | null {
   ) {
     return null;
   }
-  return { changedAt, holdUntil, holdHours };
+  return { changedAt, holdUntil, holdHours, accountKind };
 }
 
 function parseDate(value: unknown): Date | null {
@@ -451,7 +466,7 @@ export class OutboxConsumerService {
     const payoutNotice = isPayoutEvent ? payoutNoticeOf(event.payload) : null;
     if (isPayoutEvent && payoutNotice === null) {
       console.warn(
-        '[Outbox] Event has no usable dates or hold length, skipping',
+        '[Outbox] Event has no usable dates, hold length or account kind, skipping',
         { outboxEventId: event.id, eventType: event.eventType }
       );
       return { status: 'skipped', reason: 'invalid-payload' };
@@ -678,7 +693,7 @@ export class OutboxConsumerService {
           userId: event.aggregateId,
           type: 'PAYOUT_DETAILS_CHANGED',
           title: 'Payout Details Changed',
-          message: `Payout details were added or changed on your affiliate account. Payouts to them are on hold for ${notice.holdHours} hours. If this was not you, secure your account now.`,
+          message: `Payout details were added or changed on your ${PAYOUT_ACCOUNT_NAMES[notice.accountKind]}. Payouts to them are on hold for ${notice.holdHours} hours. If this was not you, secure your account now.`,
           emailSent: true,
           emailSentAt: new Date(),
         },
