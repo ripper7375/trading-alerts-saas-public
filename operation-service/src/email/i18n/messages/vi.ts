@@ -134,6 +134,9 @@ export const vi: EmailMessages = {
   'payoutDetails.heading': 'Thông tin thanh toán đã thay đổi',
   'payoutDetails.body':
     'Xin chào {name}, thông tin thanh toán trên tài khoản đối tác Trading Alerts của bạn đã được thêm hoặc thay đổi.',
+  'payoutDetails.resellerBody':
+    'Xin chào {name}, thông tin thanh toán trên tài khoản đại lý DavinTrade của bạn đã được thêm hoặc thay đổi.',
+  'payoutDetails.resellerDashboard': 'Mở bảng điều khiển đại lý',
   'payoutDetails.holdLabel': 'Khoản thanh toán bị giữ đến:',
   'payoutDetails.hold':
     'Để bảo vệ bạn, các khoản thanh toán đến thông tin này bị giữ trong {hours} giờ. Thu nhập của bạn vẫn an toàn và sẽ được thanh toán khi hết thời gian giữ.',

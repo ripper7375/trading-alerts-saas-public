@@ -149,6 +149,9 @@ export const msMY: EmailMessages = {
   'payoutDetails.heading': 'Butiran Pembayaran Keluar Diubah',
   'payoutDetails.body':
     'Hai {name}, butiran pembayaran keluar telah ditambah atau diubah pada akaun afiliat Trading Alerts anda.',
+  'payoutDetails.resellerBody':
+    'Hai {name}, butiran pembayaran keluar telah ditambah atau diubah pada akaun penjual semula DavinTrade anda.',
+  'payoutDetails.resellerDashboard': 'Buka papan pemuka penjual semula',
   'payoutDetails.holdLabel': 'Pembayaran keluar ditahan sehingga:',
   'payoutDetails.hold':
     'Demi perlindungan anda, pembayaran keluar ke butiran ini ditahan selama {hours} jam. Pendapatan anda selamat dan akan dibayar setelah tempoh tahanan tamat.',

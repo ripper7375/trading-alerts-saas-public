@@ -165,6 +165,7 @@ describe('a changed Wise recipient (review R7)', () => {
       expect.objectContaining({
         eventType: 'PAYOUT_DETAILS_CHANGED',
         aggregateId: 'user-1',
+        payload: expect.objectContaining({ accountKind: 'RESELLER' }),
       })
     );
   });

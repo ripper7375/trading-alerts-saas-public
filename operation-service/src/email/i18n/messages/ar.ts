@@ -132,6 +132,9 @@ export const ar: EmailMessages = {
   'payoutDetails.heading': 'تم تغيير بيانات الدفع',
   'payoutDetails.body':
     'مرحبًا {name}، تمت إضافة بيانات دفع أو تغييرها في حساب الشريك الخاص بك في Trading Alerts.',
+  'payoutDetails.resellerBody':
+    'مرحبًا {name}، تمت إضافة بيانات دفع أو تغييرها في حساب الموزّع الخاص بك في DavinTrade.',
+  'payoutDetails.resellerDashboard': 'افتح لوحة تحكم الموزّع',
   'payoutDetails.holdLabel': 'المدفوعات معلّقة حتى:',
   'payoutDetails.hold':
     'لحمايتك، ستُعلَّق المدفوعات إلى هذه البيانات لمدة {hours} ساعة. أرباحك في أمان وستُدفع عند انتهاء التعليق.',

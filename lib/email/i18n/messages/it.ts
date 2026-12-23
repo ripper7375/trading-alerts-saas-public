@@ -141,6 +141,9 @@ export const it: EmailMessages = {
   'payoutDetails.heading': 'Dati di pagamento modificati',
   'payoutDetails.body':
     'Ciao {name}, i dati di pagamento del tuo account affiliato Trading Alerts sono stati aggiunti o modificati.',
+  'payoutDetails.resellerBody':
+    'Ciao {name}, i dati di pagamento del tuo account rivenditore DavinTrade sono stati aggiunti o modificati.',
+  'payoutDetails.resellerDashboard': 'Apri la tua dashboard rivenditore',
   'payoutDetails.holdLabel': 'Pagamenti sospesi fino a:',
   'payoutDetails.hold':
     'Per la tua protezione, i pagamenti verso questi dati sono sospesi per {hours} ore. I tuoi guadagni sono al sicuro e verranno pagati al termine della sospensione.',

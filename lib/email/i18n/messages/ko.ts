@@ -130,6 +130,9 @@ export const ko: EmailMessages = {
   'payoutDetails.heading': '지급 정보가 변경되었습니다',
   'payoutDetails.body':
     '{name}님, Trading Alerts 제휴 계정에 지급 정보가 추가되거나 변경되었습니다.',
+  'payoutDetails.resellerBody':
+    '{name}님, DavinTrade 리셀러 계정에 지급 정보가 추가되거나 변경되었습니다.',
+  'payoutDetails.resellerDashboard': '리셀러 대시보드 열기',
   'payoutDetails.holdLabel': '지급 보류 기한:',
   'payoutDetails.hold':
     '고객님을 보호하기 위해 이 정보로의 지급은 {hours}시간 동안 보류됩니다. 수익은 안전하게 보관되며 보류가 끝나면 지급됩니다.',

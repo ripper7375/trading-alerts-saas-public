@@ -136,6 +136,9 @@ export const id: EmailMessages = {
   'payoutDetails.heading': 'Detail Pembayaran Diubah',
   'payoutDetails.body':
     'Halo {name}, detail pembayaran di akun afiliasi Trading Alerts Anda telah ditambahkan atau diubah.',
+  'payoutDetails.resellerBody':
+    'Halo {name}, detail pembayaran di akun reseller DavinTrade Anda telah ditambahkan atau diubah.',
+  'payoutDetails.resellerDashboard': 'Buka dasbor reseller',
   'payoutDetails.holdLabel': 'Pembayaran ditahan hingga:',
   'payoutDetails.hold':
     'Demi perlindungan Anda, pembayaran ke detail ini ditahan selama {hours} jam. Pendapatan Anda aman dan akan dibayarkan setelah masa penahanan berakhir.',

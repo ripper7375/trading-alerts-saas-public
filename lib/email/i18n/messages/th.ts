@@ -136,6 +136,9 @@ export const th: EmailMessages = {
   'payoutDetails.heading': 'มีการเปลี่ยนแปลงรายละเอียดการรับเงิน',
   'payoutDetails.body':
     'สวัสดี {name} มีการเพิ่มหรือเปลี่ยนแปลงรายละเอียดการรับเงินในบัญชีพาร์ตเนอร์ Trading Alerts ของคุณ',
+  'payoutDetails.resellerBody':
+    'สวัสดี {name} มีการเพิ่มหรือเปลี่ยนแปลงรายละเอียดการรับเงินในบัญชีตัวแทนจำหน่าย DavinTrade ของคุณ',
+  'payoutDetails.resellerDashboard': 'เปิดแดชบอร์ดตัวแทนจำหน่าย',
   'payoutDetails.holdLabel': 'ระงับการจ่ายเงินจนถึง:',
   'payoutDetails.hold':
     'เพื่อความปลอดภัยของคุณ การจ่ายเงินไปยังรายละเอียดเหล่านี้จะถูกระงับเป็นเวลา {hours} ชั่วโมง รายได้ของคุณปลอดภัยและจะได้รับการจ่ายเมื่อสิ้นสุดการระงับ',

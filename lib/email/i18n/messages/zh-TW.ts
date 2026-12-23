@@ -120,6 +120,9 @@ export const zhTW: EmailMessages = {
   'payoutDetails.heading': '收款資訊已變更',
   'payoutDetails.body':
     '{name}，您好：您的 Trading Alerts 聯盟帳戶已新增或變更收款資訊。',
+  'payoutDetails.resellerBody':
+    '{name}，您好：您的 DavinTrade 經銷商帳戶已新增或變更收款資訊。',
+  'payoutDetails.resellerDashboard': '開啟經銷商儀表板',
   'payoutDetails.holdLabel': '付款暫緩至：',
   'payoutDetails.hold':
     '為了保護您的帳戶，向這些收款資訊付款將暫緩 {hours} 小時。您的收益是安全的，暫緩期結束後將會支付。',

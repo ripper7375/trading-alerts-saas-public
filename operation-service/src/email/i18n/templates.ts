@@ -8,7 +8,7 @@
  * reason, links) is escaped; the catalog text is static.
  */
 
-import { raw } from './catalog';
+import { escapeHtml, raw } from './catalog';
 import { formatEmailDate, formatEmailDateTime, formatEmailUsd } from './format';
 import type { EmailLocale } from './languages';
 import type { EmailMessageKey } from './messages/en-US';
@@ -426,12 +426,16 @@ export function buildTwoFactorDisabledEmail(
   );
 }
 
+/** Which kind of account the changed payout details belong to. */
+export type PayoutAccountKind = 'AFFILIATE' | 'RESELLER';
+
 /**
- * Told to the owner of an affiliate account when payout details are added or
- * changed (WS-9, CODE-06A), together with the fact that payouts to them are on
- * hold. It takes no bank detail by design: only the name and the two moments.
- * The button goes to the security settings, never to a payout page: a person
- * who did not make the change should secure the account first.
+ * Told to the owner of an affiliate or reseller account when payout details are
+ * added or changed (WS-9, CODE-06A), together with the fact that payouts to them
+ * are on hold. It takes no bank detail by design: only the name and the two
+ * moments. The button goes to the security settings, never to a payout page: a
+ * person who did not make the change should secure the account first. A reseller
+ * also gets a plain link to their dashboard, below that button.
  */
 export function buildPayoutDetailsChangedEmail(
   locale: EmailLocale,
@@ -443,16 +447,23 @@ export function buildPayoutDetailsChangedEmail(
     holdUntil: Date;
     /** The length of the hold, in hours. */
     holdHours: number;
+    /** Defaults to the affiliate wording. */
+    accountKind?: PayoutAccountKind;
   }
 ): BuiltEmail {
   const ctx = createContext(locale);
   const name = displayName(ctx, input.name);
   const settingsUrl = `${appUrl(CARD_URL_FALLBACK)}/settings/security`;
+  const isReseller = input.accountKind === 'RESELLER';
+  const dashboardLink = isReseller
+    ? `
+        ${card.p(`<a href="${escapeHtml(`${appUrl(CARD_URL_FALLBACK)}/reseller/dashboard`)}" style="color: #2563eb;">${ctx.h('payoutDetails.resellerDashboard')}</a>`, '16px 0')}`
+    : '';
 
   const inner = card.wrap(
     ctx,
     `${card.banner('#fef3c7', '#92400e', ctx.h('payoutDetails.heading'))}
-        ${card.p(ctx.h('payoutDetails.body', { name }))}
+        ${card.p(ctx.h(isReseller ? 'payoutDetails.resellerBody' : 'payoutDetails.body', { name }))}
         ${card.facts(ctx, [
           [ctx.p('label.time'), formatEmailDateTime(input.changedAt, locale)],
           [
@@ -468,7 +479,7 @@ export function buildPayoutDetailsChangedEmail(
           ctx.h('payoutDetails.tip2'),
           ctx.h('payoutDetails.tip3'),
         ])}
-        ${card.button(settingsUrl, ctx.h('security.secureButton'), '#dc2626')}
+        ${card.button(settingsUrl, ctx.h('security.secureButton'), '#dc2626')}${dashboardLink}
         ${card.securityFooter(ctx, settingsUrl)}`
   );
 

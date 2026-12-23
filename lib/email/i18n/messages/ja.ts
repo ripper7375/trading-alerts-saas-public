@@ -138,6 +138,9 @@ export const ja: EmailMessages = {
   'payoutDetails.heading': 'お支払い情報が変更されました',
   'payoutDetails.body':
     '{name}様、Trading Alertsのアフィリエイトアカウントにお支払い情報が追加または変更されました。',
+  'payoutDetails.resellerBody':
+    '{name}様、DavinTradeのリセラーアカウントにお支払い情報が追加または変更されました。',
+  'payoutDetails.resellerDashboard': 'リセラーダッシュボードを開く',
   'payoutDetails.holdLabel': '支払い保留期限：',
   'payoutDetails.hold':
     'お客様保護のため、この情報へのお支払いは{hours}時間保留されます。収益は安全に保管されており、保留期間の終了後にお支払いされます。',

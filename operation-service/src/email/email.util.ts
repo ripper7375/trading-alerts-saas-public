@@ -23,6 +23,7 @@ import {
   buildPasswordChangedEmail,
   buildPasswordResetEmail,
   buildPayoutDetailsChangedEmail,
+  type PayoutAccountKind,
   buildSubscriptionConfirmationEmail,
   buildTwoFactorDisabledEmail,
   buildTwoFactorEnabledEmail,
@@ -462,13 +463,19 @@ export async function sendTwoFactorDisabledEmail(
 
 /**
  * Send the payout-details notice (WS-9, CODE-06A): payout details were added or
- * changed on an affiliate account and payouts to them are on hold. The text
- * carries no bank detail; it only has the two moments and the hold length.
+ * changed on an affiliate or reseller account and payouts to them are on hold.
+ * The text carries no bank detail; it only has the two moments and the hold
+ * length.
  */
 export async function sendPayoutDetailsChangedEmail(
   to: string,
   name: string,
-  input: { changedAt: Date; holdUntil: Date; holdHours: number },
+  input: {
+    changedAt: Date;
+    holdUntil: Date;
+    holdHours: number;
+    accountKind?: PayoutAccountKind;
+  },
   locale?: EmailLocale
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
@@ -478,6 +485,7 @@ export async function sendPayoutDetailsChangedEmail(
       changedAt: input.changedAt,
       holdUntil: input.holdUntil,
       holdHours: input.holdHours,
+      accountKind: input.accountKind,
     })
   );
 }
