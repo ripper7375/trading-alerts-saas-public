@@ -152,7 +152,7 @@ export async function sendEmail(
       to,
       subject,
       html,
-      reply_to: options.replyTo ?? EMAIL_CONFIG.replyTo,
+      replyTo: options.replyTo ?? EMAIL_CONFIG.replyTo,
     });
 
     if (result.error) {
