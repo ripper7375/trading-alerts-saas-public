@@ -126,6 +126,7 @@ jest.mock('@/lib/affiliate/commission-calculator', () => ({
 }));
 
 const mockChargesRetrieve = jest.fn();
+const mockSubscriptionsRetrieve = jest.fn();
 const mockGetInvoiceMonthsById = jest.fn();
 const mockReleaseSchedule = jest.fn();
 
@@ -133,6 +134,9 @@ jest.mock('@/lib/stripe/stripe', () => ({
   __esModule: true,
   getStripeClient: () => ({
     charges: { retrieve: (...args: unknown[]) => mockChargesRetrieve(...args) },
+    subscriptions: {
+      retrieve: (...args: unknown[]) => mockSubscriptionsRetrieve(...args),
+    },
   }),
   getInvoiceMonthsById: (...args: unknown[]) =>
     mockGetInvoiceMonthsById(...args),
@@ -173,6 +177,7 @@ describe('Stripe Webhook Handlers', () => {
     jest.clearAllMocks();
     mockGetInvoiceMonthsById.mockResolvedValue({});
     mockReleaseSchedule.mockResolvedValue('released');
+    mockSubscriptionsRetrieve.mockResolvedValue({ status: 'trialing' });
     // An account that holds no plan yet: the common case for a checkout.
     mockSubscriptionFindUnique.mockResolvedValue(null);
     mockParkDuplicateCardPayment.mockResolvedValue({ cancelled: true });
@@ -217,7 +222,9 @@ describe('Stripe Webhook Handlers', () => {
         'Test User',
         'PRO',
         'yearly',
-        350
+        350,
+        undefined,
+        { showTrial: false }
       );
     });
 
@@ -388,7 +395,9 @@ describe('Stripe Webhook Handlers', () => {
           'Test User',
           'PRO',
           'monthly',
-          20
+          20,
+          undefined,
+          { showTrial: false }
         );
       });
 
@@ -462,7 +471,9 @@ describe('Stripe Webhook Handlers', () => {
         'Test User',
         'PRO',
         'four_month',
-        95
+        95,
+        undefined,
+        { showTrial: false }
       );
     });
 
@@ -583,6 +594,115 @@ describe('Stripe Webhook Handlers', () => {
       expect(arg.create.endsAt.getTime()).toBe(arg.create.startedAt.getTime());
     });
 
+    describe('the trial line of the confirmation e-mail (D-5)', () => {
+      const send = async (marker: Record<string, string>) => {
+        mockUserUpdate.mockResolvedValue({
+          id: 'user-123',
+          email: 'user@example.com',
+          name: 'Test User',
+        });
+        mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+        await handleCheckoutCompleted({
+          ...mockSession,
+          metadata: { ...mockSession.metadata, ...marker },
+        } as unknown as Stripe.Checkout.Session);
+        expect(mockSendSubscriptionConfirmationEmail).toHaveBeenCalledTimes(1);
+        return mockSendSubscriptionConfirmationEmail.mock.calls[0];
+      };
+      const plain = ['user@example.com', 'Test User', 'PRO', 'monthly', 35];
+
+      it('is printed when the checkout attached a new trial', async () => {
+        await expect(send({ trial: '1' })).resolves.toEqual([
+          ...plain,
+          undefined,
+          { showTrial: true },
+        ]);
+      });
+
+      it('is left out when the checkout attached none', async () => {
+        await expect(send({})).resolves.toEqual([
+          ...plain,
+          undefined,
+          { showTrial: false },
+        ]);
+      });
+
+      it('is left out when the card had a trial already and was charged at once', async () => {
+        mockEnforceOneTrialPerCard.mockResolvedValue({
+          trialStands: false,
+          decision: { outcome: 'REUSED', previousUserId: 'user-9' },
+        });
+        await expect(send({ trial: '1' })).resolves.toEqual([
+          ...plain,
+          undefined,
+          { showTrial: false },
+        ]);
+      });
+
+      it('asks Stripe about the subscription of this checkout', async () => {
+        await send({ trial: '1' });
+        expect(mockSubscriptionsRetrieve).toHaveBeenCalledWith('sub_test_123');
+      });
+
+      it('stays off on a retry of a repeated card whose trial the first try ended', async () => {
+        const session = {
+          ...mockSession,
+          metadata: { ...mockSession.metadata, trial: '1' },
+        } as unknown as Stripe.Checkout.Session;
+        mockUserUpdate.mockResolvedValue({
+          id: 'user-123',
+          email: 'user@example.com',
+          name: 'Test User',
+        });
+        mockSubscriptionUpsert.mockResolvedValue({ id: 'sub-db-123' });
+        // First try: the guard ends the trial, then the grant cannot be written.
+        mockEnforceOneTrialPerCard.mockResolvedValueOnce({
+          trialStands: false,
+          decision: { outcome: 'REUSED', previousUserId: 'user-9' },
+        });
+        mockTrialGrantUpsert.mockRejectedValueOnce(new Error('database away'));
+        // The retry: ending an ended trial fails, so the guard says it stands.
+        mockEnforceOneTrialPerCard.mockResolvedValueOnce({
+          trialStands: true,
+          decision: { outcome: 'REUSED', previousUserId: 'user-9' },
+        });
+        mockSubscriptionsRetrieve.mockResolvedValue({ status: 'active' });
+
+        await expect(handleCheckoutCompleted(session)).rejects.toThrow(
+          'database away'
+        );
+        expect(mockSendSubscriptionConfirmationEmail).not.toHaveBeenCalled();
+        await handleCheckoutCompleted(session);
+
+        expect(mockSendSubscriptionConfirmationEmail.mock.calls).toEqual([
+          [...plain, undefined, { showTrial: false }],
+        ]);
+      });
+
+      it('keeps the card check answer when Stripe cannot be asked', async () => {
+        mockSubscriptionsRetrieve.mockRejectedValue(
+          new Error('Stripe is away')
+        );
+        await expect(send({ trial: '1' })).resolves.toEqual([
+          ...plain,
+          undefined,
+          { showTrial: true },
+        ]);
+      });
+
+      it('stays when a repeated card could not be charged early: the trial still runs', async () => {
+        mockEnforceOneTrialPerCard.mockResolvedValue({
+          trialStands: true,
+          decision: { outcome: 'REUSED', previousUserId: 'user-9' },
+        });
+        await expect(send({ trial: '1' })).resolves.toEqual([
+          ...plain,
+          undefined,
+          { showTrial: true },
+        ]);
+      });
+    });
+
     it('does not run the card check for a session without the trial marker', async () => {
       mockUserUpdate.mockResolvedValue({
         id: 'user-123',
@@ -697,7 +817,9 @@ describe('Stripe Webhook Handlers', () => {
         'Test User',
         'PRO',
         'monthly',
-        35
+        35,
+        undefined,
+        { showTrial: false }
       );
     });
 
@@ -754,7 +876,9 @@ describe('Stripe Webhook Handlers', () => {
         'User',
         'PRO',
         'monthly',
-        35
+        35,
+        undefined,
+        { showTrial: false }
       );
     });
 

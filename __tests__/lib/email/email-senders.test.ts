@@ -409,3 +409,29 @@ describe('a caller-owned send asks for the request-first language (Language Matc
     expect(sent().html).toContain('<html lang="en-US">');
   });
 });
+
+describe('the free trial line of the card confirmation (D-5)', () => {
+  const confirm = (options?: { showTrial?: boolean }) =>
+    sendSubscriptionConfirmationEmail(
+      'a@b.test',
+      'Ada',
+      'PRO',
+      'monthly',
+      35,
+      undefined,
+      options
+    );
+
+  it.each([undefined, {}, { showTrial: true }])(
+    'is printed with options %o',
+    async (options) => {
+      await confirm(options);
+      expect(sent().html).toContain('7-Day Free Trial');
+    }
+  );
+
+  it('is left out with showTrial false', async () => {
+    await confirm({ showTrial: false });
+    expect(sent().html).not.toContain('7-Day Free Trial');
+  });
+});

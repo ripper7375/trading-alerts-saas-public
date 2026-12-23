@@ -340,7 +340,11 @@ export async function sendSubscriptionConfirmationEmail(
   plan: 'FREE' | 'PRO',
   billingPeriod: 'monthly' | 'four_month' | 'yearly' | 'three_day',
   priceUsd: number,
-  locale?: EmailLocaleChoice
+  locale?: EmailLocaleChoice,
+  options?: {
+    /** False when this payment attached no free trial. Default true. */
+    showTrial?: boolean;
+  }
 ): Promise<{ success: boolean; error?: string }> {
   return sendBuilt(
     to,
@@ -349,6 +353,7 @@ export async function sendSubscriptionConfirmationEmail(
       plan,
       billingPeriod,
       priceUsd,
+      ...(options?.showTrial === false && { showTrial: false }),
     })
   );
 }

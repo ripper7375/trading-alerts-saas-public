@@ -6,10 +6,14 @@ P-M3-5, then Davin's fix pass for the five Minor review findings that came from 
 ## Status
 
 **PR 3A is merged and deployed** (PR 647, `3a6e68cd`): `operation-service`, its worker and the Vercel
-frontend were healthy afterwards. **PR 3B is opened for review** on
-`feat/free-sample-m3b-money-service`, **not merged**; it also carries this handoff. **PR 3C is not
-committed yet.** `main` had not changed the files of either at `88912c17`.
-`sample_code_program_enabled` was not changed.
+frontend were healthy afterwards. **PR 3B is merged and deployed** (PR 649, `bf04edb5`):
+`money-service` was healthy and its first reminder run queued nothing without error; no Stripe webhook
+traffic had been seen. **PR 3C is opened for review** on `feat/free-sample-m3c-card-email`, **not
+merged**. `sample_code_program_enabled` was not changed by any of the three.
+
+Known limit of PR 3C: the monolith reads the trial state (client timeout 15 s, one retry) before it
+writes the `TrialGrant` row, so a hanging Stripe read delays that row and the e-mail. The tier and
+`Subscription` are already written by then.
 
 ## Base and worktree
 
