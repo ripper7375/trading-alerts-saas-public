@@ -257,6 +257,32 @@ describe('GET /api/admin/analytics/users', () => {
       expect(data.summary.trialingProUsers).toBe(1);
     });
 
+    it('keeps free sample trials out of trial starts and reports them as their own series', async () => {
+      mockRequireAdmin.mockResolvedValue(undefined);
+      mockQueryRaw.mockResolvedValueOnce([
+        { ...month, trial_starts: 15, sample_trial_starts: 4 },
+      ]);
+      retained(0);
+
+      const { GET } = await import('@/app/api/admin/analytics/users/route');
+      const data = await (await GET()).json();
+
+      const sql = sqlOfFirstQuery().replace(/\s+/g, ' ');
+      const column = (alias: string): string => {
+        const end = sql.indexOf(`AS ${alias}`);
+        return sql.slice(sql.lastIndexOf('(SELECT', end), end);
+      };
+      expect(column('trial_starts')).toContain("g.path IN ('card', 'no_card')");
+      expect(column('trial_starts')).not.toContain('sample_code');
+      expect(column('sample_trial_starts')).toContain("g.path = 'sample_code'");
+      expect(column('sample_trial_starts')).toContain('g.excluded IS NULL');
+
+      expect(data.historicalTrajectory[0].trialStarts).toBe(15);
+      expect(data.historicalTrajectory[0].sampleTrialStarts).toBe(4);
+      // the funnel total stays card and no-card only
+      expect(data.funnelCohorts.trialsActivated).toBe(15);
+    });
+
     it('counts a trial start from the trial record, and a conversion at the FIRST payment', async () => {
       mockRequireAdmin.mockResolvedValue(undefined);
       mockQueryRaw.mockResolvedValueOnce([month]);

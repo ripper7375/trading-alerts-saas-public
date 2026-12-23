@@ -30,6 +30,10 @@
  *    An APPROVED application follows the partnership's contract lifecycle and is not purged here
  *    (retention period to be confirmed by Thai counsel).
  *  - A KYC file uploaded but never submitted is deleted after 24 hours.
+ *  - Free sample codes (M5, decision D-3 / P-2): the keyed hashes of the redeemer's address and
+ *    device (`SampleCode.redeemerIpHash`, `redeemerDeviceHash`) are nulled 90 days after the
+ *    redemption. The `VerifiedIdentity` e-mail hash stays for good, so one address still cannot
+ *    take a second sample.
  *
  * Signed contracts, tax documents and the financial ledger are kept 7 years and never touched here.
  * Server only (holds the R2 credentials).
@@ -75,6 +79,8 @@ export interface ResellerRetentionResult {
   kycUploadsDeleted: number;
   ipsCleared: number;
   ipPurge: 'done' | 'refused' | 'failed';
+  sampleHashesPurged: number;
+  sampleHashesFailed: number;
 }
 
 export async function runResellerRetention(
@@ -97,7 +103,13 @@ export async function runResellerRetention(
     kycUploadsDeleted: 0,
     ipsCleared: 0,
     ipPurge: 'done',
+    sampleHashesPurged: 0,
+    sampleHashesFailed: 0,
   };
+
+  // First, and on its own: not every step below catches its own error, and none of them may keep
+  // these hashes alive.
+  await purgeSampleHashes(cutoff, result);
 
   const settlements = await prisma.resellerSettlement.findMany({
     where: {
@@ -209,6 +221,44 @@ export async function runResellerRetention(
   }
 
   return result;
+}
+
+/** The redeemer's address and device hashes of free sample codes, oldest redemption first. */
+async function purgeSampleHashes(
+  cutoff: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  let due = 0;
+  try {
+    const rows = await prisma.sampleCode.findMany({
+      where: {
+        redeemedAt: { lte: cutoff },
+        OR: [
+          { redeemerIpHash: { not: null } },
+          { redeemerDeviceHash: { not: null } },
+        ],
+      },
+      select: { id: true },
+      orderBy: { redeemedAt: 'asc' },
+      take: BATCH,
+    });
+    due = rows.length;
+    if (due === 0) return;
+    const cleared = await prisma.sampleCode.updateMany({
+      where: {
+        id: { in: rows.map((row) => row.id) },
+        redeemedAt: { lte: cutoff },
+      },
+      data: { redeemerIpHash: null, redeemerDeviceHash: null },
+    });
+    result.sampleHashesPurged = cleared.count;
+  } catch (error) {
+    // at least one, so a failed read is visible in the cron's answer
+    result.sampleHashesFailed = due || 1;
+    console.error('[reseller-retention] could not purge sample hashes', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
+  }
 }
 
 /**

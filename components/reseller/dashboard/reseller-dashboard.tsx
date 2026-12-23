@@ -9,11 +9,12 @@ import { useLocale } from '@/lib/context/locale-context';
 import { BonusTab } from './bonus-tab';
 import { CodesTab } from './codes-tab';
 import { OverviewTab } from './overview-tab';
+import { SamplesTab } from './samples-tab';
 import type { DashboardData } from './types';
 import { VideosTab } from './videos-tab';
 
-type TabId = 'overview' | 'inventory' | 'videos' | 'bonus';
-const TABS: TabId[] = ['overview', 'inventory', 'videos', 'bonus'];
+type TabId = 'overview' | 'inventory' | 'videos' | 'bonus' | 'samples';
+const TABS: TabId[] = ['overview', 'inventory', 'videos', 'bonus', 'samples'];
 
 /** The card payment is confirmed by Stripe's webhook, so after a return the page re-reads for up to a minute. */
 const POLL_MS = 5_000;
@@ -71,6 +72,7 @@ export function ResellerDashboard(): React.ReactElement {
     inventory: t('reseller.tab.codes', 'Codes and payment'),
     videos: t('reseller.tab.videos', 'Videos and ads'),
     bonus: t('reseller.tab.bonus', 'View Bonus'),
+    samples: t('reseller.tab.samples', 'Free samples'),
   };
 
   return (
@@ -166,6 +168,7 @@ export function ResellerDashboard(): React.ReactElement {
               youtubeResult={youtube}
             />
           ) : null}
+          {tab === 'samples' ? <SamplesTab /> : null}
         </>
       ) : null}
     </main>

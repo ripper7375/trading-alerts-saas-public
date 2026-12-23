@@ -1,6 +1,9 @@
 'use client';
 
-/** Issue a batch to the signed-in admin ("Me") or to a reseller, showing the reseller's cap. */
+/**
+ * Issue a batch to the signed-in admin ("Me") or to a reseller, showing the reseller's cap. On a
+ * reseller's admin page the holder is fixed to that reseller.
+ */
 
 import React, { useState } from 'react';
 
@@ -21,12 +24,18 @@ const ME = 'ME';
 export function IssueForm({
   data,
   onIssued,
+  resellerId,
 }: {
   data: SampleHolderListDto;
   onIssued: () => Promise<void>;
+  /** A holder in `data.holders`; when set, only this reseller can be issued to. */
+  resellerId?: string;
 }): React.ReactElement {
-  const { holders, limits } = data;
-  const [holderId, setHolderId] = useState(ME);
+  const { limits } = data;
+  const holders = resellerId
+    ? data.holders.filter((h) => h.resellerId === resellerId)
+    : data.holders;
+  const [holderId, setHolderId] = useState(resellerId ?? ME);
   const [count, setCount] = useState('5');
   const [ttlDays, setTtlDays] = useState(String(limits.ttlDays));
   const [campaign, setCampaign] = useState('');
@@ -94,7 +103,7 @@ export function IssueForm({
               value={holderId}
               onChange={(e) => setHolderId(e.target.value)}
             >
-              <option value={ME}>Me</option>
+              {resellerId ? null : <option value={ME}>Me</option>}
               {holders.map((h) => (
                 <option key={h.resellerId} value={h.resellerId}>
                   {h.partnerHandle} - {h.fullLegalName} ({h.outstanding} of{' '}

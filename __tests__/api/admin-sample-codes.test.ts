@@ -348,8 +348,8 @@ describe('source guard over every free-sample route', () => {
 
   const files = ROOTS.flatMap(routeFiles);
 
-  it('finds the eight route files', () => {
-    expect(files).toHaveLength(8);
+  it('finds the nine route files', () => {
+    expect(files).toHaveLength(9);
   });
 
   it.each(files)('%s guards every handler first', (file) => {

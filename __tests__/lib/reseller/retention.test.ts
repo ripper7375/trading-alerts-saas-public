@@ -28,8 +28,22 @@ const mockProfileUpdateMany = jest.fn();
 const mockReviewUpdateMany = jest.fn();
 const mockUploadFindMany = jest.fn();
 const mockUploadDeleteMany = jest.fn();
+const mockSampleFindMany = jest.fn();
+const mockSampleUpdateMany = jest.fn();
+const mockIdentityDelete = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
+    sampleCode: {
+      findMany: (...a: unknown[]) => mockSampleFindMany(...a),
+      updateMany: (...a: unknown[]) => mockSampleUpdateMany(...a),
+    },
+    // present so a test can prove the purge never touches it
+    verifiedIdentity: {
+      delete: (...a: unknown[]) => mockIdentityDelete(...a),
+      deleteMany: (...a: unknown[]) => mockIdentityDelete(...a),
+      update: (...a: unknown[]) => mockIdentityDelete(...a),
+      updateMany: (...a: unknown[]) => mockIdentityDelete(...a),
+    },
     resellerBonusAiReview: {
       updateMany: (...a: unknown[]) => mockReviewUpdateMany(...a),
     },
@@ -100,6 +114,104 @@ beforeEach(() => {
   mockReviewUpdateMany.mockResolvedValue({ count: 0 });
   mockUploadFindMany.mockResolvedValue([]);
   mockUploadDeleteMany.mockResolvedValue({ count: 1 });
+  mockSampleFindMany.mockResolvedValue([]);
+  mockSampleUpdateMany.mockResolvedValue({ count: 0 });
+});
+
+describe('free sample redeemer hashes (D-3 / P-2: purged 90 days after redemption)', () => {
+  const cutoff = new Date(NOW.getTime() - 90 * DAY);
+
+  it('takes the oldest 200 rows redeemed at or before the cutoff that still hold a hash', async () => {
+    await runResellerRetention(NOW);
+    expect(mockSampleFindMany).toHaveBeenCalledWith({
+      where: {
+        redeemedAt: { lte: cutoff },
+        OR: [
+          { redeemerIpHash: { not: null } },
+          { redeemerDeviceHash: { not: null } },
+        ],
+      },
+      select: { id: true },
+      orderBy: { redeemedAt: 'asc' },
+      take: 200,
+    });
+    expect(mockSampleUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it('nulls the two hashes and nothing else, and leaves VerifiedIdentity alone', async () => {
+    mockSampleFindMany.mockResolvedValue([{ id: 'sc1' }, { id: 'sc2' }]);
+    mockSampleUpdateMany.mockResolvedValue({ count: 2 });
+
+    const result = await runResellerRetention(NOW);
+
+    expect(mockSampleUpdateMany.mock.calls).toEqual([
+      [
+        {
+          where: { id: { in: ['sc1', 'sc2'] }, redeemedAt: { lte: cutoff } },
+          data: { redeemerIpHash: null, redeemerDeviceHash: null },
+        },
+      ],
+    ]);
+    expect(result).toMatchObject({
+      sampleHashesPurged: 2,
+      sampleHashesFailed: 0,
+    });
+    expect(mockIdentityDelete).not.toHaveBeenCalled();
+  });
+
+  it('still purges when the audit address purge is refused and R2 is down', async () => {
+    mockSampleFindMany.mockResolvedValue([{ id: 'sc1' }]);
+    mockSampleUpdateMany.mockResolvedValue({ count: 1 });
+    mockFindMany.mockResolvedValue([
+      { id: 's1', proofSlipKey: 'reseller-slips/RS1/0123456789abcdef.png' },
+    ]);
+    mockDeleteObject.mockRejectedValue(new Error('r2 down'));
+    mockAuditUpdateMany.mockRejectedValue(
+      new Error('ResellerAuditLog is append-only: UPDATE refused')
+    );
+
+    const result = await runResellerRetention(NOW);
+
+    expect(result).toMatchObject({
+      sampleHashesPurged: 1,
+      slipsFailed: 1,
+      ipPurge: 'refused',
+    });
+  });
+
+  it('runs even when an earlier unguarded read would fail the run', async () => {
+    mockSampleFindMany.mockResolvedValue([{ id: 'sc1' }]);
+    mockSampleUpdateMany.mockResolvedValue({ count: 1 });
+    mockFindMany.mockRejectedValue(new Error('settlement read failed'));
+
+    await expect(runResellerRetention(NOW)).rejects.toThrow(
+      'settlement read failed'
+    );
+    expect(mockSampleUpdateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts a failed write and carries on with the rest of the run', async () => {
+    mockSampleFindMany.mockResolvedValue([{ id: 'sc1' }, { id: 'sc2' }]);
+    mockSampleUpdateMany.mockRejectedValue(new Error('db down'));
+    mockAuditUpdateMany.mockResolvedValue({ count: 3 });
+
+    const result = await runResellerRetention(NOW);
+
+    expect(result).toMatchObject({
+      sampleHashesPurged: 0,
+      sampleHashesFailed: 2,
+      ipsCleared: 3,
+    });
+  });
+
+  it('reports a failed read as one failure', async () => {
+    mockSampleFindMany.mockRejectedValue(new Error('db down'));
+    const result = await runResellerRetention(NOW);
+    expect(result).toMatchObject({
+      sampleHashesPurged: 0,
+      sampleHashesFailed: 1,
+    });
+  });
 });
 
 describe('runResellerRetention', () => {

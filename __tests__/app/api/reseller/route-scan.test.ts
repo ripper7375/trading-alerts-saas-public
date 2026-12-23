@@ -78,10 +78,13 @@ const EXPECTED = [
   'app/api/reseller/wise-recipient/requirements/refresh/route.ts',
   'app/api/reseller/wise-recipient/requirements/route.ts',
   'app/api/reseller/wise-recipient/route.ts',
+  // Free sample codes M5: the reseller's own codes, and marking one handed out
+  'app/api/reseller/samples/route.ts',
+  'app/api/reseller/samples/[id]/route.ts',
 ].sort();
 
 describe('self-serve reseller routes', () => {
-  it('are exactly the four of the design plus report-sold, usdt-submit, the recording upload-url the YouTube disconnect and the Wise recipient (and the customer redeem route, which is not one of them)', () => {
+  it('are exactly the four of the design plus report-sold, usdt-submit, the recording upload-url the YouTube disconnect, the Wise recipient and the free samples (and the customer redeem route, which is not one of them)', () => {
     expect(PORTAL_ROUTES).toEqual(EXPECTED);
     expect(walk(BASE)).toContain(`${BASE}/redeem/route.ts`);
   });
@@ -104,6 +107,8 @@ describe('self-serve reseller routes', () => {
         'createEvidenceUpload(',
         'commitVideoBonusClaim(',
         'reportCodesSold(',
+        'listResellerSamples(',
+        'markResellerSampleHandedOut(',
         'disconnectYouTube(',
         'getYouTubeStatus(',
         'getWisePayoutStatus(',
@@ -130,7 +135,12 @@ describe('self-serve reseller routes', () => {
     (file) => {
       const src = read(file);
       expect(src).toContain('portalJson(');
-      expect(src).toContain('handlePortalError(');
+      // the sample routes use the handler that strips codes out of anything it logs
+      expect(src).toContain(
+        file.includes('/samples/')
+          ? 'handleSampleCodeError('
+          : 'handlePortalError('
+      );
       expect(src).not.toMatch(/NextResponse\.json\(/);
       expect(src).not.toMatch(
         /headers:\s*\{[^}]*Cache-Control:\s*['"](?!no-store)/
@@ -164,7 +174,10 @@ describe('self-serve reseller routes', () => {
   );
 
   it('every write takes its budget; only the checkout forwards, and never touches Stripe or the database', () => {
-    for (const file of EXPECTED.filter((f) => !f.includes('dashboard'))) {
+    // the dashboard and the sample list only read
+    for (const file of EXPECTED.filter(
+      (f) => !f.includes('dashboard') && !f.endsWith('samples/route.ts')
+    )) {
       expect(read(file)).toContain('enforcePortalRateLimit(');
     }
     const checkout = read(
