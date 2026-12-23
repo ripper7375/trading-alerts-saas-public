@@ -311,4 +311,21 @@ export const vi: EmailMessages = {
     'Mã của bạn đã được đổi và **{days} ngày** PRO đã được cộng vào tài khoản.',
   'resellerRedeemed.expires': '**Thẻ PRO có hiệu lực đến:** {expiresAt}',
   'resellerRedeemed.manageLink': 'Mở cài đặt thanh toán',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'Để tiếp tục dùng PRO, hãy đổi thẻ PRO từ đại lý của bạn hoặc chọn một gói.',
+  'sample.redeemLink': 'Đổi mã thẻ PRO',
+  'sample.plansLink': 'Xem các gói',
+  'sampleStarted.subject': 'Gói PRO dùng thử tặng kèm của bạn đã bắt đầu',
+  'sampleStarted.heading': 'Chào mừng bạn đến với PRO',
+  'sampleStarted.body':
+    'Gói PRO dùng thử tặng kèm của bạn đang hoạt động. **Số ngày PRO miễn phí:** {days}.',
+  'sampleStarted.expires':
+    '**Quyền truy cập PRO miễn phí của bạn kết thúc vào:** {date}',
+  'sampleEnding.subject':
+    'Gói PRO dùng thử tặng kèm của bạn kết thúc vào {date}',
+  'sampleEnding.heading': 'Gói PRO dùng thử tặng kèm của bạn sắp kết thúc',
+  'sampleEnding.body': 'Gói PRO dùng thử tặng kèm của bạn kết thúc vào {date}.',
+  'sampleEnding.notice':
+    'Gói PRO dùng thử tặng kèm của bạn kết thúc vào {date}. Hãy đổi thẻ PRO từ đại lý của bạn hoặc chọn một gói.',
 };

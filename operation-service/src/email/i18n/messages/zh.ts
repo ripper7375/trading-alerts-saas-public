@@ -271,4 +271,18 @@ export const zh: EmailMessages = {
   'resellerRedeemed.body': '您的代码已兑换，您的账户已添加 **{days} 天** PRO。',
   'resellerRedeemed.expires': '**PRO 通行证有效期至：** {expiresAt}',
   'resellerRedeemed.manageLink': '打开账单设置',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    '如需继续使用 PRO，请兑换经销商提供的 PRO 通行证，或选择一个方案。',
+  'sample.redeemLink': '兑换 PRO 通行证代码',
+  'sample.plansLink': '查看方案',
+  'sampleStarted.subject': '您的 PRO 免费体验已开始',
+  'sampleStarted.heading': '欢迎使用 PRO',
+  'sampleStarted.body': '您的 PRO 免费体验已生效。**PRO 免费天数：** {days}',
+  'sampleStarted.expires': '**您的 PRO 免费使用权限将于此时间结束：** {date}',
+  'sampleEnding.subject': '您的 PRO 免费体验将于 {date} 结束',
+  'sampleEnding.heading': '您的 PRO 免费体验即将结束',
+  'sampleEnding.body': '您的 PRO 免费体验将于 {date} 结束。',
+  'sampleEnding.notice':
+    '您的 PRO 免费体验将于 {date} 结束。请兑换经销商提供的 PRO 通行证，或选择一个方案。',
 };

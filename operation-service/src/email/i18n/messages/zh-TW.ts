@@ -271,4 +271,18 @@ export const zhTW: EmailMessages = {
   'resellerRedeemed.body': '你的代碼已兌換，你的帳戶已新增 **{days} 天** PRO。',
   'resellerRedeemed.expires': '**PRO 通行證有效至：** {expiresAt}',
   'resellerRedeemed.manageLink': '開啟帳單設定',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    '如需繼續使用 PRO，請兌換經銷商提供的 PRO 通行證，或選擇一個方案。',
+  'sample.redeemLink': '兌換 PRO 通行證代碼',
+  'sample.plansLink': '查看方案',
+  'sampleStarted.subject': '您的 PRO 免費體驗已開始',
+  'sampleStarted.heading': '歡迎使用 PRO',
+  'sampleStarted.body': '您的 PRO 免費體驗已生效。**PRO 免費天數：** {days}',
+  'sampleStarted.expires': '**您的 PRO 免費使用權限結束時間：** {date}',
+  'sampleEnding.subject': '您的 PRO 免費體驗將於 {date} 結束',
+  'sampleEnding.heading': '您的 PRO 免費體驗即將結束',
+  'sampleEnding.body': '您的 PRO 免費體驗將於 {date} 結束。',
+  'sampleEnding.notice':
+    '您的 PRO 免費體驗將於 {date} 結束。請兌換經銷商提供的 PRO 通行證，或選擇一個方案。',
 };

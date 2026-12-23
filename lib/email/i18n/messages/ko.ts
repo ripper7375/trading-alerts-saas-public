@@ -294,4 +294,19 @@ export const ko: EmailMessages = {
     '코드가 사용되어 계정에 PRO **{days}일**이 추가되었습니다.',
   'resellerRedeemed.expires': '**PRO 패스 만료일:** {expiresAt}',
   'resellerRedeemed.manageLink': '결제 설정 열기',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'PRO를 계속 이용하려면 리셀러의 PRO 패스를 사용하거나 요금제를 선택하세요.',
+  'sample.redeemLink': 'PRO 패스 코드 사용하기',
+  'sample.plansLink': '요금제 보기',
+  'sampleStarted.subject': 'PRO 무료 샘플이 시작되었습니다',
+  'sampleStarted.heading': 'PRO에 오신 것을 환영합니다',
+  'sampleStarted.body':
+    'PRO 무료 샘플이 활성화되었습니다. **PRO 무료 이용 일수:** {days}',
+  'sampleStarted.expires': '**PRO 무료 이용 종료일:** {date}',
+  'sampleEnding.subject': 'PRO 무료 샘플이 {date}에 종료됩니다',
+  'sampleEnding.heading': 'PRO 무료 샘플이 곧 종료됩니다',
+  'sampleEnding.body': 'PRO 무료 샘플이 {date}에 종료됩니다.',
+  'sampleEnding.notice':
+    'PRO 무료 샘플이 {date}에 종료됩니다. 리셀러의 PRO 패스를 사용하거나 요금제를 선택하세요.',
 };

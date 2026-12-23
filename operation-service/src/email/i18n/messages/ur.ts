@@ -308,4 +308,19 @@ export const ur: EmailMessages = {
     'آپ کا کوڈ ریڈیم ہو گیا اور آپ کے اکاؤنٹ میں PRO کے **{days} دن** شامل کر دیے گئے۔',
   'resellerRedeemed.expires': '**PRO پاس کی میعاد:** {expiresAt}',
   'resellerRedeemed.manageLink': 'بلنگ کی سیٹنگز کھولیں',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'PRO جاری رکھنے کے لیے اپنے ری سیلر کا PRO پاس ریڈیم کریں، یا کوئی پلان منتخب کریں۔',
+  'sample.redeemLink': 'PRO پاس کوڈ ریڈیم کریں',
+  'sample.plansLink': 'پلانز دیکھیں',
+  'sampleStarted.subject': 'آپ کا مفت PRO سیمپل شروع ہو گیا ہے',
+  'sampleStarted.heading': 'PRO میں خوش آمدید',
+  'sampleStarted.body':
+    'آپ کا مفت PRO سیمپل فعال ہے۔ **مفت PRO کے دن:** {days}',
+  'sampleStarted.expires': '**آپ کی مفت PRO رسائی ختم ہونے کی تاریخ:** {date}',
+  'sampleEnding.subject': 'آپ کا مفت PRO سیمپل {date} کو ختم ہوگا',
+  'sampleEnding.heading': 'آپ کا مفت PRO سیمپل ختم ہونے والا ہے',
+  'sampleEnding.body': 'آپ کا مفت PRO سیمپل {date} کو ختم ہوگا۔',
+  'sampleEnding.notice':
+    'آپ کا مفت PRO سیمپل {date} کو ختم ہوگا۔ اپنے ری سیلر کا PRO پاس ریڈیم کریں، یا کوئی پلان منتخب کریں۔',
 };

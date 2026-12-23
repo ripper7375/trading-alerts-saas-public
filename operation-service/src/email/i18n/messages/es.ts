@@ -317,4 +317,19 @@ export const es: EmailMessages = {
     'Tu código se canjeó y se añadieron **{days} días** de PRO a tu cuenta.',
   'resellerRedeemed.expires': '**Tu pase PRO está activo hasta:** {expiresAt}',
   'resellerRedeemed.manageLink': 'Abrir los ajustes de facturación',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'Para seguir con PRO, canjea un pase PRO de tu revendedor o elige un plan.',
+  'sample.redeemLink': 'Canjear un código de pase PRO',
+  'sample.plansLink': 'Ver planes',
+  'sampleStarted.subject': 'Tu muestra gratuita de PRO ha comenzado',
+  'sampleStarted.heading': 'Te damos la bienvenida a PRO',
+  'sampleStarted.body':
+    'Tu muestra gratuita de PRO está activa. **Días de PRO gratis:** {days}.',
+  'sampleStarted.expires': '**Tu acceso PRO gratuito termina el:** {date}',
+  'sampleEnding.subject': 'Tu muestra gratuita de PRO termina el {date}',
+  'sampleEnding.heading': 'Tu muestra gratuita de PRO está por terminar',
+  'sampleEnding.body': 'Tu muestra gratuita de PRO termina el {date}.',
+  'sampleEnding.notice':
+    'Tu muestra gratuita de PRO termina el {date}. Canjea un pase PRO de tu revendedor o elige un plan.',
 };

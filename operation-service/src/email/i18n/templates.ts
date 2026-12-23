@@ -1281,3 +1281,130 @@ export function buildReminderNotice(
     link: TRANSFER_PAGE_PATH,
   };
 }
+
+// ─── Free sample trial (M3) ─────────────────────────────────────────────────
+//
+// A sample is a no-card trial that began with a code. Its mail shows no price
+// and no code, has no bank-transfer text and no bonus month, and never says the
+// free days move onto a card plan: close to the end a card is charged at once.
+
+/** Where a PRO pass is redeemed, and where the plans are. */
+const REDEEM_PAGE_PATH = '/redeem';
+const PLANS_PAGE_PATH = '/pricing';
+
+/** How to keep PRO (a pass, or a plan) and what happens otherwise. */
+function sampleNextSteps(ctx: EmailContext, url: string): string {
+  const plans = textLink(
+    `${url}${PLANS_PAGE_PATH}`,
+    ctx.p('sample.plansLink'),
+    'color: #0066cc; font-weight: 600;'
+  );
+  return `${banner.p(ctx.h('sample.continue'))}
+
+    ${banner.button(
+      `${url}${REDEEM_PAGE_PATH}`,
+      ctx.h('sample.redeemLink'),
+      '#2563eb'
+    )}
+
+    ${banner.p(plans)}
+
+    ${banner.p(ctx.h('reminder.otherwise'))}`;
+}
+
+/** Sent when a free sample code is redeemed. */
+export function buildSampleTrialStartedEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    /** When the sample ends. */
+    expiresAt: Date;
+    /** Free days the code gave. */
+    days: number;
+  }
+): BuiltEmail {
+  const ctx = createContext(locale);
+  const name = displayName(ctx, input.name);
+  const url = appUrl(BANNER_URL_FALLBACK);
+  const days = String(input.days);
+  const date = formatEmailDateTime(input.expiresAt, locale);
+
+  const inner = `${banner.header(
+    'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
+    'white',
+    ctx.h('sampleStarted.heading')
+  )}
+
+  ${banner.content(`${banner.p(ctx.h('common.greeting', { name }))}
+
+    ${banner.p(ctx.h('sampleStarted.body', { days }))}
+
+    ${banner.callout(
+      ctx,
+      '#22c55e',
+      `<p style="margin: 0; font-size: 14px;">${ctx.h('sampleStarted.expires', { date })}</p>`,
+      '#f0fdf4'
+    )}
+
+    ${banner.p(`<strong>${ctx.h('subscription.proHeading')}</strong>`)}
+    ${banner.ul(ctx, [
+      ctx.h('subscription.pro1'),
+      ctx.h('subscription.pro2'),
+      ctx.h('subscription.pro3'),
+      ctx.h('subscription.pro4'),
+    ])}
+
+    ${sampleNextSteps(ctx, url)}
+
+    ${banner.signature(ctx, url)}`)}`;
+
+  return finish(
+    ctx.p('sampleStarted.subject'),
+    documentShell(ctx, ctx.p('sampleStarted.heading'), banner.bodyStyle, inner)
+  );
+}
+
+/** 72 and 24 hours before a free sample ends. */
+export function buildSampleTrialEndingReminderEmail(
+  locale: EmailLocale,
+  input: { name: string | null | undefined; endsAt: Date }
+): BuiltEmail {
+  const ctx = createContext(locale);
+  const name = displayName(ctx, input.name);
+  const url = appUrl(BANNER_URL_FALLBACK);
+  const date = formatEmailDateTime(input.endsAt, locale);
+
+  const inner = `${banner.header(
+    'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+    'white',
+    ctx.h('sampleEnding.heading')
+  )}
+
+  ${banner.content(`${banner.p(ctx.h('common.greeting', { name }))}
+
+    ${banner.p(ctx.h('sampleEnding.body', { date }))}
+
+    ${sampleNextSteps(ctx, url)}
+
+    ${banner.signature(ctx, url)}`)}`;
+
+  return finish(
+    ctx.p('sampleEnding.subject', { date }),
+    documentShell(ctx, ctx.p('sampleEnding.heading'), banner.bodyStyle, inner)
+  );
+}
+
+/** The sample reminder as an in-app notification: it opens the redeem page. */
+export function buildSampleTrialEndingNotice(
+  locale: EmailLocale,
+  endsAt: Date
+): { title: string; body: string; link: string } {
+  const ctx = createContext(locale);
+  return {
+    title: ctx.p('sampleEnding.heading'),
+    body: ctx.p('sampleEnding.notice', {
+      date: formatEmailDateTime(endsAt, locale),
+    }),
+    link: REDEEM_PAGE_PATH,
+  };
+}

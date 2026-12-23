@@ -324,4 +324,19 @@ export const fr: EmailMessages = {
   'resellerRedeemed.expires':
     "**Votre pass PRO est actif jusqu'au :** {expiresAt}",
   'resellerRedeemed.manageLink': 'Ouvrir les paramètres de facturation',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'Pour continuer avec PRO, utilisez un pass PRO de votre revendeur ou choisissez une offre.',
+  'sample.redeemLink': 'Utiliser un code de pass PRO',
+  'sample.plansLink': 'Voir les offres',
+  'sampleStarted.subject': 'Votre échantillon PRO gratuit a commencé',
+  'sampleStarted.heading': 'Bienvenue dans PRO',
+  'sampleStarted.body':
+    'Votre échantillon PRO gratuit est actif. **Jours de PRO offerts :** {days}.',
+  'sampleStarted.expires': '**Votre accès PRO gratuit se termine le :** {date}',
+  'sampleEnding.subject': 'Votre échantillon PRO gratuit se termine le {date}',
+  'sampleEnding.heading': 'Votre échantillon PRO gratuit touche à sa fin',
+  'sampleEnding.body': 'Votre échantillon PRO gratuit se termine le {date}.',
+  'sampleEnding.notice':
+    'Votre échantillon PRO gratuit se termine le {date}. Utilisez un pass PRO de votre revendeur ou choisissez une offre.',
 };

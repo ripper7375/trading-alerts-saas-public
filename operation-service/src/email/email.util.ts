@@ -24,6 +24,8 @@ import {
   buildPasswordResetEmail,
   buildPayoutDetailsChangedEmail,
   type PayoutAccountKind,
+  buildSampleTrialEndingReminderEmail,
+  buildSampleTrialStartedEmail,
   buildSubscriptionConfirmationEmail,
   buildTwoFactorDisabledEmail,
   buildTwoFactorEnabledEmail,
@@ -304,6 +306,43 @@ export async function sendSubscriptionConfirmationEmail(
       priceUsd,
       ...(options.carry && { carry: options.carry }),
       ...(options.showTrial === false && { showTrial: false }),
+    })
+  );
+}
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// FREE SAMPLE TRIAL EMAILS (localized)
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/** A free sample code was redeemed: welcome, end date, how to continue. */
+export async function sendSampleTrialStartedEmail(
+  to: string,
+  name: string,
+  sample: { expiresAt: Date; days: number },
+  locale?: EmailLocale
+): Promise<{ success: boolean; error?: string }> {
+  return sendBuilt(
+    to,
+    buildSampleTrialStartedEmail(await localeFor(to, locale), {
+      name,
+      expiresAt: sample.expiresAt,
+      days: sample.days,
+    })
+  );
+}
+
+/** 72 and 24 hours before a free sample ends. */
+export async function sendSampleTrialEndingReminderEmail(
+  to: string,
+  name: string,
+  endsAt: Date,
+  locale?: EmailLocale
+): Promise<{ success: boolean; error?: string }> {
+  return sendBuilt(
+    to,
+    buildSampleTrialEndingReminderEmail(await localeFor(to, locale), {
+      name,
+      endsAt,
     })
   );
 }

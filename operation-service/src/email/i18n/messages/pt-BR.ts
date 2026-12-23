@@ -319,4 +319,19 @@ export const ptBR: EmailMessages = {
     'Seu código foi resgatado e **{days} dias** de PRO foram adicionados à sua conta.',
   'resellerRedeemed.expires': '**Seu passe PRO está ativo até:** {expiresAt}',
   'resellerRedeemed.manageLink': 'Abrir as configurações de cobrança',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'Para continuar com o PRO, resgate um passe PRO do seu revendedor ou escolha um plano.',
+  'sample.redeemLink': 'Resgatar um código de passe PRO',
+  'sample.plansLink': 'Ver planos',
+  'sampleStarted.subject': 'Sua amostra grátis do PRO começou',
+  'sampleStarted.heading': 'Boas-vindas ao PRO',
+  'sampleStarted.body':
+    'Sua amostra grátis do PRO está ativa. **Dias de PRO grátis:** {days}.',
+  'sampleStarted.expires': '**Seu acesso PRO grátis termina em:** {date}',
+  'sampleEnding.subject': 'Sua amostra grátis do PRO termina em {date}',
+  'sampleEnding.heading': 'Sua amostra grátis do PRO está terminando',
+  'sampleEnding.body': 'Sua amostra grátis do PRO termina em {date}.',
+  'sampleEnding.notice':
+    'Sua amostra grátis do PRO termina em {date}. Resgate um passe PRO do seu revendedor ou escolha um plano.',
 };

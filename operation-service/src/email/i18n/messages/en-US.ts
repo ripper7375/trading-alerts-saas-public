@@ -326,6 +326,21 @@ export const enUS = {
     'Your code was redeemed and **{days} days** of PRO were added to your account.',
   'resellerRedeemed.expires': '**Your PRO pass is active until:** {expiresAt}',
   'resellerRedeemed.manageLink': 'Open billing settings',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'To continue with PRO, redeem a PRO pass from your reseller, or choose a plan.',
+  'sample.redeemLink': 'Redeem a PRO pass code',
+  'sample.plansLink': 'See plans',
+  'sampleStarted.subject': 'Your free PRO sample has started',
+  'sampleStarted.heading': 'Welcome to PRO',
+  'sampleStarted.body':
+    'Your free PRO sample is active. **Days of free PRO:** {days}.',
+  'sampleStarted.expires': '**Your free PRO access ends on:** {date}',
+  'sampleEnding.subject': 'Your free PRO sample ends on {date}',
+  'sampleEnding.heading': 'Your free PRO sample is ending soon',
+  'sampleEnding.body': 'Your free PRO sample ends on {date}.',
+  'sampleEnding.notice':
+    'Your free PRO sample ends on {date}. Redeem a PRO pass from your reseller, or choose a plan.',
 } as const;
 
 export type EmailMessageKey = keyof typeof enUS;

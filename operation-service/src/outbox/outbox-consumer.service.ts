@@ -46,9 +46,15 @@ import {
 import {
   sendEmail,
   sendPayoutDetailsChangedEmail,
+  sendSampleTrialEndingReminderEmail,
+  sendSampleTrialStartedEmail,
   sendSubscriptionConfirmationEmail,
 } from '../email/email.util';
-import { buildReminderNotice, type PayoutAccountKind } from '../email/i18n';
+import {
+  buildReminderNotice,
+  buildSampleTrialEndingNotice,
+  type PayoutAccountKind,
+} from '../email/i18n';
 import { localeFor } from '../email/recipient-locale';
 import { MarketingDbService } from '../marketing/marketing-db.service';
 import { describeDbError, sha256Hex } from '../marketing/marketing.util';
@@ -95,6 +101,10 @@ const KNOWN_EVENT_TYPES = new Set([
   'TRANSFER_REVIEW_OVERDUE',
   // Reseller M2b. Deliberately NOT in PRICED_EVENT_TYPES: the mail prints no price.
   'RESELLER_CODE_REDEEMED',
+  // Free sample trials (M3). Neither prints a price. New event types, not new
+  // fields on the old ones: a consumer that does not know them skips them.
+  'SAMPLE_TRIAL_STARTED',
+  'SAMPLE_TRIAL_ENDING_REMINDER',
 ]);
 
 /**
@@ -186,9 +196,9 @@ function renewsAtOf(payload: Record<string, unknown>): Date | null {
 }
 
 /**
- * `RESELLER_CODE_REDEEMED` (Reseller M2b): when the pass ends and how many days
- * the code added. Anything unreadable skips the event; there is no price to
- * fall back on, and none is ever printed.
+ * `RESELLER_CODE_REDEEMED` (Reseller M2b) and `SAMPLE_TRIAL_STARTED` (free
+ * sample M3): when PRO ends and how many days the code gave. Anything unreadable
+ * skips the event; there is no price to fall back on, and none is ever printed.
  */
 function redeemedDetailsOf(
   payload: Record<string, unknown>
@@ -328,14 +338,17 @@ function paidStripeInvoiceOf(
  */
 const REMINDER_EVENTS: Record<
   string,
-  { kind: 'trial' | 'renewal'; key: 'endsAt' | 'expiresAt' }
+  { kind: ReminderKind; key: 'endsAt' | 'expiresAt' }
 > = {
   TRIAL_ENDING_REMINDER: { kind: 'trial', key: 'endsAt' },
+  SAMPLE_TRIAL_ENDING_REMINDER: { kind: 'sample_trial', key: 'endsAt' },
   PREPAID_EXPIRING_REMINDER: { kind: 'renewal', key: 'expiresAt' },
 };
 
+type ReminderKind = 'trial' | 'sample_trial' | 'renewal';
+
 interface Reminder {
-  kind: 'trial' | 'renewal';
+  kind: ReminderKind;
   endsAt: Date;
 }
 
@@ -484,7 +497,8 @@ export class OutboxConsumerService {
     }
 
     if (
-      event.eventType === 'RESELLER_CODE_REDEEMED' &&
+      (event.eventType === 'RESELLER_CODE_REDEEMED' ||
+        event.eventType === 'SAMPLE_TRIAL_STARTED') &&
       redeemedDetailsOf(event.payload) === null
     ) {
       console.warn('[Outbox] Event has no usable details, skipping', {
@@ -492,6 +506,16 @@ export class OutboxConsumerService {
         eventType: event.eventType,
       });
       return { status: 'skipped', reason: 'invalid-payload' };
+    }
+
+    // A welcome delivered after the sample ended (a publisher that was off for
+    // days) would say it is still running.
+    const sampleStarted =
+      event.eventType === 'SAMPLE_TRIAL_STARTED'
+        ? redeemedDetailsOf(event.payload)
+        : null;
+    if (sampleStarted && sampleStarted.expiresAt.getTime() <= Date.now()) {
+      return { status: 'skipped', reason: 'stale-sample' };
     }
 
     if (
@@ -767,11 +791,12 @@ export class OutboxConsumerService {
     reminder: Reminder
   ): Promise<void> {
     try {
-      const notice = buildReminderNotice(
-        await localeFor(email, undefined),
-        reminder.kind,
-        reminder.endsAt
-      );
+      const locale = await localeFor(email, undefined);
+      // A sample's notice opens the redeem page, not the transfer page.
+      const notice =
+        reminder.kind === 'sample_trial'
+          ? buildSampleTrialEndingNotice(locale, reminder.endsAt)
+          : buildReminderNotice(locale, reminder.kind, reminder.endsAt);
       await this.prisma.notification.create({
         data: {
           userId: event.aggregateId,
@@ -799,6 +824,7 @@ export class OutboxConsumerService {
   ): Promise<EmailSendResult> {
     switch (eventType) {
       case 'TRIAL_ENDING_REMINDER':
+      case 'SAMPLE_TRIAL_ENDING_REMINDER':
       case 'PREPAID_EXPIRING_REMINDER': {
         // processEvent skipped the event already when the date is unusable.
         if (reminder === null) {
@@ -806,9 +832,22 @@ export class OutboxConsumerService {
             `${eventType} reached dispatch without a date`
           );
         }
-        return reminder.kind === 'trial'
-          ? sendTrialEndingReminderEmail(email, name, reminder.endsAt)
-          : sendPrepaidExpiringReminderEmail(email, name, reminder.endsAt);
+        switch (reminder.kind) {
+          case 'trial':
+            return sendTrialEndingReminderEmail(email, name, reminder.endsAt);
+          case 'sample_trial':
+            return sendSampleTrialEndingReminderEmail(
+              email,
+              name,
+              reminder.endsAt
+            );
+          case 'renewal':
+            return sendPrepaidExpiringReminderEmail(
+              email,
+              name,
+              reminder.endsAt
+            );
+        }
       }
       case 'TIER_UPGRADED': {
         // processEvent skipped the event already when priceUsd is missing.
@@ -824,7 +863,11 @@ export class OutboxConsumerService {
         // and may start after days the customer still had: say so.
         const carry = carriedOf(payload);
         const isTransfer = payload['provider'] === 'BANK_TRANSFER';
-        if (!carry && !isTransfer) {
+        // D-5: a card checkout that attached no new trial must not promise one.
+        // Only an explicit `false`: an event from before money-service sent
+        // `newTrial` is shown as it always was.
+        const noTrial = isTransfer || payload['newTrial'] === false;
+        if (!carry && !noTrial) {
           return sendSubscriptionConfirmationEmail(
             email,
             name,
@@ -842,7 +885,7 @@ export class OutboxConsumerService {
           undefined,
           {
             ...(carry && { carry }),
-            ...(isTransfer && { showTrial: false }),
+            ...(noTrial && { showTrial: false }),
           }
         );
       }
@@ -875,6 +918,20 @@ export class OutboxConsumerService {
           );
         }
         return sendSubscriptionResumedEmail(email, name, 'PRO', renewsAt);
+      }
+      case 'SAMPLE_TRIAL_STARTED': {
+        // processEvent skipped the event already when the payload is unusable.
+        // The payload also carries `codeLast4`, which the mail does not print.
+        const details = redeemedDetailsOf(payload);
+        if (details === null) {
+          throw new InternalServerErrorException(
+            `${eventType} reached dispatch without details`
+          );
+        }
+        return sendSampleTrialStartedEmail(email, name, {
+          days: details.durationDays,
+          expiresAt: details.expiresAt,
+        });
       }
       case 'RESELLER_CODE_REDEEMED': {
         // Reseller M2b: the localized "pass activated" mail. processEvent

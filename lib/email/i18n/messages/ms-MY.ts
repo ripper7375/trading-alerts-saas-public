@@ -334,4 +334,19 @@ export const msMY: EmailMessages = {
     'Kod anda telah ditebus dan **{days} hari** PRO telah ditambah ke akaun anda.',
   'resellerRedeemed.expires': '**Pas PRO anda aktif sehingga:** {expiresAt}',
   'resellerRedeemed.manageLink': 'Buka tetapan pengebilan',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'Untuk terus menggunakan PRO, tebus pas PRO daripada penjual semula anda atau pilih pelan.',
+  'sample.redeemLink': 'Tebus kod pas PRO',
+  'sample.plansLink': 'Lihat pelan',
+  'sampleStarted.subject': 'Sampel PRO percuma anda telah bermula',
+  'sampleStarted.heading': 'Selamat datang ke PRO',
+  'sampleStarted.body':
+    'Sampel PRO percuma anda kini aktif. **Bilangan hari PRO percuma:** {days}.',
+  'sampleStarted.expires': '**Akses PRO percuma anda tamat pada:** {date}',
+  'sampleEnding.subject': 'Sampel PRO percuma anda tamat pada {date}',
+  'sampleEnding.heading': 'Sampel PRO percuma anda hampir tamat',
+  'sampleEnding.body': 'Sampel PRO percuma anda tamat pada {date}.',
+  'sampleEnding.notice':
+    'Sampel PRO percuma anda tamat pada {date}. Tebus pas PRO daripada penjual semula anda atau pilih pelan.',
 };

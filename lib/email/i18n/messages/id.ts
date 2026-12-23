@@ -310,4 +310,19 @@ export const id: EmailMessages = {
     'Kode Anda telah ditukarkan dan **{days} hari** PRO ditambahkan ke akun Anda.',
   'resellerRedeemed.expires': '**Pass PRO Anda aktif hingga:** {expiresAt}',
   'resellerRedeemed.manageLink': 'Buka pengaturan penagihan',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'Untuk tetap memakai PRO, tukarkan pass PRO dari reseller Anda atau pilih paket.',
+  'sample.redeemLink': 'Tukarkan kode pass PRO',
+  'sample.plansLink': 'Lihat paket',
+  'sampleStarted.subject': 'Sampel PRO gratis Anda sudah dimulai',
+  'sampleStarted.heading': 'Selamat datang di PRO',
+  'sampleStarted.body':
+    'Sampel PRO gratis Anda sudah aktif. **Jumlah hari PRO gratis:** {days}.',
+  'sampleStarted.expires': '**Akses PRO gratis Anda berakhir pada:** {date}',
+  'sampleEnding.subject': 'Sampel PRO gratis Anda berakhir pada {date}',
+  'sampleEnding.heading': 'Sampel PRO gratis Anda akan segera berakhir',
+  'sampleEnding.body': 'Sampel PRO gratis Anda berakhir pada {date}.',
+  'sampleEnding.notice':
+    'Sampel PRO gratis Anda berakhir pada {date}. Tukarkan pass PRO dari reseller Anda atau pilih paket.',
 };
