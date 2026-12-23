@@ -16,7 +16,12 @@ import { createHmac } from 'crypto';
 /** Shorter keys are refused: a short key makes the hash guessable offline. */
 const MIN_KEY_LENGTH = 32;
 
-export type IdentityProvider = 'LINE';
+/**
+ * `LINE`: the subject of a verified LINE ID token. `SAMPLE_EMAIL`: the canonical
+ * e-mail of an account that redeemed a free sample code (it outlives the account,
+ * so deleting and signing up again does not earn a second sample).
+ */
+export type IdentityProvider = 'LINE' | 'SAMPLE_EMAIL';
 
 /**
  * Lower-case hex HMAC-SHA256 of `provider:subject`. The provider is part of the

@@ -75,23 +75,36 @@ export function generateResellerCode(
   return `DAVIN-${handle}-${suffix}`;
 }
 
-const INVISIBLE = /[\u00AD\u200B-\u200D\u2060\uFEFF\s]/g;
+// Zero-width characters and the bidi marks a right-to-left chat app adds.
+const INVISIBLE = /[\u00AD\u200B-\u200F\u2060\u2066-\u2069\uFEFF\s]/g;
 const DASHES = /[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
 
 /**
- * The canonical form of a typed or pasted code, or null when it is not a code.
+ * What was typed or pasted, undone of what keyboards, chat apps and PDFs do to a
+ * code: NFKC first (full-width letters and digits become ASCII), then every
+ * whitespace and zero-width character goes, every Unicode dash becomes `-`, and
+ * the rest is upper-cased. It does not say whether the text is a code; null only
+ * for input that cannot be one (not a string, empty, or too long).
  *
- * NFKC first (full-width letters and digits become ASCII), then every
- * whitespace and zero-width character goes, every Unicode dash becomes `-`,
- * and the rest is upper-cased. The result must match `RESELLER_CODE_PATTERN`.
+ * Shared by the reseller codes (`DAVIN-`) and the free sample codes (`FREE-`).
  */
-export function normalizeResellerCode(raw: unknown): string | null {
+export function canonicalizeTypedCode(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length === 0) return null;
   if (raw.length > MAX_RAW_LENGTH) return null;
-  const canonical = raw
+  return raw
     .normalize('NFKC')
     .replace(INVISIBLE, '')
     .replace(DASHES, '-')
     .toUpperCase();
-  return RESELLER_CODE_PATTERN.test(canonical) ? canonical : null;
+}
+
+/**
+ * The canonical form of a typed or pasted code, or null when it is not a code:
+ * `canonicalizeTypedCode`, and the result must match `RESELLER_CODE_PATTERN`.
+ */
+export function normalizeResellerCode(raw: unknown): string | null {
+  const canonical = canonicalizeTypedCode(raw);
+  return canonical !== null && RESELLER_CODE_PATTERN.test(canonical)
+    ? canonical
+    : null;
 }

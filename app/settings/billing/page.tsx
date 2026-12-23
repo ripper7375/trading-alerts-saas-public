@@ -31,6 +31,7 @@ import { useUserViewAs } from '@/components/admin/user-view-as/user-view-as-cont
 import { InvoiceList, type Invoice } from '@/components/billing/invoice-list';
 import {
   NoCardTrialBanner,
+  type TrialResellerContact,
   TrialOutcomeNotice,
 } from '@/components/trial/no-card-trial';
 import { isPrepaidProvider } from '@/lib/billing/prepaid';
@@ -145,6 +146,10 @@ interface SubscriptionData {
     hasUsedFreeTrial: boolean;
     /** When a trial ends; a no-card trial has no Subscription row to say (WP-B1b). */
     endsAt?: string | null;
+    /** How the trial started (`TrialGrant.path`). */
+    path?: string | null;
+    /** A free sample trial's reseller, when they have a published listing. */
+    resellerContact?: TrialResellerContact;
   };
 }
 
@@ -519,7 +524,15 @@ export default function BillingSettingsPage(): React.ReactElement {
       {userTier === 'PRO' &&
         !subscription &&
         trial?.status === 'ACTIVE' &&
-        trial.endsAt && <NoCardTrialBanner endsAt={trial.endsAt} />}
+        trial.endsAt && (
+          <NoCardTrialBanner
+            endsAt={trial.endsAt}
+            resellerContact={
+              trial.path === 'sample_code' ? trial.resellerContact : undefined
+            }
+            showActions={!viewing}
+          />
+        )}
 
       {userRole === 'AFFILIATE' && (
         <div className="mb-6 rounded-lg border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-900 dark:bg-indigo-900/20">

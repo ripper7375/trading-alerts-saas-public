@@ -39,6 +39,10 @@ import {
   type SubscriptionProvider,
 } from '@/lib/stripe/subscription-actions';
 import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
+import {
+  DIRECTORY_PROFILE_SELECT,
+  buildDirectoryItem,
+} from '@/lib/reseller/directory';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -116,7 +120,61 @@ interface SubscriptionResponse {
      * as POST /api/checkout, so the pricing page promises only what checkout does.
      */
     eligibleForCardTrial: boolean;
+    /** How the trial started (`TrialGrant.path`), null when there was none. */
+    path: string | null;
+    /**
+     * Only for a free sample trial whose reseller the public directory shows
+     * with contact details (verified, running contract, listing published):
+     * what that card already says, so the customer can ask them for a pass.
+     * Never a legal name, id, e-mail or contract.
+     */
+    resellerContact?: ResellerContact;
   };
+}
+
+interface ResellerContact {
+  displayName: string;
+  channel: string | null;
+  handle: string | null;
+}
+
+/**
+ * The public contact of the reseller whose free sample this account redeemed,
+ * or undefined. What may be shown is decided by the public directory's own
+ * builder, so a suspended reseller, an ended contract or a chat channel the
+ * directory does not allow is hidden here too. A failed read only leaves the
+ * contact out: it never costs the customer their billing page.
+ */
+async function publishedResellerContact(
+  userId: string
+): Promise<ResellerContact | undefined> {
+  try {
+    const sample = await prisma.sampleCode.findFirst({
+      where: { redeemedByUserId: userId },
+      select: { holderResellerId: true },
+    });
+    if (!sample?.holderResellerId) return undefined;
+    // Through the profile's relation, as the public directory reads it: only the
+    // admin operations touch the listing table itself.
+    const profile = await prisma.resellerProfile.findUnique({
+      where: { id: sample.holderResellerId },
+      select: DIRECTORY_PROFILE_SELECT,
+    });
+    const card = profile ? buildDirectoryItem(profile, new Date()) : null;
+    // Only a verified, published partner's card carries a name.
+    if (!card?.displayName) return undefined;
+    return {
+      displayName: card.displayName,
+      channel: card.publicContactChannel ?? null,
+      handle: card.publicContactHandle ?? null,
+    };
+  } catch (error) {
+    console.error(
+      '[Subscription] Reseller contact unavailable:',
+      error instanceof Error ? error.name : 'unknown error'
+    );
+    return undefined;
+  }
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -222,6 +280,15 @@ export async function GET(
       },
     });
 
+    const grant = await prisma.trialGrant.findUnique({
+      where: { userId },
+      select: { path: true },
+    });
+    const resellerContact =
+      grant?.path === 'sample_code'
+        ? await publishedResellerContact(userId)
+        : undefined;
+
     const trial = {
       status: user.trialStatus,
       convertedAt: user.trialConvertedAt?.toISOString() || null,
@@ -230,6 +297,8 @@ export async function GET(
       endsAt: user.trialEndDate?.toISOString() ?? null,
       eligibleForCardTrial:
         !user.hasUsedFreeTrial && !user.hasUsedStripeTrial && !userSubscription,
+      path: grant?.path ?? null,
+      ...(resellerContact && { resellerContact }),
     };
 
     // No subscription block for a FREE user, unless a failed payment is

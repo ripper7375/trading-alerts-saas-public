@@ -1,32 +1,48 @@
 /**
- * Reseller pass redemption API Route
+ * Code redemption API Route
  *
  * POST /api/reseller/redeem   body: { code: string }
  *
- * A signed-in customer turns a reseller pass code into PRO (Reseller M2). The
- * route authenticates, reads the body and shapes the answer; everything that
- * decides lives in `lib/reseller/redeem.ts`. The central CSRF check in
- * `proxy.ts` covers every non-GET `/api/**` request, this one included.
+ * A signed-in customer turns a code into PRO: a reseller pass code (`DAVIN-`,
+ * `lib/reseller/redeem.ts`) or a free sample code (`FREE-`,
+ * `lib/sample-code/redeem.ts`). The route authenticates, reads the body, picks
+ * the flow and shapes the answer; everything that decides lives in those two
+ * modules. The central CSRF check in `proxy.ts` covers every non-GET `/api/**`
+ * request, this one included.
  *
  * Never leaks the wholesale price, the creator, or a code: the answer carries
  * the tier, the end date, the days added and whether they were stacked. The
  * code the user typed is not logged here or anywhere below.
+ *
+ * A sample request also carries a first-party device cookie (a random id, used
+ * only for the sample's one-per-device limit; the database keeps a keyed hash
+ * of it). It is strictly necessary, HttpOnly, and sent only to this route.
  *
  * Every answer is `Cache-Control: no-store`.
  *
  * @module app/api/reseller/redeem/route
  */
 
+import { randomBytes } from 'crypto';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 
 import { authOptions } from '@/lib/auth/auth-options';
 import { clientIp } from '@/lib/auth/auth-throttle';
+import { canonicalizeTypedCode } from '@/lib/reseller/code-generator';
 import { redeemResellerCode } from '@/lib/reseller/redeem';
+import { SAMPLE_CODE_PREFIX } from '@/lib/sample-code/code-generator';
+import { redeemSampleCode } from '@/lib/sample-code/redeem';
 
 export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
+
+const DEVICE_COOKIE = 'dt_sample_device';
+const DEVICE_ID_PATTERN = /^[0-9a-f]{32}$/;
+/** The window the device limit looks back over. */
+const DEVICE_COOKIE_MAX_AGE_SECONDS = 90 * 24 * 60 * 60;
 
 function json(
   body: Record<string, unknown>,
@@ -67,12 +83,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       rawCode = undefined;
     }
 
-    const result = await redeemResellerCode({
+    const input = {
       userId: session.user.id,
       rawCode,
       ip: clientIp(request.headers),
       country: edgeCountry(request),
-    });
+    };
+
+    if (canonicalizeTypedCode(rawCode)?.startsWith(SAMPLE_CODE_PREFIX)) {
+      return await redeemSample(request, input);
+    }
+
+    const result = await redeemResellerCode(input);
 
     if (result.ok) {
       return json(
@@ -82,29 +104,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           expiresAt: result.expiresAt.toISOString(),
           durationDays: result.durationDays,
           stacked: result.stacked,
+          carriedDays: result.carriedDays,
         },
         200
       );
     }
 
-    const headers: Record<string, string> = {};
-    if (result.retryAfterSeconds !== undefined) {
-      headers['Retry-After'] = String(result.retryAfterSeconds);
-    }
-    return json(
-      {
-        ok: false,
-        code: result.code,
-        ...(result.earliestRedeemAt && {
-          earliestRedeemAt: result.earliestRedeemAt.toISOString(),
-        }),
-        ...(result.retryAfterSeconds !== undefined && {
-          retryAfterSeconds: result.retryAfterSeconds,
-        }),
-      },
-      result.status,
-      headers
-    );
+    return refusal(result, {
+      ...(result.earliestRedeemAt && {
+        earliestRedeemAt: result.earliestRedeemAt.toISOString(),
+      }),
+    });
   } catch (error) {
     // Nothing from the request (it holds a code) goes into the log.
     console.error(
@@ -113,4 +123,70 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     return json({ ok: false, code: 'REDEEM_FAILED' }, 500);
   }
+}
+
+function refusal(
+  result: { code: string; status: number; retryAfterSeconds?: number },
+  extra: Record<string, unknown> = {}
+): NextResponse {
+  const headers: Record<string, string> = {};
+  if (result.retryAfterSeconds !== undefined) {
+    headers['Retry-After'] = String(result.retryAfterSeconds);
+  }
+  return json(
+    {
+      ok: false,
+      code: result.code,
+      ...extra,
+      ...(result.retryAfterSeconds !== undefined && {
+        retryAfterSeconds: result.retryAfterSeconds,
+      }),
+    },
+    result.status,
+    headers
+  );
+}
+
+async function redeemSample(
+  request: NextRequest,
+  input: {
+    userId: string;
+    rawCode: unknown;
+    ip: string | null;
+    country: string | null;
+  }
+): Promise<NextResponse> {
+  const existing = request.cookies.get(DEVICE_COOKIE)?.value;
+  const deviceId =
+    existing && DEVICE_ID_PATTERN.test(existing)
+      ? existing
+      : randomBytes(16).toString('hex');
+
+  const result = await redeemSampleCode({ ...input, deviceId });
+
+  const response = result.ok
+    ? json(
+        {
+          ok: true,
+          tier: result.tier,
+          expiresAt: result.expiresAt.toISOString(),
+          durationDays: result.durationDays,
+          stacked: result.stacked,
+          kind: result.kind,
+        },
+        200
+      )
+    : refusal(result);
+
+  // Switched off: there is no sample limit to count for, so no cookie.
+  if (!result.ok && result.code === 'SAMPLE_PROGRAM_DISABLED') return response;
+
+  response.cookies.set(DEVICE_COOKIE, deviceId, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/api/reseller/redeem',
+    maxAge: DEVICE_COOKIE_MAX_AGE_SECONDS,
+  });
+  return response;
 }

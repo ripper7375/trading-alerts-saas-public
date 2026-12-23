@@ -203,4 +203,61 @@ describe('NoCardTrialBanner', () => {
       )
     );
   });
+
+  const hrefs = (): Array<string | null> =>
+    screen.queryAllByRole('link').map((a) => a.getAttribute('href'));
+
+  it('offers to redeem a pass or see the plans', () => {
+    render(<NoCardTrialBanner endsAt="2026-12-18T10:00:00.000Z" />);
+    expect(
+      screen.getByRole('link', { name: 'Redeem a PRO pass code' })
+    ).toHaveAttribute('href', '/redeem');
+    expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute(
+      'href',
+      '/pricing'
+    );
+    expect(screen.queryByTestId('trial-reseller-contact')).toBeNull();
+  });
+
+  it('offers nothing to press in the admin view of another user', () => {
+    render(
+      <NoCardTrialBanner
+        endsAt="2026-12-18T10:00:00.000Z"
+        showActions={false}
+      />
+    );
+    expect(hrefs()).toEqual([]);
+  });
+
+  it("names a sample trial's reseller and their published contact", () => {
+    render(
+      <NoCardTrialBanner
+        endsAt="2026-12-18T10:00:00.000Z"
+        resellerContact={{
+          displayName: 'Ton Trading',
+          channel: 'TELEGRAM',
+          handle: '@tontrading',
+        }}
+      />
+    );
+    expect(screen.getByTestId('trial-reseller-contact')).toHaveTextContent(
+      'Your free sample came from Ton Trading. Ask them for a PRO pass. Telegram: @tontrading'
+    );
+  });
+
+  it('shows the name alone when the listing has no chat contact', () => {
+    render(
+      <NoCardTrialBanner
+        endsAt="2026-12-18T10:00:00.000Z"
+        resellerContact={{
+          displayName: 'Ton Trading',
+          channel: null,
+          handle: null,
+        }}
+      />
+    );
+    expect(screen.getByTestId('trial-reseller-contact').textContent).toBe(
+      'Your free sample came from Ton Trading. Ask them for a PRO pass.'
+    );
+  });
 });

@@ -16,6 +16,7 @@ import {
   generateResellerCode,
 } from '@/lib/reseller/code-generator';
 import {
+  normalizeSampleCode,
   SAMPLE_CODE_ADMIN_TAG,
   SAMPLE_CODE_PATTERN,
   generateBatchNumber,
@@ -113,5 +114,13 @@ describe('redactCodes', () => {
     expect(redactCodes('leaked in a public chat, batch FS-20261222-7Q4K')).toBe(
       'leaked in a public chat, batch FS-20261222-7Q4K'
     );
+  });
+});
+
+describe('normalizeSampleCode with bidi marks (P-M2-1)', () => {
+  it('reads a code pasted from a right-to-left chat', () => {
+    expect(
+      normalizeSampleCode('\u2067\u200fFREE-TON-\u200eABCDEFGHJK\u2069')
+    ).toBe('FREE-TON-ABCDEFGHJK');
   });
 });

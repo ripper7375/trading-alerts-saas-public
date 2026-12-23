@@ -90,6 +90,11 @@ export type RedeemResult =
       durationDays: number;
       /** true when the days were added after a pass or a trial that was still running */
       stacked: boolean;
+      /**
+       * Days the customer still had (a running pass or trial), rounded up, that
+       * the new days were added after; 0 when not stacked.
+       */
+      carriedDays: number;
     }
   | {
       ok: false;
@@ -348,6 +353,10 @@ async function redeemInTransaction(
   );
   const newExpiresAt = stackedExpiry(base, code.durationDays, now.getTime());
   const stacked = base.getTime() > now.getTime();
+  // Same rounding as a bank transfer's "days carried over" (lib/transfer/review.ts).
+  const carriedDays = stacked
+    ? Math.ceil((base.getTime() - now.getTime()) / DAY_MS)
+    : 0;
 
   const ceiling = now.getTime() + MAX_STACK_DAYS * DAY_MS;
   if (newExpiresAt.getTime() > ceiling) {
@@ -425,7 +434,10 @@ async function redeemInTransaction(
       userId,
       type: 'SUBSCRIPTION',
       title: 'PRO pass activated',
-      body: `Your PRO pass is active until ${newExpiresAt.toISOString().slice(0, 10)}.`,
+      body:
+        carriedDays > 0
+          ? `Your PRO pass is active until ${newExpiresAt.toISOString().slice(0, 16).replace('T', ' ')} UTC. The days you still had were kept: ${carriedDays}. Your new pass starts after them.`
+          : `Your PRO pass is active until ${newExpiresAt.toISOString().slice(0, 10)}.`,
       priority: 'HIGH',
       link: '/settings/billing',
     },
@@ -471,5 +483,6 @@ async function redeemInTransaction(
     expiresAt: newExpiresAt,
     durationDays: code.durationDays,
     stacked,
+    carriedDays,
   };
 }

@@ -74,6 +74,11 @@ loading state for one request before the "already PRO" notice.
 | Code redeemed during a no-card trial                | Follows the "subscribe before the trial ends" rule     |
 | dLocal early renewal (`renew_now`)                  | Existing feature; dLocal is being retired              |
 
+**Free sample codes (D-2, Davin 2026-12-22):** a trial that came from a free sample code
+(`TrialGrant.path = 'sample_code'`) earns **no** bonus month on a transfer paid during it. Its
+days are still carried over (`start = max(now, trial end, current expiry)`). The `no_card` and
+`card` trials keep the bonus (`lib/transfer/review.ts`).
+
 ## 4. Eligibility matrix as implemented
 
 Rows are what the account holds, columns what the user tries.

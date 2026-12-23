@@ -7,8 +7,8 @@
  * reseller codes' 31-symbol alphabet, drawn with `crypto.randomInt` (about 49.5 bits).
  * `SAMPLE_CODE_PATTERN` is the expression of `SampleCode_format_chk`; a test pins the two together.
  *
- * No `server-only` import: the pure parts are shared with the unit tests. Typed-input
- * normalisation belongs to redemption (Milestone 2).
+ * No `server-only` import: the pure parts are shared with the unit tests. `normalizeSampleCode`
+ * undoes typed or pasted input the same way the reseller codes do (`canonicalizeTypedCode`).
  *
  * @module lib/sample-code/code-generator
  */
@@ -18,6 +18,7 @@ import { randomInt } from 'crypto';
 import {
   RESELLER_CODE_ALPHABET,
   RESELLER_CODE_SUFFIX_LENGTH,
+  canonicalizeTypedCode,
   isValidPartnerHandle,
 } from '@/lib/reseller/code-generator';
 
@@ -25,6 +26,17 @@ export const SAMPLE_CODE_ADMIN_TAG = 'DAVIN';
 
 /** The same expression as `SampleCode_format_chk` in the M1 migration. */
 export const SAMPLE_CODE_PATTERN = /^FREE-[A-Z0-9]{2,12}-[2-9A-HJKMNP-Z]{10}$/;
+
+/** How a canonical sample code starts (a paid reseller code starts with `DAVIN-`). */
+export const SAMPLE_CODE_PREFIX = 'FREE-';
+
+/** The canonical form of a typed or pasted sample code, or null when it is not one. */
+export function normalizeSampleCode(raw: unknown): string | null {
+  const canonical = canonicalizeTypedCode(raw);
+  return canonical !== null && SAMPLE_CODE_PATTERN.test(canonical)
+    ? canonical
+    : null;
+}
 
 /** A free or paid code anywhere inside a text. */
 const CODE_IN_TEXT = /(?:FREE|DAVIN)-[A-Z0-9]{2,12}-[2-9A-HJKMNP-Z]{10}/gi;

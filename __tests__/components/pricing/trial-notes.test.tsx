@@ -173,6 +173,29 @@ describe('a signed-in account', () => {
     );
   });
 
+  it('in a no-card or free sample trial sees the end date and no cancel line', async () => {
+    subscriptionAnswer({
+      displayState: 'FREE',
+      subscription: null,
+      trial: {
+        status: 'ACTIVE',
+        endsAt: '2099-12-15T10:00:00.000Z',
+        eligibleForCardTrial: false,
+        path: 'sample_code',
+      },
+    });
+    render(<TierComparison />);
+    await waitFor(() =>
+      expect(screen.getByTestId('trial-expiry')).toHaveTextContent(
+        'ends on AT(2099-12-15T10:00:00.000Z) (GMT+7)'
+      )
+    );
+    expect(screen.queryByTestId('trial-cancel-link')).toBeNull();
+    expect(screen.getByTestId('trial-footnote')).not.toHaveTextContent(
+      'Cancel Plan'
+    );
+  });
+
   it('whose trial has already ended sees nothing about it', async () => {
     subscriptionAnswer({
       displayState: 'TRIALING',
@@ -205,7 +228,11 @@ describe('a trial that ends while the page is open', () => {
   it('takes the cancel line and the expiry away at the end', () => {
     jest.useFakeTimers({ now: NOW });
     const endsAt = new Date(NOW.getTime() + 5_000);
-    render(<TrialFootnote offer={{ phase: 'in_trial', endsAt }} />);
+    render(
+      <TrialFootnote
+        offer={{ phase: 'in_trial', endsAt, hasCardSubscription: true }}
+      />
+    );
 
     expect(screen.getByTestId('trial-expiry')).toHaveTextContent(
       `ends on AT(${endsAt.toISOString()}) (GMT+7)`

@@ -5,7 +5,8 @@
 /**
  * POST /api/reseller/redeem (Reseller M2): the session check, the body, the
  * shape of every answer (status, no-store, Retry-After, earliestRedeemAt), and
- * that nothing the user typed reaches a log.
+ * that nothing the user typed reaches a log. Free samples M2: `FREE-` codes go
+ * to the sample flow with a first-party device cookie.
  *
  * @module __tests__/api/reseller-redeem.test
  */
@@ -22,6 +23,10 @@ jest.mock('@/lib/auth/auth-throttle', () => ({
 }));
 jest.mock('@/lib/reseller/redeem', () => ({
   redeemResellerCode: (...a: unknown[]) => mockRedeem(...a),
+}));
+const mockSample = jest.fn();
+jest.mock('@/lib/sample-code/redeem', () => ({
+  redeemSampleCode: (...a: unknown[]) => mockSample(...a),
 }));
 
 import { NextRequest } from 'next/server';
@@ -107,6 +112,7 @@ describe('POST /api/reseller/redeem', () => {
       expiresAt: new Date('2027-01-15T12:00:00.000Z'),
       durationDays: 30,
       stacked: true,
+      carriedDays: 5,
     });
     const { status, body, res } = await call(request({ code: CODE }));
     expect(status).toBe(200);
@@ -116,8 +122,12 @@ describe('POST /api/reseller/redeem', () => {
       expiresAt: '2027-01-15T12:00:00.000Z',
       durationDays: 30,
       stacked: true,
+      carriedDays: 5,
     });
     expect(res.headers.get('cache-control')).toBe('no-store');
+    // A paid code needs no device cookie.
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(mockSample).not.toHaveBeenCalled();
   });
 
   it('answers the refusal status and code, with no-store', async () => {
@@ -186,6 +196,148 @@ describe('POST /api/reseller/redeem', () => {
       expect([undefined, 42]).toContain(arg.rawCode);
     }
   );
+
+  describe('free sample codes', () => {
+    const SAMPLE = 'FREE-TON-ABCDEFGHJK';
+    const granted = {
+      ok: true,
+      tier: 'PRO',
+      expiresAt: new Date('2026-12-29T12:00:00.000Z'),
+      durationDays: 7,
+      stacked: false,
+      kind: 'FREE_SAMPLE',
+    };
+    const cookieId = (res: Response): string =>
+      /dt_sample_device=([0-9a-f]{32})/.exec(
+        res.headers.get('set-cookie') ?? ''
+      )?.[1] ?? '';
+
+    it.each([
+      [SAMPLE],
+      [' free-ton-abcdefghjk '],
+      ['ＦＲＥＥ‑TON-ABCDEFGHJK'],
+      ['FREE-​TON-ABCDEFGHJK'],
+    ])('sends %p to the sample flow', async (typed) => {
+      mockSample.mockResolvedValue(granted);
+      const { status, body, res } = await call(
+        request(
+          { code: typed },
+          { 'x-real-ip': '203.0.113.9', 'x-vercel-ip-country': 'TH' }
+        )
+      );
+      expect(status).toBe(200);
+      expect(body).toEqual({
+        ok: true,
+        tier: 'PRO',
+        expiresAt: '2026-12-29T12:00:00.000Z',
+        durationDays: 7,
+        stacked: false,
+        kind: 'FREE_SAMPLE',
+      });
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(mockRedeem).not.toHaveBeenCalled();
+      expect(mockSample).toHaveBeenCalledWith({
+        userId: 'u1',
+        rawCode: typed,
+        ip: '203.0.113.9',
+        country: 'TH',
+        deviceId: cookieId(res),
+      });
+    });
+
+    it('sets an HttpOnly, SameSite=Lax device cookie scoped to this route', async () => {
+      mockSample.mockResolvedValue(granted);
+      const { res } = await call(request({ code: SAMPLE }));
+      const cookie = res.headers.get('set-cookie') ?? '';
+      expect(cookieId(res)).toHaveLength(32);
+      expect(cookie).toContain('HttpOnly');
+      expect(cookie.toLowerCase()).toContain('samesite=lax');
+      expect(cookie).toContain('Path=/api/reseller/redeem');
+      expect(cookie).toContain(`Max-Age=${90 * 24 * 60 * 60}`);
+      expect(cookie).not.toContain('Secure');
+    });
+
+    it('marks the cookie Secure in production', async () => {
+      mockSample.mockResolvedValue(granted);
+      const env = process.env as Record<string, string | undefined>;
+      const before = env['NODE_ENV'];
+      env['NODE_ENV'] = 'production';
+      try {
+        const { res } = await call(request({ code: SAMPLE }));
+        expect(res.headers.get('set-cookie')).toContain('Secure');
+      } finally {
+        env['NODE_ENV'] = before;
+      }
+    });
+
+    it('keeps the id the browser already has, and replaces a malformed one', async () => {
+      mockSample.mockResolvedValue(granted);
+      const known = 'a'.repeat(32);
+      await call(
+        request({ code: SAMPLE }, { cookie: `dt_sample_device=${known}` })
+      );
+      expect(mockSample.mock.calls[0]?.[0]).toMatchObject({ deviceId: known });
+
+      await call(
+        request({ code: SAMPLE }, { cookie: 'dt_sample_device=<script>' })
+      );
+      expect(mockSample.mock.calls[1]?.[0]?.deviceId).toMatch(/^[0-9a-f]{32}$/);
+    });
+
+    it('answers a refusal with its status, code and Retry-After, and still sets the cookie', async () => {
+      mockSample.mockResolvedValue({
+        ok: false,
+        code: 'RATE_LIMITED',
+        status: 429,
+        retryAfterSeconds: 60,
+      });
+      const { status, body, res } = await call(request({ code: SAMPLE }));
+      expect(status).toBe(429);
+      expect(body).toEqual({
+        ok: false,
+        code: 'RATE_LIMITED',
+        retryAfterSeconds: 60,
+      });
+      expect(res.headers.get('retry-after')).toBe('60');
+      expect(cookieId(res)).toHaveLength(32);
+    });
+
+    it('sets no device cookie while the program is switched off (P-M2-1)', async () => {
+      mockSample.mockResolvedValue({
+        ok: false,
+        code: 'SAMPLE_PROGRAM_DISABLED',
+        status: 503,
+      });
+      const { status, body, res } = await call(request({ code: SAMPLE }));
+      expect(status).toBe(503);
+      expect(body).toEqual({ ok: false, code: 'SAMPLE_PROGRAM_DISABLED' });
+      expect(res.headers.get('set-cookie')).toBeNull();
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    });
+
+    it('logs no code, cookie or address when the sample flow throws', async () => {
+      const spy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      mockSample.mockRejectedValue(new Error(`boom for ${SAMPLE}`));
+      const { status, body } = await call(
+        request(
+          { code: SAMPLE },
+          {
+            'x-real-ip': '203.0.113.9',
+            cookie: `dt_sample_device=${'a'.repeat(32)}`,
+          }
+        )
+      );
+      expect(status).toBe(500);
+      expect(body).toEqual({ ok: false, code: 'REDEEM_FAILED' });
+      const logs = JSON.stringify(spy.mock.calls);
+      for (const secret of ['FREE-', '203.0.113.9', 'a'.repeat(32)]) {
+        expect(logs).not.toContain(secret);
+      }
+      spy.mockRestore();
+    });
+  });
 
   it('answers 500 REDEEM_FAILED and logs no request text when the redeemer throws', async () => {
     const spy = jest
