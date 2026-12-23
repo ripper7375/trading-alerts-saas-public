@@ -1185,3 +1185,25 @@ describe('the support address', () => {
     expect(email.html + email.text).not.toContain('@tradingalerts.com');
   });
 });
+
+describe('the link used when NEXTAUTH_URL is unset', () => {
+  const configured = process.env['NEXTAUTH_URL'];
+  beforeAll(() => {
+    delete process.env['NEXTAUTH_URL'];
+  });
+  afterAll(() => {
+    process.env['NEXTAUTH_URL'] = configured;
+  });
+
+  const build = (name: string): BuiltEmail =>
+    (BUILDERS[name] as (l: EmailLocale) => BuiltEmail)({ language: 'en-US' });
+
+  it('points at davintrade.app', () => {
+    expect(build('cancellation').html).toContain('https://davintrade.app');
+  });
+
+  it.each(builderNames)('%s never points at the old domain', (name) => {
+    const email = build(name);
+    expect(email.html + email.text).not.toContain('tradingalerts.com');
+  });
+});
