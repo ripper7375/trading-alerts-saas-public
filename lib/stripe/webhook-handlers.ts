@@ -292,6 +292,9 @@ export async function handleCheckoutCompleted(
     // One free trial per card: a card that already had a trial on another
     // account has this one ended now (the first payment is taken at once), and
     // the grant is kept as a `duplicate` that began and ended together.
+    // D-5: the confirmation below promises a free trial only when this checkout
+    // attached one that still stands.
+    let newTrial = false;
     if (session.metadata?.['trial'] === '1') {
       const startedAt = new Date();
       const card = await enforceOneTrialPerCard({
@@ -299,6 +302,9 @@ export async function handleCheckoutCompleted(
         subscriptionId,
         customerId,
       });
+      // The guard answers for this delivery only: on a retry, a trial it ended
+      // the first time can look untouched. Stripe says whether it still runs.
+      newTrial = card.trialStands && (await isStillTrialing(subscriptionId));
       await prisma.trialGrant.upsert({
         where: { userId },
         create: {
@@ -324,7 +330,9 @@ export async function handleCheckoutCompleted(
         user.name || 'User',
         'PRO',
         billingPeriod,
-        amountUsd
+        amountUsd,
+        undefined,
+        { showTrial: newTrial }
       );
     }
 
@@ -334,6 +342,22 @@ export async function handleCheckoutCompleted(
   } catch (error) {
     console.error('[Webhook] Error handling checkout completed:', error);
     throw error;
+  }
+}
+
+/**
+ * D-5: whether Stripe still has the subscription in its trial. When Stripe
+ * cannot be asked, the answer is yes (the card guard's answer then stands):
+ * reading this must never fail the webhook.
+ */
+async function isStillTrialing(subscriptionId: string): Promise<boolean> {
+  try {
+    const subscription =
+      await getStripeClient().subscriptions.retrieve(subscriptionId);
+    return subscription.status === 'trialing';
+  } catch (error) {
+    console.warn('[Webhook] Could not read the trial state:', error);
+    return true;
   }
 }
 
