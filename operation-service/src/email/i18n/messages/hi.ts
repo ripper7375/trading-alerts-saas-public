@@ -303,4 +303,20 @@ export const hi: EmailMessages = {
   'resellerRedeemed.expires':
     '**आपका PRO पास इस तारीख तक सक्रिय है:** {expiresAt}',
   'resellerRedeemed.manageLink': 'बिलिंग सेटिंग खोलें',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'PRO जारी रखने के लिए अपने रीसेलर का PRO पास रिडीम करें, या कोई प्लान चुनें।',
+  'sample.redeemLink': 'PRO पास कोड रिडीम करें',
+  'sample.plansLink': 'प्लान देखें',
+  'sampleStarted.subject': 'आपका मुफ़्त PRO सैंपल शुरू हो गया है',
+  'sampleStarted.heading': 'PRO में आपका स्वागत है',
+  'sampleStarted.body':
+    'आपका मुफ़्त PRO सैंपल सक्रिय है। **मुफ़्त PRO के दिन:** {days}',
+  'sampleStarted.expires':
+    '**आपकी मुफ़्त PRO पहुँच इस तारीख को समाप्त होगी:** {date}',
+  'sampleEnding.subject': 'आपका मुफ़्त PRO सैंपल {date} को समाप्त होगा',
+  'sampleEnding.heading': 'आपका मुफ़्त PRO सैंपल समाप्त होने वाला है',
+  'sampleEnding.body': 'आपका मुफ़्त PRO सैंपल {date} को समाप्त होगा।',
+  'sampleEnding.notice':
+    'आपका मुफ़्त PRO सैंपल {date} को समाप्त होगा। अपने रीसेलर का PRO पास रिडीम करें, या कोई प्लान चुनें।',
 };

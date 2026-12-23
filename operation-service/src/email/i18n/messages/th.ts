@@ -310,4 +310,19 @@ export const th: EmailMessages = {
     'โค้ดของคุณถูกใช้แล้ว และเพิ่ม PRO **{days} วัน** ให้บัญชีของคุณ',
   'resellerRedeemed.expires': '**พาส PRO ใช้งานได้ถึง:** {expiresAt}',
   'resellerRedeemed.manageLink': 'เปิดการตั้งค่าการเรียกเก็บเงิน',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'หากต้องการใช้ PRO ต่อ ให้แลกพาส PRO จากตัวแทนจำหน่ายของคุณ หรือเลือกแพ็กเกจ',
+  'sample.redeemLink': 'แลกโค้ดพาส PRO',
+  'sample.plansLink': 'ดูแพ็กเกจ',
+  'sampleStarted.subject': 'สิทธิ์ทดลอง PRO ฟรีของคุณเริ่มแล้ว',
+  'sampleStarted.heading': 'ยินดีต้อนรับสู่ PRO',
+  'sampleStarted.body':
+    'สิทธิ์ทดลอง PRO ฟรีของคุณเปิดใช้งานแล้ว **จำนวนวันใช้ PRO ฟรี:** {days} วัน',
+  'sampleStarted.expires': '**สิทธิ์ใช้ PRO ฟรีของคุณจะสิ้นสุดวันที่:** {date}',
+  'sampleEnding.subject': 'สิทธิ์ทดลอง PRO ฟรีของคุณจะสิ้นสุดวันที่ {date}',
+  'sampleEnding.heading': 'สิทธิ์ทดลอง PRO ฟรีของคุณใกล้สิ้นสุดแล้ว',
+  'sampleEnding.body': 'สิทธิ์ทดลอง PRO ฟรีของคุณจะสิ้นสุดวันที่ {date}',
+  'sampleEnding.notice':
+    'สิทธิ์ทดลอง PRO ฟรีของคุณจะสิ้นสุดวันที่ {date} แลกพาส PRO จากตัวแทนจำหน่ายของคุณ หรือเลือกแพ็กเกจ',
 };

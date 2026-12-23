@@ -323,4 +323,19 @@ export const it: EmailMessages = {
   'resellerRedeemed.expires':
     '**Il tuo pass PRO è attivo fino al:** {expiresAt}',
   'resellerRedeemed.manageLink': 'Apri le impostazioni di fatturazione',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'Per continuare con PRO, riscatta un pass PRO del tuo rivenditore oppure scegli un piano.',
+  'sample.redeemLink': 'Riscatta un codice pass PRO',
+  'sample.plansLink': 'Vedi i piani',
+  'sampleStarted.subject': 'La tua prova omaggio PRO è iniziata',
+  'sampleStarted.heading': 'Benvenuto in PRO',
+  'sampleStarted.body':
+    'La tua prova omaggio PRO è attiva. **Giorni di PRO gratuiti:** {days}.',
+  'sampleStarted.expires': '**Il tuo accesso PRO gratuito termina il:** {date}',
+  'sampleEnding.subject': 'La tua prova omaggio PRO termina il {date}',
+  'sampleEnding.heading': 'La tua prova omaggio PRO sta per terminare',
+  'sampleEnding.body': 'La tua prova omaggio PRO termina il {date}.',
+  'sampleEnding.notice':
+    'La tua prova omaggio PRO termina il {date}. Riscatta un pass PRO del tuo rivenditore oppure scegli un piano.',
 };

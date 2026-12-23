@@ -315,4 +315,19 @@ export const tr: EmailMessages = {
     'Kodunuz kullanıldı ve hesabınıza **{days} günlük** PRO eklendi.',
   'resellerRedeemed.expires': '**PRO geçişinizin bitiş tarihi:** {expiresAt}',
   'resellerRedeemed.manageLink': 'Fatura ayarlarını aç',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    "PRO'ya devam etmek için satıcınızdan aldığınız bir PRO geçişini kullanın veya bir plan seçin.",
+  'sample.redeemLink': 'PRO geçiş kodu kullan',
+  'sample.plansLink': 'Planları gör',
+  'sampleStarted.subject': 'Ücretsiz PRO denemeniz başladı',
+  'sampleStarted.heading': "PRO'ya hoş geldiniz",
+  'sampleStarted.body':
+    'Ücretsiz PRO denemeniz etkin. **Ücretsiz PRO gün sayısı:** {days}.',
+  'sampleStarted.expires': '**Ücretsiz PRO erişiminizin bitiş tarihi:** {date}',
+  'sampleEnding.subject': 'Ücretsiz PRO denemeniz {date} tarihinde bitiyor',
+  'sampleEnding.heading': 'Ücretsiz PRO denemeniz bitmek üzere',
+  'sampleEnding.body': 'Ücretsiz PRO denemeniz {date} tarihinde bitiyor.',
+  'sampleEnding.notice':
+    'Ücretsiz PRO denemeniz {date} tarihinde bitiyor. Satıcınızdan aldığınız bir PRO geçişini kullanın veya bir plan seçin.',
 };

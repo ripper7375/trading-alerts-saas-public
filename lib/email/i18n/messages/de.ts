@@ -181,7 +181,7 @@ export const de: EmailMessages = {
   'subscription.trial':
     '7 Tage kostenlos testen: Ihre Karte wird erst belastet, wenn die Testphase endet.',
   'subscription.carried':
-    'Du hattest noch Tage in deinem früheren Tarif oder deiner Testphase übrig. Sie bleiben erhalten: Deine neue Zahlung beginnt danach. **Übertragene Tage:** {days}. **Dein PRO läuft jetzt bis:** {date}.',
+    'Sie hatten noch Tage in Ihrem früheren Tarif oder Ihrer Testphase übrig. Sie bleiben erhalten: Ihre neue Zahlung beginnt danach. **Übertragene Tage:** {days}. **Ihr PRO läuft jetzt bis:** {date}.',
   'subscription.proHeading': 'Das erhalten Sie mit Pro:',
   'subscription.pro1':
     '**100 Preisalarme** - Verpassen Sie keine Handelschance',
@@ -290,25 +290,25 @@ export const de: EmailMessages = {
   'commission.rate': '**Provisionssatz:** {percent} % der Abonnementeinnahmen',
   'commission.button': 'Dashboard ansehen',
   'commission.subject': 'Provision verdient! {amount} - {app}',
-  'trialEnding.subject': 'Dein kostenloser Test endet am {date}',
-  'trialEnding.heading': 'Dein kostenloser Test läuft bald ab',
-  'trialEnding.body': 'Dein 7-tägiger kostenloser PRO-Test endet am {date}.',
+  'trialEnding.subject': 'Ihr kostenloser Test endet am {date}',
+  'trialEnding.heading': 'Ihr kostenloser Test läuft bald ab',
+  'trialEnding.body': 'Ihr 7-tägiger kostenloser PRO-Test endet am {date}.',
   'trialEnding.pay':
-    'Um PRO zu behalten, bezahle vorher per Banküberweisung oder PromptPay. Die Zahlungsseite zeigt den aktuellen Betrag.',
+    'Um PRO zu behalten, bezahlen Sie vorher per Banküberweisung oder PromptPay. Die Zahlungsseite zeigt den aktuellen Betrag.',
   'trialEnding.bonus':
-    'Wenn du vor Ende des Tests überweist, bekommst du einen Monat zusätzlich gratis.',
+    'Wenn Sie vor Ende des Tests überweisen, bekommen Sie einen Monat zusätzlich gratis.',
   'trialEnding.notice':
-    'Dein kostenloser PRO-Test endet am {date}. Bezahle vorher per Banküberweisung oder PromptPay, um PRO zu behalten.',
-  'renewal.subject': 'Dein PRO-Zugang endet am {date}',
-  'renewal.heading': 'Zeit, deinen PRO-Zugang zu verlängern',
+    'Ihr kostenloser PRO-Test endet am {date}. Bezahlen Sie vorher per Banküberweisung oder PromptPay, um PRO zu behalten.',
+  'renewal.subject': 'Ihr PRO-Zugang endet am {date}',
+  'renewal.heading': 'Zeit, Ihren PRO-Zugang zu verlängern',
   'renewal.body':
-    'Dein vorausbezahlter PRO-Zugang endet am {date}. Er verlängert sich nicht automatisch.',
+    'Ihr vorausbezahlter PRO-Zugang endet am {date}. Er verlängert sich nicht automatisch.',
   'renewal.pay':
-    'Um fortzufahren, bezahle per Banküberweisung oder PromptPay. Der neue Zeitraum beginnt, wenn der aktuelle endet, du verlierst also durch frühes Bezahlen keine Tage.',
+    'Um fortzufahren, bezahlen Sie per Banküberweisung oder PromptPay. Der neue Zeitraum beginnt, wenn der aktuelle endet, Sie verlieren also durch frühes Bezahlen keine Tage.',
   'renewal.notice':
-    'Dein PRO-Zugang endet am {date}. Verlängere per Banküberweisung oder PromptPay; durch frühes Bezahlen verlierst du keine Tage.',
+    'Ihr PRO-Zugang endet am {date}. Verlängern Sie per Banküberweisung oder PromptPay; durch frühes Bezahlen verlieren Sie keine Tage.',
   'reminder.otherwise':
-    'Wenn du nichts tust, wechselt dein Konto zurück zum FREE-Tarif. Es wird nichts abgebucht.',
+    'Wenn Sie nichts tun, wechselt Ihr Konto zurück zum FREE-Tarif. Es wird nichts abgebucht.',
   'reminder.payLink': 'Zahlungsseite öffnen',
   'resellerRedeemed.subject': 'Ihr PRO-Pass ist aktiv - Trading Alerts',
   'resellerRedeemed.heading': 'PRO-Pass aktiviert',
@@ -316,4 +316,19 @@ export const de: EmailMessages = {
     'Ihr Code wurde eingelöst und **{days} Tage** PRO wurden Ihrem Konto hinzugefügt.',
   'resellerRedeemed.expires': '**Ihr PRO-Pass ist aktiv bis:** {expiresAt}',
   'resellerRedeemed.manageLink': 'Abrechnungseinstellungen öffnen',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'Um PRO weiter zu nutzen, lösen Sie einen PRO-Pass Ihres Resellers ein oder wählen Sie einen Tarif.',
+  'sample.redeemLink': 'PRO-Pass-Code einlösen',
+  'sample.plansLink': 'Tarife ansehen',
+  'sampleStarted.subject': 'Ihr kostenloses PRO-Probeangebot hat begonnen',
+  'sampleStarted.heading': 'Willkommen bei PRO',
+  'sampleStarted.body':
+    'Ihr kostenloses PRO-Probeangebot ist aktiv. **Kostenlose PRO-Tage:** {days}.',
+  'sampleStarted.expires': '**Ihr kostenloser PRO-Zugang endet am:** {date}',
+  'sampleEnding.subject': 'Ihr kostenloses PRO-Probeangebot endet am {date}',
+  'sampleEnding.heading': 'Ihr kostenloses PRO-Probeangebot läuft bald ab',
+  'sampleEnding.body': 'Ihr kostenloses PRO-Probeangebot endet am {date}.',
+  'sampleEnding.notice':
+    'Ihr kostenloses PRO-Probeangebot endet am {date}. Lösen Sie einen PRO-Pass Ihres Resellers ein oder wählen Sie einen Tarif.',
 };

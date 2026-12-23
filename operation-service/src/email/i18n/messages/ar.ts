@@ -299,4 +299,19 @@ export const ar: EmailMessages = {
     'تم استرداد الرمز الخاص بك وإضافة **{days} يومًا** من PRO إلى حسابك.',
   'resellerRedeemed.expires': '**باقة PRO مفعّلة حتى:** {expiresAt}',
   'resellerRedeemed.manageLink': 'افتح إعدادات الفوترة',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'للاستمرار مع PRO، استرد باقة PRO من الموزّع الخاص بك أو اختر خطة.',
+  'sample.redeemLink': 'استرداد رمز باقة PRO',
+  'sample.plansLink': 'عرض الخطط',
+  'sampleStarted.subject': 'بدأت عينة PRO المجانية',
+  'sampleStarted.heading': 'مرحبًا بك في PRO',
+  'sampleStarted.body':
+    'عينة PRO المجانية مفعّلة الآن. **أيام PRO المجانية:** {days}.',
+  'sampleStarted.expires': '**ينتهي وصولك المجاني إلى PRO في:** {date}',
+  'sampleEnding.subject': 'تنتهي عينة PRO المجانية في {date}',
+  'sampleEnding.heading': 'عينة PRO المجانية على وشك الانتهاء',
+  'sampleEnding.body': 'تنتهي عينة PRO المجانية في {date}.',
+  'sampleEnding.notice':
+    'تنتهي عينة PRO المجانية في {date}. استرد باقة PRO من الموزّع الخاص بك أو اختر خطة.',
 };

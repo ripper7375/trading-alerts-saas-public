@@ -308,4 +308,19 @@ export const ja: EmailMessages = {
     'コードが利用され、アカウントにPROの**{days}日分**が追加されました。',
   'resellerRedeemed.expires': '**PROパスの有効期限：** {expiresAt}',
   'resellerRedeemed.manageLink': 'お支払い設定を開く',
+  // ── Free sample trial (M3) ──
+  'sample.continue':
+    'PRO を継続するには、販売代理店の PRO パスを利用するか、プランをお選びください。',
+  'sample.redeemLink': 'PRO パスコードを利用する',
+  'sample.plansLink': 'プランを見る',
+  'sampleStarted.subject': 'PRO 無料サンプルが始まりました',
+  'sampleStarted.heading': 'PRO へようこそ',
+  'sampleStarted.body':
+    'PRO 無料サンプルが有効になりました。**PRO の無料日数：** {days}',
+  'sampleStarted.expires': '**PRO の無料利用期限：** {date}',
+  'sampleEnding.subject': 'PRO 無料サンプルは {date} に終了します',
+  'sampleEnding.heading': 'PRO 無料サンプルがまもなく終了します',
+  'sampleEnding.body': 'PRO 無料サンプルは {date} に終了します。',
+  'sampleEnding.notice':
+    'PRO 無料サンプルは {date} に終了します。販売代理店の PRO パスを利用するか、プランをお選びください。',
 };

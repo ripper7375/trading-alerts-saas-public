@@ -27,6 +27,8 @@ import {
   buildPayoutDetailsChangedEmail,
   buildPlanSwitchScheduledEmail,
   buildResellerCodeRedeemedEmail,
+  buildSampleTrialEndingReminderEmail,
+  buildSampleTrialStartedEmail,
   buildSubscriptionCanceledEmail,
   buildSubscriptionConfirmationEmail,
   buildSubscriptionResumedEmail,
@@ -56,6 +58,17 @@ const BUILDERS: Record<string, (locale: EmailLocale) => BuiltEmail> = {
       name: 'Ada',
       days: 30,
       expiresAt: new Date('2027-01-15T12:00:00.000Z'),
+    }),
+  sampleStarted: (l) =>
+    buildSampleTrialStartedEmail(l, {
+      name: 'Ada',
+      days: 7,
+      expiresAt: new Date('2026-12-30T03:30:00.000Z'),
+    }),
+  sampleEnding: (l) =>
+    buildSampleTrialEndingReminderEmail(l, {
+      name: 'Ada',
+      endsAt: new Date('2026-12-30T03:30:00.000Z'),
     }),
   affiliateWelcome: (l) =>
     buildAffiliateWelcomeEmail(l, { name: 'Ada', codesDistributed: 12 }),

@@ -8,6 +8,8 @@ import {
 import {
   sendEmail,
   sendPayoutDetailsChangedEmail,
+  sendSampleTrialEndingReminderEmail,
+  sendSampleTrialStartedEmail,
   sendSubscriptionConfirmationEmail,
 } from '../email/email.util';
 import {
@@ -30,6 +32,8 @@ jest.mock('../email/email.util', () => ({
   sendEmail: jest.fn(),
   sendSubscriptionConfirmationEmail: jest.fn(),
   sendPayoutDetailsChangedEmail: jest.fn(),
+  sendSampleTrialEndingReminderEmail: jest.fn(),
+  sendSampleTrialStartedEmail: jest.fn(),
 }));
 jest.mock('../email/subscription-email.util', () => ({
   sendAffiliateCommissionEmail: jest.fn(),
@@ -1823,6 +1827,240 @@ describe('OutboxConsumerService', () => {
       const retry = await service.processEvent(makeEvent('TIER_DOWNGRADED'));
       expect(retry).toEqual({ status: 'processed' });
       expect(mockSendCancellationEmail).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('free sample trial (M3)', () => {
+    const mockStarted = sendSampleTrialStartedEmail as jest.MockedFunction<
+      typeof sendSampleTrialStartedEmail
+    >;
+    const mockEnding =
+      sendSampleTrialEndingReminderEmail as jest.MockedFunction<
+        typeof sendSampleTrialEndingReminderEmail
+      >;
+    const later = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    const started = () => ({
+      expiresAt: later.toISOString(),
+      durationDays: 7,
+      codeLast4: 'WXYZ',
+    });
+
+    beforeEach(() => {
+      mockStarted.mockResolvedValue({ success: true });
+      mockEnding.mockResolvedValue({ success: true });
+    });
+
+    describe('SAMPLE_TRIAL_STARTED', () => {
+      it('sends the welcome e-mail with the days and the end date, and nothing of the code', async () => {
+        const result = await service.processEvent(
+          makeEvent('SAMPLE_TRIAL_STARTED', started())
+        );
+
+        expect(result).toEqual({ status: 'processed' });
+        expect(mockStarted).toHaveBeenCalledWith('ada@example.com', 'Ada', {
+          days: 7,
+          expiresAt: later,
+        });
+        expect(JSON.stringify(mockStarted.mock.calls)).not.toContain('WXYZ');
+        expect(createNotification).not.toHaveBeenCalled();
+        expect(redis.publish).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['an empty payload', {}],
+        ['no end date', { durationDays: 7 }],
+        ['an unreadable end date', { expiresAt: 'soon', durationDays: 7 }],
+        ['no day count', { expiresAt: '2027-01-01T00:00:00.000Z' }],
+        [
+          'a day count that is not a number',
+          { expiresAt: '2027-01-01T00:00:00.000Z', durationDays: '7' },
+        ],
+        [
+          'zero days',
+          { expiresAt: '2027-01-01T00:00:00.000Z', durationDays: 0 },
+        ],
+        [
+          'a fractional day count',
+          { expiresAt: '2027-01-01T00:00:00.000Z', durationDays: 7.5 },
+        ],
+      ])(
+        'is skipped, not retried, with %s',
+        async (_label, payload: Record<string, unknown>) => {
+          const warn = jest.spyOn(console, 'warn').mockImplementation();
+
+          const result = await service.processEvent(
+            makeEvent('SAMPLE_TRIAL_STARTED', {
+              ...payload,
+              codeLast4: 'WXYZ',
+            })
+          );
+
+          expect(result).toEqual({
+            status: 'skipped',
+            reason: 'invalid-payload',
+          });
+          expect(mockStarted).not.toHaveBeenCalled();
+          expect(redis.set).not.toHaveBeenCalled();
+          expect(JSON.stringify(warn.mock.calls)).not.toMatch(
+            /WXYZ|ada@example\.com/
+          );
+          warn.mockRestore();
+        }
+      );
+
+      it.each([
+        ['a minute ago', 60 * 1000],
+        ['ten days ago', 10 * 24 * 60 * 60 * 1000],
+      ])(
+        'is not sent when the sample ended %s, and is not retried',
+        async (_label, ago) => {
+          const result = await service.processEvent(
+            makeEvent('SAMPLE_TRIAL_STARTED', {
+              ...started(),
+              expiresAt: new Date(Date.now() - ago).toISOString(),
+            })
+          );
+
+          expect(result).toEqual({ status: 'skipped', reason: 'stale-sample' });
+          expect(mockStarted).not.toHaveBeenCalled();
+          expect(redis.set).not.toHaveBeenCalled();
+        }
+      );
+
+      it('is retried when the e-mail cannot be sent, and then sends once', async () => {
+        mockStarted.mockResolvedValueOnce({
+          success: false,
+          error: 'Resend is down',
+        });
+        const event = makeEvent('SAMPLE_TRIAL_STARTED', started());
+
+        await expect(service.processEvent(event)).rejects.toThrow(
+          'Resend is down'
+        );
+        await expect(service.processEvent(event)).resolves.toEqual({
+          status: 'processed',
+        });
+        await expect(service.processEvent(event)).resolves.toEqual({
+          status: 'skipped',
+          reason: 'duplicate',
+        });
+        expect(mockStarted).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    describe('SAMPLE_TRIAL_ENDING_REMINDER', () => {
+      const event = (payload: Record<string, unknown>) =>
+        makeEvent('SAMPLE_TRIAL_ENDING_REMINDER', payload);
+
+      it('sends the sample reminder, not the trial one, and leaves a notice that opens /redeem', async () => {
+        const result = await service.processEvent(
+          event({ endsAt: later.toISOString() })
+        );
+
+        expect(result).toEqual({ status: 'processed' });
+        expect(mockEnding).toHaveBeenCalledWith(
+          'ada@example.com',
+          'Ada',
+          later
+        );
+        expect(sendTrialEndingReminderEmail).not.toHaveBeenCalled();
+        expect(sendPrepaidExpiringReminderEmail).not.toHaveBeenCalled();
+        expect(createNotification).toHaveBeenCalledWith({
+          data: {
+            userId: 'user_1',
+            type: 'SUBSCRIPTION',
+            priority: 'HIGH',
+            title: 'Your free PRO sample is ending soon',
+            body: expect.stringContaining('Redeem a PRO pass'),
+            link: '/redeem',
+          },
+        });
+      });
+
+      it('is not sent once its date has passed', async () => {
+        const result = await service.processEvent(
+          event({ endsAt: new Date(Date.now() - 60 * 1000).toISOString() })
+        );
+
+        expect(result).toEqual({ status: 'skipped', reason: 'stale-reminder' });
+        expect(mockEnding).not.toHaveBeenCalled();
+        expect(createNotification).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['no date', {}],
+        ['an unreadable date', { endsAt: 'soon' }],
+        ['a number for a date', { endsAt: 1_800_000_000_000 }],
+      ])(
+        'is skipped, not retried, with %s',
+        async (_label, payload: Record<string, unknown>) => {
+          const result = await service.processEvent(event(payload));
+
+          expect(result).toEqual({
+            status: 'skipped',
+            reason: 'invalid-payload',
+          });
+          expect(mockEnding).not.toHaveBeenCalled();
+        }
+      );
+
+      it('is retried, with no notice yet, when the e-mail cannot be sent', async () => {
+        mockEnding.mockResolvedValue({
+          success: false,
+          error: 'Resend is down',
+        });
+
+        await expect(
+          service.processEvent(event({ endsAt: later.toISOString() }))
+        ).rejects.toThrow('Resend is down');
+        expect(createNotification).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('TIER_UPGRADED newTrial (D-5)', () => {
+      const card = (extra: Record<string, unknown> = {}) =>
+        makeEvent('TIER_UPGRADED', {
+          tier: 'PRO',
+          provider: 'STRIPE',
+          billingPeriod: 'monthly',
+          priceUsd: 35,
+          ...extra,
+        });
+      const plain = ['ada@example.com', 'Ada', 'PRO', 'monthly', 35] as const;
+
+      it('prints no free trial line when the checkout attached none', async () => {
+        await service.processEvent(card({ newTrial: false }));
+        expect(mockSendSubscriptionConfirmationEmail.mock.calls[0]).toEqual([
+          ...plain,
+          undefined,
+          { showTrial: false },
+        ]);
+      });
+
+      it.each([
+        ['true', { newTrial: true }],
+        ['absent (an older money-service)', {}],
+        ['not a boolean', { newTrial: 'false' }],
+      ])(
+        'keeps the free trial line when newTrial is %s',
+        async (_label, extra: Record<string, unknown>) => {
+          await service.processEvent(card(extra));
+          expect(mockSendSubscriptionConfirmationEmail.mock.calls[0]).toEqual([
+            ...plain,
+          ]);
+        }
+      );
+
+      it('never turns the line on for a bank transfer', async () => {
+        await service.processEvent(
+          card({ provider: 'BANK_TRANSFER', newTrial: true })
+        );
+        expect(mockSendSubscriptionConfirmationEmail.mock.calls[0]).toEqual([
+          ...plain,
+          undefined,
+          { showTrial: false },
+        ]);
+      });
     });
   });
 });
