@@ -5,9 +5,11 @@ P-M3-5, then Davin's fix pass for the five Minor review findings that came from 
 
 ## Status
 
-Built, reviewed, fixed and verified on current `main`. **PR 3A is committed on
-`feat/free-sample-m3a-messaging` and opened for review. Nothing is merged or deployed**, PR 3B and 3C
-are not committed yet, and `sample_code_program_enabled` is untouched.
+**PR 3A is merged and deployed** (PR 647, `3a6e68cd`): `operation-service`, its worker and the Vercel
+frontend were healthy afterwards. **PR 3B is opened for review** on
+`feat/free-sample-m3b-money-service`, **not merged**; it also carries this handoff. **PR 3C is not
+committed yet.** `main` had not changed the files of either at `88912c17`.
+`sample_code_program_enabled` was not changed.
 
 ## Base and worktree
 
@@ -60,8 +62,19 @@ It touches `lib/`, so merging it redeploys the monolith too.
 ## Review findings and fixes
 
 Independent review (P-M3-1), a fresh read-only agent on Opus: **PASS**, no Critical or Important
-finding, seven Minor. It reviewed the code **before** the fixes below; the fixes have not been
-independently reviewed.
+finding, seven Minor. It reviewed the code **before** the fixes below.
+
+Second review, of the fixes only (another fresh read-only agent on Opus, nothing run): **PASS**, all
+five closed, no Critical or Important finding, PR 3B and 3C safe to merge in that order. Two Minor:
+
+- **A (from fix 1), fixed after that review:** `money-service` builds its Stripe client without a
+  timeout (SDK default 80 s per attempt, plus a retry), so a hanging Stripe read could delay the
+  checkout writes for minutes. Checkout now waits at most 5 s for this one read
+  (`TRIAL_STATE_TIMEOUT_MS`) and then keeps the checkout's marker. The test failed without the
+  limit. `money-service` afterwards: jest (93 suites passed, 2 skipped; 1,807 tests passed), `tsc`,
+  build and Prettier exit 0. This change has not been independently reviewed.
+- **B (fix 4), open:** the 20-language test catches copied sentences and the listed words, not every
+  new wording. The current texts are clean.
 
 | #   | Finding                                                                       | Fix                                                                                                                                                                    |
 | --- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
