@@ -3514,7 +3514,7 @@
   "usage.pro_time.history_amount": "Aggiunto: {amount}",
   "usage.pro_time.history_code": "Codice che termina con {last4}",
   "usage.pro_time.history_empty": "Nessuna ricarica da mostrare per ora.",
-  "usage.pro_time.history_note": "Ogni riga è un codice rivenditore che hai riscattato. I suoi giorni sono stati aggiunti alla data di fine del tuo PRO.",
+  "usage.pro_time.history_note": "Ogni riga è un codice che hai riscattato. I suoi giorni sono stati aggiunti alla data di fine del tuo PRO.",
   "nav.profile": "Impostazioni account",
   "nav.security": "Sicurezza e 2FA",
   "nav.sessions_header": "SESSIONI",

@@ -169,7 +169,7 @@ export default async function UsagePage(): Promise<React.ReactElement> {
     empty: dict['usage.pro_time.history_empty'] || 'No top-ups to show yet.',
     note:
       dict['usage.pro_time.history_note'] ||
-      'Each row is a Reseller code you redeemed. Its days were added to your PRO end date.',
+      'Each row is a code you redeemed. Its days were added to your PRO end date.',
   };
 
   return (

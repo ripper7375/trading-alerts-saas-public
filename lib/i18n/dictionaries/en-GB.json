@@ -3514,7 +3514,7 @@
   "usage.pro_time.history_amount": "{amount} added",
   "usage.pro_time.history_code": "Code ending {last4}",
   "usage.pro_time.history_empty": "No top-ups to show yet.",
-  "usage.pro_time.history_note": "Each row is a Reseller code you redeemed. Its days were added to your PRO end date.",
+  "usage.pro_time.history_note": "Each row is a code you redeemed. Its days were added to your PRO end date.",
   "nav.profile": "Account Settings",
   "nav.security": "Security & 2FA",
   "nav.sessions_header": "SESSIONS",

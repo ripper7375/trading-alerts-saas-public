@@ -1,11 +1,12 @@
 /**
  * When the platform next withdraws PRO from an ended Reseller-code plan
- * (design doc §4.5). The meter shows this as "PRO features stay available
- * until about ...", so it must match the scheduler in money-service.
+ * (design doc §4.5) or an ended free-sample trial (D-4). The meter shows this
+ * as "PRO features stay available until about ...", so it must match the
+ * scheduler in money-service.
  *
  * A guard test (plan-check-mirror.test.ts) reads the scheduler source and
- * fails if these expressions drift from the three entries that run the
- * withdrawal job for code plans.
+ * fails if these expressions drift from the entries that run the two
+ * withdrawal jobs.
  *
  * @module lib/billing/pro-countdown/plan-check
  */
@@ -25,6 +26,12 @@ export const PLAN_CHECK_SCHEDULE: readonly string[] = [
   '0 1 * * *',
   '0 4 * * *',
 ];
+
+/**
+ * Mirrors `scheduledExpireNoCardTrials` (hourly, :10), the only job that
+ * withdraws a trial that has no subscription row.
+ */
+export const TRIAL_CHECK_SCHEDULE: readonly string[] = ['10 * * * *'];
 
 const SHAPE = /^(\d{1,2}) (\*|\d{1,2}) \* \* \*$/;
 

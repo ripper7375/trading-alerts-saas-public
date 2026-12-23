@@ -45,7 +45,7 @@
   "usage.pro_time.history_amount": "{amount} شامل کیے گئے",
   "usage.pro_time.history_code": "کوڈ جس کا اختتام {last4} پر ہے",
   "usage.pro_time.history_empty": "ابھی دکھانے کے لیے کوئی ٹاپ اپ نہیں ہے۔",
-  "usage.pro_time.history_note": "ہر قطار ایک ری سیلر کوڈ ہے جو آپ نے استعمال کیا۔ اس کے دن آپ کی PRO اختتامی تاریخ میں شامل کیے گئے۔",
+  "usage.pro_time.history_note": "ہر قطار ایک کوڈ ہے جو آپ نے استعمال کیا۔ اس کے دن آپ کی PRO اختتامی تاریخ میں شامل کیے گئے۔",
   "nav.profile": "اکاؤنٹ کی ترتیبات",
   "nav.security": "سیکیورٹی اور 2FA",
   "nav.billing": "بلنگ اور رسیدیں",

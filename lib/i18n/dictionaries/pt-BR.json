@@ -45,7 +45,7 @@
   "usage.pro_time.history_amount": "Adicionado: {amount}",
   "usage.pro_time.history_code": "Código terminado em {last4}",
   "usage.pro_time.history_empty": "Ainda não há recargas para mostrar.",
-  "usage.pro_time.history_note": "Cada linha é um código de revendedor que você resgatou. Os dias dele foram adicionados à data de término do seu PRO.",
+  "usage.pro_time.history_note": "Cada linha é um código que você resgatou. Os dias dele foram adicionados à data de término do seu PRO.",
   "nav.profile": "Configurações da conta",
   "nav.security": "Segurança e 2FA",
   "nav.billing": "Faturamento e faturas",

@@ -45,7 +45,7 @@
   "usage.pro_time.history_amount": "Đã thêm {amount}",
   "usage.pro_time.history_code": "Mã kết thúc bằng {last4}",
   "usage.pro_time.history_empty": "Chưa có lần nạp thêm nào để hiển thị.",
-  "usage.pro_time.history_note": "Mỗi dòng là một mã đại lý bạn đã dùng. Số ngày của mã đã được cộng vào ngày kết thúc PRO của bạn.",
+  "usage.pro_time.history_note": "Mỗi dòng là một mã bạn đã dùng. Số ngày của mã đã được cộng vào ngày kết thúc PRO của bạn.",
   "nav.profile": "Cài đặt tài khoản",
   "nav.security": "Bảo mật & 2FA",
   "nav.billing": "Thanh toán & hóa đơn",

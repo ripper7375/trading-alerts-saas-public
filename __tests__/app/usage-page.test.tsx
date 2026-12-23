@@ -82,10 +82,11 @@ jest.mock('@/components/usage/top-up-history', () => ({
     labels,
   }: {
     rows: Array<Record<string, unknown>>;
-    labels: { title: string };
+    labels: { title: string; note: string };
   }) => (
     <div
       data-testid="top-up-stub"
+      data-note={labels.note}
       data-last4s={rows.map((row) => row['codeLast4']).join(',')}
       data-keys={rows[0] ? Object.keys(rows[0]).join() : ''}
     >
@@ -231,6 +232,18 @@ describe('UsagePage', () => {
         .getByTestId('pro-countdown-stub')
         .compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+  });
+
+  it('explains the history as redeemed codes, not only Reseller codes', async () => {
+    mockCountdownEnabled.mockReturnValue(true);
+    mockReadCountdown.mockResolvedValue(ACTIVE_SNAPSHOT);
+    mockReadTopUps.mockResolvedValue(TOP_UP_ROWS);
+    await renderUsage('PRO');
+
+    expect(screen.getByTestId('top-up-stub')).toHaveAttribute(
+      'data-note',
+      'Each row is a code you redeemed. Its days were added to your PRO end date.'
+    );
   });
 
   it('shows an empty history for a code plan with no rows', async () => {

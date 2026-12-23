@@ -1,5 +1,6 @@
 import {
   PLAN_CHECK_SCHEDULE,
+  TRIAL_CHECK_SCHEDULE,
   nextPlanCheckAfter,
 } from '@/lib/billing/pro-countdown/plan-check';
 
@@ -40,4 +41,14 @@ it('throws on an expression shape it does not support', () => {
   expect(() => nextPlanCheckAfter(0, ['*/5 * * * *'])).toThrow(
     'Unsupported plan-check cron expression: */5 * * * *'
   );
+});
+
+it('the trial schedule is the single hourly :10 run', () => {
+  expect([...TRIAL_CHECK_SCHEDULE]).toEqual(['10 * * * *']);
+  expect(
+    nextPlanCheckAfter(at('2026-12-21T05:09:59.999Z'), TRIAL_CHECK_SCHEDULE)
+  ).toBe(at('2026-12-21T05:10:00.000Z'));
+  expect(
+    nextPlanCheckAfter(at('2026-12-21T23:10:00.000Z'), TRIAL_CHECK_SCHEDULE)
+  ).toBe(at('2026-12-22T00:10:00.000Z'));
 });

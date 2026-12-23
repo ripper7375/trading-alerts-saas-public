@@ -45,7 +45,7 @@
   "usage.pro_time.history_amount": "{amount} जोड़े गए",
   "usage.pro_time.history_code": "कोड का अंत {last4}",
   "usage.pro_time.history_empty": "अभी दिखाने के लिए कोई टॉप-अप नहीं है।",
-  "usage.pro_time.history_note": "हर पंक्ति एक रीसेलर कोड है जिसे आपने रिडीम किया। उसके दिन आपकी PRO समाप्ति तिथि में जोड़े गए।",
+  "usage.pro_time.history_note": "हर पंक्ति एक कोड है जिसे आपने रिडीम किया। उसके दिन आपकी PRO समाप्ति तिथि में जोड़े गए।",
   "nav.profile": "खाता सेटिंग्स",
   "nav.security": "सुरक्षा और 2FA",
   "nav.billing": "बिलिंग और चालान",

@@ -5,10 +5,14 @@ jest.mock('server-only', () => ({}));
 
 const mockUserFind = jest.fn();
 const mockSubFind = jest.fn();
+const mockGrantFind = jest.fn();
+const mockSlipFind = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
     user: { findUnique: (...a: unknown[]) => mockUserFind(...a) },
     subscription: { findUnique: (...a: unknown[]) => mockSubFind(...a) },
+    trialGrant: { findUnique: (...a: unknown[]) => mockGrantFind(...a) },
+    transferOrder: { findFirst: (...a: unknown[]) => mockSlipFind(...a) },
   },
 }));
 
@@ -37,6 +41,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockUserFind.mockResolvedValue({ tier: 'PRO' });
   mockSubFind.mockResolvedValue(runningRow);
+  mockGrantFind.mockResolvedValue(null);
+  mockSlipFind.mockResolvedValue(null);
 });
 
 describe('readProCountdownSnapshot', () => {
@@ -44,7 +50,7 @@ describe('readProCountdownSnapshot', () => {
     await readProCountdownSnapshot('u1', NOW);
     expect(mockUserFind).toHaveBeenCalledWith({
       where: { id: 'u1' },
-      select: { tier: true },
+      select: { tier: true, trialStatus: true },
     });
     expect(mockSubFind).toHaveBeenCalledWith({
       where: { userId: 'u1' },
@@ -133,4 +139,76 @@ describe('isProCountdownPushEnabled', () => {
     else process.env['PRO_COUNTDOWN_PUSH_ENABLED'] = value;
     expect(isProCountdownPushEnabled()).toBe(expected);
   });
+});
+
+describe('readProCountdownSnapshot for a free-sample trial (D-4)', () => {
+  const sampleGrant = {
+    path: 'sample_code',
+    endsAt: new Date('2026-12-28T05:44:00.000Z'),
+  };
+
+  beforeEach(() => {
+    mockUserFind.mockResolvedValue({ tier: 'PRO', trialStatus: 'ACTIVE' });
+    mockSubFind.mockResolvedValue(null);
+    mockGrantFind.mockResolvedValue(sampleGrant);
+  });
+
+  it('reads the grant and the slip in review with allowlisted columns', async () => {
+    mockSlipFind.mockResolvedValue({
+      submittedAt: new Date('2026-12-27T20:00:00.000Z'),
+    });
+    const snapshot = await readProCountdownSnapshot('u1', NOW);
+    expect(snapshot.state).toBe('ACTIVE');
+    expect(snapshot.endsAt).toBe('2026-12-28T05:44:00.000Z');
+    expect(snapshot.accessEndsAt).toBe('2026-12-28T20:10:00.000Z');
+    expect(mockGrantFind).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      select: { path: true, endsAt: true },
+    });
+    expect(mockSlipFind).toHaveBeenCalledWith({
+      where: {
+        userId: 'u1',
+        status: 'PENDING_REVIEW',
+        submittedAt: { not: null },
+      },
+      orderBy: { submittedAt: 'desc' },
+      select: { submittedAt: true },
+    });
+    expect(mockWarn).not.toHaveBeenCalled();
+  });
+
+  it.each(['no_card', 'card'])(
+    'gives a %s trial no meter and reads no slip',
+    async (path) => {
+      mockGrantFind.mockResolvedValue({ ...sampleGrant, path });
+      const snapshot = await readProCountdownSnapshot('u1', NOW);
+      expect(snapshot.state).toBe('NONE');
+      expect(mockSlipFind).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    ['a FREE user', { tier: 'FREE', trialStatus: 'ACTIVE' }, null],
+    ['a PRO user with no trial', { tier: 'PRO', trialStatus: null }, null],
+    ['a subscriber', { tier: 'PRO', trialStatus: 'ACTIVE' }, runningRow],
+  ])('reads neither grant nor slip for %s', async (_name, user, row) => {
+    mockUserFind.mockResolvedValue(user);
+    mockSubFind.mockResolvedValue(row);
+    await readProCountdownSnapshot('u1', NOW);
+    expect(mockGrantFind).not.toHaveBeenCalled();
+    expect(mockSlipFind).not.toHaveBeenCalled();
+  });
+
+  it('lets a failed grant read reject, so the caller drops the meter', async () => {
+    mockGrantFind.mockRejectedValue(new Error('db down'));
+    await expect(readProCountdownSnapshot('u1', NOW)).rejects.toThrow();
+  });
+});
+
+it('the read does not depend on the free-sample programme switch', () => {
+  const fs = jest.requireActual<typeof import('fs')>('fs');
+  for (const file of ['read.ts', 'resolve.ts', 'top-ups.ts']) {
+    const source = fs.readFileSync(`lib/billing/pro-countdown/${file}`, 'utf8');
+    expect(source).not.toMatch(/sample-code\/config|systemConfig/);
+  }
 });

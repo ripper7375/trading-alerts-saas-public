@@ -1593,7 +1593,7 @@
   "usage.pro_time.history_amount": "Ajouté : {amount}",
   "usage.pro_time.history_code": "Code se terminant par {last4}",
   "usage.pro_time.history_empty": "Aucune recharge à afficher pour le moment.",
-  "usage.pro_time.history_note": "Chaque ligne est un code revendeur que vous avez utilisé. Ses jours ont été ajoutés à la date de fin de votre PRO.",
+  "usage.pro_time.history_note": "Chaque ligne est un code que vous avez utilisé. Ses jours ont été ajoutés à la date de fin de votre PRO.",
   "nav.profile": "Paramètres du compte",
   "nav.security": "Sécurité et 2FA",
   "nav.sessions_header": "SESSIONS",

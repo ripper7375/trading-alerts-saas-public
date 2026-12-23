@@ -45,7 +45,7 @@
   "usage.pro_time.history_amount": "{amount} eklendi",
   "usage.pro_time.history_code": "Sonu {last4} ile biten kod",
   "usage.pro_time.history_empty": "Henüz gösterilecek yükleme yok.",
-  "usage.pro_time.history_note": "Her satır, kullandığınız bir bayi kodudur. Günleri PRO bitiş tarihinize eklendi.",
+  "usage.pro_time.history_note": "Her satır, kullandığınız bir koddur. Günleri PRO bitiş tarihinize eklendi.",
   "nav.profile": "Hesap Ayarları",
   "nav.security": "Güvenlik ve 2FA",
   "nav.billing": "Faturalandırma ve Faturalar",

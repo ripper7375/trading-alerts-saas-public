@@ -1593,7 +1593,7 @@
   "usage.pro_time.history_amount": "已增加 {amount}",
   "usage.pro_time.history_code": "代碼尾碼 {last4}",
   "usage.pro_time.history_empty": "目前沒有可顯示的儲值紀錄。",
-  "usage.pro_time.history_note": "每一列是你已兌換的一組經銷商代碼，其天數已加入你的 PRO 結束日期。",
+  "usage.pro_time.history_note": "每一列是你已兌換的一組代碼，其天數已加入你的 PRO 結束日期。",
   "nav.profile": "帳戶設定",
   "nav.security": "安全與雙重認證",
   "nav.sessions_header": "交易時段",
