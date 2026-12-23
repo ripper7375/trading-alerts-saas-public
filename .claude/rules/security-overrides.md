@@ -89,3 +89,10 @@ js-beautify`. `pretty` calls `beautify.html()` and never loads js-beautify's CLI
   the `@react-email/render@0.0.9 -> pretty -> js-beautify` chain (current `resend` depends only on `postal-mime` and
   `standardwebhooks`) and the `html-to-text` parent no longer resolves `deepmerge@4.3.1`. The review is in the
   gitignored security audit notes, not here.
+
+- **2026-12-23 `resend` 2.1.0 -> 6.50.0 and the unused `@react-email/components` removed (root and
+  `operation-service`): no override, and the two entries of 2026-11-01 above are removed.** Both parents of the
+  `html-to-text` rendering chain had to go; bumping one left it in place. Two traps: `pnpm add resend@^6` alone
+  satisfied its optional peer with the old `@react-email/render` still in the lockfile (`pnpm remove resend`, then
+  add, drops it); and `resend` 6 reads `replyTo`, silently ignoring `reply_to`. The `resend-wire` tests run the real
+  SDK against a stubbed `fetch` to hold the request shape.
