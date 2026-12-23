@@ -34,7 +34,7 @@ export interface BuiltEmail {
 const CARD_URL_FALLBACK = 'http://localhost:3000';
 /** Billing mail kept its own fallback when it was written. */
 const BANNER_URL_FALLBACK = 'https://tradingalerts.com';
-export const SUPPORT_EMAIL = 'support@tradingalerts.com';
+export const SUPPORT_EMAIL = 'support@davintrade.app';
 
 function appUrl(fallback: string): string {
   return process.env['NEXTAUTH_URL'] || fallback;

@@ -1164,3 +1164,24 @@ describe('payment failed: a monthly plan that is no longer on sale', () => {
     expect(build('en-US', flag).text).not.toContain('monthly billing');
   });
 });
+
+describe('the support address', () => {
+  const build = (name: string): BuiltEmail =>
+    (BUILDERS[name] as (l: EmailLocale) => BuiltEmail)({ language: 'en-US' });
+
+  it.each([
+    'resellerRedeemed',
+    'paymentFailed',
+    'subscriptionCanceled',
+    'subscriptionResumed',
+    'subscriptionUpgraded',
+    'planSwitchScheduled',
+  ])('%s links to support@davintrade.app', (name) => {
+    expect(build(name).html).toContain('mailto:support@davintrade.app');
+  });
+
+  it.each(builderNames)('%s names no address at the old domain', (name) => {
+    const email = build(name);
+    expect(email.html + email.text).not.toContain('@tradingalerts.com');
+  });
+});
