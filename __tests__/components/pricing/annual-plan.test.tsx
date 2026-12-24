@@ -75,8 +75,8 @@ describe('approximate local price note', () => {
 
 describe('dLocal receipt plan names', () => {
   it('names each plan', () => {
-    expect(planDescription('YEARLY')).toBe('Trading Alerts PRO - Annual');
-    expect(planDescription('MONTHLY')).toBe('Trading Alerts PRO - Monthly');
-    expect(planDescription('THREE_DAY')).toBe('Trading Alerts PRO - 3 Day');
+    expect(planDescription('YEARLY')).toBe('DavinTrade PRO - Annual');
+    expect(planDescription('MONTHLY')).toBe('DavinTrade PRO - Monthly');
+    expect(planDescription('THREE_DAY')).toBe('DavinTrade PRO - 3 Day');
   });
 });

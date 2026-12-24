@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
     { key: 'free.meta_title', fallback: 'Free Workspace | DavinTrade' },
     {
       key: 'free.meta_description',
-      fallback: 'Real-Time XAUUSD Trading Workspace',
+      fallback: 'XAUUSD price charts and analysis workspace',
     }
   );
 }

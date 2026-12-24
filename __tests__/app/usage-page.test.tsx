@@ -16,6 +16,10 @@ const mockRedirect = jest.fn((_url: string) => {
   throw new Error('NEXT_REDIRECT');
 });
 
+// no SystemConfig rows here: the built-in trial length and alert limit apply
+jest.mock('@/lib/billing/plan-terms', () => ({
+  getPlanTerms: jest.fn(async () => ({ trialDays: 7, maxAlerts: 100 })),
+}));
 jest.mock('@/lib/auth/session', () => ({
   getSession: () => mockGetSession(),
 }));

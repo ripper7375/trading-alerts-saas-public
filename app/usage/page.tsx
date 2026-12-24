@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Bell, BrainCircuit, Gauge, Sparkles } from 'lucide-react';
 
+import { getPlanTerms } from '@/lib/billing/plan-terms';
 import AppHeader from '@/components/layout/app-header';
 import { StatsCard } from '@/components/dashboard/stats-card';
 import { Button } from '@/components/ui/button';
@@ -96,6 +97,10 @@ export default async function UsagePage(): Promise<React.ReactElement> {
   }
 
   const tierConfig = getTierConfig(userTier);
+  const maxAlerts =
+    userTier === 'PRO'
+      ? (await getPlanTerms()).maxAlerts
+      : tierConfig.maxAlerts;
 
   // The alert count, the token counter and the plan's remaining time are
   // independent: read them together. The remaining time is display-only, so a
@@ -180,11 +185,11 @@ export default async function UsagePage(): Promise<React.ReactElement> {
         {/* Alert Usage Card */}
         <StatsCard
           title={dict['dashboard.stat_active_alerts'] || 'Active Alerts'}
-          value={`${alertCount}/${tierConfig.maxAlerts}`}
+          value={`${alertCount}/${maxAlerts}`}
           icon={Bell}
           variant="usage"
           current={alertCount}
-          max={Math.max(tierConfig.maxAlerts, 1)}
+          max={Math.max(maxAlerts, 1)}
           approachingLimitLabel={
             dict['dashboard.approaching_limit'] || 'Approaching limit'
           }

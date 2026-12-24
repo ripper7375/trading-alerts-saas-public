@@ -138,7 +138,10 @@ function expectThreeCards(): void {
   expect(screen.getByText('Average $17.08 per month')).toBeInTheDocument();
   // one promotion, on the card that saves money
   expect(screen.getAllByText('Best value')).toHaveLength(1);
-  expect(screen.getAllByText('Limited-time offer')).toHaveLength(1);
+  // no false urgency, and each paid card says how it renews
+  expect(screen.queryByText('Limited-time offer')).toBeNull();
+  expect(screen.getByText(/renew automatically every 4 months/)).toBeVisible();
+  expect(screen.getByText(/renew automatically every year/)).toBeVisible();
   expect(
     screen.getByRole('link', { name: /Choose PRO 4-Month/ })
   ).toHaveAttribute('href', '/checkout?billing=four_month');

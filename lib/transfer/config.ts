@@ -8,7 +8,7 @@
  *   TH_TRANSFER_BANK_ACCOUNT_NO /
  *   TH_TRANSFER_BANK_ACCOUNT_NAME   optional, all three or none: a bank account for customers who do not use a QR
  *
- * The seller is DavinTrade LLC; the payee name is the receiving channel, and
+ * The seller is DavinTrade App; the payee name is the receiving channel, and
  * the customer is told both before paying.
  *
  * @module lib/transfer/config

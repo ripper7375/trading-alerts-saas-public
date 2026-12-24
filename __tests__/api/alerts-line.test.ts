@@ -54,6 +54,10 @@ global.Headers = MockHeaders as unknown as typeof Headers;
 global.Request = MockRequest as unknown as typeof Request;
 
 // Mock NextResponse
+// no SystemConfig rows here: the built-in trial length and alert limit apply
+jest.mock('@/lib/billing/plan-terms', () => ({
+  getPlanTerms: jest.fn(async () => ({ trialDays: 7, maxAlerts: 100 })),
+}));
 jest.mock('next/server', () => ({
   __esModule: true,
   NextResponse: {

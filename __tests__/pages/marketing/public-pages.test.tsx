@@ -3,7 +3,7 @@
  * content + assertions updated Session 9-2 for the DavinTrade rebrand)
  *
  * Covers the legal pages (/terms, /privacy, /disclaimer), the marketing
- * content pages (/about, /docs, /blog, /changelog, /careers, /help), the
+ * content pages (/about, /docs, /blog, /careers, /help), the
  * status page (async server component + real DB/realtime checks, mocked),
  * the affiliate landing page, and the /affiliate/join redirect.
  *
@@ -129,12 +129,12 @@ import DisclaimerPage from '@/app/(marketing)/disclaimer/page';
 import AboutPage from '@/app/(marketing)/about/page';
 import DocsPage from '@/app/(marketing)/docs/page';
 import BlogPage from '@/app/(marketing)/blog/page';
-import ChangelogPage from '@/app/(marketing)/changelog/page';
 import CareersPage from '@/app/(marketing)/careers/page';
 import PublicHelpPage from '@/app/(marketing)/help/page';
 import StatusPage from '@/app/(marketing)/status/page';
 import AffiliateLandingPage from '@/app/affiliate/page';
 import AffiliateJoinPage from '@/app/affiliate/join/page';
+import { AccessNotice } from '@/components/legal/access-notice';
 
 describe('Public legal pages (F63)', () => {
   it('renders /terms with the Terms of Service heading', async () => {
@@ -210,7 +210,7 @@ describe('Public marketing content pages', () => {
     render(withLocale(await BlogPage()));
     expect(
       screen.getByRole('heading', {
-        name: 'Trading Intelligence Blog',
+        name: 'Gold Price Analytics Blog',
         level: 1,
       })
     ).toBeInTheDocument();
@@ -218,15 +218,6 @@ describe('Public marketing content pages', () => {
     // no dated post, and no newsletter box that would send nothing
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Subscribe' })).toBeNull();
-  });
-
-  it('renders /changelog with versioned release entries', async () => {
-    render(withLocale(await ChangelogPage()));
-    expect(
-      screen.getByRole('heading', { name: 'DavinTrade Changelog', level: 1 })
-    ).toBeInTheDocument();
-    expect(screen.getByText('v2.4.0')).toBeInTheDocument();
-    expect(screen.getByText('Latest Release')).toBeInTheDocument();
   });
 
   it('renders /careers with an honest no-open-roles state', async () => {
@@ -294,7 +285,7 @@ describe('Public affiliate landing page (B2-10, restyled Session 9-7a)', () => {
     render(withLocale(await AffiliateLandingPage()));
     expect(
       screen.getByRole('heading', {
-        name: 'Partner with the Leader in Quantitative AI Trading',
+        name: 'Partner with DavinTrade for XAUUSD Price Analytics',
         level: 1,
       })
     ).toBeInTheDocument();
@@ -322,5 +313,46 @@ describe('/affiliate/join partner onboarding (B2-11, replaced Session 9-7a)', ()
     expect(
       screen.getByRole('link', { name: /Proceed to Partner Registration/i })
     ).toHaveAttribute('href', '/affiliate/register');
+  });
+});
+
+describe('Business contact and refund terms (Stripe website checklist)', () => {
+  const ADDRESS = '6 Serivilla Alley 7, Nongbon, Prawet, Bangkok, Thailand';
+  const expectContact = () => {
+    expect(screen.getAllByText(ADDRESS).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole('link', { name: '+66 94 792 5996' })[0]
+    ).toHaveAttribute('href', 'tel:+66947925996');
+  };
+
+  it.each([
+    ['/terms', TermsPage],
+    ['/privacy', PrivacyPage],
+    ['/help', PublicHelpPage],
+  ])('shows the business address and phone on %s', async (_path, Page) => {
+    render(withLocale(await Page()));
+    expectContact();
+  });
+
+  it('states the refund and cancellation terms on /terms', async () => {
+    render(withLocale(await TermsPage()));
+    const heading = screen.getByRole('heading', {
+      name: 'Refunds and Cancellation',
+    });
+    expect(heading).toHaveAttribute('id', 'refunds');
+    expect(
+      screen.getByText(
+        /try PRO free for 7 days before paying\. Cancel before the trial ends and you are not charged\./
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Payments are not refunded/)).toBeInTheDocument();
+  });
+
+  it('gives contact and refund terms where access is bought', () => {
+    render(withLocale(<AccessNotice />));
+    expectContact();
+    expect(
+      screen.getByRole('link', { name: 'Refunds and Cancellation' })
+    ).toHaveAttribute('href', '/terms#refunds');
   });
 });

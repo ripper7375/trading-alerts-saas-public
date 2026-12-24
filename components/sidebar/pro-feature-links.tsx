@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { useLocale } from '@/lib/context/locale-context';
 import { CURRENCY_INDEX_COMPARE_PATH } from '@/lib/currency-index-comparison/series';
 import { cn } from '@/lib/utils';
+import { isCurrencyIndexEntryOpen } from '@/lib/features/currency-index-entry';
 
 export const PRO_FEATURE_LINKS = [
   { href: '/pro/currency-index', label: '28-Pair Screener', icon: LayoutGrid },
@@ -47,8 +48,10 @@ interface ProFeatureLinksProps {
 export function ProFeatureLinks({
   locked,
   isCollapsed = false,
-}: ProFeatureLinksProps): React.JSX.Element {
+}: ProFeatureLinksProps): React.JSX.Element | null {
   const { t } = useLocale();
+
+  if (!isCurrencyIndexEntryOpen()) return null;
 
   return (
     <div className="space-y-2">

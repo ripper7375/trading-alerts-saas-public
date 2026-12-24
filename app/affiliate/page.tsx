@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CommissionPercentText } from '@/components/affiliate/commission-percent-text';
+import { AffiliateProgramGate } from '@/components/affiliate/affiliate-program-gate';
 import {
   AffiliateCalculatorBasisText,
   AffiliateEarningsCalculator,
@@ -56,7 +57,7 @@ export default async function AffiliateLandingPage(): Promise<React.ReactElement
         />
       ),
       desc: t(
-        'Earn every renewal as long as your referred trader maintains their PRO subscription.'
+        'Commission applies to renewals while a referred PRO subscription stays active.'
       ),
     },
     {
@@ -161,9 +162,9 @@ export default async function AffiliateLandingPage(): Promise<React.ReactElement
               </Badge>
 
               <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-5xl md:text-6xl">
-                {t('Partner with the Leader in')}{' '}
+                {t('Partner with DavinTrade for')}{' '}
                 <span className="bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 bg-clip-text text-transparent dark:from-amber-400 dark:via-amber-200 dark:to-yellow-500">
-                  {t('Quantitative AI Trading')}
+                  {t('XAUUSD Price Analytics')}
                 </span>
               </h1>
 
@@ -171,7 +172,7 @@ export default async function AffiliateLandingPage(): Promise<React.ReactElement
                 <CommissionPercentText
                   template={t(
                     'affiliate.landing.subtitle',
-                    'Earn {percent}% recurring monthly revenue by introducing traders to DavinTrade AI precision fractal analytics and conversational copilots.'
+                    'Receive a {percent}% recurring commission for introducing subscribers to DavinTrade XAUUSD price analytics.'
                   )}
                 />
               </p>
@@ -183,15 +184,17 @@ export default async function AffiliateLandingPage(): Promise<React.ReactElement
                     {t('Join Affiliate Program')}
                   </Button>
                 </Link>
-                <Link href="/affiliate/leaderboard">
-                  <Button
-                    variant="outline"
-                    className="border-slate-300 bg-white px-6 py-5 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <Trophy className="mr-2 h-4 w-4 text-amber-600 dark:text-amber-400" />
-                    {t('See Top Earners')}
-                  </Button>
-                </Link>
+                <AffiliateProgramGate>
+                  <Link href="/affiliate/leaderboard">
+                    <Button
+                      variant="outline"
+                      className="border-slate-300 bg-white px-6 py-5 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <Trophy className="mr-2 h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      {t('See Top Earners')}
+                    </Button>
+                  </Link>
+                </AffiliateProgramGate>
                 <Link href="/affiliate/dashboard">
                   <Button
                     variant="outline"
@@ -205,51 +208,53 @@ export default async function AffiliateLandingPage(): Promise<React.ReactElement
             </div>
           </section>
 
-          {/* Earnings Calculator */}
-          <section className="container mx-auto max-w-4xl px-4 py-16 md:px-6">
-            <Card className="border-amber-500/40 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-slate-100 p-6 shadow-2xl backdrop-blur-xl dark:from-[#0c0f1d] dark:via-[#090b14] dark:to-[#07080e] md:p-10">
-              <div className="mb-8 space-y-2 text-center">
-                <div className="flex justify-center">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                    <Calculator className="h-5 w-5" />
+          {/* Earnings Calculator: no income figures while the program is off */}
+          <AffiliateProgramGate>
+            <section className="container mx-auto max-w-4xl px-4 py-16 md:px-6">
+              <Card className="border-amber-500/40 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-slate-100 p-6 shadow-2xl backdrop-blur-xl dark:from-[#0c0f1d] dark:via-[#090b14] dark:to-[#07080e] md:p-10">
+                <div className="mb-8 space-y-2 text-center">
+                  <div className="flex justify-center">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                      <Calculator className="h-5 w-5" />
+                    </div>
+                  </div>
+                  <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                    {t('Estimate Your Monthly Recurring Revenue')}
+                  </h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    <AffiliateCalculatorBasisText
+                      template={t(
+                        'affiliate.landing.calculator_basis',
+                        'Based on active PRO subscriptions at {price}/mo with {percent}% commission.'
+                      )}
+                    />
+                  </p>
+                </div>
+
+                <div className="mx-auto max-w-xl space-y-6">
+                  <AffiliateEarningsCalculator
+                    labels={{
+                      activeReferredTraders: t('Active Referred Traders'),
+                      traders: t('traders'),
+                      monthlyRecurring: t('Monthly Recurring'),
+                      perMonth: t('/ month'),
+                      annualPotential: t('Annual Potential'),
+                      perYear: t('/ year'),
+                    }}
+                  />
+
+                  <div className="pt-2 text-center">
+                    <Link href="/affiliate/register">
+                      <Button className="w-full bg-amber-500 py-5 font-bold text-slate-950 hover:bg-amber-400">
+                        {t('Start Earning Today')}
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    </Link>
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  {t('Estimate Your Monthly Recurring Revenue')}
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
-                  <AffiliateCalculatorBasisText
-                    template={t(
-                      'affiliate.landing.calculator_basis',
-                      'Based on active PRO subscriptions at {price}/mo with {percent}% commission.'
-                    )}
-                  />
-                </p>
-              </div>
-
-              <div className="mx-auto max-w-xl space-y-6">
-                <AffiliateEarningsCalculator
-                  labels={{
-                    activeReferredTraders: t('Active Referred Traders'),
-                    traders: t('traders'),
-                    monthlyRecurring: t('Monthly Recurring'),
-                    perMonth: t('/ month'),
-                    annualPotential: t('Annual Potential'),
-                    perYear: t('/ year'),
-                  }}
-                />
-
-                <div className="pt-2 text-center">
-                  <Link href="/affiliate/register">
-                    <Button className="w-full bg-amber-500 py-5 font-bold text-slate-950 hover:bg-amber-400">
-                      {t('Start Earning Today')}
-                      <ArrowRight className="ml-2 h-4 w-4" />
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            </Card>
-          </section>
+              </Card>
+            </section>
+          </AffiliateProgramGate>
 
           {/* Benefits Grid */}
           <section className="border-t border-slate-200 bg-slate-100/60 px-4 py-16 dark:border-slate-800/80 dark:bg-[#070910] md:px-6">

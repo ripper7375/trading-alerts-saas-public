@@ -214,7 +214,7 @@ describe('BillingSettingsPage', () => {
           amount: 29,
           currency: 'USD',
           status: 'paid',
-          description: 'Trading Alerts PRO - Monthly',
+          description: 'DavinTrade PRO - Monthly',
           invoicePdfUrl: 'https://pay.stripe.com/invoice/in_1/pdf',
         },
       ],
@@ -225,9 +225,7 @@ describe('BillingSettingsPage', () => {
 
     expect(await screen.findByText('PRO TIER')).toBeInTheDocument();
     expect(screen.getByText(/Visa ending in \*\*\*\*4242/)).toBeInTheDocument();
-    expect(
-      screen.getByText('Trading Alerts PRO - Monthly')
-    ).toBeInTheDocument();
+    expect(screen.getByText('DavinTrade PRO - Monthly')).toBeInTheDocument();
     expect(screen.getByText('7/100')).toBeInTheDocument();
 
     // The old mock invoice/comment must never appear.
@@ -244,7 +242,7 @@ describe('BillingSettingsPage', () => {
           amount: 34.51,
           currency: 'EUR',
           status: 'paid',
-          description: 'Trading Alerts PRO - Monthly',
+          description: 'DavinTrade PRO - Monthly',
           invoicePdfUrl: 'https://pay.stripe.com/invoice/in_eu/pdf',
           hostedInvoiceUrl: 'https://invoice.stripe.com/i/in_eu',
           taxAmount: 5.51,
@@ -280,7 +278,7 @@ describe('BillingSettingsPage', () => {
           amount: 58,
           currency: 'EUR',
           status: 'paid',
-          description: 'Trading Alerts PRO - Monthly',
+          description: 'DavinTrade PRO - Monthly',
           invoicePdfUrl: 'https://pay.stripe.com/invoice/in_b2b/pdf',
           hostedInvoiceUrl: null,
           taxAmount: 0,
@@ -312,7 +310,7 @@ describe('BillingSettingsPage', () => {
           amount: 19.99,
           currency: 'USD',
           status: 'paid',
-          description: 'Trading Alerts PRO - Monthly',
+          description: 'DavinTrade PRO - Monthly',
           invoicePdfUrl: 'https://pay.stripe.com/invoice/in_us/pdf',
           hostedInvoiceUrl: null,
           taxAmount: 0,
@@ -425,7 +423,7 @@ describe('BillingSettingsPage', () => {
     amountUsd: 23.2,
     provider: 'DLOCAL',
     status: 'paid',
-    description: 'Trading Alerts PRO - Monthly',
+    description: 'DavinTrade PRO - Monthly',
     invoicePdfUrl: '/api/invoices/pay_inr_1/receipt',
     hostedInvoiceUrl: null,
     taxAmount: 0,

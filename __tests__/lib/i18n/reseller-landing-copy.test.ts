@@ -38,6 +38,17 @@ describe('reseller.landing.* copy (all locales)', () => {
     expect(dictionaries).toHaveLength(20);
   });
 
+  // The agreement pays by Skrill with no approval condition (owner's decision, 2026-12-24).
+  it.each(dictionaries.filter((d) => d.locale.startsWith('en')))(
+    '$locale puts no approval condition on Skrill, as the agreement has none',
+    ({ entries }) => {
+      const copy = landing(entries);
+      for (const key of ['step5_text', 'payout']) {
+        expect(copy[key]).not.toMatch(/approv/i);
+      }
+    }
+  );
+
   describe.each(dictionaries)('$locale', ({ entries }) => {
     const copy = landing(entries);
 

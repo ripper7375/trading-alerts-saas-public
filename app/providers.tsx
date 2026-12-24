@@ -1,11 +1,15 @@
 'use client';
 
 import { SessionProvider } from 'next-auth/react';
+import { SWRConfig } from 'swr';
 import ClientProviders from '@/components/providers/client-providers';
+import { planTermsFrom } from '@/lib/billing/plan-terms-text';
+import { PlanTermsProvider } from '@/lib/context/plan-terms-context';
 import type { ConsentRecord } from '@/lib/consent/consent';
 import type { LocalePreferences } from '@/lib/i18n/locale-resolver';
 import type { AppearanceSettings } from '@/lib/appearance/types';
 import type { DisplayUsdRates } from '@/lib/country-config';
+import type { PublicConfigSeed } from '@/lib/billing/public-config';
 
 /**
  * No next-themes <ThemeProvider> here: AppearanceProvider (inside
@@ -23,6 +27,7 @@ export function Providers({
   detectedTimezone,
   initialUsdRates,
   initialConsent,
+  initialPublicConfig,
 }: {
   children: React.ReactNode;
   initialPreferences?: LocalePreferences;
@@ -30,18 +35,30 @@ export function Providers({
   detectedTimezone?: string | null;
   initialUsdRates?: DisplayUsdRates | null;
   initialConsent?: ConsentRecord | null;
+  /** SystemConfig prices read on the server, for `useAffiliateConfig()` */
+  initialPublicConfig?: PublicConfigSeed | null;
 }) {
   return (
-    <SessionProvider>
-      <ClientProviders
-        initialPreferences={initialPreferences}
-        initialAppearance={initialAppearance}
-        detectedTimezone={detectedTimezone}
-        initialUsdRates={initialUsdRates}
-        initialConsent={initialConsent}
-      >
-        {children}
-      </ClientProviders>
-    </SessionProvider>
+    <SWRConfig
+      value={{
+        fallback: initialPublicConfig
+          ? { '/api/config/affiliate': initialPublicConfig }
+          : {},
+      }}
+    >
+      <PlanTermsProvider terms={planTermsFrom(initialPublicConfig)}>
+        <SessionProvider>
+          <ClientProviders
+            initialPreferences={initialPreferences}
+            initialAppearance={initialAppearance}
+            detectedTimezone={detectedTimezone}
+            initialUsdRates={initialUsdRates}
+            initialConsent={initialConsent}
+          >
+            {children}
+          </ClientProviders>
+        </SessionProvider>
+      </PlanTermsProvider>
+    </SWRConfig>
   );
 }

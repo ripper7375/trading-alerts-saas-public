@@ -21,6 +21,10 @@
  * - 403: Not allowed (already has subscription, etc.)
  */
 
+import {
+  PRICE_UNAVAILABLE_BODY,
+  PriceUnavailableError,
+} from '@/lib/billing/price-unavailable';
 import { randomUUID } from 'crypto';
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -362,6 +366,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       planDuration: getPlanDuration(planType),
     });
   } catch (error) {
+    if (error instanceof PriceUnavailableError) {
+      return NextResponse.json(PRICE_UNAVAILABLE_BODY, { status: 503 });
+    }
     if (error instanceof MoneyServiceError) {
       return NextResponse.json(error.body, { status: error.status });
     }

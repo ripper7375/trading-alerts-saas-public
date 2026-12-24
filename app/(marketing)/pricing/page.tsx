@@ -1,3 +1,4 @@
+import { PositioningSection } from '@/components/marketing/positioning-section';
 import { TierComparison } from '@/components/pricing/tier-comparison';
 import { replyAvailability } from '@/lib/reply/server/flags';
 
@@ -11,6 +12,7 @@ export default function PricingPage() {
         <TierComparison
           aiAnalystEnabled={replyAvailability(process.env) === 'live'}
         />
+        <PositioningSection />
       </div>
     </div>
   );

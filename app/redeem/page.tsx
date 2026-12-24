@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import { AccessNotice } from '@/components/legal/access-notice';
 import { RedeemView } from '@/components/reseller/redeem-view';
 import { getSession } from '@/lib/auth/session';
 
@@ -22,5 +23,10 @@ export const dynamic = 'force-dynamic';
  */
 export default async function RedeemPage(): Promise<React.ReactElement> {
   const session = await getSession();
-  return <RedeemView signedIn={Boolean(session?.user?.id)} />;
+  return (
+    <>
+      <RedeemView signedIn={Boolean(session?.user?.id)} />
+      <AccessNotice />
+    </>
+  );
 }

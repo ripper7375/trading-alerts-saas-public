@@ -59,7 +59,7 @@ const UNLOCKED_FEATURES: Array<{
   {
     icon: Bell,
     nameKey: 'upgrade.feature.active_alerts',
-    defaultName: '100 Active Alerts',
+    defaultName: '{maxAlerts} Active Alerts',
     detailKey: 'upgrade.feature.active_alerts_detail',
     defaultDetail: 'Price alerts on XAUUSD M5/M15',
   },

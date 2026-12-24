@@ -52,7 +52,7 @@ export function UpgradePrompt(): React.ReactElement {
                 <span>✓</span>{' '}
                 {t(
                   'dashboard.feature_alerts',
-                  '100 price alerts (XAUUSD M5/M15)'
+                  '{maxAlerts} price alerts (XAUUSD M5/M15)'
                 )}
               </li>
               <li className="flex items-center gap-2">

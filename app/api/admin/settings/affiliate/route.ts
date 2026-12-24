@@ -1,7 +1,8 @@
 /**
  * Admin Affiliate Settings API
  *
- * Allows admin to view and update affiliate discount and commission percentages.
+ * Allows admin to view and update affiliate discount and commission percentages,
+ * plan prices, the length of the free trial and the PRO alert limit.
  * Changes are stored in SystemConfig and create audit history entries.
  *
  * @module app/api/admin/settings/affiliate/route
@@ -11,13 +12,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import { requireAdmin } from '@/lib/auth/session';
 import { AuthError } from '@/lib/auth/errors';
+import {
+  isPlanTerm,
+  PLAN_TERM_BOUNDS,
+  PLAN_TERM_KEYS,
+} from '@/lib/billing/plan-terms';
+import { DEFAULT_PLAN_TERMS } from '@/lib/billing/plan-terms-text';
+import { refreshPublicConfig } from '@/lib/billing/public-config';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 interface ConfigValue {
-  value: number;
+  /** `null` for a price or discount SystemConfig has no row for */
+  value: number | null;
   updatedBy: string | null;
   updatedAt: string;
 }
@@ -30,6 +39,8 @@ interface GetResponse {
   threeDayPrice: ConfigValue;
   annualPrice: ConfigValue;
   fourMonthPrice: ConfigValue;
+  trialDays: ConfigValue;
+  maxAlerts: ConfigValue;
 }
 
 interface PatchRequest {
@@ -40,6 +51,8 @@ interface PatchRequest {
   threeDayPrice?: number;
   annualPrice?: number;
   fourMonthPrice?: number;
+  trialDays?: number;
+  maxAlerts?: number;
   reason?: string;
 }
 
@@ -65,16 +78,16 @@ const CONFIG_KEYS = {
   threeDayPrice: 'affiliate_three_day_price',
   annualPrice: 'affiliate_annual_price',
   fourMonthPrice: 'affiliate_four_month_price',
+  ...PLAN_TERM_KEYS,
 } as const;
 
-const DEFAULTS = {
-  affiliate_discount_percent: '20.0',
+/**
+ * While these two rows do not exist the system applies these values. Prices and
+ * the discount have no stand-in: the form shows them empty until saved.
+ */
+const APPLIED_WITHOUT_ROW = {
   affiliate_commission_percent: '20.0',
   affiliate_codes_per_month: '15',
-  affiliate_base_price: '29.0',
-  affiliate_three_day_price: '1.99',
-  affiliate_annual_price: '290.0',
-  affiliate_four_month_price: '80',
 } as const;
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -116,79 +129,38 @@ export async function GET(
       };
     }
 
-    // Build response with defaults for missing values
+    const read = (key: string, applied?: string): ConfigValue => {
+      const row = configMap[key];
+      const value = Number.parseFloat(row?.value ?? applied ?? '');
+      return {
+        value: Number.isFinite(value) ? value : null,
+        updatedBy: row?.updatedBy ?? null,
+        updatedAt: row?.updatedAt?.toISOString() ?? new Date().toISOString(),
+      };
+    };
+
     const response: GetResponse = {
-      discountPercent: {
-        value: parseFloat(
-          configMap[CONFIG_KEYS.discountPercent]?.value ??
-            DEFAULTS.affiliate_discount_percent
-        ),
-        updatedBy: configMap[CONFIG_KEYS.discountPercent]?.updatedBy ?? null,
-        updatedAt:
-          configMap[CONFIG_KEYS.discountPercent]?.updatedAt?.toISOString() ??
-          new Date().toISOString(),
-      },
-      commissionPercent: {
-        value: parseFloat(
-          configMap[CONFIG_KEYS.commissionPercent]?.value ??
-            DEFAULTS.affiliate_commission_percent
-        ),
-        updatedBy: configMap[CONFIG_KEYS.commissionPercent]?.updatedBy ?? null,
-        updatedAt:
-          configMap[CONFIG_KEYS.commissionPercent]?.updatedAt?.toISOString() ??
-          new Date().toISOString(),
-      },
-      codesPerMonth: {
-        value: parseInt(
-          configMap[CONFIG_KEYS.codesPerMonth]?.value ??
-            DEFAULTS.affiliate_codes_per_month,
-          10
-        ),
-        updatedBy: configMap[CONFIG_KEYS.codesPerMonth]?.updatedBy ?? null,
-        updatedAt:
-          configMap[CONFIG_KEYS.codesPerMonth]?.updatedAt?.toISOString() ??
-          new Date().toISOString(),
-      },
-      basePrice: {
-        value: parseFloat(
-          configMap[CONFIG_KEYS.basePrice]?.value ??
-            DEFAULTS.affiliate_base_price
-        ),
-        updatedBy: configMap[CONFIG_KEYS.basePrice]?.updatedBy ?? null,
-        updatedAt:
-          configMap[CONFIG_KEYS.basePrice]?.updatedAt?.toISOString() ??
-          new Date().toISOString(),
-      },
-      threeDayPrice: {
-        value: parseFloat(
-          configMap[CONFIG_KEYS.threeDayPrice]?.value ??
-            DEFAULTS.affiliate_three_day_price
-        ),
-        updatedBy: configMap[CONFIG_KEYS.threeDayPrice]?.updatedBy ?? null,
-        updatedAt:
-          configMap[CONFIG_KEYS.threeDayPrice]?.updatedAt?.toISOString() ??
-          new Date().toISOString(),
-      },
-      annualPrice: {
-        value: parseFloat(
-          configMap[CONFIG_KEYS.annualPrice]?.value ??
-            DEFAULTS.affiliate_annual_price
-        ),
-        updatedBy: configMap[CONFIG_KEYS.annualPrice]?.updatedBy ?? null,
-        updatedAt:
-          configMap[CONFIG_KEYS.annualPrice]?.updatedAt?.toISOString() ??
-          new Date().toISOString(),
-      },
-      fourMonthPrice: {
-        value: parseFloat(
-          configMap[CONFIG_KEYS.fourMonthPrice]?.value ??
-            DEFAULTS.affiliate_four_month_price
-        ),
-        updatedBy: configMap[CONFIG_KEYS.fourMonthPrice]?.updatedBy ?? null,
-        updatedAt:
-          configMap[CONFIG_KEYS.fourMonthPrice]?.updatedAt?.toISOString() ??
-          new Date().toISOString(),
-      },
+      discountPercent: read(CONFIG_KEYS.discountPercent),
+      commissionPercent: read(
+        CONFIG_KEYS.commissionPercent,
+        APPLIED_WITHOUT_ROW.affiliate_commission_percent
+      ),
+      codesPerMonth: read(
+        CONFIG_KEYS.codesPerMonth,
+        APPLIED_WITHOUT_ROW.affiliate_codes_per_month
+      ),
+      basePrice: read(CONFIG_KEYS.basePrice),
+      threeDayPrice: read(CONFIG_KEYS.threeDayPrice),
+      annualPrice: read(CONFIG_KEYS.annualPrice),
+      fourMonthPrice: read(CONFIG_KEYS.fourMonthPrice),
+      trialDays: read(
+        CONFIG_KEYS.trialDays,
+        String(DEFAULT_PLAN_TERMS.trialDays)
+      ),
+      maxAlerts: read(
+        CONFIG_KEYS.maxAlerts,
+        String(DEFAULT_PLAN_TERMS.maxAlerts)
+      ),
     };
 
     return NextResponse.json(response);
@@ -240,10 +212,23 @@ export async function PATCH(
       threeDayPrice,
       annualPrice,
       fourMonthPrice,
+      trialDays,
+      maxAlerts,
       reason,
     } = body;
 
     // Validate values
+    const notANumber = Object.keys(CONFIG_KEYS).find((field) => {
+      const value: unknown = body[field as keyof typeof CONFIG_KEYS];
+      return value !== undefined && !Number.isFinite(value);
+    });
+    if (notANumber) {
+      return NextResponse.json(
+        { error: `${notANumber} must be a number` },
+        { status: 400 }
+      );
+    }
+
     if (discountPercent !== undefined) {
       if (discountPercent < 0 || discountPercent > 100) {
         return NextResponse.json(
@@ -302,6 +287,16 @@ export async function PATCH(
       if (!(fourMonthPrice > 0)) {
         return NextResponse.json(
           { error: 'Four-month price must be positive' },
+          { status: 400 }
+        );
+      }
+    }
+
+    for (const name of ['trialDays', 'maxAlerts'] as const) {
+      if (body[name] !== undefined && !isPlanTerm(name, body[name])) {
+        const { min, max } = PLAN_TERM_BOUNDS[name];
+        return NextResponse.json(
+          { error: `${name} must be a whole number from ${min} to ${max}` },
           { status: 400 }
         );
       }
@@ -407,10 +402,34 @@ export async function PATCH(
       }
     }
 
+    for (const [name, value] of [
+      ['trialDays', trialDays],
+      ['maxAlerts', maxAlerts],
+    ] as const) {
+      if (value === undefined) continue;
+      const change = await updateConfig(
+        CONFIG_KEYS[name],
+        value.toString(),
+        adminId,
+        adminEmail,
+        reason
+      );
+      if (change) {
+        changes.push({ setting: name, ...change });
+      }
+    }
+
     console.log(
       `[Admin Settings] Admin ${adminEmail} updated affiliate settings:`,
       changes
     );
+
+    // the saved figures become the last real value at once
+    if (changes.length > 0) {
+      await refreshPublicConfig().catch((error) => {
+        console.error('[Admin Settings] Price cache not refreshed:', error);
+      });
+    }
 
     return NextResponse.json({
       success: true,
@@ -457,13 +476,12 @@ async function updateConfig(
     where: { key },
   });
 
-  const oldValue =
-    current?.value ?? DEFAULTS[key as keyof typeof DEFAULTS] ?? '0';
-
-  // Skip if value hasn't changed
-  if (oldValue === newValue) {
+  // Skip if value hasn't changed. A missing row is always written: a price
+  // cannot be charged without one.
+  if (current?.value === newValue) {
     return null;
   }
+  const oldValue = current?.value ?? '(not set)';
 
   // Upsert the config
   await prisma.systemConfig.upsert({
@@ -515,6 +533,10 @@ function getDescription(key: string): string {
       return 'Annual PRO subscription price in USD (billed once a year)';
     case 'affiliate_four_month_price':
       return 'Four-month PRO subscription price in USD (billed once every four months)';
+    case 'pro_trial_days':
+      return 'Length of the PRO free trial, in days';
+    case 'pro_max_alerts':
+      return 'Active alerts a PRO member may hold';
     default:
       return '';
   }

@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
 
-import { TickerTape } from '@/components/landing/ticker-tape';
 import { LandingHero } from '@/components/landing/landing-hero';
 import { LandingFeatures } from '@/components/landing/landing-features';
 import { LandingPricing } from '@/components/landing/landing-pricing';
+import { PositioningSection } from '@/components/marketing/positioning-section';
 
 // Force dynamic rendering -- LandingPricing reads useSearchParams() for the
 // ?ref= affiliate code.
@@ -36,13 +36,10 @@ export default function LandingPage(): React.ReactElement {
        * Saving a theme change calls cookies().set() inside a Server Action,
        * which Next.js treats as cause to refresh the route -- that re-suspends
        * a boundary and remounts everything inside it, so the boundary is kept
-       * as small as possible. TickerTape embeds a third-party TradingView
-       * iframe that is unreliable when re-embedded mid-session (see its own
-       * doc comment); it must not be remounted by an unrelated component's
-       * suspension.
+       * as small as possible.
        */}
-      <TickerTape />
       <LandingHero />
+      <PositioningSection />
       <LandingFeatures />
       <Suspense fallback={<LandingPricingFallback />}>
         <LandingPricing />

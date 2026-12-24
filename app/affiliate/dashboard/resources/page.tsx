@@ -21,6 +21,7 @@ import { AFFILIATE_CONFIG } from '@/lib/affiliate/constants';
 import { useAffiliateViewAs } from '@/components/affiliate/view-as-context';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { figureText } from '@/lib/utils/figure-text';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -345,7 +346,7 @@ export default function AffiliateResourcesPage(): React.ReactElement {
                       : t('affiliate.resources.copy_text', 'Copy Text')}
                   </button>
                 </div>
-                <p className="bg-muted/40 select-all rounded p-3 font-mono text-xs text-foreground">
+                <p className="select-all rounded bg-muted/40 p-3 font-mono text-xs text-foreground">
                   {asset.copyText}
                 </p>
               </div>
@@ -371,7 +372,7 @@ export default function AffiliateResourcesPage(): React.ReactElement {
               {t(
                 'affiliate.resources.faq_earn_answer',
                 "You earn {percent}% of net revenue on each referral's subscription — your dashboard's displayed rate always reflects the current program configuration."
-              ).replace('{percent}', String(commissionPercent))}
+              ).replace('{percent}', figureText(commissionPercent))}
             </dd>
           </div>
           <div>
@@ -386,7 +387,7 @@ export default function AffiliateResourcesPage(): React.ReactElement {
                 'affiliate.resources.faq_codes_answer',
                 'Up to {count} new codes are distributed monthly, each valid for {days} days from distribution.'
               )
-                .replace('{count}', String(codesPerMonth))
+                .replace('{count}', figureText(codesPerMonth))
                 .replace('{days}', String(AFFILIATE_CONFIG.CODE_EXPIRY_DAYS))}
             </dd>
           </div>

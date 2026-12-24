@@ -32,14 +32,17 @@ import { Button } from '@/components/ui/button';
 import { ProUpgradeModal } from '@/components/ui/pro-upgrade-modal';
 import { useLocale } from '@/lib/context/locale-context';
 import { CURRENCY_INDEX_COMPARE_PATH } from '@/lib/currency-index-comparison/series';
+import { isCurrencyIndexEntryOpen } from '@/lib/features/currency-index-entry';
 
-export function CurrencyIndexProUpgradeCard(): React.JSX.Element {
+export function CurrencyIndexProUpgradeCard(): React.JSX.Element | null {
   const { t } = useLocale();
   const router = useRouter();
   const { data: session, status } = useSession();
   const [modalOpen, setModalOpen] = useState(false);
 
   const isPro = session?.user?.tier === 'PRO';
+
+  if (!isCurrencyIndexEntryOpen()) return null;
 
   const handleClick = (): void => {
     if (status === 'loading') return;
@@ -58,7 +61,7 @@ export function CurrencyIndexProUpgradeCard(): React.JSX.Element {
 
   return (
     <>
-      <div className="bg-card/80 flex max-w-md items-center gap-3 rounded-xl border border-amber-500/40 p-3 shadow-md">
+      <div className="flex max-w-md items-center gap-3 rounded-xl border border-amber-500/40 bg-card/80 p-3 shadow-md">
         <Lock
           aria-hidden="true"
           className="h-6 w-6 shrink-0 text-amber-600 dark:text-amber-400"

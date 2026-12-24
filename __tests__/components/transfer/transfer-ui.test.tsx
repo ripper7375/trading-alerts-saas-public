@@ -71,7 +71,7 @@ const VIEW = {
     accountNumber: '123-4-56789-0',
     accountName: 'Account Name',
   },
-  notice: { seller: 'DavinTrade LLC', payeeName: 'Payee Name' },
+  notice: { seller: 'DavinTrade App', payeeName: 'Payee Name' },
 };
 
 beforeEach(() => {
@@ -170,7 +170,7 @@ describe('TransferOrderPage', () => {
     const notice = await screen.findByText(
       t('transfer.seller_notice').replace('{payee}', 'Payee Name')
     );
-    expect(notice).toHaveTextContent(/DavinTrade LLC/);
+    expect(notice).toHaveTextContent(/DavinTrade App/);
     const qr = await screen.findByAltText(t('transfer.scan_qr'));
     expect(
       notice.compareDocumentPosition(qr) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -320,6 +320,6 @@ describe('TransferOrderPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       t('transfer.error_generic')
     );
-    expect(screen.queryByText(/DavinTrade LLC/)).toBeNull();
+    expect(screen.queryByText(/DavinTrade App/)).toBeNull();
   });
 });

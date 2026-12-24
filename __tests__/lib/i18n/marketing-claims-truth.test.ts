@@ -7,6 +7,8 @@ import { describe, expect, it } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 
+import { fillPlanTerms } from '@/lib/billing/plan-terms-text';
+
 const DIR = path.join(process.cwd(), 'lib/i18n/dictionaries');
 const CODES = fs
   .readdirSync(DIR)
@@ -14,10 +16,9 @@ const CODES = fs
   .map((file) => file.replace(/\.json$/, ''))
   .sort();
 const read = (code: string): Record<string, string> =>
-  JSON.parse(fs.readFileSync(path.join(DIR, `${code}.json`), 'utf8')) as Record<
-    string,
-    string
-  >;
+  JSON.parse(
+    fillPlanTerms(fs.readFileSync(path.join(DIR, `${code}.json`), 'utf8'))
+  ) as Record<string, string>;
 
 /** Keys whose English made a claim that was removed. */
 const REMOVED: string[] = [
@@ -107,6 +108,13 @@ const REMOVED: string[] = [
   'DavinTrade AI makes no representation or warranty, express or implied, that any alert, fractal marker, AI conversational output, or drawing produced by the platform will be profitable or will not result in losses. Any testimonials, examples, or case studies presented represent exceptional results and are not intended to represent or guarantee that anyone will achieve the same or similar results.',
   'PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely through accredited payment partners including dLocal and Stripe.',
   'Welcome to DavinTrade Support Centre! How can our AI Quantitative Team assist you today?',
+  // the changelog page was removed (RiseWorks is no longer offered)
+  'Multi-Language Workspaces',
+  'Follow the evolution of our platform, feature rollouts, and infrastructure enhancements.',
+  'Detailed commission statements with CSV export support.',
+  'MT5 Data Pipeline for Gold',
+  'Redesigned data pipeline for Spot Gold (XAUUSD).',
+  'Automated Wise & RiseWorks Partner Disbursements',
 ];
 
 /** The approved English of every new literal-English key, per English locale. */
@@ -124,8 +132,8 @@ const ENGLISH: Record<string, Record<string, string>> = {
     'PRO Terminal': 'PRO Terminal',
     'XAUUSD Charts & Alerts': 'XAUUSD Charts & Alerts',
     'Precision Gold Analytics for': 'Precision Gold Analytics for',
-    'We built DavinTrade so retail traders can study gold with mathematical models, charts and price alerts in one place.':
-      'We built DavinTrade so retail traders can study gold with mathematical models, charts and price alerts in one place.',
+    'DavinTrade helps gold businesses, financial institutions, news media, analysts and gold investors study XAUUSD with mathematical models, charts and price alerts in one place.':
+      'DavinTrade helps gold businesses, financial institutions, news media, analysts and gold investors study XAUUSD with mathematical models, charts and price alerts in one place.',
     'One primary asset: XAUUSD on M5 and M15, with fractal markers and channel models.':
       'One primary asset: XAUUSD on M5 and M15, with fractal markers and channel models.',
     'Alerts You Define': 'Alerts You Define',
@@ -161,21 +169,13 @@ const ENGLISH: Record<string, Record<string, string>> = {
       'Both show XAUUSD M5 and M15 charts. /terminal is for PRO and adds the multi-timeframe overlay, price alerts and charts without the watermark.',
     'Payments are processed by Stripe. The checkout page shows the payment methods available to you.':
       'Payments are processed by Stripe. The checkout page shows the payment methods available to you.',
-    'Multi-Language Workspaces': 'Multi-Language Workspaces',
-    'Follow the evolution of our platform, feature rollouts, and infrastructure enhancements.':
-      'Follow the evolution of our platform, feature rollouts, and infrastructure enhancements.',
-    'Detailed commission statements with CSV export support.':
-      'Detailed commission statements with CSV export support.',
-    'MT5 Data Pipeline for Gold': 'MT5 Data Pipeline for Gold',
-    'Redesigned data pipeline for Spot Gold (XAUUSD).':
-      'Redesigned data pipeline for Spot Gold (XAUUSD).',
     'No articles yet.': 'No articles yet.',
-    'Notes on quantitative trading and gold market structure.':
-      'Notes on quantitative trading and gold market structure.',
+    'Notes on quantitative analysis and gold price structure.':
+      'Notes on quantitative analysis and gold price structure.',
     'Full XAUUSD M5 and M15 data access': 'Full XAUUSD M5 and M15 data access',
     'Custom price alerts (PRO)': 'Custom price alerts (PRO)',
-    'While DavinTrade AI aims to keep data and alerts current via MetaTrader 5 (MT5) gateways, network disruptions, broker server lags, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.':
-      'While DavinTrade AI aims to keep data and alerts current via MetaTrader 5 (MT5) gateways, network disruptions, broker server lags, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.',
+    'While DavinTrade AI aims to keep data and alerts current via MetaTrader 5 (MT5) gateways, network disruptions, data feed delays, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.':
+      'While DavinTrade AI aims to keep data and alerts current via MetaTrader 5 (MT5) gateways, network disruptions, data feed delays, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.',
     'Hello! This is DavinTrade Support. Ask about features, your account or billing.':
       'Hello! This is DavinTrade Support. Ask about features, your account or billing.',
     'DavinTrade shows XAUUSD charts on M5 and M15, with price alerts for PRO members.':
@@ -206,8 +206,8 @@ const ENGLISH: Record<string, Record<string, string>> = {
     'PRO Terminal': 'PRO Terminal',
     'XAUUSD Charts & Alerts': 'XAUUSD Charts & Alerts',
     'Precision Gold Analytics for': 'Precision Gold Analytics for',
-    'We built DavinTrade so retail traders can study gold with mathematical models, charts and price alerts in one place.':
-      'We built DavinTrade so retail traders can study gold with mathematical models, charts and price alerts in one place.',
+    'DavinTrade helps gold businesses, financial institutions, news media, analysts and gold investors study XAUUSD with mathematical models, charts and price alerts in one place.':
+      'DavinTrade helps gold businesses, financial institutions, news media, analysts and gold investors study XAUUSD with mathematical models, charts and price alerts in one place.',
     'One primary asset: XAUUSD on M5 and M15, with fractal markers and channel models.':
       'One primary asset: XAUUSD on M5 and M15, with fractal markers and channel models.',
     'Alerts You Define': 'Alerts You Define',
@@ -243,21 +243,13 @@ const ENGLISH: Record<string, Record<string, string>> = {
       'Both show XAUUSD M5 and M15 charts. /terminal is for PRO and adds the multi-timeframe overlay, price alerts and charts without the watermark.',
     'Payments are processed by Stripe. The checkout page shows the payment methods available to you.':
       'Payments are processed by Stripe. The checkout page shows the payment methods available to you.',
-    'Multi-Language Workspaces': 'Multi-Language Workspaces',
-    'Follow the evolution of our platform, feature rollouts, and infrastructure enhancements.':
-      'Follow the evolution of our platform, feature rollouts, and infrastructure enhancements.',
-    'Detailed commission statements with CSV export support.':
-      'Detailed commission statements with CSV export support.',
-    'MT5 Data Pipeline for Gold': 'MT5 Data Pipeline for Gold',
-    'Redesigned data pipeline for Spot Gold (XAUUSD).':
-      'Redesigned data pipeline for Spot Gold (XAUUSD).',
     'No articles yet.': 'No articles yet.',
-    'Notes on quantitative trading and gold market structure.':
-      'Notes on quantitative trading and gold market structure.',
+    'Notes on quantitative analysis and gold price structure.':
+      'Notes on quantitative analysis and gold price structure.',
     'Full XAUUSD M5 and M15 data access': 'Full XAUUSD M5 and M15 data access',
     'Custom price alerts (PRO)': 'Custom price alerts (PRO)',
-    'While DavinTrade AI aims to keep data and alerts current via MetaTrader 5 (MT5) gateways, network disruptions, broker server lags, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.':
-      'While DavinTrade AI aims to keep data and alerts current via MetaTrader 5 (MT5) gateways, network disruptions, broker server lags, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.',
+    'While DavinTrade AI aims to keep data and alerts current via MetaTrader 5 (MT5) gateways, network disruptions, data feed delays, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.':
+      'While DavinTrade AI aims to keep data and alerts current via MetaTrader 5 (MT5) gateways, network disruptions, data feed delays, or internet connection outages may delay or distort real-time alerts. DavinTrade AI accepts no liability for losses resulting from connectivity failures.',
     'Hello! This is DavinTrade Support. Ask about features, your account or billing.':
       'Hello! This is DavinTrade Support. Ask about features, your account or billing.',
     'DavinTrade shows XAUUSD charts on M5 and M15, with price alerts for PRO members.':
@@ -280,11 +272,11 @@ const ENGLISH: Record<string, Record<string, string>> = {
 /** Dotted keys whose text was rewritten, with the English now approved. */
 const REWRITTEN: Record<string, string> = {
   'academy.meta_description':
-    'Video lessons on trading basics, risk management and using DavinTrade appear here when published.',
+    'Video lessons on chart analysis, risk awareness and using DavinTrade appear here when published.',
   'academy.hero_subtitle':
-    'Video lessons on trading basics, risk management and using DavinTrade appear here when published.',
+    'Video lessons on chart analysis, risk awareness and using DavinTrade appear here when published.',
   'academy.cta_subtitle':
-    'Upgrade to PRO for price alerts and the multi-timeframe overlay, or introduce other traders to DavinTrade as an affiliate.',
+    'Upgrade to PRO for price alerts and the multi-timeframe overlay, or introduce others to DavinTrade as an affiliate.',
   'academy.sidebar_cta_subtitle':
     'Get price alerts and the multi-timeframe overlay with DavinTrade PRO.',
   'pricing.approx_note':

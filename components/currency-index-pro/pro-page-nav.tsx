@@ -19,6 +19,7 @@ import { usePathname } from 'next/navigation';
 
 import { useLocale } from '@/lib/context/locale-context';
 import { cn } from '@/lib/utils';
+import { isCurrencyIndexEntryOpen } from '@/lib/features/currency-index-entry';
 
 export const PRO_PAGE_NAV_LINKS = [
   { href: '/terminal', label: 'AI Workbench' },
@@ -38,7 +39,10 @@ export function ProPageNav({ className }: ProPageNavProps): React.JSX.Element {
       aria-label={t('PRO pages')}
       className={cn('flex flex-wrap items-center gap-2', className)}
     >
-      {PRO_PAGE_NAV_LINKS.map(({ href, label }) => (
+      {PRO_PAGE_NAV_LINKS.filter(
+        ({ href }) =>
+          isCurrencyIndexEntryOpen() || href !== '/pro/currency-index'
+      ).map(({ href, label }) => (
         <Link
           key={href}
           href={href}

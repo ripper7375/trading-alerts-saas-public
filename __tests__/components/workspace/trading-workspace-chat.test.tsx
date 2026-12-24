@@ -423,7 +423,7 @@ describe('a press on a Market Context badge', () => {
     expect(rows()[0]?.dataset['active']).toBe('true');
     expect(
       within(rows()[0] as HTMLElement).getByTestId('thread-bias')
-    ).toHaveTextContent('Short');
+    ).toHaveTextContent('Downward');
     expect(within(panelB()).queryByTestId('progress-stages')).toBeNull();
   });
 

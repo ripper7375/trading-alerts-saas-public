@@ -27,7 +27,7 @@ import {
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
 import { type Tier } from '@/lib/tier-config';
-import { getAlertLimit } from '@/lib/tier-validation';
+import { getPlanTerms } from '@/lib/billing/plan-terms';
 
 interface ApiResponse {
   success: boolean;
@@ -203,8 +203,8 @@ export async function POST(
       );
     }
 
-    // Alert quota (PRO: 100 — shared with price alerts).
-    const limit = getAlertLimit('PRO');
+    // Alert quota (admin setting, shared with price alerts).
+    const { maxAlerts: limit } = await getPlanTerms();
     const current = await prisma.alert.count({
       where: { userId: session.user.id },
     });

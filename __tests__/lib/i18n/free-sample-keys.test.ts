@@ -18,8 +18,6 @@ const KEYS = [
   'redeem.sample.success_body',
   'redeem.carried_days',
   'redeem.pending_prompt',
-  'redeem.resume.message',
-  'redeem.resume.action',
   'redeem.error.sample_disabled',
   'redeem.error.already_pro',
   'redeem.error.trial_used',

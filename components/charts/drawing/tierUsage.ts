@@ -26,8 +26,13 @@ function usage(count: number, limit: number): Usage {
   };
 }
 
-export function alertUsage(tier: Tier, count: number): Usage {
-  return usage(count, getAlertLimit(tier));
+export function alertUsage(
+  tier: Tier,
+  count: number,
+  /** The admin's PRO limit (usePlanTerms) */
+  proLimit: number = getAlertLimit('PRO')
+): Usage {
+  return usage(count, tier === 'PRO' ? proLimit : getAlertLimit(tier));
 }
 
 export function drawingUsage(tier: Tier, count: number): Usage {

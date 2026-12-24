@@ -38,7 +38,7 @@ export default async function NotificationsPage(): Promise<React.JSX.Element> {
         title={dict['notifications.page_title'] || 'Notifications Centre'}
         subtitle={
           dict['notifications.page_subtitle'] ||
-          'Live Signal Alerts, System Announcements & Security Events'
+          'Price Alerts, System Announcements & Security Events'
         }
         tier={tier}
       />

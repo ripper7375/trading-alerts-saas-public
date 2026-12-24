@@ -14,14 +14,10 @@
 
 import { NextResponse } from 'next/server';
 
+import { planTermsFrom } from '@/lib/billing/plan-terms-text';
+import { seedPublicConfig } from '@/lib/billing/public-config';
 import { replyAvailability } from '@/lib/reply/server/flags';
-import {
-  FREE_TIER_CONFIG,
-  PRO_TIER_CONFIG,
-  SYMBOLS,
-  TIMEFRAMES,
-  TRIAL_CONFIG,
-} from '@/lib/tier-config';
+import { FREE_TIER_CONFIG, SYMBOLS, TIMEFRAMES } from '@/lib/tier-config';
 
 // Read the flags on each request, not once at build time.
 export const dynamic = 'force-dynamic';
@@ -39,6 +35,9 @@ function capability(status: CapabilityStatus): Capability {
 }
 
 export async function GET(): Promise<NextResponse> {
+  // the admin's terms, or the last real ones while the database is down
+  const terms = planTermsFrom(await seedPublicConfig());
+
   return NextResponse.json(
     {
       schemaVersion: 1,
@@ -48,8 +47,8 @@ export async function GET(): Promise<NextResponse> {
         timeframes: TIMEFRAMES,
         free: { maxActiveAlerts: FREE_TIER_CONFIG.maxAlerts },
         pro: {
-          maxActiveAlerts: PRO_TIER_CONFIG.maxAlerts,
-          trialDays: TRIAL_CONFIG.DURATION_DAYS,
+          maxActiveAlerts: terms.maxAlerts,
+          trialDays: terms.trialDays,
         },
       },
       capabilities: {

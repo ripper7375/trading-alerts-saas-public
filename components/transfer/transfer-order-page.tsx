@@ -4,7 +4,7 @@
  * `/checkout/transfer/{reference}`: the customer's order (WP-B2).
  *
  * Order of the screen, which matters: first WHO the seller is and what the
- * banking app will show (DavinTrade LLC; the configured payee name), THEN the
+ * banking app will show (DavinTrade App; the configured payee name), THEN the
  * QR and the amount, so nobody is surprised by a different name at the moment
  * of paying. Everything shown comes from the server view: the amount, the
  * deadline, the QR payload and the bank details. The QR image is drawn here
@@ -177,7 +177,7 @@ export function TransferOrderPage({
       <p className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-foreground">
         {t(
           'transfer.seller_notice',
-          'The seller is DavinTrade LLC. Your banking app will show the receiving name “{payee}”. This is expected.'
+          'The seller is ดาวินเทรดแอป (DavinTrade App). Your banking app will show the receiving name “{payee}”. This is expected.'
         ).replace('{payee}', order.notice.payeeName)}
       </p>
 

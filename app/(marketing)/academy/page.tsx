@@ -28,10 +28,10 @@ export async function generateMetadata(): Promise<{
   return {
     title:
       dict['academy.meta_title'] ??
-      'DavinTrade Academy | Learn to Trade & Master the Platform',
+      'DavinTrade Academy | Gold Price Analysis & Platform Guides',
     description:
       dict['academy.meta_description'] ??
-      'Video lessons on trading basics, risk management and using DavinTrade appear here when published.',
+      'Video lessons on chart analysis, risk awareness and using DavinTrade appear here when published.',
   };
 }
 
@@ -46,7 +46,7 @@ const CATEGORY_LABEL_KEYS: Record<TutorialCategory, string> = {
 const CATEGORY_LABELS: Record<TutorialCategory, string> = {
   GETTING_STARTED: 'Getting Started',
   PLATFORM_WALKTHROUGH: 'Platform Walkthrough',
-  TRADING_STRATEGIES: 'Trading Strategies',
+  TRADING_STRATEGIES: 'Chart Analysis',
   RISK_MANAGEMENT: 'Risk Management',
   MARKET_ANALYSIS: 'Market Analysis',
 };
@@ -93,12 +93,12 @@ export default async function AcademyPage({
           <h1 className="flex items-center justify-center gap-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl md:text-5xl">
             <GraduationCap className="h-9 w-9 text-amber-500" />
             {dict['academy.hero_title'] ??
-              'Learn to Trade. Master the Platform.'}
+              'Learn the Charts. Master the Platform.'}
           </h1>
 
           <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400 md:text-lg">
             {dict['academy.hero_subtitle'] ??
-              'Video lessons on trading basics, risk management and using DavinTrade appear here when published.'}
+              'Video lessons on chart analysis, risk awareness and using DavinTrade appear here when published.'}
           </p>
 
           {/* Category filter pills */}
@@ -198,7 +198,7 @@ export default async function AcademyPage({
           </h2>
           <p className="text-slate-600 dark:text-slate-400">
             {dict['academy.cta_subtitle'] ??
-              'Upgrade to PRO for price alerts and the multi-timeframe overlay, or introduce other traders to DavinTrade as an affiliate.'}
+              'Upgrade to PRO for price alerts and the multi-timeframe overlay, or introduce others to DavinTrade as an affiliate.'}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <Button

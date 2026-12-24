@@ -16,7 +16,6 @@ const read = (file: string): string =>
 const TEXT_PAGES = [
   'app/(marketing)/about/page.tsx',
   'app/(marketing)/careers/page.tsx',
-  'app/(marketing)/changelog/page.tsx',
   'app/(marketing)/disclaimer/page.tsx',
   'app/(marketing)/privacy/page.tsx',
   'app/(marketing)/terms/page.tsx',
@@ -103,13 +102,14 @@ describe('the landing page', () => {
     expect(inside).toContain('<LandingPricing />');
     expect(inside).not.toContain('<LandingHero');
     expect(inside).not.toContain('<LandingFeatures');
-    expect(inside).not.toContain('<TickerTape');
   });
 
   it('renders the hero and the features outside any boundary', () => {
     const outside = source.replace(/<Suspense\b[\s\S]*?<\/Suspense>/g, '');
     expect(outside).toContain('<LandingHero />');
     expect(outside).toContain('<LandingFeatures />');
-    expect(outside).toContain('<TickerTape />');
+    expect(outside).toContain('<PositioningSection />');
+    // XAUUSD only: no multi-symbol ticker on the landing page
+    expect(source).not.toContain('TickerTape');
   });
 });

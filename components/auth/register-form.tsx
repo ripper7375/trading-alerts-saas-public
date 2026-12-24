@@ -15,6 +15,7 @@ import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import SocialAuthButtons from './social-auth-buttons';
 import { TURNSTILE_FAILED_CODE, useTurnstile } from './turnstile-widget';
 import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
+import { figureText } from '@/lib/utils/figure-text';
 
 // Enhanced validation schema with password confirmation
 const registrationSchema = z
@@ -234,7 +235,7 @@ export default function RegisterForm(): React.JSX.Element {
           {t('Create Your Account')}
         </h1>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {t('Start trading smarter today')}
+          {t('Start analyzing gold price data today')}
         </p>
       </div>
 
@@ -445,7 +446,7 @@ export default function RegisterForm(): React.JSX.Element {
               {t('Referral Code (Optional)')}
             </label>
             <p className="text-[11px] text-amber-600 dark:text-amber-400">
-              {t('Have an affiliate code? Get')} {discountPercent}%{' '}
+              {t('Have an affiliate code? Get')} {figureText(discountPercent)}%{' '}
               {t('off this month!')}
             </p>
             <div className="flex items-center gap-2">
@@ -498,7 +499,7 @@ export default function RegisterForm(): React.JSX.Element {
               <>
                 <p className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
                   <Check className="h-3.5 w-3.5 flex-shrink-0" />
-                  {t('Valid code! You’ll get')} {discountPercent}%{' '}
+                  {t('Valid code! You’ll get')} {figureText(discountPercent)}%{' '}
                   {t('auth.register.off_pro', 'off PRO')} (
                   {formatCurrency(calculateDiscountedPrice(regularPrice))}
                   {t('auth.register.instead_of', '/month instead of')}{' '}
@@ -506,7 +507,7 @@ export default function RegisterForm(): React.JSX.Element {
                 </p>
                 <TaxExcludedNote />
                 <span className="mt-1 inline-block rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">
-                  🎉 {discountPercent}% {t('DISCOUNT APPLIED')}
+                  🎉 {figureText(discountPercent)}% {t('DISCOUNT APPLIED')}
                 </span>
               </>
             )}

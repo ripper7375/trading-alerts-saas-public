@@ -14,7 +14,7 @@ authenticator.options = {
   window: 1, // Allow 1 step before/after for clock drift
 };
 
-const APP_NAME = 'Trading Alerts';
+const APP_NAME = 'DavinTrade';
 
 /**
  * Generate a new TOTP secret for a user

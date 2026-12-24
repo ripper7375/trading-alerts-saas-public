@@ -1,27 +1,28 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { useChartAppearance } from '@/components/providers/appearance-provider';
 import { useLocale } from '@/lib/context/locale-context';
 import { ArrowRight } from 'lucide-react';
 import { CurrencyIndexHeroWidget } from '@/components/market/currency-index-hero-widget';
-import { cn } from '@/lib/utils';
+import { isCurrencyIndexEntryOpen } from '@/lib/features/currency-index-entry';
 
-const HERO_SLIDE_INTERVAL_MS = 6000;
-const LIGHT_HERO_IMAGES = [
-  '/mathematic-trading1.png',
-  '/mathematic-trading2.png',
-  '/mathematic-trading3.png',
-  '/mathematic-trading4.png',
-];
-const DARK_HERO_IMAGES = [
-  '/mathematic-trading1-invert.png',
-  '/mathematic-trading2-invert.png',
-  '/mathematic-trading3-invert.png',
-  '/mathematic-trading4-invert.png',
+/**
+ * One picture per theme. Both are in the HTML and CSS shows the one for the
+ * class on <html>, which the layout sets before the first paint: no flash, and
+ * the server need not know the visitor's theme. They stay lazy (the default),
+ * so the hidden one is never downloaded.
+ */
+const HERO_IMAGES = [
+  {
+    src: '/davintrade-research-light-revised1.jpeg',
+    themeClass: 'dark:hidden',
+  },
+  {
+    src: '/davintrade-research-dark-revised1.jpeg',
+    themeClass: 'hidden dark:block',
+  },
 ];
 
 /**
@@ -35,19 +36,6 @@ const DARK_HERO_IMAGES = [
 export function LandingHero() {
   const { t } = useLocale();
   const { data: session, status } = useSession();
-  const { resolvedTheme } = useChartAppearance();
-  const heroImages =
-    resolvedTheme === 'dark' ? DARK_HERO_IMAGES : LIGHT_HERO_IMAGES;
-  const [heroSlideIndex, setHeroSlideIndex] = useState(0);
-
-  useEffect(() => {
-    setHeroSlideIndex(0);
-    const intervalId = setInterval(() => {
-      setHeroSlideIndex((prev) => (prev + 1) % heroImages.length);
-    }, HERO_SLIDE_INTERVAL_MS);
-    return () => clearInterval(intervalId);
-  }, [heroImages]);
-
   const userTier = (session?.user as { tier?: string } | undefined)?.tier;
   const workbenchHref = userTier === 'PRO' ? '/terminal' : '/free';
   const getStartedHref =
@@ -66,9 +54,9 @@ export function LandingHero() {
           <div className="space-y-8 lg:col-span-6">
             {/* Main Headline */}
             <div className="space-y-4">
-              <h1 className="text-6xl font-extrabold leading-[1.1] tracking-tight sm:text-7xl lg:text-8xl">
+              <h1 className="text-4xl font-extrabold leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl">
                 <span className="bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 bg-clip-text text-transparent">
-                  {t('Gold Trade')}
+                  {t('XAUUSD Quantitative Research')}
                 </span>
               </h1>
               <p className="text-lg font-normal leading-relaxed text-slate-700 dark:text-slate-300">
@@ -105,15 +93,17 @@ export function LandingHero() {
                 3000 bars, with an M5/M15 toggle. Shown unconditionally
                 (unlike the widget, which renders nothing with no data yet):
                 the destination page owns its own loading/empty state. */}
-            <Link href="/xaux-vs-usdx" className="block w-full max-w-md">
-              <button className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border-2 border-amber-500/60 bg-amber-500/10 px-4 text-sm font-bold text-amber-600 transition-colors hover:bg-amber-500/20 dark:text-amber-400">
-                {t('XAUX vs USDX Comparison chart')}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </Link>
+            {isCurrencyIndexEntryOpen() && (
+              <Link href="/xaux-vs-usdx" className="block w-full max-w-md">
+                <button className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border-2 border-amber-500/60 bg-amber-500/10 px-4 text-sm font-bold text-amber-600 transition-colors hover:bg-amber-500/20 dark:text-amber-400">
+                  {t('XAUX vs USDX Comparison chart')}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </Link>
+            )}
           </div>
 
-          {/* Right Column: Hero Graphic featuring Mascot & Live Ticker Image */}
+          {/* Right Column: Hero Graphic featuring the Mascot */}
           <div className="relative lg:col-span-6">
             <div className="relative mx-auto max-w-lg lg:max-w-none">
               {/* Outer Glow Ring */}
@@ -121,21 +111,18 @@ export function LandingHero() {
 
               {/* Main Container Card */}
               <div className="relative rounded-3xl border border-slate-700/80 bg-white p-3 shadow-2xl shadow-black/10 dark:bg-[#0b0e17] dark:shadow-black/50">
-                <div className="group relative aspect-[1950/1430] w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
-                  {heroImages.map((src, index) => (
+                <div className="group relative aspect-[2172/1854] w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
+                  {HERO_IMAGES.map(({ src, themeClass }) => (
                     <Image
                       key={src}
                       src={src}
                       alt={t(
-                        'DavinTrade Gold Trade Analyst Mascot with XAUUSD Chart Analysis'
+                        'DavinTrade mascot studying mathematical formulas and charts'
                       )}
                       fill
-                      priority={index === 0}
+                      fetchPriority="high"
                       sizes="(max-width: 1024px) 100vw, 50vw"
-                      className={cn(
-                        'rounded-2xl object-cover object-top transition-opacity duration-1000 ease-in-out group-hover:scale-[1.02]',
-                        index === heroSlideIndex ? 'opacity-100' : 'opacity-0'
-                      )}
+                      className={`rounded-2xl object-cover transition-transform duration-500 group-hover:scale-[1.02] ${themeClass}`}
                     />
                   ))}
                 </div>

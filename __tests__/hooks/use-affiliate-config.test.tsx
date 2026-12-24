@@ -22,7 +22,7 @@ describe('useAffiliateConfig — minimumPayoutUsd', () => {
     jest.restoreAllMocks();
   });
 
-  it('defaults to 50 while loading or when the endpoint fails', async () => {
+  it('is unknown while loading or when the endpoint fails: no figure is guessed', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       json: async () => ({}),
@@ -30,9 +30,12 @@ describe('useAffiliateConfig — minimumPayoutUsd', () => {
 
     const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
 
-    expect(result.current.minimumPayoutUsd).toBe(50);
+    expect(result.current.minimumPayoutUsd).toBeNaN();
     await waitFor(() => expect(result.current.error).toBeDefined());
-    expect(result.current.minimumPayoutUsd).toBe(50);
+    expect(result.current.minimumPayoutUsd).toBeNaN();
+    expect(result.current.regularPrice).toBeNaN();
+    expect(result.current.annualPrice).toBeNaN();
+    expect(result.current.fourMonthPrice).toBeNaN();
   });
 
   it('returns the value served by /api/config/affiliate', async () => {
@@ -115,12 +118,28 @@ describe('useAffiliateConfig: programVisible (the program is advertised only whi
     await waitFor(() => expect(result.current.programVisible).toBe(true));
   });
 
-  it('is false when the answer is the code-default fallback, even though the defaults are 20/20', async () => {
-    serve({ source: 'fallback', discountPercent: 20, commissionPercent: 20 });
+  it('shows the last real figures the endpoint answers while the database is down', async () => {
+    serve({
+      source: 'fallback',
+      discountPercent: 10,
+      commissionPercent: 0,
+      regularPrice: 21,
+    });
+
+    const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.regularPrice).toBe(21));
+    expect(result.current.programVisible).toBe(true);
+  });
+
+  it('a price with no row is unknown, not zero', async () => {
+    serve({ discountPercent: null, commissionPercent: 0, annualPrice: null });
 
     const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
 
     await waitFor(() => expect(result.current.config).toBeDefined());
+    expect(result.current.annualPrice).toBeNaN();
+    expect(result.current.discountPercent).toBeNaN();
     expect(result.current.programVisible).toBe(false);
   });
 });
@@ -177,13 +196,13 @@ describe('useAffiliateConfig: the plans on sale (WP-A3)', () => {
     expect(result.current.annualSavingsPercent).toBe(17); // 1 - 200 / 240
   });
 
-  it('an older server without the fields is read as today', async () => {
+  it('an older server without the fields offers monthly and yearly', async () => {
     serve({});
 
     const { result } = renderHook(() => useAffiliateConfig(), { wrapper });
 
     await waitFor(() => expect(result.current.config).toBeDefined());
     expect(result.current.pricingV2).toBe(false);
-    expect(result.current.fourMonthPrice).toBe(80);
+    expect(result.current.fourMonthPrice).toBeNaN();
   });
 });

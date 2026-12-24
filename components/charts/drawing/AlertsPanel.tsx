@@ -10,6 +10,7 @@
 import { Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { usePlanTerms } from '@/lib/context/plan-terms-context';
 import { Switch } from '@/components/ui/switch';
 import { useLocale } from '@/lib/context/locale-context';
 
@@ -36,6 +37,7 @@ export function AlertsPanel({
   onClose,
 }: AlertsPanelProps): React.JSX.Element {
   const { t } = useLocale();
+  const { maxAlerts } = usePlanTerms();
   const [alerts, setAlerts] = useState<LineAlertDTO[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -67,7 +69,7 @@ export function AlertsPanel({
     if (!ok) void load();
   };
 
-  const au = alertUsage(tier, alerts.length);
+  const au = alertUsage(tier, alerts.length, maxAlerts);
   const du = drawingUsage(tier, drawingCount);
 
   return (

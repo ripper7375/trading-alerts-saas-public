@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { StatsCard } from '@/components/affiliate/stats-card';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { useLocale } from '@/lib/context/locale-context';
+import { figureText } from '@/lib/utils/figure-text';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPE DEFINITIONS
@@ -350,7 +351,7 @@ export default function AffiliateDashboardPage(): React.ReactElement {
             {t(
               'affiliate.dashboard.info_discount_off',
               'They get {percent}% off their subscription'
-            ).replace('{percent}', String(discountPercent))}
+            ).replace('{percent}', figureText(discountPercent))}
           </li>
           <li>
             -{' '}
@@ -358,7 +359,7 @@ export default function AffiliateDashboardPage(): React.ReactElement {
               'affiliate.dashboard.info_commission_earned',
               'You earn {percent}% commission on each successful referral ({amount})'
             )
-              .replace('{percent}', String(commissionPercent))
+              .replace('{percent}', figureText(commissionPercent))
               .replace(
                 '{amount}',
                 formatCurrency(calculateCommissionAmount(regularPrice))

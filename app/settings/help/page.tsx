@@ -60,7 +60,7 @@ const quickLinks = [
     titleKey: 'settings.help.vip_discord',
     title: 'VIP Discord Community',
     descKey: 'settings.help.vip_discord_desc',
-    desc: 'Chat with our quantitative traders in real-time',
+    desc: 'Chat with the DavinTrade community in real-time',
     href: '#',
   },
   {
@@ -89,14 +89,14 @@ const faqs = [
     question: 'How do price alerts work?',
     answerKey: 'settings.help.faq_alerts_a',
     answer:
-      'PRO subscribers can set up to 100 active price alerts on XAUUSD M5 and M15. Our server checks them and marks triggered alerts on your Alerts page.',
+      'PRO subscribers can set up to {maxAlerts} active price alerts on XAUUSD M5 and M15. Our server checks them and marks triggered alerts on your Alerts page.',
   },
   {
     questionKey: 'settings.help.faq_tiers_q',
     question: 'What is the difference between FREE and PRO tiers?',
     answerKey: 'settings.help.faq_tiers_a',
     answer:
-      'FREE tier gives you access to the M5/M15 XAUUSD live chart and full market data & indicators. PRO tier unlocks 100 active price alerts, drawing engine line alerts, and multi-timeframe visualization.',
+      'FREE tier gives you access to the M5/M15 XAUUSD live chart and full market data & indicators. PRO tier unlocks {maxAlerts} active price alerts, drawing engine line alerts, and multi-timeframe visualization.',
   },
   {
     questionKey: 'settings.help.faq_cancel_q',

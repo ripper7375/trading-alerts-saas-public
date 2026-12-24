@@ -1,7 +1,7 @@
 /**
  * /api/admin/settings/affiliate: the four-month PRO price field (WP-A2).
- * It is stored in SystemConfig `affiliate_four_month_price`, read with a
- * default of 80 while no row exists, and must be positive.
+ * It is stored in SystemConfig `affiliate_four_month_price`, has no stand-in
+ * while no row exists, and must be positive.
  *
  * @module __tests__/api/admin-settings-affiliate-four-month.test
  */
@@ -30,6 +30,11 @@ jest.mock('@/lib/db/prisma', () => ({
   },
 }));
 
+jest.mock('@/lib/cache/cache-manager', () => ({
+  getCache: async () => null,
+  setCache: async () => undefined,
+}));
+
 import { NextRequest } from 'next/server';
 
 import { GET, PATCH } from '@/app/api/admin/settings/affiliate/route';
@@ -53,7 +58,7 @@ describe('admin affiliate settings: fourMonthPrice', () => {
     mockHistoryCreate.mockResolvedValue({});
   });
 
-  it('GET asks for the key and answers 80 while no row exists', async () => {
+  it('GET asks for the key and answers no figure while no row exists', async () => {
     const response = await GET(
       new NextRequest('http://localhost:3000/api/admin/settings/affiliate')
     );
@@ -62,7 +67,15 @@ describe('admin affiliate settings: fourMonthPrice', () => {
     expect(mockFindMany.mock.calls[0]![0].where.key.in).toContain(
       'affiliate_four_month_price'
     );
-    expect(body.fourMonthPrice.value).toBe(80);
+    expect(body.fourMonthPrice.value).toBeNull();
+    for (const field of [
+      'discountPercent',
+      'basePrice',
+      'threeDayPrice',
+      'annualPrice',
+    ]) {
+      expect(body[field].value).toBeNull();
+    }
   });
 
   it('GET answers the stored value', async () => {
@@ -104,13 +117,39 @@ describe('admin affiliate settings: fourMonthPrice', () => {
     expect(mockHistoryCreate).toHaveBeenCalledWith({
       data: expect.objectContaining({
         configKey: 'affiliate_four_month_price',
-        oldValue: '80',
+        oldValue: '(not set)',
         newValue: '95',
       }),
     });
     expect(body.changes).toEqual([
       expect.objectContaining({ setting: 'fourMonthPrice' }),
     ]);
+  });
+
+  it('PATCH writes a missing row even for the value the code once assumed', async () => {
+    await PATCH(patch({ fourMonthPrice: 80 }));
+
+    expect(mockUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { key: 'affiliate_four_month_price' },
+      })
+    );
+  });
+
+  it('PATCH leaves a row alone when the value is what it holds', async () => {
+    mockFindUnique.mockResolvedValue({ value: '80' });
+
+    const body = await (await PATCH(patch({ fourMonthPrice: 80 }))).json();
+
+    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(body.changes).toEqual([]);
+  });
+
+  it('PATCH refuses an empty figure instead of storing it', async () => {
+    const response = await PATCH(patch({ discountPercent: null }));
+
+    expect(response.status).toBe(400);
+    expect(mockUpsert).not.toHaveBeenCalled();
   });
 
   it.each([[0], [-5]])(
@@ -123,4 +162,58 @@ describe('admin affiliate settings: fourMonthPrice', () => {
       expect(mockUpsert).not.toHaveBeenCalled();
     }
   );
+});
+
+describe('admin settings: free trial length and PRO alert limit', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockRequireAdmin.mockResolvedValue({
+      user: { id: 'admin-1', email: 'admin@example.com' },
+    });
+    mockFindMany.mockResolvedValue([]);
+    mockFindUnique.mockResolvedValue(null);
+    mockUpsert.mockResolvedValue({});
+    mockHistoryCreate.mockResolvedValue({});
+  });
+
+  it('GET shows the values applied while no row exists', async () => {
+    const body = await (
+      await GET(
+        new NextRequest('http://localhost:3000/api/admin/settings/affiliate')
+      )
+    ).json();
+
+    expect(body.trialDays.value).toBe(7);
+    expect(body.maxAlerts.value).toBe(100);
+  });
+
+  it('PATCH stores both under their keys', async () => {
+    const response = await PATCH(patch({ trialDays: 14, maxAlerts: 50 }));
+
+    expect(response.status).toBe(200);
+    for (const [key, value] of [
+      ['pro_trial_days', '14'],
+      ['pro_max_alerts', '50'],
+    ]) {
+      expect(mockUpsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { key },
+          create: expect.objectContaining({ value }),
+        })
+      );
+    }
+  });
+
+  it.each([
+    [{ trialDays: 0 }],
+    [{ trialDays: 91 }],
+    [{ trialDays: 7.5 }],
+    [{ maxAlerts: 0 }],
+    [{ maxAlerts: 1001 }],
+  ])('PATCH refuses %p and writes nothing', async (body) => {
+    const response = await PATCH(patch(body));
+
+    expect(response.status).toBe(400);
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
 });

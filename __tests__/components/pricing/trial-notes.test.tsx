@@ -31,7 +31,10 @@ jest.mock('next-auth/react', () => ({
 }));
 jest.mock('@/lib/context/locale-context', () => ({
   useLocale: () => ({
-    t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key,
+    t: (key: string, fallback?: string) =>
+      jest
+        .requireActual('@/lib/billing/plan-terms-text')
+        .fillPlanTerms(dictionary[key] ?? fallback ?? key),
     formatCurrency: (usd: number) => `$${usd.toFixed(2)}`,
     formatDateTime: (value: Date) => `AT(${new Date(value).toISOString()})`,
     timezone: 'Asia/Bangkok',

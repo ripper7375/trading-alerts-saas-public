@@ -25,6 +25,10 @@ const mockBillingPortalSessionsCreate = jest.fn();
 const mockCouponsCreate = jest.fn();
 const mockPricesRetrieve = jest.fn();
 
+// no SystemConfig rows here: the built-in trial length and alert limit apply
+jest.mock('@/lib/billing/plan-terms', () => ({
+  getPlanTerms: jest.fn(async () => ({ trialDays: 7, maxAlerts: 100 })),
+}));
 jest.mock('stripe', () => {
   return jest.fn().mockImplementation(() => ({
     checkout: {

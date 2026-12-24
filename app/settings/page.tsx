@@ -192,7 +192,7 @@ export default function SettingsPage(): React.ReactElement {
                     </span>
                     {t(
                       'alerts.feature_100_desc',
-                      '100 price alerts (XAUUSD M5/M15)'
+                      '{maxAlerts} price alerts (XAUUSD M5/M15)'
                     )}
                   </li>
                   <li className="flex items-center gap-2">
@@ -219,7 +219,10 @@ export default function SettingsPage(): React.ReactElement {
                 </ul>
                 <Link href="/pricing">
                   <Button className="mt-4 w-full">
-                    {t('alerts.start_trial', 'Start 7-Day Free Trial')}
+                    {t(
+                      'alerts.start_trial',
+                      'Start {trialDays}-Day Free Trial'
+                    )}
                   </Button>
                 </Link>
               </div>
@@ -265,7 +268,7 @@ export default function SettingsPage(): React.ReactElement {
               <p className="text-sm text-emerald-800 dark:text-emerald-200">
                 {t(
                   'settings.pro_access_desc',
-                  'Enjoy 100 price alerts, drawing engine line alerts, and multi-timeframe visualization on XAUUSD M5/M15.'
+                  'Enjoy {maxAlerts} price alerts, drawing engine line alerts, and multi-timeframe visualization on XAUUSD M5/M15.'
                 )}
               </p>
               <Link href="/settings/billing">

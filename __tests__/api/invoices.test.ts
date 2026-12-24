@@ -108,7 +108,7 @@ function stripeInvoice(i: number): Record<string, unknown> {
     status: 'paid',
     invoice_pdf: `https://pay.stripe.com/invoice/in_${i}/pdf`,
     hosted_invoice_url: null,
-    lines: { data: [{ description: 'Trading Alerts PRO - Monthly' }] },
+    lines: { data: [{ description: 'DavinTrade PRO - Monthly' }] },
   };
 }
 
@@ -293,7 +293,7 @@ describe('a Thai bank transfer (WP-B3)', () => {
       currency: 'THB',
       amountUsd: 95,
       provider: 'BANK_TRANSFER',
-      description: 'Trading Alerts PRO - 4 Months',
+      description: 'DavinTrade PRO - 4 Months',
       invoicePdfUrl: '/api/invoices/pay_transfer_0001/receipt',
     });
   });

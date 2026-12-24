@@ -14,7 +14,7 @@ import { createHash } from 'crypto';
 import Stripe from 'stripe';
 
 import { cadenceForPeriod, PLAN_CADENCES } from '@/lib/billing/plan-cadence';
-import { TRIAL_CONFIG } from '@/lib/tier-config';
+import { getPlanTerms } from '@/lib/billing/plan-terms';
 
 import { invoicePlan, planLineOf } from './invoice-plan';
 import { STRIPE_API_VERSION } from './pinned-event';
@@ -312,11 +312,11 @@ export async function createCheckoutSession(
         ...(affiliateCode && { affiliateCode }),
         ...(offerId && { offerId }),
       },
-      // Single-use 7-day trial (TA-X1 / D12): attached ONLY when the caller
+      // Single-use free trial (TA-X1 / D12): attached ONLY when the caller
       // has resolved eligibility from the database. Omitted otherwise, so
       // Stripe charges immediately on checkout.
       ...(eligibleForTrial && {
-        trial_period_days: TRIAL_CONFIG.DURATION_DAYS,
+        trial_period_days: (await getPlanTerms()).trialDays,
       }),
       // A trial the customer is already in is carried over: the first charge
       // falls on the day it ends. Not a new trial, so no `trial` metadata.

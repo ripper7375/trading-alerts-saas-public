@@ -17,7 +17,6 @@ import { ConsentBanner } from '@/components/consent/consent-banner';
 import { ConsentProvider } from '@/components/consent/consent-provider';
 import { CookieSettingsModal } from '@/components/consent/cookie-settings-modal';
 import { SiteAnalytics } from '@/components/consent/site-analytics';
-import { PendingCodePrompt } from '@/components/reseller/pending-code-prompt';
 import { MetaPixelTracker } from '@/components/tracking/meta-pixel';
 import type { ConsentRecord } from '@/lib/consent/consent';
 
@@ -61,7 +60,6 @@ export default function ClientProviders({
             <FloatingChatTrigger />
             <SupportChatWidget />
           </SupportChatProvider>
-          <PendingCodePrompt />
           <CookieSettingsModal />
           <SiteAnalytics />
           {/* inert until marketing consent (TA-T3) */}

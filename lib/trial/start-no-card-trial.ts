@@ -26,9 +26,8 @@
  * @module lib/trial/start-no-card-trial
  */
 
+import { getPlanTerms } from '@/lib/billing/plan-terms';
 import { prisma } from '@/lib/db/prisma';
-
-export const NO_CARD_TRIAL_DAYS = 7;
 
 export type StartNoCardTrialResult =
   | { ok: true; endsAt: Date }
@@ -65,8 +64,9 @@ export async function startNoCardTrial(
   input: StartNoCardTrialInput
 ): Promise<StartNoCardTrialResult> {
   const startedAt = input.now ?? new Date();
+  const { trialDays } = await getPlanTerms();
   const endsAt = new Date(
-    startedAt.getTime() + NO_CARD_TRIAL_DAYS * 24 * 60 * 60 * 1000
+    startedAt.getTime() + trialDays * 24 * 60 * 60 * 1000
   );
 
   try {

@@ -144,12 +144,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function planDescription(planType: string | null): string {
   return planType === 'THREE_DAY'
-    ? 'Trading Alerts PRO - 3 Day'
+    ? 'DavinTrade PRO - 3 Day'
     : planType === 'YEARLY'
-      ? 'Trading Alerts PRO - Annual'
+      ? 'DavinTrade PRO - Annual'
       : planType === 'FOUR_MONTH'
-        ? 'Trading Alerts PRO - 4 Months'
-        : 'Trading Alerts PRO - Monthly';
+        ? 'DavinTrade PRO - 4 Months'
+        : 'DavinTrade PRO - Monthly';
 }
 
 export function buildDlocalReceipt(

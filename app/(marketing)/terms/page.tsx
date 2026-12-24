@@ -3,11 +3,16 @@ import { Scale, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
+import { fillPlanTerms, planTermsFrom } from '@/lib/billing/plan-terms-text';
+import { seedPublicConfig } from '@/lib/billing/public-config';
 import { getServerTranslator } from '@/lib/i18n/server-translator';
 import { isThTransferEnabled } from '@/lib/trial/th-transfer-flag';
+import { BusinessContact } from '@/components/legal/business-contact';
+import { legalEntityLine } from '@/lib/legal/entity';
 
 export default async function TermsPage() {
   const t = await getServerTranslator();
+  const planTerms = planTermsFrom(await seedPublicConfig());
 
   return (
     <div className="bg-slate-50 text-slate-900 dark:bg-[#050609] dark:text-slate-100">
@@ -21,7 +26,7 @@ export default async function TermsPage() {
               {t('Terms of Service')}
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              {t('Last Revised: August 2026')}
+              {t('Last Revised: December 2026')}
             </p>
           </div>
 
@@ -34,7 +39,7 @@ export default async function TermsPage() {
                 </h3>
                 <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                   {t(
-                    'By accessing or using DavinTrade AI, you agree to be bound by these Terms of Service. If you disagree with any part of the terms, you may not access our quantitative software or conversational trading interfaces.'
+                    'By accessing or using DavinTrade AI, you agree to be bound by these Terms of Service. If you disagree with any part of the terms, you may not access our quantitative analytics service.'
                   )}
                 </p>
               </div>
@@ -46,6 +51,13 @@ export default async function TermsPage() {
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 1. {t('Description of Service')}
               </h2>
+              <p>
+                {t(
+                  'terms.operator',
+                  'DavinTrade AI is a quantitative analytics service for XAUUSD gold price reference data, operated by:'
+                )}{' '}
+                <strong>{legalEntityLine(t)}</strong>
+              </p>
               <p>{t('DavinTrade AI provides:')}</p>
               <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-400 md:text-sm">
                 <li>
@@ -64,6 +76,12 @@ export default async function TermsPage() {
               </h2>
               <p>
                 {t(
+                  'terms.adults_only',
+                  'You must be at least 18 years old to create an account or to redeem an activation code.'
+                )}
+              </p>
+              <p>
+                {t(
                   'When you create an account with us, you must provide accurate and complete information. You are responsible for maintaining the security of your account credentials, all activities that occur under your account, and notifying us immediately of any unauthorized access.'
                 )}
               </p>
@@ -75,7 +93,7 @@ export default async function TermsPage() {
               </h2>
               <p>
                 {t(
-                  'DavinTrade AI grants you a personal, non-exclusive, non-transferable license to utilize our web workspace and signal infrastructure. You agree not to reverse-engineer, redistribute, scrape, or resell algorithmic signals, proprietary indicators, or conversational models without express written consent.'
+                  'DavinTrade AI grants you a personal, non-exclusive, non-transferable license to use our web workspace and quantitative analytics service. You agree not to reverse-engineer, redistribute, scrape, or resell model-based analyses, proprietary indicators, or conversational models without express written consent.'
                 )}
               </p>
             </section>
@@ -101,12 +119,42 @@ export default async function TermsPage() {
                     )}
                   </p>
                   <p>
-                    {t(
-                      'Eligible customers in Thailand may start a 7-day free PRO trial without a payment card after verifying a LINE account. If you do not pay before the trial ends, your account returns to the FREE plan and nothing is charged.'
+                    {fillPlanTerms(
+                      t(
+                        'Eligible customers in Thailand may start a 7-day free PRO trial without a payment card after verifying a LINE account. If you do not pay before the trial ends, your account returns to the FREE plan and nothing is charged.'
+                      ),
+                      planTerms
                     )}
                   </p>
                 </>
               )}
+              <h3
+                id="refunds"
+                className="scroll-mt-24 pt-2 text-sm font-bold text-slate-900 dark:text-slate-100"
+              >
+                {t('legal.refunds_title', 'Refunds and Cancellation')}
+              </h3>
+              <p>
+                {fillPlanTerms(
+                  t(
+                    'terms.refunds_trial',
+                    'New PRO subscribers can try PRO free for {trialDays} days before paying. Cancel before the trial ends and you are not charged.'
+                  ),
+                  planTerms
+                )}
+              </p>
+              <p>
+                {t(
+                  'terms.refunds_no_refund',
+                  'Payments are not refunded, including for the unused part of a billing period, except where the law requires it.'
+                )}
+              </p>
+              <p>
+                {t(
+                  'terms.refunds_cancel',
+                  'You can cancel renewal at any time in Settings → Billing. PRO stays on until the end of the period you have paid for.'
+                )}
+              </p>
             </section>
 
             <section className="space-y-2">
@@ -120,7 +168,7 @@ export default async function TermsPage() {
                 </p>
                 <p className="text-xs text-slate-700 dark:text-amber-100/80">
                   {t(
-                    'DavinTrade AI provides informational and analytical tools only and does NOT constitute financial advice. Trading in financial markets involves substantial risk of loss. See our full'
+                    'DavinTrade AI provides information and analysis only and does NOT constitute investment or financial advice. Gold prices are volatile, and decisions based on them can result in losses. See our full'
                   )}{' '}
                   <Link
                     href="/disclaimer"
@@ -192,6 +240,7 @@ export default async function TermsPage() {
                   legal@davintrade.app
                 </a>
               </p>
+              <BusinessContact />
             </section>
           </div>
         </div>

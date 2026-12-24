@@ -22,6 +22,10 @@ import userEvent from '@testing-library/user-event';
 // assertions either way).
 const mockCookieStore = { get: jest.fn(() => undefined) };
 const mockHeaderStore = { get: jest.fn(() => undefined) };
+// no SystemConfig rows here: the built-in trial length and alert limit apply
+jest.mock('@/lib/billing/plan-terms', () => ({
+  getPlanTerms: jest.fn(async () => ({ trialDays: 7, maxAlerts: 100 })),
+}));
 jest.mock('next/headers', () => ({
   __esModule: true,
   cookies: jest.fn(() => Promise.resolve(mockCookieStore)),

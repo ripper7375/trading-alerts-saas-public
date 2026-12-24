@@ -68,14 +68,14 @@ describe('landing pricing hydration', () => {
   const originalFetch = global.fetch;
   let result: LateHydration | undefined;
 
+  // what the server reads from SystemConfig and writes into the first HTML
+  const seeded = { discountPercent: 20, regularPrice: 29, annualPrice: 290 };
+
   beforeEach(() => {
     jest.useFakeTimers({ now: NOW });
     global.fetch = jest.fn(async (url: string) => ({
       ok: true,
-      json: async () =>
-        url === '/api/fx/rates'
-          ? refreshedRates
-          : { discountPercent: 20, regularPrice: 29, annualPrice: 290 },
+      json: async () => (url === '/api/fx/rates' ? refreshedRates : seeded),
     })) as unknown as typeof fetch;
   });
 
@@ -92,7 +92,12 @@ describe('landing pricing hydration', () => {
       JSON.stringify({ ...serverPreferences, currency: storedCurrency })
     );
     result = await serverThenLateHydrate((gate) => (
-      <SWRConfig value={{ provider: () => new Map() }}>
+      <SWRConfig
+        value={{
+          provider: () => new Map(),
+          fallback: { '/api/config/affiliate': seeded },
+        }}
+      >
         <LocaleProvider
           initialPreferences={serverPreferences}
           detectedTimezone={serverPreferences.timezone}

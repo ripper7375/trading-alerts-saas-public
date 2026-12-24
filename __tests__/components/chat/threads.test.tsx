@@ -207,10 +207,10 @@ describe('the states of the list', () => {
 
 describe('a row', () => {
   const MATRIX: [ThreadJson['last_bias'], string, string][] = [
-    ['LONG', 'Long', 'good'],
-    ['SHORT', 'Short', 'bad'],
-    ['NEUTRAL', 'Neutral', 'neutral'],
-    ['STAND_ASIDE', 'Stand aside', 'warn'],
+    ['LONG', 'Upward', 'good'],
+    ['SHORT', 'Downward', 'bad'],
+    ['NEUTRAL', 'Sideways', 'neutral'],
+    ['STAND_ASIDE', 'Unclear', 'warn'],
   ];
 
   it.each(MATRIX)(
@@ -221,7 +221,7 @@ describe('a row', () => {
       const badge = screen.getByTestId('thread-bias');
       expect(badge).toHaveTextContent(word);
       expect(badge).toHaveAttribute('data-tone', tone);
-      // it is drawn in capitals: LONG, SHORT, NEUTRAL, STAND ASIDE
+      // it is drawn in capitals: UPWARD, DOWNWARD, SIDEWAYS, UNCLEAR
       expect(badge.className).toContain('uppercase');
     }
   );
@@ -390,7 +390,7 @@ describe('the active thread', () => {
     expect(rows()[0]?.dataset['active']).toBe('true');
     expect(
       within(rows()[0] as HTMLElement).getByTestId('thread-bias')
-    ).toHaveTextContent('Long');
+    ).toHaveTextContent('Upward');
     // the list was read again quietly, once, when the request ended
     expect(threadGets(f)).toHaveLength(2);
     expect(screen.queryByTestId('threads-loading')).toBeNull();

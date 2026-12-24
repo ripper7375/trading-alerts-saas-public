@@ -237,7 +237,7 @@ describe('affiliate program visibility', () => {
 
       inApp(<LandingPricing />);
 
-      expect(screen.queryByText('Special Offer!')).toBeNull();
+      expect(screen.queryByText('Referral discount.')).toBeNull();
     });
 
     it('shows the banner for a ?ref= link while the discount is above 0', () => {
@@ -246,7 +246,7 @@ describe('affiliate program visibility', () => {
 
       inApp(<LandingPricing />);
 
-      expect(screen.getByText('Special Offer!')).toBeInTheDocument();
+      expect(screen.getByText('Referral discount.')).toBeInTheDocument();
     });
   });
 });

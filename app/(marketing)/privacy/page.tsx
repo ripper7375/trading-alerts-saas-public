@@ -3,6 +3,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CookieSettingsTrigger } from '@/components/consent/cookie-settings-trigger';
 import { getServerTranslator } from '@/lib/i18n/server-translator';
+import { BusinessContact } from '@/components/legal/business-contact';
+import { LEGAL_NAME, legalEntityLine } from '@/lib/legal/entity';
 import { isThTransferEnabled } from '@/lib/trial/th-transfer-flag';
 
 const LIST =
@@ -350,15 +352,13 @@ export default async function PrivacyPage() {
                 </a>
                 .
               </p>
-              {/* the data controller; a legal name and postal address, not translated */}
+              {/* the data controller */}
               <address className="not-italic">
-                {/* the lines keep the page's alignment; only their text runs left to right */}
                 <div className="font-semibold">
-                  <bdi dir="ltr">DavinTrade LLC</bdi>
+                  <bdi>{LEGAL_NAME}</bdi>
                 </div>
-                <div>
-                  <bdi dir="ltr">30 N Gould St, Ste R, Sheridan, WY 82801</bdi>
-                </div>
+                <div>{legalEntityLine(t)}</div>
+                <BusinessContact />
               </address>
             </section>
           </div>

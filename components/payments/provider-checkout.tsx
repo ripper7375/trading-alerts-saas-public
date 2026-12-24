@@ -34,6 +34,7 @@ import { NoCardTrialOffer } from '@/components/trial/no-card-trial';
 import { TransferOffer } from '@/components/transfer/transfer-offer';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
+import { figureText } from '@/lib/utils/figure-text';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // CHECKOUT CONTENT
@@ -632,7 +633,7 @@ export function ProviderCheckout({
                         {t(
                           'checkout.discount_applied',
                           '{percent}% discount will be applied!'
-                        ).replace('{percent}', String(discountPercent))}
+                        ).replace('{percent}', figureText(discountPercent))}
                       </p>
                     )}
                   </div>

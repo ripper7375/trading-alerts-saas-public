@@ -1,4 +1,5 @@
 import React from 'react';
+import { AccessNotice } from '@/components/legal/access-notice';
 import { CheckoutContentTransition } from './_components/checkout-content-transition';
 
 interface CheckoutLayoutProps {
@@ -14,5 +15,10 @@ interface CheckoutLayoutProps {
 export default function CheckoutLayout({
   children,
 }: CheckoutLayoutProps): React.ReactElement {
-  return <CheckoutContentTransition>{children}</CheckoutContentTransition>;
+  return (
+    <CheckoutContentTransition>
+      {children}
+      <AccessNotice />
+    </CheckoutContentTransition>
+  );
 }

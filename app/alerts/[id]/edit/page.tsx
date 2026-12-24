@@ -12,12 +12,13 @@
 
 import { notFound, redirect } from 'next/navigation';
 
+import { getPlanTerms } from '@/lib/billing/plan-terms';
 import AppHeader from '@/components/layout/app-header';
 import { AlertsProUpgrade } from '@/components/alerts/alerts-pro-upgrade';
 import type { AlertFormData } from '@/components/alerts/alert-form';
 import { getSession } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
-import { PRO_TIER_CONFIG, type Tier } from '@/lib/tier-config';
+import { type Tier } from '@/lib/tier-config';
 import { getServerLanguage } from '@/lib/i18n/server-locale';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 
@@ -133,7 +134,7 @@ export default async function EditAlertPage({
         <EditAlertClient
           alertId={alert.id}
           userTier={tier}
-          limit={PRO_TIER_CONFIG.maxAlerts}
+          limit={(await getPlanTerms()).maxAlerts}
           initialData={initialData}
         />
       </main>

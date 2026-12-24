@@ -7,22 +7,45 @@
  * endpoint. The existing 5 fields and the 5-minute cache are unchanged.
  *
  * M1.0 (davintrade.com public contracts): the response also carries
- * `schemaVersion`, `source` and the public program terms; the fallback is
- * `no-store` so a database outage is never cached as the real figures.
+ * `schemaVersion`, `source` and the public program terms; a fallback is
+ * `no-store` so a database outage is never cached as current figures.
+ *
+ * No price is written in code: a price with no row is `null`, and with the
+ * database down the answer is the last real figures or none.
  */
 
 import { NextRequest } from 'next/server';
 
-import { GET } from '@/app/api/config/affiliate/route';
-import { prisma } from '@/lib/db/prisma';
+const findMany = jest.fn();
+const shared = new Map<string, unknown>();
 
 jest.mock('@/lib/db/prisma', () => ({
-  prisma: { systemConfig: { findMany: jest.fn() } },
+  prisma: {
+    systemConfig: { findMany: (...args: unknown[]) => findMany(...args) },
+  },
+}));
+jest.mock('@/lib/cache/cache-manager', () => ({
+  getCache: async (key: string) => shared.get(key) ?? null,
+  setCache: async (key: string, value: unknown) => {
+    shared.set(key, value);
+  },
 }));
 
-const findMany = (
-  prisma as unknown as { systemConfig: { findMany: jest.Mock } }
-).systemConfig.findMany;
+let GET: typeof import('@/app/api/config/affiliate/route').GET;
+
+/** The prices an admin has saved. */
+const PRICES: Row[] = [
+  { key: 'affiliate_discount_percent', value: '10' },
+  { key: 'affiliate_base_price', value: '21' },
+  { key: 'affiliate_three_day_price', value: '3' },
+  { key: 'affiliate_annual_price', value: '123' },
+  { key: 'affiliate_four_month_price', value: '81' },
+];
+
+function databaseDown(): jest.SpyInstance {
+  findMany.mockRejectedValue(new Error('db down'));
+  return jest.spyOn(console, 'error').mockImplementation(() => {});
+}
 
 type Row = { key: string; value: string; updatedAt?: Date };
 
@@ -52,25 +75,43 @@ async function getBody(): Promise<{
 }
 
 describe('GET /api/config/affiliate', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // a fresh module each time: no test sees another's last real value
+    jest.resetModules();
     jest.clearAllMocks();
+    shared.clear();
     seed([]);
+    ({ GET } = await import('@/app/api/config/affiliate/route'));
   });
 
-  it('returns minimumPayoutUsd = 50 by default alongside the existing 5 fields', async () => {
+  it('invents no price: a price with no row is null', async () => {
     const { status, body } = await getBody();
 
     expect(status).toBe(200);
     expect(body).toMatchObject({
-      discountPercent: 20,
+      discountPercent: null,
+      regularPrice: null,
+      threeDayPrice: null,
+      annualPrice: null,
+      fourMonthPrice: null,
+      minimumPayoutUsd: 50,
+      // what commissions and code distribution apply without a row
       commissionPercent: 20,
       codesPerMonth: 15,
-      regularPrice: 29,
-      threeDayPrice: 1.99,
-      annualPrice: 290,
-      minimumPayoutUsd: 50,
     });
     expect(typeof body['lastUpdated']).toBe('string');
+  });
+
+  it('serves the stored prices', async () => {
+    seed(PRICES);
+
+    expect((await getBody()).body).toMatchObject({
+      discountPercent: 10,
+      regularPrice: 21,
+      threeDayPrice: 3,
+      annualPrice: 123,
+      fourMonthPrice: 81,
+    });
   });
 
   describe('four-month price and the public plans (WP-A2)', () => {
@@ -80,8 +121,8 @@ describe('GET /api/config/affiliate', () => {
       else process.env['PRICING_V2_ENABLED'] = saved;
     });
 
-    it('returns fourMonthPrice = 80 while no row exists, and the stored value when set', async () => {
-      expect((await getBody()).body['fourMonthPrice']).toBe(80);
+    it('returns fourMonthPrice = null while no row exists, and the stored value when set', async () => {
+      expect((await getBody()).body['fourMonthPrice']).toBeNull();
 
       seed([{ key: 'affiliate_four_month_price', value: '95' }]);
       expect((await getBody()).body['fourMonthPrice']).toBe(95);
@@ -103,13 +144,13 @@ describe('GET /api/config/affiliate', () => {
       ]);
     });
 
-    it('the fallback (database down) also carries both, for the flag as set', async () => {
+    it('with the database down the plans still follow the flag', async () => {
       process.env['PRICING_V2_ENABLED'] = 'true';
-      findMany.mockRejectedValue(new Error('db down'));
+      const errorSpy = databaseDown();
       const { body } = await getBody();
       expect(body['source']).toBe('fallback');
-      expect(body['fourMonthPrice']).toBe(80);
       expect(body['publicPlans']).toEqual(['four_month', 'yearly']);
+      errorSpy.mockRestore();
     });
   });
 
@@ -123,7 +164,6 @@ describe('GET /api/config/affiliate', () => {
 
     expect(body['minimumPayoutUsd']).toBe(75);
     expect(body['commissionPercent']).toBe(25);
-    expect(body['discountPercent']).toBe(20);
   });
 
   it('serves the admin annual price from SystemConfig', async () => {
@@ -180,22 +220,58 @@ describe('GET /api/config/affiliate', () => {
     }
   });
 
-  it('keeps the public 5-minute cache header', async () => {
+  it('lets the CDN keep an answer for one minute', async () => {
     const { headers } = await getBody();
     expect(headers.get('Cache-Control')).toBe(
-      'public, s-maxage=300, stale-while-revalidate=60'
+      'public, s-maxage=60, stale-while-revalidate=30'
     );
   });
 
-  it('falls back to all defaults (minimum 50) when the DB fails', async () => {
-    findMany.mockRejectedValue(new Error('db down'));
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  it('answers 503 with no figure at all when the database fails and nothing was ever read', async () => {
+    const errorSpy = databaseDown();
 
-    const { status, body } = await getBody();
+    const { status, headers, body } = await getBody();
+
+    expect(status).toBe(503);
+    expect(headers.get('Cache-Control')).toBe('no-store');
+    expect(Object.keys(body).sort()).toEqual(
+      ['error', 'publicPlans', 'schemaVersion', 'source'].sort()
+    );
+    errorSpy.mockRestore();
+  });
+
+  it('answers the last real figures, unstored by the CDN, when the database then fails', async () => {
+    seed(PRICES);
+    await getBody();
+    const errorSpy = databaseDown();
+
+    const { status, headers, body } = await getBody();
 
     expect(status).toBe(200);
-    expect(body['minimumPayoutUsd']).toBe(50);
-    expect(body['commissionPercent']).toBe(20);
+    expect(headers.get('Cache-Control')).toBe('no-store');
+    expect(body).toMatchObject({
+      source: 'fallback',
+      fourMonthPrice: 81,
+      annualPrice: 123,
+    });
+    errorSpy.mockRestore();
+  });
+
+  it('answers what another instance read, for 24 hours and no longer', async () => {
+    seed(PRICES);
+    await getBody();
+    const stored = shared.values().next().value as { at: number };
+    const errorSpy = databaseDown();
+
+    // another instance: nothing in memory, only the shared store
+    jest.resetModules();
+    ({ GET } = await import('@/app/api/config/affiliate/route'));
+    expect((await getBody()).body['fourMonthPrice']).toBe(81);
+
+    stored.at -= 24 * 60 * 60 * 1000 + 1;
+    jest.resetModules();
+    ({ GET } = await import('@/app/api/config/affiliate/route'));
+    expect((await getBody()).status).toBe(503);
     errorSpy.mockRestore();
   });
 
@@ -213,18 +289,5 @@ describe('GET /api/config/affiliate', () => {
       maxAlertsFree: 0,
       maxAlertsPro: 100,
     });
-  });
-
-  it('marks the fallback as such and forbids caching it', async () => {
-    findMany.mockRejectedValue(new Error('db down'));
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-
-    const { headers, body } = await getBody();
-
-    expect(body['source']).toBe('fallback');
-    expect(body['schemaVersion']).toBe(1);
-    expect(body['maxAlertsPro']).toBe(100);
-    expect(headers.get('Cache-Control')).toBe('no-store');
-    errorSpy.mockRestore();
   });
 });

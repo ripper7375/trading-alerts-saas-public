@@ -90,6 +90,7 @@ export function formatChargedAmount(
   currency: string,
   language?: string
 ): string {
+  if (!Number.isFinite(amount)) return '—';
   try {
     const intlLocale = language === 'pt' ? 'pt-PT' : language || 'en-US';
     return new Intl.NumberFormat(intlLocale, {

@@ -193,6 +193,11 @@ global.testUtils = {
 // Suppress console warnings in tests (optional)
 // console.warn = jest.fn();
 
+// The currency index entrances are closed in production by default; the suites
+// written for those screens run with them open. The closed state has its own
+// suite (__tests__/lib/features/currency-index-entry.test.tsx).
+process.env.NEXT_PUBLIC_CURRENCY_INDEX_ENTRY_ENABLED = 'true';
+
 // A session read asks Redis for the ban gate (lib/auth/user-active.ts). A suite that does not mock
 // Redis gets the real client, which keeps reconnecting to the server that is not there and would
 // keep a single-file run from ever exiting. `lib/redis/client` leaves the client on globalThis
