@@ -494,6 +494,16 @@ export default function BillingSettingsPage(): React.ReactElement {
       ? (subscription?.expiresAt ?? null)
       : null;
   const inTrial = trial?.status === 'ACTIVE' && Boolean(subscription?.trialEnd);
+  // A no-card trial (LINE or a free sample) has no Subscription row and nothing
+  // is charged for it, so the plan card must not show the list price or an
+  // "Active" plan. A card trial has a row and keeps the card as it is.
+  const freeTrialEndsAt =
+    userTier === 'PRO' &&
+    !subscription &&
+    trial?.status === 'ACTIVE' &&
+    (trial.path === 'no_card' || trial.path === 'sample_code')
+      ? (trial.endsAt ?? null)
+      : null;
   // W6: where "Renew now" goes, and the date the prepaid plan ends. A transfer
   // is renewed with another transfer.
   // A reseller pass is renewed with another code, on /redeem.
@@ -938,6 +948,10 @@ export default function BillingSettingsPage(): React.ReactElement {
               <Badge className="bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
                 {t('billing.status.expiring', 'Expires soon')}
               </Badge>
+            ) : freeTrialEndsAt ? (
+              <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
+                {t('billing.status.free_trial', 'Free trial')}
+              </Badge>
             ) : (
               <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
                 {t('Active')}
@@ -951,7 +965,22 @@ export default function BillingSettingsPage(): React.ReactElement {
               : t('billing.free_plan', 'Free Plan')}
           </h3>
 
-          {userTier === 'PRO' && isResellerPlan ? (
+          {freeTrialEndsAt ? (
+            <div className="mb-4">
+              <span className="text-2xl font-bold text-foreground">
+                {t('billing.trial_card_until', 'Free until {date}').replace(
+                  '{date}',
+                  formatDate(freeTrialEndsAt)
+                )}
+              </span>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t(
+                  'billing.trial_card_no_charge',
+                  'Nothing is charged for this trial.'
+                )}
+              </p>
+            </div>
+          ) : userTier === 'PRO' && isResellerPlan ? (
             // No price block at all for a reseller plan (Clause 8.2).
             <div className="mb-4">
               <span className="text-2xl font-bold text-foreground">
@@ -996,6 +1025,7 @@ export default function BillingSettingsPage(): React.ReactElement {
           )}
           {userTier === 'PRO' &&
             !isResellerPlan &&
+            !freeTrialEndsAt &&
             displayCurrency !== 'USD' && (
               <p className="-mt-2 mb-4 text-xs text-muted-foreground">
                 {t(
