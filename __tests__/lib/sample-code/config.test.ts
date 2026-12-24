@@ -19,6 +19,7 @@ import {
   computeSettingsVersion,
   getSampleCodeSettings,
   isSampleCodeProgramEnabled,
+  isSampleLinkCheckCollecting,
   parseSampleCodeSettingValue,
   resolveSampleCodeSettings,
 } from '@/lib/sample-code/config';
@@ -39,7 +40,7 @@ afterAll(() => {
 });
 
 describe('definitions', () => {
-  it('holds the eight approved keys, defaults and bounds (blueprint §2.3, §6.1)', () => {
+  it('holds the approved keys, defaults and bounds (blueprint §2.3, §6.1)', () => {
     expect(SAMPLE_CODE_SETTINGS_CATEGORY).toBe('sample_code');
     const table = SAMPLE_CODE_SETTING_NAMES.map((name) => {
       const d = SAMPLE_CODE_SETTING_DEFINITIONS[name];
@@ -56,7 +57,87 @@ describe('definitions', () => {
       ['sample_code_max_redemptions_per_device', 1, 0, 10],
       ['sample_code_ip_alert_threshold_24h', 3, 0, 100],
       ['sample_code_ip_block_threshold_24h', 10, 0, 1000],
+      ['sample_code_link_check_enabled', false],
+      ['sample_code_link_check_enforce', false],
+      ['sample_code_link_check_exempt_user_ids', ''],
     ]);
+  });
+});
+
+describe('the exempt user list (a string setting)', () => {
+  const parse = (raw: string) =>
+    parseSampleCodeSettingValue('linkCheckExemptUserIds', raw);
+
+  it('normalises commas, spaces and new lines, and drops repeats', () => {
+    expect(parse(' cm1abc,\n cm2def  cm1abc,, ')).toBe('cm1abc,cm2def');
+    expect(parse('')).toBe('');
+    expect(parse('  \n ')).toBe('');
+  });
+
+  it('holds at most 50 ids', () => {
+    const ids = Array.from({ length: 51 }, (_, i) => `user${i}`);
+    expect(parse(ids.slice(0, 50).join(','))).toBe(ids.slice(0, 50).join(','));
+    expect(parse(ids.join(','))).toBeUndefined();
+  });
+
+  it.each([
+    ['an e-mail address', 'someone@example.com'],
+    ['punctuation', 'cm1abc;drop'],
+    ['an over-long id', 'a'.repeat(65)],
+  ])('refuses %s', (_label, raw) => {
+    expect(parse(raw)).toBeUndefined();
+  });
+
+  it('exempts nobody when the stored value is bad', () => {
+    const resolved = resolveSampleCodeSettings(
+      [
+        {
+          key: 'sample_code_link_check_exempt_user_ids',
+          value: 'someone@example.com',
+        },
+      ],
+      undefined
+    );
+    expect(resolved.settings.linkCheckExemptUserIds).toEqual({
+      key: 'sample_code_link_check_exempt_user_ids',
+      value: '',
+      source: 'invalid',
+      invalidStoredValue: 'someone@example.com',
+    });
+  });
+});
+
+describe('isSampleLinkCheckCollecting', () => {
+  const rows = (program: string, collect: string) => [
+    { key: 'sample_code_program_enabled', value: program },
+    { key: 'sample_code_link_check_enabled', value: collect },
+  ];
+
+  it.each([
+    ['true', 'true', true],
+    ['true', 'false', false],
+    ['false', 'true', false],
+  ])('program %s, collect %s: %p', async (program, collect, expected) => {
+    mockFindMany.mockResolvedValue(rows(program, collect));
+    expect(await isSampleLinkCheckCollecting()).toBe(expected);
+  });
+
+  it('is off with no row at all', async () => {
+    mockFindMany.mockResolvedValue([]);
+    expect(await isSampleLinkCheckCollecting()).toBe(false);
+  });
+
+  it('follows the env kill switch of the program', async () => {
+    mockFindMany.mockResolvedValue(rows('true', 'true'));
+    process.env['SAMPLE_CODE_PROGRAM_ENABLED'] = 'false';
+    expect(await isSampleLinkCheckCollecting()).toBe(false);
+  });
+
+  it('answers false when the settings cannot be read', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockFindMany.mockRejectedValue(new Error('db down'));
+    expect(await isSampleLinkCheckCollecting()).toBe(false);
+    error.mockRestore();
   });
 });
 
@@ -139,7 +220,7 @@ describe('readers', () => {
     mockFindMany.mockResolvedValue([]);
     await getSampleCodeSettings();
     const keys = mockFindMany.mock.calls[0][0].where.key.in as string[];
-    expect(keys).toHaveLength(8);
+    expect(keys).toHaveLength(11);
     expect(keys.every((k) => k.startsWith('sample_code_'))).toBe(true);
   });
 

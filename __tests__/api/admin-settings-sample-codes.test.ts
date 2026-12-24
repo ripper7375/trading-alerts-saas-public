@@ -133,7 +133,23 @@ describe('GET', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     const body = await response.json();
-    expect(Object.keys(body.settings)).toHaveLength(8);
+    expect(Object.keys(body.settings)).toHaveLength(11);
+    expect(body.settings.linkCheckEnabled).toMatchObject({
+      key: 'sample_code_link_check_enabled',
+      value: false,
+      source: 'default',
+    });
+    expect(body.settings.linkCheckEnforce).toMatchObject({
+      key: 'sample_code_link_check_enforce',
+      value: false,
+      source: 'default',
+    });
+    expect(body.settings.linkCheckExemptUserIds).toMatchObject({
+      key: 'sample_code_link_check_exempt_user_ids',
+      valueType: 'string',
+      value: '',
+      source: 'default',
+    });
     expect(body.settings.enabled).toMatchObject({
       key: 'sample_code_program_enabled',
       value: false,
@@ -215,6 +231,66 @@ describe('PATCH', () => {
     expect(body.effective.enabled).toBe(true);
   });
 
+  it('stores the exempt user list as one normalised string, with its history', async () => {
+    const response = await patch({
+      linkCheckExemptUserIds: ' cm1abc,\ncm2def cm1abc ',
+      reason: REASON,
+      expectedVersion: null,
+    });
+
+    expect(response.status).toBe(200);
+    expect(
+      mockRows.get('sample_code_link_check_exempt_user_ids')
+    ).toMatchObject({
+      value: 'cm1abc,cm2def',
+      valueType: 'string',
+      category: 'sample_code',
+    });
+    expect(mockHistory).toEqual([
+      expect.objectContaining({
+        configKey: 'sample_code_link_check_exempt_user_ids',
+        oldValue: '(unset)',
+        newValue: 'cm1abc,cm2def',
+        reason: REASON,
+      }),
+    ]);
+  });
+
+  it('clears the exempt list with an empty string', async () => {
+    await patch({
+      linkCheckExemptUserIds: 'cm1abc',
+      reason: REASON,
+      expectedVersion: null,
+    });
+    const version = mockRows
+      .get('sample_code_link_check_exempt_user_ids')!
+      .updatedAt.toISOString();
+
+    const response = await patch({
+      linkCheckExemptUserIds: '',
+      reason: REASON,
+      expectedVersion: version,
+    });
+
+    expect(response.status).toBe(200);
+    expect(mockRows.get('sample_code_link_check_exempt_user_ids')?.value).toBe(
+      ''
+    );
+  });
+
+  it('switches the two link check settings', async () => {
+    const response = await patch({
+      linkCheckEnabled: true,
+      linkCheckEnforce: false,
+      reason: REASON,
+      expectedVersion: null,
+    });
+
+    expect(response.status).toBe(200);
+    expect(mockRows.get('sample_code_link_check_enabled')?.value).toBe('true');
+    expect(mockRows.get('sample_code_link_check_enforce')?.value).toBe('false');
+  });
+
   it('writes nothing when the value does not change', async () => {
     await patch({ trialDays: 14, reason: REASON, expectedVersion: null });
     const version = mockRows
@@ -271,6 +347,33 @@ describe('PATCH', () => {
     [
       'an unknown key',
       { price: 1, trialDays: 9, reason: REASON, expectedVersion: null },
+    ],
+    [
+      'an exempt list holding an e-mail address',
+      {
+        linkCheckExemptUserIds: 'someone@example.com',
+        reason: REASON,
+        expectedVersion: null,
+      },
+    ],
+    [
+      'an exempt list of 51 ids',
+      {
+        linkCheckExemptUserIds: Array.from(
+          { length: 51 },
+          (_, i) => `user${i}`
+        ).join(','),
+        reason: REASON,
+        expectedVersion: null,
+      },
+    ],
+    [
+      'an exempt list that is not text',
+      {
+        linkCheckExemptUserIds: ['cm1abc'],
+        reason: REASON,
+        expectedVersion: null,
+      },
     ],
     ['invalid JSON', '{'],
   ])('refuses %s', async (_label, body) => {

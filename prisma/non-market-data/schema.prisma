@@ -3024,6 +3024,10 @@ model SampleCode {
   redeemerCountry    String?
   redeemerIpHash     String? // keyed HMAC, purged after 90 days (M5)
   redeemerDeviceHash String? // keyed HMAC, purged after 90 days (M5)
+  // Link check, purged with the two above; null while the check is off.
+  redeemerFpHash       String? // keyed HMAC of the browser's trait digest
+  redeemerOsFamily     String? // from the user agent: 'windows', 'ios', ...
+  redeemerIpPrefixHash String? // keyed HMAC of the /24 (IPv6: /48)
 
   revokedAt    DateTime?
   revokedBy    String?
@@ -3037,6 +3041,7 @@ model SampleCode {
   @@index([holderUserId, status])
   @@index([redeemerDeviceHash])
   @@index([redeemerIpHash, redeemedAt])
+  @@index([redeemerFpHash, redeemedAt])
 }
 
 // ─────────────────────────────────────────────────────────────

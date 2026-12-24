@@ -92,6 +92,10 @@ const SETTINGS = {
     maxRedemptionsPerDevice: { value: 1 },
     ipAlertThreshold24h: { value: 3 },
     ipBlockThreshold24h: { value: 10 },
+    // the link check is off: `redeem-link.test.ts` covers it switched on
+    linkCheckEnabled: { value: false },
+    linkCheckEnforce: { value: false },
+    linkCheckExemptUserIds: { value: '' },
   },
 };
 

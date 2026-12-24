@@ -18,7 +18,9 @@
  * only for the sample's one-per-device limit; the database keeps a keyed hash
  * of it). It is strictly necessary, HttpOnly, and sent only to this route. It
  * also needs a Turnstile token when the bot check is configured
- * (`lib/security/turnstile.ts`); a paid pass code does not.
+ * (`lib/security/turnstile.ts`); a paid pass code does not. A sample request may
+ * carry `deviceTraits` (a digest) and hands on its user agent; the sample module
+ * ignores both while the link check is off.
  *
  * Every answer is `Cache-Control: no-store`.
  *
@@ -80,14 +82,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     let rawCode: unknown;
     let turnstileToken: unknown;
+    let deviceTraits: unknown;
     try {
       const body: unknown = await request.json();
       const fields =
         body !== null && typeof body === 'object'
-          ? (body as { code?: unknown; turnstileToken?: unknown })
+          ? (body as {
+              code?: unknown;
+              turnstileToken?: unknown;
+              deviceTraits?: unknown;
+            })
           : {};
       rawCode = fields.code;
       turnstileToken = fields.turnstileToken;
+      deviceTraits = fields.deviceTraits;
     } catch {
       rawCode = undefined;
     }
@@ -100,7 +108,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     };
 
     if (canonicalizeTypedCode(rawCode)?.startsWith(SAMPLE_CODE_PREFIX)) {
-      return await redeemSample(request, input, turnstileToken);
+      return await redeemSample(request, input, turnstileToken, deviceTraits);
     }
 
     const result = await redeemResellerCode(input);
@@ -164,7 +172,8 @@ async function redeemSample(
     ip: string | null;
     country: string | null;
   },
-  turnstileToken: unknown
+  turnstileToken: unknown,
+  deviceTraits: unknown
 ): Promise<NextResponse> {
   // One person, one free sample: keep scripts out before anything is looked up.
   const humanCheck = await verifyTurnstile(turnstileToken, input.ip);
@@ -178,7 +187,12 @@ async function redeemSample(
       ? existing
       : randomBytes(16).toString('hex');
 
-  const result = await redeemSampleCode({ ...input, deviceId });
+  const result = await redeemSampleCode({
+    ...input,
+    deviceId,
+    deviceTraits,
+    userAgent: request.headers.get('user-agent'),
+  });
 
   const response = result.ok
     ? json(

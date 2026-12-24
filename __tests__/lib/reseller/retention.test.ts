@@ -129,6 +129,9 @@ describe('free sample redeemer hashes (D-3 / P-2: purged 90 days after redemptio
         OR: [
           { redeemerIpHash: { not: null } },
           { redeemerDeviceHash: { not: null } },
+          { redeemerFpHash: { not: null } },
+          { redeemerOsFamily: { not: null } },
+          { redeemerIpPrefixHash: { not: null } },
         ],
       },
       select: { id: true },
@@ -138,7 +141,7 @@ describe('free sample redeemer hashes (D-3 / P-2: purged 90 days after redemptio
     expect(mockSampleUpdateMany).not.toHaveBeenCalled();
   });
 
-  it('nulls the two hashes and nothing else, and leaves VerifiedIdentity alone', async () => {
+  it('nulls every redeemer value and nothing else, and leaves VerifiedIdentity alone', async () => {
     mockSampleFindMany.mockResolvedValue([{ id: 'sc1' }, { id: 'sc2' }]);
     mockSampleUpdateMany.mockResolvedValue({ count: 2 });
 
@@ -148,7 +151,13 @@ describe('free sample redeemer hashes (D-3 / P-2: purged 90 days after redemptio
       [
         {
           where: { id: { in: ['sc1', 'sc2'] }, redeemedAt: { lte: cutoff } },
-          data: { redeemerIpHash: null, redeemerDeviceHash: null },
+          data: {
+            redeemerIpHash: null,
+            redeemerDeviceHash: null,
+            redeemerFpHash: null,
+            redeemerOsFamily: null,
+            redeemerIpPrefixHash: null,
+          },
         },
       ],
     ]);

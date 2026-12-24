@@ -248,6 +248,38 @@ describe('POST /api/reseller/redeem', () => {
         ip: '203.0.113.9',
         country: 'TH',
         deviceId: cookieId(res),
+        deviceTraits: undefined,
+        userAgent: null,
+      });
+    });
+
+    it('forwards the trait digest and the user agent to the sample flow', async () => {
+      mockSample.mockResolvedValue(granted);
+      const digest = 'ab'.repeat(32);
+      await call(
+        request(
+          { code: SAMPLE, deviceTraits: digest },
+          { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0)' }
+        )
+      );
+      expect(mockSample.mock.calls[0]?.[0]).toMatchObject({
+        deviceTraits: digest,
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0)',
+      });
+    });
+
+    it('never hands traits to the paid pass flow', async () => {
+      mockRedeem.mockResolvedValue({
+        ok: false,
+        code: 'CODE_INVALID',
+        status: 404,
+      });
+      await call(request({ code: CODE, deviceTraits: 'ab'.repeat(32) }));
+      expect(mockRedeem).toHaveBeenCalledWith({
+        userId: 'u1',
+        rawCode: CODE,
+        ip: null,
+        country: null,
       });
     });
 

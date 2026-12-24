@@ -11,6 +11,10 @@
  * Issuing codes is not gated on the switch: codes are only redeemable once redemption ships and
  * the program is on.
  *
+ * The link check (`sample_code_link_check_*`) has its own two switches, both off by default:
+ * `enabled` collects and records, `enforce` also refuses. Its exempt list is the one `string`
+ * setting: user ids separated by commas.
+ *
  * @module lib/sample-code/config
  */
 
@@ -35,7 +39,17 @@ export type SampleCodeNumberSettingName =
   | 'ipAlertThreshold24h'
   | 'ipBlockThreshold24h';
 
-export type SampleCodeSettingName = 'enabled' | SampleCodeNumberSettingName;
+export type SampleCodeBooleanSettingName =
+  | 'enabled'
+  | 'linkCheckEnabled'
+  | 'linkCheckEnforce';
+
+export type SampleCodeStringSettingName = 'linkCheckExemptUserIds';
+
+export type SampleCodeSettingName =
+  | SampleCodeBooleanSettingName
+  | SampleCodeNumberSettingName
+  | SampleCodeStringSettingName;
 
 export interface BooleanSampleCodeSettingDefinition {
   key: string;
@@ -54,13 +68,29 @@ export interface NumberSampleCodeSettingDefinition {
   description: string;
 }
 
+/** A list of user ids, stored as one comma-separated string. */
+export interface StringSampleCodeSettingDefinition {
+  key: string;
+  valueType: 'string';
+  default: string;
+  maxIds: number;
+  description: string;
+}
+
 export type SampleCodeSettingDefinition =
   | BooleanSampleCodeSettingDefinition
-  | NumberSampleCodeSettingDefinition;
+  | NumberSampleCodeSettingDefinition
+  | StringSampleCodeSettingDefinition;
 
-export const SAMPLE_CODE_SETTING_DEFINITIONS: {
-  enabled: BooleanSampleCodeSettingDefinition;
-} & Record<SampleCodeNumberSettingName, NumberSampleCodeSettingDefinition> = {
+/** A user id (cuid and the like): nothing that could be an address or a name. */
+const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+export const SAMPLE_CODE_SETTING_DEFINITIONS: Record<
+  SampleCodeBooleanSettingName,
+  BooleanSampleCodeSettingDefinition
+> &
+  Record<SampleCodeNumberSettingName, NumberSampleCodeSettingDefinition> &
+  Record<SampleCodeStringSettingName, StringSampleCodeSettingDefinition> = {
   enabled: {
     key: 'sample_code_program_enabled',
     valueType: 'boolean',
@@ -128,6 +158,28 @@ export const SAMPLE_CODE_SETTING_DEFINITIONS: {
     description:
       'Redemptions from one IP in 24 hours that are refused. Keep high: mobile carriers share IPs.',
   },
+  linkCheckEnabled: {
+    key: 'sample_code_link_check_enabled',
+    valueType: 'boolean',
+    default: false,
+    description:
+      'Link check: collect device characteristics at redemption and record links to earlier samples. Publish the privacy text first.',
+  },
+  linkCheckEnforce: {
+    key: 'sample_code_link_check_enforce',
+    valueType: 'boolean',
+    default: false,
+    description:
+      'Link check: also refuse a sample strongly linked to another account. Needs the link check switched on; read its records first.',
+  },
+  linkCheckExemptUserIds: {
+    key: 'sample_code_link_check_exempt_user_ids',
+    valueType: 'string',
+    default: '',
+    maxIds: 50,
+    description:
+      'Up to 50 user ids (comma separated) whose redemptions are not compared: never refused, no alert.',
+  },
 };
 
 export const SAMPLE_CODE_SETTING_NAMES: SampleCodeSettingName[] = [
@@ -139,6 +191,9 @@ export const SAMPLE_CODE_SETTING_NAMES: SampleCodeSettingName[] = [
   'maxRedemptionsPerDevice',
   'ipAlertThreshold24h',
   'ipBlockThreshold24h',
+  'linkCheckEnabled',
+  'linkCheckEnforce',
+  'linkCheckExemptUserIds',
 ];
 
 export const SAMPLE_CODE_SETTING_KEY_LIST: string[] =
@@ -146,7 +201,7 @@ export const SAMPLE_CODE_SETTING_KEY_LIST: string[] =
     (name) => SAMPLE_CODE_SETTING_DEFINITIONS[name].key
   );
 
-export type SampleCodeSettingValue = boolean | number;
+export type SampleCodeSettingValue = boolean | number | string;
 
 export type SampleCodeSettingSource = 'database' | 'default' | 'invalid';
 
@@ -164,9 +219,12 @@ export interface ResolvedSampleCodeSetting<T extends SampleCodeSettingValue> {
 }
 
 export interface ResolvedSampleCodeSettings {
-  settings: {
-    enabled: ResolvedSampleCodeSetting<boolean>;
-  } & Record<SampleCodeNumberSettingName, ResolvedSampleCodeSetting<number>>;
+  settings: Record<
+    SampleCodeBooleanSettingName,
+    ResolvedSampleCodeSetting<boolean>
+  > &
+    Record<SampleCodeNumberSettingName, ResolvedSampleCodeSetting<number>> &
+    Record<SampleCodeStringSettingName, ResolvedSampleCodeSetting<string>>;
   /** DB switch (default false). */
   enabled: boolean;
   /** true when env SAMPLE_CODE_PROGRAM_ENABLED === 'false' in THIS deployment. */
@@ -188,6 +246,12 @@ export function parseSampleCodeSettingValue(
     if (lowered === 'true') return true;
     if (lowered === 'false') return false;
     return undefined;
+  }
+  if (definition.valueType === 'string') {
+    const ids = [...new Set(text.split(/[\s,]+/).filter(Boolean))];
+    if (ids.length > definition.maxIds) return undefined;
+    if (!ids.every((id) => USER_ID_PATTERN.test(id))) return undefined;
+    return ids.join(',');
   }
   if (text === '') return undefined;
   const value = Number(text);
@@ -277,6 +341,27 @@ export async function isSampleCodeProgramEnabled(
   } catch (error) {
     console.error('[sample-code-config] program switch unreadable', {
       error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
+
+/**
+ * Whether `/redeem` should collect device traits: the program is on and the link
+ * check is collecting. `false` when the settings cannot be read.
+ */
+export async function isSampleLinkCheckCollecting(
+  client: SystemConfigReader = prisma
+): Promise<boolean> {
+  try {
+    const resolved = await getSampleCodeSettings(client);
+    return (
+      resolved.effectiveEnabled &&
+      resolved.settings.linkCheckEnabled.value === true
+    );
+  } catch (error) {
+    console.error('[sample-code-config] link check switch unreadable', {
+      error: error instanceof Error ? error.name : 'unknown error',
     });
     return false;
   }
