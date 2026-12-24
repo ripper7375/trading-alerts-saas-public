@@ -120,6 +120,13 @@ jest.mock('lightweight-charts', () => ({
       getVisibleRange: () => mockVisibleTimeRange(),
     }),
     applyOptions: (...args: unknown[]) => mockApplyOptions(...args),
+    takeScreenshot: () => {
+      const canvas = document.createElement('canvas');
+      canvas.getContext = () => null;
+      return canvas;
+    },
+    chartElement: () => document.createElement('div'),
+    options: () => ({ layout: {} }),
   })),
   ColorType: { Solid: 'Solid' },
   CandlestickSeries: 'Candlestick',
@@ -886,6 +893,24 @@ describe('TradingChart Component', () => {
   // ──────────────────────────────────────────────────────────
   // Cleanup
   // ──────────────────────────────────────────────────────────
+  describe('saving the chart picture', () => {
+    it('puts the whole picture under a right press on the chart', () => {
+      const { container } = render(
+        <TradingChart symbol="XAUUSD" timeframe="M5" />
+      );
+      const surface = container.querySelector('[data-chart-surface]');
+      expect(surface).not.toBeNull();
+
+      surface?.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true, button: 2, buttons: 2 })
+      );
+
+      expect(
+        container.querySelector('canvas[data-chart-snapshot]')
+      ).not.toBeNull();
+    });
+  });
+
   describe('cleanup', () => {
     it('should unmount without errors', () => {
       const { unmount } = render(

@@ -349,7 +349,7 @@ export class DrawingEngine {
     this.notifyOverlay();
   }
 
-  private clearSelection(): void {
+  public clearSelection(): void {
     this.select(null);
   }
 

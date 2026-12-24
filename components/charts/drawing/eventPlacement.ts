@@ -21,6 +21,7 @@
 import type {
   Coordinate,
   IChartApi,
+  IChartApiBase,
   ISeriesApi,
   Logical,
   MismatchDirection,
@@ -37,18 +38,18 @@ const SLOT_SAMPLE_STEPS = 5;
 
 // MismatchDirection values, used as numbers so tests that mock
 // lightweight-charts do not need the enum.
-const NEAREST_LEFT = -1 as MismatchDirection;
-const NEAREST_RIGHT = 1 as MismatchDirection;
+export const NEAREST_LEFT = -1 as MismatchDirection;
+export const NEAREST_RIGHT = 1 as MismatchDirection;
 
 /** A bar of the host series and the time-scale slot it occupies. */
-interface Bar {
+export interface Bar {
   time: number;
   slot: number;
 }
 
 /** The host bar at `slot`, or the nearest one in `direction`. */
-function findBar(
-  chart: IChartApi,
+export function findBar(
+  chart: IChartApiBase<Time>,
   series: ISeriesApi<SeriesType>,
   slot: number,
   direction: MismatchDirection
@@ -70,7 +71,7 @@ function recentBars(chart: IChartApi, series: ISeriesApi<SeriesType>): Bar[] {
   return bars;
 }
 
-const median = (values: number[]): number | undefined =>
+export const median = (values: number[]): number | undefined =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 export function eventCoordinate(

@@ -28,6 +28,9 @@ const createChartStub = () => ({
   applyOptions: jest.fn(),
   remove: jest.fn(),
   resize: jest.fn(),
+  chartElement: jest.fn(() => document.createElement('div')),
+  paneSize: jest.fn(() => ({ width: 800, height: 400 })),
+  options: jest.fn(() => ({ crosshair: { mode: 1 } })),
   timeScale: jest.fn(() => ({
     fitContent: jest.fn(),
     applyOptions: jest.fn(),

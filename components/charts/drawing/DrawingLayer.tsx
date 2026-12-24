@@ -1,26 +1,26 @@
 'use client';
 
 /**
- * DrawingLayer — wires the DrawingEngine to a chart + series, renders the
- * pointer-capture overlay and the Toolbar.
+ * DrawingLayer — wires the DrawingEngine to a chart + series and renders the
+ * Toolbar.
  *
  * Mounting contract: render this INSIDE the same `position: relative` wrapper
- * that holds the chart container, after the chart + series exist. The overlay
- * fills that wrapper (`inset-0`).
+ * that holds the chart container, after the chart + series exist.
  *
- * Overlay capture: the overlay only captures pointer events while a tool is
- * armed or a mark is selected/being edited; otherwise it is click-through so the
- * chart keeps its normal pan/zoom. Idle selection is handled via the chart's
- * `subscribeClick`.
+ * Presses: the engine takes them only while a tool is armed or a mark is
+ * selected/being edited, heard on the chart's own element; otherwise the chart
+ * has them to itself and keeps its normal pan/zoom. Idle selection is handled
+ * via the chart's `subscribeClick`.
  *
  * @module components/charts/drawing/DrawingLayer
  */
 
-import type {
-  IChartApi,
-  ISeriesApi,
-  MouseEventParams,
-  Time,
+import {
+  CrosshairMode,
+  type IChartApi,
+  type ISeriesApi,
+  type MouseEventParams,
+  type Time,
 } from 'lightweight-charts';
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
@@ -66,14 +66,19 @@ export function DrawingLayer({
   externalTool,
   onActiveToolChange,
 }: DrawingLayerProps): React.JSX.Element {
-  const overlayRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<DrawingEngine | null>(null);
   const persistenceRef = useRef<DrawingPersistence | null>(null);
+  // The parent passes new callbacks on every render (a press on the chart is
+  // one). Read through refs: an engine rebuilt for them would take every mark
+  // off the chart until it was loaded again.
+  const onMarksChangeRef = useRef(onMarksChange);
+  onMarksChangeRef.current = onMarksChange;
+  const onActiveToolChangeRef = useRef(onActiveToolChange);
+  onActiveToolChangeRef.current = onActiveToolChange;
 
   const [activeTool, setActiveTool] = useState<DrawingType | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
   const [canAddAlert, setCanAddAlert] = useState(false);
-  const [overlayActive, setOverlayActive] = useState(false);
 
   const [alertOpen, setAlertOpen] = useState(false);
   const [alertLevels, setAlertLevels] = useState<
@@ -101,8 +106,21 @@ export function DrawingLayer({
       : 'FREE';
 
   useEffect(() => {
-    const overlay = overlayRef.current;
-    if (!overlay) return;
+    // a tool is armed, or a mark is selected or being drawn
+    let active = false;
+    // The magnet pins the crosshair to the close, but a point is placed under
+    // the pointer: while the engine is active the crosshair follows the pointer.
+    let restingCrosshair: CrosshairMode | null = null;
+    const onActiveChange = (next: boolean): void => {
+      active = next;
+      if (next && restingCrosshair === null) {
+        restingCrosshair = chart.options().crosshair.mode;
+        chart.applyOptions({ crosshair: { mode: CrosshairMode.Normal } });
+      } else if (!next && restingCrosshair !== null) {
+        chart.applyOptions({ crosshair: { mode: restingCrosshair } });
+        restingCrosshair = null;
+      }
+    };
 
     let cancelled = false;
     const persistence = presentation
@@ -111,7 +129,7 @@ export function DrawingLayer({
     persistenceRef.current = persistence;
 
     const engine = new DrawingEngine(chart, series, {
-      onOverlayActiveChange: setOverlayActive,
+      onOverlayActiveChange: onActiveChange,
       onSelectionChange: (id) => {
         setHasSelection(id !== null);
         setCanAddAlert(
@@ -120,12 +138,12 @@ export function DrawingLayer({
       },
       onActiveToolChange: (tool) => {
         setActiveTool(tool);
-        onActiveToolChange?.(tool);
+        onActiveToolChangeRef.current?.(tool);
       },
       onMarksChange: (snaps) => {
         void persistence.sync(snaps); // autosave (create/update/delete diff)
         setDrawingCount(snaps.length);
-        onMarksChange?.(snaps);
+        onMarksChangeRef.current?.(snaps);
       },
     });
     engineRef.current = engine;
@@ -137,10 +155,20 @@ export function DrawingLayer({
       setDrawingCount(snaps.length);
     });
 
-    const pointer = new PointerController(overlay, engine);
+    const pointer = new PointerController(
+      chart.chartElement(),
+      engine,
+      (x, y) => {
+        if (!active) return false;
+        // not on the price scale or the time scale
+        const pane = chart.paneSize();
+        return x < pane.width && y < pane.height;
+      }
+    );
 
     const clickHandler = (param: MouseEventParams<Time>): void => {
-      if (!param.point) return;
+      // the click that ends a press the engine took is not a new selection
+      if (!param.point || pointer.tookLastPress()) return;
       engine.handleSelectAt(param.point.x, param.point.y);
     };
     chart.subscribeClick(clickHandler);
@@ -153,15 +181,7 @@ export function DrawingLayer({
       engineRef.current = null;
       persistenceRef.current = null;
     };
-  }, [
-    chart,
-    series,
-    symbol,
-    timeframe,
-    onMarksChange,
-    onActiveToolChange,
-    presentation,
-  ]);
+  }, [chart, series, symbol, timeframe, presentation]);
 
   useEffect(() => {
     if (externalTool !== undefined && engineRef.current) {
@@ -243,8 +263,6 @@ export function DrawingLayer({
     setStyleValue((prev) => (prev ? { ...prev, ...patch } : prev));
   };
 
-  const cursor = activeTool !== null ? 'crosshair' : 'default';
-
   return (
     <>
       {!hideToolbar && (
@@ -262,14 +280,6 @@ export function DrawingLayer({
           onToggleAlerts={() => setAlertsPanelOpen((o) => !o)}
         />
       )}
-      <div
-        ref={overlayRef}
-        className="absolute inset-0"
-        style={{
-          pointerEvents: overlayActive ? 'auto' : 'none',
-          cursor,
-        }}
-      />
       {alertsPanelOpen && (
         <AlertsPanel
           symbol={symbol}

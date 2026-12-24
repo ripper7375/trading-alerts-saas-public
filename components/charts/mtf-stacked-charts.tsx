@@ -211,6 +211,10 @@ export function MtfStackedCharts({
   const activePriceMode =
     activePanel === 'upper' ? upperPriceMode : lowerPriceMode;
 
+  // The Free tier notice says the drawing tools are unavailable: a tool picked
+  // on the toolbar arms nothing for a Free trader.
+  const armedTool = isPro ? activeTool : null;
+
   const handlePriceModeChange = useCallback(
     (mode: 'CANDLE' | 'BAR' | 'HIDE') => {
       if (activePanel === 'upper') {
@@ -389,6 +393,7 @@ export function MtfStackedCharts({
   const upperPane = (
     <div
       data-testid="mtf-upper-container"
+      data-chart-pane=""
       className={cn(
         'relative h-full w-full select-none overflow-hidden rounded-md transition-all duration-300 ease-out',
         pressingPanel === 'upper'
@@ -413,7 +418,7 @@ export function MtfStackedCharts({
         isStacked={true}
         hideToolbar={true}
         onChartReady={setUpperChartApi}
-        externalTool={activePanel === 'upper' ? activeTool : null}
+        externalTool={activePanel === 'upper' ? armedTool : null}
         onActiveToolChange={(tool) => {
           if (activePanel === 'upper') setActiveTool(tool);
         }}
@@ -517,6 +522,7 @@ export function MtfStackedCharts({
             >
               <div
                 data-testid="mtf-lower-container"
+                data-chart-pane=""
                 className={cn(
                   'relative h-full w-full select-none overflow-hidden rounded-md transition-all duration-300 ease-out',
                   pressingPanel === 'lower'
@@ -539,7 +545,7 @@ export function MtfStackedCharts({
                   isStacked={true}
                   hideToolbar={true}
                   onChartReady={setLowerChartApi}
-                  externalTool={activePanel === 'lower' ? activeTool : null}
+                  externalTool={activePanel === 'lower' ? armedTool : null}
                   onActiveToolChange={(tool) => {
                     if (activePanel === 'lower') setActiveTool(tool);
                   }}
