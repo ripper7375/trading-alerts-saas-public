@@ -14,18 +14,6 @@
 
 import { NextRequest } from 'next/server';
 
-// the admin's figures: a checkout is refused when they cannot be read
-jest.mock('@/lib/affiliate/db', () => ({
-  ...jest.requireActual('@/lib/affiliate/db'),
-  getBasePriceUsd: jest.fn(async () => 29),
-  getThreeDayPriceUsd: jest.fn(async () => 1.99),
-  getAnnualPriceUsd: jest.fn(async () => 290),
-  getFourMonthPriceUsd: jest.fn(async () => 80),
-  getDiscountPercent: jest.fn(async () => 20),
-}));
-jest.mock('@/lib/billing/plan-terms', () => ({
-  getPlanTerms: jest.fn(async () => ({ trialDays: 7, maxAlerts: 100 })),
-}));
 jest.mock('@/lib/auth/auth-options', () => ({
   __esModule: true,
   authOptions: {},
