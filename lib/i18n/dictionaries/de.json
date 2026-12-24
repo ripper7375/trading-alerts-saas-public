@@ -5539,6 +5539,8 @@
   "redeem.sample.success_body": "Ihre kostenlose PRO-Probe ist bis {date} aktiv.",
   "redeem.carried_days": "Tage, die Sie noch hatten: {days}. Sie bleiben erhalten, und PRO endet jetzt am {date}.",
   "redeem.pending_prompt": "Ihr Code wartet. Schließen Sie die Aktivierung unten ab.",
+  "redeem.resume.message": "Schließen Sie die Aktivierung Ihres Codes ab.",
+  "redeem.resume.action": "Code aktivieren",
   "redeem.error.sample_disabled": "Kostenlose Proben können derzeit nicht eingelöst werden. Bitte versuchen Sie es später erneut.",
   "redeem.error.already_pro": "Ihr Konto hat bereits PRO, daher kann keine kostenlose Probe hinzugefügt werden. Der Code wurde nicht verbraucht.",
   "redeem.error.trial_used": "Sie haben Ihre kostenlose PRO-Testphase bereits genutzt. Der Code wurde nicht verbraucht. Fragen Sie Ihren Reseller nach einem PRO-Pass oder wählen Sie einen Tarif.",

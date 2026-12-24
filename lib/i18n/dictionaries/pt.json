@@ -5539,6 +5539,8 @@
   "redeem.sample.success_body": "A sua amostra gratuita do PRO está ativa até {date}.",
   "redeem.carried_days": "Dias que ainda tinha: {days}. Foram mantidos e o PRO termina agora em {date}.",
   "redeem.pending_prompt": "O seu código está à espera. Conclua a ativação abaixo.",
+  "redeem.resume.message": "Conclua a ativação do seu código.",
+  "redeem.resume.action": "Ativar código",
   "redeem.error.sample_disabled": "As amostras gratuitas não podem ser resgatadas neste momento. Tente novamente mais tarde.",
   "redeem.error.already_pro": "A sua conta já tem PRO, por isso não é possível adicionar uma amostra gratuita. O código não foi gasto.",
   "redeem.error.trial_used": "Já utilizou o seu teste gratuito do PRO. O código não foi gasto. Peça um passe PRO ao seu revendedor ou escolha um plano.",

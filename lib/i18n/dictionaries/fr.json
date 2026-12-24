@@ -5539,6 +5539,8 @@
   "redeem.sample.success_body": "Votre échantillon PRO gratuit est actif jusqu'au {date}.",
   "redeem.carried_days": "Jours qu'il vous restait : {days}. Ils sont conservés et PRO se termine désormais le {date}.",
   "redeem.pending_prompt": "Votre code est en attente. Terminez son activation ci-dessous.",
+  "redeem.resume.message": "Terminez l’activation de votre code.",
+  "redeem.resume.action": "Activer le code",
   "redeem.error.sample_disabled": "Les échantillons gratuits ne peuvent pas être utilisés pour le moment. Veuillez réessayer plus tard.",
   "redeem.error.already_pro": "Votre compte dispose déjà de PRO : un échantillon gratuit ne peut pas être ajouté. Le code n'a pas été consommé.",
   "redeem.error.trial_used": "Vous avez déjà utilisé votre essai gratuit PRO. Le code n'a pas été consommé. Demandez un pass PRO à votre revendeur ou choisissez un forfait.",

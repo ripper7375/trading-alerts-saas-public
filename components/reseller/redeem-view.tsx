@@ -6,15 +6,16 @@ import { useSession } from 'next-auth/react';
 
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/lib/context/locale-context';
+import {
+  PENDING_CODE_STORAGE_KEY,
+  PENDING_CODE_TTL_MS,
+  clearPendingRedemption,
+  noteRedemptionStarted,
+  readPendingRedemption,
+  savePendingCode,
+} from '@/lib/reseller/pending-code';
 
-/** Where a code from `?code=` waits while the visitor signs in. */
-export const PENDING_CODE_STORAGE_KEY = 'davintrade.reseller.pendingCode';
-
-/**
- * How long a waiting code is kept. It lives in localStorage, not sessionStorage:
- * the verification e-mail of a new account opens a new tab.
- */
-export const PENDING_CODE_TTL_MS = 24 * 60 * 60 * 1000;
+export { PENDING_CODE_STORAGE_KEY, PENDING_CODE_TTL_MS };
 
 /** Answers that say the code itself will never work: stop keeping it. */
 const DEAD_CODE_ANSWERS: readonly string[] = [
@@ -60,49 +61,6 @@ export function looksLikeSampleCode(code: string): boolean {
     .startsWith('FREE-');
 }
 
-/** The waiting code, or ''. A malformed or expired entry is dropped silently. */
-function readPendingCode(): string {
-  try {
-    const raw = window.localStorage.getItem(PENDING_CODE_STORAGE_KEY);
-    if (raw === null) return '';
-    type Entry = { code?: unknown; savedAt?: unknown } | null;
-    let entry: Entry = null;
-    try {
-      entry = JSON.parse(raw) as Entry;
-    } catch {
-      // Not JSON: dropped below.
-    }
-    const age =
-      typeof entry?.savedAt === 'number' ? Date.now() - entry.savedAt : NaN;
-    if (
-      typeof entry?.code === 'string' &&
-      age >= 0 &&
-      age < PENDING_CODE_TTL_MS
-    ) {
-      return formatTypedCode(entry.code);
-    }
-    window.localStorage.removeItem(PENDING_CODE_STORAGE_KEY);
-    return '';
-  } catch {
-    return '';
-  }
-}
-
-function writePendingCode(code: string | null): void {
-  try {
-    if (code) {
-      window.localStorage.setItem(
-        PENDING_CODE_STORAGE_KEY,
-        JSON.stringify({ code, savedAt: Date.now() })
-      );
-    } else {
-      window.localStorage.removeItem(PENDING_CODE_STORAGE_KEY);
-    }
-  } catch {
-    // Storage can be blocked: the visitor types the code again.
-  }
-}
-
 /**
  * The page for reseller pass codes (`DAVIN-`) and free sample codes (`FREE-`).
  * `signedIn` is decided on the server; the code from a `?code=` link is taken
@@ -138,16 +96,20 @@ export function RedeemView({
     const fromLink =
       fromHash ?? new URLSearchParams(window.location.search).get('code');
     if (fromLink) {
-      writePendingCode(formatTypedCode(fromLink));
+      savePendingCode(formatTypedCode(fromLink));
       window.history.replaceState(
         window.history.state,
         '',
         window.location.pathname
       );
     }
-    const pending = readPendingCode();
+    const entry = readPendingRedemption();
+    const pending = formatTypedCode(entry?.code ?? '');
     setWaiting(pending);
-    if (signedIn) setCode(pending);
+    if (!signedIn) return;
+    setCode(pending);
+    // They are back and no code is waiting: nothing left to remind them of.
+    if (entry && pending === '') clearPendingRedemption();
   }, [signedIn]);
 
   const submit = useCallback(
@@ -172,7 +134,7 @@ export function RedeemView({
           kind?: string;
         };
         if (res.ok && body.ok && body.expiresAt) {
-          writePendingCode(null);
+          clearPendingRedemption();
           setWaiting('');
           setCode('');
           setSuccess({
@@ -192,7 +154,7 @@ export function RedeemView({
           return;
         }
         if (body.code && DEAD_CODE_ANSWERS.includes(body.code)) {
-          writePendingCode(null);
+          clearPendingRedemption();
           setWaiting('');
         }
         setFailure({
@@ -335,10 +297,18 @@ export function RedeemView({
           {isSample && sampleNotice}
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild>
-              <Link href="/login?callbackUrl=%2Fredeem">{t('Sign In')}</Link>
+              <Link
+                href="/login?callbackUrl=%2Fredeem"
+                onClick={noteRedemptionStarted}
+              >
+                {t('Sign In')}
+              </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href="/register?callbackUrl=%2Fredeem">
+              <Link
+                href="/register?callbackUrl=%2Fredeem"
+                onClick={noteRedemptionStarted}
+              >
                 {t('Create Account')}
               </Link>
             </Button>
