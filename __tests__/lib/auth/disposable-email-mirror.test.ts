@@ -9,9 +9,15 @@ import { isDisposableEmail } from '@/lib/auth/disposable-email';
 
 const ROOT = path.resolve(__dirname, '../../..');
 
-/** The list and the check: everything after each file's own header. */
+/**
+ * The list and the check: everything after each file's own header. Line endings
+ * are the checkout's business (CRLF on Windows until a tool rewrites a file).
+ */
 function listAndCheck(file: string): string {
-  const source = readFileSync(path.join(ROOT, file), 'utf8');
+  const source = readFileSync(path.join(ROOT, file), 'utf8').replace(
+    /\r\n/g,
+    '\n'
+  );
   const start = source.indexOf('const DISPOSABLE_DOMAINS');
   expect(start).toBeGreaterThan(-1);
   return source.slice(start);
