@@ -8,6 +8,8 @@ import { AlertsService } from './alerts.service';
 // injection. Ported assertions mirror __tests__/api/alerts.test.ts.
 describe('AlertsService', () => {
   const mockPrisma = {
+    // no `pro_max_alerts` row: the built-in limit applies
+    systemConfig: { findUnique: jest.fn() },
     user: {
       findUnique: jest.fn(),
     },
@@ -69,6 +71,24 @@ describe('AlertsService', () => {
   });
 
   describe('create', () => {
+    it('applies the limit the admin saved', async () => {
+      mockPrisma.systemConfig.findUnique.mockResolvedValueOnce({ value: '5' });
+      mockPrisma.alert.count.mockResolvedValueOnce(5);
+
+      await expect(
+        makeService().create('user-1', 'PRO', {
+          symbol: 'XAUUSD',
+          timeframe: 'M5',
+          conditionType: 'price_above',
+          targetValue: 2000,
+        } as never)
+      ).rejects.toMatchObject({
+        response: {
+          message: 'You have reached your PRO tier limit of 5 alerts',
+        },
+      });
+    });
+
     const input = {
       symbol: 'XAUUSD' as const,
       timeframe: 'M5' as const,

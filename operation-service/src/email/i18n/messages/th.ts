@@ -38,16 +38,16 @@ export const th: EmailMessages = {
   'freeTier.marketData': 'ข้อมูลตลาดครบถ้วนและโอเวอร์เลย์อินดิเคเตอร์',
   'freeTier.noAlerts': 'ไม่มีการแจ้งเตือนราคา (ฟีเจอร์ PRO)',
 
-  'welcome.title': 'ยินดีต้อนรับสู่ Trading Alerts',
-  'welcome.heading': 'ยินดีต้อนรับสู่ Trading Alerts, {name}!',
+  'welcome.title': 'ยินดีต้อนรับสู่ DavinTrade',
+  'welcome.heading': 'ยินดีต้อนรับสู่ DavinTrade, {name}!',
   'welcome.body':
-    'สร้างบัญชีของคุณเรียบร้อยแล้ว ตอนนี้คุณพร้อมตั้งค่าการแจ้งเตือนการเทรดแรกของคุณแล้ว!',
+    'สร้างบัญชีของคุณเรียบร้อยแล้ว ตอนนี้คุณพร้อมตั้งค่าการแจ้งเตือนราคาแรกของคุณแล้ว!',
   'welcome.getStarted': 'เริ่มต้นใช้งาน:',
   'welcome.step1': 'เปิดกราฟ XAUUSD บน M5 หรือ M15',
   'welcome.step2': 'สำรวจโอเวอร์เลย์ของแชนเนลและโครงสร้างราคา',
   'welcome.step3': 'ปรับแต่งการตั้งค่าการแจ้งเตือนของคุณ',
   'welcome.button': 'ไปยังเวิร์กเบนช์',
-  'welcome.subject': 'ยินดีต้อนรับสู่ Trading Alerts!',
+  'welcome.subject': 'ยินดีต้อนรับสู่ DavinTrade!',
 
   'affiliateWelcome.title': 'ยินดีต้อนรับสู่โปรแกรมพันธมิตร',
   'affiliateWelcome.heading': 'คุณเป็นพาร์ตเนอร์พันธมิตรแล้ว, {name}!',
@@ -56,16 +56,16 @@ export const th: EmailMessages = {
   'affiliateWelcome.button': 'ไปที่แดชบอร์ดพันธมิตร',
   'affiliateWelcome.footer':
     'เราจะโอนเงินผ่าน Wise เมื่อยอดคงเหลือของคุณเกินขั้นต่ำรายเดือน หากมีคำถาม โปรดตอบกลับอีเมลนี้หรือไปที่ศูนย์ช่วยเหลือของเรา',
-  'affiliateWelcome.subject': 'คุณเป็นพาร์ตเนอร์พันธมิตรแล้ว - Trading Alerts',
+  'affiliateWelcome.subject': 'คุณเป็นพาร์ตเนอร์พันธมิตรแล้ว - DavinTrade',
 
   'verify.heading': 'ยืนยันที่อยู่อีเมลของคุณ',
   'verify.body':
     'สวัสดี {name} โปรดคลิกปุ่มด้านล่างเพื่อยืนยันที่อยู่อีเมลและเปิดใช้งานบัญชีของคุณ',
   'verify.button': 'ยืนยันที่อยู่อีเมล',
   'verify.ignore':
-    'หากคุณไม่ได้สร้างบัญชี Trading Alerts คุณสามารถละเว้นอีเมลนี้ได้',
+    'หากคุณไม่ได้สร้างบัญชี DavinTrade คุณสามารถละเว้นอีเมลนี้ได้',
   'verify.expiry': 'ลิงก์นี้จะหมดอายุใน 24 ชั่วโมง',
-  'verify.subject': 'ยืนยันอีเมลของคุณ - Trading Alerts',
+  'verify.subject': 'ยืนยันอีเมลของคุณ - DavinTrade',
 
   'reset.heading': 'รีเซ็ตรหัสผ่านของคุณ',
   'reset.body':
@@ -74,13 +74,13 @@ export const th: EmailMessages = {
   'reset.ignore':
     'หากคุณไม่ได้ขอรีเซ็ตรหัสผ่าน คุณสามารถละเว้นอีเมลนี้ได้ รหัสผ่านของคุณจะไม่เปลี่ยนแปลง',
   'reset.expiry': 'ลิงก์นี้จะหมดอายุใน 1 ชั่วโมง',
-  'reset.subject': 'รีเซ็ตรหัสผ่านของคุณ - Trading Alerts',
+  'reset.subject': 'รีเซ็ตรหัสผ่านของคุณ - DavinTrade',
 
   'newDevice.signedOut':
     'จากการเข้าสู่ระบบครั้งนี้ เราได้ออกจากระบบอุปกรณ์เหล่านี้: {devices}',
   'newDevice.heading': 'ตรวจพบการเข้าสู่ระบบจากอุปกรณ์ใหม่',
   'newDevice.body':
-    'สวัสดี {name} เราตรวจพบการเข้าสู่ระบบบัญชี Trading Alerts ของคุณจากอุปกรณ์ใหม่:',
+    'สวัสดี {name} เราตรวจพบการเข้าสู่ระบบบัญชี DavinTrade ของคุณจากอุปกรณ์ใหม่:',
   'newDevice.ifYou':
     '**หากเป็นคุณ:** ไม่ต้องดำเนินการใด ๆ คุณสามารถละเว้นอีเมลนี้ได้',
   'newDevice.ifNotYou':
@@ -93,7 +93,7 @@ export const th: EmailMessages = {
 
   'passwordChanged.heading': 'เปลี่ยนรหัสผ่านสำเร็จ',
   'passwordChanged.body':
-    'สวัสดี {name} รหัสผ่านบัญชี Trading Alerts ของคุณถูกเปลี่ยนแล้ว',
+    'สวัสดี {name} รหัสผ่านบัญชี DavinTrade ของคุณถูกเปลี่ยนแล้ว',
   'passwordChanged.ifYou':
     '**หากคุณเป็นผู้เปลี่ยนเอง:** ไม่ต้องดำเนินการใด ๆ บัญชีของคุณปลอดภัย',
   'passwordChanged.ifNotYou':
@@ -106,7 +106,7 @@ export const th: EmailMessages = {
 
   'twoFactorEnabled.heading': 'เปิดใช้งานการยืนยันตัวตนสองขั้นตอนแล้ว',
   'twoFactorEnabled.body':
-    'สวัสดี {name} เปิดใช้งานการยืนยันตัวตนสองขั้นตอนในบัญชี Trading Alerts ของคุณเรียบร้อยแล้ว',
+    'สวัสดี {name} เปิดใช้งานการยืนยันตัวตนสองขั้นตอนในบัญชี DavinTrade ของคุณเรียบร้อยแล้ว',
   'twoFactorEnabled.remindersHeading': 'ข้อควรจำที่สำคัญ:',
   'twoFactorEnabled.reminder1': 'เก็บรหัสสำรองของคุณไว้ในที่ปลอดภัย',
   'twoFactorEnabled.reminder2': 'คุณจะต้องใช้แอปยืนยันตัวตนเพื่อเข้าสู่ระบบ',
@@ -120,7 +120,7 @@ export const th: EmailMessages = {
 
   'twoFactorDisabled.heading': 'ปิดการยืนยันตัวตนสองขั้นตอนแล้ว',
   'twoFactorDisabled.body':
-    'สวัสดี {name} การยืนยันตัวตนสองขั้นตอนในบัญชี Trading Alerts ของคุณถูกปิดแล้ว',
+    'สวัสดี {name} การยืนยันตัวตนสองขั้นตอนในบัญชี DavinTrade ของคุณถูกปิดแล้ว',
   'twoFactorDisabled.warning':
     'บัญชีของคุณมีความปลอดภัยลดลงเมื่อไม่มีการยืนยันตัวตนสองขั้นตอน',
   'twoFactorDisabled.ifYou':
@@ -135,7 +135,7 @@ export const th: EmailMessages = {
 
   'payoutDetails.heading': 'มีการเปลี่ยนแปลงรายละเอียดการรับเงิน',
   'payoutDetails.body':
-    'สวัสดี {name} มีการเพิ่มหรือเปลี่ยนแปลงรายละเอียดการรับเงินในบัญชีพาร์ตเนอร์ Trading Alerts ของคุณ',
+    'สวัสดี {name} มีการเพิ่มหรือเปลี่ยนแปลงรายละเอียดการรับเงินในบัญชีพาร์ตเนอร์ DavinTrade ของคุณ',
   'payoutDetails.resellerBody':
     'สวัสดี {name} มีการเพิ่มหรือเปลี่ยนแปลงรายละเอียดการรับเงินในบัญชีตัวแทนจำหน่าย DavinTrade ของคุณ',
   'payoutDetails.resellerDashboard': 'เปิดแดชบอร์ดตัวแทนจำหน่าย',
@@ -153,7 +153,7 @@ export const th: EmailMessages = {
 
   'accountDeletion.heading': 'ยืนยันการลบบัญชีของคุณ',
   'accountDeletion.body':
-    'สวัสดี {name} เราได้รับคำขอลบบัญชี Trading Alerts ของคุณอย่างถาวร',
+    'สวัสดี {name} เราได้รับคำขอลบบัญชี DavinTrade ของคุณอย่างถาวร',
   'accountDeletion.confirmIntro':
     '**หากต้องการดำเนินการต่อ** โปรดยืนยันการลบด้วยปุ่มด้านล่าง การดำเนินการนี้ไม่สามารถย้อนกลับได้',
   'accountDeletion.confirmButton': 'ยืนยันการลบบัญชี',
@@ -162,7 +162,7 @@ export const th: EmailMessages = {
   'accountDeletion.cancelButton': 'ยกเลิกคำขอลบบัญชี',
   'accountDeletion.expiry':
     'ลิงก์เหล่านี้จะหมดอายุเมื่อ {date} ผู้ที่มีลิงก์เหล่านี้สามารถดำเนินการกับคำขอของคุณได้ โปรดอย่าส่งต่ออีเมลนี้',
-  'accountDeletion.subject': 'ยืนยันการลบบัญชีของคุณ - Trading Alerts',
+  'accountDeletion.subject': 'ยืนยันการลบบัญชีของคุณ - DavinTrade',
 
   'subscription.heading': 'ยืนยันการสมัครสมาชิกแล้ว!',
   'subscription.body':
@@ -171,11 +171,11 @@ export const th: EmailMessages = {
   'subscription.tier': 'ระดับ:',
   'subscription.billing': 'การเรียกเก็บเงิน:',
   'subscription.trial':
-    'ทดลองใช้ฟรี 7 วัน: จะไม่มีการเรียกเก็บเงินจากบัตรของคุณจนกว่าช่วงทดลองใช้จะสิ้นสุด',
+    'ทดลองใช้ฟรี: จะไม่มีการเรียกเก็บเงินจากบัตรของคุณจนกว่าช่วงทดลองใช้จะสิ้นสุด',
   'subscription.carried':
     'คุณยังมีวันเหลืออยู่ในแพ็กเกจหรือช่วงทดลองก่อนหน้า วันเหล่านั้นยังอยู่ครบ: การชำระเงินครั้งใหม่ของคุณจะเริ่มนับต่อจากนั้น **จำนวนวันที่ยกยอดมา:** {days} **PRO ของคุณใช้งานได้ถึง:** {date}',
   'subscription.proHeading': 'สิ่งที่คุณจะได้รับกับ Pro:',
-  'subscription.pro1': '**การแจ้งเตือนราคา 100 รายการ** - ไม่พลาดโอกาสการเทรด',
+  'subscription.pro1': '**การแจ้งเตือนราคา 100 รายการ**',
   'subscription.pro2':
     '**การแจ้งเตือนเส้นจากเครื่องมือวาด** - ลากเส้นบนกราฟ แล้วรับการแจ้งเตือนเมื่อราคาแตะเส้น',
   'subscription.pro3':
@@ -234,7 +234,7 @@ export const th: EmailMessages = {
     'หลังจากนั้น บัญชีของคุณจะกลับไปเป็นแพ็กเกจ **Free** ซึ่งประกอบด้วย:',
   'canceled.reactivate': 'เปลี่ยนใจหรือไม่? {link}',
   'canceled.reactivateLink': 'เปิดใช้งานการสมัครสมาชิกอีกครั้ง',
-  'canceled.subject': 'ยกเลิกการสมัครสมาชิกแล้ว - Trading Alerts',
+  'canceled.subject': 'ยกเลิกการสมัครสมาชิกแล้ว - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': 'เปิดใช้งานการสมัครสมาชิกต่อแล้ว',
@@ -244,8 +244,7 @@ export const th: EmailMessages = {
     'คำขอยกเลิกของคุณถูกเพิกถอนแล้ว คุณยังใช้งาน {plan} ได้เต็มรูปแบบ และการสมัครสมาชิกจะต่ออายุอัตโนมัติในวันที่ {date}',
   'resumed.manage': 'คุณสามารถตรวจสอบการสมัครสมาชิกของคุณได้ทุกเมื่อ {link}',
   'resumed.manageLink': 'เปิดการตั้งค่าการเรียกเก็บเงิน',
-  'resumed.subject':
-    'การสมัครสมาชิก {plan} ของคุณจะดำเนินต่อไป - Trading Alerts',
+  'resumed.subject': 'การสมัครสมาชิก {plan} ของคุณจะดำเนินต่อไป - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': 'เปลี่ยนเป็นการเรียกเก็บเงินรายปีแล้ว',
@@ -259,7 +258,7 @@ export const th: EmailMessages = {
     'ยอดที่เรียกเก็บวันนี้คือราคารายปีหักด้วยเครดิตสำหรับส่วนที่ยังไม่ได้ใช้ของรอบรายเดือนปัจจุบัน',
   'upgraded.trialNote':
     'การทดลองใช้ฟรีของคุณยังคงดำเนินต่อไป และวันนี้ไม่มีการเรียกเก็บเงิน การเรียกเก็บเงินครั้งแรกของคุณในราคารายปีจะเกิดขึ้นในวันที่ {date}',
-  'upgraded.subject': 'ตอนนี้คุณใช้การเรียกเก็บเงินรายปีแล้ว - Trading Alerts',
+  'upgraded.subject': 'ตอนนี้คุณใช้การเรียกเก็บเงินรายปีแล้ว - DavinTrade',
   'switchScheduled.heading': 'กำหนดการเปลี่ยนเป็นการเรียกเก็บเงินรายเดือนแล้ว',
   'switchScheduled.body':
     'การสมัครสมาชิก **{plan}** ของคุณจะเปลี่ยนเป็นการเรียกเก็บเงินรายเดือนในวันที่ {date}',
@@ -270,7 +269,7 @@ export const th: EmailMessages = {
   'switchScheduled.keep':
     'เปลี่ยนใจหรือไม่? คุณสามารถใช้การเรียกเก็บเงินรายปีต่อไปได้ก่อนวันดังกล่าว {link}',
   'switchScheduled.subject':
-    'กำหนดการเปลี่ยนเป็นการเรียกเก็บเงินรายเดือนของคุณเรียบร้อยแล้ว - Trading Alerts',
+    'กำหนดการเปลี่ยนเป็นการเรียกเก็บเงินรายเดือนของคุณเรียบร้อยแล้ว - DavinTrade',
   'planChange.manage': 'คุณสามารถตรวจสอบการสมัครสมาชิกของคุณได้ทุกเมื่อ {link}',
   'planChange.manageLink': 'เปิดการตั้งค่าการเรียกเก็บเงิน',
 
@@ -286,7 +285,7 @@ export const th: EmailMessages = {
   'commission.subject': 'คุณได้รับค่าคอมมิชชันแล้ว! {amount} - {app}',
   'trialEnding.subject': 'ช่วงทดลองใช้ฟรีของคุณจะสิ้นสุดวันที่ {date}',
   'trialEnding.heading': 'ช่วงทดลองใช้ฟรีของคุณใกล้สิ้นสุดแล้ว',
-  'trialEnding.body': 'ช่วงทดลองใช้ PRO ฟรี 7 วันของคุณจะสิ้นสุดวันที่ {date}',
+  'trialEnding.body': 'ช่วงทดลองใช้ PRO ฟรีของคุณจะสิ้นสุดวันที่ {date}',
   'trialEnding.pay':
     'หากต้องการใช้ PRO ต่อ โปรดชำระด้วยการโอนเงินผ่านธนาคารหรือพร้อมเพย์ก่อนเวลาดังกล่าว หน้าชำระเงินจะแสดงยอดที่ต้องชำระในปัจจุบัน',
   'trialEnding.bonus':
@@ -304,7 +303,7 @@ export const th: EmailMessages = {
   'reminder.otherwise':
     'หากคุณไม่ดำเนินการใดๆ บัญชีของคุณจะกลับไปเป็นแพ็กเกจ FREE และจะไม่มีการเรียกเก็บเงิน',
   'reminder.payLink': 'เปิดหน้าชำระเงิน',
-  'resellerRedeemed.subject': 'พาส PRO ของคุณเปิดใช้งานแล้ว - Trading Alerts',
+  'resellerRedeemed.subject': 'พาส PRO ของคุณเปิดใช้งานแล้ว - DavinTrade',
   'resellerRedeemed.heading': 'เปิดใช้งานพาส PRO แล้ว',
   'resellerRedeemed.body':
     'โค้ดของคุณถูกใช้แล้ว และเพิ่ม PRO **{days} วัน** ให้บัญชีของคุณ',

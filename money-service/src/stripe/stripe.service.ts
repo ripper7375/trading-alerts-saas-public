@@ -18,6 +18,8 @@ import { createHash } from 'crypto';
 
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../prisma/prisma.service';
+import { getTrialDays } from './trial-days';
 import Stripe from 'stripe';
 
 import { logger } from '../common/logger.util';
@@ -102,13 +104,6 @@ export function proItemOf(
  */
 export const CHECKOUT_IDEMPOTENCY_WINDOW_MS = 60_000;
 
-/**
- * Length of the single-use free trial (TA-X1 / D12). Mirrors the monolith's
- * `TRIAL_CONFIG.DURATION_DAYS` (lib/tier-config); money-service cannot import
- * the monolith, so the value is repeated here.
- */
-export const TRIAL_PERIOD_DAYS = 7;
-
 /** PRO billing period: monthly (`affiliate_base_price`) or yearly (`affiliate_annual_price`). */
 export type BillingPeriod = PlanPeriod;
 
@@ -116,7 +111,10 @@ export type BillingPeriod = PlanPeriod;
 export class StripeService {
   private stripeClient: Stripe | null = null;
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService
+  ) {}
 
   /** A webhook event in this code's API version (see pinned-event.ts). */
   atPinnedVersion(event: Stripe.Event): Promise<Stripe.Event> {
@@ -330,7 +328,9 @@ export class StripeService {
         // Single-use 7-day trial (TA-X1 / D12): attached ONLY when the
         // caller has resolved eligibility from the database. Omitted
         // otherwise, so Stripe charges immediately on checkout.
-        ...(eligibleForTrial && { trial_period_days: TRIAL_PERIOD_DAYS }),
+        ...(eligibleForTrial && {
+          trial_period_days: await getTrialDays(this.prisma),
+        }),
         // A trial the customer is already in is carried over: the first charge
         // falls on the day it ends. Not a new trial, so no `trial` metadata.
         ...(!eligibleForTrial &&

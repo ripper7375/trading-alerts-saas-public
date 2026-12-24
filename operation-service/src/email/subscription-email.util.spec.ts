@@ -148,7 +148,7 @@ describe('subscription-email.util', () => {
         nextBillingDate,
         'https://invoice.example.com/123'
       );
-      expect(template.subject).toBe('Payment Receipt - Trading Alerts PRO');
+      expect(template.subject).toBe('Payment Receipt - DavinTrade PRO');
       expect(template.html).toContain('$29.00');
       expect(template.html).toContain('September 1, 2026');
       expect(template.html).toContain('https://invoice.example.com/123');
@@ -174,7 +174,7 @@ describe('subscription-email.util', () => {
       );
       expect(mockSendEmail).toHaveBeenCalledWith(
         'ada@example.com',
-        'Payment Receipt - Trading Alerts PRO',
+        'Payment Receipt - DavinTrade PRO',
         expect.stringContaining('$29.00')
       );
     });
@@ -188,7 +188,7 @@ describe('subscription-email.util', () => {
         'PRO',
         cancelAt
       );
-      expect(template.subject).toBe('Subscription Canceled - Trading Alerts');
+      expect(template.subject).toBe('Subscription Canceled - DavinTrade');
       expect(template.html).toContain('PRO');
       expect(template.html).toContain('August 15, 2026');
     });
@@ -204,7 +204,7 @@ describe('subscription-email.util', () => {
       );
       expect(mockSendEmail).toHaveBeenCalledWith(
         'ada@example.com',
-        'Subscription Canceled - Trading Alerts',
+        'Subscription Canceled - DavinTrade',
         expect.stringContaining('August 15, 2026')
       );
     });
@@ -218,7 +218,7 @@ describe('subscription-email.util', () => {
         new Date('2026-11-21T00:00:00Z')
       );
       expect(template.subject).toBe(
-        'Your PRO subscription will continue - Trading Alerts'
+        'Your PRO subscription will continue - DavinTrade'
       );
       expect(template.html).toContain('Subscription Resumed');
       expect(template.html).toContain('November 21, 2026');
@@ -233,7 +233,7 @@ describe('subscription-email.util', () => {
         { language: 'de' }
       );
       expect(template.subject).toBe(
-        'Ihr Abonnement PRO läuft weiter - Trading Alerts'
+        'Ihr Abonnement PRO läuft weiter - DavinTrade'
       );
       expect(template.html).toContain('Abonnement fortgesetzt');
       expect(template.html).not.toContain('Subscription Resumed');
@@ -251,7 +251,7 @@ describe('subscription-email.util', () => {
       );
       expect(mockSendEmail).toHaveBeenCalledWith(
         'ada@example.com',
-        'Your PRO subscription will continue - Trading Alerts',
+        'Your PRO subscription will continue - DavinTrade',
         expect.stringContaining('November 21, 2026')
       );
     });
@@ -270,7 +270,7 @@ describe('subscription-email.util', () => {
         false
       );
       expect(template.subject).toBe(
-        'You are now on yearly billing - Trading Alerts'
+        'You are now on yearly billing - DavinTrade'
       );
       expect(template.html).toContain('Switched to Yearly Billing');
       expect(template.html).toContain('$270.35');
@@ -303,9 +303,7 @@ describe('subscription-email.util', () => {
         false,
         { language: 'de' }
       );
-      expect(template.subject).toBe(
-        'Sie zahlen jetzt jährlich - Trading Alerts'
-      );
+      expect(template.subject).toBe('Sie zahlen jetzt jährlich - DavinTrade');
       expect(template.html).not.toContain('Switched to Yearly Billing');
     });
   });
@@ -324,7 +322,7 @@ describe('subscription-email.util', () => {
       );
       expect(mockSendEmail).toHaveBeenCalledWith(
         'ada@example.com',
-        'You are now on yearly billing - Trading Alerts',
+        'You are now on yearly billing - DavinTrade',
         expect.stringContaining('$270.35')
       );
     });
@@ -341,7 +339,7 @@ describe('subscription-email.util', () => {
         29
       );
       expect(template.subject).toBe(
-        'Your switch to monthly billing is scheduled - Trading Alerts'
+        'Your switch to monthly billing is scheduled - DavinTrade'
       );
       expect(template.html).toContain('Switch to Monthly Billing Scheduled');
       expect(template.html).toContain('October 31, 2027');
@@ -359,7 +357,7 @@ describe('subscription-email.util', () => {
         { language: 'es' }
       );
       expect(template.subject).toBe(
-        'Tu cambio a facturación mensual está programado - Trading Alerts'
+        'Tu cambio a facturación mensual está programado - DavinTrade'
       );
       expect(template.html).not.toContain(
         'Switch to Monthly Billing Scheduled'
@@ -379,7 +377,7 @@ describe('subscription-email.util', () => {
       );
       expect(mockSendEmail).toHaveBeenCalledWith(
         'ada@example.com',
-        'Your switch to monthly billing is scheduled - Trading Alerts',
+        'Your switch to monthly billing is scheduled - DavinTrade',
         expect.stringContaining('October 31, 2027')
       );
     });
@@ -393,9 +391,7 @@ describe('subscription-email.util', () => {
         10.5,
         105.75
       );
-      expect(template.subject).toBe(
-        'Commission Earned! $10.50 - Trading Alerts'
-      );
+      expect(template.subject).toBe('Commission Earned! $10.50 - DavinTrade');
       expect(template.html).toContain('ADA20');
       expect(template.html).toContain('+$10.50');
       expect(template.html).toContain('$105.75');
@@ -413,7 +409,7 @@ describe('subscription-email.util', () => {
       );
       expect(mockSendEmail).toHaveBeenCalledWith(
         'ada@example.com',
-        'Commission Earned! $10.50 - Trading Alerts',
+        'Commission Earned! $10.50 - DavinTrade',
         expect.stringContaining('ADA20')
       );
     });

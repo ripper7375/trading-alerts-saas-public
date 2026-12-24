@@ -106,8 +106,7 @@ function getResendClient(): Resend | null {
  */
 const EMAIL_CONFIG = {
   from:
-    process.env['RESEND_FROM_EMAIL'] ||
-    'Trading Alerts <onboarding@resend.dev>',
+    process.env['RESEND_FROM_EMAIL'] || 'DavinTrade <onboarding@resend.dev>',
   replyTo: process.env['RESEND_REPLY_TO'] || undefined,
 } as const;
 
@@ -548,7 +547,7 @@ export function getAlertTriggeredEmail(
           <h1 style="color: #92400e; margin: 0; font-size: 20px;">Alert Triggered!</h1>
         </div>
         <p style="color: #52525b; line-height: 1.6; margin: 0 0 16px 0;">
-          Hi ${name}, your trading alert has been triggered:
+          Hi ${name}, your price alert has been triggered:
         </p>
         <div style="background: #f4f4f5; border-radius: 6px; padding: 16px; margin: 16px 0;">
           <table style="width: 100%; border-collapse: collapse;">

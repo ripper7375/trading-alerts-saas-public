@@ -23,7 +23,7 @@ describe('the reseller pass activated e-mail (Reseller M2b)', () => {
 
   it('is English by default, with the days and the end date', () => {
     const mail = getResellerCodeRedeemedEmailTemplate('Ada', 30, ends);
-    expect(mail.subject).toBe('Your PRO pass is active - Trading Alerts');
+    expect(mail.subject).toBe('Your PRO pass is active - DavinTrade');
     expect(mail.html).toContain('PRO Pass Activated');
     expect(mail.html).toContain('30 days');
     expect(mail.html).toContain('January 15, 2027');
@@ -164,7 +164,7 @@ describe("operation-service e-mail is written in the reader's language", () => {
       undefined,
       de
     );
-    expect(receipt.subject).toBe('Zahlungsbeleg - Trading Alerts PRO');
+    expect(receipt.subject).toBe('Zahlungsbeleg - DavinTrade PRO');
     expect(receipt.html).toMatch(/29,00\s?\$/);
 
     const canceled = getSubscriptionCanceledEmailTemplate(
@@ -184,7 +184,7 @@ describe("operation-service e-mail is written in the reader's language", () => {
     );
     // German writes a (non-breaking) space between the figure and the sign
     expect(commission.subject).toMatch(
-      /^Provision verdient! 10,50\s\$ - Trading Alerts$/
+      /^Provision verdient! 10,50\s\$ - DavinTrade$/
     );
     // no rate is invented when the outbox event does not carry one
     expect(commission.html).not.toContain('Provisionssatz');
@@ -231,9 +231,7 @@ describe("the senders find the recipient's language through the registered resol
     await email.sendVerificationEmail('a@b.test', 'Ada', 'tok');
 
     const sent = send.mock.calls[0]?.[0] as { subject: string; html: string };
-    expect(sent.subject).toBe(
-      'Verifica tu correo electrónico - Trading Alerts'
-    );
+    expect(sent.subject).toBe('Verifica tu correo electrónico - DavinTrade');
     expect(sent.html).toContain('Verifica tu dirección de correo electrónico');
     expect(sent.html).toContain('/verify-email?token=tok');
   });
@@ -243,7 +241,7 @@ describe("the senders find the recipient's language through the registered resol
     const result = await email.sendVerificationEmail('a@b.test', 'Ada', 'tok');
     expect(result).toEqual({ success: true, messageId: 'msg-1' });
     expect((send.mock.calls[0]?.[0] as { subject: string }).subject).toBe(
-      'Verify Your Email - Trading Alerts'
+      'Verify Your Email - DavinTrade'
     );
   });
 

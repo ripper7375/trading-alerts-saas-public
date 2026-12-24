@@ -143,6 +143,10 @@ TO core_app;
 --    cutover; see migration-cutover-table.md.
 GRANT SELECT ON TABLE "Subscription" TO core_app;
 
+-- operation-service reads the admin's PRO alert limit; read only. Mirrors
+-- prisma/migrations/20261223000000_grant_core_app_systemconfig_read/migration.sql exactly.
+GRANT SELECT ON TABLE "SystemConfig" TO core_app;
+
 -- 7. User-ban tables (UB-1a, 2026-12-21): mirrors
 --    prisma/migrations/20261221050000_grant_user_ban_tables/migration.sql exactly. Read, add and change rows;
 --    never delete or truncate (UB-7 adds the retention jobs and their own grant). The audit log is append-only:

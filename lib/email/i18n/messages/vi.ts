@@ -38,16 +38,16 @@ export const vi: EmailMessages = {
   'freeTier.marketData': 'Dữ liệu thị trường đầy đủ và lớp phủ chỉ báo',
   'freeTier.noAlerts': 'Không có cảnh báo giá (tính năng PRO)',
 
-  'welcome.title': 'Chào mừng bạn đến với Trading Alerts',
-  'welcome.heading': 'Chào mừng bạn đến với Trading Alerts, {name}!',
+  'welcome.title': 'Chào mừng bạn đến với DavinTrade',
+  'welcome.heading': 'Chào mừng bạn đến với DavinTrade, {name}!',
   'welcome.body':
-    'Tài khoản của bạn đã được tạo thành công. Giờ bạn có thể thiết lập cảnh báo giao dịch đầu tiên!',
+    'Tài khoản của bạn đã được tạo thành công. Giờ bạn có thể thiết lập cảnh báo giá đầu tiên!',
   'welcome.getStarted': 'Bắt đầu:',
   'welcome.step1': 'Mở biểu đồ XAUUSD trên M5 hoặc M15',
   'welcome.step2': 'Khám phá các lớp phủ kênh giá và cấu trúc',
   'welcome.step3': 'Tùy chỉnh tùy chọn thông báo của bạn',
   'welcome.button': 'Đến bàn làm việc',
-  'welcome.subject': 'Chào mừng bạn đến với Trading Alerts!',
+  'welcome.subject': 'Chào mừng bạn đến với DavinTrade!',
 
   'affiliateWelcome.title': 'Chào mừng bạn đến với chương trình liên kết',
   'affiliateWelcome.heading': 'Bạn đã là đối tác liên kết, {name}!',
@@ -56,16 +56,16 @@ export const vi: EmailMessages = {
   'affiliateWelcome.button': 'Đến bảng điều khiển liên kết',
   'affiliateWelcome.footer':
     'Khoản thanh toán được gửi qua Wise khi số dư của bạn vượt mức tối thiểu hằng tháng. Nếu có bất kỳ câu hỏi nào, hãy trả lời email này hoặc truy cập trung tâm trợ giúp của chúng tôi.',
-  'affiliateWelcome.subject': 'Bạn đã là đối tác liên kết - Trading Alerts',
+  'affiliateWelcome.subject': 'Bạn đã là đối tác liên kết - DavinTrade',
 
   'verify.heading': 'Xác minh địa chỉ email của bạn',
   'verify.body':
     'Xin chào {name}, hãy nhấp vào nút bên dưới để xác minh địa chỉ email và kích hoạt tài khoản của bạn.',
   'verify.button': 'Xác minh địa chỉ email',
   'verify.ignore':
-    'Nếu bạn không tạo tài khoản Trading Alerts, bạn có thể yên tâm bỏ qua email này.',
+    'Nếu bạn không tạo tài khoản DavinTrade, bạn có thể yên tâm bỏ qua email này.',
   'verify.expiry': 'Liên kết này sẽ hết hạn sau 24 giờ.',
-  'verify.subject': 'Xác minh email của bạn - Trading Alerts',
+  'verify.subject': 'Xác minh email của bạn - DavinTrade',
 
   'reset.heading': 'Đặt lại mật khẩu của bạn',
   'reset.body':
@@ -74,13 +74,13 @@ export const vi: EmailMessages = {
   'reset.ignore':
     'Nếu bạn không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi.',
   'reset.expiry': 'Liên kết này sẽ hết hạn sau 1 giờ.',
-  'reset.subject': 'Đặt lại mật khẩu của bạn - Trading Alerts',
+  'reset.subject': 'Đặt lại mật khẩu của bạn - DavinTrade',
 
   'newDevice.signedOut':
     'Do lần đăng nhập này, các thiết bị sau đã bị đăng xuất: {devices}',
   'newDevice.heading': 'Phát hiện đăng nhập từ thiết bị mới',
   'newDevice.body':
-    'Xin chào {name}, chúng tôi phát hiện có đăng nhập vào tài khoản Trading Alerts của bạn từ một thiết bị mới:',
+    'Xin chào {name}, chúng tôi phát hiện có đăng nhập vào tài khoản DavinTrade của bạn từ một thiết bị mới:',
   'newDevice.ifYou':
     '**Nếu là bạn:** không cần làm gì. Bạn có thể yên tâm bỏ qua email này.',
   'newDevice.ifNotYou':
@@ -92,7 +92,7 @@ export const vi: EmailMessages = {
 
   'passwordChanged.heading': 'Đã đổi mật khẩu thành công',
   'passwordChanged.body':
-    'Xin chào {name}, mật khẩu tài khoản Trading Alerts của bạn đã được thay đổi.',
+    'Xin chào {name}, mật khẩu tài khoản DavinTrade của bạn đã được thay đổi.',
   'passwordChanged.ifYou':
     '**Nếu là bạn thực hiện thay đổi này:** không cần làm gì. Tài khoản của bạn an toàn.',
   'passwordChanged.ifNotYou':
@@ -106,7 +106,7 @@ export const vi: EmailMessages = {
 
   'twoFactorEnabled.heading': 'Đã bật xác thực hai lớp',
   'twoFactorEnabled.body':
-    'Xin chào {name}, xác thực hai lớp đã được bật thành công cho tài khoản Trading Alerts của bạn.',
+    'Xin chào {name}, xác thực hai lớp đã được bật thành công cho tài khoản DavinTrade của bạn.',
   'twoFactorEnabled.remindersHeading': 'Lưu ý quan trọng:',
   'twoFactorEnabled.reminder1': 'Hãy cất giữ mã dự phòng ở nơi an toàn',
   'twoFactorEnabled.reminder2': 'Bạn sẽ cần ứng dụng xác thực để đăng nhập',
@@ -119,7 +119,7 @@ export const vi: EmailMessages = {
 
   'twoFactorDisabled.heading': 'Đã tắt xác thực hai lớp',
   'twoFactorDisabled.body':
-    'Xin chào {name}, xác thực hai lớp đã được tắt cho tài khoản Trading Alerts của bạn.',
+    'Xin chào {name}, xác thực hai lớp đã được tắt cho tài khoản DavinTrade của bạn.',
   'twoFactorDisabled.warning':
     'Tài khoản của bạn hiện kém an toàn hơn khi không có xác thực hai lớp.',
   'twoFactorDisabled.ifYou':
@@ -133,7 +133,7 @@ export const vi: EmailMessages = {
 
   'payoutDetails.heading': 'Thông tin thanh toán đã thay đổi',
   'payoutDetails.body':
-    'Xin chào {name}, thông tin thanh toán trên tài khoản đối tác Trading Alerts của bạn đã được thêm hoặc thay đổi.',
+    'Xin chào {name}, thông tin thanh toán trên tài khoản đối tác DavinTrade của bạn đã được thêm hoặc thay đổi.',
   'payoutDetails.resellerBody':
     'Xin chào {name}, thông tin thanh toán trên tài khoản đại lý DavinTrade của bạn đã được thêm hoặc thay đổi.',
   'payoutDetails.resellerDashboard': 'Mở bảng điều khiển đại lý',
@@ -153,7 +153,7 @@ export const vi: EmailMessages = {
 
   'accountDeletion.heading': 'Xác nhận xóa tài khoản của bạn',
   'accountDeletion.body':
-    'Xin chào {name}, chúng tôi đã nhận được yêu cầu xóa vĩnh viễn tài khoản Trading Alerts của bạn.',
+    'Xin chào {name}, chúng tôi đã nhận được yêu cầu xóa vĩnh viễn tài khoản DavinTrade của bạn.',
   'accountDeletion.confirmIntro':
     '**Để tiếp tục,** hãy xác nhận việc xóa bằng nút bên dưới. Thao tác này không thể hoàn tác.',
   'accountDeletion.confirmButton': 'Xác nhận xóa tài khoản',
@@ -162,7 +162,7 @@ export const vi: EmailMessages = {
   'accountDeletion.cancelButton': 'Hủy yêu cầu xóa',
   'accountDeletion.expiry':
     'Các liên kết này hết hạn vào {date}. Bất kỳ ai có các liên kết này đều có thể xử lý yêu cầu của bạn, vì vậy vui lòng không chuyển tiếp email này.',
-  'accountDeletion.subject': 'Xác nhận xóa tài khoản của bạn - Trading Alerts',
+  'accountDeletion.subject': 'Xác nhận xóa tài khoản của bạn - DavinTrade',
 
   'subscription.heading': 'Đã xác nhận gói đăng ký!',
   'subscription.body':
@@ -171,12 +171,11 @@ export const vi: EmailMessages = {
   'subscription.tier': 'Cấp độ:',
   'subscription.billing': 'Thanh toán:',
   'subscription.trial':
-    'Dùng thử miễn phí 7 ngày: thẻ của bạn sẽ không bị tính phí cho đến khi kết thúc thời gian dùng thử.',
+    'Dùng thử miễn phí: thẻ của bạn sẽ không bị tính phí cho đến khi kết thúc thời gian dùng thử.',
   'subscription.carried':
     'Bạn vẫn còn ngày trong gói hoặc thời gian dùng thử trước đó. Số ngày này được giữ lại: khoản thanh toán mới của bạn bắt đầu sau đó. **Số ngày được chuyển sang:** {days}. **PRO của bạn hiện có hiệu lực đến:** {date}.',
   'subscription.proHeading': 'Bạn nhận được gì với Pro:',
-  'subscription.pro1':
-    '**100 cảnh báo giá** - Không bỏ lỡ cơ hội giao dịch nào',
+  'subscription.pro1': '**100 cảnh báo giá**',
   'subscription.pro2':
     '**Cảnh báo đường vẽ của bộ máy vẽ** - Vẽ một đường trên biểu đồ và nhận cảnh báo khi giá chạm vào',
   'subscription.pro3':
@@ -235,7 +234,7 @@ export const vi: EmailMessages = {
     'Sau đó, tài khoản của bạn sẽ trở về gói **Free** với:',
   'canceled.reactivate': 'Bạn đã đổi ý? {link}',
   'canceled.reactivateLink': 'Kích hoạt lại gói đăng ký',
-  'canceled.subject': 'Đã hủy gói đăng ký - Trading Alerts',
+  'canceled.subject': 'Đã hủy gói đăng ký - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': 'Đã tiếp tục gói đăng ký',
@@ -245,7 +244,7 @@ export const vi: EmailMessages = {
     'Yêu cầu hủy của bạn đã được rút lại. Bạn vẫn giữ toàn bộ quyền truy cập {plan} và gói đăng ký sẽ tự động gia hạn vào {date}.',
   'resumed.manage': 'Bạn có thể xem lại gói đăng ký bất cứ lúc nào. {link}',
   'resumed.manageLink': 'Mở cài đặt thanh toán',
-  'resumed.subject': 'Gói đăng ký {plan} của bạn sẽ tiếp tục - Trading Alerts',
+  'resumed.subject': 'Gói đăng ký {plan} của bạn sẽ tiếp tục - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': 'Đã chuyển sang thanh toán hằng năm',
@@ -259,7 +258,7 @@ export const vi: EmailMessages = {
     'Khoản thu hôm nay là giá theo năm trừ đi tín dụng cho phần chưa sử dụng của kỳ hằng tháng hiện tại.',
   'upgraded.trialNote':
     'Thời gian dùng thử miễn phí của bạn vẫn tiếp tục và hôm nay chưa thu khoản nào. Lần thu đầu tiên, theo giá năm, sẽ diễn ra vào {date}.',
-  'upgraded.subject': 'Bạn hiện đang thanh toán hằng năm - Trading Alerts',
+  'upgraded.subject': 'Bạn hiện đang thanh toán hằng năm - DavinTrade',
   'switchScheduled.heading': 'Đã lên lịch chuyển sang thanh toán hằng tháng',
   'switchScheduled.body':
     'Gói đăng ký **{plan}** của bạn sẽ chuyển sang thanh toán hằng tháng vào {date}.',
@@ -270,7 +269,7 @@ export const vi: EmailMessages = {
   'switchScheduled.keep':
     'Bạn đổi ý? Bạn có thể giữ thanh toán hằng năm trước thời điểm đó. {link}',
   'switchScheduled.subject':
-    'Đã lên lịch việc chuyển sang thanh toán hằng tháng của bạn - Trading Alerts',
+    'Đã lên lịch việc chuyển sang thanh toán hằng tháng của bạn - DavinTrade',
   'planChange.manage': 'Bạn có thể xem lại gói đăng ký bất cứ lúc nào. {link}',
   'planChange.manageLink': 'Mở cài đặt thanh toán',
 
@@ -285,8 +284,7 @@ export const vi: EmailMessages = {
   'commission.subject': 'Bạn đã nhận được hoa hồng! {amount} - {app}',
   'trialEnding.subject': 'Bản dùng thử miễn phí của bạn kết thúc vào {date}',
   'trialEnding.heading': 'Bản dùng thử miễn phí của bạn sắp kết thúc',
-  'trialEnding.body':
-    'Bản dùng thử PRO miễn phí 7 ngày của bạn kết thúc vào {date}.',
+  'trialEnding.body': 'Bản dùng thử PRO miễn phí của bạn kết thúc vào {date}.',
   'trialEnding.pay':
     'Để tiếp tục dùng PRO, hãy thanh toán bằng chuyển khoản ngân hàng hoặc PromptPay trước thời điểm đó. Trang thanh toán hiển thị số tiền hiện tại.',
   'trialEnding.bonus':
@@ -304,8 +302,7 @@ export const vi: EmailMessages = {
   'reminder.otherwise':
     'Nếu bạn không làm gì, tài khoản sẽ trở về gói FREE. Bạn không bị tính phí.',
   'reminder.payLink': 'Mở trang thanh toán',
-  'resellerRedeemed.subject':
-    'Thẻ PRO của bạn đã được kích hoạt - Trading Alerts',
+  'resellerRedeemed.subject': 'Thẻ PRO của bạn đã được kích hoạt - DavinTrade',
   'resellerRedeemed.heading': 'Đã kích hoạt thẻ PRO',
   'resellerRedeemed.body':
     'Mã của bạn đã được đổi và **{days} ngày** PRO đã được cộng vào tài khoản.',

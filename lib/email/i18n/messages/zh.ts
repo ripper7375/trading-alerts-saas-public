@@ -36,15 +36,15 @@ export const zh: EmailMessages = {
   'freeTier.marketData': '完整的市场数据和指标叠加',
   'freeTier.noAlerts': '无价格提醒（PRO 功能）',
 
-  'welcome.title': '欢迎使用 Trading Alerts',
-  'welcome.heading': '欢迎使用 Trading Alerts，{name}！',
-  'welcome.body': '您的账户已成功创建。现在可以设置您的第一个交易提醒了！',
+  'welcome.title': '欢迎使用 DavinTrade',
+  'welcome.heading': '欢迎使用 DavinTrade，{name}！',
+  'welcome.body': '您的账户已成功创建。现在可以设置您的第一个价格提醒了！',
   'welcome.getStarted': '开始使用：',
   'welcome.step1': '在 M5 或 M15 周期打开 XAUUSD 图表',
   'welcome.step2': '探索通道和结构叠加',
   'welcome.step3': '自定义您的通知偏好',
   'welcome.button': '前往工作台',
-  'welcome.subject': '欢迎使用 Trading Alerts！',
+  'welcome.subject': '欢迎使用 DavinTrade！',
 
   'affiliateWelcome.title': '欢迎加入联盟计划',
   'affiliateWelcome.heading': '{name}，您已成为联盟合作伙伴！',
@@ -53,14 +53,14 @@ export const zh: EmailMessages = {
   'affiliateWelcome.button': '前往联盟仪表板',
   'affiliateWelcome.footer':
     '当您的余额达到每月最低金额后，我们将通过 Wise 向您付款。如有任何疑问，请直接回复此邮件，或访问我们的帮助中心。',
-  'affiliateWelcome.subject': '您已成为联盟合作伙伴 - Trading Alerts',
+  'affiliateWelcome.subject': '您已成为联盟合作伙伴 - DavinTrade',
 
   'verify.heading': '验证您的电子邮箱地址',
   'verify.body': '{name}，您好：请点击下方按钮验证您的电子邮箱地址并激活账户。',
   'verify.button': '验证电子邮箱地址',
-  'verify.ignore': '如果您没有注册 Trading Alerts 账户，请忽略此邮件。',
+  'verify.ignore': '如果您没有注册 DavinTrade 账户，请忽略此邮件。',
   'verify.expiry': '此链接将在 24 小时后失效。',
-  'verify.subject': '验证您的电子邮箱 - Trading Alerts',
+  'verify.subject': '验证您的电子邮箱 - DavinTrade',
 
   'reset.heading': '重置您的密码',
   'reset.body':
@@ -68,12 +68,12 @@ export const zh: EmailMessages = {
   'reset.button': '重置密码',
   'reset.ignore': '如果您没有请求重置密码，请忽略此邮件，您的密码将保持不变。',
   'reset.expiry': '此链接将在 1 小时后失效。',
-  'reset.subject': '重置您的密码 - Trading Alerts',
+  'reset.subject': '重置您的密码 - DavinTrade',
 
   'newDevice.signedOut': '由于此次登录，以下设备已被退出登录：{devices}',
   'newDevice.heading': '检测到新设备登录',
   'newDevice.body':
-    '{name}，您好：我们检测到有新设备登录了您的 Trading Alerts 账户：',
+    '{name}，您好：我们检测到有新设备登录了您的 DavinTrade 账户：',
   'newDevice.ifYou': '**如果是您本人操作：** 无需任何处理，可以忽略此邮件。',
   'newDevice.ifNotYou':
     '**如果不是您本人操作：** 可能有他人访问了您的账户。我们建议您：',
@@ -82,8 +82,7 @@ export const zh: EmailMessages = {
   'newDevice.subject': '安全提醒：检测到新设备登录',
 
   'passwordChanged.heading': '密码已成功修改',
-  'passwordChanged.body':
-    '{name}，您好：您的 Trading Alerts 账户密码已被修改。',
+  'passwordChanged.body': '{name}，您好：您的 DavinTrade 账户密码已被修改。',
   'passwordChanged.ifYou':
     '**如果是您本人修改：** 无需任何处理，您的账户是安全的。',
   'passwordChanged.ifNotYou':
@@ -95,7 +94,7 @@ export const zh: EmailMessages = {
 
   'twoFactorEnabled.heading': '双重认证已启用',
   'twoFactorEnabled.body':
-    '{name}，您好：您的 Trading Alerts 账户已成功启用双重认证。',
+    '{name}，您好：您的 DavinTrade 账户已成功启用双重认证。',
   'twoFactorEnabled.remindersHeading': '重要提示：',
   'twoFactorEnabled.reminder1': '请将备份码保存在安全的地方',
   'twoFactorEnabled.reminder2': '登录时需要使用您的身份验证器应用',
@@ -107,7 +106,7 @@ export const zh: EmailMessages = {
 
   'twoFactorDisabled.heading': '双重认证已停用',
   'twoFactorDisabled.body':
-    '{name}，您好：您的 Trading Alerts 账户已停用双重认证。',
+    '{name}，您好：您的 DavinTrade 账户已停用双重认证。',
   'twoFactorDisabled.warning': '没有双重认证，您的账户安全性将会降低。',
   'twoFactorDisabled.ifYou':
     '**如果是您本人停用的：** 为获得最高安全性，建议您重新启用。',
@@ -119,7 +118,7 @@ export const zh: EmailMessages = {
 
   'payoutDetails.heading': '收款信息已更改',
   'payoutDetails.body':
-    '{name}，您好：您的 Trading Alerts 联盟账户已添加或更改收款信息。',
+    '{name}，您好：您的 DavinTrade 联盟账户已添加或更改收款信息。',
   'payoutDetails.resellerBody':
     '{name}，您好：您的 DavinTrade 分销商账户已添加或更改收款信息。',
   'payoutDetails.resellerDashboard': '打开分销商控制面板',
@@ -135,7 +134,7 @@ export const zh: EmailMessages = {
 
   'accountDeletion.heading': '确认删除您的账户',
   'accountDeletion.body':
-    '{name}，您好：我们收到了永久删除您的 Trading Alerts 账户的请求。',
+    '{name}，您好：我们收到了永久删除您的 DavinTrade 账户的请求。',
   'accountDeletion.confirmIntro':
     '**如需继续，** 请点击下方按钮确认删除。此操作无法撤销。',
   'accountDeletion.confirmButton': '确认删除账户',
@@ -144,18 +143,18 @@ export const zh: EmailMessages = {
   'accountDeletion.cancelButton': '取消删除请求',
   'accountDeletion.expiry':
     '这些链接将于 {date} 失效。任何持有这些链接的人都可以处理您的请求，请勿转发此邮件。',
-  'accountDeletion.subject': '确认删除您的账户 - Trading Alerts',
+  'accountDeletion.subject': '确认删除您的账户 - DavinTrade',
 
   'subscription.heading': '订阅已确认！',
   'subscription.body': '{name}，您好：您的 **{plan}** 订阅现已生效。',
   'subscription.planDetails': '套餐详情',
   'subscription.tier': '等级：',
   'subscription.billing': '计费：',
-  'subscription.trial': '7 天免费试用：试用期结束前不会从您的银行卡扣款。',
+  'subscription.trial': '免费试用：试用期结束前不会从您的银行卡扣款。',
   'subscription.carried':
     '您之前的套餐或试用期还有剩余天数。这些天数已保留，您本次付款的周期从其结束后开始。**顺延天数：**{days}。**您的 PRO 现在有效期至：**{date}。',
   'subscription.proHeading': 'Pro 套餐包含：',
-  'subscription.pro1': '**100 个价格提醒** - 不错过任何交易机会',
+  'subscription.pro1': '**100 个价格提醒**',
   'subscription.pro2':
     '**绘图引擎线提醒** - 在图表上画一条线，价格触及时即收到提醒',
   'subscription.pro3': '**多周期可视化** - 将 M5 结构叠加到 M15 图表上',
@@ -206,7 +205,7 @@ export const zh: EmailMessages = {
   'canceled.afterwards': '此后，您的账户将恢复为 **Free** 套餐，包含：',
   'canceled.reactivate': '改变主意了？{link}',
   'canceled.reactivateLink': '重新激活订阅',
-  'canceled.subject': '订阅已取消 - Trading Alerts',
+  'canceled.subject': '订阅已取消 - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': '订阅已恢复',
@@ -216,7 +215,7 @@ export const zh: EmailMessages = {
     '您的取消请求已撤回。您仍可完整使用 {plan}，订阅将于 {date} 自动续订。',
   'resumed.manage': '您可以随时查看您的订阅。{link}',
   'resumed.manageLink': '打开账单设置',
-  'resumed.subject': '您的 {plan} 订阅将继续 - Trading Alerts',
+  'resumed.subject': '您的 {plan} 订阅将继续 - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': '已切换为年度付费',
@@ -228,7 +227,7 @@ export const zh: EmailMessages = {
   'upgraded.note': '今日扣款为年度价格减去当前月度周期未使用部分的抵扣额。',
   'upgraded.trialNote':
     '您的免费试用仍在继续，今天未产生任何扣款。您的首次扣款（按年度价格）将在 {date} 进行。',
-  'upgraded.subject': '您已切换为年度付费 - Trading Alerts',
+  'upgraded.subject': '您已切换为年度付费 - DavinTrade',
   'switchScheduled.heading': '已预约切换为月度付费',
   'switchScheduled.body': '您的 **{plan}** 订阅将于 {date} 切换为按月计费。',
   'switchScheduled.date': '**切换日期：** {date}',
@@ -236,7 +235,7 @@ export const zh: EmailMessages = {
   'switchScheduled.note':
     '在 {date} 之前您仍可使用年度权益。现在不会产生扣款或退款，当前年度也没有抵扣额。',
   'switchScheduled.keep': '改变主意了？在此之前您可以继续保持年度付费。{link}',
-  'switchScheduled.subject': '已为您预约切换为月度付费 - Trading Alerts',
+  'switchScheduled.subject': '已为您预约切换为月度付费 - DavinTrade',
   'planChange.manage': '您可以随时查看您的订阅。{link}',
   'planChange.manageLink': '打开账单设置',
 
@@ -250,7 +249,7 @@ export const zh: EmailMessages = {
   'commission.subject': '您获得了佣金！{amount} - {app}',
   'trialEnding.subject': '您的免费试用将于 {date} 结束',
   'trialEnding.heading': '您的免费试用即将结束',
-  'trialEnding.body': '您的 7 天 PRO 免费试用将于 {date} 结束。',
+  'trialEnding.body': '您的 PRO 免费试用将于 {date} 结束。',
   'trialEnding.pay':
     '如需继续使用 PRO，请在此之前通过银行转账或 PromptPay 付款。付款页面会显示当前金额。',
   'trialEnding.bonus': '如果您在试用结束前转账，将额外免费获得一个月。',
@@ -266,7 +265,7 @@ export const zh: EmailMessages = {
   'reminder.otherwise':
     '如果您不进行任何操作，账户将恢复为 FREE 方案，不会扣费。',
   'reminder.payLink': '打开付款页面',
-  'resellerRedeemed.subject': '您的 PRO 通行证已激活 - Trading Alerts',
+  'resellerRedeemed.subject': '您的 PRO 通行证已激活 - DavinTrade',
   'resellerRedeemed.heading': 'PRO 通行证已激活',
   'resellerRedeemed.body': '您的代码已兑换，您的账户已添加 **{days} 天** PRO。',
   'resellerRedeemed.expires': '**PRO 通行证有效期至：** {expiresAt}',

@@ -169,7 +169,7 @@ describe('rendering a text', () => {
   it('keeps apostrophes readable and leaves an unknown placeholder alone', () => {
     expect(html(locale('en-US'), 'verify.ignore')).toContain("didn't");
     expect(html(locale('en-US'), 'welcome.heading', {})).toBe(
-      'Welcome to Trading Alerts, {name}!'
+      'Welcome to DavinTrade, {name}!'
     );
   });
 

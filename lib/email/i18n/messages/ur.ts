@@ -39,16 +39,16 @@ export const ur: EmailMessages = {
   'freeTier.marketData': 'مکمل مارکیٹ ڈیٹا اور انڈیکیٹر اوورلے',
   'freeTier.noAlerts': 'قیمت کے الرٹس نہیں (PRO فیچر)',
 
-  'welcome.title': 'Trading Alerts میں خوش آمدید',
-  'welcome.heading': 'Trading Alerts میں خوش آمدید، {name}!',
+  'welcome.title': 'DavinTrade میں خوش آمدید',
+  'welcome.heading': 'DavinTrade میں خوش آمدید، {name}!',
   'welcome.body':
-    'آپ کا اکاؤنٹ کامیابی سے بن گیا ہے۔ اب آپ اپنا پہلا ٹریڈنگ الرٹ ترتیب دے سکتے ہیں!',
+    'آپ کا اکاؤنٹ کامیابی سے بن گیا ہے۔ اب آپ اپنا پہلا قیمت کا الرٹ ترتیب دے سکتے ہیں!',
   'welcome.getStarted': 'شروعات کریں:',
   'welcome.step1': 'M5 یا M15 پر XAUUSD چارٹ کھولیں',
   'welcome.step2': 'چینل اور اسٹرکچر اوورلے دیکھیں',
   'welcome.step3': 'اپنی اطلاعات کی ترجیحات اپنی مرضی کے مطابق بنائیں',
   'welcome.button': 'ورک بینچ پر جائیں',
-  'welcome.subject': 'Trading Alerts میں خوش آمدید!',
+  'welcome.subject': 'DavinTrade میں خوش آمدید!',
 
   'affiliateWelcome.title': 'ایفیلی ایٹ پروگرام میں خوش آمدید',
   'affiliateWelcome.heading': '{name}، آپ اب ایفیلی ایٹ پارٹنر ہیں!',
@@ -57,16 +57,16 @@ export const ur: EmailMessages = {
   'affiliateWelcome.button': 'ایفیلی ایٹ ڈیش بورڈ پر جائیں',
   'affiliateWelcome.footer':
     'جیسے ہی آپ کا بیلنس ماہانہ کم از کم رقم سے بڑھتا ہے، ادائیگیاں Wise کے ذریعے بھیجی جاتی ہیں۔ اگر آپ کا کوئی سوال ہو تو اس ای میل کا جواب دیں یا ہمارے ہیلپ سینٹر پر جائیں۔',
-  'affiliateWelcome.subject': 'آپ ایفیلی ایٹ پارٹنر ہیں - Trading Alerts',
+  'affiliateWelcome.subject': 'آپ ایفیلی ایٹ پارٹنر ہیں - DavinTrade',
 
   'verify.heading': 'اپنے ای میل ایڈریس کی تصدیق کریں',
   'verify.body':
     'السلام علیکم {name}، اپنے ای میل ایڈریس کی تصدیق اور اکاؤنٹ فعال کرنے کے لیے نیچے دیے گئے بٹن پر کلک کریں۔',
   'verify.button': 'ای میل ایڈریس کی تصدیق کریں',
   'verify.ignore':
-    'اگر آپ نے Trading Alerts پر اکاؤنٹ نہیں بنایا تو آپ اس ای میل کو نظرانداز کر سکتے ہیں۔',
+    'اگر آپ نے DavinTrade پر اکاؤنٹ نہیں بنایا تو آپ اس ای میل کو نظرانداز کر سکتے ہیں۔',
   'verify.expiry': 'یہ لنک 24 گھنٹوں میں ختم ہو جائے گا۔',
-  'verify.subject': 'اپنے ای میل کی تصدیق کریں - Trading Alerts',
+  'verify.subject': 'اپنے ای میل کی تصدیق کریں - DavinTrade',
 
   'reset.heading': 'اپنا پاس ورڈ ری سیٹ کریں',
   'reset.body':
@@ -75,13 +75,13 @@ export const ur: EmailMessages = {
   'reset.ignore':
     'اگر آپ نے پاس ورڈ ری سیٹ کرنے کی درخواست نہیں کی تو اس ای میل کو نظرانداز کر دیں۔ آپ کا پاس ورڈ جوں کا توں رہے گا۔',
   'reset.expiry': 'یہ لنک 1 گھنٹے میں ختم ہو جائے گا۔',
-  'reset.subject': 'اپنا پاس ورڈ ری سیٹ کریں - Trading Alerts',
+  'reset.subject': 'اپنا پاس ورڈ ری سیٹ کریں - DavinTrade',
 
   'newDevice.signedOut':
     'اس لاگ اِن کے نتیجے میں ان ڈیوائسز کو سائن آؤٹ کر دیا گیا: {devices}',
   'newDevice.heading': 'نئی ڈیوائس سے لاگ اِن کا پتہ چلا ہے',
   'newDevice.body':
-    'السلام علیکم {name}، ہم نے ایک نئی ڈیوائس سے آپ کے Trading Alerts اکاؤنٹ میں لاگ اِن کا پتہ لگایا ہے:',
+    'السلام علیکم {name}، ہم نے ایک نئی ڈیوائس سے آپ کے DavinTrade اکاؤنٹ میں لاگ اِن کا پتہ لگایا ہے:',
   'newDevice.ifYou':
     '**اگر یہ آپ تھے:** کسی کارروائی کی ضرورت نہیں۔ آپ اس ای میل کو نظرانداز کر سکتے ہیں۔',
   'newDevice.ifNotYou':
@@ -93,7 +93,7 @@ export const ur: EmailMessages = {
 
   'passwordChanged.heading': 'پاس ورڈ کامیابی سے تبدیل ہو گیا',
   'passwordChanged.body':
-    'السلام علیکم {name}، آپ کے Trading Alerts اکاؤنٹ کا پاس ورڈ تبدیل کر دیا گیا ہے۔',
+    'السلام علیکم {name}، آپ کے DavinTrade اکاؤنٹ کا پاس ورڈ تبدیل کر دیا گیا ہے۔',
   'passwordChanged.ifYou':
     '**اگر یہ تبدیلی آپ نے کی تھی:** کسی کارروائی کی ضرورت نہیں۔ آپ کا اکاؤنٹ محفوظ ہے۔',
   'passwordChanged.ifNotYou':
@@ -106,7 +106,7 @@ export const ur: EmailMessages = {
 
   'twoFactorEnabled.heading': 'دو مرحلوں والی توثیق فعال ہو گئی',
   'twoFactorEnabled.body':
-    'السلام علیکم {name}، آپ کے Trading Alerts اکاؤنٹ پر دو مرحلوں والی توثیق کامیابی سے فعال ہو گئی ہے۔',
+    'السلام علیکم {name}، آپ کے DavinTrade اکاؤنٹ پر دو مرحلوں والی توثیق کامیابی سے فعال ہو گئی ہے۔',
   'twoFactorEnabled.remindersHeading': 'اہم یاددہانیاں:',
   'twoFactorEnabled.reminder1': 'اپنے بیک اپ کوڈز کسی محفوظ جگہ پر رکھیں',
   'twoFactorEnabled.reminder2':
@@ -120,7 +120,7 @@ export const ur: EmailMessages = {
 
   'twoFactorDisabled.heading': 'دو مرحلوں والی توثیق بند کر دی گئی',
   'twoFactorDisabled.body':
-    'السلام علیکم {name}، آپ کے Trading Alerts اکاؤنٹ پر دو مرحلوں والی توثیق بند کر دی گئی ہے۔',
+    'السلام علیکم {name}، آپ کے DavinTrade اکاؤنٹ پر دو مرحلوں والی توثیق بند کر دی گئی ہے۔',
   'twoFactorDisabled.warning':
     'دو مرحلوں والی توثیق کے بغیر آپ کا اکاؤنٹ اب کم محفوظ ہے۔',
   'twoFactorDisabled.ifYou':
@@ -134,7 +134,7 @@ export const ur: EmailMessages = {
 
   'payoutDetails.heading': 'ادائیگی کی تفصیلات تبدیل ہو گئیں',
   'payoutDetails.body':
-    'السلام علیکم {name}، آپ کے Trading Alerts ایفیلی ایٹ اکاؤنٹ میں ادائیگی کی تفصیلات شامل یا تبدیل کی گئی ہیں۔',
+    'السلام علیکم {name}، آپ کے DavinTrade ایفیلی ایٹ اکاؤنٹ میں ادائیگی کی تفصیلات شامل یا تبدیل کی گئی ہیں۔',
   'payoutDetails.resellerBody':
     'السلام علیکم {name}، آپ کے DavinTrade ری سیلر اکاؤنٹ میں ادائیگی کی تفصیلات شامل یا تبدیل کی گئی ہیں۔',
   'payoutDetails.resellerDashboard': 'ری سیلر ڈیش بورڈ کھولیں',
@@ -152,7 +152,7 @@ export const ur: EmailMessages = {
 
   'accountDeletion.heading': 'اپنے اکاؤنٹ کے حذف کی تصدیق کریں',
   'accountDeletion.body':
-    'السلام علیکم {name}، ہمیں آپ کا Trading Alerts اکاؤنٹ مستقل طور پر حذف کرنے کی درخواست موصول ہوئی ہے۔',
+    'السلام علیکم {name}، ہمیں آپ کا DavinTrade اکاؤنٹ مستقل طور پر حذف کرنے کی درخواست موصول ہوئی ہے۔',
   'accountDeletion.confirmIntro':
     '**آگے بڑھنے کے لیے** نیچے دیے گئے بٹن سے حذف کی تصدیق کریں۔ یہ عمل واپس نہیں ہو سکتا۔',
   'accountDeletion.confirmButton': 'اکاؤنٹ حذف کرنے کی تصدیق کریں',
@@ -161,8 +161,7 @@ export const ur: EmailMessages = {
   'accountDeletion.cancelButton': 'حذف کی درخواست منسوخ کریں',
   'accountDeletion.expiry':
     'یہ لنکس {date} کو ختم ہو جائیں گے۔ ان لنکس کے حامل کسی بھی شخص کو آپ کی درخواست پر کارروائی کا اختیار ہے، لہٰذا براہِ کرم یہ ای میل آگے نہ بھیجیں۔',
-  'accountDeletion.subject':
-    'اپنے اکاؤنٹ کے حذف کی تصدیق کریں - Trading Alerts',
+  'accountDeletion.subject': 'اپنے اکاؤنٹ کے حذف کی تصدیق کریں - DavinTrade',
 
   'subscription.heading': 'سبسکرپشن کی تصدیق ہو گئی!',
   'subscription.body':
@@ -171,12 +170,11 @@ export const ur: EmailMessages = {
   'subscription.tier': 'درجہ:',
   'subscription.billing': 'بلنگ:',
   'subscription.trial':
-    '7 دن کا مفت ٹرائل: ٹرائل ختم ہونے تک آپ کے کارڈ سے کوئی رقم نہیں کٹے گی۔',
+    'مفت ٹرائل: ٹرائل ختم ہونے تک آپ کے کارڈ سے کوئی رقم نہیں کٹے گی۔',
   'subscription.carried':
     'آپ کے پچھلے پلان یا ٹرائل میں ابھی دن باقی تھے۔ وہ محفوظ ہیں: آپ کی نئی ادائیگی ان کے بعد شروع ہوتی ہے۔ **منتقل شدہ دن:** {days}۔ **آپ کا PRO اب اس تاریخ تک چلے گا:** {date}۔',
   'subscription.proHeading': 'Pro کے ساتھ آپ کو کیا ملتا ہے:',
-  'subscription.pro1':
-    '**100 قیمت کے الرٹس** - ٹریڈنگ کا کوئی موقع ہاتھ سے نہ جانے دیں',
+  'subscription.pro1': '**100 قیمت کے الرٹس**',
   'subscription.pro2':
     '**ڈرائنگ انجن لائن الرٹس** - چارٹ پر لائن کھینچیں اور قیمت کے اسے چھوتے ہی الرٹ پائیں',
   'subscription.pro3':
@@ -235,7 +233,7 @@ export const ur: EmailMessages = {
     'اس کے بعد آپ کا اکاؤنٹ **Free** پلان پر واپس آ جائے گا، جس میں شامل ہے:',
   'canceled.reactivate': 'ارادہ بدل لیا؟ {link}',
   'canceled.reactivateLink': 'اپنی سبسکرپشن دوبارہ فعال کریں',
-  'canceled.subject': 'سبسکرپشن منسوخ ہو گئی - Trading Alerts',
+  'canceled.subject': 'سبسکرپشن منسوخ ہو گئی - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': 'سبسکرپشن بحال ہو گئی',
@@ -245,7 +243,7 @@ export const ur: EmailMessages = {
     'آپ کی منسوخی واپس لے لی گئی ہے۔ آپ کو {plan} کی مکمل رسائی حاصل رہے گی اور آپ کی سبسکرپشن {date} کو خودکار طور پر تجدید ہو جائے گی۔',
   'resumed.manage': 'آپ کسی بھی وقت اپنی سبسکرپشن دیکھ سکتے ہیں۔ {link}',
   'resumed.manageLink': 'بلنگ کی سیٹنگز کھولیں',
-  'resumed.subject': 'آپ کی {plan} سبسکرپشن جاری رہے گی - Trading Alerts',
+  'resumed.subject': 'آپ کی {plan} سبسکرپشن جاری رہے گی - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': 'سالانہ بلنگ پر منتقل کر دیا گیا',
@@ -258,7 +256,7 @@ export const ur: EmailMessages = {
     'آج کی رقم سالانہ قیمت میں سے آپ کی موجودہ ماہانہ مدت کے غیر استعمال شدہ حصے کا کریڈٹ منہا کر کے بنتی ہے۔',
   'upgraded.trialNote':
     'آپ کا مفت ٹرائل جاری ہے اور آج کچھ وصول نہیں کیا گیا۔ سالانہ قیمت پر آپ کی پہلی ادائیگی {date} کو ہوگی۔',
-  'upgraded.subject': 'آپ اب سالانہ بلنگ پر ہیں - Trading Alerts',
+  'upgraded.subject': 'آپ اب سالانہ بلنگ پر ہیں - DavinTrade',
   'switchScheduled.heading': 'ماہانہ بلنگ پر منتقلی طے کر دی گئی',
   'switchScheduled.body':
     'آپ کی **{plan}** سبسکرپشن {date} کو ماہانہ بلنگ پر منتقل ہو جائے گی۔',
@@ -269,7 +267,7 @@ export const ur: EmailMessages = {
   'switchScheduled.keep':
     'ارادہ بدل گیا؟ آپ اس سے پہلے سالانہ بلنگ برقرار رکھ سکتے ہیں۔ {link}',
   'switchScheduled.subject':
-    'ماہانہ بلنگ پر آپ کی منتقلی طے کر دی گئی ہے - Trading Alerts',
+    'ماہانہ بلنگ پر آپ کی منتقلی طے کر دی گئی ہے - DavinTrade',
   'planChange.manage': 'آپ کسی بھی وقت اپنی سبسکرپشن دیکھ سکتے ہیں۔ {link}',
   'planChange.manageLink': 'بلنگ کی سیٹنگز کھولیں',
 
@@ -284,7 +282,7 @@ export const ur: EmailMessages = {
   'commission.subject': 'کمیشن مل گیا! {amount} - {app}',
   'trialEnding.subject': 'آپ کا مفت ٹرائل {date} کو ختم ہوگا',
   'trialEnding.heading': 'آپ کا مفت ٹرائل ختم ہونے والا ہے',
-  'trialEnding.body': 'آپ کا 7 دن کا مفت PRO ٹرائل {date} کو ختم ہوگا۔',
+  'trialEnding.body': 'آپ کا مفت PRO ٹرائل {date} کو ختم ہوگا۔',
   'trialEnding.pay':
     'PRO جاری رکھنے کے لیے اس سے پہلے بینک ٹرانسفر یا PromptPay سے ادائیگی کریں۔ ادائیگی کے صفحے پر موجودہ رقم دکھائی جاتی ہے۔',
   'trialEnding.bonus':
@@ -302,7 +300,7 @@ export const ur: EmailMessages = {
   'reminder.otherwise':
     'اگر آپ کچھ نہ کریں تو آپ کا اکاؤنٹ FREE پلان پر واپس آ جائے گا۔ کوئی رقم وصول نہیں کی جائے گی۔',
   'reminder.payLink': 'ادائیگی کا صفحہ کھولیں',
-  'resellerRedeemed.subject': 'آپ کا PRO پاس فعال ہو گیا - Trading Alerts',
+  'resellerRedeemed.subject': 'آپ کا PRO پاس فعال ہو گیا - DavinTrade',
   'resellerRedeemed.heading': 'PRO پاس فعال',
   'resellerRedeemed.body':
     'آپ کا کوڈ ریڈیم ہو گیا اور آپ کے اکاؤنٹ میں PRO کے **{days} دن** شامل کر دیے گئے۔',

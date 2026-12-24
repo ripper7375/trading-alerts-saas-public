@@ -3,6 +3,7 @@
  */
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../prisma/prisma.service';
 
 import { StripeService } from './stripe.service';
 
@@ -28,6 +29,9 @@ jest.mock('stripe', () => {
   }));
 });
 
+/** The `pro_trial_days` SystemConfig row; none unless a test sets it. */
+const mockTrialRow = jest.fn();
+
 describe('StripeService', () => {
   let service: StripeService;
   let configMock: { get: jest.Mock };
@@ -49,6 +53,10 @@ describe('StripeService', () => {
       providers: [
         StripeService,
         { provide: ConfigService, useValue: configMock },
+        {
+          provide: PrismaService,
+          useValue: { systemConfig: { findUnique: mockTrialRow } },
+        },
       ],
     }).compile();
 
@@ -111,6 +119,27 @@ describe('StripeService', () => {
 
         expect(params['subscription_data']).toEqual(
           expect.objectContaining({ trial_period_days: 7 })
+        );
+      });
+
+      it('takes the length from the admin setting', async () => {
+        mockTrialRow.mockResolvedValueOnce({ value: '14' });
+        await service.createCheckoutSession(
+          'user-1',
+          'a@example.com',
+          'https://ok',
+          'https://cancel',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          'monthly',
+          true
+        );
+
+        expect(mockSessionsCreate.mock.calls[0][0].subscription_data).toEqual(
+          expect.objectContaining({ trial_period_days: 14 })
         );
       });
 

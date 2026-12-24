@@ -7,6 +7,7 @@
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import type Stripe from 'stripe';
+import { PrismaService } from '../prisma/prisma.service';
 
 const mockInvoicesRetrieveUpcoming = jest.fn();
 const mockInvoicesList = jest.fn();
@@ -67,6 +68,7 @@ describe('StripeService: plan change', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         StripeService,
+        { provide: PrismaService, useValue: {} },
         {
           provide: ConfigService,
           useValue: {

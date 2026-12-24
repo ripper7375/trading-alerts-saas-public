@@ -38,16 +38,16 @@ export const ja: EmailMessages = {
   'freeTier.marketData': 'すべての市場データとインジケーターのオーバーレイ',
   'freeTier.noAlerts': '価格アラートなし（PRO機能）',
 
-  'welcome.title': 'Trading Alertsへようこそ',
-  'welcome.heading': 'Trading Alertsへようこそ、{name}様！',
+  'welcome.title': 'DavinTradeへようこそ',
+  'welcome.heading': 'DavinTradeへようこそ、{name}様！',
   'welcome.body':
-    'アカウントが正常に作成されました。最初のトレーディングアラートを設定しましょう。',
+    'アカウントが正常に作成されました。最初の価格アラートを設定しましょう。',
   'welcome.getStarted': 'はじめに：',
   'welcome.step1': 'M5またはM15でXAUUSDチャートを開く',
   'welcome.step2': 'チャネルと構造のオーバーレイを確認する',
   'welcome.step3': '通知設定をカスタマイズする',
   'welcome.button': 'ワークベンチへ',
-  'welcome.subject': 'Trading Alertsへようこそ！',
+  'welcome.subject': 'DavinTradeへようこそ！',
 
   'affiliateWelcome.title': 'アフィリエイトプログラムへようこそ',
   'affiliateWelcome.heading':
@@ -58,16 +58,16 @@ export const ja: EmailMessages = {
   'affiliateWelcome.footer':
     '残高が月次の最低額に達すると、Wise経由でお支払いします。ご不明な点がございましたら、このメールにご返信いただくか、ヘルプセンターをご覧ください。',
   'affiliateWelcome.subject':
-    'アフィリエイトパートナーになりました - Trading Alerts',
+    'アフィリエイトパートナーになりました - DavinTrade',
 
   'verify.heading': 'メールアドレスの確認',
   'verify.body':
     '{name}様、下のボタンをクリックしてメールアドレスを確認し、アカウントを有効にしてください。',
   'verify.button': 'メールアドレスを確認する',
   'verify.ignore':
-    'Trading Alertsのアカウントを作成した覚えがない場合は、このメールを無視していただいて問題ありません。',
+    'DavinTradeのアカウントを作成した覚えがない場合は、このメールを無視していただいて問題ありません。',
   'verify.expiry': 'このリンクの有効期限は24時間です。',
-  'verify.subject': 'メールアドレスの確認 - Trading Alerts',
+  'verify.subject': 'メールアドレスの確認 - DavinTrade',
 
   'reset.heading': 'パスワードの再設定',
   'reset.body':
@@ -76,13 +76,13 @@ export const ja: EmailMessages = {
   'reset.ignore':
     'パスワードの再設定をリクエストしていない場合は、このメールを無視してください。パスワードは変更されません。',
   'reset.expiry': 'このリンクの有効期限は1時間です。',
-  'reset.subject': 'パスワードの再設定 - Trading Alerts',
+  'reset.subject': 'パスワードの再設定 - DavinTrade',
 
   'newDevice.signedOut':
     'このログインに伴い、次のデバイスをログアウトしました: {devices}',
   'newDevice.heading': '新しいデバイスからのログインを検出しました',
   'newDevice.body':
-    '{name}様、新しいデバイスからTrading Alertsアカウントへのログインを検出しました。',
+    '{name}様、新しいデバイスからDavinTradeアカウントへのログインを検出しました。',
   'newDevice.ifYou':
     '**ご本人の場合：** 対応は不要です。このメールは無視していただいて問題ありません。',
   'newDevice.ifNotYou':
@@ -95,7 +95,7 @@ export const ja: EmailMessages = {
 
   'passwordChanged.heading': 'パスワードを変更しました',
   'passwordChanged.body':
-    '{name}様、Trading Alertsアカウントのパスワードが変更されました。',
+    '{name}様、DavinTradeアカウントのパスワードが変更されました。',
   'passwordChanged.ifYou':
     '**ご本人が変更した場合：** 対応は不要です。アカウントは安全です。',
   'passwordChanged.ifNotYou':
@@ -108,7 +108,7 @@ export const ja: EmailMessages = {
 
   'twoFactorEnabled.heading': '二段階認証を有効にしました',
   'twoFactorEnabled.body':
-    '{name}様、Trading Alertsアカウントで二段階認証が有効になりました。',
+    '{name}様、DavinTradeアカウントで二段階認証が有効になりました。',
   'twoFactorEnabled.remindersHeading': '重要なお知らせ：',
   'twoFactorEnabled.reminder1':
     'バックアップコードは安全な場所に保管してください',
@@ -123,7 +123,7 @@ export const ja: EmailMessages = {
 
   'twoFactorDisabled.heading': '二段階認証を無効にしました',
   'twoFactorDisabled.body':
-    '{name}様、Trading Alertsアカウントの二段階認証が無効になりました。',
+    '{name}様、DavinTradeアカウントの二段階認証が無効になりました。',
   'twoFactorDisabled.warning':
     '二段階認証がないため、アカウントの安全性が低下しています。',
   'twoFactorDisabled.ifYou':
@@ -137,7 +137,7 @@ export const ja: EmailMessages = {
 
   'payoutDetails.heading': 'お支払い情報が変更されました',
   'payoutDetails.body':
-    '{name}様、Trading Alertsのアフィリエイトアカウントにお支払い情報が追加または変更されました。',
+    '{name}様、DavinTradeのアフィリエイトアカウントにお支払い情報が追加または変更されました。',
   'payoutDetails.resellerBody':
     '{name}様、DavinTradeのリセラーアカウントにお支払い情報が追加または変更されました。',
   'payoutDetails.resellerDashboard': 'リセラーダッシュボードを開く',
@@ -153,7 +153,7 @@ export const ja: EmailMessages = {
 
   'accountDeletion.heading': 'アカウント削除の確認',
   'accountDeletion.body':
-    '{name}様、Trading Alertsアカウントを完全に削除するリクエストを受け付けました。',
+    '{name}様、DavinTradeアカウントを完全に削除するリクエストを受け付けました。',
   'accountDeletion.confirmIntro':
     '**削除を進める場合は、** 下のボタンで削除を確定してください。この操作は取り消せません。',
   'accountDeletion.confirmButton': 'アカウントの削除を確定',
@@ -162,7 +162,7 @@ export const ja: EmailMessages = {
   'accountDeletion.cancelButton': '削除リクエストをキャンセル',
   'accountDeletion.expiry':
     'これらのリンクは{date}に失効します。リンクを知っている人は誰でもリクエストを操作できるため、このメールを転送しないでください。',
-  'accountDeletion.subject': 'アカウント削除の確認 - Trading Alerts',
+  'accountDeletion.subject': 'アカウント削除の確認 - DavinTrade',
 
   'subscription.heading': 'サブスクリプションを確認しました！',
   'subscription.body':
@@ -171,11 +171,11 @@ export const ja: EmailMessages = {
   'subscription.tier': 'プラン：',
   'subscription.billing': 'お支払い：',
   'subscription.trial':
-    '7日間の無料トライアル：トライアル終了までカードに請求されることはありません。',
+    '無料トライアル：トライアル終了までカードに請求されることはありません。',
   'subscription.carried':
     '以前のプランまたは無料トライアルにまだ日数が残っていました。その日数は維持され、今回のお支払いはその後から始まります。**引き継がれた日数:** {days}。**PRO の有効期限:** {date}。',
   'subscription.proHeading': 'Proで利用できる機能：',
-  'subscription.pro1': '**価格アラート100件** - 取引のチャンスを逃しません',
+  'subscription.pro1': '**価格アラート100件**',
   'subscription.pro2':
     '**描画エンジンのラインアラート** - チャートにラインを引くと、価格が触れたときに通知します',
   'subscription.pro3':
@@ -233,7 +233,7 @@ export const ja: EmailMessages = {
     'その後、アカウントは次の内容の**Free**プランに戻ります。',
   'canceled.reactivate': 'お気持ちが変わりましたか？ {link}',
   'canceled.reactivateLink': 'サブスクリプションを再開する',
-  'canceled.subject': 'サブスクリプションを解約しました - Trading Alerts',
+  'canceled.subject': 'サブスクリプションを解約しました - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': 'サブスクリプションを再開しました',
@@ -244,7 +244,7 @@ export const ja: EmailMessages = {
   'resumed.manage':
     'サブスクリプションの内容はいつでもご確認いただけます。{link}',
   'resumed.manageLink': 'お支払い設定を開く',
-  'resumed.subject': '{plan}サブスクリプションは継続されます - Trading Alerts',
+  'resumed.subject': '{plan}サブスクリプションは継続されます - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': '年額のお支払いに切り替えました',
@@ -257,7 +257,7 @@ export const ja: EmailMessages = {
     '本日のご請求額は、年額料金から、現在の月額期間の未使用分のクレジットを差し引いた金額です。',
   'upgraded.trialNote':
     '無料トライアルは継続しており、本日のご請求はありません。年額料金での初回のご請求は{date}です。',
-  'upgraded.subject': '年額払いに切り替わりました - Trading Alerts',
+  'upgraded.subject': '年額払いに切り替わりました - DavinTrade',
   'switchScheduled.heading': '月額払いへの切り替えを予約しました',
   'switchScheduled.body':
     '**{plan}**サブスクリプションは{date}に月額払いへ切り替わります。',
@@ -268,7 +268,7 @@ export const ja: EmailMessages = {
   'switchScheduled.keep':
     '気が変わりましたか？ それまでは年額払いを継続できます。{link}',
   'switchScheduled.subject':
-    '月額払いへの切り替えが予約されました - Trading Alerts',
+    '月額払いへの切り替えが予約されました - DavinTrade',
   'planChange.manage':
     'サブスクリプションの内容はいつでもご確認いただけます。{link}',
   'planChange.manageLink': 'お支払い設定を開く',
@@ -284,7 +284,7 @@ export const ja: EmailMessages = {
   'commission.subject': 'コミッションを獲得しました！{amount} - {app}',
   'trialEnding.subject': '無料トライアルは {date} に終了します',
   'trialEnding.heading': '無料トライアルがまもなく終了します',
-  'trialEnding.body': '7日間の PRO 無料トライアルは {date} に終了します。',
+  'trialEnding.body': 'PRO 無料トライアルは {date} に終了します。',
   'trialEnding.pay':
     'PRO を継続するには、それまでに銀行振込または PromptPay でお支払いください。お支払いページに現在の金額が表示されます。',
   'trialEnding.bonus':
@@ -302,7 +302,7 @@ export const ja: EmailMessages = {
   'reminder.otherwise':
     '何も操作しない場合、アカウントは FREE プランに戻ります。料金は請求されません。',
   'reminder.payLink': 'お支払いページを開く',
-  'resellerRedeemed.subject': 'PROパスが有効になりました - Trading Alerts',
+  'resellerRedeemed.subject': 'PROパスが有効になりました - DavinTrade',
   'resellerRedeemed.heading': 'PROパスを有効にしました',
   'resellerRedeemed.body':
     'コードが利用され、アカウントにPROの**{days}日分**が追加されました。',

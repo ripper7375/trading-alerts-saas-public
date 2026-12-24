@@ -11,6 +11,8 @@ import { LineAlertsService } from './line-alerts.service';
 // handlers read directly.
 describe('LineAlertsService', () => {
   const mockPrisma = {
+    // no `pro_max_alerts` row: the built-in limit applies
+    systemConfig: { findUnique: jest.fn() },
     drawingAlert: {
       findMany: jest.fn(),
       findUnique: jest.fn(),

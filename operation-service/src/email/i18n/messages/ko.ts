@@ -38,16 +38,16 @@ export const ko: EmailMessages = {
   'freeTier.marketData': '전체 시장 데이터 및 지표 오버레이',
   'freeTier.noAlerts': '가격 알림 없음(PRO 기능)',
 
-  'welcome.title': 'Trading Alerts에 오신 것을 환영합니다',
-  'welcome.heading': 'Trading Alerts에 오신 것을 환영합니다, {name}님!',
+  'welcome.title': 'DavinTrade에 오신 것을 환영합니다',
+  'welcome.heading': 'DavinTrade에 오신 것을 환영합니다, {name}님!',
   'welcome.body':
-    '계정이 성공적으로 만들어졌습니다. 이제 첫 번째 트레이딩 알림을 설정해 보세요!',
+    '계정이 성공적으로 만들어졌습니다. 이제 첫 번째 가격 알림을 설정해 보세요!',
   'welcome.getStarted': '시작하기:',
   'welcome.step1': 'M5 또는 M15에서 XAUUSD 차트 열기',
   'welcome.step2': '채널 및 구조 오버레이 살펴보기',
   'welcome.step3': '알림 설정 맞춤 구성하기',
   'welcome.button': '워크벤치로 이동',
-  'welcome.subject': 'Trading Alerts에 오신 것을 환영합니다!',
+  'welcome.subject': 'DavinTrade에 오신 것을 환영합니다!',
 
   'affiliateWelcome.title': '제휴 프로그램에 오신 것을 환영합니다',
   'affiliateWelcome.heading': '{name}님, 이제 제휴 파트너가 되셨습니다!',
@@ -56,16 +56,16 @@ export const ko: EmailMessages = {
   'affiliateWelcome.button': '제휴 대시보드로 이동',
   'affiliateWelcome.footer':
     '잔액이 월 최소 금액을 넘으면 Wise를 통해 지급됩니다. 궁금한 점이 있으시면 이 이메일에 회신하거나 도움말 센터를 방문해 주세요.',
-  'affiliateWelcome.subject': '제휴 파트너가 되셨습니다 - Trading Alerts',
+  'affiliateWelcome.subject': '제휴 파트너가 되셨습니다 - DavinTrade',
 
   'verify.heading': '이메일 주소를 인증해 주세요',
   'verify.body':
     '{name}님, 아래 버튼을 눌러 이메일 주소를 인증하고 계정을 활성화해 주세요.',
   'verify.button': '이메일 주소 인증',
   'verify.ignore':
-    'Trading Alerts 계정을 만든 적이 없다면 이 이메일을 무시하셔도 됩니다.',
+    'DavinTrade 계정을 만든 적이 없다면 이 이메일을 무시하셔도 됩니다.',
   'verify.expiry': '이 링크는 24시간 후에 만료됩니다.',
-  'verify.subject': '이메일 주소를 인증해 주세요 - Trading Alerts',
+  'verify.subject': '이메일 주소를 인증해 주세요 - DavinTrade',
 
   'reset.heading': '비밀번호 재설정',
   'reset.body':
@@ -74,13 +74,13 @@ export const ko: EmailMessages = {
   'reset.ignore':
     '비밀번호 재설정을 요청하지 않았다면 이 이메일을 무시하셔도 됩니다. 비밀번호는 변경되지 않습니다.',
   'reset.expiry': '이 링크는 1시간 후에 만료됩니다.',
-  'reset.subject': '비밀번호 재설정 - Trading Alerts',
+  'reset.subject': '비밀번호 재설정 - DavinTrade',
 
   'newDevice.signedOut':
     '이 로그인으로 인해 다음 기기에서 로그아웃되었습니다: {devices}',
   'newDevice.heading': '새로운 기기에서 로그인이 감지되었습니다',
   'newDevice.body':
-    '{name}님, 새로운 기기에서 Trading Alerts 계정에 로그인한 것이 감지되었습니다:',
+    '{name}님, 새로운 기기에서 DavinTrade 계정에 로그인한 것이 감지되었습니다:',
   'newDevice.ifYou':
     '**본인이 로그인한 경우:** 별도의 조치가 필요하지 않습니다. 이 이메일은 무시하셔도 됩니다.',
   'newDevice.ifNotYou':
@@ -91,7 +91,7 @@ export const ko: EmailMessages = {
 
   'passwordChanged.heading': '비밀번호가 변경되었습니다',
   'passwordChanged.body':
-    '{name}님, Trading Alerts 계정의 비밀번호가 변경되었습니다.',
+    '{name}님, DavinTrade 계정의 비밀번호가 변경되었습니다.',
   'passwordChanged.ifYou':
     '**본인이 변경한 경우:** 별도의 조치가 필요하지 않습니다. 계정은 안전합니다.',
   'passwordChanged.ifNotYou':
@@ -104,7 +104,7 @@ export const ko: EmailMessages = {
 
   'twoFactorEnabled.heading': '이중 인증이 켜졌습니다',
   'twoFactorEnabled.body':
-    '{name}님, Trading Alerts 계정에서 이중 인증이 성공적으로 켜졌습니다.',
+    '{name}님, DavinTrade 계정에서 이중 인증이 성공적으로 켜졌습니다.',
   'twoFactorEnabled.remindersHeading': '중요 안내:',
   'twoFactorEnabled.reminder1': '백업 코드는 안전한 곳에 보관하세요',
   'twoFactorEnabled.reminder2': '로그인할 때 인증 앱이 필요합니다',
@@ -117,7 +117,7 @@ export const ko: EmailMessages = {
 
   'twoFactorDisabled.heading': '이중 인증이 꺼졌습니다',
   'twoFactorDisabled.body':
-    '{name}님, Trading Alerts 계정의 이중 인증이 꺼졌습니다.',
+    '{name}님, DavinTrade 계정의 이중 인증이 꺼졌습니다.',
   'twoFactorDisabled.warning': '이중 인증이 없으면 계정이 더 취약해집니다.',
   'twoFactorDisabled.ifYou':
     '**본인이 끈 경우:** 최대한의 보안을 위해 다시 켜시길 권장합니다.',
@@ -129,7 +129,7 @@ export const ko: EmailMessages = {
 
   'payoutDetails.heading': '지급 정보가 변경되었습니다',
   'payoutDetails.body':
-    '{name}님, Trading Alerts 제휴 계정에 지급 정보가 추가되거나 변경되었습니다.',
+    '{name}님, DavinTrade 제휴 계정에 지급 정보가 추가되거나 변경되었습니다.',
   'payoutDetails.resellerBody':
     '{name}님, DavinTrade 리셀러 계정에 지급 정보가 추가되거나 변경되었습니다.',
   'payoutDetails.resellerDashboard': '리셀러 대시보드 열기',
@@ -145,7 +145,7 @@ export const ko: EmailMessages = {
 
   'accountDeletion.heading': '계정 삭제를 확인해 주세요',
   'accountDeletion.body':
-    '{name}님, Trading Alerts 계정을 영구적으로 삭제해 달라는 요청을 받았습니다.',
+    '{name}님, DavinTrade 계정을 영구적으로 삭제해 달라는 요청을 받았습니다.',
   'accountDeletion.confirmIntro':
     '**삭제를 진행하려면** 아래 버튼으로 삭제를 확인해 주세요. 이 작업은 되돌릴 수 없습니다.',
   'accountDeletion.confirmButton': '계정 삭제 확인',
@@ -154,7 +154,7 @@ export const ko: EmailMessages = {
   'accountDeletion.cancelButton': '삭제 요청 취소',
   'accountDeletion.expiry':
     '이 링크는 {date}에 만료됩니다. 이 링크를 가진 사람은 누구나 요청을 처리할 수 있으므로 이 이메일을 전달하지 마세요.',
-  'accountDeletion.subject': '계정 삭제를 확인해 주세요 - Trading Alerts',
+  'accountDeletion.subject': '계정 삭제를 확인해 주세요 - DavinTrade',
 
   'subscription.heading': '구독이 확인되었습니다!',
   'subscription.body': '{name}님, **{plan}** 구독이 활성화되었습니다.',
@@ -162,11 +162,11 @@ export const ko: EmailMessages = {
   'subscription.tier': '등급:',
   'subscription.billing': '결제:',
   'subscription.trial':
-    '7일 무료 체험: 체험이 끝날 때까지 카드에 요금이 청구되지 않습니다.',
+    '무료 체험: 체험이 끝날 때까지 카드에 요금이 청구되지 않습니다.',
   'subscription.carried':
     '이전 요금제 또는 체험 기간에 남은 일수가 있었습니다. 남은 일수는 그대로 유지되며, 이번 결제는 그 이후부터 시작됩니다. **이월된 일수:** {days}. **PRO 이용 기간:** {date}까지.',
   'subscription.proHeading': 'Pro에서 제공되는 기능:',
-  'subscription.pro1': '**가격 알림 100개** - 거래 기회를 놓치지 마세요',
+  'subscription.pro1': '**가격 알림 100개**',
   'subscription.pro2':
     '**드로잉 엔진 라인 알림** - 차트에 선을 그리면 가격이 닿을 때 알려 드립니다',
   'subscription.pro3':
@@ -222,7 +222,7 @@ export const ko: EmailMessages = {
     '이후에는 계정이 다음 기능이 포함된 **Free** 요금제로 전환됩니다:',
   'canceled.reactivate': '마음이 바뀌셨나요? {link}',
   'canceled.reactivateLink': '구독 다시 시작하기',
-  'canceled.subject': '구독이 취소되었습니다 - Trading Alerts',
+  'canceled.subject': '구독이 취소되었습니다 - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': '구독이 재개되었습니다',
@@ -232,7 +232,7 @@ export const ko: EmailMessages = {
     '취소 요청이 철회되었습니다. {plan}을(를) 계속 모두 이용하실 수 있으며, 구독은 {date}에 자동으로 갱신됩니다.',
   'resumed.manage': '구독 내용은 언제든지 확인하실 수 있습니다. {link}',
   'resumed.manageLink': '결제 설정 열기',
-  'resumed.subject': '{plan} 구독이 계속 유지됩니다 - Trading Alerts',
+  'resumed.subject': '{plan} 구독이 계속 유지됩니다 - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': '연간 결제로 전환되었습니다',
@@ -245,7 +245,7 @@ export const ko: EmailMessages = {
     '오늘 결제 금액은 연간 요금에서 현재 월간 기간의 미사용 부분에 대한 크레딧을 뺀 금액입니다.',
   'upgraded.trialNote':
     '무료 체험은 계속되며 오늘은 아무것도 결제되지 않았습니다. 연간 요금으로 첫 결제는 {date}에 이루어집니다.',
-  'upgraded.subject': '이제 연간 결제를 이용 중입니다 - Trading Alerts',
+  'upgraded.subject': '이제 연간 결제를 이용 중입니다 - DavinTrade',
   'switchScheduled.heading': '월간 결제 전환이 예약되었습니다',
   'switchScheduled.body': '**{plan}** 구독이 {date}에 월간 결제로 전환됩니다.',
   'switchScheduled.date': '**전환일:** {date}',
@@ -254,8 +254,7 @@ export const ko: EmailMessages = {
     '{date}까지 연간 이용 권한이 유지됩니다. 지금은 결제나 환불이 이루어지지 않으며, 올해 분에 대한 크레딧도 없습니다.',
   'switchScheduled.keep':
     '마음이 바뀌셨나요? 그 전에는 연간 결제를 유지할 수 있습니다. {link}',
-  'switchScheduled.subject':
-    '월간 결제로의 전환이 예약되었습니다 - Trading Alerts',
+  'switchScheduled.subject': '월간 결제로의 전환이 예약되었습니다 - DavinTrade',
   'planChange.manage': '구독 내용은 언제든지 확인하실 수 있습니다. {link}',
   'planChange.manageLink': '결제 설정 열기',
 
@@ -270,7 +269,7 @@ export const ko: EmailMessages = {
   'commission.subject': '수수료를 받았습니다! {amount} - {app}',
   'trialEnding.subject': '무료 체험이 {date}에 종료됩니다',
   'trialEnding.heading': '무료 체험이 곧 종료됩니다',
-  'trialEnding.body': '7일 PRO 무료 체험이 {date}에 종료됩니다.',
+  'trialEnding.body': 'PRO 무료 체험이 {date}에 종료됩니다.',
   'trialEnding.pay':
     'PRO를 계속 이용하려면 그 전에 계좌 이체 또는 PromptPay로 결제하세요. 결제 페이지에서 현재 금액을 확인할 수 있습니다.',
   'trialEnding.bonus':
@@ -288,7 +287,7 @@ export const ko: EmailMessages = {
   'reminder.otherwise':
     '아무것도 하지 않으면 계정은 FREE 요금제로 돌아갑니다. 요금은 청구되지 않습니다.',
   'reminder.payLink': '결제 페이지 열기',
-  'resellerRedeemed.subject': 'PRO 패스가 활성화되었습니다 - Trading Alerts',
+  'resellerRedeemed.subject': 'PRO 패스가 활성화되었습니다 - DavinTrade',
   'resellerRedeemed.heading': 'PRO 패스 활성화됨',
   'resellerRedeemed.body':
     '코드가 사용되어 계정에 PRO **{days}일**이 추가되었습니다.',

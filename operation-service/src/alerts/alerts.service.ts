@@ -6,17 +6,11 @@ import {
 import type { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { getProAlertLimit } from './pro-alert-limit';
 import type {
   CreatePlainAlertInput,
   UpdatePlainAlertInput,
 } from './alerts.schemas';
-
-// PRO_TIER_CONFIG.maxAlerts (lib/tier-config.ts). V8: FREE is hard-blocked
-// at 0 alerts (Alerts are a PRO-exclusive feature), PRO's real limit is 100
-// — verified directly against live SOURCE at CONFIRM. The order's originally
-// -cited "FREE: 3 / PRO: 50" numbers did not match live SOURCE and were
-// corrected before this file was written (see order Deviations).
-const PRO_ALERT_LIMIT = 100;
 
 export interface AlertListFilters {
   status?: string;
@@ -87,9 +81,10 @@ export class AlertsService {
   async create(userId: string, tier: string, input: CreatePlainAlertInput) {
     // V8: strict block — alerts are a PRO feature.
     if (tier === 'FREE') {
+      const limit = await getProAlertLimit(this.prisma);
       throw new ForbiddenException({
         error: 'Alerts are a PRO feature',
-        message: `Price alerts are exclusive to the PRO tier. Upgrade to create up to ${PRO_ALERT_LIMIT} alerts on XAUUSD M5/M15, plus drawing-engine line alerts and multi-timeframe visualization.`,
+        message: `Price alerts are exclusive to the PRO tier. Upgrade to create up to ${limit} alerts on XAUUSD M5/M15, plus drawing-engine line alerts and multi-timeframe visualization.`,
       });
     }
 
@@ -97,10 +92,11 @@ export class AlertsService {
       where: { userId, isActive: true },
     });
 
-    if (currentAlertCount >= PRO_ALERT_LIMIT) {
+    const limit = await getProAlertLimit(this.prisma);
+    if (currentAlertCount >= limit) {
       throw new ForbiddenException({
         error: 'Alert limit exceeded',
-        message: `You have reached your PRO tier limit of ${PRO_ALERT_LIMIT} alerts`,
+        message: `You have reached your PRO tier limit of ${limit} alerts`,
       });
     }
 

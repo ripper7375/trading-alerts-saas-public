@@ -492,7 +492,7 @@ export class SubscriptionCronService {
                 userId: user.id,
                 type: 'SUBSCRIPTION',
                 title: 'Free trial ended',
-                body: 'Your 7-day free trial has ended and you are back on the FREE tier. Choose a plan anytime to regain PRO access.',
+                body: 'Your free trial has ended and you are back on the FREE tier. Choose a plan anytime to regain PRO access.',
                 priority: 'HIGH',
               },
             });

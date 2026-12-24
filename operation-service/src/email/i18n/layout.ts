@@ -20,7 +20,7 @@ import type { EmailMessageKey } from './messages/en-US';
 import { isRtlEmailLanguage, type EmailLocale } from './languages';
 
 /** The brand. It is not translated. */
-export const APP_NAME = 'Trading Alerts';
+export const APP_NAME = 'DavinTrade';
 
 export interface EmailContext {
   locale: EmailLocale;

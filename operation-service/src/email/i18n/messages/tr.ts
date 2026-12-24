@@ -39,16 +39,16 @@ export const tr: EmailMessages = {
   'freeTier.marketData': 'Tam piyasa verileri ve gösterge katmanları',
   'freeTier.noAlerts': 'Fiyat uyarısı yok (PRO özelliği)',
 
-  'welcome.title': "Trading Alerts'e Hoş Geldiniz",
-  'welcome.heading': "Trading Alerts'e hoş geldiniz, {name}!",
+  'welcome.title': "DavinTrade'e Hoş Geldiniz",
+  'welcome.heading': "DavinTrade'e hoş geldiniz, {name}!",
   'welcome.body':
-    'Hesabınız başarıyla oluşturuldu. Artık ilk işlem uyarınızı oluşturmaya hazırsınız!',
+    'Hesabınız başarıyla oluşturuldu. Artık ilk fiyat uyarınızı oluşturmaya hazırsınız!',
   'welcome.getStarted': 'Başlarken:',
   'welcome.step1': 'M5 veya M15 üzerinde XAUUSD grafiğini açın',
   'welcome.step2': 'Kanal ve yapı katmanlarını keşfedin',
   'welcome.step3': 'Bildirim tercihlerinizi özelleştirin',
   'welcome.button': 'Çalışma Alanına Git',
-  'welcome.subject': "Trading Alerts'e hoş geldiniz!",
+  'welcome.subject': "DavinTrade'e hoş geldiniz!",
 
   'affiliateWelcome.title': 'Ortaklık Programına Hoş Geldiniz',
   'affiliateWelcome.heading': 'Artık bir ortaksınız, {name}!',
@@ -57,16 +57,16 @@ export const tr: EmailMessages = {
   'affiliateWelcome.button': 'Ortaklık Kontrol Paneline Git',
   'affiliateWelcome.footer':
     'Bakiyeniz aylık asgari tutarı aştığında ödemeler Wise ile gönderilir. Herhangi bir sorunuz varsa bu e-postayı yanıtlayın veya yardım merkezimizi ziyaret edin.',
-  'affiliateWelcome.subject': 'Artık bir ortaksınız - Trading Alerts',
+  'affiliateWelcome.subject': 'Artık bir ortaksınız - DavinTrade',
 
   'verify.heading': 'E-posta Adresinizi Doğrulayın',
   'verify.body':
     'Merhaba {name}, e-posta adresinizi doğrulamak ve hesabınızı etkinleştirmek için aşağıdaki düğmeye tıklayın.',
   'verify.button': 'E-posta Adresini Doğrula',
   'verify.ignore':
-    "Trading Alerts'te hesap oluşturmadıysanız bu e-postayı güvenle yok sayabilirsiniz.",
+    "DavinTrade'de hesap oluşturmadıysanız bu e-postayı güvenle yok sayabilirsiniz.",
   'verify.expiry': 'Bu bağlantının süresi 24 saat içinde dolacak.',
-  'verify.subject': 'E-postanızı doğrulayın - Trading Alerts',
+  'verify.subject': 'E-postanızı doğrulayın - DavinTrade',
 
   'reset.heading': 'Parolanızı Sıfırlayın',
   'reset.body':
@@ -75,13 +75,13 @@ export const tr: EmailMessages = {
   'reset.ignore':
     'Parola sıfırlama isteğinde bulunmadıysanız bu e-postayı yok sayabilirsiniz. Parolanız değişmeyecektir.',
   'reset.expiry': 'Bu bağlantının süresi 1 saat içinde dolacak.',
-  'reset.subject': 'Parolanızı sıfırlayın - Trading Alerts',
+  'reset.subject': 'Parolanızı sıfırlayın - DavinTrade',
 
   'newDevice.signedOut':
     'Bu girişin sonucunda şu cihazların oturumu kapatıldı: {devices}',
   'newDevice.heading': 'Yeni Cihazdan Giriş Algılandı',
   'newDevice.body':
-    'Merhaba {name}, Trading Alerts hesabınıza yeni bir cihazdan giriş yapıldığını fark ettik:',
+    'Merhaba {name}, DavinTrade hesabınıza yeni bir cihazdan giriş yapıldığını fark ettik:',
   'newDevice.ifYou':
     '**Siz yaptıysanız:** Herhangi bir işlem gerekmez. Bu e-postayı güvenle yok sayabilirsiniz.',
   'newDevice.ifNotYou':
@@ -93,7 +93,7 @@ export const tr: EmailMessages = {
 
   'passwordChanged.heading': 'Parola Başarıyla Değiştirildi',
   'passwordChanged.body':
-    'Merhaba {name}, Trading Alerts hesabınızın parolası değiştirildi.',
+    'Merhaba {name}, DavinTrade hesabınızın parolası değiştirildi.',
   'passwordChanged.ifYou':
     '**Bu değişikliği siz yaptıysanız:** Herhangi bir işlem gerekmez. Hesabınız güvende.',
   'passwordChanged.ifNotYou':
@@ -108,7 +108,7 @@ export const tr: EmailMessages = {
 
   'twoFactorEnabled.heading': 'İki Adımlı Doğrulama Etkinleştirildi',
   'twoFactorEnabled.body':
-    'Merhaba {name}, Trading Alerts hesabınızda iki adımlı doğrulama başarıyla etkinleştirildi.',
+    'Merhaba {name}, DavinTrade hesabınızda iki adımlı doğrulama başarıyla etkinleştirildi.',
   'twoFactorEnabled.remindersHeading': 'Önemli Hatırlatmalar:',
   'twoFactorEnabled.reminder1': 'Yedek kodlarınızı güvenli bir yerde saklayın',
   'twoFactorEnabled.reminder2':
@@ -123,7 +123,7 @@ export const tr: EmailMessages = {
 
   'twoFactorDisabled.heading': 'İki Adımlı Doğrulama Devre Dışı Bırakıldı',
   'twoFactorDisabled.body':
-    'Merhaba {name}, Trading Alerts hesabınızda iki adımlı doğrulama devre dışı bırakıldı.',
+    'Merhaba {name}, DavinTrade hesabınızda iki adımlı doğrulama devre dışı bırakıldı.',
   'twoFactorDisabled.warning':
     'İki adımlı doğrulama olmadan hesabınız artık daha az güvenli.',
   'twoFactorDisabled.ifYou':
@@ -138,7 +138,7 @@ export const tr: EmailMessages = {
 
   'payoutDetails.heading': 'Ödeme Bilgileri Değiştirildi',
   'payoutDetails.body':
-    'Merhaba {name}, Trading Alerts ortaklık hesabınıza ödeme bilgileri eklendi veya bu bilgiler değiştirildi.',
+    'Merhaba {name}, DavinTrade ortaklık hesabınıza ödeme bilgileri eklendi veya bu bilgiler değiştirildi.',
   'payoutDetails.resellerBody':
     'Merhaba {name}, DavinTrade bayi hesabınıza ödeme bilgileri eklendi veya bu bilgiler değiştirildi.',
   'payoutDetails.resellerDashboard': 'Bayi panelinizi açın',
@@ -157,7 +157,7 @@ export const tr: EmailMessages = {
 
   'accountDeletion.heading': 'Hesabınızın Silinmesini Onaylayın',
   'accountDeletion.body':
-    'Merhaba {name}, Trading Alerts hesabınızı kalıcı olarak silme isteği aldık.',
+    'Merhaba {name}, DavinTrade hesabınızı kalıcı olarak silme isteği aldık.',
   'accountDeletion.confirmIntro':
     '**Devam etmek için** aşağıdaki düğmeyle silme işlemini onaylayın. Bu işlem geri alınamaz.',
   'accountDeletion.confirmButton': 'Hesap Silmeyi Onayla',
@@ -166,8 +166,7 @@ export const tr: EmailMessages = {
   'accountDeletion.cancelButton': 'Silme İsteğini İptal Et',
   'accountDeletion.expiry':
     'Bu bağlantıların süresi {date} tarihinde dolacak. Bu bağlantılara sahip olan herkes isteğiniz üzerinde işlem yapabilir; bu nedenle lütfen bu e-postayı iletmeyin.',
-  'accountDeletion.subject':
-    'Hesabınızın silinmesini onaylayın - Trading Alerts',
+  'accountDeletion.subject': 'Hesabınızın silinmesini onaylayın - DavinTrade',
 
   'subscription.heading': 'Abonelik Onaylandı!',
   'subscription.body': 'Merhaba {name}, **{plan}** aboneliğiniz artık etkin.',
@@ -175,12 +174,11 @@ export const tr: EmailMessages = {
   'subscription.tier': 'Seviye:',
   'subscription.billing': 'Faturalandırma:',
   'subscription.trial':
-    '7 Günlük Ücretsiz Deneme: Deneme süreniz bitene kadar kartınızdan ücret alınmaz.',
+    'Ücretsiz Deneme: Deneme süreniz bitene kadar kartınızdan ücret alınmaz.',
   'subscription.carried':
     "Önceki planınızda veya deneme sürenizde hâlâ gün kalmıştı. Bu günler korunur: yeni ödemeniz bunlardan sonra başlar. **Aktarılan gün sayısı:** {days}. **PRO'nuz artık şu tarihe kadar geçerli:** {date}.",
   'subscription.proHeading': 'Pro ile Neler Elde Edersiniz:',
-  'subscription.pro1':
-    '**100 Fiyat Uyarısı** - Hiçbir işlem fırsatını kaçırmayın',
+  'subscription.pro1': '**100 Fiyat Uyarısı**',
   'subscription.pro2':
     '**Çizim Motoru Çizgi Uyarıları** - Grafiğe bir çizgi çizin, fiyat çizgiye dokunduğunda uyarı alın',
   'subscription.pro3':
@@ -239,7 +237,7 @@ export const tr: EmailMessages = {
     'Bundan sonra hesabınız şunları içeren **Free** plana dönecek:',
   'canceled.reactivate': 'Fikrinizi mi değiştirdiniz? {link}',
   'canceled.reactivateLink': 'Aboneliğinizi yeniden etkinleştirin',
-  'canceled.subject': 'Abonelik İptal Edildi - Trading Alerts',
+  'canceled.subject': 'Abonelik İptal Edildi - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': 'Abonelik Devam Ediyor',
@@ -250,7 +248,7 @@ export const tr: EmailMessages = {
   'resumed.manage':
     'Aboneliğinizi istediğiniz zaman inceleyebilirsiniz. {link}',
   'resumed.manageLink': 'Fatura ayarlarını aç',
-  'resumed.subject': '{plan} aboneliğiniz devam edecek - Trading Alerts',
+  'resumed.subject': '{plan} aboneliğiniz devam edecek - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': 'Yıllık Faturalandırmaya Geçildi',
@@ -263,7 +261,7 @@ export const tr: EmailMessages = {
     'Bugünkü tahsilat, yıllık fiyattan mevcut aylık döneminizin kullanılmayan kısmı için verilen kredinin düşülmesiyle bulunur.',
   'upgraded.trialNote':
     'Ücretsiz deneme süreniz devam ediyor ve bugün hiçbir tutar tahsil edilmedi. Yıllık fiyat üzerinden ilk tahsilatınız {date} tarihinde yapılacak.',
-  'upgraded.subject': 'Artık yıllık faturalandırmadasınız - Trading Alerts',
+  'upgraded.subject': 'Artık yıllık faturalandırmadasınız - DavinTrade',
   'switchScheduled.heading': 'Aylık Faturalandırmaya Geçiş Planlandı',
   'switchScheduled.body':
     '**{plan}** aboneliğiniz {date} tarihinde aylık faturalandırmaya geçecek.',
@@ -274,7 +272,7 @@ export const tr: EmailMessages = {
   'switchScheduled.keep':
     'Fikrinizi mi değiştirdiniz? O tarihten önce yıllık faturalandırmayı sürdürebilirsiniz. {link}',
   'switchScheduled.subject':
-    'Aylık faturalandırmaya geçişiniz planlandı - Trading Alerts',
+    'Aylık faturalandırmaya geçişiniz planlandı - DavinTrade',
   'planChange.manage':
     'Aboneliğinizi istediğiniz zaman inceleyebilirsiniz. {link}',
   'planChange.manageLink': 'Fatura ayarlarını aç',
@@ -290,8 +288,7 @@ export const tr: EmailMessages = {
   'commission.subject': 'Komisyon Kazandınız! {amount} - {app}',
   'trialEnding.subject': 'Ücretsiz deneme süreniz {date} tarihinde bitiyor',
   'trialEnding.heading': 'Ücretsiz deneme süreniz bitmek üzere',
-  'trialEnding.body':
-    '7 günlük ücretsiz PRO deneme süreniz {date} tarihinde bitiyor.',
+  'trialEnding.body': 'Ücretsiz PRO deneme süreniz {date} tarihinde bitiyor.',
   'trialEnding.pay':
     "PRO'yu kullanmaya devam etmek için bu tarihten önce banka havalesi veya PromptPay ile ödeme yapın. Ödeme sayfası güncel tutarı gösterir.",
   'trialEnding.bonus':
@@ -309,7 +306,7 @@ export const tr: EmailMessages = {
   'reminder.otherwise':
     'Hiçbir şey yapmazsanız hesabınız FREE plana döner. Herhangi bir ücret alınmaz.',
   'reminder.payLink': 'Ödeme sayfasını aç',
-  'resellerRedeemed.subject': 'PRO geçişiniz etkin - Trading Alerts',
+  'resellerRedeemed.subject': 'PRO geçişiniz etkin - DavinTrade',
   'resellerRedeemed.heading': 'PRO geçişi etkinleştirildi',
   'resellerRedeemed.body':
     'Kodunuz kullanıldı ve hesabınıza **{days} günlük** PRO eklendi.',
