@@ -23,6 +23,7 @@ import { useFiredAlertMarkers } from './drawing/useFiredAlertMarkers';
 import { MtfToggle } from './mtf/MtfToggle';
 import { useMtfOverlay } from './mtf/useMtfOverlay';
 import { useMtfPreference } from './mtf/useMtfPreference';
+import { useChartSnapshot } from '@/components/charts/use-chart-snapshot';
 import { useChartTimeOptions } from '@/components/charts/use-chart-time-options';
 
 import type { DrawingType } from '@/components/charts/drawing/types';
@@ -142,6 +143,9 @@ export function TradingChart({
 }: TradingChartProps): React.JSX.Element {
   const { t } = useLocale();
   const chartContainerRef = useRef<HTMLDivElement>(null);
+  // the card around the chart, and the box that holds its canvases
+  const cardRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const chartTime = useChartTimeOptions(chartRef);
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
@@ -434,6 +438,13 @@ export function TradingChart({
     }
   }, [data]);
 
+  // "Save image as" on the chart gets everything on it, not one canvas layer
+  useChartSnapshot(chartApi, surfaceRef, () => ({
+    watermark:
+      cardRef.current?.querySelector('[data-slot="chart-watermark"]') ?? null,
+    caption: `${symbol} · ${timeframe}`,
+  }));
+
   return (
     <div className="w-full space-y-4">
       {/* Chart header */}
@@ -508,6 +519,7 @@ export function TradingChart({
 
       {/* Chart container */}
       <div
+        ref={cardRef}
         className={
           isStacked
             ? 'relative h-full w-full overflow-hidden bg-card'
@@ -573,8 +585,12 @@ export function TradingChart({
           </div>
         )}
 
-        <div className="relative w-full">
-          <div ref={chartContainerRef} className="w-full" />
+        <div ref={surfaceRef} className="relative w-full">
+          <div
+            ref={chartContainerRef}
+            className="w-full"
+            data-chart-surface=""
+          />
           {!viewOnly && chartApi && seriesApi && (
             <DrawingLayer
               chart={chartApi}

@@ -10,6 +10,13 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-22 reseller-view-bonus-m3 -->
+
+> **Reseller View Bonus v2, Milestone 3 (2026-12-22): YouTube OAuth and Analytics API verification, behind `RESELLER_YOUTUBE_API_ENABLED` (off). MERGED as [PR #640](https://github.com/ripper7375/trading-alerts-saas-public/pull/640) (`02cabbd0`); migration `20261222020000_reseller_view_bonus_v2_m3` applied to `<PROD_DB>`; Vercel live, Railway skipped; the five new variables are deliberately unset.**
+> **Needs from Davin:** finish Pre-M3 (separate Google Cloud project, consent verification, `YOUTUBE_OAUTH_*`). **Decided:** batch approval pays on the API figure; M0 amends v3.3 Clauses 5.2 and 5.5 and the privacy policy before the switch or v3.3 goes on.
+> **Changed & verified:** `validate:types` 0, lint 0, audit 0, root Jest 905 suites / 28059 passed after rebasing on `5fa4e2e8`, reseller migration spec 41 passed on a scratch PostgreSQL 18, operating-docs check 0.
+> **Unconfirmed / found:** nothing ran against real Google or Vercel; no screen was viewed in a browser; `next build` not run; translations are drafts. Details: [handoff](../../../docs/handoffs/2026-12-22-reseller-view-bonus-m3.md).
+
 <!-- session 2026-12-22 reseller-view-bonus-m2 -->
 
 > **Reseller View Bonus v2, Milestone 2 (2026-12-22): screen-recording upload, AI pre-screen and batch approval. MERGED as [PR #637](https://github.com/ripper7375/trading-alerts-saas-public/pull/637) (`9c5ad15d`); migration `20261222010000_reseller_view_bonus_v2_m2` applied to `<PROD_DB>`; Vercel and `money-service` deployed healthy.**

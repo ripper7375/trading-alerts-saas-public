@@ -30,7 +30,8 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| — | PRO eligibility guardrails (2026-12-21) — Davin's PRO rules audited against the code; the money-loss gaps are closed, a no-card trial may subscribe by card, and a transfer that keeps old days now t... |
+| ad-hoc      | 2026-12-22 reseller-view-bonus-m3: YouTube verification behind `RESELLER_YOUTUBE_API_ENABLED` (off), merged as PR #640                                                                                   |
+| —           | PRO eligibility guardrails (2026-12-21) — Davin's PRO rules audited against the code; the money-loss gaps are closed, a no-card trial may subscribe by card, and a transfer that keeps old days now t... |
 | ad-hoc      | 2026-12-21 pro-countdown-history: PRO countdown Phase 2, top-up history under the meter, committed on feat/pro-countdown-meter (Plan 4)                                                                  |
 | ad-hoc      | 2026-12-21 pro-countdown-meter: PRO countdown Phase 1 (hourly plan check, the countdown on /usage, translations, e2e spec) committed on feat/pro-countdown-meter; the 10-point manual checklist is here  |
 | ad-hoc      | 2026-12-17 password-budget-e2e-ci-fix: CI fix for `users.password-budget.e2e.spec.ts` (a test defect only); merged as PR #607                                                                            |

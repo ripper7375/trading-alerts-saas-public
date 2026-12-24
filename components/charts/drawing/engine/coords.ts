@@ -5,11 +5,9 @@
  * Lives in `engine/` (not `geometry/`) because it depends on the chart and
  * series instances. The pure math stays in `geometry/`.
  *
- * The `timeToX` helper handles the out-of-range case: `timeToCoordinate`
- * returns null for times outside the current data/whitespace range, so we fall
- * back to a linear extrapolation in time using the visible range as reference.
- * This assumes roughly uniform bar spacing across the extrapolated region — a
- * reasonable approximation for drawing/extending lines.
+ * Where the chart has no bar (right of the newest, left of the oldest, inside a
+ * market closure) the library has a slot but no time; `./timeSlots` gives it
+ * one, so a point can be placed and drawn there.
  *
  * @module components/charts/drawing/engine/coords
  */
@@ -22,6 +20,7 @@ import type {
 } from 'lightweight-charts';
 
 import type { Anchor } from '../geometry/types';
+import { slotOfTime, timeAtSlot, xOfSlot } from './timeSlots';
 
 export interface Coords {
   priceToY(price: number): number | null;
@@ -60,24 +59,17 @@ export function createCoords(
     const direct = ts.timeToCoordinate(time as unknown as Time);
     if (direct !== null) return direct as number;
 
-    // Fallback: linear extrapolation from the visible time range.
-    const range = ts.getVisibleRange();
-    if (!range) return null;
-    const fromT = asNumber(range.from);
-    const toT = asNumber(range.to);
-    if (fromT === null || toT === null || fromT === toT) return null;
-
-    const fromX = ts.timeToCoordinate(range.from);
-    const toX = ts.timeToCoordinate(range.to);
-    if (fromX === null || toX === null) return null;
-
-    const ratio = (time - fromT) / (toT - fromT);
-    return (fromX as number) + ratio * ((toX as number) - (fromX as number));
+    // no data point at this time: place it by its slot
+    const slot = slotOfTime(chart, series, time);
+    return slot === null ? null : xOfSlot(chart, slot);
   };
 
   const xToTime = (x: number): number | null => {
-    const t = chart.timeScale().coordinateToTime(x);
-    return t === null ? null : asNumber(t);
+    const ts = chart.timeScale();
+    const t = ts.coordinateToTime(x);
+    if (t !== null) return asNumber(t);
+    const slot = ts.coordinateToLogical(x);
+    return slot === null ? null : timeAtSlot(chart, series, slot);
   };
 
   const anchorToPixel = (anchor: Anchor): { x: number; y: number } | null => {

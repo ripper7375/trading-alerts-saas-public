@@ -76,6 +76,12 @@ jest.mock('lightweight-charts', () => {
     __mockTimeScale: mockTimeScale,
     createChart: jest.fn(() => ({
       chartElement: () => document.createElement('div'),
+      takeScreenshot: () => {
+        const canvas = document.createElement('canvas');
+        canvas.getContext = () => null;
+        return canvas;
+      },
+      options: () => ({ layout: {} }),
       addSeries: () => ({
         setData: jest.fn(),
         setMarkers: jest.fn(),
@@ -99,8 +105,17 @@ const appliedChartHeights = (
 ).__appliedHeights;
 
 jest.mock('@/components/charts/drawing/DrawingLayer', () => ({
-  DrawingLayer: ({ timeframe }: { timeframe: string }) => (
-    <div data-testid={`drawing-layer-${timeframe}`} />
+  DrawingLayer: ({
+    timeframe,
+    externalTool,
+  }: {
+    timeframe: string;
+    externalTool?: string | null;
+  }) => (
+    <div
+      data-testid={`drawing-layer-${timeframe}`}
+      data-tool={externalTool ?? ''}
+    />
   ),
 }));
 
@@ -225,6 +240,33 @@ describe('MtfStackedCharts', () => {
       screen.queryByTestId('free-tier-tools-banner')
     ).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['PRO', true, 'HLINE'],
+    ['FREE', false, ''],
+  ])('arms a picked drawing tool for %s: %s', async (_tier, isPro, armed) => {
+    render(<MtfStackedCharts symbol="XAUUSD" isPro={isPro} />);
+    const layer = await screen.findByTestId('drawing-layer-M15');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Horizontal Line' }));
+
+    expect(layer.getAttribute('data-tool')).toBe(armed);
+  });
+
+  it.each(['mtf-upper-container', 'mtf-lower-container'])(
+    'saves the chart picture from the blank part of %s',
+    async (testId) => {
+      render(<MtfStackedCharts symbol="XAUUSD" isPro={true} />);
+      await screen.findByTestId('drawing-layer-M15');
+      const pane = screen.getByTestId(testId);
+
+      pane.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true, button: 2 })
+      );
+
+      expect(pane.querySelector('canvas[data-chart-snapshot]')).not.toBeNull();
+    }
+  );
 
   it('honours explicit timeframes', () => {
     render(
