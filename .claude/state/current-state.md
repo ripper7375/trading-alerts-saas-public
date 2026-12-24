@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-23
+updated_at: 2026-12-25
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -65,6 +65,8 @@ Full historical details of earlier builds live in
   `43a2caa1`) and the `H1`/`H4` backend ([PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557), `cbee4ab6`) are on `main`; the menu is off in
   Production; Gate G-C passed; Phase D is blocked by `D7`.
 - **PRO countdown meter on `/usage` (2026-12-21):** all three phases (hourly plan check, the countdown, the top-up history, the push) are built and committed on branch `feat/pro-countdown-meter`, not merged and not open to users; see the `pro-countdown-push` entry below for what Davin has to do first.
+- **Chart drawing (2026-12-25):** mouse drawing and saving the picture are in a PR, not merged; no screen can
+  attach a line alert yet.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
@@ -72,16 +74,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-25 chart-image-and-drawing -->
+
+> **Terminal chart (2026-12-25): saving the picture and mouse drawing fixed, on `fix/chart-image-export`, in a PR against `main`, not merged.**
+> **Needs from Davin:** merge it (this deploys); then start the two proposed sessions one at a time (line alerts; toolbar text/colour editing and a FREE lock). Line alerts also still need the `prices:*` choice (3A/3B/3C).
+> **Changed & verified:** right-click saves the whole chart (drawings, overlays, labels), also over blank space; PRO draws all six tools with the mouse, also in blank space, where slots count XAUUSD trading time (`marketTime.ts`); only one drawing is selected across the two charts, so the trash button cannot erase a second one; FREE still cannot draw. Root Jest 937 suites / 29056 passed and `next build` passed before the fast-forward to `adf8c864`; after it types, lint and 441 chart tests passed. Browser: `/dev/workspace`, sample data.
+> **Unconfirmed / found:** no save to a real database, no touch device, the native Save dialog was not completed; holidays are not in the market calendar; across a closure a sloped line's alert price (clock time) differs from the drawn line; a text mark always reads "Text".
+
 <!-- session 2026-12-23 reseller-view-bonus-m4 -->
 
 > **Reseller View Bonus v2, Milestone 4 (2026-12-23): monthly Wise payout batches and reseller Wise recipients, behind `RESELLER_WISE_PAYOUT_ENABLED` (off), on `feat/reseller-view-bonus-m4`, in a draft PR against `main`, not merged.**
 > **Needs from Davin:** sign off the `money-service` change before the merge; close Pre-M4. **Done:** he applied the two `2026122203/04` migrations to `<PROD_DB>`. **Decided:** keep the bounce hold and the sweep bound; the notice wording waits for M0 / polish.
 > **Changed & verified:** types (both apps), lint, audit, operating docs 0; root Jest 905 suites / 28100 passed plus 4 new screen tests; money-service 93 suites / 1785 passed; PG 18 specs 53 (as `money_svc`) + 44 passed.
 > **Unconfirmed / found:** nothing ran against real Wise; no screen was viewed in a browser; `next build` not run; translations are drafts. Details: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m4.md).
-
-<!-- session 2026-12-22 reseller-view-bonus-m3 -->
-
-> **Reseller View Bonus v2, Milestone 3 (2026-12-22): YouTube OAuth and Analytics API verification, behind `RESELLER_YOUTUBE_API_ENABLED` (off). MERGED as [PR #640](https://github.com/ripper7375/trading-alerts-saas-public/pull/640) (`02cabbd0`); migration `20261222020000_reseller_view_bonus_v2_m3` applied to `<PROD_DB>`; Vercel live, Railway skipped; the five new variables are deliberately unset.**
-> **Needs from Davin:** finish Pre-M3 (separate Google Cloud project, consent verification, `YOUTUBE_OAUTH_*`). **Decided:** batch approval pays on the API figure; M0 amends v3.3 Clauses 5.2 and 5.5 and the privacy policy before the switch or v3.3 goes on.
-> **Changed & verified:** `validate:types` 0, lint 0, audit 0, root Jest 905 suites / 28059 passed after rebasing on `5fa4e2e8`, reseller migration spec 41 passed on a scratch PostgreSQL 18, operating-docs check 0.
-> **Unconfirmed / found:** nothing ran against real Google or Vercel; no screen was viewed in a browser; `next build` not run; translations are drafts. Details: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m3.md).
