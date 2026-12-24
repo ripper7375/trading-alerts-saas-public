@@ -5662,6 +5662,8 @@
   "redeem.sample.success_body": "Tu muestra gratuita de PRO está activa hasta el {date}.",
   "redeem.carried_days": "Días que aún tenías: {days}. Se han conservado y PRO termina ahora el {date}.",
   "redeem.pending_prompt": "Tu código está esperando. Termina de activarlo abajo.",
+  "redeem.resume.message": "Termina de activar tu código.",
+  "redeem.resume.action": "Activar código",
   "redeem.error.sample_disabled": "Las muestras gratuitas no se pueden canjear en este momento. Inténtalo de nuevo más tarde.",
   "redeem.error.already_pro": "Tu cuenta ya tiene PRO, así que no se puede añadir una muestra gratuita. El código no se ha gastado.",
   "redeem.error.trial_used": "Ya has usado tu prueba gratuita de PRO. El código no se ha gastado. Pide un pase PRO a tu revendedor o elige un plan.",

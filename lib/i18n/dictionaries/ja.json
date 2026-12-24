@@ -5662,6 +5662,8 @@
   "redeem.sample.success_body": "PROの無料サンプルは{date}まで有効です。",
   "redeem.carried_days": "残っていた日数：{days}。この日数は引き継がれ、PROの終了日は{date}になりました。",
   "redeem.pending_prompt": "コードをお預かりしています。下で有効化を完了してください。",
+  "redeem.resume.message": "コードの有効化を完了してください。",
+  "redeem.resume.action": "コードを有効にする",
   "redeem.error.sample_disabled": "現在、無料サンプルは引き換えできません。しばらくしてからもう一度お試しください。",
   "redeem.error.already_pro": "お使いのアカウントはすでにPROのため、無料サンプルは追加できません。コードは未使用のままです。",
   "redeem.error.trial_used": "PROの無料トライアルはすでにご利用済みです。コードは未使用のままです。リセラーにPROパスを依頼するか、プランをお選びください。",

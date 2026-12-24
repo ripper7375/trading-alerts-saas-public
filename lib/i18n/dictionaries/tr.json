@@ -5662,6 +5662,8 @@
   "redeem.sample.success_body": "Ücretsiz PRO denemeniz {date} tarihine kadar etkin.",
   "redeem.carried_days": "Kalan günleriniz: {days}. Bu günler korundu ve PRO artık {date} tarihinde sona eriyor.",
   "redeem.pending_prompt": "Kodunuz bekliyor. Etkinleştirmeyi aşağıdan tamamlayın.",
+  "redeem.resume.message": "Kodunuzun etkinleştirmesini tamamlayın.",
+  "redeem.resume.action": "Kodu etkinleştir",
   "redeem.error.sample_disabled": "Ücretsiz deneme kodları şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
   "redeem.error.already_pro": "Hesabınızda zaten PRO var, bu yüzden ücretsiz deneme eklenemez. Kod harcanmadı.",
   "redeem.error.trial_used": "Ücretsiz PRO deneme hakkınızı zaten kullandınız. Kod harcanmadı. Bayinizden PRO geçişi isteyin veya bir plan seçin.",

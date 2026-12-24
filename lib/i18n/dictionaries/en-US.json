@@ -5662,6 +5662,8 @@
   "redeem.sample.success_body": "Your free PRO sample is active until {date}.",
   "redeem.carried_days": "Days you still had: {days}. They were kept, and PRO now ends on {date}.",
   "redeem.pending_prompt": "Your code is waiting. Finish activating it below.",
+  "redeem.resume.message": "Finish activating your code.",
+  "redeem.resume.action": "Activate code",
   "redeem.error.sample_disabled": "Free samples cannot be redeemed right now. Please try again later.",
   "redeem.error.already_pro": "Your account already has PRO, so a free sample cannot be added. The code was not used up.",
   "redeem.error.trial_used": "You have already used your free PRO trial. The code was not used up. Ask your reseller for a PRO pass or choose a plan.",

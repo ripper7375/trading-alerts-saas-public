@@ -5662,6 +5662,8 @@
   "redeem.sample.success_body": "Sampel PRO gratis Anda aktif hingga {date}.",
   "redeem.carried_days": "Sisa hari Anda sebelumnya: {days}. Hari itu tetap disimpan, dan PRO kini berakhir pada {date}.",
   "redeem.pending_prompt": "Kode Anda sedang menunggu. Selesaikan aktivasinya di bawah.",
+  "redeem.resume.message": "Selesaikan aktivasi kode Anda.",
+  "redeem.resume.action": "Aktifkan kode",
   "redeem.error.sample_disabled": "Sampel gratis belum bisa ditukarkan saat ini. Silakan coba lagi nanti.",
   "redeem.error.already_pro": "Akun Anda sudah memiliki PRO, jadi sampel gratis tidak dapat ditambahkan. Kode belum terpakai.",
   "redeem.error.trial_used": "Anda sudah memakai uji coba gratis PRO. Kode belum terpakai. Minta pass PRO kepada reseller Anda atau pilih paket.",

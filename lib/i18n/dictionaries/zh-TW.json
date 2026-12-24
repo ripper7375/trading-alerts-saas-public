@@ -5662,6 +5662,8 @@
   "redeem.sample.success_body": "你的 PRO 免費體驗有效期至 {date}。",
   "redeem.carried_days": "你原有的剩餘天數：{days}。這些天數已保留，PRO 現在於 {date} 結束。",
   "redeem.pending_prompt": "你的代碼正在等待啟用。請在下方完成啟用。",
+  "redeem.resume.message": "請完成代碼啟用。",
+  "redeem.resume.action": "啟用代碼",
   "redeem.error.sample_disabled": "目前無法兌換免費體驗碼。請稍後再試。",
   "redeem.error.already_pro": "你的帳戶已擁有 PRO，因此無法新增免費體驗。此代碼未被使用。",
   "redeem.error.trial_used": "你已使用過 PRO 免費試用。此代碼未被使用。請向經銷商購買 PRO 通行證或選擇方案。",
