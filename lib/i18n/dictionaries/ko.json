@@ -5665,6 +5665,8 @@
   "redeem.sample.success_body": "PRO 무료 샘플은 {date}까지 이용할 수 있습니다.",
   "redeem.carried_days": "남아 있던 일수: {days}. 그대로 유지되었으며 PRO는 이제 {date}에 종료됩니다.",
   "redeem.pending_prompt": "코드가 대기 중입니다. 아래에서 활성화를 마치세요.",
+  "redeem.resume.message": "코드 활성화를 마치세요.",
+  "redeem.resume.action": "코드 활성화",
   "redeem.error.sample_disabled": "지금은 무료 샘플을 사용할 수 없습니다. 나중에 다시 시도해 주세요.",
   "redeem.error.already_pro": "계정에 이미 PRO가 있어 무료 샘플을 추가할 수 없습니다. 코드는 사용되지 않았습니다.",
   "redeem.error.trial_used": "PRO 무료 체험을 이미 사용하셨습니다. 코드는 사용되지 않았습니다. 리셀러에게 PRO 패스를 요청하거나 요금제를 선택하세요.",

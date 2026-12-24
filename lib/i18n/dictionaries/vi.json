@@ -5665,6 +5665,8 @@
   "redeem.sample.success_body": "Gói dùng thử PRO miễn phí của bạn có hiệu lực đến {date}.",
   "redeem.carried_days": "Số ngày bạn còn lại: {days}. Số ngày này được giữ lại và PRO hiện kết thúc vào {date}.",
   "redeem.pending_prompt": "Mã của bạn đang chờ. Hãy hoàn tất kích hoạt bên dưới.",
+  "redeem.resume.message": "Hãy hoàn tất kích hoạt mã của bạn.",
+  "redeem.resume.action": "Kích hoạt mã",
   "redeem.error.sample_disabled": "Hiện không thể đổi mã dùng thử miễn phí. Vui lòng thử lại sau.",
   "redeem.error.already_pro": "Tài khoản của bạn đã có PRO nên không thể thêm gói dùng thử miễn phí. Mã chưa bị sử dụng.",
   "redeem.error.trial_used": "Bạn đã dùng bản dùng thử PRO miễn phí. Mã chưa bị sử dụng. Hãy hỏi đại lý để mua thẻ PRO hoặc chọn một gói.",

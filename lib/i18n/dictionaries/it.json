@@ -5665,6 +5665,8 @@
   "redeem.sample.success_body": "Il tuo campione gratuito di PRO è attivo fino al {date}.",
   "redeem.carried_days": "Giorni che avevi ancora: {days}. Sono stati conservati e PRO ora termina il {date}.",
   "redeem.pending_prompt": "Il tuo codice è in attesa. Completa l'attivazione qui sotto.",
+  "redeem.resume.message": "Completa l'attivazione del tuo codice.",
+  "redeem.resume.action": "Attiva codice",
   "redeem.error.sample_disabled": "Al momento non è possibile riscattare i campioni gratuiti. Riprova più tardi.",
   "redeem.error.already_pro": "Il tuo account ha già PRO, quindi non si può aggiungere un campione gratuito. Il codice non è stato consumato.",
   "redeem.error.trial_used": "Hai già usato la tua prova gratuita di PRO. Il codice non è stato consumato. Chiedi un pass PRO al tuo rivenditore o scegli un piano.",

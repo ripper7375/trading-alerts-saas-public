@@ -5665,6 +5665,8 @@
   "redeem.sample.success_body": "您的 PRO 免费体验有效期至 {date}。",
   "redeem.carried_days": "您原有的剩余天数：{days}。这些天数已保留，PRO 现在于 {date} 结束。",
   "redeem.pending_prompt": "您的代码正在等待激活。请在下方完成激活。",
+  "redeem.resume.message": "请完成代码激活。",
+  "redeem.resume.action": "激活代码",
   "redeem.error.sample_disabled": "目前无法兑换免费体验码。请稍后再试。",
   "redeem.error.already_pro": "您的账户已拥有 PRO，因此无法添加免费体验。该代码未被使用。",
   "redeem.error.trial_used": "您已使用过 PRO 免费试用。该代码未被使用。请向经销商购买 PRO 通行证或选择套餐。",
