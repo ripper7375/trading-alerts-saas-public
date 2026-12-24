@@ -5,11 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { getAlertLimit } from '@trading-alerts/types/validations';
 import { levelsForMark } from '@trading-alerts/types/geometry';
 import type { MarkSnapshot } from '@trading-alerts/types/geometry';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { getProAlertLimit } from './pro-alert-limit';
 import { RedisService } from '../redis/redis.service';
 import type {
   AttachLineAlertDto as AlertAttachInput,
@@ -108,8 +108,8 @@ export class LineAlertsService {
       });
     }
 
-    // Alert quota (PRO: 100 — shared with plain price alerts).
-    const limit = getAlertLimit('PRO');
+    // Alert quota (admin setting, shared with plain price alerts).
+    const limit = await getProAlertLimit(this.prisma);
     const current = await this.prisma.alert.count({ where: { userId } });
     if (current >= limit) {
       throw new ForbiddenException({

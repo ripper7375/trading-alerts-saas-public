@@ -28,7 +28,7 @@ describe('Email Service', () => {
     it('should generate welcome email HTML with user name', () => {
       const html = getWelcomeEmail('John Doe');
 
-      expect(html).toContain('Welcome to Trading Alerts');
+      expect(html).toContain('Welcome to DavinTrade');
       expect(html).toContain('John Doe');
       expect(html).toContain('Go to Workbench');
     });
@@ -146,7 +146,7 @@ describe('Email Service', () => {
       // The price passed in (SystemConfig), never a fixed $29
       expect(html).toContain('$35/month');
       expect(html).not.toContain('$29');
-      expect(html).toContain('7-Day Free Trial');
+      expect(html).toContain('Free trial:');
     });
 
     it('should include PRO features (V8)', () => {
@@ -187,7 +187,7 @@ describe('Email Service', () => {
 
       expect(html).toContain('$1.99/3 days');
       expect(html).not.toContain('/month');
-      expect(html).not.toContain('7-Day Free Trial');
+      expect(html).not.toContain('Free trial:');
     });
 
     it('should not include trial info for FREE plan', () => {
@@ -198,7 +198,7 @@ describe('Email Service', () => {
         35
       );
 
-      expect(html).not.toContain('7-Day Free Trial');
+      expect(html).not.toContain('Free trial:');
     });
   });
 

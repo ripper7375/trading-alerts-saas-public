@@ -38,16 +38,16 @@ export const de: EmailMessages = {
   'freeTier.marketData': 'Vollständige Marktdaten und Indikator-Overlays',
   'freeTier.noAlerts': 'Keine Preisalarme (PRO-Funktion)',
 
-  'welcome.title': 'Willkommen bei Trading Alerts',
-  'welcome.heading': 'Willkommen bei Trading Alerts, {name}!',
+  'welcome.title': 'Willkommen bei DavinTrade',
+  'welcome.heading': 'Willkommen bei DavinTrade, {name}!',
   'welcome.body':
-    'Ihr Konto wurde erfolgreich erstellt. Sie können jetzt Ihren ersten Trading-Alarm einrichten!',
+    'Ihr Konto wurde erfolgreich erstellt. Sie können jetzt Ihren ersten Preisalarm einrichten!',
   'welcome.getStarted': 'So starten Sie:',
   'welcome.step1': 'Öffnen Sie den XAUUSD-Chart auf M5 oder M15',
   'welcome.step2': 'Entdecken Sie die Kanal- und Struktur-Overlays',
   'welcome.step3': 'Passen Sie Ihre Benachrichtigungseinstellungen an',
   'welcome.button': 'Zur Workbench',
-  'welcome.subject': 'Willkommen bei Trading Alerts!',
+  'welcome.subject': 'Willkommen bei DavinTrade!',
 
   'affiliateWelcome.title': 'Willkommen im Partnerprogramm',
   'affiliateWelcome.heading': 'Sie sind jetzt Affiliate-Partner, {name}!',
@@ -56,16 +56,16 @@ export const de: EmailMessages = {
   'affiliateWelcome.button': 'Zum Affiliate-Dashboard',
   'affiliateWelcome.footer':
     'Auszahlungen erfolgen über Wise, sobald Ihr Guthaben den monatlichen Mindestbetrag übersteigt. Bei Fragen antworten Sie einfach auf diese E-Mail oder besuchen Sie unser Hilfecenter.',
-  'affiliateWelcome.subject': 'Sie sind Affiliate-Partner - Trading Alerts',
+  'affiliateWelcome.subject': 'Sie sind Affiliate-Partner - DavinTrade',
 
   'verify.heading': 'Bestätigen Sie Ihre E-Mail-Adresse',
   'verify.body':
     'Hallo {name}, klicken Sie auf die Schaltfläche unten, um Ihre E-Mail-Adresse zu bestätigen und Ihr Konto zu aktivieren.',
   'verify.button': 'E-Mail-Adresse bestätigen',
   'verify.ignore':
-    'Wenn Sie kein Konto bei Trading Alerts erstellt haben, können Sie diese E-Mail einfach ignorieren.',
+    'Wenn Sie kein Konto bei DavinTrade erstellt haben, können Sie diese E-Mail einfach ignorieren.',
   'verify.expiry': 'Dieser Link läuft in 24 Stunden ab.',
-  'verify.subject': 'Bestätigen Sie Ihre E-Mail-Adresse - Trading Alerts',
+  'verify.subject': 'Bestätigen Sie Ihre E-Mail-Adresse - DavinTrade',
 
   'reset.heading': 'Passwort zurücksetzen',
   'reset.body':
@@ -74,7 +74,7 @@ export const de: EmailMessages = {
   'reset.ignore':
     'Wenn Sie das Zurücksetzen nicht angefordert haben, können Sie diese E-Mail ignorieren. Ihr Passwort bleibt unverändert.',
   'reset.expiry': 'Dieser Link läuft in 1 Stunde ab.',
-  'reset.subject': 'Passwort zurücksetzen - Trading Alerts',
+  'reset.subject': 'Passwort zurücksetzen - DavinTrade',
 
   'newDevice.signedOut':
     'Aufgrund dieser Anmeldung wurden diese Geräte abgemeldet: {devices}',
@@ -169,8 +169,7 @@ export const de: EmailMessages = {
   'accountDeletion.cancelButton': 'Löschanfrage abbrechen',
   'accountDeletion.expiry':
     'Diese Links laufen am {date} ab. Wer diese Links besitzt, kann über Ihre Anfrage entscheiden – leiten Sie diese E-Mail daher bitte nicht weiter.',
-  'accountDeletion.subject':
-    'Löschung Ihres Kontos bestätigen - Trading Alerts',
+  'accountDeletion.subject': 'Löschung Ihres Kontos bestätigen - DavinTrade',
 
   'subscription.heading': 'Abonnement bestätigt!',
   'subscription.body':
@@ -179,12 +178,11 @@ export const de: EmailMessages = {
   'subscription.tier': 'Stufe:',
   'subscription.billing': 'Abrechnung:',
   'subscription.trial':
-    '7 Tage kostenlos testen: Ihre Karte wird erst belastet, wenn die Testphase endet.',
+    'Kostenlos testen: Ihre Karte wird erst belastet, wenn die Testphase endet.',
   'subscription.carried':
     'Sie hatten noch Tage in Ihrem früheren Tarif oder Ihrer Testphase übrig. Sie bleiben erhalten: Ihre neue Zahlung beginnt danach. **Übertragene Tage:** {days}. **Ihr PRO läuft jetzt bis:** {date}.',
   'subscription.proHeading': 'Das erhalten Sie mit Pro:',
-  'subscription.pro1':
-    '**100 Preisalarme** - Verpassen Sie keine Handelschance',
+  'subscription.pro1': '**100 Preisalarme**',
   'subscription.pro2':
     '**Linienalarme der Zeichen-Engine** - Zeichnen Sie eine Linie im Chart und lassen Sie sich benachrichtigen, wenn der Preis sie berührt',
   'subscription.pro3':
@@ -243,7 +241,7 @@ export const de: EmailMessages = {
     'Danach wechselt Ihr Konto zurück zum **Free**-Plan mit:',
   'canceled.reactivate': 'Anders entschieden? {link}',
   'canceled.reactivateLink': 'Abonnement reaktivieren',
-  'canceled.subject': 'Abonnement gekündigt - Trading Alerts',
+  'canceled.subject': 'Abonnement gekündigt - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': 'Abonnement fortgesetzt',
@@ -253,7 +251,7 @@ export const de: EmailMessages = {
     'Ihre Kündigung wurde zurückgenommen. Sie behalten den vollen {plan}-Zugang, und Ihr Abonnement verlängert sich am {date} automatisch.',
   'resumed.manage': 'Sie können Ihr Abonnement jederzeit einsehen. {link}',
   'resumed.manageLink': 'Abrechnungseinstellungen öffnen',
-  'resumed.subject': 'Ihr Abonnement {plan} läuft weiter - Trading Alerts',
+  'resumed.subject': 'Ihr Abonnement {plan} läuft weiter - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': 'Auf jährliche Abrechnung umgestellt',
@@ -266,7 +264,7 @@ export const de: EmailMessages = {
     'Die heutige Abbuchung ist der Jahrespreis abzüglich der Gutschrift für den nicht genutzten Teil Ihres aktuellen Monatszeitraums.',
   'upgraded.trialNote':
     'Ihre kostenlose Testphase läuft weiter, und heute wurde nichts berechnet. Ihre erste Abbuchung zum Jahrespreis erfolgt am {date}.',
-  'upgraded.subject': 'Sie zahlen jetzt jährlich - Trading Alerts',
+  'upgraded.subject': 'Sie zahlen jetzt jährlich - DavinTrade',
   'switchScheduled.heading': 'Umstellung auf monatliche Abrechnung geplant',
   'switchScheduled.body':
     'Ihr Abonnement **{plan}** wird am {date} auf monatliche Abrechnung umgestellt.',
@@ -277,7 +275,7 @@ export const de: EmailMessages = {
   'switchScheduled.keep':
     'Anders entschieden? Sie können die jährliche Abrechnung bis dahin beibehalten. {link}',
   'switchScheduled.subject':
-    'Ihre Umstellung auf monatliche Abrechnung ist geplant - Trading Alerts',
+    'Ihre Umstellung auf monatliche Abrechnung ist geplant - DavinTrade',
   'planChange.manage': 'Sie können Ihr Abonnement jederzeit einsehen. {link}',
   'planChange.manageLink': 'Abrechnungseinstellungen öffnen',
 
@@ -292,7 +290,7 @@ export const de: EmailMessages = {
   'commission.subject': 'Provision verdient! {amount} - {app}',
   'trialEnding.subject': 'Ihr kostenloser Test endet am {date}',
   'trialEnding.heading': 'Ihr kostenloser Test läuft bald ab',
-  'trialEnding.body': 'Ihr 7-tägiger kostenloser PRO-Test endet am {date}.',
+  'trialEnding.body': 'Ihr kostenloser PRO-Test endet am {date}.',
   'trialEnding.pay':
     'Um PRO zu behalten, bezahlen Sie vorher per Banküberweisung oder PromptPay. Die Zahlungsseite zeigt den aktuellen Betrag.',
   'trialEnding.bonus':
@@ -310,7 +308,7 @@ export const de: EmailMessages = {
   'reminder.otherwise':
     'Wenn Sie nichts tun, wechselt Ihr Konto zurück zum FREE-Tarif. Es wird nichts abgebucht.',
   'reminder.payLink': 'Zahlungsseite öffnen',
-  'resellerRedeemed.subject': 'Ihr PRO-Pass ist aktiv - Trading Alerts',
+  'resellerRedeemed.subject': 'Ihr PRO-Pass ist aktiv - DavinTrade',
   'resellerRedeemed.heading': 'PRO-Pass aktiviert',
   'resellerRedeemed.body':
     'Ihr Code wurde eingelöst und **{days} Tage** PRO wurden Ihrem Konto hinzugefügt.',

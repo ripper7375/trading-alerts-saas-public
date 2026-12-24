@@ -81,9 +81,7 @@ describe('account deletion email', () => {
           html: string;
         };
         expect(sent.to).toBe('a@b.com');
-        expect(sent.subject).toBe(
-          'Confirm Your Account Deletion - Trading Alerts'
-        );
+        expect(sent.subject).toBe('Confirm Your Account Deletion - DavinTrade');
         expect(sent.html).toContain('Hi User,');
         expect(sent.html).toContain(`href="${confirmUrl}"`);
         expect(sent.html).toContain(`href="${cancelUrl}"`);

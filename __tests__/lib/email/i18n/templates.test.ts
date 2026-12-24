@@ -345,7 +345,7 @@ describe('the cancellation and resume e-mails (Manage Subscription S2, W3/W4)', 
   it('writes the resume mail in English exactly as agreed', () => {
     const email = BUILDERS['subscriptionResumed']!({ language: 'en-US' });
     expect(email.subject).toBe(
-      'Your PRO subscription will continue - Trading Alerts'
+      'Your PRO subscription will continue - DavinTrade'
     );
     expect(email.html).toContain('Subscription Resumed');
     expect(email.html).toContain(
@@ -438,9 +438,7 @@ describe('the plan-change e-mails (Manage Subscription S3, W5a/W5b)', () => {
 
   it('writes the upgrade mail in English exactly as agreed', () => {
     const email = BUILDERS['subscriptionUpgraded']!({ language: 'en-US' });
-    expect(email.subject).toBe(
-      'You are now on yearly billing - Trading Alerts'
-    );
+    expect(email.subject).toBe('You are now on yearly billing - DavinTrade');
     expect(email.html).toContain('Switched to Yearly Billing');
     expect(email.html).toContain(
       'Your <strong>PRO</strong> subscription now bills yearly.'
@@ -472,7 +470,7 @@ describe('the plan-change e-mails (Manage Subscription S3, W5a/W5b)', () => {
   it('writes the switch-scheduled mail in English exactly as agreed', () => {
     const email = BUILDERS['planSwitchScheduled']!({ language: 'en-US' });
     expect(email.subject).toBe(
-      'Your switch to monthly billing is scheduled - Trading Alerts'
+      'Your switch to monthly billing is scheduled - DavinTrade'
     );
     expect(email.html).toContain('Switch to Monthly Billing Scheduled');
     expect(email.html).toContain(
@@ -558,7 +556,7 @@ describe("the reader's language reaches the message", () => {
   it('writes the account-deletion mail in Spanish, with both links', () => {
     const email = BUILDERS['accountDeletion']!({ language: 'es' });
     expect(email.subject).toBe(
-      'Confirma la eliminación de tu cuenta - Trading Alerts'
+      'Confirma la eliminación de tu cuenta - DavinTrade'
     );
     expect(email.html).toContain('Confirmar eliminación de la cuenta');
     expect(email.html).toContain('Cancelar la solicitud de eliminación');
@@ -573,7 +571,7 @@ describe("the reader's language reaches the message", () => {
 
   it('keeps English exactly as it was for a reader with no preferences', () => {
     const email = BUILDERS['verification']!({ language: 'en-US' });
-    expect(email.subject).toBe('Verify Your Email - Trading Alerts');
+    expect(email.subject).toBe('Verify Your Email - DavinTrade');
     expect(email.html).toContain('Verify Your Email Address');
     expect(email.html).toContain('This link will expire in 24 hours.');
   });
@@ -582,8 +580,8 @@ describe("the reader's language reaches the message", () => {
     const named = buildWelcomeEmail({ language: 'de' }, { name: 'Ada' });
     const anonymous = buildWelcomeEmail({ language: 'de' }, { name: 'User' });
     const missing = buildWelcomeEmail({ language: 'de' }, { name: null });
-    expect(named.html).toContain('Willkommen bei Trading Alerts, Ada!');
-    expect(anonymous.html).toContain('Willkommen bei Trading Alerts, Nutzer!');
+    expect(named.html).toContain('Willkommen bei DavinTrade, Ada!');
+    expect(anonymous.html).toContain('Willkommen bei DavinTrade, Nutzer!');
     expect(missing.html).toContain('Nutzer!');
   });
 
@@ -847,7 +845,7 @@ describe('the reseller pass activated e-mail (Reseller M2b)', () => {
       expect(all).not.toMatch(
         /\$|USD|usd|wholesale|DAVIN-|\{days\}|\{expiresAt\}/
       );
-      expect(mail.subject).toContain('Trading Alerts');
+      expect(mail.subject).toContain('DavinTrade');
     }
   );
 

@@ -42,7 +42,8 @@ import {
   type PlanCadence,
 } from './plan-cadence';
 import { clearedPrepaidFields } from './prepaid';
-import { StripeService, TRIAL_PERIOD_DAYS } from './stripe.service';
+import { StripeService } from './stripe.service';
+import { getTrialDays } from './trial-days';
 import { isPricingV2Enabled } from './pricing-flag';
 import {
   isResellerSubscriptionProvider,
@@ -424,6 +425,7 @@ export class StripeWebhookService {
         // dates.
         if (session.metadata?.['trial'] === '1') {
           const startedAt = new Date();
+          const trialDays = await getTrialDays(this.prisma);
           await tx.trialGrant.upsert({
             where: { userId },
             create: {
@@ -431,7 +433,7 @@ export class StripeWebhookService {
               path: 'card',
               startedAt,
               endsAt: new Date(
-                startedAt.getTime() + TRIAL_PERIOD_DAYS * 24 * 60 * 60 * 1000
+                startedAt.getTime() + trialDays * 24 * 60 * 60 * 1000
               ),
             },
             update: {},

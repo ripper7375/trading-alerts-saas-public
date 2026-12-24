@@ -40,16 +40,16 @@ export const msMY: EmailMessages = {
   'freeTier.noAlerts': 'Tiada makluman harga (ciri PRO)',
 
   // ── Welcome (sent once the address is verified) ───────────────────────────
-  'welcome.title': 'Selamat datang ke Trading Alerts',
-  'welcome.heading': 'Selamat datang ke Trading Alerts, {name}!',
+  'welcome.title': 'Selamat datang ke DavinTrade',
+  'welcome.heading': 'Selamat datang ke DavinTrade, {name}!',
   'welcome.body':
-    'Akaun anda telah berjaya dibuat. Anda kini bersedia untuk menetapkan makluman dagangan pertama anda!',
+    'Akaun anda telah berjaya dibuat. Anda kini bersedia untuk menetapkan makluman harga pertama anda!',
   'welcome.getStarted': 'Mulakan:',
   'welcome.step1': 'Buka carta XAUUSD pada M5 atau M15',
   'welcome.step2': 'Terokai lapisan saluran dan struktur',
   'welcome.step3': 'Sesuaikan keutamaan pemberitahuan anda',
   'welcome.button': 'Pergi ke Ruang Kerja',
-  'welcome.subject': 'Selamat datang ke Trading Alerts!',
+  'welcome.subject': 'Selamat datang ke DavinTrade!',
 
   // ── Affiliate welcome ─────────────────────────────────────────────────────
   'affiliateWelcome.title': 'Selamat datang ke Program Afiliat',
@@ -59,7 +59,7 @@ export const msMY: EmailMessages = {
   'affiliateWelcome.button': 'Pergi ke Papan Pemuka Afiliat',
   'affiliateWelcome.footer':
     'Pembayaran dihantar melalui Wise sebaik sahaja baki anda melepasi jumlah minimum bulanan. Jika anda mempunyai sebarang soalan, balas e-mel ini atau lawati pusat bantuan kami.',
-  'affiliateWelcome.subject': 'Anda kini Rakan Afiliat - Trading Alerts',
+  'affiliateWelcome.subject': 'Anda kini Rakan Afiliat - DavinTrade',
 
   // ── Verify e-mail address ─────────────────────────────────────────────────
   'verify.heading': 'Sahkan Alamat E-mel Anda',
@@ -67,9 +67,9 @@ export const msMY: EmailMessages = {
     'Hai {name}, sila klik butang di bawah untuk mengesahkan alamat e-mel anda dan mengaktifkan akaun anda.',
   'verify.button': 'Sahkan Alamat E-mel',
   'verify.ignore':
-    'Jika anda tidak membuat akaun di Trading Alerts, anda boleh mengabaikan e-mel ini dengan selamat.',
+    'Jika anda tidak membuat akaun di DavinTrade, anda boleh mengabaikan e-mel ini dengan selamat.',
   'verify.expiry': 'Pautan ini akan tamat tempoh dalam 24 jam.',
-  'verify.subject': 'Sahkan E-mel Anda - Trading Alerts',
+  'verify.subject': 'Sahkan E-mel Anda - DavinTrade',
 
   // ── Reset password ────────────────────────────────────────────────────────
   'reset.heading': 'Tetapkan Semula Kata Laluan Anda',
@@ -79,14 +79,14 @@ export const msMY: EmailMessages = {
   'reset.ignore':
     'Jika anda tidak meminta penetapan semula kata laluan, anda boleh mengabaikan e-mel ini dengan selamat. Kata laluan anda tidak akan berubah.',
   'reset.expiry': 'Pautan ini akan tamat tempoh dalam 1 jam.',
-  'reset.subject': 'Tetapkan Semula Kata Laluan Anda - Trading Alerts',
+  'reset.subject': 'Tetapkan Semula Kata Laluan Anda - DavinTrade',
 
   // ── New device sign-in ────────────────────────────────────────────────────
   'newDevice.signedOut':
     'Disebabkan log masuk ini, peranti berikut telah dilog keluar: {devices}',
   'newDevice.heading': 'Log Masuk daripada Peranti Baharu Dikesan',
   'newDevice.body':
-    'Hai {name}, kami mengesan log masuk ke akaun Trading Alerts anda daripada peranti baharu:',
+    'Hai {name}, kami mengesan log masuk ke akaun DavinTrade anda daripada peranti baharu:',
   'newDevice.ifYou':
     '**Jika itu anda:** Tiada tindakan diperlukan. Anda boleh mengabaikan e-mel ini dengan selamat.',
   'newDevice.ifNotYou':
@@ -99,7 +99,7 @@ export const msMY: EmailMessages = {
   // ── Password changed ──────────────────────────────────────────────────────
   'passwordChanged.heading': 'Kata Laluan Berjaya Ditukar',
   'passwordChanged.body':
-    'Hai {name}, kata laluan akaun Trading Alerts anda telah ditukar.',
+    'Hai {name}, kata laluan akaun DavinTrade anda telah ditukar.',
   'passwordChanged.ifYou':
     '**Jika anda membuat perubahan ini:** Tiada tindakan diperlukan. Akaun anda selamat.',
   'passwordChanged.ifNotYou':
@@ -115,7 +115,7 @@ export const msMY: EmailMessages = {
   // ── Two-factor authentication enabled ─────────────────────────────────────
   'twoFactorEnabled.heading': 'Pengesahan Dua Faktor Diaktifkan',
   'twoFactorEnabled.body':
-    'Hai {name}, pengesahan dua faktor telah berjaya diaktifkan pada akaun Trading Alerts anda.',
+    'Hai {name}, pengesahan dua faktor telah berjaya diaktifkan pada akaun DavinTrade anda.',
   'twoFactorEnabled.remindersHeading': 'Peringatan Penting:',
   'twoFactorEnabled.reminder1':
     'Simpan kod sandaran anda di tempat yang selamat',
@@ -132,7 +132,7 @@ export const msMY: EmailMessages = {
   // ── Two-factor authentication disabled ────────────────────────────────────
   'twoFactorDisabled.heading': 'Pengesahan Dua Faktor Dinyahaktifkan',
   'twoFactorDisabled.body':
-    'Hai {name}, pengesahan dua faktor telah dinyahaktifkan pada akaun Trading Alerts anda.',
+    'Hai {name}, pengesahan dua faktor telah dinyahaktifkan pada akaun DavinTrade anda.',
   'twoFactorDisabled.warning':
     'Akaun anda kini kurang selamat tanpa pengesahan dua faktor.',
   'twoFactorDisabled.ifYou':
@@ -148,7 +148,7 @@ export const msMY: EmailMessages = {
   // ── Payout details added or changed (affiliate payouts) ──────────────────
   'payoutDetails.heading': 'Butiran Pembayaran Keluar Diubah',
   'payoutDetails.body':
-    'Hai {name}, butiran pembayaran keluar telah ditambah atau diubah pada akaun afiliat Trading Alerts anda.',
+    'Hai {name}, butiran pembayaran keluar telah ditambah atau diubah pada akaun afiliat DavinTrade anda.',
   'payoutDetails.resellerBody':
     'Hai {name}, butiran pembayaran keluar telah ditambah atau diubah pada akaun penjual semula DavinTrade anda.',
   'payoutDetails.resellerDashboard': 'Buka papan pemuka penjual semula',
@@ -169,7 +169,7 @@ export const msMY: EmailMessages = {
   // ── Account deletion (confirm or cancel) ──────────────────────────────────
   'accountDeletion.heading': 'Sahkan Pemadaman Akaun Anda',
   'accountDeletion.body':
-    'Hai {name}, kami menerima permintaan untuk memadamkan akaun Trading Alerts anda secara kekal.',
+    'Hai {name}, kami menerima permintaan untuk memadamkan akaun DavinTrade anda secara kekal.',
   'accountDeletion.confirmIntro':
     '**Untuk meneruskan,** sahkan pemadaman dengan butang di bawah. Tindakan ini tidak boleh dibatalkan.',
   'accountDeletion.confirmButton': 'Sahkan Pemadaman Akaun',
@@ -178,7 +178,7 @@ export const msMY: EmailMessages = {
   'accountDeletion.cancelButton': 'Batalkan Permintaan Pemadaman',
   'accountDeletion.expiry':
     'Pautan ini tamat tempoh pada {date}. Sesiapa yang mempunyai pautan ini boleh bertindak ke atas permintaan anda, jadi sila jangan majukan e-mel ini.',
-  'accountDeletion.subject': 'Sahkan Pemadaman Akaun Anda - Trading Alerts',
+  'accountDeletion.subject': 'Sahkan Pemadaman Akaun Anda - DavinTrade',
 
   // ── Subscription confirmed ────────────────────────────────────────────────
   'subscription.heading': 'Langganan Disahkan!',
@@ -188,12 +188,11 @@ export const msMY: EmailMessages = {
   'subscription.tier': 'Peringkat:',
   'subscription.billing': 'Pengebilan:',
   'subscription.trial':
-    'Percubaan Percuma 7 Hari: Kad anda tidak akan dicaj sehingga percubaan anda tamat.',
+    'Percubaan Percuma: Kad anda tidak akan dicaj sehingga percubaan anda tamat.',
   'subscription.carried':
     'Anda masih mempunyai baki hari dalam pelan atau tempoh percubaan terdahulu. Hari itu dikekalkan: pembayaran baharu anda bermula selepas itu. **Hari yang dibawa ke hadapan:** {days}. **PRO anda kini sah sehingga:** {date}.',
   'subscription.proHeading': 'Apa yang Anda Dapat dengan Pro:',
-  'subscription.pro1':
-    '**100 Makluman Harga** - Jangan terlepas peluang dagangan',
+  'subscription.pro1': '**100 Makluman Harga**',
   'subscription.pro2':
     '**Makluman Garisan Enjin Lukisan** - Lukis garisan pada carta, dapatkan makluman apabila harga menyentuhnya',
   'subscription.pro3':
@@ -257,7 +256,7 @@ export const msMY: EmailMessages = {
     'Selepas itu, akaun anda akan kembali ke pelan **Free** dengan:',
   'canceled.reactivate': 'Berubah fikiran? {link}',
   'canceled.reactivateLink': 'Aktifkan semula langganan anda',
-  'canceled.subject': 'Langganan Dibatalkan - Trading Alerts',
+  'canceled.subject': 'Langganan Dibatalkan - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': 'Langganan Disambung Semula',
@@ -268,7 +267,7 @@ export const msMY: EmailMessages = {
   'resumed.manage':
     'Anda boleh menyemak langganan anda pada bila-bila masa. {link}',
   'resumed.manageLink': 'Buka tetapan pengebilan',
-  'resumed.subject': 'Langganan {plan} anda akan diteruskan - Trading Alerts',
+  'resumed.subject': 'Langganan {plan} anda akan diteruskan - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': 'Beralih kepada Pengebilan Tahunan',
@@ -281,8 +280,7 @@ export const msMY: EmailMessages = {
     'Caj hari ini ialah harga tahunan ditolak kredit bagi bahagian tempoh bulanan semasa anda yang belum digunakan.',
   'upgraded.trialNote':
     'Percubaan percuma anda diteruskan dan tiada apa-apa dicaj hari ini. Caj pertama anda, pada harga tahunan, ialah pada {date}.',
-  'upgraded.subject':
-    'Anda kini menggunakan pengebilan tahunan - Trading Alerts',
+  'upgraded.subject': 'Anda kini menggunakan pengebilan tahunan - DavinTrade',
   'switchScheduled.heading': 'Pertukaran ke Pengebilan Bulanan Dijadualkan',
   'switchScheduled.body':
     'Langganan **{plan}** anda akan bertukar kepada pengebilan bulanan pada {date}.',
@@ -293,7 +291,7 @@ export const msMY: EmailMessages = {
   'switchScheduled.keep':
     'Berubah fikiran? Anda boleh mengekalkan pengebilan tahunan sebelum tarikh itu. {link}',
   'switchScheduled.subject':
-    'Pertukaran anda ke pengebilan bulanan telah dijadualkan - Trading Alerts',
+    'Pertukaran anda ke pengebilan bulanan telah dijadualkan - DavinTrade',
   'planChange.manage':
     'Anda boleh menyemak langganan anda pada bila-bila masa. {link}',
   'planChange.manageLink': 'Buka tetapan pengebilan',
@@ -310,7 +308,7 @@ export const msMY: EmailMessages = {
   'commission.subject': 'Komisen Diperoleh! {amount} - {app}',
   'trialEnding.subject': 'Percubaan percuma anda tamat pada {date}',
   'trialEnding.heading': 'Percubaan percuma anda hampir tamat',
-  'trialEnding.body': 'Percubaan PRO percuma 7 hari anda tamat pada {date}.',
+  'trialEnding.body': 'Percubaan PRO percuma anda tamat pada {date}.',
   'trialEnding.pay':
     'Untuk kekal dengan PRO, bayar melalui pindahan bank atau PromptPay sebelum itu. Halaman pembayaran menunjukkan jumlah semasa.',
   'trialEnding.bonus':
@@ -328,7 +326,7 @@ export const msMY: EmailMessages = {
   'reminder.otherwise':
     'Jika anda tidak berbuat apa-apa, akaun anda akan kembali ke pelan FREE. Tiada caj dikenakan.',
   'reminder.payLink': 'Buka halaman pembayaran',
-  'resellerRedeemed.subject': 'Pas PRO anda telah aktif - Trading Alerts',
+  'resellerRedeemed.subject': 'Pas PRO anda telah aktif - DavinTrade',
   'resellerRedeemed.heading': 'Pas PRO diaktifkan',
   'resellerRedeemed.body':
     'Kod anda telah ditebus dan **{days} hari** PRO telah ditambah ke akaun anda.',

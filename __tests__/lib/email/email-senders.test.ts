@@ -123,7 +123,7 @@ describe("a sender finds the recipient's language itself", () => {
   it('writes the verification mail in Thai', async () => {
     mockLocaleFor.mockResolvedValue(thai);
     await sendVerificationEmail('a@b.test', 'Ada', 'tok');
-    expect(sent().subject).toBe('ยืนยันอีเมลของคุณ - Trading Alerts');
+    expect(sent().subject).toBe('ยืนยันอีเมลของคุณ - DavinTrade');
     expect(sent().html).toContain('ยืนยันที่อยู่อีเมลของคุณ');
     expect(sent().html).toContain('/verify-email?token=tok');
   });
@@ -166,7 +166,7 @@ describe('the resume mail (Manage Subscription S2, W4)', () => {
     );
     expect(result.success).toBe(true);
     expect(sent().subject).toBe(
-      'Your PRO subscription will continue - Trading Alerts'
+      'Your PRO subscription will continue - DavinTrade'
     );
     expect(sent().html).toContain('October 23, 2026');
   });
@@ -232,9 +232,7 @@ describe('the plan-change mails (Manage Subscription S3, W5a/W5b)', () => {
       false
     );
     expect(upgraded.success).toBe(true);
-    expect(sent().subject).toBe(
-      'You are now on yearly billing - Trading Alerts'
-    );
+    expect(sent().subject).toBe('You are now on yearly billing - DavinTrade');
 
     mockSend.mockClear();
     const switched = await sendPlanSwitchScheduledEmail(
@@ -246,7 +244,7 @@ describe('the plan-change mails (Manage Subscription S3, W5a/W5b)', () => {
     );
     expect(switched.success).toBe(true);
     expect(sent().subject).toBe(
-      'Your switch to monthly billing is scheduled - Trading Alerts'
+      'Your switch to monthly billing is scheduled - DavinTrade'
     );
   });
 
@@ -261,7 +259,7 @@ describe('the plan-change mails (Manage Subscription S3, W5a/W5b)', () => {
     );
     expect(mockLocaleFor).not.toHaveBeenCalled();
     expect(sent().subject).toBe(
-      'Ihre Umstellung auf monatliche Abrechnung ist geplant - Trading Alerts'
+      'Ihre Umstellung auf monatliche Abrechnung ist geplant - DavinTrade'
     );
   });
 });
@@ -270,7 +268,7 @@ describe('an explicit locale', () => {
   it('is used as given, with no lookup', async () => {
     await sendWelcomeEmail('a@b.test', 'Ada', { language: 'de' });
     expect(mockLocaleFor).not.toHaveBeenCalled();
-    expect(sent().subject).toBe('Willkommen bei Trading Alerts!');
+    expect(sent().subject).toBe('Willkommen bei DavinTrade!');
   });
 });
 
@@ -279,7 +277,7 @@ describe('when the language cannot be found', () => {
     mockLocaleFor.mockRejectedValue(new Error('db down'));
     const result = await sendWelcomeEmail('a@b.test', 'Ada');
     expect(result.success).toBe(true);
-    expect(sent().subject).toBe('Welcome to Trading Alerts!');
+    expect(sent().subject).toBe('Welcome to DavinTrade!');
   });
 });
 
@@ -411,6 +409,9 @@ describe('a caller-owned send asks for the request-first language (Language Matc
 });
 
 describe('the free trial line of the card confirmation (D-5)', () => {
+  // the line names no number of days: an admin sets the trial length
+  const TRIAL_LINE = 'Free trial: Your card will not be charged';
+
   const confirm = (options?: { showTrial?: boolean }) =>
     sendSubscriptionConfirmationEmail(
       'a@b.test',
@@ -426,12 +427,12 @@ describe('the free trial line of the card confirmation (D-5)', () => {
     'is printed with options %o',
     async (options) => {
       await confirm(options);
-      expect(sent().html).toContain('7-Day Free Trial');
+      expect(sent().html).toContain(TRIAL_LINE);
     }
   );
 
   it('is left out with showTrial false', async () => {
     await confirm({ showTrial: false });
-    expect(sent().html).not.toContain('7-Day Free Trial');
+    expect(sent().html).not.toContain(TRIAL_LINE);
   });
 });

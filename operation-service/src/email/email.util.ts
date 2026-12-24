@@ -92,8 +92,7 @@ function getResendClient(): Resend | null {
  */
 const EMAIL_CONFIG = {
   from:
-    process.env['RESEND_FROM_EMAIL'] ||
-    'Trading Alerts <onboarding@resend.dev>',
+    process.env['RESEND_FROM_EMAIL'] || 'DavinTrade <onboarding@resend.dev>',
   replyTo: process.env['RESEND_REPLY_TO'] || undefined,
 } as const;
 

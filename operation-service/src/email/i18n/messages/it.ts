@@ -38,16 +38,16 @@ export const it: EmailMessages = {
   'freeTier.marketData': 'Dati di mercato completi e overlay degli indicatori',
   'freeTier.noAlerts': 'Nessun avviso di prezzo (funzione PRO)',
 
-  'welcome.title': 'Benvenuto su Trading Alerts',
-  'welcome.heading': 'Benvenuto su Trading Alerts, {name}!',
+  'welcome.title': 'Benvenuto su DavinTrade',
+  'welcome.heading': 'Benvenuto su DavinTrade, {name}!',
   'welcome.body':
-    'Il tuo account è stato creato con successo. Ora puoi configurare il tuo primo avviso di trading!',
+    'Il tuo account è stato creato con successo. Ora puoi configurare il tuo primo avviso di prezzo!',
   'welcome.getStarted': 'Come iniziare:',
   'welcome.step1': 'Apri il grafico XAUUSD su M5 o M15',
   'welcome.step2': 'Esplora gli overlay di canali e struttura',
   'welcome.step3': 'Personalizza le tue preferenze di notifica',
   'welcome.button': 'Vai al Workbench',
-  'welcome.subject': 'Benvenuto su Trading Alerts!',
+  'welcome.subject': 'Benvenuto su DavinTrade!',
 
   'affiliateWelcome.title': 'Benvenuto nel programma di affiliazione',
   'affiliateWelcome.heading': 'Ora sei un partner affiliato, {name}!',
@@ -56,16 +56,16 @@ export const it: EmailMessages = {
   'affiliateWelcome.button': 'Vai alla dashboard affiliati',
   'affiliateWelcome.footer':
     'I pagamenti vengono inviati tramite Wise quando il tuo saldo supera il minimo mensile. Per qualsiasi domanda, rispondi a questa email o visita il nostro centro assistenza.',
-  'affiliateWelcome.subject': 'Sei un partner affiliato - Trading Alerts',
+  'affiliateWelcome.subject': 'Sei un partner affiliato - DavinTrade',
 
   'verify.heading': 'Verifica il tuo indirizzo email',
   'verify.body':
     'Ciao {name}, fai clic sul pulsante qui sotto per verificare il tuo indirizzo email e attivare il tuo account.',
   'verify.button': 'Verifica indirizzo email',
   'verify.ignore':
-    'Se non hai creato un account su Trading Alerts, puoi ignorare questa email.',
+    'Se non hai creato un account su DavinTrade, puoi ignorare questa email.',
   'verify.expiry': 'Questo link scadrà tra 24 ore.',
-  'verify.subject': 'Verifica la tua email - Trading Alerts',
+  'verify.subject': 'Verifica la tua email - DavinTrade',
 
   'reset.heading': 'Reimposta la tua password',
   'reset.body':
@@ -74,13 +74,13 @@ export const it: EmailMessages = {
   'reset.ignore':
     'Se non hai richiesto la reimpostazione della password, puoi ignorare questa email. La tua password rimarrà invariata.',
   'reset.expiry': 'Questo link scadrà tra 1 ora.',
-  'reset.subject': 'Reimposta la tua password - Trading Alerts',
+  'reset.subject': 'Reimposta la tua password - DavinTrade',
 
   'newDevice.signedOut':
     'A seguito di questo accesso, abbiamo disconnesso questi dispositivi: {devices}',
   'newDevice.heading': 'Accesso rilevato da un nuovo dispositivo',
   'newDevice.body':
-    'Ciao {name}, abbiamo rilevato un accesso al tuo account Trading Alerts da un nuovo dispositivo:',
+    'Ciao {name}, abbiamo rilevato un accesso al tuo account DavinTrade da un nuovo dispositivo:',
   'newDevice.ifYou':
     '**Se sei stato tu:** non è necessaria alcuna azione. Puoi ignorare questa email.',
   'newDevice.ifNotYou':
@@ -94,7 +94,7 @@ export const it: EmailMessages = {
 
   'passwordChanged.heading': 'Password modificata con successo',
   'passwordChanged.body':
-    'Ciao {name}, la password del tuo account Trading Alerts è stata modificata.',
+    'Ciao {name}, la password del tuo account DavinTrade è stata modificata.',
   'passwordChanged.ifYou':
     '**Se hai effettuato tu la modifica:** non è necessaria alcuna azione. Il tuo account è al sicuro.',
   'passwordChanged.ifNotYou':
@@ -109,7 +109,7 @@ export const it: EmailMessages = {
 
   'twoFactorEnabled.heading': 'Autenticazione a due fattori attivata',
   'twoFactorEnabled.body':
-    "Ciao {name}, l'autenticazione a due fattori è stata attivata con successo sul tuo account Trading Alerts.",
+    "Ciao {name}, l'autenticazione a due fattori è stata attivata con successo sul tuo account DavinTrade.",
   'twoFactorEnabled.remindersHeading': 'Promemoria importanti:',
   'twoFactorEnabled.reminder1':
     'Conserva i codici di backup in un luogo sicuro',
@@ -125,7 +125,7 @@ export const it: EmailMessages = {
 
   'twoFactorDisabled.heading': 'Autenticazione a due fattori disattivata',
   'twoFactorDisabled.body':
-    "Ciao {name}, l'autenticazione a due fattori è stata disattivata sul tuo account Trading Alerts.",
+    "Ciao {name}, l'autenticazione a due fattori è stata disattivata sul tuo account DavinTrade.",
   'twoFactorDisabled.warning':
     "Senza l'autenticazione a due fattori il tuo account è meno sicuro.",
   'twoFactorDisabled.ifYou':
@@ -140,7 +140,7 @@ export const it: EmailMessages = {
 
   'payoutDetails.heading': 'Dati di pagamento modificati',
   'payoutDetails.body':
-    'Ciao {name}, i dati di pagamento del tuo account affiliato Trading Alerts sono stati aggiunti o modificati.',
+    'Ciao {name}, i dati di pagamento del tuo account affiliato DavinTrade sono stati aggiunti o modificati.',
   'payoutDetails.resellerBody':
     'Ciao {name}, i dati di pagamento del tuo account rivenditore DavinTrade sono stati aggiunti o modificati.',
   'payoutDetails.resellerDashboard': 'Apri la tua dashboard rivenditore',
@@ -160,7 +160,7 @@ export const it: EmailMessages = {
 
   'accountDeletion.heading': "Conferma l'eliminazione del tuo account",
   'accountDeletion.body':
-    'Ciao {name}, abbiamo ricevuto una richiesta di eliminazione definitiva del tuo account Trading Alerts.',
+    'Ciao {name}, abbiamo ricevuto una richiesta di eliminazione definitiva del tuo account DavinTrade.',
   'accountDeletion.confirmIntro':
     "**Per procedere,** conferma l'eliminazione con il pulsante qui sotto. L'operazione non può essere annullata.",
   'accountDeletion.confirmButton': "Conferma l'eliminazione dell'account",
@@ -170,7 +170,7 @@ export const it: EmailMessages = {
   'accountDeletion.expiry':
     'Questi link scadono il {date}. Chiunque disponga di questi link può agire sulla tua richiesta, quindi non inoltrare questa email.',
   'accountDeletion.subject':
-    "Conferma l'eliminazione del tuo account - Trading Alerts",
+    "Conferma l'eliminazione del tuo account - DavinTrade",
 
   'subscription.heading': 'Abbonamento confermato!',
   'subscription.body':
@@ -179,12 +179,11 @@ export const it: EmailMessages = {
   'subscription.tier': 'Livello:',
   'subscription.billing': 'Fatturazione:',
   'subscription.trial':
-    'Prova gratuita di 7 giorni: la tua carta non verrà addebitata fino al termine della prova.',
+    'Prova gratuita: la tua carta non verrà addebitata fino al termine della prova.',
   'subscription.carried':
     'Ti restavano ancora dei giorni del piano o della prova precedente. Sono stati mantenuti: il nuovo pagamento inizia dopo di essi. **Giorni riportati:** {days}. **Il tuo PRO ora dura fino al:** {date}.',
   'subscription.proHeading': 'Cosa ottieni con Pro:',
-  'subscription.pro1':
-    '**100 avvisi di prezzo** - Non perdere nessuna opportunità di trading',
+  'subscription.pro1': '**100 avvisi di prezzo**',
   'subscription.pro2':
     '**Avvisi sulle linee del motore di disegno** - Traccia una linea sul grafico e ricevi un avviso quando il prezzo la tocca',
   'subscription.pro3':
@@ -244,7 +243,7 @@ export const it: EmailMessages = {
     'Dopo tale data il tuo account tornerà al piano **Free**, che include:',
   'canceled.reactivate': 'Hai cambiato idea? {link}',
   'canceled.reactivateLink': 'Riattiva il tuo abbonamento',
-  'canceled.subject': 'Abbonamento annullato - Trading Alerts',
+  'canceled.subject': 'Abbonamento annullato - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': 'Abbonamento ripreso',
@@ -255,7 +254,7 @@ export const it: EmailMessages = {
   'resumed.manage':
     'Puoi rivedere il tuo abbonamento in qualsiasi momento. {link}',
   'resumed.manageLink': 'Apri le impostazioni di fatturazione',
-  'resumed.subject': 'Il tuo abbonamento {plan} continuerà - Trading Alerts',
+  'resumed.subject': 'Il tuo abbonamento {plan} continuerà - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': 'Passaggio alla fatturazione annuale',
@@ -269,7 +268,7 @@ export const it: EmailMessages = {
     "L'addebito di oggi è il prezzo annuale meno il credito per la parte non utilizzata del tuo periodo mensile in corso.",
   'upgraded.trialNote':
     'La tua prova gratuita continua e oggi non è stato addebitato nulla. Il tuo primo addebito, al prezzo annuale, avverrà il {date}.',
-  'upgraded.subject': 'Ora hai la fatturazione annuale - Trading Alerts',
+  'upgraded.subject': 'Ora hai la fatturazione annuale - DavinTrade',
   'switchScheduled.heading': 'Passaggio alla fatturazione mensile programmato',
   'switchScheduled.body':
     'Il tuo abbonamento **{plan}** passerà alla fatturazione mensile il {date}.',
@@ -280,7 +279,7 @@ export const it: EmailMessages = {
   'switchScheduled.keep':
     'Hai cambiato idea? Puoi mantenere la fatturazione annuale prima di quella data. {link}',
   'switchScheduled.subject':
-    'Il tuo passaggio alla fatturazione mensile è programmato - Trading Alerts',
+    'Il tuo passaggio alla fatturazione mensile è programmato - DavinTrade',
   'planChange.manage':
     'Puoi rivedere il tuo abbonamento in qualsiasi momento. {link}',
   'planChange.manageLink': 'Apri le impostazioni di fatturazione',
@@ -297,8 +296,7 @@ export const it: EmailMessages = {
   'commission.subject': 'Commissione guadagnata! {amount} - {app}',
   'trialEnding.subject': 'La tua prova gratuita termina il {date}',
   'trialEnding.heading': 'La tua prova gratuita sta per terminare',
-  'trialEnding.body':
-    'La tua prova gratuita PRO di 7 giorni termina il {date}.',
+  'trialEnding.body': 'La tua prova gratuita PRO termina il {date}.',
   'trialEnding.pay':
     "Per mantenere PRO, paga con bonifico bancario o PromptPay prima di allora. La pagina di pagamento mostra l'importo attuale.",
   'trialEnding.bonus':
@@ -316,7 +314,7 @@ export const it: EmailMessages = {
   'reminder.otherwise':
     'Se non fai nulla, il tuo account torna al piano FREE. Non viene addebitato nulla.',
   'reminder.payLink': 'Apri la pagina di pagamento',
-  'resellerRedeemed.subject': 'Il tuo pass PRO è attivo - Trading Alerts',
+  'resellerRedeemed.subject': 'Il tuo pass PRO è attivo - DavinTrade',
   'resellerRedeemed.heading': 'Pass PRO attivato',
   'resellerRedeemed.body':
     'Il tuo codice è stato riscattato e sono stati aggiunti **{days} giorni** di PRO al tuo account.',

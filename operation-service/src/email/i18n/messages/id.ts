@@ -38,16 +38,16 @@ export const id: EmailMessages = {
   'freeTier.marketData': 'Data pasar lengkap dan overlay indikator',
   'freeTier.noAlerts': 'Tanpa peringatan harga (fitur PRO)',
 
-  'welcome.title': 'Selamat datang di Trading Alerts',
-  'welcome.heading': 'Selamat datang di Trading Alerts, {name}!',
+  'welcome.title': 'Selamat datang di DavinTrade',
+  'welcome.heading': 'Selamat datang di DavinTrade, {name}!',
   'welcome.body':
-    'Akun Anda berhasil dibuat. Sekarang Anda siap membuat peringatan trading pertama!',
+    'Akun Anda berhasil dibuat. Sekarang Anda siap membuat peringatan harga pertama!',
   'welcome.getStarted': 'Mulai:',
   'welcome.step1': 'Buka grafik XAUUSD di M5 atau M15',
   'welcome.step2': 'Jelajahi overlay kanal dan struktur',
   'welcome.step3': 'Sesuaikan preferensi notifikasi Anda',
   'welcome.button': 'Ke Workbench',
-  'welcome.subject': 'Selamat datang di Trading Alerts!',
+  'welcome.subject': 'Selamat datang di DavinTrade!',
 
   'affiliateWelcome.title': 'Selamat datang di Program Afiliasi',
   'affiliateWelcome.heading': 'Anda kini mitra afiliasi, {name}!',
@@ -56,16 +56,16 @@ export const id: EmailMessages = {
   'affiliateWelcome.button': 'Buka Dasbor Afiliasi',
   'affiliateWelcome.footer':
     'Pembayaran dikirim melalui Wise setelah saldo Anda melewati batas minimum bulanan. Jika ada pertanyaan, balas email ini atau kunjungi pusat bantuan kami.',
-  'affiliateWelcome.subject': 'Anda kini mitra afiliasi - Trading Alerts',
+  'affiliateWelcome.subject': 'Anda kini mitra afiliasi - DavinTrade',
 
   'verify.heading': 'Verifikasi alamat email Anda',
   'verify.body':
     'Halo {name}, klik tombol di bawah untuk memverifikasi alamat email dan mengaktifkan akun Anda.',
   'verify.button': 'Verifikasi alamat email',
   'verify.ignore':
-    'Jika Anda tidak membuat akun Trading Alerts, abaikan saja email ini.',
+    'Jika Anda tidak membuat akun DavinTrade, abaikan saja email ini.',
   'verify.expiry': 'Tautan ini akan kedaluwarsa dalam 24 jam.',
-  'verify.subject': 'Verifikasi email Anda - Trading Alerts',
+  'verify.subject': 'Verifikasi email Anda - DavinTrade',
 
   'reset.heading': 'Atur ulang kata sandi Anda',
   'reset.body':
@@ -74,13 +74,13 @@ export const id: EmailMessages = {
   'reset.ignore':
     'Jika Anda tidak meminta pengaturan ulang kata sandi, abaikan saja email ini. Kata sandi Anda tidak akan berubah.',
   'reset.expiry': 'Tautan ini akan kedaluwarsa dalam 1 jam.',
-  'reset.subject': 'Atur ulang kata sandi Anda - Trading Alerts',
+  'reset.subject': 'Atur ulang kata sandi Anda - DavinTrade',
 
   'newDevice.signedOut':
     'Akibat login ini, perangkat berikut telah dikeluarkan dari akun: {devices}',
   'newDevice.heading': 'Login dari perangkat baru terdeteksi',
   'newDevice.body':
-    'Halo {name}, kami mendeteksi login ke akun Trading Alerts Anda dari perangkat baru:',
+    'Halo {name}, kami mendeteksi login ke akun DavinTrade Anda dari perangkat baru:',
   'newDevice.ifYou':
     '**Jika itu Anda:** tidak perlu melakukan apa pun. Abaikan saja email ini.',
   'newDevice.ifNotYou':
@@ -93,7 +93,7 @@ export const id: EmailMessages = {
 
   'passwordChanged.heading': 'Kata sandi berhasil diubah',
   'passwordChanged.body':
-    'Halo {name}, kata sandi akun Trading Alerts Anda telah diubah.',
+    'Halo {name}, kata sandi akun DavinTrade Anda telah diubah.',
   'passwordChanged.ifYou':
     '**Jika Anda yang melakukan perubahan ini:** tidak perlu melakukan apa pun. Akun Anda aman.',
   'passwordChanged.ifNotYou':
@@ -106,7 +106,7 @@ export const id: EmailMessages = {
 
   'twoFactorEnabled.heading': 'Autentikasi dua faktor diaktifkan',
   'twoFactorEnabled.body':
-    'Halo {name}, autentikasi dua faktor berhasil diaktifkan di akun Trading Alerts Anda.',
+    'Halo {name}, autentikasi dua faktor berhasil diaktifkan di akun DavinTrade Anda.',
   'twoFactorEnabled.remindersHeading': 'Pengingat penting:',
   'twoFactorEnabled.reminder1': 'Simpan kode cadangan Anda di tempat yang aman',
   'twoFactorEnabled.reminder2':
@@ -121,7 +121,7 @@ export const id: EmailMessages = {
 
   'twoFactorDisabled.heading': 'Autentikasi dua faktor dinonaktifkan',
   'twoFactorDisabled.body':
-    'Halo {name}, autentikasi dua faktor telah dinonaktifkan di akun Trading Alerts Anda.',
+    'Halo {name}, autentikasi dua faktor telah dinonaktifkan di akun DavinTrade Anda.',
   'twoFactorDisabled.warning':
     'Akun Anda kini kurang aman tanpa autentikasi dua faktor.',
   'twoFactorDisabled.ifYou':
@@ -135,7 +135,7 @@ export const id: EmailMessages = {
 
   'payoutDetails.heading': 'Detail Pembayaran Diubah',
   'payoutDetails.body':
-    'Halo {name}, detail pembayaran di akun afiliasi Trading Alerts Anda telah ditambahkan atau diubah.',
+    'Halo {name}, detail pembayaran di akun afiliasi DavinTrade Anda telah ditambahkan atau diubah.',
   'payoutDetails.resellerBody':
     'Halo {name}, detail pembayaran di akun reseller DavinTrade Anda telah ditambahkan atau diubah.',
   'payoutDetails.resellerDashboard': 'Buka dasbor reseller',
@@ -153,7 +153,7 @@ export const id: EmailMessages = {
 
   'accountDeletion.heading': 'Konfirmasi penghapusan akun Anda',
   'accountDeletion.body':
-    'Halo {name}, kami menerima permintaan untuk menghapus akun Trading Alerts Anda secara permanen.',
+    'Halo {name}, kami menerima permintaan untuk menghapus akun DavinTrade Anda secara permanen.',
   'accountDeletion.confirmIntro':
     '**Untuk melanjutkan,** konfirmasikan penghapusan dengan tombol di bawah. Tindakan ini tidak dapat dibatalkan.',
   'accountDeletion.confirmButton': 'Konfirmasi penghapusan akun',
@@ -162,8 +162,7 @@ export const id: EmailMessages = {
   'accountDeletion.cancelButton': 'Batalkan permintaan penghapusan',
   'accountDeletion.expiry':
     'Tautan ini kedaluwarsa pada {date}. Siapa pun yang memiliki tautan ini dapat bertindak atas permintaan Anda, jadi jangan teruskan email ini.',
-  'accountDeletion.subject':
-    'Konfirmasi penghapusan akun Anda - Trading Alerts',
+  'accountDeletion.subject': 'Konfirmasi penghapusan akun Anda - DavinTrade',
 
   'subscription.heading': 'Langganan dikonfirmasi!',
   'subscription.body': 'Halo {name}, langganan **{plan}** Anda kini aktif.',
@@ -171,12 +170,11 @@ export const id: EmailMessages = {
   'subscription.tier': 'Tingkat:',
   'subscription.billing': 'Penagihan:',
   'subscription.trial':
-    'Uji coba gratis 7 hari: kartu Anda tidak akan ditagih sampai uji coba berakhir.',
+    'Uji coba gratis: kartu Anda tidak akan ditagih sampai uji coba berakhir.',
   'subscription.carried':
     'Anda masih memiliki sisa hari pada paket atau masa uji coba sebelumnya. Sisa hari itu dipertahankan: pembayaran baru Anda dimulai setelahnya. **Hari yang dibawa:** {days}. **PRO Anda kini berlaku hingga:** {date}.',
   'subscription.proHeading': 'Yang Anda dapatkan dengan Pro:',
-  'subscription.pro1':
-    '**100 peringatan harga** - Jangan lewatkan peluang trading',
+  'subscription.pro1': '**100 peringatan harga**',
   'subscription.pro2':
     '**Peringatan garis mesin gambar** - Gambar garis di grafik, lalu dapatkan peringatan saat harga menyentuhnya',
   'subscription.pro3':
@@ -235,7 +233,7 @@ export const id: EmailMessages = {
     'Setelah itu, akun Anda akan kembali ke paket **Free** yang mencakup:',
   'canceled.reactivate': 'Berubah pikiran? {link}',
   'canceled.reactivateLink': 'Aktifkan kembali langganan Anda',
-  'canceled.subject': 'Langganan dibatalkan - Trading Alerts',
+  'canceled.subject': 'Langganan dibatalkan - DavinTrade',
 
   // ── Subscription resumed (a scheduled cancellation was withdrawn) ──
   'resumed.heading': 'Langganan dilanjutkan',
@@ -245,8 +243,7 @@ export const id: EmailMessages = {
     'Pembatalan Anda telah ditarik. Anda tetap memiliki akses {plan} penuh dan langganan Anda diperpanjang otomatis pada {date}.',
   'resumed.manage': 'Anda dapat meninjau langganan Anda kapan saja. {link}',
   'resumed.manageLink': 'Buka pengaturan penagihan',
-  'resumed.subject':
-    'Langganan {plan} Anda akan tetap berlanjut - Trading Alerts',
+  'resumed.subject': 'Langganan {plan} Anda akan tetap berlanjut - DavinTrade',
 
   // ── Plan change: upgraded to yearly, switch to monthly scheduled (S3) ──
   'upgraded.heading': 'Beralih ke penagihan tahunan',
@@ -260,7 +257,7 @@ export const id: EmailMessages = {
   'upgraded.trialNote':
     'Uji coba gratis Anda masih berjalan dan tidak ada yang ditagih hari ini. Penagihan pertama Anda, dengan harga tahunan, adalah pada {date}.',
   'upgraded.subject':
-    'Anda sekarang menggunakan penagihan tahunan - Trading Alerts',
+    'Anda sekarang menggunakan penagihan tahunan - DavinTrade',
   'switchScheduled.heading': 'Peralihan ke penagihan bulanan dijadwalkan',
   'switchScheduled.body':
     'Langganan **{plan}** Anda akan beralih ke penagihan bulanan pada {date}.',
@@ -271,7 +268,7 @@ export const id: EmailMessages = {
   'switchScheduled.keep':
     'Berubah pikiran? Anda dapat tetap menggunakan penagihan tahunan sebelum tanggal itu. {link}',
   'switchScheduled.subject':
-    'Peralihan Anda ke penagihan bulanan telah dijadwalkan - Trading Alerts',
+    'Peralihan Anda ke penagihan bulanan telah dijadwalkan - DavinTrade',
   'planChange.manage': 'Anda dapat meninjau langganan Anda kapan saja. {link}',
   'planChange.manageLink': 'Buka pengaturan penagihan',
 
@@ -286,7 +283,7 @@ export const id: EmailMessages = {
   'commission.subject': 'Komisi diterima! {amount} - {app}',
   'trialEnding.subject': 'Uji coba gratis Anda berakhir pada {date}',
   'trialEnding.heading': 'Uji coba gratis Anda akan berakhir',
-  'trialEnding.body': 'Uji coba PRO gratis 7 hari Anda berakhir pada {date}.',
+  'trialEnding.body': 'Uji coba PRO gratis Anda berakhir pada {date}.',
   'trialEnding.pay':
     'Untuk tetap memakai PRO, bayar lewat transfer bank atau PromptPay sebelum waktu itu. Halaman pembayaran menampilkan jumlah saat ini.',
   'trialEnding.bonus':
@@ -304,7 +301,7 @@ export const id: EmailMessages = {
   'reminder.otherwise':
     'Jika Anda tidak melakukan apa pun, akun Anda kembali ke paket FREE. Tidak ada tagihan.',
   'reminder.payLink': 'Buka halaman pembayaran',
-  'resellerRedeemed.subject': 'Pass PRO Anda sudah aktif - Trading Alerts',
+  'resellerRedeemed.subject': 'Pass PRO Anda sudah aktif - DavinTrade',
   'resellerRedeemed.heading': 'Pass PRO diaktifkan',
   'resellerRedeemed.body':
     'Kode Anda telah ditukarkan dan **{days} hari** PRO ditambahkan ke akun Anda.',

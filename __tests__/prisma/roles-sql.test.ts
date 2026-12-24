@@ -67,6 +67,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     Notification: 'ALL',
     Session: 'ALL',
     Subscription: 'SELECT',
+    SystemConfig: 'SELECT',
     User: 'ALL',
     UserPreferences: 'ALL',
     VerificationToken: 'ALL',

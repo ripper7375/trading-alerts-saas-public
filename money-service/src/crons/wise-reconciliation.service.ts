@@ -219,7 +219,7 @@ export class WiseReconciliationService {
         body: JSON.stringify({
           from:
             process.env['RESEND_FROM_EMAIL'] ||
-            'Trading Alerts <onboarding@resend.dev>',
+            'DavinTrade <onboarding@resend.dev>',
           to,
           subject: `[URGENT] ${breachedBatches.length} Wise payout batch(es) awaiting funding past the ${slaHours}h SLA`,
           html,

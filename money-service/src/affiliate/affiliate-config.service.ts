@@ -8,7 +8,7 @@
  * @module affiliate/affiliate-config.service
  */
 
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -16,6 +16,27 @@ import {
   AFFILIATE_CONFIG,
   type DynamicAffiliateConfig,
 } from './affiliate.constants';
+
+/** What the customer is told when an amount to charge cannot be read. */
+export const PRICE_UNAVAILABLE_MESSAGE =
+  'We could not confirm the price, so you have not been charged. Please try again.';
+
+/**
+ * 503 for a price that SystemConfig did not give: the database did not answer,
+ * or the row is missing or unreadable. Nothing is charged then.
+ */
+export class PriceUnavailableException extends ServiceUnavailableException {
+  constructor(readonly key: string) {
+    super({
+      error: PRICE_UNAVAILABLE_MESSAGE,
+      message: PRICE_UNAVAILABLE_MESSAGE,
+      code: 'PRICE_UNAVAILABLE',
+    });
+  }
+}
+
+const isPrice = (value: number): boolean => value > 0;
+const isPercent = (value: number): boolean => value >= 0 && value <= 100;
 
 @Injectable()
 export class AffiliateConfigService {
@@ -60,15 +81,15 @@ export class AffiliateConfigService {
           configMap['affiliate_codes_per_month'] || '15',
           10
         ),
-        basePriceUsd: parseFloat(configMap['affiliate_base_price'] || '29.0'),
+        // NaN with no row: a price is never assumed (charges use the strict
+        // getters, which refuse)
+        basePriceUsd: parseFloat(configMap['affiliate_base_price'] ?? ''),
         threeDayPriceUsd: parseFloat(
-          configMap['affiliate_three_day_price'] || '1.99'
+          configMap['affiliate_three_day_price'] ?? ''
         ),
-        annualPriceUsd: parseFloat(
-          configMap['affiliate_annual_price'] || '290'
-        ),
+        annualPriceUsd: parseFloat(configMap['affiliate_annual_price'] ?? ''),
         fourMonthPriceUsd: parseFloat(
-          configMap['affiliate_four_month_price'] || '80'
+          configMap['affiliate_four_month_price'] ?? ''
         ),
       };
     } catch (error) {
@@ -81,10 +102,10 @@ export class AffiliateConfigService {
         discountPercent: AFFILIATE_CONFIG.DISCOUNT_PERCENT,
         commissionPercent: AFFILIATE_CONFIG.COMMISSION_PERCENT,
         codesPerMonth: AFFILIATE_CONFIG.CODES_PER_MONTH,
-        basePriceUsd: AFFILIATE_CONFIG.BASE_PRICE_USD,
-        threeDayPriceUsd: 1.99,
-        annualPriceUsd: 290,
-        fourMonthPriceUsd: 80,
+        basePriceUsd: Number.NaN,
+        threeDayPriceUsd: Number.NaN,
+        annualPriceUsd: Number.NaN,
+        fourMonthPriceUsd: Number.NaN,
       };
     }
   }
@@ -93,8 +114,7 @@ export class AffiliateConfigService {
    * Get discount percent from SystemConfig
    */
   async getDiscountPercent(): Promise<number> {
-    const config = await this.getAffiliateConfigFromDB();
-    return config.discountPercent;
+    return this.chargeFigure('affiliate_discount_percent', isPercent);
   }
 
   /**
@@ -117,31 +137,54 @@ export class AffiliateConfigService {
    * Get base price from SystemConfig
    */
   async getBasePriceUsd(): Promise<number> {
-    const config = await this.getAffiliateConfigFromDB();
-    return config.basePriceUsd;
+    return this.chargeFigure('affiliate_base_price', isPrice);
   }
 
   /**
    * Get 3-day trial price from SystemConfig
    */
   async getThreeDayPriceUsd(): Promise<number> {
-    const config = await this.getAffiliateConfigFromDB();
-    return config.threeDayPriceUsd;
+    return this.chargeFigure('affiliate_three_day_price', isPrice);
   }
 
   /**
    * Get the annual PRO price from SystemConfig (`affiliate_annual_price`)
    */
   async getAnnualPriceUsd(): Promise<number> {
-    const config = await this.getAffiliateConfigFromDB();
-    return config.annualPriceUsd;
+    return this.chargeFigure('affiliate_annual_price', isPrice);
   }
 
   /**
    * Get the four-month PRO price from SystemConfig (`affiliate_four_month_price`)
    */
   async getFourMonthPriceUsd(): Promise<number> {
-    const config = await this.getAffiliateConfigFromDB();
-    return config.fourMonthPriceUsd;
+    return this.chargeFigure('affiliate_four_month_price', isPrice);
+  }
+  /**
+   * One figure that decides what a customer pays. Unlike
+   * `getAffiliateConfigFromDB()` (reports), it never falls back to a code
+   * default.
+   *
+   * @throws PriceUnavailableException
+   */
+  private async chargeFigure(
+    key: string,
+    accepts: (value: number) => boolean
+  ): Promise<number> {
+    let value: number;
+    try {
+      const rows = await this.prisma.systemConfig.findMany({
+        where: { key: { in: [key] } },
+      });
+      value = parseFloat(rows.find((row) => row.key === key)?.value ?? '');
+    } catch (error) {
+      console.error(`[AffiliateConfig] Failed to read ${key}:`, error);
+      throw new PriceUnavailableException(key);
+    }
+    if (!Number.isFinite(value) || !accepts(value)) {
+      console.error(`[AffiliateConfig] ${key} is missing or invalid`);
+      throw new PriceUnavailableException(key);
+    }
+    return value;
   }
 }

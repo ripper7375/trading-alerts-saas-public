@@ -722,3 +722,23 @@ model SignupAllowance {
   @@index([didHash])
   @@map("signup_allowances")
 }
+
+// Read only, for the admin PRO alert limit (`pro_max_alerts`). The table is
+// owned by prisma/non-market-data/schema.prisma.
+model SystemConfig {
+  id String @id @default(cuid())
+
+  key   String @unique
+  value String
+
+  valueType   String  @default("string")
+  description String?
+  category    String
+  updatedBy   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([key])
+}
