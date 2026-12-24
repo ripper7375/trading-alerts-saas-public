@@ -26,6 +26,12 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
+- **Free sample codes: before the redemption check goes live (2026-12-25) - OPEN (Davin):** merged
+  ([PR #661](https://github.com/ripper7375/trading-alerts-saas-public/pull/661)), migration applied, both switches
+  off. In this order: (1) publish the privacy text for the device characteristics the check stores; (2) confirm
+  `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set on Vercel, setting them together;
+  (3) turn on `sample_code_link_check_enabled` alone, review what it records, then decide on
+  `sample_code_link_check_enforce`.
 - **Reseller payments: withholding tax (WHT) - to build later (Davin, 2026-12-24), not in Phase 1:** nothing
   calculates or deducts it; a bonus is paid in full. Needed: per-payment calculation by income type and payee,
   deduction before transfer, the payee's tax ID, the WHT certificate (50 ทวิ), monthly filing and remittance to
