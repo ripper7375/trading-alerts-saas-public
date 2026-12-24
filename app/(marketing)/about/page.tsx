@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getServerTranslator } from '@/lib/i18n/server-translator';
 import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
+import { PositioningSection } from '@/components/marketing/positioning-section';
 
 export default async function AboutPage() {
   const t = await getServerTranslator();
@@ -52,7 +53,7 @@ export default async function AboutPage() {
 
           <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400 md:text-lg">
             {t(
-              'We built DavinTrade so retail traders can study gold with mathematical models, charts and price alerts in one place.'
+              'DavinTrade helps gold businesses, financial institutions, news media, analysts and gold investors study XAUUSD with mathematical models, charts and price alerts in one place.'
             )}
           </p>
 
@@ -76,6 +77,8 @@ export default async function AboutPage() {
         </div>
       </section>
 
+      <PositioningSection />
+
       {/* Core Principles */}
       <section className="container mx-auto max-w-6xl px-4 py-16 md:px-6">
         <div className="mb-12 space-y-3 text-center">
@@ -84,7 +87,7 @@ export default async function AboutPage() {
           </h2>
           <p className="mx-auto max-w-xl text-sm text-slate-600 dark:text-slate-400">
             {t(
-              'How we design algorithmic tools that genuinely empower traders to make disciplined, high-probability decisions.'
+              'How we design algorithmic tools for clear and disciplined analysis of gold price data.'
             )}
           </p>
         </div>

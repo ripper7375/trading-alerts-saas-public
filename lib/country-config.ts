@@ -297,6 +297,8 @@ export function formatCurrencyAmount(
     rates?: Record<string, number>;
   }
 ): string {
+  // an unknown price must read as unknown, not as "NaN" or a number
+  if (!Number.isFinite(amountInUSD)) return '—';
   const displayCurrency = isSupportedCurrency(currency || 'GBP')
     ? (currency || 'GBP').toUpperCase()
     : 'USD';

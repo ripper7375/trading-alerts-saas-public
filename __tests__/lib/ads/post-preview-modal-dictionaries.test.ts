@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 
+import { fillPlanTerms } from '@/lib/billing/plan-terms-text';
 import { FREE_MODAL_DICTIONARY_KEYS } from '@/lib/ads/post-preview-modal';
 import { SUPPORTED_LANGUAGE_CODES } from '@/lib/i18n/languages';
 
@@ -14,7 +15,7 @@ const DIR = path.join(process.cwd(), 'lib/i18n/dictionaries');
 const dictionaries: Record<string, Record<string, string>> = {};
 for (const code of SUPPORTED_LANGUAGE_CODES) {
   dictionaries[code] = JSON.parse(
-    fs.readFileSync(path.join(DIR, `${code}.json`), 'utf8')
+    fillPlanTerms(fs.readFileSync(path.join(DIR, `${code}.json`), 'utf8'))
   ) as Record<string, string>;
 }
 const en = dictionaries['en-US'] as Record<string, string>;

@@ -46,7 +46,12 @@ jest.mock('next-auth/react', () => ({
   useSession: () => mockSession,
 }));
 
-let mockConfig = { commissionPercent: 25, regularPrice: 29 };
+// `programVisible`: the program is running (SystemConfig pays or discounts)
+let mockConfig = {
+  commissionPercent: 25,
+  regularPrice: 29,
+  programVisible: true,
+};
 jest.mock('@/lib/hooks/useAffiliateConfig', () => ({
   useAffiliateConfig: () => mockConfig,
 }));
@@ -77,7 +82,11 @@ beforeEach(() => {
   localStorage.clear();
   mockPush.mockClear();
   mockSession = { data: null };
-  mockConfig = { commissionPercent: 25, regularPrice: 29 };
+  mockConfig = {
+    commissionPercent: 25,
+    regularPrice: 29,
+    programVisible: true,
+  };
 });
 
 describe('/affiliate for a visitor', () => {
@@ -85,7 +94,7 @@ describe('/affiliate for a visitor', () => {
     render(inApp(await AffiliateLandingPage()));
     expect(
       screen.getByText(
-        'Earn 25% recurring monthly revenue by introducing traders to DavinTrade AI precision fractal analytics and conversational copilots.'
+        'Receive a 25% recurring commission for introducing subscribers to DavinTrade XAUUSD price analytics.'
       )
     ).toBeInTheDocument();
     expect(
@@ -94,11 +103,28 @@ describe('/affiliate for a visitor', () => {
   });
 
   it('follows the commission when the config changes', async () => {
-    mockConfig = { commissionPercent: 30, regularPrice: 29 };
+    mockConfig = {
+      commissionPercent: 30,
+      regularPrice: 29,
+      programVisible: true,
+    };
     render(inApp(await AffiliateLandingPage()));
     expect(
       screen.getByText('30% Lifetime Recurring Commission')
     ).toBeInTheDocument();
+  });
+
+  it('shows no earnings figures while the program is off', async () => {
+    mockConfig = {
+      commissionPercent: 0,
+      regularPrice: 29,
+      programVisible: false,
+    };
+    render(inApp(await AffiliateLandingPage()));
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /See Top Earners/ })
+    ).not.toBeInTheDocument();
   });
 
   it('states the basis of the calculator in the viewer’s currency', async () => {
@@ -151,7 +177,7 @@ describe('/affiliate by who is signed in', () => {
       screen.getByRole('heading', { name: 'Administrator Hub' })
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { name: /Partner with the Leader in/ })
+      screen.queryByRole('heading', { name: /Partner with DavinTrade for/ })
     ).toBeNull();
     expect(mockPush).toHaveBeenCalledWith('/admin');
   });
@@ -174,7 +200,7 @@ describe('/affiliate by who is signed in', () => {
     mockSession = { data: { user: { role: 'USER', isAffiliate: false } } };
     render(inApp(await AffiliateLandingPage()));
     expect(
-      screen.getByRole('heading', { name: /Partner with the Leader in/ })
+      screen.getByRole('heading', { name: /Partner with DavinTrade for/ })
     ).toBeInTheDocument();
   });
 
@@ -197,7 +223,7 @@ describe('/affiliate/join', () => {
     render(inApp(await AffiliateJoinPage()));
     expect(
       screen.getByText(
-        'Instant partner application. Start creating custom promo codes and earning 25% lifetime recurring commissions immediately.'
+        'Instant partner application. Create promo codes and receive a 25% recurring commission on referred subscriptions.'
       )
     ).toBeInTheDocument();
     expect(screen.getByText('25% Recurring Monthly Share')).toBeInTheDocument();

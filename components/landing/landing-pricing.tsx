@@ -2,18 +2,21 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { usePlanTerms } from '@/lib/context/plan-terms-context';
 import { Button } from '@/components/ui/button';
 import { Check, Sparkles, Zap, ArrowRight } from 'lucide-react';
 import { useLocale } from '@/lib/context/locale-context';
 import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { useHydrationSafeCurrency } from '@/lib/hooks/useHydrationSafeCurrency';
-import { PRO_TIER_CONFIG } from '@/lib/tier-config';
 import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
+import { ResellerCta } from '@/components/pricing/reseller-cta';
+import { PriceUnavailableNote } from '@/components/pricing/price-unavailable-note';
 
 /** What PRO adds, listed on every paid card. */
 function ProList(): React.ReactElement {
   const { t } = useLocale();
+  const { maxAlerts } = usePlanTerms();
   return (
     <ul className="mb-8 space-y-3 text-sm text-slate-800 dark:text-slate-200">
       <li className="flex items-center space-x-3">
@@ -35,7 +38,7 @@ function ProList(): React.ReactElement {
           {t(
             'pricing.landing_price_alerts',
             'Up to {count} Price Breach Alerts'
-          ).replace('{count}', String(PRO_TIER_CONFIG.maxAlerts))}
+          ).replace('{count}', String(maxAlerts))}
         </span>
       </li>
     </ul>
@@ -58,8 +61,6 @@ function PromoBadge({ percent }: { percent: number }): React.ReactElement {
       </span>
       <span className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs font-bold">
         <span>{t('pricing.best_value', 'Best value')}</span>
-        <span aria-hidden="true">•</span>
-        <span>{t('pricing.limited_time_offer', 'Limited-time offer')}</span>
       </span>
     </div>
   );
@@ -139,6 +140,17 @@ function PlanCard({
           <ArrowRight className="ml-1.5 h-4 w-4" />
         </Button>
       </Link>
+      <p className="mt-3 text-center text-xs text-slate-600 dark:text-slate-400">
+        {months === 12
+          ? t(
+              'pricing.renews_yearly',
+              'Card payments renew automatically every year until you cancel in Settings → Billing.'
+            )
+          : t(
+              'pricing.renews_four_months',
+              'Card payments renew automatically every 4 months until you cancel in Settings → Billing.'
+            )}
+      </p>
     </div>
   );
 }
@@ -192,7 +204,7 @@ export function LandingPricing() {
             <span>{t('TRANSPARENT SAAS PRICING')}</span>
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-            {t('Choose Your Analytical Advantage')}
+            {t('Choose Your Plan')}
           </h2>
           <p className="text-base text-slate-500 dark:text-slate-400 sm:text-lg">
             {t(
@@ -206,7 +218,7 @@ export function LandingPricing() {
           <div className="mx-auto mb-10 max-w-2xl rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-500/15 via-emerald-500/5 to-slate-100 p-4 text-center dark:from-emerald-500/10 dark:via-[#0d101a] dark:to-[#090b14]">
             <p className="text-sm text-slate-700 dark:text-slate-300">
               <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                {t('Special Offer!')}
+                {t('Referral discount.')}
               </span>{' '}
               {t('Sign up with code')}{' '}
               <code className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-xs text-emerald-800 dark:text-emerald-200">
@@ -214,7 +226,7 @@ export function LandingPricing() {
               </code>{' '}
               {t('and get')}{' '}
               <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                {discountPercent}% {t('off your first month!')}
+                {discountPercent}% {t('off your first payment')}
               </span>
             </p>
           </div>
@@ -312,7 +324,7 @@ export function LandingPricing() {
           ) : (
             <div className="relative flex flex-col justify-between rounded-2xl border-2 border-amber-500/60 bg-gradient-to-b from-amber-50 to-white p-8 shadow-2xl shadow-amber-500/10 dark:from-[#131826] dark:to-[#0c0f18]">
               <div className="absolute -top-3.5 right-8 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-950 shadow-md">
-                {t('POPULAR PRO TIER')}
+                {t('PRO Tier')}
               </div>
 
               <div>
@@ -362,10 +374,18 @@ export function LandingPricing() {
                   <ArrowRight className="ml-1.5 h-4 w-4" />
                 </Button>
               </Link>
+              <p className="mt-3 text-center text-xs text-slate-600 dark:text-slate-400">
+                {t(
+                  'pricing.renews_monthly',
+                  'Card payments renew automatically every month until you cancel in Settings → Billing.'
+                )}
+              </p>
             </div>
           )}
         </div>
         <FxRateAttribution className="mt-5 text-center" />
+        <PriceUnavailableNote price={basePrice} />
+        <ResellerCta />
       </div>
     </section>
   );

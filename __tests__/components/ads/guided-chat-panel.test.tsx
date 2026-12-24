@@ -31,11 +31,17 @@ jest.mock('@/lib/context/locale-context', () => {
   return {
     useLocale: () => ({
       language: 'en-US',
-      t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key,
+      t: (key: string, fallback?: string) =>
+        jest
+          .requireActual('@/lib/billing/plan-terms-text')
+          .fillPlanTerms(dictionary[key] ?? fallback ?? key),
     }),
   };
 });
 
+const { fillPlanTerms } = jest.requireActual<
+  typeof import('@/lib/billing/plan-terms-text')
+>('@/lib/billing/plan-terms-text');
 const dictionary = require('@/lib/i18n/dictionaries/en-US.json') as Record<
   string,
   string
@@ -44,9 +50,9 @@ const WELCOME = dictionary['terminalAds.guide.welcome'] as string;
 const TYPING = dictionary['terminalAds.guide.typing'] as string;
 const DISCLAIMER = dictionary['chat.disclaimer.text'] as string;
 const answer = (topic: string): string =>
-  dictionary[`terminalAds.guide.answer.${topic}`] as string;
+  fillPlanTerms(dictionary[`terminalAds.guide.answer.${topic}`] as string);
 const FALLBACK = dictionary['terminalAds.guide.fallback'] as string;
-const CTA = dictionary['terminalAds.guide.cta'] as string;
+const CTA = fillPlanTerms(dictionary['terminalAds.guide.cta'] as string);
 const WARNING = (
   dictionary['terminalAds.guide.warning'] ?? 'WARNING: {disclaimer}'
 ).replace('{disclaimer}', DISCLAIMER);

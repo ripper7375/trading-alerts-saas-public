@@ -91,7 +91,7 @@ export function NoCardTrialOffer({
       <p className="mb-3 text-sm text-muted-foreground">
         {t(
           'checkout.no_card_trial_note',
-          '7 days of PRO, no payment details. Available in Thailand only.'
+          '{trialDays} days of PRO, no payment details. Available in Thailand only.'
         )}
       </p>
       <Button
@@ -121,7 +121,7 @@ export function NoCardTrialOffer({
 const OUTCOMES = {
   started: [
     'billing.trial_started',
-    'Your free trial has started. Enjoy PRO for 7 days.',
+    'Your free trial has started. Enjoy PRO for {trialDays} days.',
   ],
   refused: [
     'billing.trial_refused',

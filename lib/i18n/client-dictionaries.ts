@@ -69,6 +69,28 @@ const pending = new Map<string, Promise<Dictionary>>();
 
 let enUSDictionary: Dictionary | undefined;
 
+/** Already-available dictionaries as promises React can read at once. */
+const settled = new Map<string, Promise<Dictionary>>();
+
+/**
+ * A promise marked as fulfilled: `use()` returns its value without suspending,
+ * so a component can call `use()` on every render, loaded or not.
+ */
+function alreadyLoaded(
+  language: string,
+  dictionary: Dictionary
+): Promise<Dictionary> {
+  let promise = settled.get(language);
+  if (!promise) {
+    promise = Object.assign(Promise.resolve(dictionary), {
+      status: 'fulfilled' as const,
+      value: dictionary,
+    });
+    settled.set(language, promise);
+  }
+  return promise;
+}
+
 /**
  * The dictionary for `language` if it is available without waiting (the
  * base, the US overlay, or a chunk that has already loaded); otherwise
@@ -92,13 +114,13 @@ export function peekDictionary(language: string): Dictionary | undefined {
  */
 export function loadDictionary(language: string): Promise<Dictionary> {
   const ready = peekDictionary(language);
-  if (ready) return Promise.resolve(ready);
+  if (ready) return alreadyLoaded(language, ready);
 
   const inFlight = pending.get(language);
   if (inFlight) return inFlight;
 
   const load = LOADERS[language];
-  if (!load) return Promise.resolve(BASE_DICTIONARY);
+  if (!load) return alreadyLoaded(language, BASE_DICTIONARY);
 
   const promise = (async (): Promise<Dictionary> => {
     try {

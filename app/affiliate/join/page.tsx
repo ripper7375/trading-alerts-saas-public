@@ -45,7 +45,7 @@ export default async function AffiliateJoinPage(): Promise<React.ReactElement> {
               <CommissionPercentText
                 template={t(
                   'affiliate.join.subtitle',
-                  'Instant partner application. Start creating custom promo codes and earning {percent}% lifetime recurring commissions immediately.'
+                  'Instant partner application. Create promo codes and receive a {percent}% recurring commission on referred subscriptions.'
                 )}
               />
             </p>
@@ -71,7 +71,7 @@ export default async function AffiliateJoinPage(): Promise<React.ReactElement> {
                     </h4>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400">
                       {t(
-                        'Earn every month as long as referred subscribers remain active.'
+                        'Commission applies to renewals while a referred subscription stays active, under the program terms.'
                       )}
                     </p>
                   </div>

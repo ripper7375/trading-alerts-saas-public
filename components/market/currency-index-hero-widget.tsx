@@ -10,6 +10,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { isCurrencyIndexEntryOpen } from '@/lib/features/currency-index-entry';
 
 import { FloatingSparkline } from './floating-sparkline';
 import { useCurrencyGoldIndices } from './useCurrencyGoldIndices';
@@ -34,6 +35,7 @@ export function CurrencyIndexHeroWidget() {
   const { t } = useLocale();
   const { indices, isLoading } = useCurrencyGoldIndices();
 
+  if (!isCurrencyIndexEntryOpen()) return null;
   if (!isLoading && indices.length === 0) return null;
 
   return (
@@ -43,9 +45,9 @@ export function CurrencyIndexHeroWidget() {
           {isLoading && indices.length === 0
             ? Array.from({ length: 4 }, (_, i) => (
                 <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-                  <div className="bg-muted/40 h-8 w-16 animate-pulse rounded" />
-                  <div className="bg-muted/40 h-6 w-16 flex-1 animate-pulse rounded" />
-                  <div className="bg-muted/40 h-8 w-14 animate-pulse rounded" />
+                  <div className="h-8 w-16 animate-pulse rounded bg-muted/40" />
+                  <div className="h-6 w-16 flex-1 animate-pulse rounded bg-muted/40" />
+                  <div className="h-8 w-14 animate-pulse rounded bg-muted/40" />
                 </div>
               ))
             : indices.map((idx) => {

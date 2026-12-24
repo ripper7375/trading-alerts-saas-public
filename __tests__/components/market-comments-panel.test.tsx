@@ -83,7 +83,7 @@ describe('MarketCommentsPanel -- session banner tier gate', () => {
     expect(screen.getByText('Market Session')).toBeInTheDocument();
     expect(screen.getByText('High Impact News and Events')).toBeInTheDocument();
     expect(screen.getByText('Market Context Analysis')).toBeInTheDocument();
-    expect(screen.getByText('Trade Setup Analysis')).toBeInTheDocument();
+    expect(screen.queryByText('Trade Setup Analysis')).toBeNull();
     expect(screen.getByText('EDT Quality Metrics')).toBeInTheDocument();
     expect(
       screen.getByText('are unavailable for FREE Tier')

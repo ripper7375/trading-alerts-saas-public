@@ -6,6 +6,8 @@ import { describe, expect, it } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 
+import { fillPlanTerms } from '@/lib/billing/plan-terms-text';
+
 const DIR = path.join(process.cwd(), 'lib/i18n/dictionaries');
 const CODES = fs
   .readdirSync(DIR)
@@ -14,7 +16,9 @@ const CODES = fs
   .sort();
 const read = (code: string): Record<string, string> =>
   JSON.parse(
-    fs.readFileSync(path.join(DIR, `${code}.json`), 'utf8').replace(/^﻿/, '')
+    fillPlanTerms(
+      fs.readFileSync(path.join(DIR, `${code}.json`), 'utf8').replace(/^﻿/, '')
+    )
   ) as Record<string, string>;
 
 /** Keys whose English made a claim that was removed. */

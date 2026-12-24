@@ -29,6 +29,10 @@ const mockTransferOrderUpdateMany = jest.fn();
 const mockPrivateOfferFindFirst = jest.fn();
 const mockPrivateOfferUpdateMany = jest.fn();
 
+// no SystemConfig rows here: the built-in trial length and alert limit apply
+jest.mock('@/lib/billing/plan-terms', () => ({
+  getPlanTerms: jest.fn(async () => ({ trialDays: 7, maxAlerts: 100 })),
+}));
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
   prisma: {

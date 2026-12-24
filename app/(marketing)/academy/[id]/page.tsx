@@ -31,7 +31,7 @@ const CATEGORY_LABEL_KEYS: Record<TutorialCategory, string> = {
 const CATEGORY_LABELS: Record<TutorialCategory, string> = {
   GETTING_STARTED: 'Getting Started',
   PLATFORM_WALKTHROUGH: 'Platform Walkthrough',
-  TRADING_STRATEGIES: 'Trading Strategies',
+  TRADING_STRATEGIES: 'Chart Analysis',
   RISK_MANAGEMENT: 'Risk Management',
   MARKET_ANALYSIS: 'Market Analysis',
 };

@@ -64,7 +64,7 @@ import {
 } from '@/lib/stripe/subscription-actions';
 import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import { tierForStripeStatus } from '@/lib/stripe/tier-rule';
-import { TRIAL_CONFIG } from '@/lib/tier-config';
+import { getPlanTerms } from '@/lib/billing/plan-terms';
 
 /**
  * Subscription/AffiliateProfile no longer carry a `user` relation (Session
@@ -302,6 +302,7 @@ export async function handleCheckoutCompleted(
         subscriptionId,
         customerId,
       });
+      const { trialDays } = await getPlanTerms();
       // The guard answers for this delivery only: on a retry, a trial it ended
       // the first time can look untouched. Stripe says whether it still runs.
       newTrial = card.trialStands && (await isStillTrialing(subscriptionId));
@@ -312,10 +313,7 @@ export async function handleCheckoutCompleted(
           path: 'card',
           startedAt,
           endsAt: card.trialStands
-            ? new Date(
-                startedAt.getTime() +
-                  TRIAL_CONFIG.DURATION_DAYS * 24 * 60 * 60 * 1000
-              )
+            ? new Date(startedAt.getTime() + trialDays * 24 * 60 * 60 * 1000)
             : startedAt,
           ...(card.trialStands ? {} : { excluded: 'duplicate' }),
         },

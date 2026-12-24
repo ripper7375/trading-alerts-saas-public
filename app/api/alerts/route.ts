@@ -21,12 +21,8 @@ import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
-import {
-  PRO_TIER_CONFIG,
-  SYMBOLS,
-  TIMEFRAMES,
-  type Tier,
-} from '@/lib/tier-config';
+import { getPlanTerms } from '@/lib/billing/plan-terms';
+import { SYMBOLS, TIMEFRAMES, type Tier } from '@/lib/tier-config';
 
 /**
  * Zod schema for creating an alert.
@@ -148,7 +144,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
  *
  * Create a new alert.
  * V8: Alerts are a PRO-exclusive feature — FREE users are blocked with 403.
- * PRO users may hold up to 100 alerts on XAUUSD M5/M15.
+ * PRO users may hold up to the admin's alert limit on XAUUSD M5/M15.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
@@ -177,10 +173,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // V8: strict block — alerts are a PRO feature
     if (tier === 'FREE') {
+      const { maxAlerts } = await getPlanTerms();
       return NextResponse.json(
         {
           error: 'Alerts are a PRO feature',
-          message: `Price alerts are exclusive to the PRO tier. Upgrade to create up to ${PRO_TIER_CONFIG.maxAlerts} alerts on XAUUSD M5/M15, plus drawing-engine line alerts and multi-timeframe visualization.`,
+          message: `Price alerts are exclusive to the PRO tier. Upgrade to create up to ${maxAlerts} alerts on XAUUSD M5/M15, plus drawing-engine line alerts and multi-timeframe visualization.`,
           code: 'PRO_FEATURE',
           upgradeUrl: '/pricing',
         },
@@ -215,8 +212,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { symbol, timeframe, conditionType, targetValue, name } =
       validation.data as CreateAlertInput;
 
-    // Check alert limit (PRO: 100)
-    const limit = PRO_TIER_CONFIG.maxAlerts;
+    // Check alert limit (admin setting)
+    const { maxAlerts: limit } = await getPlanTerms();
 
     const currentAlertCount = await prisma.alert.count({
       where: {

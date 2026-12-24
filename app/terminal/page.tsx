@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
     { key: 'terminal.meta_title', fallback: 'Terminal | DavinTrade' },
     {
       key: 'terminal.meta_description',
-      fallback: 'Real-Time XAUUSD Quantitative Trading Terminal',
+      fallback: 'XAUUSD quantitative price analytics workspace',
     }
   );
 }

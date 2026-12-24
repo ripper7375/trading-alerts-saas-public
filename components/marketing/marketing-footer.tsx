@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { BusinessContact } from '@/components/legal/business-contact';
 import { CookieSettingsTrigger } from '@/components/consent/cookie-settings-trigger';
 import { useLocale } from '@/lib/context/locale-context';
+import { LEGAL_NAME, legalEntityLine } from '@/lib/legal/entity';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
 export function MarketingFooter() {
@@ -41,9 +43,24 @@ export function MarketingFooter() {
               )}
             </p>
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <span>© {new Date().getFullYear()} DavinTrade LLC</span>
+              <span>
+                © {new Date().getFullYear()} {LEGAL_NAME}
+              </span>
               <span>•</span>
               <span>{t('All rights reserved.')}</span>
+            </div>
+            <div className="max-w-sm space-y-1 text-[11px] leading-relaxed text-muted-foreground">
+              <p>{legalEntityLine(t)}</p>
+              <p>
+                {t('legal.support', 'Support')}:{' '}
+                <a
+                  href="mailto:support@davintrade.app"
+                  className="underline underline-offset-4"
+                >
+                  support@davintrade.app
+                </a>
+              </p>
+              <BusinessContact />
             </div>
           </div>
 
@@ -79,14 +96,6 @@ export function MarketingFooter() {
               </li>
               <li>
                 <Link
-                  href="/changelog"
-                  className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
-                >
-                  {t('Changelog')}
-                </Link>
-              </li>
-              <li>
-                <Link
                   href="/status"
                   className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
                 >
@@ -115,7 +124,7 @@ export function MarketingFooter() {
                   href="/blog"
                   className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
                 >
-                  {t('Trading Insights Blog')}
+                  {t('Insights Blog')}
                 </Link>
               </li>
               <li>
@@ -195,6 +204,14 @@ export function MarketingFooter() {
               </li>
               <li>
                 <Link
+                  href="/terms#refunds"
+                  className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
+                >
+                  {t('legal.refunds_title', 'Refunds and Cancellation')}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/disclaimer"
                   className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
                 >
@@ -218,9 +235,15 @@ export function MarketingFooter() {
 
         {/* Bottom Disclaimer Strip */}
         <div className="mt-10 border-t border-border pt-6 text-center text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mx-auto mb-2 max-w-4xl font-semibold">
+            {t(
+              'legal.no_execution',
+              'DavinTrade is not a broker. It places no orders, holds no client funds and connects to no brokerage account.'
+            )}
+          </p>
           <p className="mx-auto max-w-4xl">
             {t(
-              'Risk Disclosure: Trading Forex, CFDs, and precious metals on margin carries high risk and may not be suitable for all investors. DavinTrade provides algorithmic and quantitative analysis tools for informational purposes and does not provide financial or investment advice.'
+              'Risk Disclosure: Gold prices can be volatile, and price reference data may be delayed or inaccurate. DavinTrade provides quantitative analysis for information only. It is not investment advice, gives no buy or sell signals and promises no result.'
             )}
           </p>
         </div>

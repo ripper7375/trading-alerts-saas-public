@@ -25,7 +25,7 @@ export default async function CareersPage() {
             {t('Careers at DavinTrade AI')}
           </Badge>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 md:text-5xl">
-            {t('Build the Future of Quantitative Trading Intelligence')}
+            {t('Build the Future of Gold Price Analytics')}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
             {t(
@@ -47,7 +47,7 @@ export default async function CareersPage() {
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {t(
-                "We don't have any roles posted at the moment, but we're always interested in hearing from engineers who care about trading systems, AI research, or fintech UX. Openings will be listed here when we have them."
+                "We don't have any roles posted at the moment, but we're always interested in hearing from engineers who care about market data systems, AI research, or fintech UX. Openings will be listed here when we have them."
               )}
             </p>
             <a

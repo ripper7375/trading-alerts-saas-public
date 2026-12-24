@@ -18,10 +18,10 @@ export default async function BlogPage() {
               {t('DavinTrade Research & Insights')}
             </Badge>
             <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 md:text-5xl">
-              {t('Trading Intelligence Blog')}
+              {t('Gold Price Analytics Blog')}
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              {t('Notes on quantitative trading and gold market structure.')}
+              {t('Notes on quantitative analysis and gold price structure.')}
             </p>
           </div>
 

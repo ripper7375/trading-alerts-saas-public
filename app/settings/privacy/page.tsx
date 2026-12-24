@@ -52,7 +52,7 @@ const visibilityOptions: {
     labelKey: 'settings.privacy.visibility_public',
     label: 'Public',
     descKey: 'settings.privacy.visibility_public_desc',
-    description: 'Anyone can view your profile and trading stats',
+    description: 'Anyone can view your profile and activity statistics',
   },
   {
     value: 'private',
@@ -149,7 +149,7 @@ export default function PrivacySettingsPage(): React.ReactElement {
         <p className="mb-4 text-sm text-muted-foreground">
           {t(
             'settings.privacy.profile_visibility_desc',
-            'Control who can see your profile and trading activity.'
+            'Control who can see your profile and activity.'
           )}
         </p>
         <div className="space-y-3">
@@ -197,7 +197,7 @@ export default function PrivacySettingsPage(): React.ReactElement {
                 <Label className="font-semibold text-foreground">
                   {t(
                     'settings.privacy.show_trading_stats',
-                    'Show Trading Statistics'
+                    'Show Activity Statistics'
                   )}
                 </Label>
                 <p className="text-sm text-muted-foreground">

@@ -31,6 +31,7 @@ import {
 import { getServerLanguage } from '@/lib/i18n/server-locale';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { getAffiliateConfigFromDB } from '@/lib/affiliate/db';
+import { figureText } from '@/lib/utils/figure-text';
 
 export default async function PublicAffiliateResourcesPage(): Promise<React.ReactElement> {
   const dict = getDictionary(await getServerLanguage());
@@ -43,7 +44,7 @@ export default async function PublicAffiliateResourcesPage(): Promise<React.Reac
     <div className="mx-auto max-w-5xl space-y-12 px-4 py-12">
       {/* Header */}
       <div className="space-y-4 text-center">
-        <div className="bg-primary/10 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold text-primary">
+        <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary">
           <Share2 className="h-4 w-4" />{' '}
           {dt(
             'affiliate.resources.partner_marketing_toolkit',
@@ -124,20 +125,20 @@ export default async function PublicAffiliateResourcesPage(): Promise<React.Reac
               {dt(
                 'affiliate.resources.promo_discount_codes',
                 '{percent}% Promo Discount Codes'
-              ).replace('{percent}', String(discountPercent))}
+              ).replace('{percent}', figureText(discountPercent))}
             </CardTitle>
             <CardDescription>
               {dt(
                 'affiliate.resources.promo_discount_codes_desc',
                 'Distribute exclusive monthly discount codes offering {percent}% off PRO subscriptions.'
-              ).replace('{percent}', String(discountPercent))}
+              ).replace('{percent}', figureText(discountPercent))}
             </CardDescription>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
             {dt(
               'affiliate.resources.promo_discount_codes_body',
               'Provide tangible value to your trading audience while earning {percent}% recurring net commissions.'
-            ).replace('{percent}', String(commissionPercent))}
+            ).replace('{percent}', figureText(commissionPercent))}
           </CardContent>
         </Card>
 
@@ -169,11 +170,11 @@ export default async function PublicAffiliateResourcesPage(): Promise<React.Reac
       </div>
 
       {/* Program Highlights */}
-      <div className="bg-muted/40 space-y-6 rounded-2xl border p-8">
+      <div className="space-y-6 rounded-2xl border bg-muted/40 p-8">
         <h2 className="text-center text-2xl font-bold text-foreground sm:text-left">
           {dt(
             'affiliate.resources.why_partner',
-            'Why Partner with Trading Alerts SaaS?'
+            'Why Partner with DavinTrade?'
           )}
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -28,7 +28,10 @@ jest.mock('@/lib/context/locale-context', () => {
   return {
     useLocale: () => ({
       language: 'en-US',
-      t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key,
+      t: (key: string, fallback?: string) =>
+        jest
+          .requireActual('@/lib/billing/plan-terms-text')
+          .fillPlanTerms(dictionary[key] ?? fallback ?? key),
     }),
   };
 });

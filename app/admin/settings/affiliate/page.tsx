@@ -18,13 +18,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLocale } from '@/lib/context/locale-context';
+import { figureText } from '@/lib/utils/figure-text';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 interface ConfigValue {
-  value: number;
+  value: number | null;
   updatedBy: string | null;
   updatedAt: string;
 }
@@ -37,7 +38,15 @@ interface AffiliateSettings {
   threeDayPrice: ConfigValue;
   annualPrice: ConfigValue;
   fourMonthPrice: ConfigValue;
+  trialDays: ConfigValue;
+  maxAlerts: ConfigValue;
 }
+
+const asInput = (value: number): number | '' =>
+  Number.isFinite(value) ? value : '';
+
+const asSaved = (value: number): number | undefined =>
+  Number.isFinite(value) ? value : undefined;
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // COMPONENT
@@ -56,14 +65,19 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Form state
-  const [discountPercent, setDiscountPercent] = useState<number>(20);
-  const [commissionPercent, setCommissionPercent] = useState<number>(20);
-  const [codesPerMonth, setCodesPerMonth] = useState<number>(15);
-  const [basePrice, setBasePrice] = useState<number>(29);
-  const [threeDayPrice, setThreeDayPrice] = useState<number>(1.99);
-  const [annualPrice, setAnnualPrice] = useState<number>(290);
-  const [fourMonthPrice, setFourMonthPrice] = useState<number>(80);
+  // Form state. NaN is an empty field: no figure is shown until the saved one
+  // has been read.
+  const [discountPercent, setDiscountPercent] = useState<number>(Number.NaN);
+  const [commissionPercent, setCommissionPercent] = useState<number>(
+    Number.NaN
+  );
+  const [codesPerMonth, setCodesPerMonth] = useState<number>(Number.NaN);
+  const [basePrice, setBasePrice] = useState<number>(Number.NaN);
+  const [threeDayPrice, setThreeDayPrice] = useState<number>(Number.NaN);
+  const [annualPrice, setAnnualPrice] = useState<number>(Number.NaN);
+  const [fourMonthPrice, setFourMonthPrice] = useState<number>(Number.NaN);
+  const [trialDays, setTrialDays] = useState<number>(Number.NaN);
+  const [maxAlerts, setMaxAlerts] = useState<number>(Number.NaN);
   const [reason, setReason] = useState<string>('');
 
   // Fetch current settings
@@ -84,13 +98,15 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
       setSettings(data);
 
       // Initialize form with current values
-      setDiscountPercent(data.discountPercent.value);
-      setCommissionPercent(data.commissionPercent.value);
-      setCodesPerMonth(data.codesPerMonth.value);
-      setBasePrice(data.basePrice.value);
-      setThreeDayPrice(data.threeDayPrice.value);
-      setAnnualPrice(data.annualPrice.value);
-      setFourMonthPrice(data.fourMonthPrice.value);
+      setDiscountPercent(data.discountPercent.value ?? Number.NaN);
+      setCommissionPercent(data.commissionPercent.value ?? Number.NaN);
+      setCodesPerMonth(data.codesPerMonth.value ?? Number.NaN);
+      setBasePrice(data.basePrice.value ?? Number.NaN);
+      setThreeDayPrice(data.threeDayPrice.value ?? Number.NaN);
+      setAnnualPrice(data.annualPrice.value ?? Number.NaN);
+      setFourMonthPrice(data.fourMonthPrice.value ?? Number.NaN);
+      setTrialDays(data.trialDays?.value ?? Number.NaN);
+      setMaxAlerts(data.maxAlerts?.value ?? Number.NaN);
     } catch (err) {
       setError(
         err instanceof Error
@@ -119,13 +135,16 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          discountPercent,
-          commissionPercent,
-          codesPerMonth,
-          basePrice,
-          threeDayPrice,
-          annualPrice,
-          fourMonthPrice,
+          // an empty field is left as it is stored
+          discountPercent: asSaved(discountPercent),
+          commissionPercent: asSaved(commissionPercent),
+          codesPerMonth: asSaved(codesPerMonth),
+          basePrice: asSaved(basePrice),
+          threeDayPrice: asSaved(threeDayPrice),
+          annualPrice: asSaved(annualPrice),
+          fourMonthPrice: asSaved(fourMonthPrice),
+          trialDays: asSaved(trialDays),
+          maxAlerts: asSaved(maxAlerts),
           reason: reason || undefined,
         }),
       });
@@ -234,7 +253,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     min="0"
                     max="100"
                     step="0.1"
-                    value={discountPercent}
+                    value={asInput(discountPercent)}
                     onChange={(e) =>
                       setDiscountPercent(parseFloat(e.target.value))
                     }
@@ -274,7 +293,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     min="0"
                     max="100"
                     step="0.1"
-                    value={commissionPercent}
+                    value={asInput(commissionPercent)}
                     onChange={(e) =>
                       setCommissionPercent(parseFloat(e.target.value))
                     }
@@ -310,7 +329,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     id="codesPerMonth"
                     min="1"
                     max="100"
-                    value={codesPerMonth}
+                    value={asInput(codesPerMonth)}
                     onChange={(e) =>
                       setCodesPerMonth(parseInt(e.target.value, 10))
                     }
@@ -342,7 +361,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     id="basePrice"
                     min="0"
                     step="0.01"
-                    value={basePrice}
+                    value={asInput(basePrice)}
                     onChange={(e) => setBasePrice(parseFloat(e.target.value))}
                   />
                   <p className="text-xs text-muted-foreground">
@@ -366,7 +385,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     id="threeDayPrice"
                     min="0"
                     step="0.01"
-                    value={threeDayPrice}
+                    value={asInput(threeDayPrice)}
                     onChange={(e) =>
                       setThreeDayPrice(parseFloat(e.target.value))
                     }
@@ -389,7 +408,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     id="annualPrice"
                     min="0"
                     step="0.01"
-                    value={annualPrice}
+                    value={asInput(annualPrice)}
                     onChange={(e) => setAnnualPrice(parseFloat(e.target.value))}
                   />
                   <p className="text-xs text-muted-foreground">
@@ -413,7 +432,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     id="fourMonthPrice"
                     min="0"
                     step="0.01"
-                    value={fourMonthPrice}
+                    value={asInput(fourMonthPrice)}
                     onChange={(e) =>
                       setFourMonthPrice(parseFloat(e.target.value))
                     }
@@ -422,6 +441,60 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     {t(
                       'admin.affiliates.four_month_price_desc',
                       'PRO price in USD for four months, billed once every four months. Sold only while the pricing flag is on. Existing subscribers keep their price.'
+                    )}
+                  </p>
+                </div>
+
+                {/* Free trial length */}
+                <div className="space-y-1">
+                  <Label htmlFor="trialDays">
+                    {t(
+                      'admin.affiliates.trial_days',
+                      'Free trial length (days)'
+                    )}
+                  </Label>
+                  <Input
+                    type="number"
+                    id="trialDays"
+                    min="1"
+                    max="90"
+                    step="1"
+                    value={asInput(trialDays)}
+                    onChange={(e) =>
+                      setTrialDays(Number(e.target.value || 'NaN'))
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      'admin.affiliates.trial_days_desc',
+                      'Applies to trials started from now on. Pages follow within a few minutes.'
+                    )}
+                  </p>
+                </div>
+
+                {/* PRO alert limit */}
+                <div className="space-y-1">
+                  <Label htmlFor="maxAlerts">
+                    {t(
+                      'admin.affiliates.max_alerts',
+                      'Active alerts per PRO member'
+                    )}
+                  </Label>
+                  <Input
+                    type="number"
+                    id="maxAlerts"
+                    min="1"
+                    max="1000"
+                    step="1"
+                    value={asInput(maxAlerts)}
+                    onChange={(e) =>
+                      setMaxAlerts(Number(e.target.value || 'NaN'))
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      'admin.affiliates.max_alerts_desc',
+                      'Lowering it keeps existing alerts; members cannot add more until they are under the limit.'
                     )}
                   </p>
                 </div>
@@ -453,7 +526,11 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                 </div>
 
                 {/* Submit Button */}
-                <Button type="submit" disabled={saving} className="w-full">
+                <Button
+                  type="submit"
+                  disabled={saving || !settings}
+                  className="w-full"
+                >
                   {saving ? t('Saving...') : t('Save Changes', 'Save Changes')}
                 </Button>
               </form>
@@ -486,7 +563,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     {t(
                       'admin.affiliates.discount_pct',
                       'Discount ({n}%):'
-                    ).replace('{n}', String(discountPercent))}
+                    ).replace('{n}', figureText(discountPercent))}
                   </span>
                   <span className="font-medium">
                     -{formatCurrency((basePrice * discountPercent) / 100)}
@@ -505,7 +582,7 @@ export default function AdminAffiliateSettingsPage(): React.ReactElement {
                     {t(
                       'admin.affiliates.affiliate_earns_pct',
                       'Affiliate Earns ({n}%):'
-                    ).replace('{n}', String(commissionPercent))}
+                    ).replace('{n}', figureText(commissionPercent))}
                   </span>
                   <span className="font-semibold">
                     {formatCurrency(exampleCommission)}

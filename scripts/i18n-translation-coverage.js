@@ -54,7 +54,7 @@ const NO_TRANSLATION_NEEDED = new Set([
   'DavinTrade',
   'DavinTrade AI',
   'Davin AI',
-  'Gold Trade',
+  'XAUUSD Quantitative Research',
   'YouTube',
   'Stripe',
   'dLocal',

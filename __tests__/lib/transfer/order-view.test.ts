@@ -5,7 +5,7 @@
 /**
  * WP-B2: what the customer is shown for an order. Built on the server: the QR
  * payload carries the amount, and the screen says, BEFORE paying, that the
- * seller is DavinTrade LLC and that the banking app will show the configured
+ * seller is DavinTrade App and that the banking app will show the configured
  * payee name. Internal columns (slip key and hash, who approved, reject reason
  * of another review) are never included.
  */
@@ -69,7 +69,7 @@ describe('orderView', () => {
   it('says who the seller is and what the banking app will show, before paying', () => {
     const { notice } = orderView(ORDER, CONFIG, NOW);
     expect(notice).toEqual({
-      seller: 'DavinTrade LLC',
+      seller: 'DavinTrade App',
       payeeName: 'Payee Name',
     });
   });

@@ -600,7 +600,7 @@ export function NotificationList(): React.JSX.Element {
               <p className="mb-4 mt-1 text-sm text-gray-500">
                 {t(
                   'notifications.alert_pro_desc',
-                  'Upgrade to create up to 100 price alerts on XAUUSD M5/M15 and get notified when they trigger.'
+                  'Upgrade to create up to {maxAlerts} price alerts on XAUUSD M5/M15 and get notified when they trigger.'
                 )}
               </p>
               <Button

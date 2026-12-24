@@ -15,19 +15,24 @@ import {
 } from '@/lib/ads/post-preview-modal';
 import { PREVIEW_STORAGE_KEY } from '@/lib/ads/preview-clock';
 import enUS from '@/lib/i18n/dictionaries/en-US.json';
+import { fillPlanTerms } from '@/lib/billing/plan-terms-text';
 import { PRO_TIER_CONFIG } from '@/lib/tier-config';
 
 jest.mock('@/lib/context/locale-context', () => ({
   useLocale: () => ({
     t: (key: string, fallback?: string) =>
-      (
-        jest.requireActual('@/lib/i18n/dictionaries/en-US.json') as Record<
-          string,
-          string
-        >
-      )[key] ??
-      fallback ??
-      key,
+      jest
+        .requireActual('@/lib/billing/plan-terms-text')
+        .fillPlanTerms(
+          (
+            jest.requireActual('@/lib/i18n/dictionaries/en-US.json') as Record<
+              string,
+              string
+            >
+          )[key] ??
+            fallback ??
+            key
+        ),
     formatCurrency: (usd: number) => `US$${usd.toFixed(2)}`,
   }),
   Translated: ({ fallback }: { fallback: string }) => <>{fallback}</>,
@@ -281,8 +286,12 @@ describe('what it says', () => {
     openModal();
     expect(text()).toContain('then US$37.00 / month');
     expect(text()).toContain('US$0.00');
-    expect(text()).toContain(en['terminalAds.freeModal.description']);
-    expect(text()).toContain(en['terminalAds.end.small_print']);
+    expect(text()).toContain(
+      fillPlanTerms(en['terminalAds.freeModal.description'] as string)
+    );
+    expect(text()).toContain(
+      fillPlanTerms(en['terminalAds.end.small_print'] as string)
+    );
   });
 
   it('names the watermark difference and the real alert limit', () => {

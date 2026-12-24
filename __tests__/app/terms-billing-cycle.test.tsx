@@ -5,6 +5,9 @@
  */
 import { render, screen } from '@testing-library/react';
 
+jest.mock('@/lib/billing/public-config', () => ({
+  seedPublicConfig: async () => ({ source: 'fallback', publicPlans: [] }),
+}));
 jest.mock('@/lib/i18n/server-translator', () => ({
   getServerTranslator: async () => (key: string) => key,
 }));

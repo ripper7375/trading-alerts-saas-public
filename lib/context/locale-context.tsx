@@ -49,7 +49,10 @@ import {
   loadDictionary,
   peekDictionary,
   type Dictionary,
+  CHUNKED_LANGUAGES,
 } from '@/lib/i18n/client-dictionaries';
+import { fillPlanTerms } from '@/lib/billing/plan-terms-text';
+import { usePlanTerms } from '@/lib/context/plan-terms-context';
 import { translate } from '@/lib/i18n/translate';
 
 export type { LocalePreferences };
@@ -253,9 +256,16 @@ function SeedDictionary({
   children: (dictionary: Dictionary) => React.ReactElement;
 }): React.ReactElement {
   const ready = peekDictionary(language);
-  // `use()` is the last thing this component does, and conditional by design.
+  // `use()` is the last thing this component does. A chunked language is read
+  // through it by every render that has to wait for it, and by every later one
+  // that already has it (a loaded dictionary does not suspend): calling it only
+  // while loading makes React report "called use() to suspend in a previous
+  // render but did not call use() when it finished". English is in the bundle
+  // and never waits, and a render that started in the browser never does.
+  const read =
+    CHUNKED_LANGUAGES.includes(language) && (wait || ready !== undefined);
   return children(
-    ready ?? (wait ? use(loadDictionary(language)) : BASE_DICTIONARY)
+    read ? use(loadDictionary(language)) : (ready ?? BASE_DICTIONARY)
   );
 }
 
@@ -500,10 +510,11 @@ function LocaleProviderBody({
   );
 
   // The same lookup rule the server's `getServerTranslator()` uses.
+  const planTerms = usePlanTerms();
   const t = useCallback(
     (keyOrText: string, fallback?: string): string =>
-      translate(dictionary, keyOrText, fallback),
-    [dictionary]
+      fillPlanTerms(translate(dictionary, keyOrText, fallback), planTerms),
+    [dictionary, planTerms]
   );
 
   const value = useMemo<LocaleContextType>(() => {
@@ -583,7 +594,12 @@ export function useOptionalTranslation(): (
   fallback?: string
 ) => string {
   const context = useContext(LocaleContext);
-  return context?.t ?? ((key: string, fallback?: string) => fallback ?? key);
+  const planTerms = usePlanTerms();
+  return (
+    context?.t ??
+    ((key: string, fallback?: string) =>
+      fillPlanTerms(fallback ?? key, planTerms))
+  );
 }
 
 /**

@@ -90,6 +90,37 @@ describe('Landing and Auth Navigation (Items 1 & 2)', () => {
     });
   });
 
+  describe('LandingHero image (APP-04)', () => {
+    it('shows one research image per theme, chosen by CSS, and no slides', () => {
+      mockUseSession.mockReturnValue({
+        data: null,
+        status: 'unauthenticated',
+      });
+
+      renderWithLocale(<LandingHero />);
+      const images = screen.getAllByAltText(
+        'DavinTrade mascot studying mathematical formulas and charts'
+      );
+
+      expect(images).toHaveLength(2);
+      const [light, dark] = images as [HTMLElement, HTMLElement];
+      expect(light.getAttribute('src')).toContain(
+        'davintrade-research-light-revised1.jpeg'
+      );
+      expect(light).toHaveClass('dark:hidden');
+      expect(dark.getAttribute('src')).toContain(
+        'davintrade-research-dark-revised1.jpeg'
+      );
+      expect(dark).toHaveClass('hidden', 'dark:block');
+      // lazy images that are not displayed are never fetched
+      for (const image of images) {
+        expect(image).toHaveAttribute('loading', 'lazy');
+        expect(image).toHaveAttribute('fetchpriority', 'high');
+      }
+      expect(document.body.innerHTML).not.toContain('mathematic-trading');
+    });
+  });
+
   describe('Item 1: LandingHero CTA button navigation', () => {
     it('navigates to sign in page (/login) when not logged in', () => {
       mockUseSession.mockReturnValue({

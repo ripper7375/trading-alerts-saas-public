@@ -1,6 +1,6 @@
 /**
  * The receipt of a Thai bank-transfer payment (WP-B3). The seller is always
- * DavinTrade LLC (not the configurable dLocal seller block), the receiving
+ * DavinTrade App (not the configurable dLocal seller block), the receiving
  * channel is the configured Thai payee name, and the amounts are the USD price
  * and the baht actually received.
  *
@@ -19,7 +19,7 @@ import {
 } from './dlocal-receipt';
 import { impliedExchangeRate, roundMoney } from './invoice-amounts';
 
-export const TRANSFER_SELLER_NAME = 'DavinTrade LLC';
+export const TRANSFER_SELLER_NAME = 'DavinTrade App';
 
 export function buildTransferReceipt(
   payment: {

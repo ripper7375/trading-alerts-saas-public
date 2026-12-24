@@ -70,7 +70,7 @@ describe('Arabic', () => {
       screen.getByRole('heading', { name: 'المستويات' })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'مناطق الدخول' })
+      screen.getByRole('heading', { name: 'مناطق السعر (الدعم / المقاومة)' })
     ).toBeInTheDocument();
     expect(screen.getByTestId('status-pill')).toHaveTextContent('مباشر');
   });
@@ -201,10 +201,10 @@ describe('the codes never change with the language', () => {
       await arrived(
         language,
         {
-          'en-US': 'Entry zones',
-          de: 'Einstiegszonen',
-          ar: 'مناطق الدخول',
-          th: 'โซนเข้าเทรด',
+          'en-US': 'Price zones (support / resistance)',
+          de: 'Preiszonen (Unterstützung / Widerstand)',
+          ar: 'مناطق السعر (الدعم / المقاومة)',
+          th: 'โซนราคา (แนวรับ / แนวต้าน)',
         }[language] as string
       );
       seen[language] = codesOf();
@@ -220,7 +220,7 @@ describe('the codes never change with the language', () => {
     const result = report();
     const zone = result.report.zones[0]!;
     renderIn(<Report1Card result={result} />, 'de');
-    await arrived('de', 'Einstiegszonen');
+    await arrived('de', 'Preiszonen (Unterstützung / Widerstand)');
     const block = within(screen.getAllByTestId('zone')[0] as HTMLElement);
     const text = formatPrice(zone.reference_price, 'de');
     expect(text).toMatch(/^\d\.\d{3},\d{2}$/);
@@ -232,28 +232,30 @@ describe('the codes never change with the language', () => {
 
   it('German chrome, Thai chrome: the words are the language’s, the headings are there', async () => {
     const german = renderIn(<Report1Card result={report()} />, 'de');
-    await arrived('de', 'Einstiegszonen');
+    await arrived('de', 'Preiszonen (Unterstützung / Widerstand)');
     expect(
       screen.getByRole('heading', { name: 'Marktanalyse' })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Einstiegszonen' })
+      screen.getByRole('heading', {
+        name: 'Preiszonen (Unterstützung / Widerstand)',
+      })
     ).toBeInTheDocument();
     expect(
       within(screen.getByTestId('direction-line')).getByTestId('bias-pill')
-    ).toHaveTextContent('Long (Kauf)');
+    ).toHaveTextContent('Aufwärtstendenz');
     german.unmount();
     renderIn(<Report1Card result={report()} />, 'th');
-    await arrived('th', 'โซนเข้าเทรด');
+    await arrived('th', 'โซนราคา (แนวรับ / แนวต้าน)');
     expect(
       screen.getByRole('heading', { name: 'การวิเคราะห์ตลาด' })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'โซนเข้าเทรด' })
+      screen.getByRole('heading', { name: 'โซนราคา (แนวรับ / แนวต้าน)' })
     ).toBeInTheDocument();
     expect(
       within(screen.getByTestId('direction-line')).getByTestId('bias-pill')
-    ).toHaveTextContent('ลอง (ซื้อ)');
+    ).toHaveTextContent('แนวโน้มขาขึ้น');
   });
 });
 

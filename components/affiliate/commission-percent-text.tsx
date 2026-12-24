@@ -1,6 +1,7 @@
 'use client';
 
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { figureText } from '@/lib/utils/figure-text';
 
 /**
  * A sentence of a Server Component page that quotes the live commission rate.
@@ -16,5 +17,5 @@ export function CommissionPercentText({
   template: string;
 }): React.ReactElement {
   const { commissionPercent } = useAffiliateConfig();
-  return <>{template.replace('{percent}', String(commissionPercent))}</>;
+  return <>{template.replace('{percent}', figureText(commissionPercent))}</>;
 }

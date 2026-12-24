@@ -3,7 +3,7 @@
  * server so the QR payload carries this order's amount and the notice cannot
  * be edited by the client.
  *
- * Before paying the customer is told two things: the seller is DavinTrade LLC,
+ * Before paying the customer is told two things: the seller is DavinTrade App,
  * and their banking app will show the configured payee name. Only an order that
  * is still waiting for its slip shows the QR and the bank details; an expired,
  * reviewed, approved or refunded order shows neither. Internal columns (user
@@ -18,7 +18,7 @@ import { effectiveStatus, type TransferOrderRow } from './orders';
 import { buildPromptPayPayload } from './promptpay';
 
 /** The legal seller, named to the customer before they pay. */
-export const SELLER_NAME = 'DavinTrade LLC';
+export const SELLER_NAME = 'DavinTrade App';
 
 export interface OrderView {
   reference: string;

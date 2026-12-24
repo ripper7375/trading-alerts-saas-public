@@ -94,8 +94,11 @@ export function AppearanceProvider({
 }): React.ReactElement {
   const [settings, setSettings] = useState<AppearanceSettings>(initialSettings);
   const [isPending, startTransition] = useTransition();
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
-    resolveThemeClass(initialSettings.theme)
+  // The first render must be the server's: it cannot know the OS scheme and
+  // renders 'system' as dark. Reading it here made hydration fail on a light
+  // machine; the layout effect below corrects it before the first paint.
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(
+    initialSettings.theme === 'system' ? 'dark' : initialSettings.theme
   );
 
   // Apply CSS variables/data-accent whenever settings change.

@@ -50,7 +50,9 @@ describe('Report 1', () => {
       result.report.headline
     );
     const direction = within(screen.getByTestId('direction-line'));
-    expect(direction.getByTestId('bias-pill')).toHaveTextContent('Long (buy)');
+    expect(direction.getByTestId('bias-pill')).toHaveTextContent(
+      'Upward tendency'
+    );
     expect(direction.getByText('Counter-trend')).toBeInTheDocument();
     expect(direction.getByText('Day trader')).toBeInTheDocument();
     expect(
@@ -70,7 +72,7 @@ describe('Report 1', () => {
     renderIn(<Report1Card result={short()} />);
     const direction = within(screen.getByTestId('direction-line'));
     expect(direction.getByTestId('bias-pill')).toHaveTextContent(
-      'Short (sell)'
+      'Downward tendency'
     );
     expect(direction.getByText('Scalper')).toBeInTheDocument();
   });
@@ -80,7 +82,7 @@ describe('Report 1', () => {
     const names = [
       'M15 and M5 alignment',
       'Levels',
-      'Entry zones',
+      'Price zones (support / resistance)',
       'What would change the picture',
       'Risks and news',
     ];
@@ -141,7 +143,9 @@ describe('Report 1', () => {
       const block = within(zones[index] as HTMLElement);
       expect(block.getByText(`Zone ${zone.zone_id}`)).toBeInTheDocument();
       expect(
-        block.getByText(zone.bias === 'LONG' ? 'Long zone' : 'Short zone')
+        block.getByText(
+          zone.bias === 'LONG' ? 'Support zone' : 'Resistance zone'
+        )
       ).toBeInTheDocument();
       expect(
         block.getByText(formatPrice(zone.low, 'en-US'))
@@ -626,7 +630,9 @@ describe('the answer from the sensor board', () => {
   it('states the direction the reading gave when it has one, and the board line by line', () => {
     const result = resultOfKind('fixed-model-down', 'FIXED_ANSWER');
     renderIn(<FixedAnswerCard result={result} />);
-    expect(screen.getByTestId('bias-pill')).toHaveTextContent('Long (buy)');
+    expect(screen.getByTestId('bias-pill')).toHaveTextContent(
+      'Upward tendency'
+    );
     const lines = screen.getAllByTestId('board-line');
     expect(lines).toHaveLength(result.fixed.board.length);
     result.fixed.board.forEach((line, index) => {

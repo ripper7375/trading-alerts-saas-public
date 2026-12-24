@@ -19,6 +19,7 @@
  * @module lib/affiliate/db
  */
 
+import { PriceUnavailableError } from '@/lib/billing/price-unavailable';
 import 'server-only';
 
 import { prisma } from '@/lib/db/prisma';
@@ -79,13 +80,15 @@ export async function getAffiliateConfigFromDB(): Promise<DynamicAffiliateConfig
         configMap['affiliate_codes_per_month'] || '15',
         10
       ),
-      basePriceUsd: parseFloat(configMap['affiliate_base_price'] || '29.0'),
+      // NaN with no row: a price is never assumed (charges use the strict
+      // getters, which refuse)
+      basePriceUsd: parseFloat(configMap['affiliate_base_price'] ?? ''),
       threeDayPriceUsd: parseFloat(
-        configMap['affiliate_three_day_price'] || '1.99'
+        configMap['affiliate_three_day_price'] ?? ''
       ),
-      annualPriceUsd: parseFloat(configMap['affiliate_annual_price'] || '290'),
+      annualPriceUsd: parseFloat(configMap['affiliate_annual_price'] ?? ''),
       fourMonthPriceUsd: parseFloat(
-        configMap['affiliate_four_month_price'] || '80'
+        configMap['affiliate_four_month_price'] ?? ''
       ),
     };
   } catch (error) {
@@ -98,21 +101,52 @@ export async function getAffiliateConfigFromDB(): Promise<DynamicAffiliateConfig
       discountPercent: AFFILIATE_CONFIG.DISCOUNT_PERCENT,
       commissionPercent: AFFILIATE_CONFIG.COMMISSION_PERCENT,
       codesPerMonth: AFFILIATE_CONFIG.CODES_PER_MONTH,
-      basePriceUsd: AFFILIATE_CONFIG.BASE_PRICE_USD,
-      threeDayPriceUsd: 1.99,
-      annualPriceUsd: 290,
-      fourMonthPriceUsd: 80,
+      basePriceUsd: Number.NaN,
+      threeDayPriceUsd: Number.NaN,
+      annualPriceUsd: Number.NaN,
+      fourMonthPriceUsd: Number.NaN,
     };
   }
 }
+
+/**
+ * One figure that decides what a customer pays. Unlike
+ * `getAffiliateConfigFromDB()` (reports and displays), it never falls back to a
+ * code default.
+ *
+ * @throws PriceUnavailableError when the database does not answer, or the row
+ * is missing or not a number inside `accepts`
+ */
+async function chargeFigure(
+  key: string,
+  accepts: (value: number) => boolean
+): Promise<number> {
+  let value: number;
+  try {
+    const rows = await prisma.systemConfig.findMany({
+      where: { key: { in: [key] } },
+    });
+    value = parseFloat(rows.find((row) => row.key === key)?.value ?? '');
+  } catch (error) {
+    console.error(`[AffiliateConfig] Failed to read ${key}:`, error);
+    throw new PriceUnavailableError(key);
+  }
+  if (!Number.isFinite(value) || !accepts(value)) {
+    console.error(`[AffiliateConfig] ${key} is missing or invalid`);
+    throw new PriceUnavailableError(key);
+  }
+  return value;
+}
+
+const isPrice = (value: number): boolean => value > 0;
+const isPercent = (value: number): boolean => value >= 0 && value <= 100;
 
 /**
  * Get discount percent from SystemConfig
  * @returns Current discount percentage
  */
 export async function getDiscountPercent(): Promise<number> {
-  const config = await getAffiliateConfigFromDB();
-  return config.discountPercent;
+  return chargeFigure('affiliate_discount_percent', isPercent);
 }
 
 /**
@@ -145,8 +179,7 @@ export async function getCodesPerMonth(): Promise<number> {
  * ```
  */
 export async function getBasePriceUsd(): Promise<number> {
-  const config = await getAffiliateConfigFromDB();
-  return config.basePriceUsd;
+  return chargeFigure('affiliate_base_price', isPrice);
 }
 
 /**
@@ -161,8 +194,7 @@ export async function getBasePriceUsd(): Promise<number> {
  * ```
  */
 export async function getThreeDayPriceUsd(): Promise<number> {
-  const config = await getAffiliateConfigFromDB();
-  return config.threeDayPriceUsd;
+  return chargeFigure('affiliate_three_day_price', isPrice);
 }
 
 /**
@@ -170,8 +202,7 @@ export async function getThreeDayPriceUsd(): Promise<number> {
  * @returns Current annual price in USD, billed once a year
  */
 export async function getAnnualPriceUsd(): Promise<number> {
-  const config = await getAffiliateConfigFromDB();
-  return config.annualPriceUsd;
+  return chargeFigure('affiliate_annual_price', isPrice);
 }
 
 /**
@@ -179,6 +210,5 @@ export async function getAnnualPriceUsd(): Promise<number> {
  * @returns Current four-month price in USD, billed once every four months
  */
 export async function getFourMonthPriceUsd(): Promise<number> {
-  const config = await getAffiliateConfigFromDB();
-  return config.fourMonthPriceUsd;
+  return chargeFigure('affiliate_four_month_price', isPrice);
 }

@@ -8,6 +8,10 @@
  * Subscription row is ever written. Every refusal rolls the whole thing back.
  */
 
+// no SystemConfig rows here: the built-in trial length and alert limit apply
+jest.mock('@/lib/billing/plan-terms', () => ({
+  getPlanTerms: jest.fn(async () => ({ trialDays: 7, maxAlerts: 100 })),
+}));
 jest.mock('@/lib/logger', () => ({
   __esModule: true,
   logger: {
@@ -40,10 +44,8 @@ jest.mock('@/lib/db/prisma', () => ({
   prisma: { $transaction: (fn: never) => mockTransaction(fn) },
 }));
 
-import {
-  NO_CARD_TRIAL_DAYS,
-  startNoCardTrial,
-} from '@/lib/trial/start-no-card-trial';
+import { getPlanTerms } from '@/lib/billing/plan-terms';
+import { startNoCardTrial } from '@/lib/trial/start-no-card-trial';
 
 const NOW = new Date('2026-12-11T10:00:00.000Z');
 const input = {
@@ -70,8 +72,15 @@ beforeEach(() => {
 });
 
 describe('startNoCardTrial', () => {
-  it('the trial lasts seven days', () => {
-    expect(NO_CARD_TRIAL_DAYS).toBe(7);
+  it('lasts as long as the admin set', async () => {
+    jest
+      .mocked(getPlanTerms)
+      .mockResolvedValueOnce({ trialDays: 14, maxAlerts: 100 });
+
+    await expect(startNoCardTrial(input)).resolves.toEqual({
+      ok: true,
+      endsAt: new Date('2026-12-25T10:00:00.000Z'),
+    });
   });
 
   it('starts the trial: identity, PRO for seven days, grant, and no Subscription', async () => {

@@ -154,15 +154,6 @@ export function MarketingNavbar() {
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link
-                  href="/changelog"
-                  className="flex cursor-pointer items-center gap-2 text-popover-foreground hover:text-amber-600 dark:hover:text-amber-400"
-                >
-                  <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                  <span>{t('Changelog')}</span>
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link
                   href="/help"
                   className="flex cursor-pointer items-center gap-2 text-popover-foreground hover:text-amber-600 dark:hover:text-amber-400"
                 >

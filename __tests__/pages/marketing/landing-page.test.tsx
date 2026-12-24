@@ -1,7 +1,7 @@
 /**
  * The landing page (T3-b): only the pricing section waits behind a Suspense
- * boundary (it reads `useSearchParams()` for `?ref=`); the ticker, the hero and
- * the features are in the first paint whatever the pricing section is doing.
+ * boundary (it reads `useSearchParams()` for `?ref=`); the hero, the positioning
+ * section and the features are in the first paint whatever the pricing section is doing.
  *
  * @module __tests__/pages/marketing/landing-page.test
  */
@@ -12,8 +12,8 @@ import { act, render, screen } from '@testing-library/react';
 let mockPricingSuspended = false;
 const mockForever = new Promise<never>(() => {});
 
-jest.mock('@/components/landing/ticker-tape', () => ({
-  TickerTape: () => <div data-testid="ticker" />,
+jest.mock('@/components/marketing/positioning-section', () => ({
+  PositioningSection: () => <section data-testid="positioning" />,
 }));
 jest.mock('@/components/landing/landing-hero', () => ({
   LandingHero: () => <section data-testid="hero" />,
@@ -44,17 +44,17 @@ async function renderLanding(): Promise<void> {
 describe('the landing page', () => {
   it('renders every section when the pricing section is ready', async () => {
     await renderLanding();
-    for (const id of ['ticker', 'hero', 'features', 'pricing']) {
+    for (const id of ['hero', 'positioning', 'features', 'pricing']) {
       expect(screen.getByTestId(id)).toBeInTheDocument();
     }
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
-  it('shows the hero, the features and the ticker while pricing is still suspended', async () => {
+  it('shows the hero, the positioning and the features while pricing is still suspended', async () => {
     mockPricingSuspended = true;
     await renderLanding();
 
-    expect(screen.getByTestId('ticker')).toBeInTheDocument();
+    expect(screen.getByTestId('positioning')).toBeInTheDocument();
     expect(screen.getByTestId('hero')).toBeInTheDocument();
     expect(screen.getByTestId('features')).toBeInTheDocument();
     expect(screen.queryByTestId('pricing')).toBeNull();

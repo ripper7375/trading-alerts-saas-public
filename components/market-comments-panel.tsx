@@ -133,7 +133,6 @@ export default function MarketCommentsPanel({
             <p>
               {t('comments.free_tier_feature_4', 'Market Context Analysis')}
             </p>
-            <p>{t('comments.free_tier_feature_5', 'Trade Setup Analysis')}</p>
             <p>{t('comments.free_tier_feature_6', 'EDT Quality Metrics')}</p>
           </div>
 

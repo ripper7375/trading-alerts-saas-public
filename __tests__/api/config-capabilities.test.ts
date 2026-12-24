@@ -6,6 +6,14 @@
  */
 import { GET } from '@/app/api/config/capabilities/route';
 
+// no database here: the admin's terms are the applied defaults
+jest.mock('@/lib/billing/public-config', () => ({
+  seedPublicConfig: jest.fn(async () => ({
+    source: 'fallback',
+    publicPlans: ['monthly', 'yearly'],
+  })),
+}));
+
 const KEYS = ['REPLY_ENABLED', 'REPLY_ALLOWED_USER_IDS'] as const;
 const saved = KEYS.map((key) => [key, process.env[key]] as const);
 

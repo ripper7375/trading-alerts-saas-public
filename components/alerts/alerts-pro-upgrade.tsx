@@ -30,7 +30,7 @@ export function AlertsProUpgrade(): React.JSX.Element {
         <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">
           {t(
             'alerts.upgrade_hero_desc',
-            'PRO members can set up to 100 active price alerts for XAUUSD on M5 and M15, and see in the app which ones have triggered.'
+            'PRO members can set up to {maxAlerts} active price alerts for XAUUSD on M5 and M15, and see in the app which ones have triggered.'
           )}
         </p>
       </div>
@@ -40,7 +40,7 @@ export function AlertsProUpgrade(): React.JSX.Element {
         <div className="rounded-xl border border-border bg-card p-6">
           <Bell className="mb-3 h-6 w-6 text-amber-600 dark:text-amber-400" />
           <h3 className="mb-1 font-semibold text-foreground">
-            {t('alerts.feature_100_title', '100 Price Alerts')}
+            {t('alerts.feature_100_title', '{maxAlerts} Price Alerts')}
           </h3>
           <p className="text-sm text-muted-foreground">
             {t(
@@ -101,7 +101,7 @@ export function AlertsProUpgrade(): React.JSX.Element {
           href="/pricing"
           className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 px-8 py-3 font-semibold text-slate-950 shadow-md shadow-amber-500/20 transition-colors hover:from-amber-400 hover:to-amber-500"
         >
-          {t('alerts.start_trial', 'Start 7-Day Free Trial')}
+          {t('alerts.start_trial', 'Start {trialDays}-Day Free Trial')}
           <ArrowRight className="h-4 w-4" />
         </Link>
         <p className="mt-3 text-xs text-muted-foreground">

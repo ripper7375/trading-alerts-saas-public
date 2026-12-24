@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
     {
       key: 'reseller.landing.meta_description',
       fallback:
-        'How the DavinTrade reseller program works for content creators: sell PRO codes, keep a margin and earn a View Bonus on your videos.',
+        'How the DavinTrade reseller program works for content creators: sell PRO codes, keep a margin and receive a View Bonus on approved videos.',
     }
   );
 }

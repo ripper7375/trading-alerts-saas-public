@@ -3,7 +3,7 @@
  */
 
 /**
- * WP-B3: a bank-transfer receipt names DavinTrade LLC as the seller and the
+ * WP-B3: a bank-transfer receipt names DavinTrade App as the seller and the
  * Thai payee name as the receiving channel, in USD with the baht actually paid.
  */
 
@@ -24,8 +24,8 @@ const CUSTOMER = { name: 'Buyer', email: 'buyer@example.com' };
 describe('buildTransferReceipt', () => {
   const receipt = buildTransferReceipt(PAYMENT, CUSTOMER, 'Payee Name');
 
-  it('names DavinTrade LLC as the seller, whatever the environment says', () => {
-    expect(receipt.seller.name).toBe('DavinTrade LLC');
+  it('names DavinTrade App as the seller, whatever the environment says', () => {
+    expect(receipt.seller.name).toBe('DavinTrade App');
   });
 
   it('names the receiving channel and keeps the baht actually paid', () => {
@@ -40,11 +40,11 @@ describe('buildTransferReceipt', () => {
   });
 
   it('describes a four-month and a yearly plan correctly', () => {
-    expect(receipt.items[0]!.description).toBe('Trading Alerts PRO - 4 Months');
+    expect(receipt.items[0]!.description).toBe('DavinTrade PRO - 4 Months');
     expect(
       buildTransferReceipt({ ...PAYMENT, planType: 'YEARLY' }, CUSTOMER, 'P')
         .items[0]!.description
-    ).toBe('Trading Alerts PRO - Annual');
+    ).toBe('DavinTrade PRO - Annual');
   });
 
   it('omits the payee name when it is not configured, rather than inventing one', () => {

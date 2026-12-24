@@ -27,25 +27,25 @@ import {
 export interface AffiliateConfig {
   /** Shape version of this response */
   schemaVersion: 1;
-  /** `fallback` means SystemConfig did not answer and these are code defaults */
+  /** `fallback`: SystemConfig did not answer and these are the last real figures */
   source: 'live' | 'fallback';
-  /** Customer discount percentage (e.g., 20 for 20%) */
-  discountPercent: number;
+  /** Customer discount percentage; `null` while SystemConfig has no row */
+  discountPercent: number | null;
   /** Affiliate commission percentage (e.g., 20 for 20%) */
   commissionPercent: number;
   /** Number of codes distributed per affiliate per month */
   codesPerMonth: number;
   /** Base subscription price in USD */
-  regularPrice: number;
+  regularPrice: number | null;
   /** 3-day trial plan price in USD (dLocal only) */
-  threeDayPrice: number;
+  threeDayPrice: number | null;
   /** Annual PRO price in USD, billed once a year */
-  annualPrice: number;
+  annualPrice: number | null;
   /**
    * Four-month PRO price in USD (WP-A2). Optional: a server from before the
    * change does not send it.
    */
-  fourMonthPrice?: number;
+  fourMonthPrice?: number | null;
   /**
    * The billing periods offered to new customers, from the server flag
    * (WP-A2). Optional for the same reason; absent means monthly and yearly.
@@ -74,19 +74,19 @@ export interface AffiliateConfig {
 export interface UseAffiliateConfigReturn {
   /** Full configuration object (undefined while loading) */
   config: AffiliateConfig | undefined;
-  /** Current discount percentage (default: 20) */
+  /** Current discount percentage (NaN while unknown) */
   discountPercent: number;
-  /** Current commission percentage (default: 20) */
+  /** Current commission percentage (NaN while unknown) */
   commissionPercent: number;
-  /** Number of codes distributed per month (default: 15) */
+  /** Number of codes distributed per month (NaN while unknown) */
   codesPerMonth: number;
-  /** Base subscription price (default: 29.00) */
+  /** Base subscription price (NaN while unknown) */
   regularPrice: number;
-  /** 3-day trial plan price (default: 1.99) */
+  /** 3-day trial plan price (NaN while unknown) */
   threeDayPrice: number;
-  /** Annual PRO price, billed once a year (default: 290.00) */
+  /** Annual PRO price, billed once a year (NaN while unknown) */
   annualPrice: number;
-  /** Four-month PRO price, billed every four months (default: 80.00) */
+  /** Four-month PRO price, billed every four months (NaN while unknown) */
   fourMonthPrice: number;
   /** The billing periods on sale, from the server flag (today's monthly and yearly until it says otherwise) */
   publicPlans: PublicPeriod[];
@@ -97,7 +97,7 @@ export interface UseAffiliateConfigReturn {
    * against three four-month periods when four-month is the plan on sale.
    */
   annualSavingsPercent: number;
-  /** Minimum payout in USD (default: 50) — admin-editable at /admin/disbursement/settings */
+  /** Minimum payout in USD (NaN while unknown) — admin-editable at /admin/disbursement/settings */
   minimumPayoutUsd: number;
   /** Helper function to calculate discounted price */
   calculateDiscountedPrice: (price: number) => number;
@@ -106,11 +106,11 @@ export interface UseAffiliateConfigReturn {
   /** Helper function to calculate discount amount */
   calculateDiscountAmount: (price: number) => number;
   /**
-   * Whether the program may be advertised: the config has been read from
-   * SystemConfig and the discount or the commission is above 0. While both
-   * are 0 the program is neutral and hidden from public pages (it still
-   * works by direct link); while the config is loading, failed or is the
-   * code-default fallback it is hidden too, so nothing flashes on the page.
+   * Whether the program may be advertised: the discount or the commission read
+   * from SystemConfig is above 0. While both are 0 the program is neutral and
+   * hidden from public pages (it still works by direct link); while the rates
+   * are unknown (loading, or no database) it is hidden too, so nothing flashes
+   * on the page.
    */
   programVisible: boolean;
   /** Loading state */
@@ -120,20 +120,15 @@ export interface UseAffiliateConfigReturn {
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// DEFAULT VALUES
+// UNKNOWN FIGURES
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-/** Default values used when config is loading or unavailable */
-const DEFAULTS = {
-  discountPercent: 20,
-  commissionPercent: 20,
-  codesPerMonth: 15,
-  regularPrice: 29.0,
-  threeDayPrice: 1.99,
-  annualPrice: 290.0,
-  fourMonthPrice: 80.0,
-  minimumPayoutUsd: 50,
-} as const;
+/**
+ * A figure SystemConfig has not answered for. There are no default prices or
+ * rates here on purpose: a guessed figure looks exactly like a real one. The
+ * currency formatters and `figureText()` print `—` for it.
+ */
+const UNKNOWN = Number.NaN;
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // FETCHER
@@ -147,7 +142,9 @@ async function fetcher(url: string): Promise<AffiliateConfig> {
   if (!response.ok) {
     throw new Error('Failed to fetch affiliate config');
   }
-  return response.json();
+  // With the database down the endpoint answers the last real figures, or a
+  // 503 when it has none: SWR then keeps what it had and retries.
+  return (await response.json()) as AffiliateConfig;
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -213,14 +210,13 @@ export function useAffiliateConfig(): UseAffiliateConfigReturn {
   );
 
   // Get current values with fallback to defaults
-  const discountPercent = data?.discountPercent ?? DEFAULTS.discountPercent;
-  const commissionPercent =
-    data?.commissionPercent ?? DEFAULTS.commissionPercent;
-  const codesPerMonth = data?.codesPerMonth ?? DEFAULTS.codesPerMonth;
-  const regularPrice = data?.regularPrice ?? DEFAULTS.regularPrice;
-  const threeDayPrice = data?.threeDayPrice ?? DEFAULTS.threeDayPrice;
-  const annualPrice = data?.annualPrice ?? DEFAULTS.annualPrice;
-  const fourMonthPrice = data?.fourMonthPrice ?? DEFAULTS.fourMonthPrice;
+  const discountPercent = data?.discountPercent ?? UNKNOWN;
+  const commissionPercent = data?.commissionPercent ?? UNKNOWN;
+  const codesPerMonth = data?.codesPerMonth ?? UNKNOWN;
+  const regularPrice = data?.regularPrice ?? UNKNOWN;
+  const threeDayPrice = data?.threeDayPrice ?? UNKNOWN;
+  const annualPrice = data?.annualPrice ?? UNKNOWN;
+  const fourMonthPrice = data?.fourMonthPrice ?? UNKNOWN;
   // The plans on sale follow the server flag; absent (loading, an older
   // server) they are today's monthly and yearly, so nothing four-month is
   // promised before the server says so.
@@ -233,13 +229,10 @@ export function useAffiliateConfig(): UseAffiliateConfigReturn {
   // Flag off: against twelve months at the monthly price; on: against three
   // four-month periods.
   const annualSavingsPercent = plans.yearlySavingsPercent;
-  const minimumPayoutUsd = data?.minimumPayoutUsd ?? DEFAULTS.minimumPayoutUsd;
-  // Only a live answer counts: the loading defaults and the code-default
-  // fallback are 20/20 and must not make the program appear.
-  const programVisible =
-    data !== undefined &&
-    data.source !== 'fallback' &&
-    (data.discountPercent > 0 || data.commissionPercent > 0);
+  const minimumPayoutUsd = data?.minimumPayoutUsd ?? UNKNOWN;
+  // Unknown rates are NaN, which is not above 0: nothing is advertised until
+  // a real rate says so.
+  const programVisible = discountPercent > 0 || commissionPercent > 0;
 
   /**
    * Calculate price after applying affiliate discount
@@ -270,7 +263,8 @@ export function useAffiliateConfig(): UseAffiliateConfigReturn {
   };
 
   return {
-    config: data,
+    // the server can seed only the plans on sale: that is not a config
+    config: data && 'discountPercent' in data ? data : undefined,
     discountPercent,
     commissionPercent,
     codesPerMonth,

@@ -50,7 +50,7 @@ export default async function DocsPage() {
     },
     {
       icon: LineChart,
-      title: t('3. Fractal Analysis & Multi-Timeframe Signals'),
+      title: t('3. Fractal Analysis & Multi-Timeframe Charts'),
       summary: t(
         'Understanding M5/M15 fractal markers and multi-timeframe channels.'
       ),
@@ -59,7 +59,7 @@ export default async function DocsPage() {
           'High & Low fractals indicate key structural pivots identified by 5-bar mathematical models.'
         ),
         t(
-          'Multi-timeframe confirmation: M15 sets the macro trend bias, while M5 provides precision tactical trigger points.'
+          'Multi-timeframe view: M15 shows the wider price structure, while M5 shows shorter-term movement in more detail.'
         ),
         t(
           'Candle color synchronization dynamically updates charts across your selected DavinTrade theme.'
@@ -108,7 +108,7 @@ export default async function DocsPage() {
           key="commission"
           template={t(
             'docs.affiliate_commission_payouts',
-            'Receive {percent}% recurring commissions disbursed directly to your Wise or RiseWorks account.'
+            'Receive {percent}% recurring commissions disbursed directly to your Wise account.'
           )}
         />,
       ],

@@ -69,7 +69,7 @@
     {
       "name": "Dashboard",
       "short_name": "Dashboard",
-      "description": "View your trading dashboard",
+      "description": "View your dashboard",
       "url": "/dashboard",
       "icons": [
         {
@@ -81,7 +81,7 @@
     {
       "name": "Create Alert",
       "short_name": "New Alert",
-      "description": "Create a new trading alert",
+      "description": "Create a new price alert",
       "url": "/alerts/new",
       "icons": [
         {

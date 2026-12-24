@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Check, X, Sparkles, ArrowRight } from 'lucide-react';
+import { usePlanTerms } from '@/lib/context/plan-terms-context';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatChargedAmount } from '@/lib/billing/invoice-amounts';
@@ -11,6 +12,8 @@ import { FxRateAttribution } from '@/components/payments/fx-rate-attribution';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 import { FREE_TIER_CONFIG, PRO_TIER_CONFIG } from '@/lib/tier-config';
 import { TaxExcludedNote } from '@/components/pricing/tax-excluded-note';
+import { ResellerCta } from '@/components/pricing/reseller-cta';
+import { PriceUnavailableNote } from '@/components/pricing/price-unavailable-note';
 import { MarkedText } from '@/components/pricing/marked-text';
 import { TrialBadge, TrialFootnote } from '@/components/pricing/trial-footnote';
 import { useTrialOffer, type TrialOffer } from '@/lib/hooks/useTrialOffer';
@@ -48,6 +51,7 @@ function ProHighlights({
   aiAnalystEnabled: boolean;
 }): React.ReactElement {
   const { t } = useLocale();
+  const { maxAlerts } = usePlanTerms();
   return (
     <div className="space-y-3 border-t border-amber-500/30 pt-4">
       <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
@@ -56,7 +60,7 @@ function ProHighlights({
       <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-200">
         <li className="flex items-center gap-2">
           <Check className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />{' '}
-          {`${PRO_TIER_CONFIG.maxAlerts} ${t('Server-Side Price & Line Alert Rules')}`}
+          {`${maxAlerts} ${t('Server-Side Price & Line Alert Rules')}`}
         </li>
         {aiAnalystEnabled && (
           <li className="flex items-center gap-2">
@@ -97,8 +101,6 @@ function PromoBadge({ percent }: { percent: number }): React.ReactElement {
       </span>
       <span className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs font-bold">
         <span>{t('pricing.best_value', 'Best value')}</span>
-        <span aria-hidden="true">•</span>
-        <span>{t('pricing.limited_time_offer', 'Limited-time offer')}</span>
       </span>
     </div>
   );
@@ -172,6 +174,17 @@ function PlanCard({
             <ArrowRight className="ml-1.5 h-4 w-4" />
           </Link>
         </Button>
+        <p className="text-center text-xs text-slate-600 dark:text-slate-400">
+          {months === 12
+            ? t(
+                'pricing.renews_yearly',
+                'Card payments renew automatically every year until you cancel in Settings → Billing.'
+              )
+            : t(
+                'pricing.renews_four_months',
+                'Card payments renew automatically every 4 months until you cancel in Settings → Billing.'
+              )}
+        </p>
         <TrialBadge offer={trialOffer} />
       </div>
 
@@ -186,6 +199,7 @@ export function TierComparison({
   aiAnalystEnabled?: boolean;
 }): React.ReactElement {
   const { t, formatCurrency, currency, language } = useLocale();
+  const { maxAlerts } = usePlanTerms();
   const {
     regularPrice: monthlyPrice,
     annualPrice,
@@ -206,7 +220,7 @@ export function TierComparison({
     {
       name: t('Server-Side Price & Line Alert Rules'),
       free: `${FREE_TIER_CONFIG.maxAlerts} ${t('Active Alerts')}`,
-      pro: `${PRO_TIER_CONFIG.maxAlerts} ${t('Active Alerts')}`,
+      pro: `${maxAlerts} ${t('Active Alerts')}`,
     },
     ...(aiAnalystEnabled
       ? [
@@ -246,7 +260,7 @@ export function TierComparison({
           ⚡{t('ONE SYMBOL, FULL DATA ACCESS, PRO UNLOCKS ALERTS & MORE')}
         </Badge>
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
-          {t('Flexible Pricing Built for Quantitative Traders')}
+          {t('Plans for XAUUSD Price Analytics')}
         </h1>
 
         {/* Four months and annual have a card each; only monthly/annual toggles */}
@@ -390,7 +404,7 @@ export function TierComparison({
         ) : (
           <div className="relative flex flex-col justify-between space-y-6 rounded-2xl border-2 border-amber-500/60 bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-slate-100 p-6 shadow-2xl dark:from-[#0e121e] dark:to-[#080a10]">
             <div className="absolute -top-3 right-6 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-950 shadow-md">
-              {t('MOST POPULAR FOR TRADERS')}
+              {t('PRO Tier')}
             </div>
 
             <div className="space-y-4">
@@ -408,7 +422,7 @@ export function TierComparison({
                   </p>
                 </div>
                 <Badge className="border-amber-500/50 bg-amber-500/20 font-mono text-[10px] text-amber-700 dark:text-amber-300">
-                  {`${PRO_TIER_CONFIG.maxAlerts} ${t('ALERTS')}`}
+                  {`${maxAlerts} ${t('ALERTS')}`}
                 </Badge>
               </div>
 
@@ -441,6 +455,17 @@ export function TierComparison({
                   <ArrowRight className="ml-1.5 h-4 w-4" />
                 </Link>
               </Button>
+              <p className="text-center text-xs text-slate-600 dark:text-slate-400">
+                {isAnnual
+                  ? t(
+                      'pricing.renews_yearly',
+                      'Card payments renew automatically every year until you cancel in Settings → Billing.'
+                    )
+                  : t(
+                      'pricing.renews_monthly',
+                      'Card payments renew automatically every month until you cancel in Settings → Billing.'
+                    )}
+              </p>
             </div>
 
             <ProHighlights aiAnalystEnabled={aiAnalystEnabled} />
@@ -538,6 +563,8 @@ export function TierComparison({
         </div>
       </div>
       <FxRateAttribution className="mt-5 text-center" />
+      <PriceUnavailableNote price={annualPrice} />
+      <ResellerCta />
     </div>
   );
 }

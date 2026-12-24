@@ -14,6 +14,7 @@
  * @module app/api/payments/transfer/orders/route
  */
 
+import { PriceUnavailableError } from '@/lib/billing/price-unavailable';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getUsdRateTable } from '@/lib/fx/usd-rates';
@@ -43,14 +44,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const now = new Date();
-  const result = await createTransferOrder({
-    userId: entry.userId,
-    planType: body.planType,
-    country: trustedCountry(request.headers),
-    rateTable: await getUsdRateTable({ fresh: true }),
-    config: entry.config,
-    now,
-  });
+  let result: Awaited<ReturnType<typeof createTransferOrder>>;
+  try {
+    result = await createTransferOrder({
+      userId: entry.userId,
+      planType: body.planType,
+      country: trustedCountry(request.headers),
+      rateTable: await getUsdRateTable({ fresh: true }),
+      config: entry.config,
+      now,
+    });
+  } catch (error) {
+    if (error instanceof PriceUnavailableError) {
+      return respond({ code: 'PRICE_UNAVAILABLE' }, 503);
+    }
+    throw error;
+  }
   if (!result.ok) {
     return respond({ code: result.reason }, STATUS[result.reason] ?? 400);
   }

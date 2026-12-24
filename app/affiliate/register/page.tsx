@@ -24,6 +24,7 @@ import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { figureText } from '@/lib/utils/figure-text';
 
 interface FormData {
   fullName: string;
@@ -200,8 +201,8 @@ export default function AffiliateRegisterPage(): React.ReactElement {
           <p className="text-xs text-slate-600 dark:text-slate-400">
             {t(
               'affiliate.register.subtitle',
-              'Earn {percent}% monthly recurring commission on every trader you refer'
-            ).replace('{percent}', String(commissionPercent))}
+              'A {percent}% recurring commission on every subscriber you refer'
+            ).replace('{percent}', figureText(commissionPercent))}
           </p>
         </div>
 
@@ -374,7 +375,7 @@ export default function AffiliateRegisterPage(): React.ReactElement {
                 'affiliate.register.terms_consent',
                 'I agree to the affiliate program terms and conditions. I understand that I will earn {percent}% commission on referrals and that payouts are processed monthly for balances over {amount}.'
               )
-                .replace('{percent}', String(commissionPercent))
+                .replace('{percent}', figureText(commissionPercent))
                 .replace('{amount}', minimumPayoutLabel)}
             </span>
           </label>
@@ -400,13 +401,13 @@ export default function AffiliateRegisterPage(): React.ReactElement {
               {t(
                 'affiliate.register.benefit_commission',
                 '- Earn {percent}% recurring commission on every successful referral'
-              ).replace('{percent}', String(commissionPercent))}
+              ).replace('{percent}', figureText(commissionPercent))}
             </li>
             <li>
               {t(
                 'affiliate.register.benefit_codes',
                 '- Receive {count} unique codes per month'
-              ).replace('{count}', String(codesPerMonth))}
+              ).replace('{count}', figureText(codesPerMonth))}
             </li>
             <li>
               {t(

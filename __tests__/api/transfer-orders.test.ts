@@ -200,7 +200,7 @@ describe('POST /api/payments/transfer/orders', () => {
     expect(body).toMatchObject({
       reference: 'DT23456789AB',
       amountThb: 3325,
-      notice: { seller: 'DavinTrade LLC', payeeName: 'Payee Name' },
+      notice: { seller: 'DavinTrade App', payeeName: 'Payee Name' },
     });
     expect(body.qrPayload).toMatch(/^000201/);
     expect(JSON.stringify(body)).not.toContain('user-1');

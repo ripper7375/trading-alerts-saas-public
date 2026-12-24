@@ -14,7 +14,7 @@ export const REGION_PRESETS = {
   },
   majors: {
     labelKey: 'econNews.region.majors',
-    label: 'Forex Majors',
+    label: 'Major Currencies',
     filter: 'us,eu,gb,jp,ca,au,ch,nz',
   },
   us: {

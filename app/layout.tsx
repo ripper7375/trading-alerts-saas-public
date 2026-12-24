@@ -8,6 +8,7 @@ import { LOCALE_COOKIE, LOCALE_STORAGE_KEY } from '@/lib/i18n/locale-resolver';
 import { SUPPORTED_LANGUAGE_CODES, textDirection } from '@/lib/i18n/languages';
 import { getServerAppearance } from '@/lib/appearance/server-appearance';
 import { getDisplayUsdRates } from '@/lib/fx/usd-rates';
+import { seedPublicConfig } from '@/lib/billing/public-config';
 import {
   detectedTimezoneFromHeaders,
   resolveRequestPreferences,
@@ -28,7 +29,12 @@ export const metadata: Metadata = {
   },
   description:
     'XAUUSD charts on M5 and M15, with price alerts for PRO members. DavinTrade places no orders.',
-  keywords: ['trading alerts', 'gold trading', 'XAUUSD', 'fractal analysis'],
+  keywords: [
+    'XAUUSD',
+    'gold price analytics',
+    'gold price data',
+    'price alerts',
+  ],
   authors: [{ name: 'DavinTrade Team' }],
   creator: 'DavinTrade',
   publisher: 'DavinTrade',
@@ -94,15 +100,22 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }): Promise<React.ReactElement> {
-  const [initialAppearance, cookieStore, headerStore, initialUsdRates] =
-    await Promise.all([
-      getServerAppearance(),
-      cookies(),
-      headers(),
-      // Live USD display rates (hourly, shared with dLocal); never blocks on
-      // a slow rate API -- see lib/fx/usd-rates.ts.
-      getDisplayUsdRates(),
-    ]);
+  const [
+    initialAppearance,
+    cookieStore,
+    headerStore,
+    initialUsdRates,
+    initialPublicConfig,
+  ] = await Promise.all([
+    getServerAppearance(),
+    cookies(),
+    headers(),
+    // Live USD display rates (hourly, shared with dLocal); never blocks on
+    // a slow rate API -- see lib/fx/usd-rates.ts.
+    getDisplayUsdRates(),
+    // SystemConfig prices for the first HTML, so no page shows code defaults
+    seedPublicConfig(),
+  ]);
 
   // Resolve the FULL preference set (language + timezone + date/time format +
   // currency) on the server, mirroring getServerAppearance() above -- a Thai
@@ -209,6 +222,7 @@ export default async function RootLayout({
           detectedTimezone={detectedTimezone}
           initialAppearance={initialAppearance}
           initialUsdRates={initialUsdRates}
+          initialPublicConfig={initialPublicConfig}
           initialConsent={initialConsent}
         >
           {children}

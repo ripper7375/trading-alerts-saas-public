@@ -12,6 +12,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 
+import { usePlanTerms } from '@/lib/context/plan-terms-context';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -43,7 +44,7 @@ import type {
   SubscriptionAction,
   SubscriptionDisplayState,
 } from '@/lib/stripe/subscription-actions';
-import { TIER_CONFIG, type Tier } from '@/types/tier';
+import type { Tier } from '@/types/tier';
 import { useLocale } from '@/lib/context/locale-context';
 
 /**
@@ -162,6 +163,7 @@ export default function BillingSettingsPage(): React.ReactElement {
   const viewAs = useUserViewAs();
   const viewing = viewAs !== null;
   const { t, formatDate, formatCurrency, language, currency } = useLocale();
+  const planTerms = usePlanTerms();
   const displayCurrency = (currency || 'GBP').toUpperCase();
 
   const [subscriptionData, setSubscriptionData] =
@@ -211,7 +213,6 @@ export default function BillingSettingsPage(): React.ReactElement {
   const userRole = viewAs
     ? viewAs.role
     : (session?.user as { role?: string } | undefined)?.role;
-  const tierConfig = TIER_CONFIG[userTier] ?? TIER_CONFIG.FREE;
   const {
     regularPrice,
     annualPrice,
@@ -1055,7 +1056,7 @@ export default function BillingSettingsPage(): React.ReactElement {
             <li className="flex items-center gap-2 text-sm text-foreground">
               <CheckCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               {userTier === 'PRO'
-                ? `${tierConfig.maxAlerts} ${t('billing.price_alerts', 'Price Alerts')}`
+                ? `${planTerms.maxAlerts} ${t('billing.price_alerts', 'Price Alerts')}`
                 : t('billing.no_alerts', 'No Alerts (PRO feature)')}
             </li>
             {userTier === 'PRO' && (
@@ -1437,11 +1438,11 @@ export default function BillingSettingsPage(): React.ReactElement {
                   {pricingV2
                     ? t(
                         'billing.upgrade_prompt_four',
-                        'Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price} every 4 months.'
+                        'Get {maxAlerts} price alerts, drawing engine line alerts and multi-timeframe visualization for just {price} every 4 months.'
                       ).replace('{price}', formatCurrency(fourMonthPrice))
                     : t(
                         'billing.upgrade_prompt',
-                        'Get 100 price alerts, drawing engine line alerts and multi-timeframe visualization for just {price}/month.'
+                        'Get {maxAlerts} price alerts, drawing engine line alerts and multi-timeframe visualization for just {price}/month.'
                       ).replace('{price}', formatCurrency(regularPrice))}
                 </p>
                 <Link href="/pricing">

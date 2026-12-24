@@ -96,7 +96,7 @@ interface InvoicesResponse {
  *       "currency": "USD",
  *       "amountUsd": 29.00,
  *       "status": "paid",
- *       "description": "Trading Alerts PRO - Monthly",
+ *       "description": "DavinTrade PRO - Monthly",
  *       "invoicePdfUrl": "https://pay.stripe.com/invoice/xxx/pdf"
  *     }
  *   ],
@@ -291,5 +291,5 @@ function getInvoiceDescription(invoice: {
   }
 
   // Default description
-  return 'Trading Alerts PRO - Monthly';
+  return 'DavinTrade PRO - Monthly';
 }

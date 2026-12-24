@@ -15,6 +15,10 @@
  * @module app/api/payments/dlocal/validate-discount/route
  */
 
+import {
+  PRICE_UNAVAILABLE_BODY,
+  PriceUnavailableError,
+} from '@/lib/billing/price-unavailable';
 import { getDiscountPercent } from '@/lib/affiliate/db';
 import { effectiveRate } from '@/lib/affiliate/effective-rate';
 import { NextRequest, NextResponse } from 'next/server';
@@ -154,6 +158,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       message: `${discountPercent}% discount will be applied`,
     });
   } catch (error) {
+    if (error instanceof PriceUnavailableError) {
+      return NextResponse.json(PRICE_UNAVAILABLE_BODY, { status: 503 });
+    }
     logger.error('Failed to validate discount code', {
       error: error instanceof Error ? error.message : 'Unknown error',
     });

@@ -13,6 +13,13 @@ jest.mock('next/headers', () => ({
   cookies: jest.fn(async () => ({ get: () => undefined })),
   headers: jest.fn(async () => new Headers(mockRequestHeaders)),
 }));
+// the price read is not what this test is about: no database, no Redis
+jest.mock('@/lib/billing/public-config', () => ({
+  seedPublicConfig: jest.fn(async () => ({
+    source: 'fallback',
+    publicPlans: ['monthly', 'yearly'],
+  })),
+}));
 jest.mock('@/app/providers', () => ({
   Providers: ({ children }: { children: React.ReactNode }) => children,
 }));

@@ -174,7 +174,7 @@ export function CheckoutAccess({
             <p className="mx-auto mt-2 max-w-md text-muted-foreground">
               {t(
                 'checkout.already_pro_desc',
-                'Your account currently has active access to all PRO features, trading strategies, and real-time alerts.'
+                'Your account currently has active access to all PRO features, chart tools and price alerts.'
               )}
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">

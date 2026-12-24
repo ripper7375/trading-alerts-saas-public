@@ -15,7 +15,6 @@ const FILES = [
   'app/(marketing)/about/page.tsx',
   'app/(marketing)/docs/page.tsx',
   'app/(marketing)/help/page.tsx',
-  'app/(marketing)/changelog/page.tsx',
   'app/(marketing)/blog/page.tsx',
   'app/(marketing)/academy/page.tsx',
   'app/(marketing)/academy/[id]/page.tsx',

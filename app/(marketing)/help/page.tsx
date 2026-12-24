@@ -3,6 +3,8 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { HelpSearchBox } from '@/components/marketing/help-search-box';
 import { getServerTranslator } from '@/lib/i18n/server-translator';
+import { BusinessContact } from '@/components/legal/business-contact';
+import { legalEntityLine } from '@/lib/legal/entity';
 
 /**
  * Public Help Centre.
@@ -36,7 +38,7 @@ export default async function HelpPage() {
       ],
     },
     {
-      category: t('Signals & Workspace'),
+      category: t('Charts & Workspace'),
       icon: Zap,
       questions: [
         {
@@ -48,7 +50,7 @@ export default async function HelpPage() {
         {
           q: t('Which symbols and timeframes are supported?'),
           a: t(
-            'DavinTrade AI focuses exclusively on Spot Gold (XAUUSD) across M5 (5-minute) and M15 (15-minute) precision algorithmic timeframes.'
+            'DavinTrade covers XAUUSD gold price data only, on the M5 (5-minute) and M15 (15-minute) timeframes.'
           ),
         },
       ],
@@ -93,7 +95,7 @@ export default async function HelpPage() {
             <div className="relative mx-auto max-w-md pt-2">
               <Search className="absolute left-3.5 top-5 h-4 w-4 text-slate-400" />
               <HelpSearchBox
-                placeholder={t('Search questions, billing, signals...')}
+                placeholder={t('Search questions, billing, alerts...')}
               />
             </div>
           </div>
@@ -117,6 +119,11 @@ export default async function HelpPage() {
                 </div>
               </Card>
             </a>
+          </div>
+
+          <div className="space-y-1 text-center text-xs text-slate-600 dark:text-slate-400">
+            <p>{legalEntityLine(t)}</p>
+            <BusinessContact />
           </div>
 
           {/* Categorized FAQs */}

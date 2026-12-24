@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import { describe, it, expect } from '@jest/globals';
 
+import { fillPlanTerms } from '@/lib/billing/plan-terms-text';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n/languages';
 
 /**
@@ -26,9 +27,17 @@ const SAME_AS_ENGLISH = new Set(['fr:terminalAds.explore.notifications_title']);
 
 function dictionary(locale: string): Record<string, string> {
   return JSON.parse(
-    readFileSync(
-      path.join(process.cwd(), 'lib', 'i18n', 'dictionaries', `${locale}.json`),
-      'utf8'
+    fillPlanTerms(
+      readFileSync(
+        path.join(
+          process.cwd(),
+          'lib',
+          'i18n',
+          'dictionaries',
+          `${locale}.json`
+        ),
+        'utf8'
+      )
     )
   ) as Record<string, string>;
 }

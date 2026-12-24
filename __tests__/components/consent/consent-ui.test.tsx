@@ -264,10 +264,13 @@ describe('ConsentBanner on /terminal-ads', () => {
 describe('Cookie settings dialog', () => {
   const trigger = () => screen.getByTestId('cookie-settings-trigger');
 
-  it('opens from the footer, which names DavinTrade LLC', async () => {
+  it('opens from the footer, which names the sole proprietorship', async () => {
     withConsent(<MarketingFooter />, { version: 'v1', choice: 'reject' });
 
-    expect(screen.getByText(/DavinTrade LLC/)).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/ดาวินเทรดแอป \(DavinTrade App\)/).length
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/LLC/)).not.toBeInTheDocument();
     expect(screen.queryByText(/DavinTrade AI, Inc/)).not.toBeInTheDocument();
     expect(modal()).not.toHaveAttribute('open');
 
@@ -355,8 +358,8 @@ describe('/privacy', () => {
       'Shared first-party attribution database (davintrade.app & davintrade.com)',
       'purged after 13 months',
       'externalIdHash',
-      'DavinTrade LLC',
-      '30 N Gould St, Ste R, Sheridan, WY 82801',
+      'ดาวินเทรดแอป (DavinTrade App)',
+      'Proprietor: Mr. Dhapanart Kevalee',
       'privacy@davintrade.app',
     ]) {
       expect(text).toContain(sentence);

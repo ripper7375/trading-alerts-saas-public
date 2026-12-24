@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
+import { usePlanTerms } from '@/lib/context/plan-terms-context';
 import { MarkedText } from '@/components/pricing/marked-text';
 import { gmtOffsetLabel } from '@/lib/i18n/format-datetime';
 import { useLocale } from '@/lib/context/locale-context';
 import type { TrialOffer } from '@/lib/hooks/useTrialOffer';
-import { TRIAL_CONFIG } from '@/lib/tier-config';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -40,7 +40,7 @@ export function TrialBadge({
     >
       {t(
         'pricing.trial_badge',
-        '7-Day Free Trial for First Time PRO Subscription'
+        '{trialDays}-Day Free Trial for First Time PRO Subscription'
       )}
     </p>
   );
@@ -61,6 +61,7 @@ export function TrialFootnote({
   offer: TrialOffer;
 }): React.ReactElement | null {
   const { t, formatDateTime, timezone } = useLocale();
+  const { trialDays } = usePlanTerms();
   // Running before subscribing; during the trial it only notices the end passing.
   const now = useNow(offer.phase === 'eligible' || offer.phase === 'in_trial');
 
@@ -79,7 +80,7 @@ export function TrialFootnote({
       ? offer.endsAt
       : now === null
         ? null
-        : new Date(now + TRIAL_CONFIG.DURATION_DAYS * DAY_MS);
+        : new Date(now + trialDays * DAY_MS);
 
   const offset = endsAt ? gmtOffsetLabel(endsAt, timezone) : '';
   const when = endsAt
@@ -96,7 +97,7 @@ export function TrialFootnote({
           <MarkedText
             text={t(
               'pricing.trial_cancel_hint',
-              'You may cancel your PRO plan at any time before the 7-Day Free Trial ends, without any charge, by clicking **Cancel Plan** here.'
+              'You may cancel your PRO plan at any time before the {trialDays}-Day Free Trial ends, without any charge, by clicking **Cancel Plan** here.'
             )}
             render={(part) => (
               <Link
@@ -118,8 +119,8 @@ export function TrialFootnote({
                 ? 'pricing.trial_expires'
                 : 'pricing.trial_estimate',
               offer.phase === 'in_trial'
-                ? 'Your 7-Day Free Trial ends on **{datetime}**'
-                : 'Estimated 7-Day Free Trial expiration in your local date/time is **{datetime}**'
+                ? 'Your {trialDays}-Day Free Trial ends on **{datetime}**'
+                : 'Estimated {trialDays}-Day Free Trial expiration in your local date/time is **{datetime}**'
             ).replace('{datetime}', when)}
             render={(part) => <span className={STRESS}>{part}</span>}
           />

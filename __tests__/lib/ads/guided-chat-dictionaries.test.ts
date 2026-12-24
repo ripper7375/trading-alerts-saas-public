@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 
+import { fillPlanTerms } from '@/lib/billing/plan-terms-text';
 import {
   ENGLISH_GUIDE_KEYWORDS,
   GUIDE_CHIP_TOPICS,
@@ -30,7 +31,9 @@ const CODES = fs
 const dictionaries: Record<string, Record<string, string>> = {};
 for (const code of CODES) {
   dictionaries[code] = JSON.parse(
-    fs.readFileSync(path.join(DIR, `${code}.json`), 'utf8').replace(/^﻿/, '')
+    fillPlanTerms(
+      fs.readFileSync(path.join(DIR, `${code}.json`), 'utf8').replace(/^﻿/, '')
+    )
   ) as Record<string, string>;
 }
 const NON_ENGLISH = CODES.filter((code) => !code.startsWith('en-'));

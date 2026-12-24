@@ -24,6 +24,10 @@
  * @module app/api/subscription/change-plan/route
  */
 
+import {
+  PRICE_UNAVAILABLE_BODY,
+  PriceUnavailableError,
+} from '@/lib/billing/price-unavailable';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 
@@ -377,6 +381,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       200
     );
   } catch (error) {
+    if (error instanceof PriceUnavailableError) {
+      return NextResponse.json(PRICE_UNAVAILABLE_BODY, { status: 503 });
+    }
     if (error instanceof MoneyServiceError) {
       return NextResponse.json(error.body, { status: error.status });
     }
@@ -469,6 +476,9 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
       200
     );
   } catch (error) {
+    if (error instanceof PriceUnavailableError) {
+      return NextResponse.json(PRICE_UNAVAILABLE_BODY, { status: 503 });
+    }
     if (error instanceof MoneyServiceError) {
       return NextResponse.json(error.body, { status: error.status });
     }

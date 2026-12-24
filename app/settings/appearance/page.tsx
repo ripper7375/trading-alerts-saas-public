@@ -56,10 +56,11 @@ const themeOptions: ThemeOption[] = [
   {
     value: 'dark',
     labelKey: 'settings.theme_dark',
-    label: 'Dark Trading Terminal',
+    label: 'Dark Terminal',
     icon: Moon,
     descKey: 'settings.theme_dark_desc',
-    description: 'High-contrast dark theme optimized for long trading sessions',
+    description:
+      'High-contrast dark theme optimized for long analysis sessions',
   },
   {
     value: 'light',
@@ -159,7 +160,7 @@ export default function AppearanceSettingsPage(): React.ReactElement {
               )}
             </p>
           </div>
-          <Badge className="border-primary/40 bg-primary/10 hover:bg-primary/10 border font-mono text-[10px] text-primary">
+          <Badge className="border border-primary/40 bg-primary/10 font-mono text-[10px] text-primary hover:bg-primary/10">
             {t('settings.live_preview', 'LIVE PREVIEW')}
           </Badge>
         </div>
@@ -181,8 +182,8 @@ export default function AppearanceSettingsPage(): React.ReactElement {
                   className={cn(
                     'flex cursor-pointer flex-col items-start rounded-xl border p-4 text-left transition-all',
                     isSelected
-                      ? 'bg-primary/10 ring-primary/30 border-primary text-primary shadow-md ring-1'
-                      : 'bg-muted/40 hover:border-primary/40 border-border text-muted-foreground hover:text-foreground'
+                      ? 'border-primary bg-primary/10 text-primary shadow-md ring-1 ring-primary/30'
+                      : 'border-border bg-muted/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
                   )}
                 >
                   <div className="flex w-full items-center justify-between text-sm font-bold">
@@ -220,7 +221,7 @@ export default function AppearanceSettingsPage(): React.ReactElement {
                     'flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-all',
                     isSelected
                       ? opt.activeClass
-                      : 'bg-muted/40 border-border text-muted-foreground hover:text-foreground'
+                      : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
                   )}
                 >
                   <span
@@ -262,7 +263,7 @@ export default function AppearanceSettingsPage(): React.ReactElement {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="bg-muted/40 flex items-center justify-between rounded-xl border border-border p-3">
+            <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 p-3">
               <span className="text-xs font-medium text-foreground">
                 {t('settings.bullish_candle', 'Bullish Up Candle')}
               </span>
@@ -288,7 +289,7 @@ export default function AppearanceSettingsPage(): React.ReactElement {
               </div>
             </div>
 
-            <div className="bg-muted/40 flex items-center justify-between rounded-xl border border-border p-3">
+            <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 p-3">
               <span className="text-xs font-medium text-foreground">
                 {t('settings.bearish_candle', 'Bearish Down Candle')}
               </span>
@@ -315,7 +316,7 @@ export default function AppearanceSettingsPage(): React.ReactElement {
             </div>
           </div>
 
-          <div className="bg-muted/40 space-y-2 rounded-xl border border-border p-3">
+          <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3">
             <div className="flex justify-between text-xs font-semibold">
               <span className="text-foreground">
                 {t('settings.chart_grid_opacity', 'Chart Grid Opacity')}
@@ -409,7 +410,7 @@ export default function AppearanceSettingsPage(): React.ReactElement {
       </div>
 
       {/* Info Note */}
-      <div className="border-primary/20 bg-primary/5 rounded-lg border p-4">
+      <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
         <p className="text-sm text-muted-foreground">
           {t(
             'settings.appearance_sync_note',

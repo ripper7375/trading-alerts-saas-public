@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 
-import { FREE_TIER_CONFIG, PRO_TIER_CONFIG } from '@/lib/tier-config';
+import { usePlanTerms } from '@/lib/context/plan-terms-context';
+import { FREE_TIER_CONFIG } from '@/lib/tier-config';
 
 import { useAuth } from './use-auth';
 
@@ -112,6 +113,7 @@ interface UseAlertsReturn {
  * @returns Alert data and mutation functions
  */
 export function useAlerts(status?: string): UseAlertsReturn {
+  const { maxAlerts: proMaxAlerts } = usePlanTerms();
   const { tier } = useAuth();
 
   // Alerts state
@@ -134,8 +136,7 @@ export function useAlerts(status?: string): UseAlertsReturn {
   });
 
   // Get alert limit based on tier
-  const limit =
-    tier === 'PRO' ? PRO_TIER_CONFIG.maxAlerts : FREE_TIER_CONFIG.maxAlerts;
+  const limit = tier === 'PRO' ? proMaxAlerts : FREE_TIER_CONFIG.maxAlerts;
 
   // Fetch alerts
   const fetchAlerts = useCallback(async (): Promise<void> => {
@@ -363,11 +364,11 @@ export function useAlertLimits(): {
   usagePercent: number;
   isLoading: boolean;
 } {
+  const { maxAlerts: proMaxAlerts } = usePlanTerms();
   const { tier } = useAuth();
   const { activeAlerts, isLoading } = useAlerts();
 
-  const limit =
-    tier === 'PRO' ? PRO_TIER_CONFIG.maxAlerts : FREE_TIER_CONFIG.maxAlerts;
+  const limit = tier === 'PRO' ? proMaxAlerts : FREE_TIER_CONFIG.maxAlerts;
   const currentCount = activeAlerts.length;
   const canCreate = currentCount < limit;
   const alertsRemaining = limit - currentCount;

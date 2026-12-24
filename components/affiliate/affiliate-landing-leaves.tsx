@@ -7,6 +7,7 @@ import { useSession } from 'next-auth/react';
 import { Slider } from '@/components/ui/slider';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
+import { figureText } from '@/lib/utils/figure-text';
 
 /**
  * The three pieces of the public /affiliate page that need the browser: which
@@ -60,7 +61,7 @@ export function AffiliateCalculatorBasisText({
     <>
       {template
         .replace('{price}', formatCurrency(regularPrice))
-        .replace('{percent}', String(commissionPercent))}
+        .replace('{percent}', figureText(commissionPercent))}
     </>
   );
 }

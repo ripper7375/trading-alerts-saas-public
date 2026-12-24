@@ -131,7 +131,7 @@ describe('/docs', () => {
     );
     expect(
       screen.getByText(
-        'Receive 25% recurring commissions disbursed directly to your Wise or RiseWorks account.'
+        'Receive 25% recurring commissions disbursed directly to your Wise account.'
       )
     ).toBeInTheDocument();
   });
@@ -154,7 +154,7 @@ describe('/help', () => {
     render(inApp(await PublicHelpPage()));
 
     const box = screen.getByPlaceholderText(
-      'Search questions, billing, signals...'
+      'Search questions, billing, alerts...'
     );
     await user.type(box, 'refund');
     expect(box).toHaveValue('refund');
@@ -198,7 +198,7 @@ describe('/econ-news', () => {
 
     await user.click(screen.getByRole('button', { name: 'US Only' }));
     expect(last()['countryFilter']).toBe('us');
-    await user.click(screen.getByRole('button', { name: 'Forex Majors' }));
+    await user.click(screen.getByRole('button', { name: 'Major Currencies' }));
     expect(last()['countryFilter']).toBe('us,eu,gb,jp,ca,au,ch,nz');
     await user.click(screen.getByRole('button', { name: 'Global (All)' }));
     expect(last()['countryFilter']).toBeUndefined();
