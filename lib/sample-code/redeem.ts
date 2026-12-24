@@ -52,6 +52,7 @@ import {
   type ResolvedSampleCodeSettings,
   getSampleCodeSettings,
 } from './config';
+import { isSampleEligibleEmail } from './email-gate';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES AND CONSTANTS
@@ -488,11 +489,13 @@ async function redeemInTransaction(
 
   // 9. A sample is for an account that never had PRO. Any Subscription row
   // refuses, dead ones included: the expiry job skips accounts that have one.
+  // The address must stand for a lasting mailbox (`email-gate.ts`).
   if (
     user.role !== 'USER' ||
     user.tier !== 'FREE' ||
     user.accountStatus !== 'ACTIVE' ||
     !user.emailVerified ||
+    !isSampleEligibleEmail(user.email) ||
     subscription
   ) {
     throw new SampleRefused('ACCOUNT_NOT_ELIGIBLE');

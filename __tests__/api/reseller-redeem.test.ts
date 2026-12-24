@@ -28,6 +28,11 @@ const mockSample = jest.fn();
 jest.mock('@/lib/sample-code/redeem', () => ({
   redeemSampleCode: (...a: unknown[]) => mockSample(...a),
 }));
+const mockVerifyTurnstile = jest.fn();
+jest.mock('@/lib/security/turnstile', () => ({
+  TURNSTILE_FAILED_CODE: 'TURNSTILE_FAILED',
+  verifyTurnstile: (...a: unknown[]) => mockVerifyTurnstile(...a),
+}));
 
 import { NextRequest } from 'next/server';
 
@@ -56,6 +61,7 @@ async function call(
 beforeEach(() => {
   jest.resetAllMocks();
   mockGetServerSession.mockResolvedValue({ user: { id: 'u1' } });
+  mockVerifyTurnstile.mockResolvedValue({ ok: true, skipped: true });
 });
 
 describe('POST /api/reseller/redeem', () => {
@@ -243,6 +249,37 @@ describe('POST /api/reseller/redeem', () => {
         country: 'TH',
         deviceId: cookieId(res),
       });
+    });
+
+    it('refuses a failed bot check before anything is redeemed', async () => {
+      mockVerifyTurnstile.mockResolvedValue({ ok: false, reason: 'rejected' });
+      const { status, body, res } = await call(request({ code: SAMPLE }));
+      expect(status).toBe(400);
+      expect(body).toEqual({ ok: false, code: 'TURNSTILE_FAILED' });
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(mockSample).not.toHaveBeenCalled();
+    });
+
+    it('hands the token and the client address to the bot check', async () => {
+      mockSample.mockResolvedValue(granted);
+      await call(
+        request(
+          { code: SAMPLE, turnstileToken: 'tok-1' },
+          { 'x-real-ip': '203.0.113.9' }
+        )
+      );
+      expect(mockVerifyTurnstile).toHaveBeenCalledWith('tok-1', '203.0.113.9');
+    });
+
+    it('asks a paid pass code for no bot check', async () => {
+      mockRedeem.mockResolvedValue({
+        ok: false,
+        code: 'CODE_INVALID',
+        status: 404,
+      });
+      await call(request({ code: CODE }));
+      expect(mockRedeem).toHaveBeenCalled();
+      expect(mockVerifyTurnstile).not.toHaveBeenCalled();
     });
 
     it('sets an HttpOnly, SameSite=Lax device cookie scoped to this route', async () => {

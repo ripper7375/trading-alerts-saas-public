@@ -16,7 +16,9 @@
  *
  * A sample request also carries a first-party device cookie (a random id, used
  * only for the sample's one-per-device limit; the database keeps a keyed hash
- * of it). It is strictly necessary, HttpOnly, and sent only to this route.
+ * of it). It is strictly necessary, HttpOnly, and sent only to this route. It
+ * also needs a Turnstile token when the bot check is configured
+ * (`lib/security/turnstile.ts`); a paid pass code does not.
  *
  * Every answer is `Cache-Control: no-store`.
  *
@@ -34,6 +36,10 @@ import { canonicalizeTypedCode } from '@/lib/reseller/code-generator';
 import { redeemResellerCode } from '@/lib/reseller/redeem';
 import { SAMPLE_CODE_PREFIX } from '@/lib/sample-code/code-generator';
 import { redeemSampleCode } from '@/lib/sample-code/redeem';
+import {
+  TURNSTILE_FAILED_CODE,
+  verifyTurnstile,
+} from '@/lib/security/turnstile';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,12 +79,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     let rawCode: unknown;
+    let turnstileToken: unknown;
     try {
       const body: unknown = await request.json();
-      rawCode =
+      const fields =
         body !== null && typeof body === 'object'
-          ? (body as { code?: unknown }).code
-          : undefined;
+          ? (body as { code?: unknown; turnstileToken?: unknown })
+          : {};
+      rawCode = fields.code;
+      turnstileToken = fields.turnstileToken;
     } catch {
       rawCode = undefined;
     }
@@ -91,7 +100,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     };
 
     if (canonicalizeTypedCode(rawCode)?.startsWith(SAMPLE_CODE_PREFIX)) {
-      return await redeemSample(request, input);
+      return await redeemSample(request, input, turnstileToken);
     }
 
     const result = await redeemResellerCode(input);
@@ -154,8 +163,15 @@ async function redeemSample(
     rawCode: unknown;
     ip: string | null;
     country: string | null;
-  }
+  },
+  turnstileToken: unknown
 ): Promise<NextResponse> {
+  // One person, one free sample: keep scripts out before anything is looked up.
+  const humanCheck = await verifyTurnstile(turnstileToken, input.ip);
+  if (!humanCheck.ok) {
+    return json({ ok: false, code: TURNSTILE_FAILED_CODE }, 400);
+  }
+
   const existing = request.cookies.get(DEVICE_COOKIE)?.value;
   const deviceId =
     existing && DEVICE_ID_PATTERN.test(existing)
