@@ -14,6 +14,7 @@ import {
   throttleKeys,
 } from '@/lib/auth/auth-throttle';
 import { recordSessionCountry } from '@/lib/auth/session-tracker';
+import { ACCOUNT_BANNED_CODE } from '@/lib/auth/user-active';
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
 import {
   forwardedRequestContext,
@@ -159,7 +160,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // deactivated one (403) or a server error is not a failed guess by this address.
       if (ipKey && error.status !== 401) await release([ipKey]);
       return NextResponse.json(
-        { error: error.body.error, message: error.body.message },
+        {
+          error: error.body.error,
+          message: error.body.message,
+          // A banned or terminated account is also named in `code` (UB-2a).
+          ...(error.body.error === ACCOUNT_BANNED_CODE
+            ? { code: ACCOUNT_BANNED_CODE }
+            : {}),
+        },
         { status: error.status }
       );
     }

@@ -43,7 +43,9 @@ import {
   SESSION_REVOKED_CODE,
   endSession,
   getDeviceSessionState,
+  ACCOUNT_BANNED_CODE,
   getSessionState,
+  isAccountBarred,
   judgeDeviceSession,
   judgeSession,
   startSession,
@@ -361,7 +363,10 @@ async function completeTwoFactorSignIn(completionToken: string): Promise<User> {
     throw new Error('INVALID_CREDENTIALS');
   }
 
-  // The account can be locked, or lose its 2FA, between the code and this call.
+  // The account can be banned or locked, or lose its 2FA, between the code and this call.
+  if (isAccountBarred(user)) {
+    throw new Error(ACCOUNT_BANNED_CODE);
+  }
   if (!user.isActive) {
     throw new Error(ACCOUNT_DEACTIVATED_CODE);
   }
@@ -695,6 +700,12 @@ export const authOptions: NextAuthOptions = {
         // failures ends, and the address is not charged for a failure.
         await Promise.all([clear([accountKey]), release(ipKey ? [ipKey] : [])]);
 
+        // Banned or terminated (UB-2a). After the password check, like the deactivation below, and
+        // before the 2FA step. A terminated account is also inactive, so this comes first.
+        if (isAccountBarred(user)) {
+          throw new Error(ACCOUNT_BANNED_CODE);
+        }
+
         // Locked by a confirmed account deletion (F21) or suspended by an admin. After the
         // password check, so only someone who knows the password learns the account's state.
         if (!user.isActive) {
@@ -854,6 +865,8 @@ export const authOptions: NextAuthOptions = {
             select: {
               id: true,
               isActive: true,
+              accountStatus: true,
+              role: true,
               emailVerified: true,
               image: true,
               twoFactorEnabled: true,
@@ -862,6 +875,12 @@ export const authOptions: NextAuthOptions = {
           });
 
           console.log('[SignIn] Existing user found:', !!existingUser);
+
+          // A banned or terminated account (UB-2a) gets no session through OAuth either.
+          if (existingUser && isAccountBarred(existingUser)) {
+            console.warn('[SignIn] Refused a suspended account');
+            return `/login?error=${ACCOUNT_BANNED_CODE}`;
+          }
 
           // A locked account (confirmed deletion, F21, or an admin suspension) gets no
           // session through OAuth either. The login form reads the code from the URL.

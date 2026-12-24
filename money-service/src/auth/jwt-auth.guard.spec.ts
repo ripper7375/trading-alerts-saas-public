@@ -290,6 +290,7 @@ describe('JwtAuthGuard', () => {
           role: true,
           tier: true,
           twoFactorEnabled: true,
+          accountStatus: true,
         },
       });
     });

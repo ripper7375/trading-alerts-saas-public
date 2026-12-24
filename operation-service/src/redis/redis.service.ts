@@ -1,6 +1,8 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import Redis, { type RedisOptions } from 'ioredis';
 
+import { setGateRedis } from '../auth/user-active.util';
+
 // Session 4B-2: shared Redis provider for the alert-engine module (dispatcher
 // publish, state-store ops connections). Same connection options as the
 // monolith's lib/redis/client.ts singleton (getRedisClient) — retry/backoff,
@@ -45,6 +47,8 @@ export class RedisService implements OnModuleDestroy {
     this.client.on('error', (error: Error) => {
       console.error('[RedisService] client error:', error.message);
     });
+    // The ban gate of user-active.util.ts reads this client (UB-2a).
+    setGateRedis(this.client);
   }
 
   getClient(): Redis {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { DELETION_GRACE_PERIOD_MS } from '@/lib/account/deletion';
 import { authOptions } from '@/lib/auth/auth-options';
+import { ACCOUNT_BANNED_CODE, isAccountBarred } from '@/lib/auth/user-active';
 import { prisma } from '@/lib/db/prisma';
 import { shouldUseOperationServiceForUserProfile } from '@/lib/operation-service/flags';
 import {
@@ -26,6 +27,8 @@ import {
  * - Only pending requests, or confirmed ones inside the 24 h grace period, can be cancelled
  * - Cancelling a confirmed request gives the account back (isActive = true); the user was
  *   locked out and signed out when they confirmed, so the e-mail link is how they return
+ * - A banned or terminated account cannot cancel (UB-F4): "request deletion, then cancel" must
+ *   not undo a ban
  */
 
 // Validation schema
@@ -106,6 +109,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           { status: 404 }
         );
       }
+    }
+
+    // By token nobody signed in, so the account is read here (a session of a banned account is
+    // already refused above).
+    const account = await prisma.user.findUnique({
+      where: { id: deletionRequest.userId },
+      select: { role: true, accountStatus: true },
+    });
+    if (account && isAccountBarred(account)) {
+      return NextResponse.json(
+        {
+          error: ACCOUNT_BANNED_CODE,
+          code: ACCOUNT_BANNED_CODE,
+          message: ACCOUNT_BANNED_CODE,
+        },
+        { status: 403 }
+      );
     }
 
     // Check if request can be cancelled

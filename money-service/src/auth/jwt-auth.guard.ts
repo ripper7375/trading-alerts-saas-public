@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -10,6 +11,7 @@ import { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { decodeNextAuthToken, NextAuthTokenClaims } from './next-auth-jwt.util';
 import {
+  ACCOUNT_BANNED_CODE,
   ACCOUNT_DEACTIVATED_CODE,
   SESSION_CHECK_UNAVAILABLE_CODE,
   SESSION_EXPIRED_CODE,
@@ -44,7 +46,16 @@ export interface AuthenticatedRequest extends Request {
   user: RequestUser;
 }
 
-function refusal(code: string): UnauthorizedException {
+function refusal(code: string): ForbiddenException | UnauthorizedException {
+  // A banned or terminated account is forbidden, not signed out (UB-2a); no wording of its own.
+  if (code === ACCOUNT_BANNED_CODE) {
+    return new ForbiddenException({
+      statusCode: 403,
+      error: code,
+      code,
+      message: code,
+    });
+  }
   return new UnauthorizedException({
     statusCode: 401,
     error: code,

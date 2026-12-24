@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   ConflictException,
   HttpStatus,
   Injectable,
@@ -33,9 +34,11 @@ import {
 } from '../auth/two-factor-token.util';
 import {
   forgetDeviceSession,
+  ACCOUNT_BANNED_CODE,
   forgetSessionState,
   getDeviceSessionState,
   getSessionState,
+  isAccountBarred,
   judgeDeviceSession,
   judgeSession,
   type DeviceSessionLookup,
@@ -1050,6 +1053,20 @@ export class UsersService {
       if (!deletionRequest) {
         throw new NotFoundException('No active deletion request found');
       }
+    }
+
+    // A banned or terminated account cannot cancel (UB-F4): "request deletion, then cancel" must
+    // not undo a ban. By token nobody signed in, so the account is read here.
+    const account = await this.prisma.user.findUnique({
+      where: { id: deletionRequest.userId },
+      select: { role: true, accountStatus: true },
+    });
+    if (account && isAccountBarred(account)) {
+      throw new ForbiddenException({
+        error: ACCOUNT_BANNED_CODE,
+        code: ACCOUNT_BANNED_CODE,
+        message: ACCOUNT_BANNED_CODE,
+      });
     }
 
     if (!['PENDING', 'CONFIRMED'].includes(deletionRequest.status)) {

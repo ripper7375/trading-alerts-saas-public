@@ -136,7 +136,7 @@ afterEach(() => {
 });
 
 describe('getSessionState', () => {
-  it('reads exactly the six columns the checks need', async () => {
+  it('reads exactly the seven columns the checks need', async () => {
     await getSessionState('user-1');
 
     expect(mockFindUnique).toHaveBeenCalledWith({
@@ -148,6 +148,7 @@ describe('getSessionState', () => {
         role: true,
         tier: true,
         twoFactorEnabled: true,
+        accountStatus: true,
       },
     });
   });

@@ -289,6 +289,7 @@ describe('JwtAuthGuard', () => {
           sessionVersion: true,
           role: true,
           tier: true,
+          accountStatus: true,
         },
       });
     });

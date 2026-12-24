@@ -216,6 +216,7 @@ describe('F21: deactivated accounts', () => {
           role: true,
           tier: true,
           twoFactorEnabled: true,
+          accountStatus: true,
         },
       });
     });

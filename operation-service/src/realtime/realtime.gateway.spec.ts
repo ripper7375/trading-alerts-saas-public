@@ -518,6 +518,7 @@ describe('RealtimeGateway', () => {
           sessionVersion: true,
           role: true,
           tier: true,
+          accountStatus: true,
         },
       });
       expect(socket.emit).toHaveBeenCalledWith('error', {

@@ -40,14 +40,15 @@ export const SESSION_USER_SELECT = {
 } as const;
 
 /**
- * The same, plus the hash the credentials provider compares the typed password with and whether a
+ * The same, plus the hash the credentials provider compares the typed password with, whether a
  * 2FA code is due (`twoFactorEnabled`: the password step asks for one, the completion step checks
- * the user still has one).
+ * the user still has one) and `accountStatus` (a banned or terminated account is refused).
  */
 export const CREDENTIALS_USER_SELECT = {
   ...SESSION_USER_SELECT,
   password: true,
   twoFactorEnabled: true,
+  accountStatus: true,
 } as const;
 
 /** The only column a write on the sign-in path needs back. */

@@ -192,3 +192,11 @@ global.testUtils = {
 
 // Suppress console warnings in tests (optional)
 // console.warn = jest.fn();
+
+// A session read asks Redis for the ban gate (lib/auth/user-active.ts). A suite that does not mock
+// Redis gets the real client, which keeps reconnecting to the server that is not there and would
+// keep a single-file run from ever exiting. `lib/redis/client` leaves the client on globalThis
+// outside production: close it when the file is done.
+afterAll(() => {
+  globalThis.redisClient?.disconnect?.();
+});

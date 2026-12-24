@@ -345,7 +345,12 @@ describe('POST /api/user/account/deletion-cancel', () => {
     );
 
     expect(JSON.stringify(consoleLog.mock.calls)).not.toContain('@');
-    expect(mockUserFindUnique).not.toHaveBeenCalled();
+    // UB-2a reads the account's status here, and nothing that identifies the person.
+    expect(mockUserFindUnique).toHaveBeenCalledTimes(1);
+    expect(mockUserFindUnique).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      select: { role: true, accountStatus: true },
+    });
   });
 });
 
