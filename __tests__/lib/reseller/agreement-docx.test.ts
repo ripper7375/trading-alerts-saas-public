@@ -93,6 +93,12 @@ function stripUntilStable(input: string, re: RegExp): string {
   }
 }
 
+/** The words of a piece of a template, without its markup. */
+const withoutTags = (xml: string): string => stripUntilStable(xml, /<[^>]+>/g);
+
+const textOfEntry = (e: ZipEntry): string =>
+  withoutTags(e.data.toString('utf8'));
+
 /** A small stack-based XML well-formedness check (no parser dependency). */
 function assertWellFormed(xml: string): void {
   const stack: string[] = [];
@@ -350,9 +356,8 @@ describe.each([
     ): string {
       return readZip(loadAgreementTemplate(templateVersion, templateLanguage))
         .filter((e) => e.name === 'word/document.xml')
-        .map((e) => e.data.toString('utf8'))
+        .map(textOfEntry)
         .join('')
-        .replace(/<[^>]+>/g, '')
         .replace(/&apos;/g, "'");
     }
 
@@ -370,9 +375,8 @@ describe.each([
         .filter((e) =>
           /^word\/(document|header\d*|footer\d*)\.xml$/.test(e.name)
         )
-        .map((e) => e.data.toString('utf8'))
+        .map(textOfEntry)
         .join('')
-        .replace(/<[^>]+>/g, '')
         // entities after the tags: Schedule A writes <partner_handle>
         .replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>')
@@ -395,9 +399,8 @@ describe.each([
         .filter((e) =>
           /^word\/(document|header\d*|footer\d*)\.xml$/.test(e.name)
         )
-        .map((e) => e.data.toString('utf8'))
-        .join('')
-        .replace(/<[^>]+>/g, '');
+        .map(textOfEntry)
+        .join('');
       expect(text).not.toContain('Stripe');
       // the two rails that stay: clause 3.4, clause 5.4 and Schedule A
       expect(text.match(/Skrill (or|หรือ) Wise/g)).toHaveLength(3);
@@ -406,9 +409,8 @@ describe.each([
     it('takes USDT (TRC-20) for the wholesale price on the terms of clause 3.6 (STBL-01)', () => {
       const text = readZip(loadAgreementTemplate(version, language))
         .filter((e) => e.name === 'word/document.xml')
-        .map((e) => e.data.toString('utf8'))
+        .map(textOfEntry)
         .join('')
-        .replace(/<[^>]+>/g, '')
         .replace(/&apos;/g, "'");
       // clause 3.4 and Schedule A point at the clause
       expect(
@@ -465,10 +467,11 @@ describe.each([
         .filter((e) =>
           /^word\/(document|header\d*|footer\d*)\.xml$/.test(e.name)
         )
-        .map((e) => e.data.toString('utf8'))
-        .join(' ')
-        .replace(/<\/w:p>/g, ' ')
-        .replace(/<[^>]+>/g, '');
+        // a paragraph end is a word break, so mark it before the tags go
+        .map((e) =>
+          withoutTags(e.data.toString('utf8').replace(/<\/w:p>/g, ' '))
+        )
+        .join(' ');
       expect(
         text.match(/\bcompany(?![a-z])|principal|บริษัท|ตัวการ/gi)
       ).toBeNull();
