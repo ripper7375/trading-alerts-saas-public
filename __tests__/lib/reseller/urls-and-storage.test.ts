@@ -3,7 +3,7 @@
  */
 
 /**
- * Reseller Milestone 3 helpers: https-only URLs, the davintrade.com tracking link, the CSV
+ * Reseller Milestone 3 helpers: https-only URLs, the davintrade.app tracking link, the CSV
  * sanitizer, and the prefix-enforcing R2 wrapper (key rules, `checkPdf`, signed attachment).
  */
 
@@ -76,20 +76,24 @@ describe('parseHttpsUrl', () => {
 });
 
 describe('tracking link', () => {
-  it('builds a davintrade.com link carrying the handle', () => {
+  it('builds a davintrade.app link carrying the handle (Clause 6.1)', () => {
     const url = buildUtmUrl('TON');
-    expect(new URL(url).hostname).toBe(UTM_HOST);
-    expect(new URL(url).searchParams.get('utm_source')).toBe('ton');
+    expect(UTM_HOST).toBe('davintrade.app');
+    expect(url).toBe(
+      'https://davintrade.app/?utm_source=ton&utm_medium=reseller&utm_campaign=bio'
+    );
     expect(isDavintradeUtmUrl(url)).toBe(true);
   });
 
   it.each([
-    'https://davintrade.com.evil.com/',
-    'https://evil.com/?u=davintrade.com',
-    'https://notdavintrade.com/',
-    'http://davintrade.com/',
-    'https://davintrade.com@evil.com/',
-    'javascript:davintrade.com',
+    'https://davintrade.app.evil.com/',
+    'https://evil.com/?u=davintrade.app',
+    'https://notdavintrade.app/',
+    'http://davintrade.app/',
+    'https://davintrade.app@evil.com/',
+    'javascript:davintrade.app',
+    // the information site is not where a tracking link goes
+    'https://davintrade.com/',
   ])('rejects %s', (raw) => {
     expect(isDavintradeUtmUrl(raw)).toBe(false);
   });

@@ -98,6 +98,13 @@ describe('BonusesTab', () => {
       />
     );
 
+  it('reminds the admin that no withholding tax is deducted from a payment', () => {
+    renderTab();
+    expect(screen.getByTestId('wht-notice')).toHaveTextContent(
+      'Withholding tax (WHT) is not calculated or deducted yet'
+    );
+  });
+
   it('previews the bonus in whole cents from the claim stamped rate and cap, and gates approval on the geo share', () => {
     renderTab();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
