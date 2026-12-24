@@ -1,6 +1,8 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import Redis, { type RedisOptions } from 'ioredis';
 
+import { setGateRedis } from '../auth/user-active.util';
+
 // Session 4B-4 (F15): shared Redis provider for money-service's own general
 // use (CacheService, IdempotencyStore) — matches operation-service's
 // redis.service.ts connection options exactly (retry/backoff, lazy connect).
@@ -30,6 +32,8 @@ export class RedisService implements OnModuleDestroy {
     this.client.on('error', (error: Error) => {
       console.error('[RedisService] client error:', error.message);
     });
+    // The ban gate of user-active.util.ts reads this client (UB-2a).
+    setGateRedis(this.client);
   }
 
   getClient(): Redis {

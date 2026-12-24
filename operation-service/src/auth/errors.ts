@@ -55,6 +55,16 @@ export class AccountDeactivatedError extends AuthError {
   }
 }
 
+/**
+ * The account is banned or terminated (UB-2a). One code for both and no wording of its own: the
+ * pages that explain it are UB-4's. Keep in step with user-active.util.ts's ACCOUNT_BANNED_CODE.
+ */
+export class AccountBannedError extends AuthError {
+  constructor() {
+    super('ACCOUNT_BANNED', 'ACCOUNT_BANNED', 403);
+  }
+}
+
 export class AccountExistsError extends AuthError {
   constructor(message: string = 'An account with this email already exists') {
     super(message, 'ACCOUNT_EXISTS', 409);

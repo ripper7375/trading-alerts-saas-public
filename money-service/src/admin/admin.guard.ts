@@ -29,7 +29,7 @@ import {
 } from '@nestjs/common';
 
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
-import { getSessionState } from '../auth/user-active.util';
+import { ACCOUNT_BANNED_CODE, getSessionState } from '../auth/user-active.util';
 import { PrismaService } from '../prisma/prisma.service';
 
 const ADMIN_REQUIRED_BODY = {
@@ -49,6 +49,13 @@ export class AdminGuard implements CanActivate {
     }
 
     const lookup = await getSessionState(this.prisma, request.user.id);
+    // The ban gate is closed (UB-2a). No ADMIN is ever banned, so this is not expected.
+    if (lookup === 'banned') {
+      throw new ForbiddenException({
+        error: ACCOUNT_BANNED_CODE,
+        code: ACCOUNT_BANNED_CODE,
+      });
+    }
     if (lookup === 'error') {
       throw new ForbiddenException({
         error: 'Unable to verify administrator status',

@@ -24,6 +24,8 @@ export const SESSION_USER_SELECT = {
   emailVerified: true,
   // CODE-02A: the version a minted token is stamped with (the database must have the column).
   sessionVersion: true,
+  // UB-2a: a banned or terminated account gets no token.
+  accountStatus: true,
   // WS-20: a refresh derives the `mfa` claim from it (sound because enabling 2FA bumps
   // sessionVersion and deletes refresh tokens, and no password path signs a 2FA account in).
   twoFactorEnabled: true,

@@ -127,6 +127,7 @@ describe('requireAdminPage', () => {
         role: true,
         tier: true,
         twoFactorEnabled: true,
+        accountStatus: true,
       },
     });
     expect(mockRedirect).not.toHaveBeenCalled();

@@ -1229,7 +1229,12 @@ describe('UsersService', () => {
       expect(
         JSON.stringify([loggerLog.mock.calls, consoleLog.mock.calls])
       ).not.toContain('@');
-      expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+      // UB-2a reads the account's status here, and nothing that identifies the person.
+      expect(mockPrisma.user.findUnique).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        select: { role: true, accountStatus: true },
+      });
       loggerLog.mockRestore();
       consoleLog.mockRestore();
     });

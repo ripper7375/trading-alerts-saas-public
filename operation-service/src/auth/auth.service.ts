@@ -30,6 +30,7 @@ import {
 } from './auth-throttle.util';
 import { isDisposableEmail } from './disposable-email';
 import {
+  AccountBannedError,
   AccountDeactivatedError,
   AccountExistsError,
   AuthError,
@@ -64,6 +65,7 @@ import {
   EvictedDevice,
   enforceDeviceCap,
   forgetDeviceSession,
+  isAccountBarred,
 } from './user-active.util';
 import {
   ID_ONLY_SELECT,
@@ -336,6 +338,7 @@ export class AuthService {
           isAffiliate: fixed.isAffiliate,
           emailVerified: new Date(),
           isActive: true,
+          accountStatus: 'ACTIVE' as const,
           sessionVersion: 0,
           twoFactorEnabled: false,
           twoFactorSecret: null,
@@ -405,6 +408,11 @@ export class AuthService {
     // The password is right (whatever else is wrong with the account): the run of failures ends.
     await clear(redis, [accountKey]);
 
+    // Banned or terminated (UB-2a). A terminated account is also inactive, so this comes first.
+    if (isAccountBarred(user)) {
+      throw new AccountBannedError();
+    }
+
     // After the password check, so only someone who knows the password learns the state of the
     // account, and before the 2FA challenge, so a locked account is not asked for a code.
     if (!user.isActive) {
@@ -463,7 +471,10 @@ export class AuthService {
       throw new InvalidCredentialsError('Invalid or expired 2FA token');
     }
 
-    // The account can be locked, or lose its 2FA, between the code and this step.
+    // The account can be banned or locked, or lose its 2FA, between the code and this step.
+    if (isAccountBarred(user)) {
+      throw new AccountBannedError();
+    }
     if (!user.isActive) {
       throw new AccountDeactivatedError();
     }
@@ -709,6 +720,11 @@ export class AuthService {
       throw new InvalidTokenError(
         'User for this refresh token no longer exists'
       );
+    }
+    // A ban deleted this user's refresh tokens; this covers one that survived (UB-2a).
+    if (isAccountBarred(user)) {
+      await this.refreshTokens.revokeByRawToken(issued.rawToken);
+      throw new AccountBannedError();
     }
     if (!user.isActive) {
       // A confirmed deletion already deleted this user's refresh tokens; this covers a token

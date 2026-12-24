@@ -337,7 +337,8 @@ async function judgeAdminTwoFactor(
 ): Promise<AdminTwoFactorVerdict> {
   const lookup = await getSessionState(userId);
   if (lookup === 'error') return 'unverifiable';
-  if (lookup === 'missing') return 'no-such-account';
+  // A closed ban gate is no account to an admin check (no ADMIN is ever banned).
+  if (lookup === 'missing' || lookup === 'banned') return 'no-such-account';
   return lookup.twoFactorEnabled === true ? 'ok' : 'two-factor-required';
 }
 

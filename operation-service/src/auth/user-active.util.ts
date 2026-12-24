@@ -10,8 +10,12 @@ import type { PrismaService } from '../prisma/prisma.service';
  * about the account behind it. JwtAuthGuard and the realtime handshake compare it with the user's
  * current row, so a change to the account is felt on the next request instead of when the token
  * expires. Same rules as the monolith's `lib/auth/user-active.ts` for the NextAuth `jwt` callback
- * (and as money-service's copy: keep the three in step):
+ * (and as money-service's copy: keep the three in step, the root contract test
+ * `__tests__/lib/user-ban/session-verdict-contract.test.ts` holds them to it):
  *
+ *  - User ban (UB-2a): a `BANNED` or `TERMINATED` account is refused with `ACCOUNT_BANNED`, an ADMIN
+ *    excepted. Before the snapshot and the database, Redis is asked for the ban tombstone and the
+ *    120 s latch (`isGateClosed`), so a replayed banned token costs no query.
  *  - F21: a locked (`isActive = false`) or soft-deleted (`deletedAt`) account is refused.
  *  - CODE-02A: `token.sessionVersion` (a missing claim counts as 0, the column default) must equal
  *    the row's `sessionVersion`.
@@ -51,6 +55,29 @@ export const SESSION_REVOKED_CODE = 'SESSION_REVOKED';
 export const SESSION_EXPIRED_CODE = 'SESSION_EXPIRED';
 /** A lookup failed, so the request is neither allowed nor the session ended (503, never 401). */
 export const SESSION_CHECK_UNAVAILABLE_CODE = 'SESSION_CHECK_UNAVAILABLE';
+/** The refusal of a banned and of a terminated account: one code, so neither says more. */
+export const ACCOUNT_BANNED_CODE = 'ACCOUNT_BANNED';
+
+/** Redis keys of the ban tombstone (no TTL) and the latch (120 s); the ban service writes them. */
+export const BAN_KEY_PREFIX = 'ub:ban:';
+export const LATCH_KEY_PREFIX = 'ub:latch:';
+/** How long one process keeps a gate answer, closed or open. */
+export const GATE_CACHE_TTL_MS = 2_000;
+/** The longest a request waits for Redis before it goes on to the database. */
+export const GATE_TIMEOUT_MS = 300;
+
+/** Is this `User.accountStatus` one that shuts an account? Anything else is not. */
+export function isBarredStatus(accountStatus: string | undefined): boolean {
+  return accountStatus === 'BANNED' || accountStatus === 'TERMINATED';
+}
+
+/** Is the account refused for its status? An ADMIN never is (design §8.6). */
+export function isAccountBarred(account: {
+  role: string;
+  accountStatus?: string;
+}): boolean {
+  return account.role !== 'ADMIN' && isBarredStatus(account.accountStatus);
+}
 
 /** How long a device row is kept after it was written or last used (30 days). */
 export const DEVICE_SESSION_ROW_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -63,16 +90,22 @@ export interface SessionState {
   sessionVersion: number;
   role: string;
   tier: string;
+  /** Always read by `getSessionState`; absent only where a caller builds a state by hand. */
+  accountStatus?: string;
 }
 
-/** The row's state, `'missing'` when there is no such user, `'error'` when the lookup failed. */
-export type SessionLookup = SessionState | 'missing' | 'error';
+/**
+ * The row's state, `'missing'` when there is no such user, `'error'` when the lookup failed,
+ * `'banned'` when the Redis gate is closed (the database was not asked).
+ */
+export type SessionLookup = SessionState | 'missing' | 'error' | 'banned';
 
 export type SessionVerdict =
   | { ok: true; state: SessionState | null }
   | {
       ok: false;
       code:
+        | typeof ACCOUNT_BANNED_CODE
         | typeof ACCOUNT_DEACTIVATED_CODE
         | typeof SESSION_REVOKED_CODE
         | typeof SESSION_EXPIRED_CODE;
@@ -84,15 +117,96 @@ const SESSION_STATE_SELECT = {
   sessionVersion: true,
   role: true,
   tier: true,
+  accountStatus: true,
 } as const;
 
 const logger = new Logger('UserActiveCheck');
 const snapshots = new Map<string, { state: SessionState; until: number }>();
 
+/** What the gate needs of an ioredis client. */
+export interface GateRedis {
+  status?: string;
+  exists(...keys: string[]): Promise<number>;
+}
+
+/** Set by `RedisService` when the service starts; without one the gate is open. */
+let gateRedis: GateRedis | undefined;
+
+export function setGateRedis(client: GateRedis | undefined): void {
+  gateRedis = client;
+}
+
+/** The last gate answer per user, `GATE_CACHE_TTL_MS` long. */
+const gateSnapshots = new Map<string, { closed: boolean; until: number }>();
+/** One line per Redis outage, not one per request. */
+let gateFailureLogged = false;
+
+/** `work`, or a rejection after `ms`. `AbortSignal.timeout` keeps running under faked timers. */
+function withinDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    AbortSignal.timeout(ms).addEventListener(
+      'abort',
+      () => reject(new Error(`no answer within ${ms} ms`)),
+      { once: true }
+    );
+    work.then(resolve, reject);
+  });
+}
+
+/**
+ * Is this user's ban tombstone or latch set in Redis? Asked before any database read. Redis down or
+ * slow is "no": the database is the source of truth and is read next.
+ */
+export async function isGateClosed(userId: string): Promise<boolean> {
+  if (!gateRedis) return false;
+  const now = Date.now();
+  const cached = gateSnapshots.get(userId);
+  if (cached && cached.until > now) return cached.closed;
+
+  let closed = false;
+  try {
+    // A client that lost its server holds commands until it is back: do not wait in an outage.
+    const { status } = gateRedis;
+    if (status === 'close' || status === 'reconnecting' || status === 'end') {
+      throw new Error('not connected');
+    }
+    const found = await withinDeadline(
+      gateRedis.exists(
+        `${BAN_KEY_PREFIX}${userId}`,
+        `${LATCH_KEY_PREFIX}${userId}`
+      ),
+      GATE_TIMEOUT_MS
+    );
+    closed = typeof found === 'number' && found > 0;
+    gateFailureLogged = false;
+  } catch (error) {
+    if (!gateFailureLogged) {
+      gateFailureLogged = true;
+      logger.error('ban gate unavailable, using the database', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  }
+
+  if (gateSnapshots.size >= ACTIVE_CACHE_MAX_ENTRIES) {
+    for (const [key, entry] of gateSnapshots) {
+      if (entry.until <= now) gateSnapshots.delete(key);
+    }
+    if (gateSnapshots.size >= ACTIVE_CACHE_MAX_ENTRIES) {
+      const oldest = gateSnapshots.keys().next();
+      if (!oldest.done) gateSnapshots.delete(oldest.value);
+    }
+  }
+  gateSnapshots.set(userId, { closed, until: now + GATE_CACHE_TTL_MS });
+  return closed;
+}
+
 export async function getSessionState(
   prisma: Pick<PrismaService, 'user'>,
   userId: string
 ): Promise<SessionLookup> {
+  if (await isGateClosed(userId)) return 'banned';
+
   const now = Date.now();
   const cached = snapshots.get(userId);
   if (cached && cached.until > now) return cached.state;
@@ -110,6 +224,7 @@ export async function getSessionState(
       sessionVersion: row.sessionVersion,
       role: row.role,
       tier: row.tier,
+      accountStatus: row.accountStatus,
     };
   } catch (error) {
     logger.error('session state lookup failed, letting the request through', {
@@ -118,7 +233,11 @@ export async function getSessionState(
     return 'error';
   }
 
-  if (!state.isActive || state.deletedAt) {
+  if (
+    !state.isActive ||
+    state.deletedAt ||
+    isBarredStatus(state.accountStatus)
+  ) {
     snapshots.delete(userId);
     return state;
   }
@@ -147,6 +266,7 @@ export function judgeSession(
   lookup: SessionLookup,
   options: { nowMs?: number; production?: boolean } = {}
 ): SessionVerdict {
+  if (lookup === 'banned') return { ok: false, code: ACCOUNT_BANNED_CODE };
   if (lookup === 'error') return { ok: true, state: null };
 
   if (lookup === 'missing') {
@@ -155,6 +275,11 @@ export function judgeSession(
     return production
       ? { ok: false, code: ACCOUNT_DEACTIVATED_CODE }
       : { ok: true, state: null };
+  }
+
+  // Before the deactivation and version checks: a terminated account is also inactive.
+  if (isAccountBarred(lookup)) {
+    return { ok: false, code: ACCOUNT_BANNED_CODE };
   }
 
   if (!lookup.isActive || lookup.deletedAt) {
@@ -184,15 +309,16 @@ export function judgeSession(
 
 /**
  * Is this user still allowed in at all? (F21.) The answer of `getSessionState` reduced to a yes or
- * no for a caller that has no token to compare: false only for a locked or deleted account.
+ * no for a caller that has no token to compare: false only for a locked, deleted or banned account.
  */
 export async function isUserActive(
   prisma: Pick<PrismaService, 'user'>,
   userId: string
 ): Promise<boolean> {
   const lookup = await getSessionState(prisma, userId);
+  if (lookup === 'banned') return false;
   if (lookup === 'missing' || lookup === 'error') return true;
-  return lookup.isActive && !lookup.deletedAt;
+  return lookup.isActive && !lookup.deletedAt && !isAccountBarred(lookup);
 }
 
 export interface DeviceSessionState {
@@ -402,10 +528,13 @@ export async function enforceDeviceCap(
 /** Forget one user's snapshot: the next read goes to the database. */
 export function forgetSessionState(userId: string): void {
   snapshots.delete(userId);
+  gateSnapshots.delete(userId);
 }
 
 /** Test seam: forget every cached answer. */
 export function clearUserActiveCache(): void {
   snapshots.clear();
   deviceSnapshots.clear();
+  gateSnapshots.clear();
+  gateFailureLogged = false;
 }
