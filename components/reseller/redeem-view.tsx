@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 
+import {
+  TURNSTILE_FAILED_CODE,
+  useTurnstile,
+} from '@/components/auth/turnstile-widget';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/lib/context/locale-context';
 import {
@@ -82,6 +86,12 @@ export function RedeemView({
   /** The code that was waiting when the page opened, '' when there was none. */
   const [waiting, setWaiting] = useState('');
   const started = useRef(false);
+  const turnstile = useTurnstile();
+  const {
+    required: turnstileOn,
+    token: turnstileToken,
+    reset: resetTurnstile,
+  } = turnstile;
 
   // Take a code off the address and out of sight, then restore a waiting one.
   useEffect(() => {
@@ -118,11 +128,15 @@ export function RedeemView({
       if (phase === 'working' || code === '') return;
       setPhase('working');
       setFailure(null);
+      const check = turnstileOn && looksLikeSampleCode(code);
       try {
         const res = await fetch('/api/reseller/redeem', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code }),
+          body: JSON.stringify({
+            code,
+            ...(check && { turnstileToken }),
+          }),
         });
         const body = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
@@ -163,10 +177,13 @@ export function RedeemView({
         });
       } catch {
         setFailure({ code: 'REDEEM_FAILED' });
+      } finally {
+        // A token works once: every attempt starts a fresh challenge.
+        if (check) resetTurnstile();
       }
       setPhase('idle');
     },
-    [code, phase, update]
+    [code, phase, update, turnstileOn, turnstileToken, resetTurnstile]
   );
 
   const errorText = (f: Failure): string => {
@@ -251,6 +268,11 @@ export function RedeemView({
           'redeem.error.sample_limit',
           'This sample cannot be redeemed right now. Contact your reseller.'
         );
+      case TURNSTILE_FAILED_CODE:
+        return t(
+          'auth.turnstile.failed',
+          'Security check failed. Please try again.'
+        );
       default:
         return t(
           'redeem.error.generic',
@@ -260,6 +282,9 @@ export function RedeemView({
   };
 
   const isSample = looksLikeSampleCode(signedIn ? code : waiting);
+  // A free sample also asks for the bot check. The widget mounts only once a
+  // sample code is in the box, after the code has left the address bar.
+  const needsCheck = isSample && turnstile.required;
   const sampleNotice = (
     <p
       className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-foreground"
@@ -395,10 +420,15 @@ export function RedeemView({
               {errorText(failure)}
             </p>
           )}
+          {needsCheck && turnstile.widget}
           <Button
             type="submit"
             className="w-full"
-            disabled={phase === 'working' || code === ''}
+            disabled={
+              phase === 'working' ||
+              code === '' ||
+              (needsCheck && !turnstile.ready)
+            }
           >
             {phase === 'working'
               ? t('redeem.submitting', 'Activating...')

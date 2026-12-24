@@ -590,6 +590,15 @@ describe('inside the transaction: refusals leave nothing behind', () => {
     ['a terminated account', user({ accountStatus: 'TERMINATED' })],
     ['an unverified e-mail', user({ emailVerified: null })],
     [
+      'the address invented for an X account',
+      user({ email: 'twitter_123@twitter.placeholder' }),
+    ],
+    ['a disposable address', user({ email: 'someone@mailinator.com' })],
+    [
+      'a subdomain of a disposable service',
+      user({ email: 'someone@x.mailinator.com' }),
+    ],
+    [
       'a DEAD card subscription row',
       {
         subscription: {
