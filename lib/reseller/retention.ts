@@ -31,7 +31,8 @@
  *    (retention period to be confirmed by Thai counsel).
  *  - A KYC file uploaded but never submitted is deleted after 24 hours.
  *  - Free sample codes (M5, decision D-3 / P-2): the keyed hashes of the redeemer's address and
- *    device (`SampleCode.redeemerIpHash`, `redeemerDeviceHash`) are nulled 90 days after the
+ *    device (`SampleCode.redeemerIpHash`, `redeemerDeviceHash`) and the link check's values
+ *    (`redeemerFpHash`, `redeemerOsFamily`, `redeemerIpPrefixHash`) are nulled 90 days after the
  *    redemption. The `VerifiedIdentity` e-mail hash stays for good, so one address still cannot
  *    take a second sample.
  *
@@ -223,7 +224,7 @@ export async function runResellerRetention(
   return result;
 }
 
-/** The redeemer's address and device hashes of free sample codes, oldest redemption first. */
+/** The redeemer's address and device values of free sample codes, oldest redemption first. */
 async function purgeSampleHashes(
   cutoff: Date,
   result: ResellerRetentionResult
@@ -236,6 +237,9 @@ async function purgeSampleHashes(
         OR: [
           { redeemerIpHash: { not: null } },
           { redeemerDeviceHash: { not: null } },
+          { redeemerFpHash: { not: null } },
+          { redeemerOsFamily: { not: null } },
+          { redeemerIpPrefixHash: { not: null } },
         ],
       },
       select: { id: true },
@@ -249,7 +253,13 @@ async function purgeSampleHashes(
         id: { in: rows.map((row) => row.id) },
         redeemedAt: { lte: cutoff },
       },
-      data: { redeemerIpHash: null, redeemerDeviceHash: null },
+      data: {
+        redeemerIpHash: null,
+        redeemerDeviceHash: null,
+        redeemerFpHash: null,
+        redeemerOsFamily: null,
+        redeemerIpPrefixHash: null,
+      },
     });
     result.sampleHashesPurged = cleared.count;
   } catch (error) {

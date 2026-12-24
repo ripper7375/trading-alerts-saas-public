@@ -18,6 +18,7 @@ import {
   readPendingRedemption,
   savePendingCode,
 } from '@/lib/reseller/pending-code';
+import { deviceTraitsDigest } from '@/lib/sample-code/device-traits-client';
 
 export { PENDING_CODE_STORAGE_KEY, PENDING_CODE_TTL_MS };
 
@@ -67,15 +68,19 @@ export function looksLikeSampleCode(code: string): boolean {
 
 /**
  * The page for reseller pass codes (`DAVIN-`) and free sample codes (`FREE-`).
- * `signedIn` is decided on the server; the code from a `?code=` link is taken
+ * `signedIn` and `collectDeviceTraits` are decided on the server; with the
+ * latter, a sample code is sent with a digest of the device's characteristics
+ * (`device-traits-client.ts`). The code from a `?code=` link is taken
  * from the address in the browser only, kept in localStorage for up to 24 hours
  * and removed from the address bar at once, so it never reaches the
  * server-rendered HTML, a log, a referrer or `callbackUrl`.
  */
 export function RedeemView({
   signedIn,
+  collectDeviceTraits = false,
 }: {
   signedIn: boolean;
+  collectDeviceTraits?: boolean;
 }): React.ReactElement {
   const { t, formatDate, formatDateTime } = useLocale();
   const { update } = useSession();
@@ -128,14 +133,18 @@ export function RedeemView({
       if (phase === 'working' || code === '') return;
       setPhase('working');
       setFailure(null);
-      const check = turnstileOn && looksLikeSampleCode(code);
+      const sample = looksLikeSampleCode(code);
+      const check = turnstileOn && sample;
       try {
+        const deviceTraits =
+          collectDeviceTraits && sample ? await deviceTraitsDigest() : null;
         const res = await fetch('/api/reseller/redeem', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             code,
             ...(check && { turnstileToken }),
+            ...(deviceTraits && { deviceTraits }),
           }),
         });
         const body = (await res.json().catch(() => ({}))) as {
@@ -183,7 +192,15 @@ export function RedeemView({
       }
       setPhase('idle');
     },
-    [code, phase, update, turnstileOn, turnstileToken, resetTurnstile]
+    [
+      code,
+      phase,
+      update,
+      turnstileOn,
+      turnstileToken,
+      resetTurnstile,
+      collectDeviceTraits,
+    ]
   );
 
   const errorText = (f: Failure): string => {

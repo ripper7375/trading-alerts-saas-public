@@ -11,7 +11,9 @@
  *  - a sample against the LINE no-card trial at once: exactly one trial;
  *  - two accounts on one device, and a burst from one address, respect the limits;
  *  - a refusal inside the transaction leaves the code ACTIVE and writes nothing;
- *  - the same mailbox is refused after the first account was deleted.
+ *  - the same mailbox is refused after the first account was deleted;
+ *  - the link check's query and lock, also for a concurrent pair, and retention
+ *    clears what it stored.
  *
  * Skipped unless SAMPLE_CODE_TEST_DATABASE_URL points at a THROWAWAY database on
  * this machine with every migration applied (`prisma migrate deploy`). Any other
@@ -29,6 +31,7 @@ if (TEST_URL) {
 }
 
 const mockLimits = { device: 1, alert: 3, block: 10 };
+const mockLink = { enabled: false, enforce: false };
 
 jest.mock('server-only', () => ({}));
 // the app always asks for TLS; a throwaway loopback server has none
@@ -47,6 +50,9 @@ jest.mock('@/lib/sample-code/config', () => ({
       maxRedemptionsPerDevice: { value: mockLimits.device },
       ipAlertThreshold24h: { value: mockLimits.alert },
       ipBlockThreshold24h: { value: mockLimits.block },
+      linkCheckEnabled: { value: mockLink.enabled },
+      linkCheckEnforce: { value: mockLink.enforce },
+      linkCheckExemptUserIds: { value: '' },
     },
   }),
 }));
@@ -99,6 +105,7 @@ describeDb('free sample redemption on PostgreSQL', () => {
 
   beforeEach(() => {
     Object.assign(mockLimits, { device: 1, alert: 3, block: 10 });
+    Object.assign(mockLink, { enabled: false, enforce: false });
   });
 
   async function newUser(over: Record<string, unknown> = {}): Promise<string> {
@@ -416,5 +423,108 @@ describeDb('free sample redemption on PostgreSQL', () => {
       code: 'FREE_TRIAL_ALREADY_USED',
     });
     expect(await statusOf(code)).toBe('ACTIVE');
+  });
+
+  describe('the link check', () => {
+    const WINDOWS =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0.0.0 Safari/537.36';
+    // a range of its own per run, apart from an earlier run's rows
+    const net = `192.0.${parseInt(run.slice(2, 4), 16)}`;
+    const computer = (): Record<string, unknown> => ({
+      deviceTraits: randomBytes(32).toString('hex'),
+      userAgent: WINDOWS,
+    });
+
+    beforeEach(() => {
+      Object.assign(mockLink, { enabled: true, enforce: true });
+    });
+
+    const linkAlerts = (userId: string) =>
+      db.prisma.fraudAlert.count({
+        where: { userId, pattern: sample.SAMPLE_LINK_PATTERN },
+      });
+
+    it('compares the stored values on real SQL', async () => {
+      const laptop = computer();
+      const first = await newUser();
+      const second = await newUser();
+      const third = await newUser();
+      await expect(
+        redeem(first, await newCode(), { ...laptop, ip: `${net}.10` })
+      ).resolves.toMatchObject({ ok: true });
+
+      const refused = await newCode();
+      await expect(
+        redeem(second, refused, { ...laptop, ip: `${net}.99` })
+      ).resolves.toMatchObject({ code: 'SAMPLE_LIMIT_REACHED' });
+      expect(await statusOf(refused)).toBe('ACTIVE');
+      expect(await trialsOf(second)).toBe(0);
+      expect(await linkAlerts(second)).toBe(1);
+
+      await expect(
+        redeem(third, await newCode(), { ...laptop, ip: '198.18.0.1' })
+      ).resolves.toMatchObject({ ok: true });
+      const stored = await db.prisma.sampleCode.findMany({
+        where: { redeemedByUserId: { in: [first, third] } },
+        select: {
+          redeemerFpHash: true,
+          redeemerOsFamily: true,
+          redeemerIpPrefixHash: true,
+        },
+      });
+      expect(stored).toHaveLength(2);
+      for (const row of stored) {
+        expect(row.redeemerFpHash).toMatch(/^[0-9a-f]{64}$/);
+        expect(row.redeemerOsFamily).toBe('windows');
+        expect(row.redeemerIpPrefixHash).toMatch(/^[0-9a-f]{64}$/);
+      }
+    });
+
+    it('two accounts on one computer at once: one sample', async () => {
+      for (let round = 0; round < 3; round += 1) {
+        const laptop = { ...computer(), ip: `${net}.${20 + round}` };
+        const users = [await newUser(), await newUser()];
+        const codes = [await newCode(), await newCode()];
+        const results = await Promise.all(
+          users.map((u, i) => redeem(u, codes[i]!, laptop))
+        );
+        expect(results.filter((r) => r.ok)).toHaveLength(1);
+      }
+    });
+
+    it('the retention job clears what was stored', async () => {
+      const userId = await newUser();
+      await redeem(userId, await newCode(), {
+        ...computer(),
+        ip: `${net}.40`,
+      });
+      await db.prisma.sampleCode.updateMany({
+        where: { redeemedByUserId: userId },
+        data: { redeemedAt: new Date(Date.now() - 91 * DAY) },
+      });
+
+      const retention = await import('@/lib/reseller/retention');
+      const result = await retention.runResellerRetention();
+
+      expect(result.sampleHashesFailed).toBe(0);
+      expect(
+        await db.prisma.sampleCode.findFirst({
+          where: { redeemedByUserId: userId },
+          select: {
+            redeemerIpHash: true,
+            redeemerDeviceHash: true,
+            redeemerFpHash: true,
+            redeemerOsFamily: true,
+            redeemerIpPrefixHash: true,
+          },
+        })
+      ).toEqual({
+        redeemerIpHash: null,
+        redeemerDeviceHash: null,
+        redeemerFpHash: null,
+        redeemerOsFamily: null,
+        redeemerIpPrefixHash: null,
+      });
+    });
   });
 });

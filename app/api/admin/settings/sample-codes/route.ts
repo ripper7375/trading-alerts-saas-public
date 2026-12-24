@@ -1,7 +1,7 @@
 /**
  * Free sample program settings API (Free sample codes, Milestone 1)
  *
- * GET   /api/admin/settings/sample-codes — the 8 `sample_code_*` settings, each
+ * GET   /api/admin/settings/sample-codes — the 11 `sample_code_*` settings, each
  *       with its `source` (`database | default | invalid`), bounds and who last
  *       changed it, the env kill-switch state, the last 10 changes and an
  *       optimistic-concurrency `version`.
@@ -34,6 +34,7 @@ import {
   SAMPLE_CODE_SETTING_NAMES,
   SAMPLE_CODE_UNSET_OLD_VALUE,
   computeSettingsVersion,
+  parseSampleCodeSettingValue,
   resolveSampleCodeSettings,
   type SampleCodeSettingName,
   type SampleCodeSettingValue,
@@ -45,9 +46,25 @@ const WHERE = '/api/admin/settings/sample-codes';
 /** One zod rule per setting, built from the definitions (bounds live in one place). */
 function fieldSchema(name: SampleCodeSettingName): z.ZodTypeAny {
   const definition = SAMPLE_CODE_SETTING_DEFINITIONS[name];
-  return definition.valueType === 'boolean'
-    ? z.boolean()
-    : z.number().int().min(definition.min).max(definition.max);
+  if (definition.valueType === 'boolean') return z.boolean();
+  if (definition.valueType === 'number') {
+    return z.number().int().min(definition.min).max(definition.max);
+  }
+  // Stored normalised, so the history shows what will really apply.
+  return z
+    .string()
+    .max(5000)
+    .transform((raw, ctx) => {
+      const parsed = parseSampleCodeSettingValue(name, raw);
+      if (parsed === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Up to ${definition.maxIds} user ids, separated by commas`,
+        });
+        return z.NEVER;
+      }
+      return parsed;
+    });
 }
 
 const patchSchema = z

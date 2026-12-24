@@ -22,6 +22,13 @@
  * Privacy: the e-mail address, the client address and the device cookie are only
  * ever stored as keyed hashes; neither they nor the code are logged.
  *
+ * Link check (off by default, `sample_code_link_check_*`): while it collects,
+ * a redemption also stores a keyed hash of the browser's trait digest, the
+ * operating-system family and a keyed hash of the client's network
+ * (`device-traits.ts`). A sample strongly linked to another account's is
+ * recorded as a fraud alert and, when enforced, refused. It never acts on an
+ * account.
+ *
  * @module lib/sample-code/redeem
  */
 
@@ -52,6 +59,13 @@ import {
   type ResolvedSampleCodeSettings,
   getSampleCodeSettings,
 } from './config';
+import {
+  type OsFamily,
+  osFamilyOf,
+  readDeviceTraits,
+  sampleFpHash,
+  sampleIpPrefixHash,
+} from './device-traits';
 import { isSampleEligibleEmail } from './email-gate';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -66,10 +80,14 @@ export const SAMPLE_REDEEM_TRANSACTION_TIMEOUT_MS = 10_000;
 /** The device limit counts redemptions over the hash retention window. */
 export const SAMPLE_DEVICE_WINDOW_DAYS = 90;
 
+/** The link check compares with the same window: older values are purged. */
+export const SAMPLE_LINK_WINDOW_DAYS = 90;
+
 /** Shorter keys are refused (`lib/trial/identity-hash.ts`). */
 const MIN_HMAC_KEY_LENGTH = 32;
 
 export const SAMPLE_FRAUD_PATTERN = 'SAMPLE_CODE_IP_VELOCITY';
+export const SAMPLE_LINK_PATTERN = 'SAMPLE_CODE_LINKED_REDEMPTION';
 
 export const SAMPLE_REDEEM_STATUS = {
   SAMPLE_PROGRAM_DISABLED: 503,
@@ -116,6 +134,10 @@ export interface SampleRedeemInput {
   country?: string | null;
   /** The random id in the first-party device cookie. Never logged, never stored. */
   deviceId: string;
+  /** The browser's trait digest, untrusted; ignored while the check is off. */
+  deviceTraits?: unknown;
+  /** The request's user agent, read for the operating-system family only. */
+  userAgent?: string | null;
   now?: Date;
 }
 
@@ -134,9 +156,31 @@ function refuse(
   return { ok: false, code, status: SAMPLE_REDEEM_STATUS[code], ...extra };
 }
 
+/** What the link check needs; there is none while it is switched off. */
+interface LinkCheck {
+  /** Null when the browser sent no usable digest. */
+  fpHash: string | null;
+  osFamily: OsFamily;
+  ipPrefixHash: string | null;
+  /** On the Admin's override list: stored, but not compared. */
+  exempt: boolean;
+  enforce: boolean;
+}
+
+/** An earlier sample that this redemption is strongly linked to. */
+interface SampleLink {
+  sequenceLabel: string;
+  linkedSequenceLabel: string;
+  network: 'same IP address' | 'same IP network';
+}
+
 /** Thrown inside the transaction so it rolls back. */
 class SampleRefused extends Error {
-  constructor(readonly code: SampleRedeemErrorCode) {
+  constructor(
+    readonly code: SampleRedeemErrorCode,
+    /** Set when the link check refused: recorded after the rollback. */
+    readonly link: SampleLink | null = null
+  ) {
     super(`sample redemption refused: ${code}`);
   }
 }
@@ -209,6 +253,8 @@ interface TransactionOutcome {
   result: SampleRedeemResult;
   /** Set when this redemption reached the per-address alert threshold. */
   alert: { redemptions: number; sequenceLabel: string } | null;
+  /** Set when it was allowed although linked (the check does not enforce). */
+  link: SampleLink | null;
 }
 
 interface TransactionInput {
@@ -219,7 +265,26 @@ interface TransactionInput {
   key: string;
   ipHash: string | null;
   deviceHash: string;
+  link: LinkCheck | null;
   settings: ResolvedSampleCodeSettings['settings'];
+}
+
+function linkCheckOf(
+  settings: ResolvedSampleCodeSettings['settings'],
+  input: SampleRedeemInput,
+  key: string
+): LinkCheck | null {
+  if (settings.linkCheckEnabled.value !== true) return null;
+  const digest = readDeviceTraits(input.deviceTraits);
+  return {
+    fpHash: digest ? sampleFpHash(digest, key) : null,
+    osFamily: osFamilyOf(input.userAgent),
+    ipPrefixHash: sampleIpPrefixHash(input.ip, key),
+    exempt: settings.linkCheckExemptUserIds.value
+      .split(',')
+      .includes(input.userId),
+    enforce: settings.linkCheckEnforce.value === true,
+  };
 }
 
 export async function redeemSampleCode(
@@ -315,6 +380,7 @@ export async function redeemSampleCode(
     key,
     ipHash: sampleIpHash(input.ip, key),
     deviceHash: sampleDeviceHash(input.deviceId, key),
+    link: linkCheckOf(settings.settings, input, key),
     settings: settings.settings,
   };
 
@@ -325,12 +391,20 @@ export async function redeemSampleCode(
       { timeout: SAMPLE_REDEEM_TRANSACTION_TIMEOUT_MS }
     );
   } catch (error) {
-    if (error instanceof SampleRefused) return finish(refuse(error.code));
+    if (error instanceof SampleRefused) {
+      if (error.link) {
+        await raiseLinkAlert(input.userId, error.link, 'REFUSED', now);
+      }
+      return finish(refuse(error.code));
+    }
     await releaseRedeemAttempt(reservation);
     throw error;
   }
 
   if (outcome.alert) await raiseVelocityAlert(input.userId, outcome.alert);
+  if (outcome.link) {
+    await raiseLinkAlert(input.userId, outcome.link, 'WOULD_REFUSE', now);
+  }
   return finish(outcome.result);
 }
 
@@ -371,6 +445,54 @@ async function raiseVelocityAlert(
   } catch (error) {
     console.warn(
       '[SampleCode] Could not raise the velocity alert:',
+      error instanceof Error ? error.name : 'unknown error'
+    );
+  }
+}
+
+/**
+ * Best effort like the velocity alert, and outside the transaction: a refusal
+ * rolls that back. At most one a day for an account, which may press the button
+ * often. It names the two codes by their labels and holds no address, trait or
+ * hash.
+ */
+async function raiseLinkAlert(
+  userId: string,
+  link: SampleLink,
+  outcome: 'REFUSED' | 'WOULD_REFUSE',
+  now: Date
+): Promise<void> {
+  const matched = ['device characteristics', 'operating system', link.network];
+  const decision =
+    outcome === 'REFUSED' ? 'refused' : 'allowed (check not enforced)';
+  try {
+    const recent = await prisma.fraudAlert.findFirst({
+      where: {
+        userId,
+        pattern: SAMPLE_LINK_PATTERN,
+        createdAt: { gte: new Date(now.getTime() - DAY_MS) },
+      },
+      select: { id: true },
+    });
+    if (recent) return;
+    await prisma.fraudAlert.create({
+      data: {
+        userId,
+        pattern: SAMPLE_LINK_PATTERN,
+        severity: 'MEDIUM',
+        description: `Free sample ${decision}: linked to another account's sample ${link.linkedSequenceLabel} (${matched.join(', ')})`,
+        additionalData: {
+          outcome,
+          matched,
+          sequenceLabel: link.sequenceLabel,
+          linkedSequenceLabel: link.linkedSequenceLabel,
+          windowDays: SAMPLE_LINK_WINDOW_DAYS,
+        },
+      },
+    });
+  } catch (error) {
+    console.warn(
+      '[SampleCode] Could not raise the link alert:',
       error instanceof Error ? error.name : 'unknown error'
     );
   }
@@ -501,8 +623,9 @@ async function redeemInTransaction(
     throw new SampleRefused('ACCOUNT_NOT_ELIGIBLE');
   }
 
-  // 10. Device and address limits. The two locks make a parallel burst from one
-  // device or address queue, so each request counts the ones before it.
+  // 10. Device, link and address limits. Their locks, always taken in that
+  // order, make a parallel burst from one device, computer or address queue, so
+  // each request counts the ones before it.
   const maxPerDevice = settings.maxRedemptionsPerDevice.value;
   if (maxPerDevice > 0) {
     await lockHash(tx, input.deviceHash);
@@ -516,6 +639,22 @@ async function redeemInTransaction(
     });
     if (fromDevice >= maxPerDevice) {
       throw new SampleRefused('SAMPLE_LIMIT_REACHED');
+    }
+  }
+
+  let link: SampleLink | null = null;
+  if (input.link?.fpHash) {
+    await lockHash(tx, input.link.fpHash);
+    if (!input.link.exempt) {
+      link = await findStrongLink(
+        tx,
+        input,
+        { ...input.link, fpHash: input.link.fpHash },
+        code.sequenceLabel
+      );
+    }
+    if (link && input.link.enforce) {
+      throw new SampleRefused('SAMPLE_LIMIT_REACHED', link);
     }
   }
 
@@ -557,6 +696,12 @@ async function redeemInTransaction(
         redeemerCountry: input.country,
         redeemerIpHash: input.ipHash,
         redeemerDeviceHash: input.deviceHash,
+        // left out entirely while the check is off
+        ...(input.link && {
+          redeemerFpHash: input.link.fpHash,
+          redeemerOsFamily: input.link.osFamily,
+          redeemerIpPrefixHash: input.link.ipPrefixHash,
+        }),
       },
     });
     if (claimed.count !== 1) {
@@ -672,6 +817,47 @@ async function redeemInTransaction(
       kind: 'FREE_SAMPLE',
     },
     alert,
+    link,
+  };
+}
+
+/**
+ * The strong link of the design: the latest sample of another account in the
+ * window that meets every condition of this query, or null.
+ */
+async function findStrongLink(
+  tx: Tx,
+  input: TransactionInput,
+  check: LinkCheck & { fpHash: string },
+  sequenceLabel: string
+): Promise<SampleLink | null> {
+  const sameNetwork: Prisma.SampleCodeWhereInput[] = [];
+  if (input.ipHash) sameNetwork.push({ redeemerIpHash: input.ipHash });
+  if (check.ipPrefixHash) {
+    sameNetwork.push({ redeemerIpPrefixHash: check.ipPrefixHash });
+  }
+  if (sameNetwork.length === 0) return null;
+
+  const since = input.now.getTime() - SAMPLE_LINK_WINDOW_DAYS * DAY_MS;
+  const earlier = await tx.sampleCode.findFirst({
+    where: {
+      redeemerFpHash: check.fpHash,
+      redeemerOsFamily: check.osFamily,
+      redeemedByUserId: { not: input.userId },
+      redeemedAt: { gte: new Date(since) },
+      OR: sameNetwork,
+    },
+    select: { sequenceLabel: true, redeemerIpHash: true },
+    orderBy: { redeemedAt: 'desc' },
+  });
+  if (!earlier) return null;
+  return {
+    sequenceLabel,
+    linkedSequenceLabel: earlier.sequenceLabel,
+    network:
+      input.ipHash !== null && earlier.redeemerIpHash === input.ipHash
+        ? 'same IP address'
+        : 'same IP network',
   };
 }
 

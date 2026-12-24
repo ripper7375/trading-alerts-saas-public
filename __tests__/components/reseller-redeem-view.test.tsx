@@ -26,6 +26,11 @@ jest.mock('next-auth/react', () => ({
   }),
 }));
 
+const mockDigest = jest.fn();
+jest.mock('@/lib/sample-code/device-traits-client', () => ({
+  deviceTraitsDigest: (...a: unknown[]) => mockDigest(...a),
+}));
+
 const CODE = 'DAVIN-TON-ABCDEFGHJK';
 const SAMPLE = 'FREE-TON-ABCDEFGHJK';
 let fetchMock: jest.Mock;
@@ -465,6 +470,59 @@ describe('a dead code is not offered again (P-M2-1 F3)', () => {
     answer(status, { ok: false, code });
     await submitWaiting();
     expect(keptCode()).toBe(CODE);
+  });
+});
+
+describe('device traits for a free sample (only while the server collects)', () => {
+  const DIGEST = 'ab'.repeat(32);
+
+  async function submit(typed: string, collect?: boolean): Promise<unknown> {
+    answer(429, { ok: false, code: 'SAMPLE_LIMIT_REACHED' });
+    render(
+      <LocaleProvider>
+        <RedeemView signedIn collectDeviceTraits={collect} />
+      </LocaleProvider>
+    );
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: typed },
+    });
+    expect(mockDigest).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
+    await screen.findByTestId('redeem-error');
+    const call = fetchMock.mock.calls.find(
+      (c) => c[0] === '/api/reseller/redeem'
+    ) as [string, { body: string }];
+    return JSON.parse(call[1].body) as unknown;
+  }
+
+  beforeEach(() => {
+    mockDigest.mockResolvedValue(DIGEST);
+  });
+
+  it.each([
+    ['the check is not passed', undefined],
+    ['the check is off', false],
+  ])('computes and sends nothing when %s', async (_label, collect) => {
+    expect(await submit(SAMPLE, collect)).toEqual({ code: SAMPLE });
+    expect(mockDigest).not.toHaveBeenCalled();
+  });
+
+  it('computes and sends nothing for a paid pass code', async () => {
+    expect(await submit(CODE, true)).toEqual({ code: CODE });
+    expect(mockDigest).not.toHaveBeenCalled();
+  });
+
+  it('sends the digest with a sample code', async () => {
+    expect(await submit(SAMPLE, true)).toEqual({
+      code: SAMPLE,
+      deviceTraits: DIGEST,
+    });
+    expect(mockDigest).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles a browser that gives no digest', async () => {
+    mockDigest.mockResolvedValue(null);
+    expect(await submit(SAMPLE, true)).toEqual({ code: SAMPLE });
   });
 });
 
