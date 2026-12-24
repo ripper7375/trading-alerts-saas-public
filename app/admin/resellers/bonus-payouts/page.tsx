@@ -21,7 +21,13 @@ import {
   utcInputToIso,
   withStepUp,
 } from '../_lib/api';
-import { ActionDialog, ErrorLine, Field, StatusBadge } from '../_lib/ui';
+import {
+  ActionDialog,
+  ErrorLine,
+  Field,
+  StatusBadge,
+  WhtNotice,
+} from '../_lib/ui';
 
 interface BatchSummary {
   id: string;
@@ -224,6 +230,7 @@ export default function BonusPayoutsPage(): React.ReactElement {
           'Approved bonuses of last month are drafted on the 5th and must be paid by the 10th. Pausing payouts stops Affiliate and Reseller transfers alike.'
         )}
       </p>
+      <WhtNotice />
       <ErrorLine message={error} />
 
       {preview ? (

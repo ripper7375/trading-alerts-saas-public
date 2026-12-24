@@ -111,6 +111,17 @@ describe('/admin/resellers/bonus-payouts', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('reminds the admin that no withholding tax is deducted from a payout', () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(answer(404, { error: 'Not found' })) as never;
+    render(<BonusPayoutsPage />);
+
+    expect(screen.getByTestId('wht-notice')).toHaveTextContent(
+      'Withholding tax (WHT) is not calculated or deducted yet'
+    );
+  });
+
   it('says the feature is switched off on a 404', async () => {
     global.fetch = jest
       .fn()

@@ -921,6 +921,7 @@ export default function ResellerSettingsPage(): React.ReactElement {
               <Switch
                 id="setting-stripeCheckoutEnabled"
                 data-testid="switch-stripeCheckoutEnabled"
+                aria-describedby="warning-stripeCheckoutEnabled"
                 checked={draft.stripeCheckoutEnabled}
                 onCheckedChange={(checked) =>
                   setDraft({ ...draft, stripeCheckoutEnabled: checked })
@@ -942,6 +943,17 @@ export default function ResellerSettingsPage(): React.ReactElement {
                 {sourceLabel(settings.stripeCheckoutEnabled.source)}
               </Badge>
             </div>
+            {/* The reseller agreement states no card payment (owner's note, 2026-12-24). */}
+            <p
+              id="warning-stripeCheckoutEnabled"
+              data-testid="warning-stripeCheckoutEnabled"
+              className="mt-2 text-sm font-medium text-amber-600 dark:text-amber-400"
+            >
+              {t(
+                'admin.reseller.settings.stripe_checkout_warning',
+                'Do not switch on due to no agreement stated in reseller contract'
+              )}
+            </p>
             <p className="mt-2 text-xs text-muted-foreground">
               {settings.stripeCheckoutEnabled.description}
             </p>

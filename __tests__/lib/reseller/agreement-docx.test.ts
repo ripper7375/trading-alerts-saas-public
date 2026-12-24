@@ -28,6 +28,7 @@ import {
   type TemplatedAgreementVersion,
   type ZipEntry,
 } from '@/lib/reseller/agreement-docx';
+import { ACTIVATION_HOUR_ICT, CUTOFF_HOUR_ICT } from '@/lib/reseller/cutoff';
 import {
   DEFAULT_NEW_CONTRACT_TEMPLATE_VERSION,
   computeScheduleASha256,
@@ -91,6 +92,12 @@ function stripUntilStable(input: string, re: RegExp): string {
     out = next;
   }
 }
+
+/** The words of a piece of a template, without its markup. */
+const withoutTags = (xml: string): string => stripUntilStable(xml, /<[^>]+>/g);
+
+const textOfEntry = (e: ZipEntry): string =>
+  withoutTags(e.data.toString('utf8'));
 
 /** A small stack-based XML well-formedness check (no parser dependency). */
 function assertWellFormed(xml: string): void {
@@ -342,6 +349,18 @@ describe.each([
       AGREEMENT_TEMPLATE_FILES[version][language]
     );
 
+    /** The words of the body, without markup. */
+    function plainText(
+      templateVersion: TemplatedAgreementVersion,
+      templateLanguage: 'EN' | 'TH'
+    ): string {
+      return readZip(loadAgreementTemplate(templateVersion, templateLanguage))
+        .filter((e) => e.name === 'word/document.xml')
+        .map(textOfEntry)
+        .join('')
+        .replace(/&apos;/g, "'");
+    }
+
     it('is bundled and holds exactly the documented placeholders of its version', () => {
       expect(fs.existsSync(file)).toBe(true);
       expect(
@@ -349,6 +368,117 @@ describe.each([
           readZip(loadAgreementTemplate(version, language))
         ).sort()
       ).toEqual([...placeholders].sort());
+    });
+
+    it('gives the reseller the davintrade.app link that the system builds', () => {
+      const text = readZip(loadAgreementTemplate(version, language))
+        .filter((e) =>
+          /^word\/(document|header\d*|footer\d*)\.xml$/.test(e.name)
+        )
+        .map(textOfEntry)
+        .join('')
+        // entities after the tags: Schedule A writes <partner_handle>
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+      // Clause 6.1 and Schedule A
+      expect(
+        text.match(
+          /davintrade\.app\/\?utm_source=[^&]+&utm_medium=reseller&utm_campaign=bio/g
+        )
+      ).toHaveLength(2);
+      expect(text).not.toContain('davintrade.com/?');
+      // Clause 1.1: the software is on davintrade.app only
+      expect(text).not.toMatch(
+        /(accessible via|ผ่านเว็บไซต์) davintrade\.app (and|และ) davintrade\.com/
+      );
+    });
+
+    it('asks for no wholesale payment through Stripe (PAY-05)', () => {
+      const text = readZip(loadAgreementTemplate(version, language))
+        .filter((e) =>
+          /^word\/(document|header\d*|footer\d*)\.xml$/.test(e.name)
+        )
+        .map(textOfEntry)
+        .join('');
+      expect(text).not.toContain('Stripe');
+      // the two rails that stay: clause 3.4, clause 5.4 and Schedule A
+      expect(text.match(/Skrill (or|หรือ) Wise/g)).toHaveLength(3);
+    });
+
+    it('takes USDT (TRC-20) for the wholesale price on the terms of clause 3.6 (STBL-01)', () => {
+      const text = readZip(loadAgreementTemplate(version, language))
+        .filter((e) => e.name === 'word/document.xml')
+        .map(textOfEntry)
+        .join('')
+        .replace(/&apos;/g, "'");
+      // clause 3.4 and Schedule A point at the clause
+      expect(
+        text.match(/USDT \(TRC-20\) (under Clause|ตามข้อ) 3\.6/g)
+      ).toHaveLength(2);
+      expect(text).toMatch(
+        /3\.6 (Remittance in|การชำระเงินด้วย) USDT \(TRC-20\)/
+      );
+      // what the system does: 1:1 with the dollar, a TXID, the daily cut-off and batch
+      const hour = (value: number): string =>
+        `${String(value).padStart(2, '0')}:00`;
+      for (const needle of [
+        'USD 1.00',
+        'TXID',
+        hour(CUTOFF_HOUR_ICT),
+        hour(ACTIVATION_HOUR_ICT),
+      ]) {
+        expect(text).toContain(needle);
+      }
+      // and nothing the system does not take
+      expect(text).not.toMatch(/USDC|Polygon|Solana/);
+    });
+
+    it("records the reseller's specific consent to pay in USDT (clause 3.7)", () => {
+      const text = plainText(version, language);
+      // the owner's sentence, with the agreement's defined term for the reseller
+      expect(text).toContain(
+        language === 'TH'
+          ? 'ตัวแทนจำหน่ายตกลงยินยอมชำระราคาส่งของการให้บริการ DavinTrade App แบบแผน PRO ด้วย USDT ซึ่งเป็นข้อตกลงระหว่างกิจการ DavinTrade App (ดาวินเทรดแอป) และตัวแทนจำหน่ายโดยเป็นการเฉพาะ'
+          : 'Reseller agrees and consents to pay the Wholesale Price of the DavinTrade App PRO Plan service in USDT. This is a specific agreement between the DavinTrade App business (ดาวินเทรดแอป) and Reseller.'
+      );
+      // a choice stays a choice: it binds a payment made in USDT, Skrill and Wise remain
+      expect(text).toMatch(
+        /3\.7 [^.]*USDT[^.]*\.? ?(Where Reseller pays in USDT|ในกรณีที่ชำระด้วย USDT)/
+      );
+    });
+
+    it('pays the View Bonus by Skrill, Wise or USDT (TRC-20) (clause 5.4; 5.3 in v3.1)', () => {
+      const text = plainText(version, language);
+      expect(text).toMatch(
+        /(via Skrill or Wise, or in USDT \(TRC-20\) to the wallet registered|ผ่าน Skrill หรือ Wise หรือเป็น USDT \(TRC-20\) ไปยังกระเป๋าที่ลงทะเบียน)/
+      );
+      // the reseller can name it in the parties table
+      expect(text).toContain('Skrill / Wise / USDT TRC-20');
+    });
+
+    it('asks for no United States tax form (clause 10.1)', () => {
+      expect(plainText(version, language)).not.toContain('W-8');
+    });
+
+    // A sole proprietorship is not a company, and 2.3 says the reseller is not its agent.
+    it('calls the sole proprietorship neither a company nor a principal', () => {
+      const text = readZip(loadAgreementTemplate(version, language))
+        .filter((e) =>
+          /^word\/(document|header\d*|footer\d*)\.xml$/.test(e.name)
+        )
+        // a paragraph end is a word break, so mark it before the tags go
+        .map((e) =>
+          withoutTags(e.data.toString('utf8').replace(/<\/w:p>/g, ' '))
+        )
+        .join(' ');
+      expect(
+        text.match(/\bcompany(?![a-z])|principal|บริษัท|ตัวการ/gi)
+      ).toBeNull();
+      // the party the clauses name instead
+      expect(text).toContain(
+        language === 'TH' ? '"กิจการ" หรือ "DavinTrade"' : '("DavinTrade")'
+      );
     });
 
     it('renders a valid .docx with every value and no {{ or }} left in any XML part', () => {

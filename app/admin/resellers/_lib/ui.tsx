@@ -75,6 +75,24 @@ export function ErrorLine({
   ) : null;
 }
 
+/**
+ * Shown on the screens that pay a reseller. Withholding tax is not built (owner, 2026-12-24,
+ * Phase 1): see "Reseller payments: withholding tax" in `.claude/state/waiting-on.md`.
+ */
+export function WhtNotice(): React.ReactElement {
+  return (
+    <p
+      data-testid="wht-notice"
+      className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-foreground"
+    >
+      Withholding tax (WHT) is not calculated or deducted yet: a payment goes
+      out in full. Ask your accountant whether it needs WHT before you send it,
+      and handle that by hand. A WHT system (calculation, deduction,
+      certificates, Revenue Department filing) is still to be built.
+    </p>
+  );
+}
+
 interface ActionDialogProps {
   open: boolean;
   title: string;

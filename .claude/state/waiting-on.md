@@ -26,6 +26,11 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
+- **Reseller payments: withholding tax (WHT) - to build later (Davin, 2026-12-24), not in Phase 1:** nothing
+  calculates or deducts it; a bonus is paid in full. Needed: per-payment calculation by income type and payee,
+  deduction before transfer, the payee's tax ID, the WHT certificate (50 ทวิ), monthly filing and remittance to
+  the Revenue Department, a ledger and reports. Ask the accountant first whether and at what rate it applies.
+  The two admin payment screens say so (`WhtNotice`, `app/admin/resellers/_lib/ui.tsx`).
 - **Reseller View Bonus v2 M4 (2026-12-23) - OPEN (Davin):** draft PR from `feat/reseller-view-bonus-m4`, not merged.
   `20261222030000` and `20261222040000` are applied to `<PROD_DB>` (Davin, 2026-12-23). Needs: sign off the
   `money-service` change before the merge, and Pre-M4 (Wise Business USD batch groups) before

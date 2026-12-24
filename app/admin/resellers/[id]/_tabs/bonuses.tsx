@@ -30,7 +30,13 @@ import {
   withStepUp,
 } from '../../_lib/api';
 import type { BonusClaimDto, ContractDto, VideoDto } from '../../_lib/types';
-import { ActionDialog, Field, StatusBadge, selectClass } from '../../_lib/ui';
+import {
+  ActionDialog,
+  Field,
+  StatusBadge,
+  WhtNotice,
+  selectClass,
+} from '../../_lib/ui';
 
 interface Props {
   contracts: ContractDto[];
@@ -264,6 +270,7 @@ export function BonusesTab({
           {message}
         </p>
       ) : null}
+      <WhtNotice />
       <div className="flex flex-wrap items-center gap-4">
         <Button
           disabled={eligible.length === 0}

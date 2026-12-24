@@ -65,7 +65,7 @@ export function OverviewTab({
     startDate: '',
     endDate: '',
     agreementLanguage: 'EN',
-    governingJurisdiction: 'Wyoming, USA',
+    governingJurisdiction: 'Thailand',
     localCourtVenue: '',
     renewedFromContractId: '',
   });

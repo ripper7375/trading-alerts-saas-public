@@ -4,7 +4,7 @@
  *  - `parseHttpsUrl`: a URL a person typed (channel link, draft link) must be `https:` with a real
  *    host; `javascript:`, `data:`, `http:`, `file:` and credentialed URLs are refused (C-11).
  *  - `buildUtmUrl` / `isDavintradeUtmUrl`: the Bio / Pinned tracking link points at
- *    davintrade.com only, so a typo or a tampered profile can never send a viewer elsewhere.
+ *    davintrade.app only, so a typo or a tampered profile can never send a viewer elsewhere.
  *  - `parsePublishedPost`: the `publishedUrl` of a video must be a post on its platform's own host,
  *    and the post id is read from it so one post cannot be submitted twice.
  *  - `csvCell`: the existing spreadsheet-injection sanitizer of the transfer export, reused.
@@ -13,7 +13,7 @@
 import { cell } from '@/lib/transfer/admin';
 
 /** The only host a Reseller tracking link may point at. */
-export const UTM_HOST = 'davintrade.com';
+export const UTM_HOST = 'davintrade.app';
 
 const MAX_URL_LENGTH = 2048;
 
@@ -136,7 +136,7 @@ export function parsePublishedPost(
     : { ok: true, canonicalPostId };
 }
 
-/** The Bio link of a reseller: `https://davintrade.com/?utm_source=<handle>...` (Clause 6.1). */
+/** The Bio link of a reseller: `https://davintrade.app/?utm_source=<handle>...` (Clause 6.1). */
 export function buildUtmUrl(partnerHandle: string): string {
   const url = new URL(`https://${UTM_HOST}/`);
   url.searchParams.set('utm_source', partnerHandle.toLowerCase());
@@ -145,7 +145,7 @@ export function buildUtmUrl(partnerHandle: string): string {
   return url.toString();
 }
 
-/** True only for an `https:` URL on davintrade.com itself (no sub-domain trick, no userinfo). */
+/** True only for an `https:` URL on davintrade.app itself (no sub-domain trick, no userinfo). */
 export function isDavintradeUtmUrl(raw: unknown): boolean {
   const parsed = parseHttpsUrl(raw);
   if (!parsed) return false;
