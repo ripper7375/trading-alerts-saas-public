@@ -8,7 +8,7 @@
  * @module __tests__/pages/affiliate/statements.test
  */
 
-import { render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { act, render as rtlRender, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import AffiliateStatementsPage from '@/app/affiliate/dashboard/statements/page';
@@ -19,8 +19,15 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/affiliate/dashboard/statements',
 }));
 
-function render(ui: React.ReactElement) {
-  return rtlRender(ui, { wrapper: LocaleProvider });
+// The page loads its rows in an effect, from a mocked fetch that has already
+// resolved. An async act() runs that load to the end and commits it before it
+// returns, so nothing here waits on a clock. waitFor() gives up after 1 s of
+// wall time, which a stalled CI worker can spend before React gets to commit:
+// the assertion then sees the loading spinner.
+async function renderStatements(): Promise<void> {
+  await act(async () => {
+    rtlRender(<AffiliateStatementsPage />, { wrapper: LocaleProvider });
+  });
 }
 
 function page(commissions: unknown[]) {
@@ -96,24 +103,20 @@ describe('AffiliateStatementsPage', () => {
       ])
     );
 
-    render(<AffiliateStatementsPage />);
+    await renderStatements();
 
-    await waitFor(() =>
-      expect(screen.getByText('July 2026')).toBeInTheDocument()
-    );
+    expect(screen.getByText('July 2026')).toBeInTheDocument();
     expect(screen.getByText('August 2026')).toBeInTheDocument();
   });
 
   it('shows an empty state with zero commission history', async () => {
     global.fetch = jest.fn().mockResolvedValue(page([]));
 
-    render(<AffiliateStatementsPage />);
+    await renderStatements();
 
-    await waitFor(() =>
-      expect(
-        screen.getByText(/no commission activity in the last 12 months/i)
-      ).toBeInTheDocument()
-    );
+    expect(
+      screen.getByText(/no commission activity in the last 12 months/i)
+    ).toBeInTheDocument();
   });
 
   it('triggers a CSV download when Download CSV is clicked', async () => {
@@ -131,11 +134,8 @@ describe('AffiliateStatementsPage', () => {
     );
 
     const user = userEvent.setup();
-    render(<AffiliateStatementsPage />);
+    await renderStatements();
 
-    await waitFor(() =>
-      expect(screen.getByText('Download CSV')).toBeInTheDocument()
-    );
     await user.click(screen.getByText('Download CSV'));
 
     expect(createObjectURLSpy).toHaveBeenCalled();
@@ -148,11 +148,9 @@ describe('AffiliateStatementsPage', () => {
   it('renders the tax summary disclaimer', async () => {
     global.fetch = jest.fn().mockResolvedValue(page([]));
 
-    render(<AffiliateStatementsPage />);
+    await renderStatements();
 
-    await waitFor(() =>
-      expect(screen.getByText('Tax Summary Note')).toBeInTheDocument()
-    );
+    expect(screen.getByText('Tax Summary Note')).toBeInTheDocument();
     expect(screen.getByText(/not tax documents/i)).toBeInTheDocument();
   });
 });
