@@ -21,13 +21,13 @@ Stage 2 (ratings and reviews) is designed but not built.
 
 ## Database
 
-`prisma/migrations/20261226000000_reseller_claim_on_redeem/migration.sql` is **not applied**: additive
+`prisma/migrations/20261226000000_reseller_claim_on_redeem/migration.sql` was **applied to production on 2026-12-25** by Davin: additive
 columns on `ResellerCode` and `ResellerProfile`, and the table `ResellerCodeReport`. `money-service`
 does not mirror them and has no source change.
 
 ## Rollout order (merging to `main` deploys production)
 
-1. Davin applies the migration.
+1. Davin applies the migration. Done on 2026-12-25.
 2. Merge. It deploys the monolith and `operation-service` together: check that both deployed, and that
    the Vercel plan allows the two added crons (`/api/cron/reseller-claims`,
    `/api/cron/reseller-queue-digest`).
