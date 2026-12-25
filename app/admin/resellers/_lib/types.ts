@@ -103,6 +103,8 @@ export interface CodeDto {
   soldReportedAt: string | null;
   settlementId: string | null;
   redeemedAt: string | null;
+  /** When a buyer registered this code (claim on redeem); null when nobody did. */
+  claimedAt?: string | null;
 }
 
 export interface AuditDto {

@@ -500,6 +500,42 @@ describe('Mark Sold / Report Sale', () => {
   });
 });
 
+describe('a customer waiting on a code (claim on redeem)', () => {
+  it('says since when, lets the unfunded code be copied and counts it on the overview', async () => {
+    const original = base.codes[0]!;
+    base.codes[0] = {
+      ...original,
+      customerWaitingSince: '2026-12-16T10:00:00.000Z',
+    } as unknown as typeof original;
+    Object.assign(base.inventory, { waitingCustomers: 1 });
+    try {
+      mount();
+      await screen.findByTestId('reseller-contract');
+      expect(screen.getByTestId('reseller-waiting-count')).toHaveTextContent(
+        'Customers waiting for your payment: 1'
+      );
+      fireEvent.click(screen.getByRole('tab', { name: 'Codes and payment' }));
+      const row = (await screen.findByText('TON-001')).closest('tr')!;
+      expect(
+        within(row).getByTestId('reseller-code-waiting')
+      ).toHaveTextContent(/Customer waiting since/);
+      expect(
+        within(row).getByRole('button', { name: 'Copy' })
+      ).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/claimedByUserId/);
+    } finally {
+      base.codes[0] = original;
+      delete (base.inventory as Record<string, unknown>)['waitingCustomers'];
+    }
+  });
+
+  it('shows no count and no notice when nobody waits', async () => {
+    mount();
+    await screen.findByTestId('reseller-contract');
+    expect(screen.queryByTestId('reseller-waiting-count')).toBeNull();
+  });
+});
+
 describe('return from Stripe', () => {
   it('?checkout=success shows the waiting banner and never marks the payment as paid', async () => {
     search = 'checkout=success';

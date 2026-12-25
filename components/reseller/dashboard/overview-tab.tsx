@@ -234,6 +234,17 @@ export function OverviewTab({
               </div>
             ))}
           </dl>
+          {inventory.waitingCustomers > 0 ? (
+            <p
+              className="mt-3 rounded-md bg-primary/10 p-3 text-sm font-medium text-primary"
+              data-testid="reseller-waiting-count"
+            >
+              {t(
+                'reseller.overview.waiting',
+                'Customers waiting for your payment: {count}'
+              ).replace('{count}', String(inventory.waitingCustomers))}
+            </p>
+          ) : null}
         </section>
       </div>
     </div>

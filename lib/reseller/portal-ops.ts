@@ -50,6 +50,8 @@ export interface PortalCodeDto {
   unlockedAt: string | null;
   /** When the reseller reported the sale (the remittance-SLA anchor); null until reported. */
   soldReportedAt: string | null;
+  /** Since when a buyer who registered this code has been waiting; never who. */
+  customerWaitingSince: string | null;
 }
 
 export function serializePortalCode(row: {
@@ -62,6 +64,7 @@ export function serializePortalCode(row: {
   settlementId: string | null;
   unlockedAt: Date | null;
   soldReportedAt: Date | null;
+  claimedAt?: Date | null;
 }): PortalCodeDto {
   return {
     id: row.id,
@@ -77,6 +80,12 @@ export function serializePortalCode(row: {
     soldReportedAt: row.soldReportedAt
       ? row.soldReportedAt.toISOString()
       : null,
+    // the two statuses in which the code still waits to be used
+    customerWaitingSince:
+      row.claimedAt &&
+      (CODE_VISIBLE_STATUSES as readonly string[]).includes(row.status)
+        ? row.claimedAt.toISOString()
+        : null,
   };
 }
 
@@ -200,65 +209,80 @@ export async function buildResellerDashboard(
   const { reseller } = context;
   const resellerId = reseller.id;
 
-  const [contractRow, grouped, codeRows, settlementRows, videoRows, claimRows] =
-    await Promise.all([
-      // the live contract if there is one, else the latest by start date
-      prisma.resellerContract.findFirst({
-        where: { resellerId, status: { in: ['ACTIVE', 'SCHEDULED'] } },
-        orderBy: [{ status: 'asc' }, { startDate: 'desc' }],
-      }),
-      prisma.resellerCode.groupBy({
-        by: ['status'],
-        where: { resellerId },
-        _count: { _all: true },
-      }),
-      prisma.resellerCode.findMany({
-        where: { resellerId },
-        orderBy: { createdAt: 'desc' },
-        take: CODE_LIST_LIMIT,
-        select: {
-          id: true,
-          sequenceLabel: true,
-          status: true,
-          code: true,
-          redeemedAt: true,
-          pendingExpiresAt: true,
-          settlementId: true,
-          unlockedAt: true,
-          soldReportedAt: true,
-        },
-      }),
-      prisma.resellerSettlement.findMany({
-        where: { resellerId },
-        orderBy: { createdAt: 'desc' },
-        take: SETTLEMENT_LIST_LIMIT,
-        select: {
-          id: true,
-          reference: true,
-          paymentMethod: true,
-          status: true,
-          codeCount: true,
-          totalAmountUsd: true,
-          proofSlipKey: true,
-          cutoffBatchDate: true,
-          needsReviewReason: true,
-          paidAt: true,
-          createdAt: true,
-        },
-      }),
-      prisma.resellerVideoSubmission.findMany({
-        where: { resellerId },
-        orderBy: { createdAt: 'desc' },
-        take: VIDEO_LIST_LIMIT,
-        select: RESELLER_VIDEO_SELECT,
-      }),
-      prisma.resellerViewBonusClaim.findMany({
-        where: { resellerId },
-        orderBy: { createdAt: 'desc' },
-        take: VIDEO_LIST_LIMIT,
-        select: RESELLER_BONUS_CLAIM_SELECT,
-      }),
-    ]);
+  const [
+    contractRow,
+    grouped,
+    codeRows,
+    settlementRows,
+    videoRows,
+    claimRows,
+    waitingCustomers,
+  ] = await Promise.all([
+    // the live contract if there is one, else the latest by start date
+    prisma.resellerContract.findFirst({
+      where: { resellerId, status: { in: ['ACTIVE', 'SCHEDULED'] } },
+      orderBy: [{ status: 'asc' }, { startDate: 'desc' }],
+    }),
+    prisma.resellerCode.groupBy({
+      by: ['status'],
+      where: { resellerId },
+      _count: { _all: true },
+    }),
+    prisma.resellerCode.findMany({
+      where: { resellerId },
+      orderBy: { createdAt: 'desc' },
+      take: CODE_LIST_LIMIT,
+      select: {
+        id: true,
+        sequenceLabel: true,
+        status: true,
+        code: true,
+        redeemedAt: true,
+        pendingExpiresAt: true,
+        settlementId: true,
+        unlockedAt: true,
+        soldReportedAt: true,
+        claimedAt: true,
+      },
+    }),
+    prisma.resellerSettlement.findMany({
+      where: { resellerId },
+      orderBy: { createdAt: 'desc' },
+      take: SETTLEMENT_LIST_LIMIT,
+      select: {
+        id: true,
+        reference: true,
+        paymentMethod: true,
+        status: true,
+        codeCount: true,
+        totalAmountUsd: true,
+        proofSlipKey: true,
+        cutoffBatchDate: true,
+        needsReviewReason: true,
+        paidAt: true,
+        createdAt: true,
+      },
+    }),
+    prisma.resellerVideoSubmission.findMany({
+      where: { resellerId },
+      orderBy: { createdAt: 'desc' },
+      take: VIDEO_LIST_LIMIT,
+      select: RESELLER_VIDEO_SELECT,
+    }),
+    prisma.resellerViewBonusClaim.findMany({
+      where: { resellerId },
+      orderBy: { createdAt: 'desc' },
+      take: VIDEO_LIST_LIMIT,
+      select: RESELLER_BONUS_CLAIM_SELECT,
+    }),
+    prisma.resellerCode.count({
+      where: {
+        resellerId,
+        claimedByUserId: { not: null },
+        status: { in: [...CODE_VISIBLE_STATUSES] },
+      },
+    }),
+  ]);
 
   const counts: Record<string, number> = {
     PENDING_PAYMENT: 0,
@@ -359,6 +383,7 @@ export async function buildResellerDashboard(
       redeemed: counts['REDEEMED'] ?? 0,
       revoked: counts['REVOKED'] ?? 0,
       expired: counts['EXPIRED'] ?? 0,
+      waitingCustomers,
     },
     canPayByCard:
       contract?.status === 'ACTIVE' && (counts['PENDING_PAYMENT'] ?? 0) > 0,

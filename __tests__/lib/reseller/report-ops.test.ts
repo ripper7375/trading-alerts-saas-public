@@ -262,3 +262,59 @@ describe('buildResellerReport', () => {
     expect(selects).not.toMatch(/Encrypted/);
   });
 });
+
+describe('buyers waiting for a payment (claim on redeem)', () => {
+  it('counts them per queued payment and lists the unpaid ones oldest first', async () => {
+    mockDb['resellerSettlement']!['findMany']!.mockResolvedValue([
+      {
+        id: 's1',
+        resellerId: 'r1',
+        reference: 'RS1',
+        paymentMethod: 'WISE',
+        externalTransactionRef: 'ref',
+        codeCount: 3,
+        totalAmountUsd: { toString: () => '24.00' },
+        cutoffBatchDate: NOW,
+        needsReviewReason: null,
+        reseller: { partnerHandle: 'TON' },
+        unlockedCodes: [{ id: 'c1' }, { id: 'c2' }],
+      },
+    ]);
+    mockDb['resellerCode']!['findMany']!.mockImplementation(
+      async (args: { where: { claimedByUserId?: unknown } }) =>
+        args.where.claimedByUserId
+          ? [
+              {
+                id: 'c9',
+                resellerId: 'r1',
+                sequenceLabel: 'TON-009',
+                claimedAt: new Date(NOW.getTime() - 5 * HOUR),
+                reseller: { partnerHandle: 'TON' },
+              },
+            ]
+          : []
+    );
+
+    const report = await buildResellerReport(NOW);
+
+    expect(report.activationQueue[0]!.waitingBuyers).toBe(2);
+    expect(report.claimedUnpaid).toEqual([
+      {
+        codeId: 'c9',
+        resellerId: 'r1',
+        partnerHandle: 'TON',
+        sequenceLabel: 'TON-009',
+        claimedAt: new Date(NOW.getTime() - 5 * HOUR).toISOString(),
+      },
+    ]);
+    const call = mockDb['resellerCode']!['findMany']!.mock.calls.find(
+      (c: Array<{ where: { claimedByUserId?: unknown } }>) =>
+        c[0]!.where.claimedByUserId
+    )![0];
+    expect(call.where).toEqual({
+      status: 'PENDING_PAYMENT',
+      claimedByUserId: { not: null },
+    });
+    expect(call.orderBy).toEqual({ claimedAt: 'asc' });
+  });
+});

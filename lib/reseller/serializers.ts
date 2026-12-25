@@ -377,6 +377,8 @@ export interface ResellerCodeRow {
   revokeReason: string | null;
   expiredAt: Date | null;
   createdAt: Date;
+  /** When a buyer registered the code (claim on redeem). */
+  claimedAt?: Date | null;
 }
 
 /** The admin sees the full code (it is the stock he hands over); no redeemer identity ever. */
@@ -399,6 +401,7 @@ export function serializeResellerCode(row: ResellerCodeRow) {
     revokeReason: row.revokeReason,
     expiredAt: iso(row.expiredAt),
     createdAt: row.createdAt.toISOString(),
+    claimedAt: iso(row.claimedAt ?? null),
   };
 }
 
