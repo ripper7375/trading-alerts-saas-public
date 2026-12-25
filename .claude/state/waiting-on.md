@@ -27,7 +27,7 @@ search it with `Grep` instead of bulk-reading.
 ## Payments & Launch
 
 - **Reseller claim on redeem, Stage 1 (2026-12-25) - OPEN (Davin):** built on `feat/reseller-claim-stage1`,
-  not pushed or merged; `20261226000000_reseller_claim_on_redeem` is not applied. Before merge and switch-on,
+  draft PR, not merged; `20261226000000_reseller_claim_on_redeem` is not applied. Before merge and switch-on,
   follow the rollout order in the [handoff](../../docs/handoffs/2026-12-25-reseller-claim-activation.md)
   (`operation-service` before the monolith; contract v3.4; a public contact per reseller).
 - **Free sample codes: before the redemption check goes live (2026-12-25) - OPEN (Davin):** merged
@@ -211,8 +211,8 @@ search it with `Grep` instead of bulk-reading.
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED` (off by default: turn it on only once `prices:*` has a publisher). Also: the worker
   prices a sloped line by clock time, the chart draws it by bar count, so they differ across market closures.
   [Plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md), [details](./history/waiting-on-details-archive-2026-12-15.md).
-- **Drawings API still accepts FREE writes (2026-12-25) — OPEN:** the two-chart view locks the tools for FREE, but
-  `/api/drawings` (web and `operation-service`) still takes up to 10 drawings from a FREE account.
+- **FREE drawing style edits (2026-12-25) — OPEN (Davin):** creation by FREE is refused (PR 669), but `PATCH` still
+  lets FREE change the colour, width and text of a saved drawing. Shipped that way.
 - **Database ledger & Wave 2 scaling (2026-09-01..10-24) — OPEN:**
   `20260214000000_rag_dual_memory` marked applied in `_prisma_migrations` with 0 tables created (execute
   SQL manually when needed); Redis T5 latency decision (Unit R); Unit P-operation & F4 push/review;

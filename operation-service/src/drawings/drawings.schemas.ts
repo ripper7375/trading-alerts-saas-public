@@ -73,8 +73,8 @@ export const updateDrawingSchema = z
 export type CreateDrawingInput = z.infer<typeof createDrawingSchema>;
 export type UpdateDrawingInput = z.infer<typeof updateDrawingSchema>;
 
-/** Max drawings per tier — mirrors `lib/drawing/schema.ts`'s `DRAWING_LIMITS`. */
+/** Max drawings a tier may create — mirrors `lib/drawing/schema.ts`'s `DRAWING_LIMITS`. */
 export const DRAWING_LIMITS: Record<'FREE' | 'PRO', number> = {
-  FREE: 10,
+  FREE: 0,
   PRO: 200,
 };

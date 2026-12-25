@@ -26,6 +26,7 @@
 import {
   Injectable,
   InternalServerErrorException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
@@ -66,6 +67,8 @@ import { MetaSubscribeCapiService } from '../marketing/meta-subscribe-capi.servi
 import { PrismaService } from '../prisma/prisma.service';
 import { publishProTimeChanged } from '../realtime/pro-time-signal';
 import { RedisService } from '../redis/redis.service';
+import { BanGateService } from '../user-ban/ban-gate.service';
+import { BarredAccountsService } from '../user-ban/barred-accounts.service';
 
 export interface OutboxProcessResult {
   status: 'processed' | 'skipped';
@@ -173,6 +176,16 @@ const CLAIM_NOTICES: Partial<
           sendResellerAdminQueueEmail(email, name, payments, buyers);
   },
 };
+
+/**
+ * User ban (UB-2b), written by this service's own ban transaction. Each repeats the gate write,
+ * which reads the account's state and so is safe to run again. No e-mail (UB-4).
+ */
+const USER_BAN_EVENT_TYPES = new Set([
+  'USER_BANNED',
+  'USER_UNBANNED',
+  'USER_TERMINATED',
+]);
 
 /**
  * The two events that can change a Reseller-code plan's end date (PRO
@@ -456,7 +469,11 @@ export class OutboxConsumerService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly marketingDb: MarketingDbService,
-    private readonly subscribeCapi: MetaSubscribeCapiService
+    private readonly subscribeCapi: MetaSubscribeCapiService,
+    // Optional only for tests that build the class by hand; the module always provides both
+    // (user-ban.wiring.spec.ts).
+    @Optional() private readonly banGate?: BanGateService,
+    @Optional() private readonly barred?: BarredAccountsService
   ) {}
 
   private claimKey(eventId: string): string {
@@ -510,6 +527,12 @@ export class OutboxConsumerService {
   }
 
   async processEvent(event: OutboxEventDto): Promise<OutboxProcessResult> {
+    if (USER_BAN_EVENT_TYPES.has(event.eventType)) {
+      // A failure throws: the publisher gets a 5xx and delivers again.
+      await this.banGate?.sync(event.aggregateId);
+      return { status: 'processed' };
+    }
+
     if (!KNOWN_EVENT_TYPES.has(event.eventType)) {
       // Forward-compatible: money-service may ship a new eventType before
       // this consumer knows about it. Never 500/retry-storm for that --
@@ -631,6 +654,10 @@ export class OutboxConsumerService {
       // A reminder delivered after its date would only be wrong.
       if (endsAt.getTime() <= Date.now()) {
         return { status: 'skipped', reason: 'stale-reminder' };
+      }
+      // A banned account gets no reminder (design §9.3). Receipts and other money events go on.
+      if (await this.barred?.isBarred(event.aggregateId)) {
+        return { status: 'skipped', reason: 'account-not-active' };
       }
       reminder = { kind: reminderEvent.kind, endsAt };
     }

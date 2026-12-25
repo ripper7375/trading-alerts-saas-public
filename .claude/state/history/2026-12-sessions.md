@@ -10,6 +10,13 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-25 chart-line-alerts -->
+
+> **Two-chart line alerts (2026-12-25): a PRO trader can add, list and remove an alert on the selected drawing from the top bar, and extend a trendline to the right. Built on `claude/zen-nightingale-b06925`, behind `NEXT_PUBLIC_LINE_ALERTS_ENABLED` (off).**
+> **Needs from Davin:** None for the merge; he approved commit, PR and merge (2026-12-25; flag off, no migration or grant). Before the flag goes on: the `prices:*` choice (3A/3B/3C).
+> **Changed & verified:** with `main` (`95a8d68d`) merged in, types, lint, operating docs and `next build` passed; root Jest 949 suites / 29263 passed (6 / 104 skipped); preflight `SAFE TO MERGE` with the flag line ticked. Browser: `/dev/workspace`, sample data, drawings and alerts APIs stood in.
+> **Unconfirmed / found:** nothing saved to a real database, no alert fired, no touch device. The alerts list shows `TRENDLINE · either` and `line` in English. With PR 664's right-click menu (checked in the browser), `Delete` pressed in the menu erased the drawing behind it, and so its alerts; fixed on this branch.
+
 <!-- session 2026-12-25 chart-share-social -->
 
 > **Chart sharing (2026-12-25): a right-click menu and a share button on each chart, merged to `main` (PR 664, `95a8d68d`).**

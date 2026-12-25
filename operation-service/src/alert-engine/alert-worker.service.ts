@@ -1,7 +1,8 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import Redis from 'ioredis';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { BarredAccountsService } from '../user-ban/barred-accounts.service';
 import { AlertQueueService } from './alert-queue.service';
 import { DispatcherService } from './dispatcher.service';
 import { evaluatePriceEvent, type Dispatch } from './evaluator';
@@ -43,7 +44,9 @@ export class AlertWorkerService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly alertQueue: AlertQueueService,
-    private readonly dispatcher: DispatcherService
+    private readonly dispatcher: DispatcherService,
+    // Optional only for tests that build the class by hand (user-ban.wiring.spec.ts).
+    @Optional() private readonly barred?: BarredAccountsService
   ) {}
 
   async start(): Promise<void> {
@@ -125,7 +128,14 @@ export class AlertWorkerService implements OnModuleDestroy {
     const list = this.cache.get(`${ev.symbol}|${ev.timeframe}`);
     if (!list || list.length === 0) return;
     try {
-      await evaluatePriceEvent(ev, list, state, dispatch);
+      const { barred } = this;
+      await evaluatePriceEvent(
+        ev,
+        list,
+        state,
+        dispatch,
+        barred && ((userId) => barred.isBarred(userId))
+      );
     } catch (error) {
       this.logger.error('evaluation error:', error);
     }

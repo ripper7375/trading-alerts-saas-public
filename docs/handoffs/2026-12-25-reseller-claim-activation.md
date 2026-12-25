@@ -1,6 +1,6 @@
 # Reseller claim on redeem and automatic activation (Stage 1)
 
-Branch `feat/reseller-claim-stage1`, from `origin/main` `a98bdbf7`. Not pushed, not merged.
+Branch `feat/reseller-claim-stage1`, from `origin/main` `a98bdbf7`. Pushed as a draft Pull Request on 2026-12-25; not merged.
 Design, contract amendment drafts and plan are in `D:\SaaS\davintrade-reseller-program\`
 (untracked): `reseller-claim-activation-and-reviews-design.md`,
 `reseller-agreement-v3.4-amendments-draft.md`, `plans/2026-12-25-reseller-claim-activation-stage1.md`.

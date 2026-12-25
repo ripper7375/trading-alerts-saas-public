@@ -742,3 +742,50 @@ model SystemConfig {
   @@index([category])
   @@index([key])
 }
+
+// User-ban write path (UB-2b): the two tables the ban transaction also writes. Narrow mirrors of
+// prisma/non-market-data/schema.prisma: only the columns this service reads or writes.
+
+enum AffiliateStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum OutboxEventStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+// The ban cascade sets the status and keeps what it was, so an unban restores it.
+model AffiliateProfile {
+  id                 String          @id @default(cuid())
+  userId             String          @unique
+  pendingCommissions Decimal         @default(0)
+  status             AffiliateStatus @default(PENDING_VERIFICATION)
+  suspendedAt        DateTime?
+  suspensionReason   String?
+  updatedAt          DateTime        @updatedAt
+}
+
+// The ban transaction records USER_BANNED, USER_UNBANNED and USER_TERMINATED here; money-service's
+// publisher delivers the row to this service's outbox consumer.
+model OutboxEvent {
+  id            String            @id @default(cuid())
+  aggregateType String
+  aggregateId   String
+  eventType     String
+  payload       Json
+  status        OutboxEventStatus @default(PENDING)
+  processedAt   DateTime?
+  attemptCount  Int               @default(0)
+  lastError     String?
+  createdAt     DateTime          @default(now())
+
+  @@index([status])
+  @@index([aggregateType, aggregateId])
+  @@index([createdAt])
+}

@@ -12,6 +12,7 @@ import type { Server, Socket } from 'socket.io';
 
 import { decodeNextAuthToken } from '../auth/next-auth-jwt.util';
 import {
+  forgetSessionState,
   getDeviceSessionState,
   getSessionState,
   judgeDeviceSession,
@@ -25,6 +26,10 @@ import {
 } from '../alert-engine/notify-bridge.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import {
+  parseUserBanSignal,
+  USER_BAN_EVENTS_CHANNEL,
+} from '../user-ban/ban-events';
 import {
   PRO_TIME_CHANGED_CHANNEL,
   PRO_TIME_CHANGED_EVENT,
@@ -140,6 +145,10 @@ export class RealtimeGateway
         this.deliverProTimeChanged(signal.userId);
         return;
       }
+      if (channel === USER_BAN_EVENTS_CHANNEL) {
+        this.applyUserBan(raw);
+        return;
+      }
       if (channel !== ALERTS_FIRED_CHANNEL) return;
       const msg = parseAlertFired(raw);
       if (!msg) {
@@ -153,6 +162,9 @@ export class RealtimeGateway
     // A second subscription on the same connection (PRO countdown, Phase 3).
     await this.alertsSubscriber.subscribe(PRO_TIME_CHANGED_CHANNEL);
     this.logger.log(`Subscribed to ${PRO_TIME_CHANGED_CHANNEL}`);
+    // A third: the ban service's events (design §9.3).
+    await this.alertsSubscriber.subscribe(USER_BAN_EVENTS_CHANNEL);
+    this.logger.log(`Subscribed to ${USER_BAN_EVENTS_CHANNEL}`);
 
     this.sweepTimer = setInterval(
       () => void this.sweepRevoked(),
@@ -169,6 +181,23 @@ export class RealtimeGateway
     const room = `user:${msg.userId}`;
     this.server.to(room).emit('notification', msg.notification);
     if (msg.marker) this.server.to(room).emit('alert_fired', msg.marker);
+  }
+
+  /**
+   * A change of the account's ban state: forget what this process knew, so a reconnect asks Redis
+   * again, and drop the open sockets of a banned or terminated user at once.
+   */
+  private applyUserBan(raw: string): void {
+    const signal = parseUserBanSignal(raw);
+    if (!signal) {
+      this.logger.warn(
+        `Discarded malformed ${USER_BAN_EVENTS_CHANNEL} payload`
+      );
+      return;
+    }
+    forgetSessionState(signal.userId);
+    if (signal.accountStatus === 'ACTIVE') return;
+    this.server.in(`user:${signal.userId}`).disconnectSockets(true);
   }
 
   /**

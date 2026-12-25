@@ -2,8 +2,8 @@
  * Evaluates a price event against the active watches and dispatches fires.
  *
  * Per watch: compute the level price at the bar time, detect a cross/touch,
- * persist the new "previous" price (restart-safe), then gate on cooldown and
- * one-shot before dispatching. Pure orchestration over injected state +
+ * persist the new "previous" price (restart-safe), then gate on a muted user
+ * (user ban), cooldown and one-shot before dispatching. Pure orchestration over injected state +
  * dispatcher — no Redis/Prisma imports here.
  *
  * @module alert-engine/evaluator
@@ -19,7 +19,9 @@ export async function evaluatePriceEvent(
   ev: PriceEvent,
   watches: AlertWatch[],
   state: AlertStateStore,
-  dispatch: Dispatch
+  dispatch: Dispatch,
+  /** A banned user's watches stay quiet (design §9.3). */
+  isMuted?: (userId: string) => Promise<boolean>
 ): Promise<void> {
   for (const w of watches) {
     if (w.symbol !== ev.symbol || w.timeframe !== ev.timeframe) continue;
@@ -41,6 +43,9 @@ export async function evaluatePriceEvent(
     );
     await state.setPrev(prevKey, ev.close);
     if (!crossed) continue;
+    // Before the cooldown and one-shot marks: a muted fire spends neither, and the previous price
+    // above stays fresh, so nothing is replayed after an unban.
+    if (isMuted && (await isMuted(w.userId))) continue;
 
     const cooldownKey = `alert:cd:${w.alertId}:${w.levelId}`;
     if (await state.isOnCooldown(cooldownKey)) continue;
