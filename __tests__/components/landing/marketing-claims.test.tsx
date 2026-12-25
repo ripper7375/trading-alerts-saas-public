@@ -73,9 +73,16 @@ const UNSUPPORTED = [
   /conversational AI models/i,
 ];
 
+/**
+ * The owner's hero line (2026-12-25): the one sentence that may say "conversational". It is
+ * pre-launch marketing, kept on purpose while the chat is still switched off.
+ */
+const HERO_LINE =
+  'Adaptive mathematical models and real-time chart analysis, delivered through conversational AI';
+
 const page = (): string => document.body.textContent ?? '';
-const expectNoUnsupportedClaim = (): void => {
-  for (const claim of UNSUPPORTED) expect(page()).not.toMatch(claim);
+const expectNoUnsupportedClaim = (text: string = page()): void => {
+  for (const claim of UNSUPPORTED) expect(text).not.toMatch(claim);
 };
 
 beforeAll(() => {
@@ -83,13 +90,11 @@ beforeAll(() => {
 });
 
 describe('landing page (TA-P10)', () => {
-  it('shows no figure or AI claim in the hero', () => {
+  it('shows no figure or AI claim in the hero beyond the approved line', () => {
     render(<LandingHero />);
 
-    expectNoUnsupportedClaim();
-    expect(page()).toContain(
-      'Mathematical models and charts for analyzing XAUUSD on M5 and M15.'
-    );
+    expect(page()).toContain(HERO_LINE);
+    expectNoUnsupportedClaim(page().replace(HERO_LINE, ''));
   });
 
   it('shows three feature cards the product supports', () => {
