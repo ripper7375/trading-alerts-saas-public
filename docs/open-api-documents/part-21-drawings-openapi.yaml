@@ -13,7 +13,8 @@ info:
     `components/charts/drawing/geometry.ts` (`levelsForMark`), out of scope for this spec.
 
     ## Tier limits
-    - FREE: 10 drawings max
+    - FREE (including an expired PRO): cannot create drawings. Drawings saved earlier stay
+      listable, updatable and deletable.
     - PRO: 200 drawings max
 
     ## Drawing types & anchor counts
@@ -93,10 +94,11 @@ paths:
       summary: Create a drawing
       description: |
         Creates a new chart drawing. Validated against:
-        1. Symbol access for the user's tier (`canAccessSymbol`)
-        2. Timeframe access for the user's tier (`validateTimeframeAccess`)
-        3. Per-tier drawing quota (FREE: 10, PRO: 200)
-        4. Anchor count must match the drawing `type` (see schema description)
+        1. Anchor count must match the drawing `type` (see schema description)
+        2. The PRO tier: drawing is a PRO feature
+        3. Symbol access (`canAccessSymbol`)
+        4. Timeframe access (`validateTimeframeAccess`)
+        5. The PRO drawing quota (200)
 
         **Implementation:** `app/api/drawings/route.ts` (POST)
       operationId: createDrawing
@@ -155,24 +157,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Symbol/timeframe access denied for tier, or drawing quota reached
+          description: Not a PRO account, symbol/timeframe not supported, or drawing quota reached
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               examples:
+                proFeature:
+                  summary: A FREE account (or expired PRO) cannot create a drawing
+                  value:
+                    success: false
+                    error: Drawing tools are a PRO feature
+                    message: 'Chart drawing tools are exclusive to the PRO tier. Upgrade to draw on your charts.'
                 symbolDenied:
-                  summary: Symbol not supported (V8 is XAUUSD-only for every tier; this branch fires for any other symbol, not as a tier upsell)
+                  summary: Symbol not supported (V8 is XAUUSD-only; this is not a tier upsell)
                   value:
                     success: false
                     error: Symbol access denied
-                    message: 'Symbol EURUSD is not available in your FREE tier.'
+                    message: 'Symbol EURUSD is not available in your PRO tier.'
                 quotaReached:
                   summary: Drawing limit reached
                   value:
                     success: false
                     error: Drawing limit reached
-                    message: 'FREE tier allows 10 drawings. Upgrade to PRO for more.'
+                    message: 'PRO tier allows 200 drawings.'
         '500':
           description: Internal server error
           content:

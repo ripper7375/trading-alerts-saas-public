@@ -71,6 +71,17 @@ export class DrawingsService {
   async create(userId: string, tier: string, dto: CreateDrawingDto) {
     const { symbol, timeframe, type, anchors, style } = dto;
 
+    // Drawing is PRO only. A FREE account (an expired PRO too) keeps what it
+    // saved before: list, update and remove have no tier gate.
+    if (tier !== 'PRO') {
+      throw new ForbiddenException({
+        success: false,
+        error: 'Drawing tools are a PRO feature',
+        message:
+          'Chart drawing tools are exclusive to the PRO tier. Upgrade to draw on your charts.',
+      });
+    }
+
     if (!(SYMBOLS as readonly string[]).includes(symbol.toUpperCase())) {
       throw new ForbiddenException({
         success: false,
@@ -88,14 +99,12 @@ export class DrawingsService {
     }
 
     const count = await this.prisma.drawing.count({ where: { userId } });
-    const limit = DRAWING_LIMITS[tier as 'FREE' | 'PRO'] ?? DRAWING_LIMITS.FREE;
+    const limit = DRAWING_LIMITS.PRO;
     if (count >= limit) {
       throw new ForbiddenException({
         success: false,
         error: 'Drawing limit reached',
-        message: `${tier} tier allows ${limit} drawings.${
-          tier === 'FREE' ? ' Upgrade to PRO for more.' : ''
-        }`,
+        message: `${tier} tier allows ${limit} drawings.`,
       });
     }
 

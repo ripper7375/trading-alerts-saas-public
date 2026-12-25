@@ -96,8 +96,11 @@ export const AlertUpdateZ = z
   })
   .refine((d) => Object.keys(d).length > 0, { message: 'Nothing to update' });
 
-/** Max drawings per tier (alert quota reuses lib/tier-validation getAlertLimit). */
+/**
+ * Max drawings a tier may create (alert quota reuses lib/tier-validation getAlertLimit).
+ * FREE creates none; drawings it saved before stay visible, movable and deletable.
+ */
 export const DRAWING_LIMITS: Record<'FREE' | 'PRO', number> = {
-  FREE: 10,
+  FREE: 0,
   PRO: 200,
 };

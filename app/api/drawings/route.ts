@@ -4,9 +4,9 @@
  * GET  /api/drawings?symbol=&timeframe=  - list the user's drawings
  * POST /api/drawings                      - create a drawing
  *
- * Auth required; tier-gated by symbol/timeframe access and a per-tier drawing
- * quota. Geometry is stored as price/time anchors so the server can recompute
- * levels headlessly (Phase 4).
+ * Auth required. Creating is PRO only, within a symbol/timeframe check and a
+ * drawing quota; listing is open to every tier. Geometry is stored as price/time
+ * anchors so the server can recompute levels headlessly (Phase 4).
  *
  * @module app/api/drawings/route
  */
@@ -132,6 +132,20 @@ export async function POST(
     const { symbol, timeframe, type, anchors, style } = parsed.data;
     const tier = (session.user.tier as Tier) || 'FREE';
 
+    // Drawing is PRO only. A FREE account (an expired PRO too) keeps what it
+    // saved before: GET, PATCH and DELETE have no tier gate.
+    if (tier !== 'PRO') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Drawing tools are a PRO feature',
+          message:
+            'Chart drawing tools are exclusive to the PRO tier. Upgrade to draw on your charts.',
+        },
+        { status: 403 }
+      );
+    }
+
     if (!canAccessSymbol(symbol, tier)) {
       return NextResponse.json(
         {
@@ -158,15 +172,13 @@ export async function POST(
     const count = await prisma.drawing.count({
       where: { userId: session.user.id },
     });
-    const limit = DRAWING_LIMITS[tier] ?? DRAWING_LIMITS.FREE;
+    const limit = DRAWING_LIMITS[tier];
     if (count >= limit) {
       return NextResponse.json(
         {
           success: false,
           error: 'Drawing limit reached',
-          message: `${tier} tier allows ${limit} drawings.${
-            tier === 'FREE' ? ' Upgrade to PRO for more.' : ''
-          }`,
+          message: `${tier} tier allows ${limit} drawings.`,
         },
         { status: 403 }
       );

@@ -10,6 +10,13 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-25 chart-share-social -->
+
+> **Chart sharing (2026-12-25): a right-click menu and a share button on each chart, merged to `main` (PR 664, `95a8d68d`).**
+> **Needs from Davin:** try one real paste per platform, and the share sheet on an iPhone.
+> **Changed & verified:** right-click on a chart opens its own menu (save, copy, share) in place of the browser's; a share button at each chart's top left opens the same dialog (10 platforms, and the device's share sheet where there is one); nothing is uploaded. New `chart-share.ts`, `chart-image-menu.tsx`, `share-chart-dialog.tsx`; `charts.share.*` in all 20 dictionaries. Types, lint, root Jest 946 suites / 29210 passed (6 suites skipped), `next build` passed. Browser: a temporary page with sample bars (removed), desktop, 375 px and dark.
+> **Unconfirmed / found:** no real post to any platform, no real share sheet or iPhone; the test browser refuses clipboard writes, so a successful copy was simulated; translations are drafts; "Inspect" is no longer in the chart's right-click menu.
+
 <!-- session 2026-12-25 chart-drawing-toolbar -->
 
 > **Two-chart drawing toolbar (2026-12-25): a drawing's text, colour and width can be edited, and FREE sees the tools locked. Merged to `main` (PR 665, `67a849d5`).**
