@@ -31,6 +31,8 @@ search it with `Grep` instead of bulk-reading.
   `20261226000000_reseller_claim_on_redeem` is applied to production (2026-12-25). Before the switch goes on,
   follow the rollout order in the [handoff](../../docs/handoffs/2026-12-25-reseller-claim-activation.md)
   (`operation-service` up before the switch; contract v3.4; a public contact per reseller).
+- **AI chat before PRO sales (2026-12-25) - OPEN (Davin):** the landing hero advertises conversational AI as
+  pre-launch marketing. Set `REPLY_ENABLED` before PRO is sold.
 - **Free sample codes: before the redemption check goes live (2026-12-25) - OPEN (Davin):** merged
   ([PR #661](https://github.com/ripper7375/trading-alerts-saas-public/pull/661)), migration applied, both switches
   off. In this order: (1) publish the privacy text for the device characteristics the check stores; (2) confirm

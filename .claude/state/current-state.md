@@ -84,16 +84,15 @@ Full historical details of earlier builds live in
 > **Changed & verified:** types, lint, `next build`, root Jest 968 suites / 29571 passed (6 / 104 skipped), all 72 migrations on an empty scratch database, reseller database specs, a local browser walk-through; `money-service` unchanged. Final review fixes are in (`8c93bbd5`).
 > **Unconfirmed / found:** admin screens not opened in a browser, money-service confirm and e-mail delivery not run; translations are drafts; `application.pg.spec.ts` fails on its own uncheck-summed wallet fixture (old).
 
-<!-- session 2026-12-25 drawings-free-create -->
+<!-- session 2026-12-25 landing-hero-slideshow -->
 
-> **Drawings API now refuses FREE creation (2026-12-25): merged to `main` (PR 669, `a7801b1e`) and deployed.**
-> **Needs from Davin:** optionally, try a create signed in as FREE on production (expect 403). `PATCH` still accepts a FREE
-> style change (colour, width, text); he shipped it without a block.
-> **Changed & verified:** `POST /api/drawings` and `operation-service` `POST /drawings` answer 403
-> `Drawing tools are a PRO feature` to any tier but PRO; `DRAWING_LIMITS.FREE` is 0; OpenAPI part 21 says so. `GET`, `PATCH`
-> and `DELETE` unchanged. New `__tests__/api/drawings.test.ts`. Types (root and `operation-service`), lint and format of the
-> changed files passed; root Jest 950 suites / 29270 passed (6 / 104 skipped); `operation-service` 85 / 1430 (1 / 8 skipped).
-> **After the merge:** Vercel, `operation-service` and its worker deployed (the other services were skipped); `/health`
-> 200; a request without a sign-in gets 401 on both sides. On `main` only the held-migration check had failed when read.
-> **Unconfirmed / found:** the FREE refusal was not tried with a real account. A PRO plan that expires while the chart is
-> open can still draw until the session refreshes, and that line is not saved (no error shown). Read from code, not run.
+> **Landing hero redesign (2026-12-25): new headline layout, a five-picture audience slideshow and a link to the guest preview. On `feat/landing-hero-redesign`, in review, not merged.**
+> **Needs from Davin:** review and merge (merging deploys; no environment variable, migration or grant). Before PRO sales
+> open, switch the AI chat on (`REPLY_ENABLED`): the hero advertises conversational AI, his choice as pre-launch marketing.
+> Optional: replace pictures with generator errors (price axis `5800.00` under `3400.00`, garbled ticker words).
+> **Changed & verified:** `landing-hero.tsx`, new `hero-slideshow.tsx` and its test, five pictures in `public/`, words in
+> all 20 dictionaries. Root Jest 953 suites / 29286 passed (6 / 104 skipped), types and lint passed; browser on a local
+> dev server at desktop, laptop and 375 wide (light theme and Arabic only before the slideshow). `next build` left to CI.
+> **Unconfirmed / found:** translations are drafts; swipe is tested in Jest only, not on a touch device; the old
+> `davintrade-research-*-revised1.jpeg` pictures are unused and remain. Homepage visitors now reach `/terminal-ads`, so
+> that ad funnel's figures will include them.

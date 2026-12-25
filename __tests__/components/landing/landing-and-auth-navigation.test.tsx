@@ -91,32 +91,24 @@ describe('Landing and Auth Navigation (Items 1 & 2)', () => {
   });
 
   describe('LandingHero image (APP-04)', () => {
-    it('shows one research image per theme, chosen by CSS, and no slides', () => {
+    // the slideshow itself is covered by hero-slideshow.test.tsx
+    it('opens on the research picture in both themes, loaded first', () => {
       mockUseSession.mockReturnValue({
         data: null,
         status: 'unauthenticated',
       });
 
       renderWithLocale(<LandingHero />);
-      const images = screen.getAllByAltText(
+      const [first] = screen.getAllByAltText(
         'DavinTrade mascot studying mathematical formulas and charts'
       );
 
-      expect(images).toHaveLength(2);
-      const [light, dark] = images as [HTMLElement, HTMLElement];
-      expect(light.getAttribute('src')).toContain(
-        'davintrade-research-light-revised1.jpeg'
+      expect(first?.getAttribute('src')).toContain(
+        'davintrade-hero-ai-analyst.jpeg'
       );
-      expect(light).toHaveClass('dark:hidden');
-      expect(dark.getAttribute('src')).toContain(
-        'davintrade-research-dark-revised1.jpeg'
-      );
-      expect(dark).toHaveClass('hidden', 'dark:block');
-      // lazy images that are not displayed are never fetched
-      for (const image of images) {
-        expect(image).toHaveAttribute('loading', 'lazy');
-        expect(image).toHaveAttribute('fetchpriority', 'high');
-      }
+      // it is the largest thing in the first view
+      expect(first).toHaveAttribute('loading', 'eager');
+      expect(first).toHaveAttribute('fetchpriority', 'high');
       expect(document.body.innerHTML).not.toContain('mathematic-trading');
     });
   });
@@ -195,6 +187,35 @@ describe('Landing and Auth Navigation (Items 1 & 2)', () => {
         expect(button.closest('a')).toHaveAttribute('href', '/pricing');
       }
     );
+  });
+
+  describe('LandingHero 5-minute preview button', () => {
+    it('takes a signed-out visitor to the guest preview', () => {
+      mockUseSession.mockReturnValue({
+        data: null,
+        status: 'unauthenticated',
+      });
+
+      renderWithLocale(<LandingHero />);
+
+      expect(
+        screen.getByRole('link', { name: /Try the 5-minute preview/i })
+      ).toHaveAttribute('href', '/terminal-ads');
+    });
+
+    // the proxy sends a signed-in visitor of /terminal-ads to their own workspace
+    it('is not offered to a signed-in trader', () => {
+      mockUseSession.mockReturnValue({
+        data: { user: { tier: 'FREE' } },
+        status: 'authenticated',
+      });
+
+      renderWithLocale(<LandingHero />);
+
+      expect(
+        screen.queryByRole('link', { name: /Try the 5-minute preview/i })
+      ).not.toBeInTheDocument();
+    });
   });
 
   describe('LandingHero XAUX vs USDX Comparison chart button', () => {
