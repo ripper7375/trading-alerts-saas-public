@@ -41,23 +41,23 @@ included.
 
 ## Settings added (admin reseller settings page)
 
-| Setting | Default |
-| --- | --- |
-| `reseller_claim_enabled` | off |
-| Codes one account may have waiting | 3 |
-| Highest raised ceiling | 50 |
-| On-time share a trusted reseller needs | 90% |
+| Setting                                | Default |
+| -------------------------------------- | ------- |
+| `reseller_claim_enabled`               | off     |
+| Codes one account may have waiting     | 3       |
+| Highest raised ceiling                 | 50      |
+| On-time share a trusted reseller needs | 90%     |
 
 ## Verification (2026-12-25)
 
-| Check | Result |
-| --- | --- |
-| `npx tsc --noEmit`, `npm run lint`, `npm run build` | pass |
-| `npm run test:ci` | 968 suites, 29,571 tests passed (6 suites, 104 tests skipped), after the review fixes |
-| `operation-service` `npm test` | 1,438 passed; 2 auth two-factor tests failed under load and pass when run alone |
-| `money-service` `npm test` | 94 suites, 1,815 passed (2 suites skipped); no source change |
-| `prisma migrate deploy` on an empty scratch database | all 72 migrations apply, the new one included |
-| Reseller `*.pg.spec.ts` | pass, except `application.pg.spec.ts` as committed: its `wallet()` is not checksummed (already listed in `waiting-on.md`); 18/18 with a valid wallet |
+| Check                                                | Result                                                                                                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx tsc --noEmit`, `npm run lint`, `npm run build`  | pass                                                                                                                                                 |
+| `npm run test:ci`                                    | 968 suites, 29,571 tests passed (6 suites, 104 tests skipped), after the review fixes                                                                |
+| `operation-service` `npm test`                       | 1,438 passed; 2 auth two-factor tests failed under load and pass when run alone                                                                      |
+| `money-service` `npm test`                           | 94 suites, 1,815 passed (2 suites skipped); no source change                                                                                         |
+| `prisma migrate deploy` on an empty scratch database | all 72 migrations apply, the new one included                                                                                                        |
+| Reseller `*.pg.spec.ts`                              | pass, except `application.pg.spec.ts` as committed: its `wallet()` is not checksummed (already listed in `waiting-on.md`); 18/18 with a valid wallet |
 
 On a new machine or worktree, `operation-service` and `money-service` need `npm ci`, `npx prisma generate`
 and (operation-service) `npm run build --prefix packages/types` before their tests run.
@@ -67,15 +67,15 @@ and (operation-service) `npm run build --prefix packages/types` before their tes
 `next dev` with a scratch PostgreSQL and Redis. The wholesale confirm was written to the database by a
 script (money-service was not run).
 
-| Step | Seen |
-| --- | --- |
-| A code that was never issued | "Possible fake code" with the reseller's directory card; report sent |
-| A revoked code | "Code cancelled" with the card |
-| An unpaid code, typed in lower case | "Code registered, waiting for activation", expected time next day 10:00 |
-| Plan page while waiting | the same notice above the plan |
-| The same code from a second account | "Code already used" with the card |
-| Confirm, then the daily claims job | activated 1: the buyer is PRO until 2027-01-24, the notice is gone |
-| Reseller dashboard | "Customers waiting for your payment: 1"; "Customer waiting since" on the code, which can be copied |
+| Step                                                        | Seen                                                                                                           |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| A code that was never issued                                | "Possible fake code" with the reseller's directory card; report sent                                           |
+| A revoked code                                              | "Code cancelled" with the card                                                                                 |
+| An unpaid code, typed in lower case                         | "Code registered, waiting for activation", expected time next day 10:00                                        |
+| Plan page while waiting                                     | the same notice above the plan                                                                                 |
+| The same code from a second account                         | "Code already used" with the card                                                                              |
+| Confirm, then the daily claims job                          | activated 1: the buyer is PRO until 2027-01-24, the notice is gone                                             |
+| Reseller dashboard                                          | "Customers waiting for your payment: 1"; "Customer waiting since" on the code, which can be copied             |
 | After the review fixes: a paid claim, buyer opens `/redeem` | taken to the plan page showing the PRO pass; the header badge catches up within 30 seconds (the session cache) |
 
 **Not seen in a browser:** the admin screens (they need an account with two-factor authentication;
