@@ -49,10 +49,10 @@ function client(
 }
 
 describe('reseller settings catalog', () => {
-  it('defines exactly 20 keys, all reseller_*, unique', () => {
-    expect(RESELLER_SETTING_NAMES).toHaveLength(20);
-    expect(RESELLER_SETTING_KEY_LIST).toHaveLength(20);
-    expect(new Set(RESELLER_SETTING_KEY_LIST).size).toBe(20);
+  it('defines exactly 24 keys, all reseller_*, unique', () => {
+    expect(RESELLER_SETTING_NAMES).toHaveLength(24);
+    expect(RESELLER_SETTING_KEY_LIST).toHaveLength(24);
+    expect(new Set(RESELLER_SETTING_KEY_LIST).size).toBe(24);
     expect(
       RESELLER_SETTING_KEY_LIST.every((k) => k.startsWith('reseller_'))
     ).toBe(true);
@@ -75,6 +75,41 @@ describe('reseller settings catalog', () => {
 
   it('is off by default (opt-in go-live)', () => {
     expect(RESELLER_SETTING_DEFINITIONS.enabled.default).toBe(false);
+  });
+
+  it('holds the claim and trusted-reseller keys, bounds and defaults', () => {
+    const d = RESELLER_SETTING_DEFINITIONS;
+    expect(d.claimEnabled).toMatchObject({
+      key: 'reseller_claim_enabled',
+      valueType: 'boolean',
+      default: false,
+    });
+    expect(d.buyerMaxWaitingClaims).toMatchObject({
+      key: 'reseller_buyer_max_waiting_claims',
+      default: 3,
+      min: 1,
+      max: 50,
+      integer: true,
+      money: false,
+    });
+    expect(d.raisedUnpaidCapMax).toMatchObject({
+      key: 'reseller_raised_unpaid_cap_max',
+      default: 50,
+      min: 5,
+      max: 500,
+      integer: true,
+      money: false,
+    });
+    expect(d.trustedMinOnTimePct).toMatchObject({
+      key: 'reseller_trusted_min_on_time_pct',
+      default: 90,
+      min: 0,
+      max: 100,
+      money: false,
+    });
+    const resolved = resolveResellerSettings([], undefined);
+    expect(resolved.settings.claimEnabled.value).toBe(false);
+    expect(resolved.settings.buyerMaxWaitingClaims.value).toBe(3);
   });
 
   it('holds the View Bonus v2 keys, bounds and defaults', () => {

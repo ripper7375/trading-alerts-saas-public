@@ -71,7 +71,11 @@ export type ResellerSettingName =
   | 'bonusGeoPlatforms'
   | 'allowedPlatforms'
   | 'maxBonusVideosPerContract'
-  | 'bonusMinPayoutUsd';
+  | 'bonusMinPayoutUsd'
+  | 'claimEnabled'
+  | 'buyerMaxWaitingClaims'
+  | 'raisedUnpaidCapMax'
+  | 'trustedMinOnTimePct';
 
 export interface BooleanResellerSettingDefinition {
   key: string;
@@ -141,6 +145,10 @@ export const RESELLER_SETTING_DEFINITIONS: {
   allowedPlatforms: JsonResellerSettingDefinition;
   maxBonusVideosPerContract: NumberResellerSettingDefinition;
   bonusMinPayoutUsd: NumberResellerSettingDefinition;
+  claimEnabled: BooleanResellerSettingDefinition;
+  buyerMaxWaitingClaims: NumberResellerSettingDefinition;
+  raisedUnpaidCapMax: NumberResellerSettingDefinition;
+  trustedMinOnTimePct: NumberResellerSettingDefinition;
 } = {
   enabled: {
     key: 'reseller_program_enabled',
@@ -341,6 +349,46 @@ export const RESELLER_SETTING_DEFINITIONS: {
     description:
       'Smallest monthly View Bonus payout (USD); less rolls over to the next month (agreement v3.3 and later).',
   },
+  claimEnabled: {
+    key: 'reseller_claim_enabled',
+    valueType: 'boolean',
+    default: false,
+    description:
+      'Buyers can register a code before it is funded; PRO starts when the payment is confirmed. Needs the v3.4 agreement. Already registered codes still activate when this is off.',
+  },
+  buyerMaxWaitingClaims: {
+    key: 'reseller_buyer_max_waiting_claims',
+    valueType: 'number',
+    default: 3,
+    min: 1,
+    max: 50,
+    integer: true,
+    money: false,
+    description:
+      'How many registered codes one buyer account may have waiting for activation.',
+  },
+  raisedUnpaidCapMax: {
+    key: 'reseller_raised_unpaid_cap_max',
+    valueType: 'number',
+    default: 50,
+    min: 5,
+    max: 500,
+    integer: true,
+    money: false,
+    description:
+      'Highest raised unpaid-code ceiling an admin may give a trusted reseller.',
+  },
+  trustedMinOnTimePct: {
+    key: 'reseller_trusted_min_on_time_pct',
+    valueType: 'number',
+    default: 90,
+    min: 0,
+    max: 100,
+    integer: true,
+    money: false,
+    description:
+      'Share of registered codes a reseller must pay within the remittance window (last 90 days) to be shown as eligible for a raised ceiling.',
+  },
 };
 
 export const RESELLER_SETTING_NAMES: ResellerSettingName[] = [
@@ -364,6 +412,10 @@ export const RESELLER_SETTING_NAMES: ResellerSettingName[] = [
   'allowedPlatforms',
   'maxBonusVideosPerContract',
   'bonusMinPayoutUsd',
+  'claimEnabled',
+  'buyerMaxWaitingClaims',
+  'raisedUnpaidCapMax',
+  'trustedMinOnTimePct',
 ];
 
 export const RESELLER_MONEY_SETTING_NAMES: ResellerMoneySettingName[] = [
@@ -432,6 +484,10 @@ export interface ResolvedResellerSettings {
     allowedPlatforms: ResolvedResellerSetting<string[]>;
     maxBonusVideosPerContract: ResolvedResellerSetting<number>;
     bonusMinPayoutUsd: ResolvedResellerSetting<number>;
+    claimEnabled: ResolvedResellerSetting<boolean>;
+    buyerMaxWaitingClaims: ResolvedResellerSetting<number>;
+    raisedUnpaidCapMax: ResolvedResellerSetting<number>;
+    trustedMinOnTimePct: ResolvedResellerSetting<number>;
   };
   /** DB switch (default false). */
   enabled: boolean;
