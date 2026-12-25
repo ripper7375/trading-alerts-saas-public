@@ -154,8 +154,16 @@ const run = randomBytes(4).toString('hex');
     events: [],
   };
 
+  /** The seeded account is a partner, which `manualBan` refuses (order UB-3, K2). */
   const ban = (userId: string) =>
-    service.manualBan({ userId, adminId: 'admin-1', reason: 'pg spec' });
+    service.ban({
+      userId,
+      actor: { type: 'ADMIN', id: 'admin-1' },
+      trigger: 'MANUAL_ADMIN',
+      mode: 'manual',
+      summary: 'Manual ban: pg spec',
+      reason: 'pg spec',
+    });
 
   it('commits every effect of a ban together, and unban restores the account', async () => {
     const id = await seed();
@@ -180,7 +188,11 @@ const run = randomBytes(4).toString('hex');
       Math.abs(Date.now() - (suspended?.suspendedAt.getTime() ?? 0))
     ).toBeLessThan(60_000);
 
-    await service.unban({ caseRef: result.caseRef as string, adminId: 'a' });
+    await service.unban({
+      caseRef: result.caseRef as string,
+      adminId: 'a',
+      expectedVersion: 0,
+    });
 
     await expect(state(id)).resolves.toMatchObject({
       user: { accountStatus: 'ACTIVE' },
@@ -261,6 +273,7 @@ const run = randomBytes(4).toString('hex');
       reason: 'pg spec',
       confirmation: `TERMINATE ${ref}`,
       stepUpToken: 'proof',
+      expectedVersion: 0,
     });
 
     await expect(state(id)).resolves.toMatchObject({
@@ -280,6 +293,7 @@ const run = randomBytes(4).toString('hex');
       caseRef: ref,
       adminId: 'admin-2',
       stepUpToken: 'proof',
+      expectedVersion: 1,
     });
 
     await expect(state(id)).resolves.toMatchObject({
@@ -308,13 +322,18 @@ const run = randomBytes(4).toString('hex');
     const ref = caseRef as string;
 
     const results = await Promise.allSettled([
-      service.unban({ caseRef: ref, adminId: 'admin-1' }),
+      service.unban({
+        caseRef: ref,
+        adminId: 'admin-1',
+        expectedVersion: 0,
+      }),
       service.terminate({
         caseRef: ref,
         adminId: 'admin-2',
         reason: 'pg spec',
         confirmation: `TERMINATE ${ref}`,
         stepUpToken: 'proof',
+        expectedVersion: 0,
       }),
     ]);
 
@@ -325,6 +344,73 @@ const run = randomBytes(4).toString('hex');
       { ref, status: terminated ? 'TERMINATED' : 'UNBANNED' },
     ]);
     expect(redis.keys.has(`ub:ban:${id}`)).toBe(terminated);
+  });
+
+  /** An administrator the two-person rule can count (UB-D21). */
+  async function seedAdmin(): Promise<string> {
+    seeded += 1;
+    const id = `ubadmin-${run}-${seeded}`;
+    await prisma.$executeRaw`
+      INSERT INTO "User" ("id", "email", "role", "twoFactorEnabled", "updatedAt")
+      VALUES (${id}, ${`${id}@example.com`}, 'ADMIN', true, now())`;
+    return id;
+  }
+
+  it('terminates once when two approvals arrive at once', async () => {
+    const id = await seed();
+    const [requester, second, third] = [
+      await seedAdmin(),
+      await seedAdmin(),
+      await seedAdmin(),
+    ];
+    const { caseRef } = await ban(id);
+    const ref = caseRef as string;
+    const terminate = (adminId: string, expectedVersion: number) =>
+      service.terminate({
+        caseRef: ref,
+        adminId,
+        expectedVersion,
+        reason: 'pg spec',
+        confirmation: `TERMINATE ${ref}`,
+        stepUpToken: 'proof',
+      });
+    await prisma.systemConfig.create({
+      data: {
+        key: 'user_ban.terminate.required_approvals',
+        value: '2',
+        valueType: 'number',
+        category: 'user_ban',
+      },
+    });
+
+    try {
+      await expect(terminate(requester, 0)).resolves.toMatchObject({
+        outcome: 'requested',
+      });
+
+      const results = await Promise.all([
+        terminate(second, 1),
+        terminate(third, 1),
+      ]);
+
+      expect(results.map((r) => r.outcome).sort()).toEqual([
+        'already_terminated',
+        'terminated',
+      ]);
+      await expect(state(id)).resolves.toMatchObject({
+        user: { accountStatus: 'TERMINATED' },
+        events: ['USER_BANNED', 'USER_TERMINATED'],
+      });
+      await expect(
+        prisma.userBanAuditLog.count({
+          where: { action: 'TERMINATE', actorId: { in: [second, third] } },
+        })
+      ).resolves.toBe(1);
+    } finally {
+      await prisma.systemConfig.delete({
+        where: { key: 'user_ban.terminate.required_approvals' },
+      });
+    }
   });
 
   it('honours the allow-list row', async () => {
