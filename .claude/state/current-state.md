@@ -77,22 +77,20 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-25 theme-toggle-stale-tab -->
+
+> **Theme toggle no longer replaces the site with the error page (2026-12-25): branch `fix/theme-toggle-crash`, PR open, not merged.**
+> **Needs from Davin:** review and merge (merging deploys; no migration or grant). Optional: set
+> `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` in Vercel (Production and Preview) so tabs opened before a deploy keep working.
+> **Changed & verified:** `appearance-provider.tsx` catches a failed save; new `appearance-provider-save-failure.test.tsx`
+> failed before and passes after; the 12 theme tests, ESLint and Prettier passed. Reproduced on production with a tab
+> opened before a deploy (`UnrecognizedActionError`). Full suite and build left to CI.
+> **Unconfirmed / found:** not tried on a deployed build. In an old tab the choice is still not saved until reload. The
+> global error page stays in English for an Arabic visitor (cause unknown; separate session).
+
 <!-- session 2026-12-25 reseller-claim-activation -->
 
 > **Reseller claim on redeem (2026-12-25): a buyer can register an unpaid code and gets PRO once the wholesale payment is confirmed; fake, cancelled and reused codes warn at once. Branch `feat/reseller-claim-stage1`, draft PR, not merged.**
 > **Needs from Davin:** the merge decision (the migration is applied to production); before the switch goes on, the lawyer's review of contract v3.4 and the rollout order in the [handoff](../../docs/handoffs/2026-12-25-reseller-claim-activation.md); say whether any reseller has already signed v3.3 or received codes; decide the two questions under "Open for Davin" there.
 > **Changed & verified:** types, lint, `next build`, root Jest 968 suites / 29571 passed (6 / 104 skipped), all 72 migrations on an empty scratch database, reseller database specs, a local browser walk-through; `money-service` unchanged. Final review fixes are in (`8c93bbd5`).
 > **Unconfirmed / found:** admin screens not opened in a browser, money-service confirm and e-mail delivery not run; translations are drafts; `application.pg.spec.ts` fails on its own uncheck-summed wallet fixture (old).
-
-<!-- session 2026-12-25 landing-hero-slideshow -->
-
-> **Landing hero redesign (2026-12-25): new headline layout, a five-picture audience slideshow and a link to the guest preview. On `feat/landing-hero-redesign`, in review, not merged.**
-> **Needs from Davin:** review and merge (merging deploys; no environment variable, migration or grant). Before PRO sales
-> open, switch the AI chat on (`REPLY_ENABLED`): the hero advertises conversational AI, his choice as pre-launch marketing.
-> Optional: replace pictures with generator errors (price axis `5800.00` under `3400.00`, garbled ticker words).
-> **Changed & verified:** `landing-hero.tsx`, new `hero-slideshow.tsx` and its test, five pictures in `public/`, words in
-> all 20 dictionaries. Root Jest 953 suites / 29286 passed (6 / 104 skipped), types and lint passed; browser on a local
-> dev server at desktop, laptop and 375 wide (light theme and Arabic only before the slideshow). `next build` left to CI.
-> **Unconfirmed / found:** translations are drafts; swipe is tested in Jest only, not on a touch device; the old
-> `davintrade-research-*-revised1.jpeg` pictures are unused and remain. Homepage visitors now reach `/terminal-ads`, so
-> that ad funnel's figures will include them.
