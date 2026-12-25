@@ -134,6 +134,27 @@ describe('trustedEligibility', () => {
     );
   });
 
+  it('does not count a payment submitted in time and not yet confirmed', async () => {
+    const waiting = claim(100, null);
+    mockDb.resellerCode.findMany.mockResolvedValue([
+      claim(100, 1),
+      claim(100, 1),
+      claim(100, 1),
+      claim(100, 1),
+      claim(100, 1),
+      {
+        ...waiting,
+        settlement: {
+          status: 'PENDING_VERIFICATION',
+          cutoffBatchDate: NOW,
+          createdAt: waiting.claimedAt,
+          paidAt: null,
+        },
+      },
+    ]);
+    expect(await run()).toMatchObject({ onTimePct: 100, onTimeOk: true });
+  });
+
   it('reports strikes, a past suspension and an upheld report', async () => {
     mockDb.resellerProfile.findUnique.mockResolvedValue(
       profile({ complianceStrikes: 1 })
