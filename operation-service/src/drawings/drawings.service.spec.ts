@@ -102,16 +102,26 @@ describe('DrawingsService', () => {
       });
     });
 
-    it('throws 403 drawing limit reached at the FREE tier ceiling (10)', async () => {
-      mockPrisma.drawing.count.mockResolvedValue(10);
+    // Drawing is PRO only. An expired PRO reaches this service as FREE.
+    it.each(['FREE', 'UNKNOWN'])(
+      'throws 403 for a %s tier, even with no drawing saved',
+      async (tier) => {
+        mockPrisma.drawing.count.mockResolvedValue(0);
 
-      await expect(
-        makeService().create('user-1', 'FREE', dto)
-      ).rejects.toMatchObject({
-        status: 403,
-        response: expect.objectContaining({ error: 'Drawing limit reached' }),
-      });
-    });
+        await expect(
+          makeService().create('user-1', tier, dto)
+        ).rejects.toMatchObject({
+          status: 403,
+          response: {
+            success: false,
+            error: 'Drawing tools are a PRO feature',
+            message:
+              'Chart drawing tools are exclusive to the PRO tier. Upgrade to draw on your charts.',
+          },
+        });
+        expect(mockPrisma.drawing.create).not.toHaveBeenCalled();
+      }
+    );
 
     it('throws 403 drawing limit reached at the PRO tier ceiling (200)', async () => {
       mockPrisma.drawing.count.mockResolvedValue(200);
@@ -129,7 +139,7 @@ describe('DrawingsService', () => {
       const created = { id: 'new-drawing', symbol: 'XAUUSD' };
       mockPrisma.drawing.create.mockResolvedValue(created);
 
-      const result = await makeService().create('user-1', 'FREE', dto);
+      const result = await makeService().create('user-1', 'PRO', dto);
 
       expect(result).toEqual({ success: true, drawing: created });
       expect(mockPrisma.drawing.create).toHaveBeenCalledWith(
