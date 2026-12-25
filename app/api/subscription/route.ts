@@ -321,6 +321,11 @@ export async function GET(
     // Get Stripe subscription details if available
     let stripeSubscription = null;
     let paymentMethod = null;
+    // True when this Stripe account does not have the stored subscription (for
+    // example a test-mode id read with the live key). Nothing on it can be
+    // charged, cancelled or updated, so the page must not offer to. Read only:
+    // a wrong key would answer the same for every subscriber.
+    let missingInStripe = false;
 
     if (userSubscription.stripeSubscriptionId) {
       try {
@@ -346,6 +351,10 @@ export async function GET(
           }
         }
       } catch (error) {
+        // Only the subscription lookup counts, not the payment methods after it.
+        missingInStripe =
+          stripeSubscription === null &&
+          (error as { code?: unknown } | null)?.code === 'resource_missing';
         console.error('[Subscription] Error fetching Stripe data:', error);
         // Continue without Stripe data - use database data
       }
@@ -359,6 +368,7 @@ export async function GET(
     // admin cannot act on it; its absence also hides "Pay now").
     let openInvoiceUrl: string | null = null;
     if (
+      !missingInStripe &&
       subject.kind === 'self' &&
       provider === 'STRIPE' &&
       userSubscription.stripeSubscriptionId &&
@@ -440,7 +450,7 @@ export async function GET(
     const response: SubscriptionResponse = {
       tier: user.tier,
       status: userSubscription.status,
-      allowedActions: allowedActionsOf(actionFacts),
+      allowedActions: missingInStripe ? [] : allowedActionsOf(actionFacts),
       displayState: displayStateOf(actionFacts),
       subscription: {
         id: userSubscription.id,
@@ -454,9 +464,12 @@ export async function GET(
           !(userSubscription.amountUsd > 0)
             ? null
             : userSubscription.amountUsd,
-        currentPeriodEnd: currentPeriodEnd?.toISOString() || null,
+        currentPeriodEnd: missingInStripe
+          ? null
+          : currentPeriodEnd?.toISOString() || null,
         expiresAt: userSubscription.expiresAt?.toISOString() || null,
-        renewsAutomatically: renewsAutomatically(actionFacts),
+        renewsAutomatically:
+          !missingInStripe && renewsAutomatically(actionFacts),
         cancelAtPeriodEnd,
         trialEnd: stripeSubscription?.trial_end
           ? new Date(stripeSubscription.trial_end * 1000).toISOString()
