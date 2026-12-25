@@ -30,6 +30,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-25 landing-hero-slideshow: new hero, audience slideshow and guest preview link, merged to `main` (PR 673, `2371f361`) and deployed                                                               |
 | ad-hoc      | 2026-12-25 drawings-free-create: the drawings API refuses FREE creation, merged to `main` (PR 669, `a7801b1e`) and deployed                                                                              |
 | —           | Two-chart line alerts (2026-12-25) — a PRO trader can add, list and remove an alert on the selected drawing from the top bar, and extend a trendline to the right. Built on `claude/zen-nightingale-b... |
 | ad-hoc      | 2026-12-25 chart-share-social: a right-click menu and a share button on each chart, merged to `main` (PR 664, `95a8d68d`)                                                                                |
