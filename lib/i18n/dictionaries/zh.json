@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "打开 {platform}，在输入框中按 {keys} 粘贴图片。",
   "charts.share.paste_step_touch": "打开 {platform}，长按输入框并选择“粘贴”。",
   "charts.share.upload_step": "打开 {platform}，新建帖子并选择下载的图片。",
-  "charts.share.open": "打开 {platform}"
+  "charts.share.open": "打开 {platform}",
+  "reseller.reviews.rating_summary": "评分 {average}/5 · 评价：{count}",
+  "reseller.reviews.count": "评价：{count}",
+  "reseller.reviews.none": "暂无评价",
+  "reseller.reviews.paid_on_time": "按时付款：{pct}%",
+  "reseller.reviews.paid_on_time_hint": "过去 90 天内已登记代码中，该经销商按时付款的比例。",
+  "reseller.reviews.see": "查看评价",
+  "reseller.reviews.sort_by": "排序方式",
+  "reseller.reviews.sort_name": "名称",
+  "reseller.reviews.sort_rating": "评分"
 }

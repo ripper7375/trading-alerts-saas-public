@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "เปิด {platform} แล้วกด {keys} ในช่องพิมพ์เพื่อวางรูปภาพ",
   "charts.share.paste_step_touch": "เปิด {platform} แล้วแตะค้างในช่องพิมพ์ จากนั้นเลือก วาง",
   "charts.share.upload_step": "เปิด {platform} สร้างโพสต์ใหม่ แล้วเลือกรูปภาพที่ดาวน์โหลดไว้",
-  "charts.share.open": "เปิด {platform}"
+  "charts.share.open": "เปิด {platform}",
+  "reseller.reviews.rating_summary": "คะแนน {average}/5 · รีวิว: {count}",
+  "reseller.reviews.count": "รีวิว: {count}",
+  "reseller.reviews.none": "ยังไม่มีรีวิว",
+  "reseller.reviews.paid_on_time": "ชำระภายในกำหนด: {pct}%",
+  "reseller.reviews.paid_on_time_hint": "สัดส่วนของโค้ดที่ลูกค้าลงทะเบียนแล้ว ซึ่งตัวแทนรายนี้ชำระเงินทันเวลาในช่วง 90 วันที่ผ่านมา",
+  "reseller.reviews.see": "ดูรีวิว",
+  "reseller.reviews.sort_by": "เรียงตาม",
+  "reseller.reviews.sort_name": "ชื่อ",
+  "reseller.reviews.sort_rating": "คะแนน"
 }

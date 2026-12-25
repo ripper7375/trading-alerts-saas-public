@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "{platform}を開き、入力欄で{keys}を押すと画像を貼り付けられます。",
   "charts.share.paste_step_touch": "{platform}を開き、入力欄を長押しして「貼り付け」を選んでください。",
   "charts.share.upload_step": "{platform}を開いて新しい投稿を作成し、ダウンロードした画像を選んでください。",
-  "charts.share.open": "{platform}を開く"
+  "charts.share.open": "{platform}を開く",
+  "reseller.reviews.rating_summary": "評価 {average}/5 · レビュー: {count}件",
+  "reseller.reviews.count": "レビュー: {count}件",
+  "reseller.reviews.none": "レビューはまだありません",
+  "reseller.reviews.paid_on_time": "期限内の支払い: {pct}%",
+  "reseller.reviews.paid_on_time_hint": "過去90日間に登録されたコードのうち、この販売代理店が期限内に支払った割合です。",
+  "reseller.reviews.see": "レビューを見る",
+  "reseller.reviews.sort_by": "並び替え",
+  "reseller.reviews.sort_name": "名前",
+  "reseller.reviews.sort_rating": "評価"
 }

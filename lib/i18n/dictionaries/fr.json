@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "Ouvrez {platform}, puis appuyez sur {keys} dans la zone de saisie pour coller l'image.",
   "charts.share.paste_step_touch": "Ouvrez {platform}, maintenez le doigt sur la zone de saisie et choisissez Coller.",
   "charts.share.upload_step": "Ouvrez {platform}, créez une nouvelle publication et choisissez l'image téléchargée.",
-  "charts.share.open": "Ouvrir {platform}"
+  "charts.share.open": "Ouvrir {platform}",
+  "reseller.reviews.rating_summary": "Note {average}/5 · Avis : {count}",
+  "reseller.reviews.count": "Avis : {count}",
+  "reseller.reviews.none": "Aucun avis pour le moment",
+  "reseller.reviews.paid_on_time": "Payé dans le délai : {pct} %",
+  "reseller.reviews.paid_on_time_hint": "Part des codes enregistrés que ce revendeur a payés à temps au cours des 90 derniers jours.",
+  "reseller.reviews.see": "Voir les avis",
+  "reseller.reviews.sort_by": "Trier par",
+  "reseller.reviews.sort_name": "Nom",
+  "reseller.reviews.sort_rating": "Note"
 }

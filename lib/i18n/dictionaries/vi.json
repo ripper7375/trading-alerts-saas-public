@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "Mở {platform}, rồi nhấn {keys} trong ô soạn thảo để dán ảnh.",
   "charts.share.paste_step_touch": "Mở {platform}, rồi nhấn giữ ô soạn thảo và chọn Dán.",
   "charts.share.upload_step": "Mở {platform}, tạo bài đăng mới và chọn ảnh đã tải xuống.",
-  "charts.share.open": "Mở {platform}"
+  "charts.share.open": "Mở {platform}",
+  "reseller.reviews.rating_summary": "Điểm {average}/5 · Đánh giá: {count}",
+  "reseller.reviews.count": "Đánh giá: {count}",
+  "reseller.reviews.none": "Chưa có đánh giá",
+  "reseller.reviews.paid_on_time": "Thanh toán đúng hạn: {pct}%",
+  "reseller.reviews.paid_on_time_hint": "Tỷ lệ mã đã đăng ký mà đại lý này thanh toán đúng hạn trong 90 ngày qua.",
+  "reseller.reviews.see": "Xem đánh giá",
+  "reseller.reviews.sort_by": "Sắp xếp theo",
+  "reseller.reviews.sort_name": "Tên",
+  "reseller.reviews.sort_rating": "Điểm đánh giá"
 }

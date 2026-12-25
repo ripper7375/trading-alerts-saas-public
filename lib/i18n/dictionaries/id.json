@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "Buka {platform}, lalu tekan {keys} di kolom tulisan untuk menempel gambar.",
   "charts.share.paste_step_touch": "Buka {platform}, lalu tekan lama kolom tulisan dan pilih Tempel.",
   "charts.share.upload_step": "Buka {platform}, buat postingan baru, lalu pilih gambar yang diunduh.",
-  "charts.share.open": "Buka {platform}"
+  "charts.share.open": "Buka {platform}",
+  "reseller.reviews.rating_summary": "Nilai {average}/5 · Ulasan: {count}",
+  "reseller.reviews.count": "Ulasan: {count}",
+  "reseller.reviews.none": "Belum ada ulasan",
+  "reseller.reviews.paid_on_time": "Dibayar tepat waktu: {pct}%",
+  "reseller.reviews.paid_on_time_hint": "Porsi kode terdaftar yang dibayar reseller ini tepat waktu selama 90 hari terakhir.",
+  "reseller.reviews.see": "Lihat ulasan",
+  "reseller.reviews.sort_by": "Urutkan menurut",
+  "reseller.reviews.sort_name": "Nama",
+  "reseller.reviews.sort_rating": "Nilai"
 }

@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "افتح {platform} ثم اضغط {keys} في مربع الكتابة للصق الصورة.",
   "charts.share.paste_step_touch": "افتح {platform} ثم اضغط مطولًا على مربع الكتابة واختر «لصق».",
   "charts.share.upload_step": "افتح {platform} وأنشئ منشورًا جديدًا ثم اختر الصورة التي نزّلتها.",
-  "charts.share.open": "فتح {platform}"
+  "charts.share.open": "فتح {platform}",
+  "reseller.reviews.rating_summary": "التقييم {average}/5 · المراجعات: {count}",
+  "reseller.reviews.count": "المراجعات: {count}",
+  "reseller.reviews.none": "لا توجد مراجعات بعد",
+  "reseller.reviews.paid_on_time": "مدفوع ضمن المهلة: {pct}%",
+  "reseller.reviews.paid_on_time_hint": "نسبة الرموز المسجلة التي دفع هذا الموزّع ثمنها في الوقت المحدد خلال آخر 90 يومًا.",
+  "reseller.reviews.see": "عرض المراجعات",
+  "reseller.reviews.sort_by": "ترتيب حسب",
+  "reseller.reviews.sort_name": "الاسم",
+  "reseller.reviews.sort_rating": "التقييم"
 }

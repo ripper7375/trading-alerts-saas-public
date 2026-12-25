@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "開啟 {platform}，在輸入框中按 {keys} 貼上圖片。",
   "charts.share.paste_step_touch": "開啟 {platform}，長按輸入框並選擇「貼上」。",
   "charts.share.upload_step": "開啟 {platform}，建立新貼文並選擇下載的圖片。",
-  "charts.share.open": "開啟 {platform}"
+  "charts.share.open": "開啟 {platform}",
+  "reseller.reviews.rating_summary": "評分 {average}/5 · 評價：{count}",
+  "reseller.reviews.count": "評價：{count}",
+  "reseller.reviews.none": "尚無評價",
+  "reseller.reviews.paid_on_time": "按時付款：{pct}%",
+  "reseller.reviews.paid_on_time_hint": "過去 90 天內已登記代碼中，此經銷商按時付款的比例。",
+  "reseller.reviews.see": "查看評價",
+  "reseller.reviews.sort_by": "排序方式",
+  "reseller.reviews.sort_name": "名稱",
+  "reseller.reviews.sort_rating": "評分"
 }

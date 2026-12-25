@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "Buka {platform}, kemudian tekan {keys} di ruang menulis untuk menampal imej.",
   "charts.share.paste_step_touch": "Buka {platform}, kemudian tekan lama ruang menulis dan pilih Tampal.",
   "charts.share.upload_step": "Buka {platform}, buat siaran baharu dan pilih imej yang dimuat turun.",
-  "charts.share.open": "Buka {platform}"
+  "charts.share.open": "Buka {platform}",
+  "reseller.reviews.rating_summary": "Penilaian {average}/5 · Ulasan: {count}",
+  "reseller.reviews.count": "Ulasan: {count}",
+  "reseller.reviews.none": "Belum ada ulasan",
+  "reseller.reviews.paid_on_time": "Dibayar dalam tempoh: {pct}%",
+  "reseller.reviews.paid_on_time_hint": "Bahagian kod berdaftar yang dibayar oleh penjual semula ini tepat pada masanya dalam 90 hari lalu.",
+  "reseller.reviews.see": "Lihat ulasan",
+  "reseller.reviews.sort_by": "Isih mengikut",
+  "reseller.reviews.sort_name": "Nama",
+  "reseller.reviews.sort_rating": "Penilaian"
 }

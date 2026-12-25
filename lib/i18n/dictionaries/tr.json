@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "{platform} uygulamasını açın ve resmi yapıştırmak için yazı alanında {keys} tuşlarına basın.",
   "charts.share.paste_step_touch": "{platform} uygulamasını açın, yazı alanına basılı tutun ve Yapıştır’ı seçin.",
   "charts.share.upload_step": "{platform} uygulamasını açın, yeni gönderi oluşturun ve indirilen resmi seçin.",
-  "charts.share.open": "{platform} uygulamasını aç"
+  "charts.share.open": "{platform} uygulamasını aç",
+  "reseller.reviews.rating_summary": "Puan {average}/5 · Yorum: {count}",
+  "reseller.reviews.count": "Yorum: {count}",
+  "reseller.reviews.none": "Henüz yorum yok",
+  "reseller.reviews.paid_on_time": "Süresi içinde ödenen: %{pct}",
+  "reseller.reviews.paid_on_time_hint": "Son 90 günde kaydedilen kodlardan bu bayinin zamanında ödediklerinin oranı.",
+  "reseller.reviews.see": "Yorumları gör",
+  "reseller.reviews.sort_by": "Sıralama",
+  "reseller.reviews.sort_name": "Ad",
+  "reseller.reviews.sort_rating": "Puan"
 }

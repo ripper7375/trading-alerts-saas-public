@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "{platform} खोलें, फिर इमेज पेस्ट करने के लिए लिखने की जगह पर {keys} दबाएँ।",
   "charts.share.paste_step_touch": "{platform} खोलें, फिर लिखने की जगह को दबाकर रखें और पेस्ट चुनें।",
   "charts.share.upload_step": "{platform} खोलें, नई पोस्ट बनाएँ और डाउनलोड की गई इमेज चुनें।",
-  "charts.share.open": "{platform} खोलें"
+  "charts.share.open": "{platform} खोलें",
+  "reseller.reviews.rating_summary": "रेटिंग {average}/5 · समीक्षाएँ: {count}",
+  "reseller.reviews.count": "समीक्षाएँ: {count}",
+  "reseller.reviews.none": "अभी कोई समीक्षा नहीं",
+  "reseller.reviews.paid_on_time": "समय सीमा में भुगतान: {pct}%",
+  "reseller.reviews.paid_on_time_hint": "पिछले 90 दिनों में पंजीकृत कोड में से वह हिस्सा जिसका भुगतान इस रीसेलर ने समय पर किया।",
+  "reseller.reviews.see": "समीक्षाएँ देखें",
+  "reseller.reviews.sort_by": "क्रम",
+  "reseller.reviews.sort_name": "नाम",
+  "reseller.reviews.sort_rating": "रेटिंग"
 }

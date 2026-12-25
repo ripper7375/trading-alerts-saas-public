@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "Open {platform}, then press {keys} where you write to paste the picture.",
   "charts.share.paste_step_touch": "Open {platform}, then press and hold where you write and choose Paste.",
   "charts.share.upload_step": "Open {platform}, start a new post and choose the downloaded picture.",
-  "charts.share.open": "Open {platform}"
+  "charts.share.open": "Open {platform}",
+  "reseller.reviews.rating_summary": "Rating {average}/5 · Reviews: {count}",
+  "reseller.reviews.count": "Reviews: {count}",
+  "reseller.reviews.none": "No reviews yet",
+  "reseller.reviews.paid_on_time": "Paid within the window: {pct}%",
+  "reseller.reviews.paid_on_time_hint": "Share of registered codes this reseller paid for in time over the last 90 days.",
+  "reseller.reviews.see": "See reviews",
+  "reseller.reviews.sort_by": "Sort by",
+  "reseller.reviews.sort_name": "Name",
+  "reseller.reviews.sort_rating": "Rating"
 }

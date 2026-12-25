@@ -633,8 +633,12 @@ describe('the public reseller directory never returns what it was not meant to',
   const findFirst = jest.fn();
   const findMany = jest.fn();
   const count = jest.fn();
+  const findCodes = jest.fn();
+  let reviewsOn = false;
 
   beforeEach(() => {
+    reviewsOn = false;
+    findCodes.mockReset().mockResolvedValue([]);
     jest.resetModules();
     jest.doMock('server-only', () => ({}));
     jest.doMock('@/lib/db/prisma', () => ({
@@ -644,10 +648,12 @@ describe('the public reseller directory never returns what it was not meant to',
           findMany: (...a: unknown[]) => findMany(...a),
           count: (...a: unknown[]) => count(...a),
         },
+        resellerCode: { findMany: (...a: unknown[]) => findCodes(...a) },
       },
     }));
     jest.doMock('@/lib/reseller/config', () => ({
       isResellerProgramEnabled: async () => true,
+      isResellerReviewsEnabled: async () => reviewsOn,
     }));
     jest.doMock('@/lib/rate-limit', () => ({
       checkRateLimit: async () => ({ success: true }),
@@ -711,6 +717,43 @@ describe('the public reseller directory never returns what it was not meant to',
         'primaryPlatform',
         'publicContactChannel',
         'publicContactHandle',
+        'status',
+        'verifiedSinceYearMonth',
+      ].sort()
+    );
+  });
+
+  it('with reviews on it adds the rating and the on-time share, never the sum', async () => {
+    reviewsOn = true;
+    count.mockResolvedValue(1);
+    findMany.mockResolvedValue([
+      { ...poisonedRow('ACTIVE', true), ratingCount: 3, ratingSum: 13 },
+    ]);
+    findCodes.mockResolvedValue(
+      Array.from({ length: 5 }, () => ({
+        claimedAt: new Date(Date.now() - 10 * 86_400_000),
+        contract: { remittanceSlaHours: 48 },
+        settlement: null,
+        reseller: { partnerHandle: 'TONY' },
+      }))
+    );
+
+    const body = await call('');
+
+    expectClean(body);
+    expect(body).not.toMatch(/ratingSum|ratingRank/);
+    expect(Object.keys(JSON.parse(body).items[0]).sort()).toEqual(
+      [
+        'country',
+        'displayName',
+        'paidOnTimePct',
+        'partnerHandle',
+        'primaryChannelUrl',
+        'primaryPlatform',
+        'publicContactChannel',
+        'publicContactHandle',
+        'ratingAverage',
+        'ratingCount',
         'status',
         'verifiedSinceYearMonth',
       ].sort()

@@ -6149,5 +6149,14 @@
   "charts.share.paste_step": "Öffne {platform} und drücke {keys} im Textfeld, um das Bild einzufügen.",
   "charts.share.paste_step_touch": "Öffne {platform}, halte das Textfeld gedrückt und wähle Einfügen.",
   "charts.share.upload_step": "Öffne {platform}, erstelle einen neuen Beitrag und wähle das heruntergeladene Bild.",
-  "charts.share.open": "{platform} öffnen"
+  "charts.share.open": "{platform} öffnen",
+  "reseller.reviews.rating_summary": "Bewertung {average}/5 · Rezensionen: {count}",
+  "reseller.reviews.count": "Rezensionen: {count}",
+  "reseller.reviews.none": "Noch keine Rezensionen",
+  "reseller.reviews.paid_on_time": "Fristgerecht bezahlt: {pct} %",
+  "reseller.reviews.paid_on_time_hint": "Anteil der registrierten Codes, die dieser Händler in den letzten 90 Tagen fristgerecht bezahlt hat.",
+  "reseller.reviews.see": "Rezensionen ansehen",
+  "reseller.reviews.sort_by": "Sortieren nach",
+  "reseller.reviews.sort_name": "Händlername",
+  "reseller.reviews.sort_rating": "Bewertung"
 }
