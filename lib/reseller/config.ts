@@ -820,6 +820,26 @@ export async function isResellerProgramEnabled(
 }
 
 /**
+ * Claim on redeem: the program is on AND `reseller_claim_enabled` says so. A database failure
+ * answers `false`.
+ */
+export async function isResellerClaimEnabled(
+  client: SystemConfigReader = prisma
+): Promise<boolean> {
+  try {
+    const resolved = await getResellerSettings(client);
+    return (
+      resolved.effectiveEnabled && resolved.settings.claimEnabled.value === true
+    );
+  } catch (error) {
+    console.error('[reseller-config] claim switch unreadable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
+
+/**
  * Card checkout switch (Milestone 6a): `reseller_stripe_checkout_enabled`, off unless the row says
  * `true`. A database failure answers `false`. money-service reads the same row itself.
  */

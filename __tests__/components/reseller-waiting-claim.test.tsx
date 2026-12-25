@@ -30,10 +30,11 @@ function answer(body: unknown, ok = true): void {
   });
 }
 
+const onActivated = jest.fn();
 const mount = () =>
   render(
     <LocaleProvider>
-      <WaitingClaims />
+      <WaitingClaims onActivated={onActivated} />
     </LocaleProvider>
   );
 
@@ -50,11 +51,25 @@ beforeEach(() => {
     })
   );
   fetchMock = jest.fn();
+  onActivated.mockClear();
   global.fetch = fetchMock as unknown as typeof fetch;
 });
 afterEach(() => window.localStorage.clear());
 
 describe('WaitingClaims', () => {
+  it('leaves for the plan page when the visit activated a claim', async () => {
+    answer({ claims: [], activated: 1 });
+    mount();
+    await waitFor(() => expect(onActivated).toHaveBeenCalledTimes(1));
+  });
+
+  it('stays when nothing was activated', async () => {
+    answer({ claims: [claim()], activated: 0 });
+    mount();
+    await screen.findByTestId('claim-waiting');
+    expect(onActivated).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['no claims', { claims: [] }, true],
     ['a refusal', { error: 'Unauthorized' }, false],

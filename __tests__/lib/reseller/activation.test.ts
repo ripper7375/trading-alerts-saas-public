@@ -122,6 +122,31 @@ describe('activateClaimedCode', () => {
     expect(mockDb.subscription.upsert).not.toHaveBeenCalled();
   });
 
+  it('does nothing when the claim was released before the lock', async () => {
+    mockDb.resellerCode.findUnique
+      .mockResolvedValueOnce(row())
+      .mockResolvedValueOnce(row({ claimedByUserId: null }));
+    expect(await activateClaimedCode('code-1', NOW)).toEqual({
+      outcome: 'NOT_READY',
+    });
+    expect(mockDb.subscription.upsert).not.toHaveBeenCalled();
+    expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+    expect(mockDb.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('redeems only while the claim is still the buyer\u2019s at the write', async () => {
+    mockDb.resellerCode.updateMany.mockResolvedValue({ count: 0 });
+    expect(await activateClaimedCode('code-1', NOW)).toEqual({
+      outcome: 'NOT_READY',
+    });
+    expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'code-1', status: 'ACTIVE', claimedByUserId: 'buyer-1' },
+      })
+    );
+    expect(mockDb.subscription.upsert).not.toHaveBeenCalled();
+  });
+
   it('writes nothing on a second run', async () => {
     mockDb.resellerCode.findUnique.mockResolvedValue(
       row({ status: 'REDEEMED' })

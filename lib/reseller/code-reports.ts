@@ -17,6 +17,7 @@ import { AdminApiError } from './admin-api';
 import type { MESSAGING_CHANNELS } from './application-constants';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { canonicalizeTypedCode, normalizeResellerCode } from './code-generator';
+import { payableUntil } from './payable';
 import { handleFromTypedCode } from './seller-card';
 
 export type CodeReportKind = 'NOT_FOUND' | 'CANCELLED' | 'USED_BY_ANOTHER';
@@ -56,6 +57,9 @@ const CODE_FIELDS = {
   claimedByUserId: true,
   redeemedByUserId: true,
   reseller: { select: { partnerHandle: true, status: true } },
+  settlementId: true,
+  pendingExpiresAt: true,
+  contract: { select: { status: true, endDate: true } },
 } as const;
 
 type ReportedCode = {
@@ -63,6 +67,9 @@ type ReportedCode = {
   claimedByUserId: string | null;
   redeemedByUserId: string | null;
   reseller: { status: string };
+  settlementId: string | null;
+  pendingExpiresAt: Date;
+  contract: { status: string; endDate: Date };
 };
 
 /** What is wrong with a genuine code for this buyer, or null when nothing is. */
@@ -75,8 +82,10 @@ function faultOf(code: ReportedCode, userId: string): CodeReportKind | null {
   if (code.status === 'REDEEMED') {
     return other(code.redeemedByUserId) ? 'USED_BY_ANOTHER' : null;
   }
-  // a waiting claim on a reseller who can no longer be paid
-  return code.status === 'PENDING_PAYMENT' && code.reseller.status !== 'ACTIVE'
+  // an unpaid code nobody can pay for: the reseller can no longer be paid, or its time ran out
+  return code.status === 'PENDING_PAYMENT' &&
+    (code.reseller.status !== 'ACTIVE' ||
+      (code.settlementId === null && payableUntil(code) <= Date.now()))
     ? 'CANCELLED'
     : null;
 }

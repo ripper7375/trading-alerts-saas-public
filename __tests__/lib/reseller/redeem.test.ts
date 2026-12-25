@@ -810,6 +810,8 @@ describe('claim on redeem (an unfunded code)', () => {
       redeemedByUserId: null,
       reseller: { userId: 'creator-1', status: 'ACTIVE' },
       contract: { status: 'ACTIVE', endDate: new Date(NOW.getTime() + DAY) },
+      settlementId: null,
+      pendingExpiresAt: new Date(NOW.getTime() + DAY),
       ...over,
     });
   /** The look-up and the read under the lock see the same row. */
@@ -939,6 +941,25 @@ describe('claim on redeem (an unfunded code)', () => {
     rowIs(unfunded(over));
     expect(await redeem()).toMatchObject({ ok: false, code });
     expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('does not register a code whose payment deadline passed', async () => {
+    rowIs(unfunded({ pendingExpiresAt: new Date(NOW.getTime() - 1) }));
+    expect(await redeem()).toMatchObject({
+      ok: false,
+      code: 'CODE_UNAVAILABLE',
+    });
+    expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('still registers a code already on a payment past that deadline', async () => {
+    rowIs(
+      unfunded({
+        settlementId: 'stl-1',
+        pendingExpiresAt: new Date(NOW.getTime() - 1),
+      })
+    );
+    expect(await redeem()).toMatchObject({ ok: true, waiting: true });
   });
 
   it('does not register a code a live card plan could never use', async () => {

@@ -80,6 +80,7 @@ jest.mock('@/lib/db/prisma', () => {
 });
 
 import { prisma } from '@/lib/db/prisma';
+import { activateClaimedCode } from '@/lib/reseller/activation';
 import { redeemResellerCode } from '@/lib/reseller/redeem';
 
 const RUN = randomBytes(4).toString('hex');
@@ -590,5 +591,45 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
       await redeemResellerCode({ userId: winner, rawCode: code, now: NOW })
     ).toMatchObject({ ok: true, tier: 'PRO' });
     expect((await codeRow(code))['redeemedByUserId']).toBe(winner);
+  });
+
+  it('activates a paid claim for its claimant, and takes no claim past the payment deadline', async () => {
+    const g = await seedGround();
+    await update('ResellerProfile', g.resellerId, { status: 'ACTIVE' });
+    await update('ResellerContract', g.contractId, {
+      status: 'ACTIVE',
+      signedAt: NOW,
+      signedDocumentKey: 'reseller-contracts/test.pdf',
+    });
+    mockClaiming.value = true;
+    const buyer = await newUser();
+
+    const late = await pendingCode(g);
+    await update('ResellerCode', (await codeRow(late))['id'] as string, {
+      pendingExpiresAt: new Date(NOW.getTime() - DAY),
+    });
+    expect(
+      await redeemResellerCode({ userId: buyer, rawCode: late, now: NOW })
+    ).toMatchObject({ ok: false, code: 'CODE_UNAVAILABLE' });
+    expect((await codeRow(late))['claimedByUserId']).toBeNull();
+
+    const code = await pendingCode(g);
+    expect(
+      await redeemResellerCode({ userId: buyer, rawCode: code, now: NOW })
+    ).toMatchObject({ ok: true, waiting: true });
+    const id = (await codeRow(code))['id'] as string;
+    await update('ResellerCode', id, {
+      status: 'ACTIVE',
+      settlementId: g.settlementId,
+      settledWholesalePriceUsd: '8.00',
+      unlockedAt: NOW,
+      unlockedBy: 'admin-1',
+    });
+    expect(await activateClaimedCode(id, NOW)).toEqual({
+      outcome: 'ACTIVATED',
+    });
+    const row = await codeRow(code);
+    expect(row['status']).toBe('REDEEMED');
+    expect(row['redeemedByUserId']).toBe(buyer);
   });
 });

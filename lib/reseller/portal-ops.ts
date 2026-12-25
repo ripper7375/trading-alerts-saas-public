@@ -19,7 +19,10 @@ import 'server-only';
 import { prisma } from '@/lib/db/prisma';
 
 import { claimWindow, stringList } from './bonus-terms';
-import { isResellerStripeCheckoutEnabled } from './config';
+import {
+  isResellerClaimEnabled,
+  isResellerStripeCheckoutEnabled,
+} from './config';
 import {
   RESELLER_BONUS_CLAIM_SELECT,
   RESELLER_VIDEO_SELECT,
@@ -388,6 +391,8 @@ export async function buildResellerDashboard(
     canPayByCard:
       contract?.status === 'ACTIVE' && (counts['PENDING_PAYMENT'] ?? 0) > 0,
     stripeCheckoutEnabled: await isResellerStripeCheckoutEnabled(),
+    /** Buyers may register an unpaid code, so it may be handed over before payment. */
+    claimsEnabled: await isResellerClaimEnabled(),
     codes: codeRows.map(serializePortalCode),
     settlements: settlementRows.map(
       (row): PortalSettlementDto => ({

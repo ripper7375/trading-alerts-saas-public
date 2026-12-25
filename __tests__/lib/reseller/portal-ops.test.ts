@@ -19,9 +19,13 @@ const mock = {
   claimMany: jest.fn(),
   claimGroup: jest.fn(),
   codeCount: jest.fn(),
+  configMany: jest.fn(),
 };
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
+    systemConfig: {
+      findMany: (...a: unknown[]) => mock.configMany(...a),
+    },
     resellerContract: {
       findFirst: (...a: unknown[]) => mock.contract(...a),
       findMany: (...a: unknown[]) => mock.contractMany(...a),
@@ -79,6 +83,7 @@ const codeRow = (over: Record<string, unknown>) => ({
 
 beforeEach(() => {
   jest.resetAllMocks();
+  mock.configMany.mockResolvedValue([]);
   mock.contract.mockResolvedValue({
     id: 'ct1',
     contractNumber: 'DT-001',
@@ -218,6 +223,19 @@ describe('buildResellerDashboard', () => {
       waitingCustomers: 0,
     });
     expect(dto.canPayByCard).toBe(true);
+  });
+
+  it('says whether claims are on, off unless both switches are', async () => {
+    expect((await buildResellerDashboard(context, NOW)).claimsEnabled).toBe(
+      false
+    );
+    mock.configMany.mockResolvedValue([
+      { key: 'reseller_program_enabled', value: 'true' },
+      { key: 'reseller_claim_enabled', value: 'true' },
+    ]);
+    expect((await buildResellerDashboard(context, NOW)).claimsEnabled).toBe(
+      true
+    );
   });
 
   it('keeps ciphertext, admin identities and hashes out of the whole payload', async () => {

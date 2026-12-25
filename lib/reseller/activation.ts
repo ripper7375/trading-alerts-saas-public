@@ -66,6 +66,7 @@ export async function activateClaimedCode(
         country: code.claimedCountry,
         now,
         codeId,
+        claimantOnly: true,
       }),
     { timeout: REDEEM_TRANSACTION_TIMEOUT_MS }
   );

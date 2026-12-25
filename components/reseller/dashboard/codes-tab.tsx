@@ -305,7 +305,8 @@ export function CodesTab({
                           <span className="flex items-center gap-2">
                             <code>{row.code}</code>
                             {row.status === 'ACTIVE' ||
-                            row.status === 'PENDING_PAYMENT' ? (
+                            (row.status === 'PENDING_PAYMENT' &&
+                              data.claimsEnabled) ? (
                               <Button
                                 type="button"
                                 size="sm"

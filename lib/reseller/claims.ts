@@ -18,6 +18,7 @@ import {
   CUTOFF_HOUR_ICT,
   computeIctCutoffBatch,
 } from './cutoff';
+import { payableUntil } from './payable';
 import type { SellerCard } from './directory';
 import { sellerCardForCode } from './seller-card';
 
@@ -60,6 +61,8 @@ export function claimStateOf(input: {
   codeStatus: string;
   resellerStatus: string;
   settlement: { status: string; cutoffBatchDate: Date | null } | null;
+  pendingExpiresAt: Date;
+  contract: { status: string; endDate: Date };
   now: Date;
 }): ClaimTiming {
   const { codeStatus, settlement, now } = input;
@@ -67,13 +70,23 @@ export function claimStateOf(input: {
   if (codeStatus !== 'PENDING_PAYMENT') return only('CLOSED');
   if (input.resellerStatus !== 'ACTIVE') return only('CLOSED');
 
-  if (!settlement || settlement.status === 'REJECTED') {
+  // No payment submitted: nothing bound, a rejected one, or a card checkout opened and not paid
+  // (the money service stamps no batch on it).
+  if (
+    !settlement ||
+    settlement.status === 'REJECTED' ||
+    (settlement.status === 'PENDING_VERIFICATION' &&
+      settlement.cutoffBatchDate === null)
+  ) {
+    const deadline = payableUntil(input);
+    if (deadline <= now.getTime()) return only('CLOSED');
     const expectedAt = computeIctCutoffBatch(now);
     const lead = (ACTIVATION_HOUR_ICT - CUTOFF_HOUR_ICT) * HOUR_MS;
     return {
       state: 'AWAITING_PAYMENT',
       expectedAt,
-      payBy: new Date(expectedAt.getTime() - lead),
+      // never a time after the code can no longer be paid for
+      payBy: new Date(Math.min(expectedAt.getTime() - lead, deadline)),
     };
   }
   const batch = settlement.cutoffBatchDate;
@@ -111,6 +124,8 @@ export async function listClaimsForUser(
       resellerId: true,
       reseller: { select: { status: true } },
       settlement: { select: { status: true, cutoffBatchDate: true } },
+      pendingExpiresAt: true,
+      contract: { select: { status: true, endDate: true } },
     },
   });
 
@@ -120,6 +135,8 @@ export async function listClaimsForUser(
         codeStatus: row.status,
         resellerStatus: row.reseller.status,
         settlement: row.settlement,
+        pendingExpiresAt: row.pendingExpiresAt,
+        contract: row.contract,
         now,
       });
       return {

@@ -508,6 +508,7 @@ describe('a customer waiting on a code (claim on redeem)', () => {
       customerWaitingSince: '2026-12-16T10:00:00.000Z',
     } as unknown as typeof original;
     Object.assign(base.inventory, { waitingCustomers: 1 });
+    Object.assign(base, { claimsEnabled: true });
     try {
       mount();
       await screen.findByTestId('reseller-contract');
@@ -526,7 +527,17 @@ describe('a customer waiting on a code (claim on redeem)', () => {
     } finally {
       base.codes[0] = original;
       delete (base.inventory as Record<string, unknown>)['waitingCustomers'];
+      delete (base as Record<string, unknown>)['claimsEnabled'];
     }
+  });
+
+  it('offers no copy of an unpaid code while claims are off', async () => {
+    mount();
+    await screen.findByTestId('reseller-contract');
+    fireEvent.click(screen.getByRole('tab', { name: 'Codes and payment' }));
+    const unpaid = base.codes.find((c) => c.status === 'PENDING_PAYMENT')!;
+    const row = (await screen.findByText(unpaid.sequenceLabel)).closest('tr')!;
+    expect(within(row).queryByRole('button', { name: 'Copy' })).toBeNull();
   });
 
   it('shows no count and no notice when nobody waits', async () => {

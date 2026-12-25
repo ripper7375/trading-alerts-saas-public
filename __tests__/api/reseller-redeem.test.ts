@@ -30,6 +30,10 @@ jest.mock('@/lib/reseller/seller-card', () => ({
   sellerCardForCode: (...a: unknown[]) => mockCardForCode(...a),
   sellerCardForTypedCode: (...a: unknown[]) => mockCardForTyped(...a),
 }));
+const mockClaimsOn = jest.fn();
+jest.mock('@/lib/reseller/config', () => ({
+  isResellerClaimEnabled: () => mockClaimsOn(),
+}));
 const mockListClaims = jest.fn();
 jest.mock('@/lib/reseller/claims', () => ({
   listClaimsForUser: (...a: unknown[]) => mockListClaims(...a),
@@ -468,9 +472,26 @@ describe('the seller card on a warning', () => {
   });
 
   beforeEach(() => {
+    mockClaimsOn.mockResolvedValue(true);
     mockCardForCode.mockResolvedValue(seller);
     mockCardForTyped.mockResolvedValue(seller);
   });
+
+  it.each([
+    ['CODE_INVALID', {}],
+    ['CODE_UNAVAILABLE', { resellerId: 'res-1' }],
+    ['CODE_ALREADY_REDEEMED', { resellerId: 'res-1', mine: true }],
+  ])(
+    'adds nothing to a %s refusal while claims are off',
+    async (code, over) => {
+      mockClaimsOn.mockResolvedValue(false);
+      mockRedeem.mockResolvedValue(refusal(code, over));
+      const { body } = await call(request({ code: CODE }));
+      expect(body).toEqual({ ok: false, code });
+      expect(mockCardForCode).not.toHaveBeenCalled();
+      expect(mockCardForTyped).not.toHaveBeenCalled();
+    }
+  );
 
   it('takes the seller of an unknown code from the typed text', async () => {
     mockRedeem.mockResolvedValue(refusal('CODE_INVALID', { status: 404 }));

@@ -36,6 +36,7 @@ import { authOptions } from '@/lib/auth/auth-options';
 import { clientIp } from '@/lib/auth/auth-throttle';
 import { listClaimsForUser } from '@/lib/reseller/claims';
 import { canonicalizeTypedCode } from '@/lib/reseller/code-generator';
+import { isResellerClaimEnabled } from '@/lib/reseller/config';
 import type { SellerCard } from '@/lib/reseller/directory';
 import { type RedeemResult, redeemResellerCode } from '@/lib/reseller/redeem';
 import {
@@ -187,8 +188,10 @@ async function sellerFields(
   result: Extract<RedeemResult, { ok: false }>,
   rawCode: unknown
 ): Promise<{ mine?: true; seller?: SellerCard | null }> {
+  if (!result.mine && !SELLER_ANSWERS.includes(result.code)) return {};
+  // The warnings are part of claim on redeem: nothing new while its switch is off.
+  if (!(await isResellerClaimEnabled())) return {};
   if (result.mine) return { mine: true };
-  if (!SELLER_ANSWERS.includes(result.code)) return {};
   try {
     if (result.resellerId) {
       return { seller: await sellerCardForCode(result.resellerId) };

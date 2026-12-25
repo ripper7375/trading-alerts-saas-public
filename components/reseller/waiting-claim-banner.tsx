@@ -2,7 +2,8 @@
 
 /**
  * The signed-in buyer's registered codes, on `/redeem` and the plan pages (claim on redeem). Shows
- * nothing when there are none or they cannot be read.
+ * nothing when there are none or they cannot be read. When the visit itself activated a claim, the
+ * buyer is taken to the plan page, which shows the pass.
  *
  * @module components/reseller/waiting-claim-banner
  */
@@ -12,7 +13,13 @@ import { useEffect, useState } from 'react';
 import { ClaimNotice } from '@/components/reseller/redeem-notices';
 import type { ClaimStatusDto } from '@/lib/reseller/claims';
 
-export function WaitingClaims(): React.ReactElement | null {
+const goToPlan = (): void => window.location.assign('/settings/billing');
+
+export function WaitingClaims({
+  onActivated = goToPlan,
+}: {
+  onActivated?: () => void;
+} = {}): React.ReactElement | null {
   const [claims, setClaims] = useState<ClaimStatusDto[]>([]);
 
   useEffect(() => {
@@ -23,7 +30,11 @@ export function WaitingClaims(): React.ReactElement | null {
           cache: 'no-store',
         });
         if (!response.ok) return;
-        const body = (await response.json()) as { claims?: ClaimStatusDto[] };
+        const body = (await response.json()) as {
+          claims?: ClaimStatusDto[];
+          activated?: number;
+        };
+        if (alive && (body.activated ?? 0) > 0) onActivated();
         if (alive && Array.isArray(body.claims)) setClaims(body.claims);
       } catch {
         // nothing to show
@@ -32,7 +43,7 @@ export function WaitingClaims(): React.ReactElement | null {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [onActivated]);
 
   if (claims.length === 0) return null;
   return (

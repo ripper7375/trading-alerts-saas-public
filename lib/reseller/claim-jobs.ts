@@ -78,8 +78,14 @@ export async function queueAdminDigest(): Promise<{ queued: number }> {
   }
 
   const [pendingPayments, waitingBuyers] = await Promise.all([
+    // A card checkout opened and not paid is pending too, but has no batch and nothing to check.
     prisma.resellerSettlement.count({
-      where: { status: { in: ['PENDING_VERIFICATION', 'NEEDS_REVIEW'] } },
+      where: {
+        OR: [
+          { status: 'NEEDS_REVIEW' },
+          { status: 'PENDING_VERIFICATION', cutoffBatchDate: { not: null } },
+        ],
+      },
     }),
     prisma.resellerCode.count({
       where: {

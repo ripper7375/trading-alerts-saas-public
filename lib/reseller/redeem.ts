@@ -454,6 +454,8 @@ async function claimInTransaction(
         durationDays: true,
         resellerId: true,
         claimedByUserId: true,
+        settlementId: true,
+        pendingExpiresAt: true,
         reseller: { select: { userId: true, status: true } },
         contract: { select: { status: true, endDate: true } },
       },
@@ -476,6 +478,13 @@ async function claimInTransaction(
     (code.reseller.status !== 'ACTIVE' ||
       code.contract.status !== 'ACTIVE' ||
       code.contract.endDate.getTime() <= now.getTime())
+  ) {
+    return refuse('CODE_UNAVAILABLE', { resellerId });
+  }
+  // A code on a payment is in flight; an unbound one past its deadline can never be paid for.
+  if (
+    code.settlementId === null &&
+    code.pendingExpiresAt.getTime() <= now.getTime()
   ) {
     return refuse('CODE_UNAVAILABLE', { resellerId });
   }
@@ -550,7 +559,12 @@ async function claimInTransaction(
 /** The redemption of an ACTIVE code, also used to activate a claim. */
 export async function redeemInTransaction(
   tx: Tx,
-  input: RedeemInput & { now: Date; codeId: string }
+  input: RedeemInput & {
+    now: Date;
+    codeId: string;
+    /** Activation: redeem only while the claim is still this account's. */
+    claimantOnly?: boolean;
+  }
 ): Promise<RedeemResult> {
   const { userId, now } = input;
 
@@ -588,6 +602,10 @@ export async function redeemInTransaction(
   if (code.status !== 'ACTIVE') {
     return refusalForStatus(code.status, code.resellerId);
   }
+  // An admin may release a claim while its activation is under way.
+  if (input.claimantOnly && code.claimedByUserId !== userId) {
+    return refuse('CODE_ALREADY_REDEEMED');
+  }
   if (claimedByAnother(code.claimedByUserId, userId)) {
     return refuse('CODE_CLAIMED_BY_ANOTHER', { resellerId: code.resellerId });
   }
@@ -607,7 +625,9 @@ export async function redeemInTransaction(
     where: {
       id: code.id,
       status: 'ACTIVE',
-      OR: [{ claimedByUserId: null }, { claimedByUserId: userId }],
+      ...(input.claimantOnly
+        ? { claimedByUserId: userId }
+        : { OR: [{ claimedByUserId: null }, { claimedByUserId: userId }] }),
     },
     data: {
       status: 'REDEEMED',

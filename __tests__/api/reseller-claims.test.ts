@@ -25,6 +25,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   mockSession.mockResolvedValue({ user: { id: 'u1' } });
   mockList.mockResolvedValue([{ codeId: 'code-1' }]);
+  mockActivate.mockResolvedValue({ activated: 0, blocked: 0 });
 });
 
 describe('GET /api/reseller/claims', () => {
@@ -36,7 +37,10 @@ describe('GET /api/reseller/claims', () => {
 
   it('activates anything due first, then lists, uncached', async () => {
     const order: string[] = [];
-    mockActivate.mockImplementation(async () => order.push('activate'));
+    mockActivate.mockImplementation(async () => {
+      order.push('activate');
+      return { activated: 1, blocked: 0 };
+    });
     mockList.mockImplementation(async () => {
       order.push('list');
       return [{ codeId: 'code-1' }];
@@ -44,7 +48,10 @@ describe('GET /api/reseller/claims', () => {
     const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.json()).toEqual({ claims: [{ codeId: 'code-1' }] });
+    expect(await response.json()).toEqual({
+      claims: [{ codeId: 'code-1' }],
+      activated: 1,
+    });
     expect(order).toEqual(['activate', 'list']);
     expect(mockActivate).toHaveBeenCalledWith('u1');
   });

@@ -35,13 +35,15 @@ export async function GET(): Promise<NextResponse> {
   if (!userId) {
     return reply({ error: 'Unauthorized', code: 'UNAUTHORIZED' }, 401);
   }
+  let activated = 0;
   try {
-    await activateClaimsForUser(userId);
+    ({ activated } = await activateClaimsForUser(userId));
   } catch (error) {
     log('claim activation', error);
   }
   try {
-    return reply({ claims: await listClaimsForUser(userId) }, 200);
+    // `activated` lets the page show the new plan: the claim itself has left the list.
+    return reply({ claims: await listClaimsForUser(userId), activated }, 200);
   } catch (error) {
     log('claim list', error);
     return reply({ error: 'Claims unavailable' }, 500);

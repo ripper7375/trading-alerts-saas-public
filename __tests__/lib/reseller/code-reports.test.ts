@@ -50,6 +50,9 @@ const genuine = (over: Record<string, unknown> = {}) => ({
   claimedByUserId: null,
   redeemedByUserId: null,
   reseller: { partnerHandle: 'TON', status: 'ACTIVE' },
+  settlementId: null,
+  pendingExpiresAt: new Date('2099-01-01T00:00:00.000Z'),
+  contract: { status: 'ACTIVE', endDate: new Date('2099-01-01T00:00:00.000Z') },
   ...over,
 });
 
@@ -123,6 +126,28 @@ describe('createCodeReport', () => {
     mockDb.resellerCode.findUnique.mockResolvedValue(genuine(over));
     await report();
     expect(created().kind).toBe('USED_BY_ANOTHER');
+  });
+
+  it.each([
+    [
+      'its payment deadline passed',
+      { pendingExpiresAt: new Date('2020-01-01T00:00:00.000Z') },
+    ],
+    [
+      'its contract ended',
+      {
+        contract: {
+          status: 'ACTIVE',
+          endDate: new Date('2020-01-01T00:00:00.000Z'),
+        },
+      },
+    ],
+  ])('is CANCELLED for an unpaid code when %s', async (_l, over) => {
+    mockDb.resellerCode.findUnique.mockResolvedValue(
+      genuine({ status: 'PENDING_PAYMENT', ...over })
+    );
+    await report();
+    expect(created().kind).toBe('CANCELLED');
   });
 
   it.each([

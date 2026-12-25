@@ -29,6 +29,12 @@ jest.mock('@/lib/reseller/portal-api', () => {
     portalJson: real.adminJson,
   };
 });
+const mockClaimsOn = jest.fn();
+jest.mock('@/lib/reseller/config', () => ({
+  ...jest.requireActual('@/lib/reseller/config'),
+  isResellerClaimEnabled: () => mockClaimsOn(),
+}));
+jest.mock('@/lib/db/prisma', () => ({ prisma: {} }));
 jest.mock('@/lib/reseller/code-reports', () => ({
   createCodeReport: (...a: unknown[]) => mockCreate(...a),
   listCodeReports: (...a: unknown[]) => mockList(...a),
@@ -58,6 +64,7 @@ const decide = (body: unknown) =>
 beforeEach(() => {
   jest.resetAllMocks();
   mockSession.mockResolvedValue({ user: { id: 'u1' } });
+  mockClaimsOn.mockResolvedValue(true);
   mockRequireAdmin.mockResolvedValue({ user: { id: 'admin-1' } });
   mockRate.mockResolvedValue(undefined);
   mockCreate.mockResolvedValue({ reportId: 'rep-1' });
@@ -72,6 +79,14 @@ describe('POST /api/reseller/code-reports', () => {
     mockSession.mockResolvedValue(null);
     expect((await send(valid)).status).toBe(401);
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('takes no report of a typed code while claims are off, but keeps a claimant\u2019s', async () => {
+    mockClaimsOn.mockResolvedValue(false);
+    expect((await send(valid)).status).toBe(404);
+    expect(mockCreate).not.toHaveBeenCalled();
+    const own = { codeId: 'code-1', sellerContact: '@seller' };
+    expect((await send(own)).status).toBe(201);
   });
 
   it('counts the request against the account, then records it for that account', async () => {

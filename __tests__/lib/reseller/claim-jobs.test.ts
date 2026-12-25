@@ -18,7 +18,7 @@ type Code = {
 
 let codes: Code[] = [];
 let events: Array<Record<string, unknown>> = [];
-let pendingSettlements = 0;
+let settlements: Array<{ status: string; cutoffBatchDate: Date | null }> = [];
 
 const mockSettings = jest.fn();
 
@@ -75,7 +75,18 @@ jest.mock('@/lib/db/prisma', () => ({
       return outboxEvent;
     },
     resellerSettlement: {
-      count: jest.fn(async () => pendingSettlements),
+      // understands the OR of { status, cutoffBatchDate: { not: null } }
+      count: jest.fn(
+        async ({ where }: { where: { OR: Array<Record<string, unknown>> } }) =>
+          settlements.filter((s) =>
+            where.OR.some(
+              (w) =>
+                w['status'] === s.status &&
+                (w['cutoffBatchDate'] === undefined ||
+                  s.cutoffBatchDate !== null)
+            )
+          ).length
+      ),
     },
     user: {
       findMany: jest.fn(async () => [{ id: 'admin-1' }, { id: 'admin-2' }]),
@@ -113,7 +124,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   codes = [];
   events = [];
-  pendingSettlements = 0;
+  settlements = [];
   mockSettings.mockResolvedValue(settings(true));
 });
 
@@ -148,8 +159,20 @@ describe('notifyClosedClaims', () => {
 });
 
 describe('queueAdminDigest', () => {
+  const submitted = (status: string, batch: Date | null = new Date()) => ({
+    status,
+    cutoffBatchDate: batch,
+  });
+
   it('sends each admin the two counts', async () => {
-    pendingSettlements = 3;
+    settlements = [
+      submitted('PENDING_VERIFICATION'),
+      submitted('PENDING_VERIFICATION'),
+      submitted('NEEDS_REVIEW', null),
+      // a card checkout opened and not paid: nothing to verify
+      submitted('PENDING_VERIFICATION', null),
+      submitted('CONFIRMED'),
+    ];
     codes = [
       code({ status: 'PENDING_PAYMENT' }),
       code({ id: 'code-2', status: 'ACTIVE' }),
@@ -173,7 +196,9 @@ describe('queueAdminDigest', () => {
     ['the claim switch is off', settings(false)],
     ['the program is off', settings(true, false)],
   ])('queues nothing while %s', async (_label, value) => {
-    pendingSettlements = 3;
+    settlements = [
+      { status: 'PENDING_VERIFICATION', cutoffBatchDate: new Date() },
+    ];
     mockSettings.mockResolvedValue(value);
     expect(await queueAdminDigest()).toEqual({ queued: 0 });
     expect(events).toHaveLength(0);

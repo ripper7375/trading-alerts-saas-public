@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { authOptions } from '@/lib/auth/auth-options';
 import { MESSAGING_CHANNELS } from '@/lib/reseller/application-constants';
 import { createCodeReport } from '@/lib/reseller/code-reports';
+import { isResellerClaimEnabled } from '@/lib/reseller/config';
 import {
   PORTAL_BUDGETS,
   enforcePortalRateLimit,
@@ -45,6 +46,10 @@ export async function POST(request: NextRequest) {
     }
     await enforcePortalRateLimit(userId, PORTAL_BUDGETS.codeReport);
     const input = await parseJsonBody(request, bodySchema);
+    // A claimant may always report their own code; a typed code is part of claim on redeem.
+    if ('rawCode' in input && !(await isResellerClaimEnabled())) {
+      return portalJson({ error: 'Not found', code: 'NOT_FOUND' }, 404);
+    }
     const result = await createCodeReport({ userId, ...input });
     return portalJson(result, 201);
   } catch (error) {
