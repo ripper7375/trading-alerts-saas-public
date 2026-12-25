@@ -77,6 +77,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-25 operation-service-shutdown -->
+
+> **`operation-service` shutdown crash fixed (2026-12-25): PR open from `fix/operation-service-shutdown-redis-order`,
+> not merged.**
+> **Needs from Davin:** approve the merge (merging deploys; no migration, grant or environment change).
+> **Changed & verified:** the gateway and `RedisService` quit Redis in `onApplicationShutdown`, after the websocket and
+> HTTP servers close; the socket.io adapter unsubscribes only while its connection is ready. New
+> `realtime.gateway.shutdown.spec.ts` and `test/redis-server-fake.ts` failed before the fix. On the latest `main`,
+> `operation-service` `tsc`, build and Jest passed (counts in the PR). Local Docker, real Redis, SIGTERM: unfixed exit 1 with
+> the production stack; fixed exit 0 with a client connected, with Redis down, and in the worker.
+> **Unconfirmed / found:** not observed on Railway; the first deploy with this fix still crashes once, in the instance
+> being replaced. Duplicate alerts across instances: fixed, merged (PR 680).
+
 <!-- session 2026-12-25 realtime-duplicate-delivery -->
 
 > **Realtime events arrive once when two `operation-service` instances run (2026-12-25): merged to `main` (PR 680,
@@ -91,21 +104,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** no real alert was fired on Production. The shutdown-order fix is separate work; once it
 > is on `main`, the `adapter.close` stub in `realtime.gateway.fanout.spec.ts` can go. The first case of
 > `lazy-charts.test.tsx` took 51 s against its 30 s limit and failed one push while another test run was going.
-
-<!-- session 2026-12-25 subscription-missing-in-stripe -->
-
-> **Billing page no longer offers dead Stripe actions (2026-12-25): merged to `main` (PR 677, `23bc9b35`) and
-> deployed.** `GET /api/subscription` had logged `No such subscription` since 2026-12-13.
-> **Needs from Davin:** look up the live webhook that found no row (see [waiting-on](./waiting-on.md)).
-> **Changed & verified:** for `resource_missing` on the subscription lookup, `app/api/subscription/route.ts` returns no
-> actions, no renewal and no period end, and writes nothing (a wrong key would answer the same for everyone). Four new
-> cases in `subscription-get.test.ts`, the two behaviour ones red before. Types, lint, `next build`, root Jest 973
-> suites / 29599 passed (6 / 104 skipped) by hand; 29 PR checks green.
-> **Cause and repair:** production rows still held Stripe **test-mode** ids from before the live keys. Davin ran one SQL
-> statement: three test accounts are now FREE with the ids cleared, with no invoice or commission rows behind them.
-> Before any change of Stripe account, check every stored id against the new key.
-> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged); no runtime errors
-> in the first minutes; `/` and `/pricing` 200, the billing APIs 401 signed out. The migration-history check failed on the
-> known unapplied `20261114000000_add_trendline_context_tables`.
-> **Unconfirmed / found:** the signed-in billing page was not opened in a browser. The page shows PRO with no buttons and
-> no explanation in this case. The commit and first push ran without hooks (new worktree, no `.husky/_`).

@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import Redis, { type RedisOptions } from 'ioredis';
 
 import { setGateRedis } from '../auth/user-active.util';
@@ -36,7 +36,7 @@ export interface TrackAiTokenUsageResult {
 const AI_TOKEN_TTL_SECONDS = 35 * 24 * 60 * 60;
 
 @Injectable()
-export class RedisService implements OnModuleDestroy {
+export class RedisService implements OnApplicationShutdown {
   private readonly client: Redis;
 
   constructor() {
@@ -88,7 +88,9 @@ export class RedisService implements OnModuleDestroy {
     };
   }
 
-  async onModuleDestroy(): Promise<void> {
+  // After the HTTP and websocket servers have closed (like PrismaService): requests that are still
+  // draining, and queue jobs the worker is finishing, still use this client.
+  async onApplicationShutdown(): Promise<void> {
     await this.client.quit();
   }
 }
