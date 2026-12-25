@@ -36,9 +36,13 @@ import { authOptions } from '@/lib/auth/auth-options';
 import { clientIp } from '@/lib/auth/auth-throttle';
 import { listClaimsForUser } from '@/lib/reseller/claims';
 import { canonicalizeTypedCode } from '@/lib/reseller/code-generator';
-import { isResellerClaimEnabled } from '@/lib/reseller/config';
+import {
+  isResellerClaimEnabled,
+  isResellerReviewsEnabled,
+} from '@/lib/reseller/config';
 import type { SellerCard } from '@/lib/reseller/directory';
 import { type RedeemResult, redeemResellerCode } from '@/lib/reseller/redeem';
+import { recordCodeAttempt } from '@/lib/reseller/review-attempts';
 import {
   sellerCardForCode,
   sellerCardForTypedCode,
@@ -145,6 +149,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    await rememberAttempt(input, result);
     return refusal(result, {
       ...(result.earliestRedeemAt && {
         earliestRedeemAt: result.earliestRedeemAt.toISOString(),
@@ -159,6 +164,33 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     return json({ ok: false, code: 'REDEEM_FAILED' }, 500);
   }
+}
+
+/** Answers that mean a genuine code of the reseller did not work for this customer. */
+const ATTEMPT_ANSWERS: Record<string, 'UNAVAILABLE' | 'USED'> = {
+  CODE_UNAVAILABLE: 'UNAVAILABLE',
+  CODE_ALREADY_REDEEMED: 'USED',
+  CODE_CLAIMED_BY_ANOTHER: 'USED',
+};
+
+/**
+ * While reviews are on, a genuine code that could not be used lets the customer rate its reseller.
+ * An unknown code never does: anyone can type any handle.
+ */
+async function rememberAttempt(
+  input: { userId: string; country: string | null },
+  result: Extract<RedeemResult, { ok: false }>
+): Promise<void> {
+  const answer = ATTEMPT_ANSWERS[result.code];
+  if (!answer || result.mine || !result.codeId || !result.resellerId) return;
+  if (!(await isResellerReviewsEnabled())) return;
+  await recordCodeAttempt({
+    userId: input.userId,
+    codeId: result.codeId,
+    resellerId: result.resellerId,
+    answer,
+    country: input.country,
+  });
 }
 
 /** The claim the buyer now holds, or null: the registration already happened. */
