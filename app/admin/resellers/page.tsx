@@ -140,6 +140,9 @@ export default function AdminResellersPage(): React.ReactElement {
             <Link href="/admin/resellers/applications">Applications</Link>
           </Button>
           <Button asChild variant="outline">
+            <Link href="/admin/resellers/code-reports">Code reports</Link>
+          </Button>
+          <Button asChild variant="outline">
             <Link href="/admin/resellers/bonus-queue">View Bonus queue</Link>
           </Button>
           <Button asChild variant="outline">

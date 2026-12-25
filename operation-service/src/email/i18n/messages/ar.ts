@@ -314,4 +314,24 @@ export const ar: EmailMessages = {
   'sampleEnding.body': 'تنتهي عينة PRO المجانية في {date}.',
   'sampleEnding.notice':
     'تنتهي عينة PRO المجانية في {date}. استرد باقة PRO من الموزّع الخاص بك أو اختر خطة.',
+  'resellerWaiting.subject':
+    'هناك عميل ينتظر الرمز {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': 'هناك عميل ينتظر',
+  'resellerWaiting.body':
+    'سجّل أحد العملاء رمزك **{sequenceLabel}** وهو ينتظر. يتم تفعيله بعد أن تؤكّد DavinTrade دفعتك.',
+  'claimClosed.subject': 'لم يعد من الممكن تفعيل رمزك - DavinTrade',
+  'claimClosed.heading': 'الرمز لم يعد متاحًا',
+  'claimClosed.body':
+    'أُلغي الرمز المنتهي بـ **{codeLast4}** من الموزّع **{partnerHandle}** أو انتهت صلاحيته قبل تفعيله. لا تدفع ثمنه مرة أخرى. اطلب من الموزّع رمزًا بديلًا أو استرداد المبلغ.',
+  'claimClosed.redeem': 'استخدم رمزًا آخر',
+  'claimClosed.directory': 'ابحث عن هذا الموزّع في دليل الموزّعين',
+  'codeReported.subject': 'أبلغ أحد المشترين عن رمز - DavinTrade',
+  'codeReported.heading': 'بلاغ جديد عن رمز',
+  'codeReported.body': 'السبب: **{kind}**. اسم الموزّع: **{handle}**.',
+  'codeReported.open': 'فتح البلاغات عن الرموز',
+  'adminQueue.subject': 'هناك دفعات من الموزّعين بانتظارك - DavinTrade',
+  'adminQueue.heading': 'بانتظار مراجعتك',
+  'adminQueue.body':
+    'دفعات بحاجة إلى التحقق: **{pendingPayments}**. مشترون بانتظار التفعيل: **{waitingBuyers}**.',
+  'adminQueue.open': 'فتح قائمة التفعيل',
 };

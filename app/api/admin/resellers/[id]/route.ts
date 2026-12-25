@@ -22,6 +22,7 @@ import {
   patchResellerSchema,
   TAX_DOC_STATUSES,
 } from '@/lib/reseller/admin-schemas';
+import { getResellerSettings } from '@/lib/reseller/config';
 import {
   loadResellerProfile,
   patchReseller,
@@ -32,6 +33,7 @@ import {
   serializeResellerContract,
   serializeResellerSettlement,
 } from '@/lib/reseller/serializers';
+import { trustedEligibility } from '@/lib/reseller/trusted';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -68,6 +70,10 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
         take: 100,
       }),
     ]);
+    const [trusted, { settings }] = await Promise.all([
+      trustedEligibility(id),
+      getResellerSettings(),
+    ]);
 
     return adminJson({
       reseller: profile,
@@ -77,6 +83,12 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
         codeGroups.map((g) => [g.status, g._count._all])
       ),
       audit: audit.map(serializeResellerAudit),
+      // what an admin reads before raising the unpaid-code ceiling
+      trusted: {
+        ...trusted,
+        minOnTimePct: settings.trustedMinOnTimePct.value,
+        capMax: settings.raisedUnpaidCapMax.value,
+      },
     });
   } catch (error) {
     return handleAdminError(error, 'GET /api/admin/resellers/[id]');

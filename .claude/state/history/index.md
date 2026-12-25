@@ -30,7 +30,8 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| — | Two-chart line alerts (2026-12-25) — a PRO trader can add, list and remove an alert on the selected drawing from the top bar, and extend a trendline to the right. Built on `claude/zen-nightingale-b... |
+| ad-hoc      | 2026-12-25 drawings-free-create: the drawings API refuses FREE creation, merged to `main` (PR 669, `a7801b1e`) and deployed                                                                              |
+| —           | Two-chart line alerts (2026-12-25) — a PRO trader can add, list and remove an alert on the selected drawing from the top bar, and extend a trendline to the right. Built on `claude/zen-nightingale-b... |
 | ad-hoc      | 2026-12-25 chart-share-social: a right-click menu and a share button on each chart, merged to `main` (PR 664, `95a8d68d`)                                                                                |
 | ad-hoc      | 2026-12-25 chart-drawing-toolbar: edit a drawing's style, FREE sees the tools locked, merged (PR 665)                                                                                                    |
 | ad-hoc      | 2026-12-25 chart-image-and-drawing: saving the whole chart as a picture and mouse drawing, merged as PR #662                                                                                             |

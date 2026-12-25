@@ -15,6 +15,7 @@ import { AdminApiError } from './admin-api';
 import type { OnboardResellerInput, PatchResellerInput } from './admin-schemas';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { isValidPartnerHandle } from './code-generator';
+import { getResellerSettings } from './config';
 import {
   RESELLER_PROFILE_SELECT,
   serializeResellerProfile,
@@ -152,6 +153,7 @@ export async function patchReseller(
           status: 'SUSPENDED',
           suspendedAt: now,
           suspensionReason: input.reason,
+          raisedUnpaidCap: null,
         };
         action = RESELLER_ADMIN_ACTION.RESELLER_SUSPENDED;
         metadata = { reason: input.reason };
@@ -178,6 +180,30 @@ export async function patchReseller(
         // notes are free text: the audit row records THAT they changed, never what they say
         metadata = { notesChanged: true };
         break;
+      case 'set_raised_cap': {
+        if (input.cap !== null) {
+          if (current.status !== 'ACTIVE') {
+            throw new AdminApiError(
+              409,
+              'INVALID_STATE',
+              'Only an active reseller can have a raised ceiling'
+            );
+          }
+          const { settings } = await getResellerSettings(tx);
+          const max = settings.raisedUnpaidCapMax.value;
+          if (max === null || input.cap > max) {
+            throw new AdminApiError(
+              400,
+              'CAP_ABOVE_MAXIMUM',
+              `The raised ceiling cannot exceed ${max ?? 0} codes`
+            );
+          }
+        }
+        data = { raisedUnpaidCap: input.cap };
+        action = RESELLER_ADMIN_ACTION.RAISED_CAP_SET;
+        metadata = { cap: input.cap, reason: input.reason };
+        break;
+      }
       case 'set_tron_wallets': {
         // Only the inbound wallet. The View Bonus wallet (`payoutWalletTrc20`) is changed by
         // money-service behind the Step-Up and is never written from this module.

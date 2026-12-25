@@ -325,4 +325,25 @@ export const vi: EmailMessages = {
   'sampleEnding.body': 'Gói PRO dùng thử tặng kèm của bạn kết thúc vào {date}.',
   'sampleEnding.notice':
     'Gói PRO dùng thử tặng kèm của bạn kết thúc vào {date}. Hãy đổi thẻ PRO từ đại lý của bạn hoặc chọn một gói.',
+  'resellerWaiting.subject':
+    'Một khách hàng đang chờ mã {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': 'Một khách hàng đang chờ',
+  'resellerWaiting.body':
+    'Một khách hàng đã đăng ký mã **{sequenceLabel}** của bạn và đang chờ. Mã được kích hoạt sau khi DavinTrade xác nhận khoản thanh toán của bạn.',
+  'claimClosed.subject': 'Mã của bạn không còn kích hoạt được - DavinTrade',
+  'claimClosed.heading': 'Mã không còn khả dụng',
+  'claimClosed.body':
+    'Mã kết thúc bằng **{codeLast4}** của đại lý **{partnerHandle}** đã bị hủy hoặc hết hạn trước khi được kích hoạt. Đừng trả tiền cho mã này lần nữa. Hãy liên hệ đại lý để đổi mã hoặc hoàn tiền.',
+  'claimClosed.redeem': 'Nhập mã khác',
+  'claimClosed.directory': 'Tìm đại lý này trong danh bạ đại lý',
+  'codeReported.subject': 'Một người mua đã báo cáo một mã - DavinTrade',
+  'codeReported.heading': 'Báo cáo mã mới',
+  'codeReported.body': 'Lý do: **{kind}**. Tên đại lý: **{handle}**.',
+  'codeReported.open': 'Mở các báo cáo mã',
+  'adminQueue.subject':
+    'Có khoản thanh toán của đại lý đang chờ bạn - DavinTrade',
+  'adminQueue.heading': 'Đang chờ bạn kiểm tra',
+  'adminQueue.body':
+    'Khoản thanh toán cần xác minh: **{pendingPayments}**. Người mua đang chờ kích hoạt: **{waitingBuyers}**.',
+  'adminQueue.open': 'Mở hàng đợi kích hoạt',
 };

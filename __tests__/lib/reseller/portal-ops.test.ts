@@ -18,9 +18,14 @@ const mock = {
   videoMany: jest.fn(),
   claimMany: jest.fn(),
   claimGroup: jest.fn(),
+  codeCount: jest.fn(),
+  configMany: jest.fn(),
 };
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
+    systemConfig: {
+      findMany: (...a: unknown[]) => mock.configMany(...a),
+    },
     resellerContract: {
       findFirst: (...a: unknown[]) => mock.contract(...a),
       findMany: (...a: unknown[]) => mock.contractMany(...a),
@@ -28,6 +33,7 @@ jest.mock('@/lib/db/prisma', () => ({
     resellerCode: {
       groupBy: (...a: unknown[]) => mock.codeGroup(...a),
       findMany: (...a: unknown[]) => mock.codeMany(...a),
+      count: (...a: unknown[]) => mock.codeCount(...a),
     },
     resellerSettlement: {
       findMany: (...a: unknown[]) => mock.settlementMany(...a),
@@ -77,6 +83,7 @@ const codeRow = (over: Record<string, unknown>) => ({
 
 beforeEach(() => {
   jest.resetAllMocks();
+  mock.configMany.mockResolvedValue([]);
   mock.contract.mockResolvedValue({
     id: 'ct1',
     contractNumber: 'DT-001',
@@ -105,6 +112,7 @@ beforeEach(() => {
     { status: 'ACTIVE', _count: { _all: 2 } },
   ]);
   mock.codeMany.mockResolvedValue([]);
+  mock.codeCount.mockResolvedValue(0);
   mock.settlementMany.mockResolvedValue([]);
   mock.videoMany.mockResolvedValue([]);
   mock.claimMany.mockResolvedValue([]);
@@ -212,8 +220,22 @@ describe('buildResellerDashboard', () => {
       redeemed: 0,
       revoked: 0,
       expired: 0,
+      waitingCustomers: 0,
     });
     expect(dto.canPayByCard).toBe(true);
+  });
+
+  it('says whether claims are on, off unless both switches are', async () => {
+    expect((await buildResellerDashboard(context, NOW)).claimsEnabled).toBe(
+      false
+    );
+    mock.configMany.mockResolvedValue([
+      { key: 'reseller_program_enabled', value: 'true' },
+      { key: 'reseller_claim_enabled', value: 'true' },
+    ]);
+    expect((await buildResellerDashboard(context, NOW)).claimsEnabled).toBe(
+      true
+    );
   });
 
   it('keeps ciphertext, admin identities and hashes out of the whole payload', async () => {
@@ -382,5 +404,43 @@ describe('buildResellerDashboard', () => {
 
     expect(dto.contract).toBeNull();
     expect(dto.canPayByCard).toBe(false);
+  });
+});
+
+describe('buyers who registered a code (claim on redeem)', () => {
+  const at = new Date('2026-12-19T03:00:00.000Z');
+
+  it.each(['PENDING_PAYMENT', 'ACTIVE'])(
+    'shows since when a customer waits on a %s code, never who',
+    (status) => {
+      const dto = serializePortalCode({
+        ...codeRow({ status }),
+        claimedAt: at,
+        ...({ claimedByUserId: 'buyer-1' } as object),
+      });
+      expect(dto.customerWaitingSince).toBe(at.toISOString());
+      expect(JSON.stringify(dto)).not.toContain('buyer-1');
+    }
+  );
+
+  it('shows nothing once the code is redeemed or unclaimed', () => {
+    expect(
+      serializePortalCode({ ...codeRow({ status: 'REDEEMED' }), claimedAt: at })
+        .customerWaitingSince
+    ).toBeNull();
+    expect(serializePortalCode(codeRow({})).customerWaitingSince).toBeNull();
+  });
+
+  it('counts the waiting customers for the overview', async () => {
+    mock.codeCount.mockResolvedValue(2);
+    const dashboard = await buildResellerDashboard(context);
+    expect(dashboard.inventory.waitingCustomers).toBe(2);
+    expect(mock.codeCount).toHaveBeenCalledWith({
+      where: {
+        resellerId: 'rs1',
+        claimedByUserId: { not: null },
+        status: { in: ['PENDING_PAYMENT', 'ACTIVE'] },
+      },
+    });
   });
 });

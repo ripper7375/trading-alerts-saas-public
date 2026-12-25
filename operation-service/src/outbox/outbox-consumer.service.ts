@@ -38,7 +38,11 @@ import {
   sendPaymentReceiptEmail,
   sendPlanSwitchScheduledEmail,
   sendPrepaidExpiringReminderEmail,
+  sendResellerAdminQueueEmail,
+  sendResellerClaimClosedEmail,
   sendResellerCodeRedeemedEmail,
+  sendResellerCodeReportedEmail,
+  sendResellerCustomerWaitingEmail,
   sendSubscriptionCanceledEmail,
   sendSubscriptionResumedEmail,
   sendSubscriptionUpgradedEmail,
@@ -108,7 +112,70 @@ const KNOWN_EVENT_TYPES = new Set([
   // fields on the old ones: a consumer that does not know them skips them.
   'SAMPLE_TRIAL_STARTED',
   'SAMPLE_TRIAL_ENDING_REMINDER',
+  // Claim on redeem. None prints a price or a full code.
+  'RESELLER_CUSTOMER_WAITING',
+  'RESELLER_CLAIM_CLOSED',
+  'RESELLER_CODE_REPORTED',
+  'RESELLER_ADMIN_QUEUE',
 ]);
+
+const REPORT_KINDS = new Set(['NOT_FOUND', 'CANCELLED', 'USED_BY_ANOTHER']);
+
+function textOf(value: unknown, max = 40): string | null {
+  return typeof value === 'string' && value !== '' && value.length <= max
+    ? value
+    : null;
+}
+
+function countOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
+/**
+ * The claim-on-redeem notices: the send for each, or null when the payload is
+ * unusable. Every value is checked here so nothing unexpected (a full code in
+ * `codeLast4`, say) can reach a mail.
+ */
+const CLAIM_NOTICES: Partial<
+  Record<
+    string,
+    (
+      payload: Record<string, unknown>
+    ) => ((email: string, name: string) => Promise<EmailSendResult>) | null
+  >
+> = {
+  RESELLER_CUSTOMER_WAITING: (payload) => {
+    const label = textOf(payload['sequenceLabel']);
+    return label === null
+      ? null
+      : (email, name) => sendResellerCustomerWaitingEmail(email, name, label);
+  },
+  RESELLER_CLAIM_CLOSED: (payload) => {
+    const last4 = textOf(payload['codeLast4'], 4);
+    const handle = textOf(payload['partnerHandle']);
+    return last4 === null || handle === null
+      ? null
+      : (email, name) =>
+          sendResellerClaimClosedEmail(email, name, last4, handle);
+  },
+  RESELLER_CODE_REPORTED: (payload) => {
+    const kind = textOf(payload['kind']);
+    if (kind === null || !REPORT_KINDS.has(kind)) return null;
+    const handle = textOf(payload['handle']);
+    return (email, name) =>
+      sendResellerCodeReportedEmail(email, name, kind, handle);
+  },
+  RESELLER_ADMIN_QUEUE: (payload) => {
+    const payments = countOf(payload['pendingPayments']);
+    const buyers = countOf(payload['waitingBuyers']);
+    return payments === null || buyers === null
+      ? null
+      : (email, name) =>
+          sendResellerAdminQueueEmail(email, name, payments, buyers);
+  },
+};
 
 /**
  * User ban (UB-2b), written by this service's own ban transaction. Each repeats the gate write,
@@ -563,6 +630,16 @@ export class OutboxConsumerService {
       return { status: 'skipped', reason: 'missing-switch-details' };
     }
 
+    const claimNotice = CLAIM_NOTICES[event.eventType];
+    const sendClaimNotice = claimNotice ? claimNotice(event.payload) : null;
+    if (claimNotice && !sendClaimNotice) {
+      console.warn('[Outbox] Event has no usable details, skipping', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
+      return { status: 'skipped', reason: 'invalid-payload' };
+    }
+
     const reminderEvent = REMINDER_EVENTS[event.eventType];
     let reminder: Reminder | null = null;
     if (reminderEvent) {
@@ -617,15 +694,17 @@ export class OutboxConsumerService {
     }
 
     try {
-      const result = await this.dispatch(
-        event.eventType,
-        email,
-        name,
-        payload,
-        priceUsd,
-        payoutNotice,
-        reminder
-      );
+      const result = sendClaimNotice
+        ? await sendClaimNotice(email, name)
+        : await this.dispatch(
+            event.eventType,
+            email,
+            name,
+            payload,
+            priceUsd,
+            payoutNotice,
+            reminder
+          );
 
       if (!result.success) {
         throw new InternalServerErrorException(

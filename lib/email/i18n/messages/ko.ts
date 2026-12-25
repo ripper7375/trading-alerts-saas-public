@@ -308,4 +308,24 @@ export const ko: EmailMessages = {
   'sampleEnding.body': 'PRO 무료 샘플이 {date}에 종료됩니다.',
   'sampleEnding.notice':
     'PRO 무료 샘플이 {date}에 종료됩니다. 리셀러의 PRO 패스를 사용하거나 요금제를 선택하세요.',
+  'resellerWaiting.subject':
+    '코드 {sequenceLabel}을(를) 기다리는 고객이 있습니다 - DavinTrade',
+  'resellerWaiting.heading': '고객이 기다리고 있습니다',
+  'resellerWaiting.body':
+    '고객이 회원님의 코드 **{sequenceLabel}**을(를) 등록하고 기다리고 있습니다. DavinTrade가 결제를 확인하면 활성화됩니다.',
+  'claimClosed.subject': '코드를 더 이상 활성화할 수 없습니다 - DavinTrade',
+  'claimClosed.heading': '더 이상 사용할 수 없는 코드',
+  'claimClosed.body':
+    '판매점 **{partnerHandle}**의 **{codeLast4}**(으)로 끝나는 코드가 활성화되기 전에 취소되었거나 만료되었습니다. 이 코드에 다시 결제하지 마세요. 판매점에 교체 또는 환불을 요청하세요.',
+  'claimClosed.redeem': '다른 코드 사용하기',
+  'claimClosed.directory': '판매점 디렉터리에서 이 판매점 찾기',
+  'codeReported.subject': '구매자가 코드를 신고했습니다 - DavinTrade',
+  'codeReported.heading': '새 코드 신고',
+  'codeReported.body': '사유: **{kind}**. 판매점 이름: **{handle}**.',
+  'codeReported.open': '코드 신고 열기',
+  'adminQueue.subject': '확인을 기다리는 판매점 결제가 있습니다 - DavinTrade',
+  'adminQueue.heading': '확인을 기다리는 중',
+  'adminQueue.body':
+    '확인할 결제: **{pendingPayments}**. 활성화를 기다리는 구매자: **{waitingBuyers}**.',
+  'adminQueue.open': '활성화 대기열 열기',
 };

@@ -329,4 +329,25 @@ export const de: EmailMessages = {
   'sampleEnding.body': 'Ihr kostenloses PRO-Probeangebot endet am {date}.',
   'sampleEnding.notice':
     'Ihr kostenloses PRO-Probeangebot endet am {date}. Lösen Sie einen PRO-Pass Ihres Resellers ein oder wählen Sie einen Tarif.',
+  'resellerWaiting.subject':
+    'Ein Kunde wartet auf den Code {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': 'Ein Kunde wartet',
+  'resellerWaiting.body':
+    'Ein Kunde hat Ihren Code **{sequenceLabel}** registriert und wartet. Er wird aktiviert, sobald DavinTrade Ihre Zahlung bestätigt.',
+  'claimClosed.subject':
+    'Ihr Code kann nicht mehr aktiviert werden - DavinTrade',
+  'claimClosed.heading': 'Code nicht mehr verfügbar',
+  'claimClosed.body':
+    'Der Code mit der Endung **{codeLast4}** des Resellers **{partnerHandle}** wurde storniert oder ist abgelaufen, bevor er aktiviert wurde. Bezahlen Sie nicht erneut dafür. Bitten Sie Ihren Reseller um Ersatz oder Rückerstattung.',
+  'claimClosed.redeem': 'Einen anderen Code einlösen',
+  'claimClosed.directory': 'Diesen Reseller im Reseller-Verzeichnis suchen',
+  'codeReported.subject': 'Ein Käufer hat einen Code gemeldet - DavinTrade',
+  'codeReported.heading': 'Neue Codemeldung',
+  'codeReported.body': 'Grund: **{kind}**. Name des Resellers: **{handle}**.',
+  'codeReported.open': 'Codemeldungen öffnen',
+  'adminQueue.subject': 'Reseller-Zahlungen warten auf Sie - DavinTrade',
+  'adminQueue.heading': 'Wartet auf Ihre Prüfung',
+  'adminQueue.body':
+    'Zu prüfende Zahlungen: **{pendingPayments}**. Auf Aktivierung wartende Käufer: **{waitingBuyers}**.',
+  'adminQueue.open': 'Aktivierungswarteschlange öffnen',
 };

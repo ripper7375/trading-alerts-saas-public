@@ -21,7 +21,9 @@ import type {
 } from './inventory-types';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { generateResellerCode } from './code-generator';
+import { getResellerSettings } from './config';
 import { serializeResellerCode } from './serializers';
+import { effectiveUnpaidCap } from './trusted';
 import { toCsv } from './urls';
 
 const DAY_MS = 86_400_000;
@@ -60,7 +62,19 @@ async function issueBatchOnce(
       );
       const profile = await tx.resellerProfile.findUnique({
         where: { id: resellerId },
-        select: { id: true, status: true, partnerHandle: true },
+        select: {
+          id: true,
+          status: true,
+          partnerHandle: true,
+          raisedUnpaidCap: true,
+          publicListing: {
+            select: {
+              isPublished: true,
+              publicContactChannel: true,
+              publicContactHandle: true,
+            },
+          },
+        },
       });
       if (!profile)
         throw new AdminApiError(404, 'NOT_FOUND', 'Reseller not found');
@@ -90,15 +104,37 @@ async function issueBatchOnce(
         );
       }
 
+      // A buyer who registers a code is told to reach the reseller: there must be a way.
+      const { settings } = await getResellerSettings(tx);
+      const listing = profile.publicListing;
+      if (
+        settings.claimEnabled.value === true &&
+        !(
+          listing?.isPublished &&
+          listing.publicContactChannel &&
+          listing.publicContactHandle
+        )
+      ) {
+        throw new AdminApiError(
+          409,
+          'PUBLIC_CONTACT_REQUIRED',
+          'Publish a contact channel and handle for this reseller before issuing codes'
+        );
+      }
+
       const unpaid = await tx.resellerCode.count({
         where: { contractId: contract.id, status: 'PENDING_PAYMENT' },
       });
-      if (unpaid + input.count > contract.maxUnpaidCodes) {
+      const limit = effectiveUnpaidCap(
+        contract.maxUnpaidCodes,
+        profile.raisedUnpaidCap
+      );
+      if (unpaid + input.count > limit) {
         throw new AdminApiError(
           409,
           'MAX_UNPAID_EXCEEDED',
-          'That would exceed the unpaid-code limit of the contract',
-          { unpaid, requested: input.count, limit: contract.maxUnpaidCodes }
+          'That would exceed the unpaid-code limit of this reseller',
+          { unpaid, requested: input.count, limit }
         );
       }
 
@@ -220,7 +256,14 @@ export async function listCodes(
     prisma.resellerCode.count({ where }),
     prisma.resellerCode.findMany({
       where,
-      orderBy: [{ createdAt: 'desc' }, { sequenceLabel: 'asc' }],
+      // the record-payment form loads one page of unpaid codes: waiting buyers come first
+      orderBy: [
+        ...(filter.status === 'PENDING_PAYMENT'
+          ? [{ claimedAt: { sort: 'asc' as const, nulls: 'last' as const } }]
+          : []),
+        { createdAt: 'desc' },
+        { sequenceLabel: 'asc' },
+      ],
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -271,6 +314,67 @@ export async function exportCodesCsv(
       r.pendingExpiresAt,
     ])
   );
+}
+
+/**
+ * Takes a buyer's registration off a code (they used the wrong account), so it can be registered
+ * again. A redeemed code keeps its history.
+ */
+export async function releaseClaim(
+  codeId: string,
+  reason: string,
+  adminId: string,
+  ipAddress: string | null
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const code = await tx.resellerCode.findUnique({
+      where: { id: codeId },
+      select: {
+        id: true,
+        resellerId: true,
+        status: true,
+        sequenceLabel: true,
+        claimedByUserId: true,
+      },
+    });
+    if (!code) throw new AdminApiError(404, 'NOT_FOUND', 'Code not found');
+    if (
+      !code.claimedByUserId ||
+      (code.status !== 'PENDING_PAYMENT' && code.status !== 'ACTIVE')
+    ) {
+      throw new AdminApiError(
+        409,
+        'NOT_CLAIMED',
+        'This code has no registration that can be released'
+      );
+    }
+    const released = await tx.resellerCode.updateMany({
+      where: {
+        id: codeId,
+        claimedByUserId: code.claimedByUserId,
+        status: code.status,
+      },
+      data: {
+        claimedByUserId: null,
+        claimedAt: null,
+        claimedCountry: null,
+        claimBlockedNotifiedAt: null,
+        claimClosedNotifiedAt: null,
+      },
+    });
+    if (released.count !== 1) {
+      throw new AdminApiError(409, 'INVALID_STATE', 'The code changed');
+    }
+    await writeResellerAudit(tx, {
+      resellerId: code.resellerId,
+      actorId: adminId,
+      action: RESELLER_ADMIN_ACTION.CLAIM_RELEASED,
+      entityType: 'ResellerCode',
+      entityId: codeId,
+      metadata: { sequenceLabel: code.sequenceLabel, reason },
+      ipAddress,
+    });
+  });
 }
 
 export async function revokeCode(

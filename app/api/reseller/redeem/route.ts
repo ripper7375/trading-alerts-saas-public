@@ -34,8 +34,15 @@ import { getServerSession } from 'next-auth';
 
 import { authOptions } from '@/lib/auth/auth-options';
 import { clientIp } from '@/lib/auth/auth-throttle';
+import { listClaimsForUser } from '@/lib/reseller/claims';
 import { canonicalizeTypedCode } from '@/lib/reseller/code-generator';
-import { redeemResellerCode } from '@/lib/reseller/redeem';
+import { isResellerClaimEnabled } from '@/lib/reseller/config';
+import type { SellerCard } from '@/lib/reseller/directory';
+import { type RedeemResult, redeemResellerCode } from '@/lib/reseller/redeem';
+import {
+  sellerCardForCode,
+  sellerCardForTypedCode,
+} from '@/lib/reseller/seller-card';
 import { SAMPLE_CODE_PREFIX } from '@/lib/sample-code/code-generator';
 import { redeemSampleCode } from '@/lib/sample-code/redeem';
 import {
@@ -113,6 +120,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const result = await redeemResellerCode(input);
 
+    if (result.ok && result.waiting) {
+      return json(
+        {
+          ok: true,
+          state: 'WAITING',
+          claim: await waitingClaim(input.userId, result.codeId),
+        },
+        200
+      );
+    }
+
     if (result.ok) {
       return json(
         {
@@ -131,6 +149,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       ...(result.earliestRedeemAt && {
         earliestRedeemAt: result.earliestRedeemAt.toISOString(),
       }),
+      ...(await sellerFields(result, rawCode)),
     });
   } catch (error) {
     // Nothing from the request (it holds a code) goes into the log.
@@ -140,6 +159,61 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     return json({ ok: false, code: 'REDEEM_FAILED' }, 500);
   }
+}
+
+/** The claim the buyer now holds, or null: the registration already happened. */
+async function waitingClaim(userId: string, codeId: string) {
+  try {
+    const claims = await listClaimsForUser(userId);
+    return claims.find((claim) => claim.codeId === codeId) ?? null;
+  } catch (error) {
+    logLookup('claim', error);
+    return null;
+  }
+}
+
+/** Answers about the code itself: they come with a warning and the seller's directory card. */
+const SELLER_ANSWERS = [
+  'CODE_INVALID',
+  'CODE_UNAVAILABLE',
+  'CODE_ALREADY_REDEEMED',
+  'CODE_CLAIMED_BY_ANOTHER',
+];
+
+/**
+ * `seller` for those answers: from the database for a genuine code, from the typed handle for an
+ * unknown one. `resellerId` itself never leaves the server.
+ */
+async function sellerFields(
+  result: Extract<RedeemResult, { ok: false }>,
+  rawCode: unknown
+): Promise<{ mine?: true; seller?: SellerCard | null }> {
+  if (!result.mine && !SELLER_ANSWERS.includes(result.code)) return {};
+  // The warnings are part of claim on redeem: nothing new while its switch is off.
+  if (!(await isResellerClaimEnabled())) return {};
+  if (result.mine) return { mine: true };
+  try {
+    if (result.resellerId) {
+      return { seller: await sellerCardForCode(result.resellerId) };
+    }
+    return {
+      seller:
+        typeof rawCode === 'string'
+          ? await sellerCardForTypedCode(rawCode)
+          : null,
+    };
+  } catch (error) {
+    logLookup('seller', error);
+    return { seller: null };
+  }
+}
+
+/** Never the request or the code: only that a look-up failed. */
+function logLookup(what: string, error: unknown): void {
+  console.error(
+    `[Reseller] ${what} look-up failed:`,
+    error instanceof Error ? error.name : 'unknown error'
+  );
 }
 
 function refusal(

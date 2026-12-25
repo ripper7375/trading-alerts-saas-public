@@ -336,4 +336,28 @@ export const it: EmailMessages = {
   'sampleEnding.body': 'La tua prova omaggio PRO termina il {date}.',
   'sampleEnding.notice':
     'La tua prova omaggio PRO termina il {date}. Riscatta un pass PRO del tuo rivenditore oppure scegli un piano.',
+  'resellerWaiting.subject':
+    'Un cliente è in attesa del codice {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': 'Un cliente è in attesa',
+  'resellerWaiting.body':
+    'Un cliente ha registrato il tuo codice **{sequenceLabel}** ed è in attesa. Si attiva quando DavinTrade conferma il tuo pagamento.',
+  'claimClosed.subject':
+    'Il tuo codice non può più essere attivato - DavinTrade',
+  'claimClosed.heading': 'Codice non più disponibile',
+  'claimClosed.body':
+    'Il codice che termina con **{codeLast4}** del rivenditore **{partnerHandle}** è stato annullato o è scaduto prima di essere attivato. Non pagarlo di nuovo. Chiedi al tuo rivenditore una sostituzione o un rimborso.',
+  'claimClosed.redeem': 'Riscatta un altro codice',
+  'claimClosed.directory':
+    'Cerca questo rivenditore nella directory dei rivenditori',
+  'codeReported.subject': 'Un acquirente ha segnalato un codice - DavinTrade',
+  'codeReported.heading': 'Nuova segnalazione di codice',
+  'codeReported.body':
+    'Motivo: **{kind}**. Nome del rivenditore: **{handle}**.',
+  'codeReported.open': 'Apri le segnalazioni di codici',
+  'adminQueue.subject':
+    'Ci sono pagamenti dei rivenditori in attesa - DavinTrade',
+  'adminQueue.heading': 'In attesa del tuo controllo',
+  'adminQueue.body':
+    'Pagamenti da verificare: **{pendingPayments}**. Acquirenti in attesa di attivazione: **{waitingBuyers}**.',
+  'adminQueue.open': 'Apri la coda di attivazione',
 };

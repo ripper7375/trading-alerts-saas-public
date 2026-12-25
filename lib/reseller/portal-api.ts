@@ -75,6 +75,12 @@ export async function enforcePortalRateLimit(
 }
 
 export const PORTAL_BUDGETS = {
+  // a buyer's report of a suspect code (claim on redeem); not a reseller route
+  codeReport: {
+    prefix: 'reseller:code-report',
+    limit: 5,
+    windowSeconds: 3600,
+  },
   checkout: { prefix: 'reseller:checkout', limit: 10, windowSeconds: 3600 },
   video: { prefix: 'reseller:video', limit: 20, windowSeconds: 3600 },
   bonusClaim: {

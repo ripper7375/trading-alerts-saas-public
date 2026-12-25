@@ -347,4 +347,26 @@ export const msMY: EmailMessages = {
   'sampleEnding.body': 'Sampel PRO percuma anda tamat pada {date}.',
   'sampleEnding.notice':
     'Sampel PRO percuma anda tamat pada {date}. Tebus pas PRO daripada penjual semula anda atau pilih pelan.',
+  'resellerWaiting.subject':
+    'Seorang pelanggan menunggu kod {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': 'Seorang pelanggan sedang menunggu',
+  'resellerWaiting.body':
+    'Seorang pelanggan telah mendaftarkan kod **{sequenceLabel}** anda dan sedang menunggu. Kod diaktifkan selepas DavinTrade mengesahkan bayaran anda.',
+  'claimClosed.subject': 'Kod anda tidak boleh diaktifkan lagi - DavinTrade',
+  'claimClosed.heading': 'Kod tidak lagi tersedia',
+  'claimClosed.body':
+    'Kod yang berakhir dengan **{codeLast4}** daripada penjual semula **{partnerHandle}** telah dibatalkan atau tamat tempoh sebelum diaktifkan. Jangan bayar untuknya lagi. Hubungi penjual semula anda untuk gantian atau bayaran balik.',
+  'claimClosed.redeem': 'Tebus kod lain',
+  'claimClosed.directory':
+    'Cari penjual semula ini dalam Direktori Penjual Semula',
+  'codeReported.subject': 'Seorang pembeli telah melaporkan kod - DavinTrade',
+  'codeReported.heading': 'Laporan kod baharu',
+  'codeReported.body': 'Sebab: **{kind}**. Nama penjual semula: **{handle}**.',
+  'codeReported.open': 'Buka laporan kod',
+  'adminQueue.subject':
+    'Bayaran penjual semula sedang menunggu anda - DavinTrade',
+  'adminQueue.heading': 'Menunggu semakan anda',
+  'adminQueue.body':
+    'Bayaran untuk disahkan: **{pendingPayments}**. Pembeli menunggu pengaktifan: **{waitingBuyers}**.',
+  'adminQueue.open': 'Buka giliran pengaktifan',
 };
