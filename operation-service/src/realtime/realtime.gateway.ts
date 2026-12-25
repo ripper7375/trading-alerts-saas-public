@@ -1,4 +1,4 @@
-import { Logger, OnModuleDestroy } from '@nestjs/common';
+import { Logger, OnApplicationShutdown, OnModuleDestroy } from '@nestjs/common';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
@@ -8,7 +8,7 @@ import {
 } from '@nestjs/websockets';
 import { createAdapter } from '@socket.io/redis-adapter';
 import type { Redis } from 'ioredis';
-import type { Server, Socket } from 'socket.io';
+import type { Namespace, Server, Socket } from 'socket.io';
 
 import { decodeNextAuthToken } from '../auth/next-auth-jwt.util';
 import {
@@ -96,7 +96,8 @@ export class RealtimeGateway
     OnGatewayInit<Server>,
     OnGatewayConnection,
     OnGatewayDisconnect,
-    OnModuleDestroy
+    OnModuleDestroy,
+    OnApplicationShutdown
 {
   @WebSocketServer()
   server!: Server;
@@ -125,7 +126,20 @@ export class RealtimeGateway
     // RedisService's own header comment re: AlertWorkerService.
     this.pubClient = this.redisService.getClient().duplicate();
     this.subClient = this.pubClient.duplicate();
-    server.adapter(createAdapter(this.pubClient, this.subClient));
+    const createRedisAdapter = createAdapter(this.pubClient, this.subClient);
+    const subscriber = this.subClient;
+    // A `function`, not an arrow: socket.io calls it with `new`.
+    server.adapter(function (nsp: Namespace) {
+      const adapter = createRedisAdapter(nsp);
+      const unsubscribe = adapter.close.bind(adapter);
+      // The adapter unsubscribes when the server closes and does not handle the result. With Redis
+      // unreachable there is nothing to unsubscribe from, and the commands would wait in the
+      // connection's queue until they reject, unhandled.
+      adapter.close = () => {
+        if (subscriber.status === 'ready') void unsubscribe();
+      };
+      return adapter;
+    });
 
     // Subscriber half of the cross-process bridge — NotifyBridgeService
     // (alert-engine/notify-bridge.service.ts) is the publisher half, and has
@@ -343,8 +357,14 @@ export class RealtimeGateway
     );
   }
 
-  async onModuleDestroy(): Promise<void> {
+  onModuleDestroy(): void {
     clearInterval(this.sweepTimer);
+  }
+
+  // NOT in onModuleDestroy: Nest closes the websocket server after it, and socket.io's Redis adapter
+  // unsubscribes while it closes. On a connection already quit that rejects with "Connection is
+  // closed.", unhandled, and the process dies in the middle of its shutdown.
+  async onApplicationShutdown(): Promise<void> {
     await Promise.all(
       [this.pubClient, this.subClient, this.alertsSubscriber]
         .filter((client): client is Redis => Boolean(client))

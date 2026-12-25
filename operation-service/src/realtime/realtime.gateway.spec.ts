@@ -776,9 +776,17 @@ describe('RealtimeGateway', () => {
     });
   });
 
-  describe('onModuleDestroy', () => {
-    it('quits every dedicated Redis connection it opened', async () => {
+  describe('shutdown', () => {
+    // Nest runs onModuleDestroy BEFORE it closes the websocket server, and socket.io's Redis
+    // adapter still unsubscribes while it closes (realtime.gateway.shutdown.spec.ts).
+    it('keeps its Redis connections open in onModuleDestroy', async () => {
       await gateway.onModuleDestroy();
+
+      expect(fakeRedis.quit).not.toHaveBeenCalled();
+    });
+
+    it('quits every dedicated Redis connection it opened in onApplicationShutdown', async () => {
+      await gateway.onApplicationShutdown();
       // pubClient, subClient, and alertsSubscriber all resolve to the same
       // fakeRedis instance here (duplicate() returns itself) — 3 calls.
       expect(fakeRedis.quit).toHaveBeenCalledTimes(3);
