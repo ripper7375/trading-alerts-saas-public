@@ -113,6 +113,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const result = await redeemResellerCode(input);
 
+    if (result.ok && result.waiting) {
+      return json({ ok: true, state: 'WAITING' }, 200);
+    }
+
     if (result.ok) {
       return json(
         {

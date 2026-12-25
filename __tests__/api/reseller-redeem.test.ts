@@ -421,3 +421,17 @@ describe('POST /api/reseller/redeem', () => {
     spy.mockRestore();
   });
 });
+
+describe('a code registered but not yet funded', () => {
+  it('answers 200 WAITING, never with a tier or an internal id', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: 'u1' } });
+    mockRedeem.mockResolvedValue({ ok: true, waiting: true, codeId: 'code-1' });
+    const response = await POST(request({ code: CODE }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = await response.json();
+    expect(body).toMatchObject({ ok: true, state: 'WAITING' });
+    expect(body).not.toHaveProperty('tier');
+    expect(JSON.stringify(body)).not.toContain(CODE);
+  });
+});

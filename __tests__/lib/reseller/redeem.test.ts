@@ -26,6 +26,7 @@ jest.mock('@/lib/db/prisma', () => ({
       findUnique: jest.fn(),
       updateMany: jest.fn(),
       update: jest.fn(),
+      count: jest.fn(),
     },
     subscription: { findUnique: jest.fn(), upsert: jest.fn() },
     trialGrant: { findUnique: jest.fn() },
@@ -279,7 +280,13 @@ describe('failures that count (pre-transaction refusals)', () => {
     await redeem({ rawCode: ' davin \u2013 ton \u2013 abcde fghjk ' });
     expect(mockDb.resellerCode.findUnique).toHaveBeenCalledWith({
       where: { code: CODE },
-      select: { id: true, status: true },
+      select: {
+        id: true,
+        status: true,
+        resellerId: true,
+        claimedByUserId: true,
+        redeemedByUserId: true,
+      },
     });
   });
 });
@@ -323,7 +330,11 @@ describe('a clean redemption', () => {
   it('claims the code atomically: ACTIVE -> REDEEMED with the redeemer and country', async () => {
     await redeem();
     expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith({
-      where: { id: 'code-1', status: 'ACTIVE' },
+      where: {
+        id: 'code-1',
+        status: 'ACTIVE',
+        OR: [{ claimedByUserId: null }, { claimedByUserId: 'u1' }],
+      },
       data: {
         status: 'REDEEMED',
         redeemedByUserId: 'u1',
@@ -772,5 +783,198 @@ describe('failures of ours', () => {
     mockDb.resellerCode.findUnique.mockRejectedValue(new Error('mockDb down'));
     await expect(redeem()).rejects.toThrow('mockDb down');
     expect(mockRelease).toHaveBeenCalledWith(RESERVATION);
+  });
+});
+
+describe('claim on redeem (an unfunded code)', () => {
+  const claimSettings = (over: Record<string, unknown> = {}) => ({
+    effectiveEnabled: true,
+    settings: {
+      claimEnabled: { value: true },
+      buyerMaxWaitingClaims: { value: 3 },
+    },
+    ...over,
+  });
+  const claimingOff = () =>
+    claimSettings({
+      settings: {
+        claimEnabled: { value: false },
+        buyerMaxWaitingClaims: { value: 3 },
+      },
+    });
+  const unfunded = (over: Record<string, unknown> = {}) =>
+    codeRow({
+      status: 'PENDING_PAYMENT',
+      sequenceLabel: 'TON-001',
+      claimedByUserId: null,
+      redeemedByUserId: null,
+      reseller: { userId: 'creator-1', status: 'ACTIVE' },
+      contract: { status: 'ACTIVE', endDate: new Date(NOW.getTime() + DAY) },
+      ...over,
+    });
+  /** The look-up and the read under the lock see the same row. */
+  const rowIs = (row: Record<string, unknown>) =>
+    mockDb.resellerCode.findUnique.mockResolvedValue(row);
+
+  beforeEach(() => {
+    mockGetSettings.mockResolvedValue(claimSettings());
+    mockDb.resellerCode.count.mockResolvedValue(0);
+    rowIs(unfunded());
+  });
+
+  it('registers the code to the buyer and does not count a guess', async () => {
+    expect(await redeem()).toEqual({
+      ok: true,
+      waiting: true,
+      codeId: 'code-1',
+    });
+    expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'code-1',
+        status: 'PENDING_PAYMENT',
+        claimedByUserId: null,
+      },
+      data: { claimedByUserId: 'u1', claimedAt: NOW, claimedCountry: 'TH' },
+    });
+    expect(mockRelease).toHaveBeenCalledWith(RESERVATION);
+    expect(mockRecordFailure).not.toHaveBeenCalled();
+    expect(mockDb.subscription.upsert).not.toHaveBeenCalled();
+    expect(mockDb.user.update).not.toHaveBeenCalled();
+  });
+
+  it('starts the remittance window, audits and tells the reseller', async () => {
+    await redeem();
+    expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith({
+      where: { id: 'code-1', soldReportedAt: null },
+      data: { soldReportedAt: NOW },
+    });
+    const audit = mockDb.resellerAuditLog.create.mock.calls[0][0].data;
+    expect(audit).toMatchObject({
+      action: 'CODE_CLAIMED',
+      actorRole: 'USER',
+      entityId: 'code-1',
+    });
+    expect(JSON.stringify(audit)).not.toContain(CODE);
+    expect(mockDb.outboxEvent.create).toHaveBeenCalledWith({
+      data: {
+        aggregateType: 'User',
+        aggregateId: 'creator-1',
+        eventType: 'RESELLER_CUSTOMER_WAITING',
+        payload: { sequenceLabel: 'TON-001' },
+      },
+    });
+  });
+
+  it('claims from a lower-case code with spaces and a right-to-left mark', async () => {
+    expect(
+      await redeem({ rawCode: '\u200F davin-ton-abcde fghjk \u200F' })
+    ).toMatchObject({ ok: true, waiting: true });
+    expect(mockDb.resellerCode.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { code: CODE } })
+    );
+  });
+
+  it('answers waiting again to the same buyer without a second write', async () => {
+    rowIs(unfunded({ claimedByUserId: 'u1' }));
+    mockGetSettings.mockResolvedValue(claimingOff());
+    expect(await redeem()).toEqual({
+      ok: true,
+      waiting: true,
+      codeId: 'code-1',
+    });
+    expect(mockDb.$transaction).not.toHaveBeenCalled();
+    expect(mockRecordFailure).not.toHaveBeenCalled();
+  });
+
+  it.each(['PENDING_PAYMENT', 'ACTIVE'])(
+    'refuses a %s code another account registered, as a counted failure',
+    async (status) => {
+      rowIs(unfunded({ status, claimedByUserId: 'someone-else' }));
+      expect(await redeem()).toMatchObject({
+        ok: false,
+        code: 'CODE_CLAIMED_BY_ANOTHER',
+        status: 409,
+        resellerId: 'res-1',
+      });
+      expect(mockRecordFailure).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'ALREADY_REDEEMED' })
+      );
+      expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+    }
+  );
+
+  it('stops at the waiting limit without counting a guess', async () => {
+    mockDb.resellerCode.count.mockResolvedValue(3);
+    expect(await redeem()).toMatchObject({
+      code: 'TOO_MANY_WAITING',
+      status: 409,
+    });
+    expect(mockDb.resellerCode.count).toHaveBeenCalledWith({
+      where: {
+        claimedByUserId: 'u1',
+        status: { in: ['PENDING_PAYMENT', 'ACTIVE'] },
+      },
+    });
+    expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+    expect(mockRecordFailure).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'the reseller himself',
+      { reseller: { userId: 'u1', status: 'ACTIVE' } },
+      'SELF_REDEMPTION_FORBIDDEN',
+    ],
+    [
+      'a suspended reseller',
+      { reseller: { userId: 'creator-1', status: 'SUSPENDED' } },
+      'CODE_UNAVAILABLE',
+    ],
+    [
+      'an ended contract',
+      { contract: { status: 'ACTIVE', endDate: new Date(NOW.getTime() - 1) } },
+      'CODE_UNAVAILABLE',
+    ],
+  ])('does not register a code for %s', async (_l, over, code) => {
+    rowIs(unfunded(over));
+    expect(await redeem()).toMatchObject({ ok: false, code });
+    expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('does not register a code a live card plan could never use', async () => {
+    mockDb.subscription.findUnique.mockResolvedValue({
+      status: 'ACTIVE',
+      stripeSubscriptionId: 'sub_x',
+      expiresAt: null,
+      billingProvider: 'STRIPE',
+      dLocalPaymentId: null,
+    });
+    expect(await redeem()).toMatchObject({ code: 'LIVE_CARD_SUBSCRIPTION' });
+    expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('gives a claim lost to another buyer CODE_CLAIMED_BY_ANOTHER', async () => {
+    mockDb.resellerCode.findUnique
+      .mockResolvedValueOnce(unfunded())
+      .mockResolvedValueOnce(unfunded())
+      .mockResolvedValueOnce(unfunded({ claimedByUserId: 'someone-else' }));
+    mockDb.resellerCode.updateMany.mockResolvedValue({ count: 0 });
+    expect(await redeem()).toMatchObject({ code: 'CODE_CLAIMED_BY_ANOTHER' });
+    expect(mockDb.resellerAuditLog.create).not.toHaveBeenCalled();
+    expect(mockDb.outboxEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps CODE_NOT_ACTIVATED while claiming is switched off', async () => {
+    mockGetSettings.mockResolvedValue(claimingOff());
+    expect(await redeem()).toMatchObject({ code: 'CODE_NOT_ACTIVATED' });
+    expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('marks a code this account already redeemed with mine', async () => {
+    rowIs(unfunded({ status: 'REDEEMED', redeemedByUserId: 'u1' }));
+    expect(await redeem()).toMatchObject({
+      code: 'CODE_ALREADY_REDEEMED',
+      mine: true,
+    });
   });
 });
