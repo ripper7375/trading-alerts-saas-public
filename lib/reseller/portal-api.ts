@@ -75,6 +75,8 @@ export async function enforcePortalRateLimit(
 }
 
 export const PORTAL_BUDGETS = {
+  // a customer saving or deleting their review of a reseller; not a reseller route
+  review: { prefix: 'reseller:review', limit: 10, windowSeconds: 3600 },
   // a buyer's report of a suspect code (claim on redeem); not a reseller route
   codeReport: {
     prefix: 'reseller:code-report',

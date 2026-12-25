@@ -25,6 +25,11 @@ import {
   maskDisplayName,
 } from './review-text';
 
+/** How many invitations to rate are worth showing at once. */
+const PROMPT_LIMIT = 10;
+/** The shape of a partner handle, as in `/reseller/directory/<handle>`. */
+const HANDLE = /^[A-Z0-9]{2,12}$/;
+
 /** A rating of 1 to 3 stars says why, in at least this many characters (D20). */
 export const REVIEW_COMMENT_MIN = 10;
 
@@ -262,4 +267,106 @@ export async function deleteMyReview(
     });
     await recomputeRating(tx, resellerId);
   });
+}
+
+/** The reseller a partner handle names, whatever its status (D13), or 404. */
+export async function resellerIdForHandle(handle: string): Promise<string> {
+  const partnerHandle = handle.replace(/^@+/, '').trim().toUpperCase();
+  const reseller = HANDLE.test(partnerHandle)
+    ? await prisma.resellerProfile.findUnique({
+        where: { partnerHandle },
+        select: { id: true },
+      })
+    : null;
+  if (!reseller) {
+    throw new AdminApiError(404, 'NOT_FOUND', 'Reseller not found');
+  }
+  return reseller.id;
+}
+
+export type MyReviewState = { review: MyReviewDto | null } & (
+  | { allowed: true; maxStars: 3 | 5; held: boolean }
+  | {
+      allowed: false;
+      reason: 'NOT_A_BUYER' | 'TOO_EARLY';
+      openFrom: string | null;
+    }
+);
+
+/** What this customer may do about one reseller, and their review of it. */
+export async function getMyReviewState(
+  userId: string,
+  resellerId: string,
+  now: Date = new Date()
+): Promise<MyReviewState> {
+  const [eligibility, row] = await Promise.all([
+    reviewEligibility(userId, resellerId, now),
+    prisma.resellerReview.findUnique({
+      where: {
+        resellerId_authorUserId: { resellerId, authorUserId: userId },
+      },
+    }),
+  ]);
+  const review = row && row.status !== 'DELETED' ? myReviewDto(row) : null;
+  return eligibility.allowed
+    ? {
+        allowed: true,
+        maxStars: eligibility.maxStars,
+        held: eligibility.held,
+        review,
+      }
+    : {
+        allowed: false,
+        reason: eligibility.reason,
+        openFrom: eligibility.openFrom?.toISOString() ?? null,
+        review,
+      };
+}
+
+/**
+ * The resellers the customer is asked to rate: those they may rate and have not answered (a deleted
+ * review counts as an answer).
+ */
+export async function listReviewPrompts(
+  userId: string,
+  now: Date = new Date()
+): Promise<Array<{ partnerHandle: string }>> {
+  const [codes, attempts, answered] = await Promise.all([
+    prisma.resellerCode.findMany({
+      where: {
+        OR: [{ redeemedByUserId: userId }, { claimedByUserId: userId }],
+      },
+      select: { resellerId: true },
+    }),
+    prisma.resellerCodeAttempt.findMany({
+      where: { userId },
+      select: { resellerId: true },
+    }),
+    prisma.resellerReview.findMany({
+      where: { authorUserId: userId },
+      select: { resellerId: true },
+    }),
+  ]);
+  const done = new Set(answered.map((row) => row.resellerId));
+  const open = [
+    ...new Set([...codes, ...attempts].map((row) => row.resellerId)),
+  ]
+    .filter((id) => !done.has(id))
+    .slice(0, PROMPT_LIMIT);
+
+  const eligible = (
+    await Promise.all(
+      open.map(async (id) =>
+        (await reviewEligibility(userId, id, now)).allowed ? id : null
+      )
+    )
+  ).filter((id): id is string => id !== null);
+  if (eligible.length === 0) return [];
+
+  const rows = await prisma.resellerProfile.findMany({
+    where: { id: { in: eligible } },
+    select: { partnerHandle: true },
+    orderBy: { partnerHandle: 'asc' },
+  });
+  return rows.map((row) => ({ partnerHandle: row.partnerHandle }));
 }
