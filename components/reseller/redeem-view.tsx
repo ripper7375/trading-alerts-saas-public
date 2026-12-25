@@ -8,8 +8,15 @@ import {
   TURNSTILE_FAILED_CODE,
   useTurnstile,
 } from '@/components/auth/turnstile-widget';
+import {
+  ClaimNotice,
+  CodeWarning,
+  type WarningKind,
+} from '@/components/reseller/redeem-notices';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/lib/context/locale-context';
+import type { ClaimStatusDto } from '@/lib/reseller/claims';
+import type { SellerCard } from '@/lib/reseller/directory';
 import {
   PENDING_CODE_STORAGE_KEY,
   PENDING_CODE_TTL_MS,
@@ -27,7 +34,16 @@ const DEAD_CODE_ANSWERS: readonly string[] = [
   'CODE_INVALID',
   'CODE_UNAVAILABLE',
   'CODE_ALREADY_REDEEMED',
+  'CODE_CLAIMED_BY_ANOTHER',
 ];
+
+/** Answers about the code itself that get a warning when the seller comes with them. */
+const WARNINGS: Record<string, WarningKind> = {
+  CODE_INVALID: 'NOT_FOUND',
+  CODE_UNAVAILABLE: 'CANCELLED',
+  CODE_ALREADY_REDEEMED: 'USED',
+  CODE_CLAIMED_BY_ANOTHER: 'USED',
+};
 
 interface Success {
   days: number;
@@ -41,6 +57,12 @@ interface Success {
 interface Failure {
   code: string;
   earliestRedeemAt?: string;
+  /** What was submitted, shown back in a warning. */
+  typed?: string;
+  /** Present (maybe null) when the answer is about a reseller code. */
+  seller?: SellerCard | null;
+  /** This account used the code itself: a notice, not a warning. */
+  mine?: boolean;
 }
 
 /** Uppercase, no spaces: what the box shows while the visitor types or pastes. */
@@ -88,6 +110,10 @@ export function RedeemView({
   const [phase, setPhase] = useState<'idle' | 'working' | 'done'>('idle');
   const [success, setSuccess] = useState<Success | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  /** A code just registered; `claim` null when its details could not be read. */
+  const [registered, setRegistered] = useState<{
+    claim: ClaimStatusDto | null;
+  } | null>(null);
   /** The code that was waiting when the page opened, '' when there was none. */
   const [waiting, setWaiting] = useState('');
   const started = useRef(false);
@@ -133,6 +159,7 @@ export function RedeemView({
       if (phase === 'working' || code === '') return;
       setPhase('working');
       setFailure(null);
+      setRegistered(null);
       const sample = looksLikeSampleCode(code);
       const check = turnstileOn && sample;
       try {
@@ -155,7 +182,19 @@ export function RedeemView({
           earliestRedeemAt?: string;
           carriedDays?: number;
           kind?: string;
+          state?: string;
+          claim?: ClaimStatusDto | null;
+          seller?: SellerCard | null;
+          mine?: boolean;
         };
+        if (res.ok && body.ok && body.state === 'WAITING') {
+          clearPendingRedemption();
+          setWaiting('');
+          setCode('');
+          setRegistered({ claim: body.claim ?? null });
+          setPhase('idle');
+          return;
+        }
         if (res.ok && body.ok && body.expiresAt) {
           clearPendingRedemption();
           setWaiting('');
@@ -183,6 +222,9 @@ export function RedeemView({
         setFailure({
           code: body.code ?? 'REDEEM_FAILED',
           earliestRedeemAt: body.earliestRedeemAt,
+          typed: code,
+          ...(body.seller !== undefined && { seller: body.seller }),
+          mine: body.mine,
         });
       } catch {
         setFailure({ code: 'REDEEM_FAILED' });
@@ -204,7 +246,23 @@ export function RedeemView({
   );
 
   const errorText = (f: Failure): string => {
+    if (f.mine) {
+      return t(
+        'redeem.warning.mine',
+        'You already used this code on this account.'
+      );
+    }
     switch (f.code) {
+      case 'CODE_CLAIMED_BY_ANOTHER':
+        return t(
+          'redeem.warning.used_body',
+          'Another account used this code. Your seller may have sold it twice. Do not pay again. If that was your own other account, sign in with it.'
+        );
+      case 'TOO_MANY_WAITING':
+        return t(
+          'redeem.waiting.too_many',
+          'You already have the maximum number of codes waiting.'
+        );
       case 'CODE_INVALID':
       case 'CODE_UNAVAILABLE':
         return t(
@@ -298,6 +356,10 @@ export function RedeemView({
     }
   };
 
+  const warning =
+    failure && !failure.mine && failure.seller !== undefined
+      ? WARNINGS[failure.code]
+      : undefined;
   const isSample = looksLikeSampleCode(signedIn ? code : waiting);
   // A free sample also asks for the bot check. The widget mounts only once a
   // sample code is in the box, after the code has left the address bar.
@@ -428,7 +490,7 @@ export function RedeemView({
               className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-base tracking-wide text-foreground"
             />
           </label>
-          {failure && (
+          {failure && !warning && (
             <p
               role="alert"
               className="text-sm text-red-600"
@@ -461,6 +523,15 @@ export function RedeemView({
           )}
         </form>
       )}
+      {failure && warning ? (
+        <CodeWarning
+          kind={warning}
+          typedCode={failure.typed}
+          seller={failure.seller ?? null}
+          target={{ rawCode: failure.typed ?? '' }}
+        />
+      ) : null}
+      {registered ? <ClaimNotice claim={registered.claim} /> : null}
     </main>
   );
 }

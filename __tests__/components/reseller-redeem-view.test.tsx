@@ -536,3 +536,176 @@ describe('bidi marks from a right-to-left app (P-M2-1)', () => {
     expect(looksLikeSampleCode(typed)).toBe(true);
   });
 });
+
+describe('warnings, the seller card and reports (claim on redeem)', () => {
+  const seller = {
+    partnerHandle: 'TON',
+    country: 'TH',
+    status: 'VERIFIED_ACTIVE',
+    publicContactChannel: 'LINE',
+    publicContactHandle: '@tonygold',
+  };
+
+  async function submit(
+    status: number,
+    body: Record<string, unknown>
+  ): Promise<void> {
+    answer(status, body);
+    mount(true);
+    const box = await screen.findByRole('textbox');
+    fireEvent.change(box, { target: { value: 'davin-ton-abcdefghjk' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
+  }
+
+  it('warns at once that an unknown code may be fake, and shows the named seller', async () => {
+    await submit(404, { ok: false, code: 'CODE_INVALID', seller });
+    const warning = await screen.findByTestId('redeem-warning');
+    expect(warning).toHaveAttribute('role', 'alert');
+    expect(warning).toHaveTextContent('Possible fake code');
+    expect(warning).toHaveTextContent(
+      `DavinTrade never issued this code: ${CODE}. Compare it character by character with what you received. If it matches, the code is fake. Do not pay this seller again.`
+    );
+    expect(warning).toHaveTextContent(
+      'Contact this reseller only through the channel shown here. If you paid a different chat account, your seller was probably posing as them.'
+    );
+    expect(warning).toHaveTextContent('@tonygold');
+    expect(
+      screen.getByRole('link', { name: 'Contact support' })
+    ).toHaveAttribute('href', 'mailto:support@davintrade.app');
+    expect(screen.queryByTestId('redeem-error')).toBeNull();
+    expect(document.body).not.toHaveTextContent('$');
+  });
+
+  it('says when no authorized reseller has the name in an unknown code', async () => {
+    await submit(404, { ok: false, code: 'CODE_INVALID', seller: null });
+    const warning = await screen.findByTestId('redeem-warning');
+    expect(warning).toHaveTextContent('No authorized reseller has this name.');
+    expect(
+      screen.getByRole('link', { name: 'Search the Reseller Directory' })
+    ).toHaveAttribute('href', '/reseller/directory');
+  });
+
+  it.each([
+    [
+      'CODE_UNAVAILABLE',
+      410,
+      'Code cancelled',
+      'This code can no longer be used. Do not pay for it again. Contact your reseller for a replacement or a refund.',
+    ],
+    [
+      'CODE_ALREADY_REDEEMED',
+      409,
+      'Code already used',
+      'Another account used this code. Your seller may have sold it twice. Do not pay again. If that was your own other account, sign in with it.',
+    ],
+    [
+      'CODE_CLAIMED_BY_ANOTHER',
+      409,
+      'Code already used',
+      'Another account used this code.',
+    ],
+  ])(
+    'warns for %s with the issuing reseller',
+    async (code, status, title, text) => {
+      await submit(status, { ok: false, code, seller });
+      const warning = await screen.findByTestId('redeem-warning');
+      expect(warning).toHaveTextContent(title);
+      expect(warning).toHaveTextContent(text);
+      expect(warning).toHaveTextContent('@tonygold');
+      expect(warning).not.toHaveTextContent('posing as them');
+      expect(
+        screen.getByRole('button', { name: 'Send report' })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it('shows the last contact of a reseller who is no longer authorized', async () => {
+    await submit(410, {
+      ok: false,
+      code: 'CODE_UNAVAILABLE',
+      seller: {
+        partnerHandle: 'TON',
+        country: 'TH',
+        status: 'NO_LONGER_AUTHORIZED',
+        formerContact: {
+          publicContactChannel: 'LINE',
+          publicContactHandle: '@tonyold',
+        },
+      },
+    });
+    const warning = await screen.findByTestId('redeem-warning');
+    expect(warning).toHaveTextContent(
+      'No longer authorized; contact only about a refund.'
+    );
+    expect(warning).toHaveTextContent('@tonyold');
+  });
+
+  it('gives a plain notice, not a warning, for a code this account already used', async () => {
+    await submit(409, {
+      ok: false,
+      code: 'CODE_ALREADY_REDEEMED',
+      mine: true,
+    });
+    expect(await screen.findByTestId('redeem-error')).toHaveTextContent(
+      'You already used this code on this account.'
+    );
+    expect(screen.queryByTestId('redeem-warning')).toBeNull();
+  });
+
+  it('sends a report with the typed code', async () => {
+    await submit(404, { ok: false, code: 'CODE_INVALID', seller: null });
+    await screen.findByTestId('redeem-warning');
+    answer(201, { reportId: 'rep-1' });
+    fireEvent.change(screen.getByLabelText("Seller's name or chat handle"), {
+      target: { value: '@scammer' },
+    });
+    fireEvent.change(screen.getByLabelText('Where did you deal with them?'), {
+      target: { value: 'LINE' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    expect(
+      await screen.findByText('Thank you. DavinTrade will look into it.')
+    ).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
+    expect(url).toBe('/api/reseller/code-reports');
+    expect(JSON.parse(init.body as string)).toEqual({
+      rawCode: CODE,
+      sellerContact: '@scammer',
+      channel: 'LINE',
+    });
+  });
+
+  it('shows the waiting screen for a registered code and forgets the typed code', async () => {
+    keepCode(CODE);
+    answer(200, {
+      ok: true,
+      state: 'WAITING',
+      claim: {
+        codeId: 'code-1',
+        codeLast4: 'GHJK',
+        state: 'CHECKING',
+        expectedAt: '2026-12-26T03:00:00.000Z',
+        payBy: null,
+        seller,
+      },
+    });
+    mount(true);
+    await screen.findByDisplayValue(CODE);
+    fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
+    const waiting = await screen.findByTestId('claim-waiting');
+    expect(waiting).toHaveTextContent(
+      'Code registered, waiting for activation'
+    );
+    expect(waiting).toHaveTextContent('Payment is being checked.');
+    expect(waiting).toHaveTextContent('@tonygold');
+    expect(keptCode()).toBeNull();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('says when too many codes already wait', async () => {
+    await submit(409, { ok: false, code: 'TOO_MANY_WAITING' });
+    expect(await screen.findByTestId('redeem-error')).toHaveTextContent(
+      'You already have the maximum number of codes waiting.'
+    );
+  });
+});
