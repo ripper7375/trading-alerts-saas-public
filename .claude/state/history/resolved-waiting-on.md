@@ -681,3 +681,12 @@ check. Original text:
 Moved from `waiting-on.md`, verbatim:
 
 - **WS-12b session hardening (2026-12-15) — DEPLOYED and smoke-tested (Davin):** grant applied, all services live.
+
+## Resolved 2026-12-25: Node.js security release of 2026-12-09, Railway images
+
+- **Node.js security release of 2026-12-09, images part, done:** [PR #575](https://github.com/ripper7375/trading-alerts-saas-public/pull/575)
+  (merged 2026-12-10) pinned `node:24.24.0-bookworm-slim` by digest in the three service Dockerfiles. Railway build
+  logs of 2026-12-25 pull that digest. CVE reading of 2026-12-10: the listed CVEs need APIs that a search of `app/`,
+  `lib/` and the service sources did not find in use (`http2` server, SNI contexts, mTLS, custom `https.Agent`,
+  Permission Model); the bundled `llhttp`, `openssl`, `undici` and `zstd` updates were the reason to take it.
+  Parts still open: [waiting-on](../waiting-on.md).
