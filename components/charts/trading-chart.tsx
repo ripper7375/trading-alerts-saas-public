@@ -66,6 +66,12 @@ interface TradingChartProps {
   onActiveToolChange?: (tool: DrawingType | null) => void;
   /** Whether a drawing of this chart is selected, for a toolbar outside it. */
   onSelectionChange?: (hasSelection: boolean) => void;
+  /** Whether the selected drawing of this chart can take a line alert. */
+  onAlertableChange?: (alertable: boolean) => void;
+  /** Whether this chart's alerts list shows. Omitted, the chart decides. */
+  alertsPanelOpen?: boolean;
+  /** The chart opened or closed its alerts list. */
+  onAlertsPanelOpenChange?: (open: boolean) => void;
   /** Price display mode: candlestick, bar, or hidden (indicators only) */
   priceMode?: 'CANDLE' | 'BAR' | 'HIDE';
   /** Stacked mode: fills pane and removes borders/padding */
@@ -134,6 +140,9 @@ export function TradingChart({
   externalTool,
   onActiveToolChange,
   onSelectionChange,
+  onAlertableChange,
+  alertsPanelOpen,
+  onAlertsPanelOpenChange,
   priceMode = 'CANDLE',
   isStacked = false,
   overlayBadge,
@@ -605,6 +614,9 @@ export function TradingChart({
               externalTool={externalTool}
               onActiveToolChange={onActiveToolChange}
               onSelectionChange={onSelectionChange}
+              onAlertableChange={onAlertableChange}
+              alertsPanelOpen={alertsPanelOpen}
+              onAlertsPanelOpenChange={onAlertsPanelOpenChange}
             />
           )}
         </div>

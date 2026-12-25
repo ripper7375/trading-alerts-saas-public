@@ -3149,6 +3149,7 @@
   "charts.error_loading": "Error loading chart",
   "charts.fire_once": "Fire once, then disable",
   "charts.line_style": "Line style",
+  "charts.extend_right": "Extend to the right",
   "charts.line_width": "Line width",
   "charts.live": "Live",
   "charts.loading_ellipsis": "Loading…",

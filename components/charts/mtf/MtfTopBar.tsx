@@ -9,7 +9,8 @@
  * - Component 9: M5 Overlay toggle button (relocated from chart divider)
  *
  * The drawing tools are PRO only: for a FREE user they are shown locked, and a
- * press takes the upgrade path.
+ * press takes the upgrade path. So are the two line-alert buttons, which are
+ * there only while the page passes their callbacks (`isLineAlertsEnabled`).
  *
  * On a view-only timeframe profile (`H1 - M15`, `H4 - H1`) the drawing toolbar
  * and the M5 Overlay button are not there; a `TF Profile : H1 - M15` label
@@ -20,6 +21,8 @@
  */
 
 import {
+  Bell,
+  BellPlus,
   MousePointer2,
   Minus,
   TrendingUp,
@@ -78,6 +81,14 @@ export interface MtfTopBarProps {
   hasSelection?: boolean;
   /** Opens the style editor of the selected drawing. */
   onEditStyle?: () => void;
+  /** Opens the alert dialog for the selected drawing. Omitted, no button. */
+  onAddAlert?: (() => void) | undefined;
+  /** Whether the selected drawing can take a line alert. */
+  canAddAlert?: boolean;
+  /** Shows or hides the alerts list of the active chart. Omitted, no button. */
+  onToggleAlerts?: (() => void) | undefined;
+  /** Whether that list shows. */
+  alertsOpen?: boolean;
   /** A FREE user's press on a locked tool. Omitted, the pricing page opens. */
   onUpgrade?: (() => void) | undefined;
   priceMode: 'CANDLE' | 'BAR' | 'HIDE';
@@ -155,6 +166,10 @@ export function MtfTopBar({
   onDeleteSelected,
   hasSelection = false,
   onEditStyle,
+  onAddAlert,
+  canAddAlert = false,
+  onToggleAlerts,
+  alertsOpen = false,
   onUpgrade,
   priceMode,
   onPriceModeChange,
@@ -180,6 +195,10 @@ export function MtfTopBar({
     ).replace('{tool}', tool);
   const editStyleName = t('charts.drawing.edit_style', 'Edit style');
   const editStyleLabel = isPro ? editStyleName : lockedName(editStyleName);
+  const addAlertName = t('charts.add_price_alert', 'Add price alert');
+  const addAlertLabel = isPro ? addAlertName : lockedName(addAlertName);
+  const alertsName = t('charts.drawing.alerts', 'Alerts');
+  const alertsLabel = isPro ? alertsName : lockedName(alertsName);
   const lockBadge = (
     <Lock
       aria-hidden="true"
@@ -249,6 +268,39 @@ export function MtfTopBar({
                   aria-label={editStyleLabel}
                 >
                   <Palette className="h-3.5 w-3.5" />
+                  {!isPro && lockBadge}
+                </Button>
+              )}
+              {onAddAlert && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="relative h-7 w-7 rounded-md text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground"
+                  onClick={isPro ? onAddAlert : upgrade}
+                  disabled={isPro && !canAddAlert}
+                  title={addAlertLabel}
+                  aria-label={addAlertLabel}
+                >
+                  <BellPlus className="h-3.5 w-3.5" />
+                  {!isPro && lockBadge}
+                </Button>
+              )}
+              {onToggleAlerts && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn(
+                    'relative h-7 w-7 rounded-md text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground',
+                    isPro &&
+                      alertsOpen &&
+                      'shadow-xs border border-[#2962FF] bg-[#2962FF]/20 font-bold text-[#2962FF] dark:text-blue-400'
+                  )}
+                  onClick={isPro ? onToggleAlerts : upgrade}
+                  title={alertsLabel}
+                  aria-label={alertsLabel}
+                  aria-pressed={isPro ? alertsOpen : undefined}
+                >
+                  <Bell className="h-3.5 w-3.5" />
                   {!isPro && lockBadge}
                 </Button>
               )}

@@ -3299,6 +3299,7 @@
   "charts.error_loading": "チャートの読み込みエラー",
   "charts.fire_once": "1回発動したら無効化",
   "charts.line_style": "線のスタイル",
+  "charts.extend_right": "右側に延長",
   "charts.line_width": "線の太さ",
   "charts.live": "ライブ",
   "charts.loading_ellipsis": "読み込み中…",

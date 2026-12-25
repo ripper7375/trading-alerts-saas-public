@@ -3299,6 +3299,7 @@
   "charts.error_loading": "Gagal memuat grafik",
   "charts.fire_once": "Picu sekali, lalu nonaktifkan",
   "charts.line_style": "Gaya garis",
+  "charts.extend_right": "Perpanjang ke kanan",
   "charts.line_width": "Ketebalan garis",
   "charts.live": "Langsung",
   "charts.loading_ellipsis": "Memuat…",

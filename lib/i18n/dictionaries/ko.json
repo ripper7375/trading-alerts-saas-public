@@ -1352,6 +1352,7 @@
   "charts.error_loading": "차트 로딩 오류",
   "charts.fire_once": "한 번 발동 후 비활성화",
   "charts.line_style": "선 스타일",
+  "charts.extend_right": "오른쪽으로 연장",
   "charts.line_width": "선 두께",
   "charts.live": "실시간",
   "charts.loading_ellipsis": "로딩 중…",
