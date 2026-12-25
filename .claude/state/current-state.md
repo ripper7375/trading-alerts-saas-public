@@ -77,6 +77,24 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-25 subscription-missing-in-stripe -->
+
+> **Billing page no longer offers dead Stripe actions (2026-12-25): merged to `main` (PR 677, `23bc9b35`) and
+> deployed.** `GET /api/subscription` had logged `No such subscription` since 2026-12-13.
+> **Needs from Davin:** look up the live webhook that found no row (see [waiting-on](./waiting-on.md)).
+> **Changed & verified:** for `resource_missing` on the subscription lookup, `app/api/subscription/route.ts` returns no
+> actions, no renewal and no period end, and writes nothing (a wrong key would answer the same for everyone). Four new
+> cases in `subscription-get.test.ts`, the two behaviour ones red before. Types, lint, `next build`, root Jest 973
+> suites / 29599 passed (6 / 104 skipped) by hand; 29 PR checks green.
+> **Cause and repair:** production rows still held Stripe **test-mode** ids from before the live keys. Davin ran one SQL
+> statement: three test accounts are now FREE with the ids cleared, with no invoice or commission rows behind them.
+> Before any change of Stripe account, check every stored id against the new key.
+> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged); no runtime errors
+> in the first minutes; `/` and `/pricing` 200, the billing APIs 401 signed out. The migration-history check failed on the
+> known unapplied `20261114000000_add_trendline_context_tables`.
+> **Unconfirmed / found:** the signed-in billing page was not opened in a browser. The page shows PRO with no buttons and
+> no explanation in this case. The commit and first push ran without hooks (new worktree, no `.husky/_`).
+
 <!-- session 2026-12-25 theme-toggle-stale-tab -->
 
 > **Theme toggle no longer replaces the site with the error page (2026-12-25): merged to `main` (PR 675, `4a5f812d`) and
@@ -93,10 +111,3 @@ Full historical details of earlier builds live in
 > shown that action ids survive a deploy: the theme save id began `409f7e0c` on this one, so compare after the next. In an
 > old tab the choice is still not saved until reload. The global error page stays in English for an Arabic visitor
 > (separate session).
-
-<!-- session 2026-12-25 reseller-claim-activation -->
-
-> **Reseller claim on redeem (2026-12-25): a buyer can register an unpaid code and gets PRO once the wholesale payment is confirmed; fake, cancelled and reused codes warn at once. Branch `feat/reseller-claim-stage1`, draft PR, not merged.**
-> **Needs from Davin:** the merge decision (the migration is applied to production); before the switch goes on, the lawyer's review of contract v3.4 and the rollout order in the [handoff](../../docs/handoffs/2026-12-25-reseller-claim-activation.md); say whether any reseller has already signed v3.3 or received codes; decide the two questions under "Open for Davin" there.
-> **Changed & verified:** types, lint, `next build`, root Jest 968 suites / 29571 passed (6 / 104 skipped), all 72 migrations on an empty scratch database, reseller database specs, a local browser walk-through; `money-service` unchanged. Final review fixes are in (`8c93bbd5`).
-> **Unconfirmed / found:** admin screens not opened in a browser, money-service confirm and e-mail delivery not run; translations are drafts; `application.pg.spec.ts` fails on its own uncheck-summed wallet fixture (old).
