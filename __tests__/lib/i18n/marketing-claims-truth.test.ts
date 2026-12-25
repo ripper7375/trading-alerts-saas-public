@@ -120,6 +120,8 @@ const REMOVED: string[] = [
 /** The approved English of every new literal-English key, per English locale. */
 const ENGLISH: Record<string, Record<string, string>> = {
   'en-US': {
+    'Adaptive mathematical models and real-time chart analysis, delivered through conversational AI':
+      'Adaptive mathematical models and real-time chart analysis, delivered through conversational AI',
     'Mathematical models and charts for analyzing XAUUSD on M5 and M15.':
       'Mathematical models and charts for analyzing XAUUSD on M5 and M15.',
     'Multi-Timeframe Overlay': 'Multi-Timeframe Overlay',
@@ -194,6 +196,8 @@ const ENGLISH: Record<string, Record<string, string>> = {
       'PRO subscriptions are billed in advance on a recurring monthly or annual basis. You may cancel at any time through /settings/billing prior to the renewal date. All payments are processed securely by our payment partner, Stripe.',
   },
   'en-GB': {
+    'Adaptive mathematical models and real-time chart analysis, delivered through conversational AI':
+      'Adaptive mathematical models and real-time chart analysis, delivered through conversational AI',
     'Mathematical models and charts for analyzing XAUUSD on M5 and M15.':
       'Mathematical models and charts for analysing XAUUSD on M5 and M15.',
     'Multi-Timeframe Overlay': 'Multi-Timeframe Overlay',
