@@ -10,6 +10,10 @@ import { WaitingClaims } from '@/components/reseller/waiting-claim-banner';
 import { LocaleProvider } from '@/lib/context/locale-context';
 import { LOCALE_STORAGE_KEY } from '@/lib/i18n/locale-resolver';
 
+// The provider reads the stored preferences only once it knows the path. Without this it ignores
+// them and formats in the machine's zone, which is UTC on CI.
+jest.mock('next/navigation', () => ({ usePathname: () => '/redeem' }));
+
 let fetchMock: jest.Mock;
 
 const claim = (over: Record<string, unknown> = {}) => ({
@@ -45,6 +49,7 @@ beforeEach(() => {
       countryCode: 'TH',
       language: 'en-US',
       timezone: 'Asia/Bangkok',
+      timezoneSetByUser: true,
       dateFormat: 'MDY',
       timeFormat: '24h',
       currency: 'USD',
@@ -87,7 +92,7 @@ describe('WaitingClaims', () => {
     const card = await screen.findByTestId('claim-waiting');
     expect(card).toHaveTextContent('Code ending GHJK');
     expect(card).toHaveTextContent(
-      /Your reseller has not paid yet\. If they pay before 12\/26\/2026,? 9:00 AM, activation is about 12\/26\/2026,? 10:00 AM\./
+      /Your reseller has not paid yet\. If they pay before 12\/26\/2026,? 09:00, activation is about 12\/26\/2026,? 10:00\./
     );
   });
 
