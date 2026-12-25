@@ -9,7 +9,8 @@
  * or drags.
  *
  * One drawing is selected across all the charts on screen: the toolbar's trash
- * button and the Delete key reach every one of them.
+ * button and the Delete key reach every one of them. Keys pressed in a text
+ * field, or in a dialog or list open over the chart, are left to it.
  *
  * Framework-agnostic: created and disposed by DrawingLayer.
  *
@@ -21,6 +22,9 @@ import type { DrawingEngine } from './DrawingEngine';
 /** Where typing belongs to the field that has the focus. */
 const TEXT_ENTRY =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+/** Surfaces that open over the page and have their own use for these keys. */
+const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="listbox"]';
 
 /** The controllers of the charts on screen. */
 const onScreen = new Set<PointerController>();
@@ -80,8 +84,13 @@ export class PointerController {
   };
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
-    // erasing a chat question must not erase the selected drawing
-    if (e.target instanceof Element && e.target.closest(TEXT_ENTRY)) return;
+    if (e.target instanceof Element) {
+      // erasing a chat question must not erase the selected drawing
+      if (e.target.closest(TEXT_ENTRY)) return;
+      // nor must a key meant for the style editor, or for a list it opened
+      const overlay = e.target.closest(OVERLAY);
+      if (overlay && !overlay.contains(this.element)) return;
+    }
     if (e.key === 'Escape') this.engine.handleEscape();
     else if (e.key === 'Delete' || e.key === 'Backspace') {
       this.engine.deleteSelected();

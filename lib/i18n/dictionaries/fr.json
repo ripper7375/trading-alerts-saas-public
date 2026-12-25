@@ -6091,5 +6091,6 @@
   "pricing.renews_yearly": "Les paiements par carte se renouvellent automatiquement chaque année jusqu’à résiliation dans Paramètres → Facturation.",
   "terms.operator": "DavinTrade AI est un service d’analyse quantitative des données de référence du cours de l’or XAUUSD, exploité par :",
   "terms.adults_only": "Vous devez avoir au moins 18 ans pour créer un compte ou utiliser un code d’activation.",
-  "pricing.unavailable": "Les prix sont momentanément indisponibles. Veuillez actualiser la page."
+  "pricing.unavailable": "Les prix sont momentanément indisponibles. Veuillez actualiser la page.",
+  "charts.drawing.tool_pro_locked": "{tool} : fonctionnalité PRO — mettez à niveau pour débloquer"
 }

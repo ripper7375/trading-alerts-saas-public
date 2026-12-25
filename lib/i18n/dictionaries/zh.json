@@ -6091,5 +6091,6 @@
   "pricing.renews_yearly": "银行卡付款每年自动续订，直至您在“设置 → 账单”中取消。",
   "terms.operator": "DavinTrade AI 是一项针对 XAUUSD 黄金价格参考数据的量化分析服务，运营方为：",
   "terms.adults_only": "创建账户或兑换激活码须年满 18 周岁。",
-  "pricing.unavailable": "价格暂时无法显示，请刷新页面。"
+  "pricing.unavailable": "价格暂时无法显示，请刷新页面。",
+  "charts.drawing.tool_pro_locked": "{tool}：PRO 功能 — 升级以解锁"
 }

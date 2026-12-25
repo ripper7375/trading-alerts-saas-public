@@ -6091,5 +6091,6 @@
   "pricing.renews_yearly": "Thanh toán bằng thẻ tự động gia hạn mỗi năm cho đến khi bạn hủy trong Cài đặt → Thanh toán.",
   "terms.operator": "DavinTrade AI là dịch vụ phân tích định lượng dữ liệu giá tham chiếu vàng XAUUSD, được vận hành bởi:",
   "terms.adults_only": "Bạn phải đủ 18 tuổi trở lên để tạo tài khoản hoặc đổi mã kích hoạt.",
-  "pricing.unavailable": "Giá tạm thời không hiển thị được. Vui lòng tải lại trang."
+  "pricing.unavailable": "Giá tạm thời không hiển thị được. Vui lòng tải lại trang.",
+  "charts.drawing.tool_pro_locked": "{tool}: tính năng PRO — nâng cấp để mở khóa"
 }

@@ -6091,5 +6091,6 @@
   "pricing.renews_yearly": "カード払いは、設定 → 請求で解約するまで毎年自動更新されます。",
   "terms.operator": "DavinTrade AI は XAUUSD の金価格参考データを対象とする定量分析サービスで、運営者は次のとおりです：",
   "terms.adults_only": "アカウントの作成や有効化コードの利用には、18歳以上であることが必要です。",
-  "pricing.unavailable": "価格を一時的に表示できません。ページを再読み込みしてください。"
+  "pricing.unavailable": "価格を一時的に表示できません。ページを再読み込みしてください。",
+  "charts.drawing.tool_pro_locked": "{tool}：PRO機能です。アップグレードして利用しましょう"
 }

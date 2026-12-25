@@ -7,6 +7,10 @@
  * create / update / delete calls. Engine marks keep a local id for the session;
  * a local→server id map translates for update/delete requests.
  *
+ * One save runs at a time. The style editor saves on every keystroke, and two
+ * requests for one drawing in flight could reach the server in either order.
+ * Edits that arrive while a save runs are sent together as the latest state.
+ *
  * `fetchImpl` is injectable for testing.
  *
  * @module components/charts/drawing/persistence
@@ -129,6 +133,29 @@ export function createDrawingPersistence(
     }
   }
 
+  async function save(snapshots: MarkSnapshot[]): Promise<void> {
+    const currentIds = new Set(snapshots.map((s) => s.id));
+
+    // Deletes: previously-known ids no longer present.
+    for (const localId of [...known.keys()]) {
+      if (!currentIds.has(localId)) await remove(localId);
+    }
+
+    // Creates + updates.
+    for (const snap of snapshots) {
+      const ser = serialize(snap);
+      if (!known.has(snap.id)) {
+        await create(snap, ser);
+      } else if (known.get(snap.id) !== ser) {
+        await update(snap, ser);
+      }
+    }
+  }
+
+  // the newest state not yet saved, and the end of the line of saves
+  let unsaved: MarkSnapshot[] | null = null;
+  let saving: Promise<void> = Promise.resolve();
+
   return {
     async load(): Promise<MarkSnapshot[]> {
       try {
@@ -156,25 +183,25 @@ export function createDrawingPersistence(
       }
     },
 
-    resolveServerId,
+    async resolveServerId(localId: string): Promise<string | null> {
+      // the drawing may be in a save that is still waiting its turn
+      await saving;
+      return resolveServerId(localId);
+    },
 
-    async sync(snapshots: MarkSnapshot[]): Promise<void> {
-      const currentIds = new Set(snapshots.map((s) => s.id));
-
-      // Deletes: previously-known ids no longer present.
-      for (const localId of [...known.keys()]) {
-        if (!currentIds.has(localId)) await remove(localId);
-      }
-
-      // Creates + updates.
-      for (const snap of snapshots) {
-        const ser = serialize(snap);
-        if (!known.has(snap.id)) {
-          await create(snap, ser);
-        } else if (known.get(snap.id) !== ser) {
-          await update(snap, ser);
-        }
-      }
+    sync(snapshots: MarkSnapshot[]): Promise<void> {
+      unsaved = snapshots;
+      saving = saving
+        .then(async () => {
+          const latest = unsaved;
+          if (latest === null) return; // an earlier turn already took it
+          unsaved = null;
+          await save(latest);
+        })
+        .catch((error: unknown) => {
+          console.error('drawing save failed:', error);
+        });
+      return saving;
     },
   };
 }

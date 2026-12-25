@@ -42,6 +42,7 @@ import { useOptionalChat } from '@/components/chat/chat-provider';
 import { pendingInstant } from '@/components/chat/chat-state';
 
 import { MarketContextBadge } from './ask-ai-button';
+import { requestStyleEdit } from './drawing/styleEditRequest';
 import type { DrawingType } from './drawing/types';
 import { ChartPaneLabel } from './mtf/ChartPaneLabel';
 import { linkTimeScales } from './mtf/linkTimeScales';
@@ -199,6 +200,17 @@ export function MtfStackedCharts({
   useEffect(() => {
     setActiveTool(null);
   }, [upperTimeframe, lowerTimeframe]);
+
+  // which pane has a selected drawing; only one drawing is selected across the two
+  const [selectedIn, setSelectedIn] = useState({ upper: false, lower: false });
+  const reportSelection = useCallback(
+    (panel: 'upper' | 'lower', hasSelection: boolean) => {
+      setSelectedIn((prev) =>
+        prev[panel] === hasSelection ? prev : { ...prev, [panel]: hasSelection }
+      );
+    },
+    []
+  );
 
   // Chart price display mode state (Component 8): per-panel candle/bar/hide switch
   const [upperPriceMode, setUpperPriceMode] = useState<
@@ -422,6 +434,7 @@ export function MtfStackedCharts({
         onActiveToolChange={(tool) => {
           if (activePanel === 'upper') setActiveTool(tool);
         }}
+        onSelectionChange={(selected) => reportSelection('upper', selected)}
         priceMode={upperPriceMode}
         externalMtfEnabled={mtfEnabled}
         watermark={!isPro ? 'DavinTrade' : undefined}
@@ -438,6 +451,9 @@ export function MtfStackedCharts({
       activeTool={activeTool}
       onSelectTool={setActiveTool}
       onDeleteSelected={handleDeleteSelected}
+      hasSelection={selectedIn.upper || selectedIn.lower}
+      onEditStyle={requestStyleEdit}
+      onUpgrade={onOpenUpgradeModal}
       priceMode={activePriceMode}
       onPriceModeChange={handlePriceModeChange}
       isPro={isPro}
@@ -549,6 +565,9 @@ export function MtfStackedCharts({
                   onActiveToolChange={(tool) => {
                     if (activePanel === 'lower') setActiveTool(tool);
                   }}
+                  onSelectionChange={(selected) =>
+                    reportSelection('lower', selected)
+                  }
                   priceMode={lowerPriceMode}
                   watermark={!isPro ? 'DavinTrade' : undefined}
                   watermarkSubtext={
