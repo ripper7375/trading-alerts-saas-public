@@ -116,9 +116,10 @@ export class RealtimeGateway
   ) {}
 
   async afterInit(server: Server): Promise<void> {
-    // Multi-replica fan-out: route room emits across operation-service
+    // Multi-replica fan-out: route room operations across operation-service
     // instances via Redis — mirrors lib/websocket/server.ts's own precedent
-    // and docs/SCALING-BULLMQ-AND-SOCKET-ADAPTER.md §2. Dedicated
+    // and docs/SCALING-BULLMQ-AND-SOCKET-ADAPTER.md §2. What arrives on the
+    // subscription below is not sent through it (see `deliver`). Dedicated
     // connections (never the shared RedisService client): pub/sub mode
     // can't run normal commands on the same connection, same rationale as
     // RedisService's own header comment re: AlertWorkerService.
@@ -174,13 +175,18 @@ export class RealtimeGateway
     this.sweepTimer.unref?.();
   }
 
-  /** Re-emits a fired-alert message to the firing user's room. Exported via
+  /**
+   * Re-emits a fired-alert message to the firing user's room. Exported via
    * instance method (not private-only) so the e2e test can drive it without
-   * needing a live NotifyBridgeService publish. */
+   * needing a live NotifyBridgeService publish.
+   *
+   * `local`, this instance's sockets only: every instance subscribes to the channel itself, so an
+   * emit through the Redis adapter would reach each browser once per instance.
+   */
   deliver(msg: AlertFiredMessage): void {
     const room = `user:${msg.userId}`;
-    this.server.to(room).emit('notification', msg.notification);
-    if (msg.marker) this.server.to(room).emit('alert_fired', msg.marker);
+    this.server.local.to(room).emit('notification', msg.notification);
+    if (msg.marker) this.server.local.to(room).emit('alert_fired', msg.marker);
   }
 
   /**
@@ -203,9 +209,10 @@ export class RealtimeGateway
   /**
    * Tells a user's open PRO countdown meters to re-read now (Phase 3). The
    * event carries no data: the browser asks the snapshot API itself.
+   * `local` for the same reason as `deliver`.
    */
   deliverProTimeChanged(userId: string): void {
-    this.server.to(`user:${userId}`).emit(PRO_TIME_CHANGED_EVENT);
+    this.server.local.to(`user:${userId}`).emit(PRO_TIME_CHANGED_EVENT);
   }
 
   async handleConnection(client: Socket): Promise<void> {
