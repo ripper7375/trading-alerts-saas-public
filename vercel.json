@@ -25,6 +25,10 @@
     {
       "path": "/api/cron/reseller-ai-review",
       "schedule": "41 4 * * *"
+    },
+    {
+      "path": "/api/cron/reseller-claims",
+      "schedule": "15 3 * * *"
     }
   ]
 }
