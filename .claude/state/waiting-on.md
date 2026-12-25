@@ -207,8 +207,8 @@ search it with `Grep` instead of bulk-reading.
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED` (off by default: turn it on only once `prices:*` has a publisher). Also: the worker
   prices a sloped line by clock time, the chart draws it by bar count, so they differ across market closures.
   [Plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md), [details](./history/waiting-on-details-archive-2026-12-15.md).
-- **Drawings API still accepts FREE writes (2026-12-25) — OPEN:** `fix/drawings-free-create` (not merged) refuses
-  creation by FREE on web and `operation-service`. Still open (Davin): `PATCH` lets FREE change colour, width and text.
+- **FREE drawing style edits (2026-12-25) — OPEN (Davin):** creation by FREE is refused (PR 669), but `PATCH` still
+  lets FREE change the colour, width and text of a saved drawing. Shipped that way.
 - **Database ledger & Wave 2 scaling (2026-09-01..10-24) — OPEN:**
   `20260214000000_rag_dual_memory` marked applied in `_prisma_migrations` with 0 tables created (execute
   SQL manually when needed); Redis T5 latency decision (Unit R); Unit P-operation & F4 push/review;
