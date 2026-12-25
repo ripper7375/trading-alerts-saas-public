@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "Ver avaliações",
   "reseller.reviews.sort_by": "Ordenar por",
   "reseller.reviews.sort_name": "Nome",
-  "reseller.reviews.sort_rating": "Classificação"
+  "reseller.reviews.sort_rating": "Classificação",
+  "reseller.reviews.stars_of": "{rating} de 5 estrelas",
+  "reseller.reviews.member": "Membro DavinTrade",
+  "reseller.reviews.activated": "Ativado",
+  "reseller.reviews.not_activated": "Não ativado",
+  "reseller.reviews.reply": "Resposta do revendedor",
+  "reseller.reviews.back": "Voltar ao diretório",
+  "reseller.reviews.heading": "Avaliações de clientes",
+  "reseller.reviews.rules": "Regras das avaliações: escreva sobre a sua própria compra. Uma classificação de 1 a 3 estrelas precisa de um comentário. Não inclua números de telefone, ligações nem dados de outras pessoas. Só removemos uma avaliação por dados pessoais, abuso, conteúdo não relacionado ou falsidade comprovada, nunca por ser negativa. Para pedir a remoção, envie um e-mail para support@davintrade.app."
 }

@@ -9,6 +9,11 @@
 
 jest.mock('server-only', () => ({}));
 
+const mockReviewsOn = jest.fn();
+jest.mock('@/lib/reseller/config', () => ({
+  isResellerReviewsEnabled: () => mockReviewsOn(),
+}));
+
 type Row = Record<string, any>;
 
 const store = {
@@ -35,8 +40,16 @@ jest.mock('@/lib/db/prisma', () => {
       findUnique: jest.fn(async () => ({ name: 'Somchai Jaidee' })),
       findMany: jest.fn(async () => [{ id: 'admin-1' }, { id: 'admin-2' }]),
     },
+    resellerCode: {
+      findMany: jest.fn(async ({ where }: { where: Row }) =>
+        store.codes.filter((c) => matches(c, where))
+      ),
+    },
     resellerProfile: {
       findUnique: jest.fn(async () => store.profile),
+      findFirst: jest.fn(async ({ where }: { where: Row }) =>
+        matches(store.profile, where) ? { ...store.profile } : null
+      ),
       update: jest.fn(async ({ data }: { data: Row }) =>
         Object.assign(store.profile, data)
       ),
@@ -63,6 +76,25 @@ jest.mock('@/lib/db/prisma', () => {
         Object.assign(row, data);
         return { ...row };
       }),
+      findMany: jest.fn(
+        async ({
+          where,
+          skip,
+          take,
+        }: {
+          where: Row;
+          skip: number;
+          take: number;
+        }) =>
+          store.reviews
+            .filter((r) => matches(r, where))
+            .sort((a, b) => b['createdAt'] - a['createdAt'])
+            .slice(skip, skip + take)
+      ),
+      count: jest.fn(
+        async ({ where }: { where: Row }) =>
+          store.reviews.filter((r) => matches(r, where)).length
+      ),
       aggregate: jest.fn(async ({ where }: { where: Row }) => {
         const rows = store.reviews.filter((r) => matches(r, where));
         return {
@@ -91,7 +123,12 @@ jest.mock('@/lib/reseller/review-eligibility', () => ({
 }));
 
 import { prisma } from '@/lib/db/prisma';
-import { deleteMyReview, saveMyReview } from '@/lib/reseller/reviews';
+import {
+  REVIEWS_PAGE_SIZE,
+  deleteMyReview,
+  getPublicReviewPage,
+  saveMyReview,
+} from '@/lib/reseller/reviews';
 
 const mockDb = prisma as any;
 
@@ -350,4 +387,126 @@ describe('deleteMyReview', () => {
     await deleteMyReview('u9', 'res-1');
     expect(only()['status']).toBe('DELETED');
   });
+});
+
+describe('getPublicReviewPage', () => {
+  const NOW = new Date('2026-12-26T00:00:00.000Z');
+  const published = (n: number, over: Row = {}): Row => ({
+    id: `rev-${n}`,
+    resellerId: 'res-1',
+    authorUserId: `author-${n}`,
+    codeId: 'code-secret',
+    rating: 5,
+    body: `Review ${n}`,
+    status: 'PUBLISHED',
+    basis: 'BUYER',
+    authorDisplay: 'S***',
+    authorCountry: 'TH',
+    replyBody: null,
+    createdAt: new Date(Date.UTC(2026, 0, n)),
+    ...over,
+  });
+
+  beforeEach(() => {
+    mockReviewsOn.mockResolvedValue(true);
+    store.profile = {
+      ...store.profile,
+      country: 'TH',
+      status: 'ACTIVE',
+      primaryPlatform: 'TIKTOK',
+      primaryChannelUrl: 'https://tiktok.com/@tony',
+      ratingCount: 3,
+      ratingSum: 13,
+      contracts: [
+        {
+          status: 'ACTIVE',
+          startDate: new Date('2026-01-01T00:00:00.000Z'),
+          endDate: new Date('2027-12-31T00:00:00.000Z'),
+        },
+      ],
+      publicListing: {
+        isPublished: true,
+        displayName: 'Tony',
+        publicContactChannel: 'LINE',
+        publicContactHandle: '@tony',
+      },
+    };
+    store.reviews = [published(1)];
+    store.codes = [];
+  });
+
+  const read = (page = 1, handle = 'tony') =>
+    getPublicReviewPage(handle, page, NOW);
+
+  it('lists only published reviews, newest first, ten a page', async () => {
+    store.reviews = [
+      ...Array.from({ length: 12 }, (_, i) => published(i + 1)),
+      published(20, { status: 'HELD' }),
+      published(21, { status: 'HIDDEN' }),
+      published(22, { status: 'DELETED' }),
+      published(23, { resellerId: 'res-2' }),
+    ];
+    const first = await read();
+    expect(REVIEWS_PAGE_SIZE).toBe(10);
+    expect(first).toMatchObject({ page: 1, totalPages: 2 });
+    expect(first.reviews).toHaveLength(10);
+    expect(first.reviews[0]!.body).toBe('Review 12');
+    expect((await read(2)).reviews.map((r) => r.body)).toEqual([
+      'Review 2',
+      'Review 1',
+    ]);
+  });
+
+  it('answers exactly the public fields', async () => {
+    store.reviews = [published(1, { replyBody: 'Thanks' })];
+    const { reviews, item } = await read();
+    expect(reviews[0]).toEqual({
+      authorDisplay: 'S***',
+      authorCountry: 'TH',
+      month: '2026-01',
+      activated: false,
+      rating: 5,
+      body: 'Review 1',
+      replyBody: 'Thanks',
+    });
+    expect(JSON.stringify({ reviews, item })).not.toMatch(
+      /author-1|code-secret|res-1|rev-1/
+    );
+    expect(item).toMatchObject({ partnerHandle: 'TONY', ratingCount: 3 });
+  });
+
+  it('turns "Activated" once the author has a redeemed code of this reseller', async () => {
+    store.codes = [{ resellerId: 'res-1', redeemedByUserId: 'author-1' }];
+    expect((await read()).reviews[0]!.activated).toBe(true);
+  });
+
+  it.each([
+    ['suspended', { status: 'SUSPENDED' }],
+    ['former', { status: 'TERMINATED' }],
+    ['unlisted', { publicListing: null }],
+  ])('shows no reviews of a %s reseller', async (_, over) => {
+    Object.assign(store.profile, over);
+    const page = await read();
+    expect(page.reviews).toEqual([]);
+    expect(page.item).toMatchObject({ partnerHandle: 'TONY' });
+  });
+
+  it('shows no reviews and no rating while reviews are off', async () => {
+    mockReviewsOn.mockResolvedValue(false);
+    const page = await read();
+    expect(page.reviews).toEqual([]);
+    expect(page.item).not.toHaveProperty('ratingCount');
+  });
+
+  it.each(['nobody', 'a-b', 'ABCDEFGHIJKLM'])(
+    'has nothing for the handle %s',
+    async (handle) => {
+      await expect(read(1, handle)).resolves.toEqual({
+        item: null,
+        reviews: [],
+        page: 1,
+        totalPages: 1,
+      });
+    }
+  );
 });

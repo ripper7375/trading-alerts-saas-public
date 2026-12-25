@@ -524,6 +524,9 @@ describe('the public reseller directory (Milestone 6d)', () => {
     'app/reseller/directory/page.tsx',
     'components/reseller/directory/directory-card.tsx',
     'components/reseller/directory/directory-view.tsx',
+    // Ratings and reviews: one partner's reviews page
+    'app/reseller/directory/[handle]/page.tsx',
+    'components/reseller/directory/reviews-view.tsx',
   ];
 
   // Code only: a comment may say what the file refuses to read.
@@ -563,6 +566,12 @@ describe('the public reseller directory (Milestone 6d)', () => {
     );
     expect(read('app/api/reseller/directory/route.ts')).toContain(
       "'noindex, nofollow'"
+    );
+  });
+
+  it('never indexes the reviews page', () => {
+    expect(read('app/reseller/directory/[handle]/page.tsx')).toMatch(
+      /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/
     );
   });
 

@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "レビューを見る",
   "reseller.reviews.sort_by": "並び替え",
   "reseller.reviews.sort_name": "名前",
-  "reseller.reviews.sort_rating": "評価"
+  "reseller.reviews.sort_rating": "評価",
+  "reseller.reviews.stars_of": "5つ星中{rating}",
+  "reseller.reviews.member": "DavinTradeメンバー",
+  "reseller.reviews.activated": "有効化済み",
+  "reseller.reviews.not_activated": "未有効化",
+  "reseller.reviews.reply": "販売代理店の返信",
+  "reseller.reviews.back": "ディレクトリに戻る",
+  "reseller.reviews.heading": "お客様のレビュー",
+  "reseller.reviews.rules": "レビューのルール：ご自身の購入について書いてください。星1〜3の評価にはコメントが必要です。電話番号、リンク、他人の情報は書かないでください。レビューを削除するのは、個人情報、誹謗中傷、無関係な内容、虚偽が証明された場合のみで、否定的だからという理由で削除することはありません。削除の依頼は support@davintrade.app までメールしてください。"
 }

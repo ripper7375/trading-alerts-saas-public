@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "ดูรีวิว",
   "reseller.reviews.sort_by": "เรียงตาม",
   "reseller.reviews.sort_name": "ชื่อ",
-  "reseller.reviews.sort_rating": "คะแนน"
+  "reseller.reviews.sort_rating": "คะแนน",
+  "reseller.reviews.stars_of": "{rating} จาก 5 ดาว",
+  "reseller.reviews.member": "สมาชิก DavinTrade",
+  "reseller.reviews.activated": "เปิดใช้งานแล้ว",
+  "reseller.reviews.not_activated": "ยังไม่เปิดใช้งาน",
+  "reseller.reviews.reply": "คำตอบจากตัวแทนจำหน่าย",
+  "reseller.reviews.back": "กลับไปที่ไดเรกทอรี",
+  "reseller.reviews.heading": "รีวิวจากลูกค้า",
+  "reseller.reviews.rules": "กติกาการรีวิว: เขียนเกี่ยวกับการซื้อของคุณเอง การให้ 1 ถึง 3 ดาวต้องมีความคิดเห็น ห้ามใส่เบอร์โทรศัพท์ ลิงก์ หรือข้อมูลของผู้อื่น เราจะลบรีวิวเฉพาะกรณีมีข้อมูลส่วนบุคคล ถ้อยคำรุนแรง เนื้อหาไม่เกี่ยวข้อง หรือพิสูจน์แล้วว่าเป็นเท็จ และจะไม่ลบเพียงเพราะเป็นรีวิวเชิงลบ หากต้องการขอให้ลบรีวิว ส่งอีเมลมาที่ support@davintrade.app"
 }

@@ -16,7 +16,14 @@ import type { Prisma } from '.prisma/non-market-client';
 import { prisma } from '@/lib/db/prisma';
 
 import { AdminApiError } from './admin-api';
-import { RATING_MIN_REVIEWS } from './directory';
+import { isResellerReviewsEnabled } from './config';
+import {
+  DIRECTORY_PROFILE_SELECT,
+  type DirectoryItem,
+  RATING_MIN_REVIEWS,
+  buildDirectoryItem,
+} from './directory';
+import { onTimeShareByHandle } from './punctuality';
 import { reviewEligibility } from './review-eligibility';
 import {
   REVIEW_MAX_LENGTH,
@@ -25,6 +32,7 @@ import {
   maskDisplayName,
 } from './review-text';
 
+export const REVIEWS_PAGE_SIZE = 10;
 /** How many invitations to rate are worth showing at once. */
 const PROMPT_LIMIT = 10;
 /** The shape of a partner handle, as in `/reseller/directory/<handle>`. */
@@ -369,4 +377,134 @@ export async function listReviewPrompts(
     orderBy: { partnerHandle: 'asc' },
   });
   return rows.map((row) => ({ partnerHandle: row.partnerHandle }));
+}
+
+/** A review as anybody may see it: nothing that leads back to the account or the code. */
+export interface PublicReviewDto {
+  authorDisplay: string | null;
+  authorCountry: string | null;
+  /** `YYYY-MM` (UTC) of when it was written; never an exact time. */
+  month: string;
+  /** Whether the author has a redeemed code of this reseller today (D6). */
+  activated: boolean;
+  rating: number;
+  body: string | null;
+  replyBody: string | null;
+}
+
+/** The columns a public or reseller-facing review is built from. */
+export const REVIEW_PUBLIC_SELECT = {
+  id: true,
+  authorUserId: true,
+  authorDisplay: true,
+  authorCountry: true,
+  createdAt: true,
+  rating: true,
+  body: true,
+  replyBody: true,
+  reportedAt: true,
+} satisfies Prisma.ResellerReviewSelect;
+
+type ReviewRow = Prisma.ResellerReviewGetPayload<{
+  select: typeof REVIEW_PUBLIC_SELECT;
+}>;
+
+/** The rows as DTOs, in order; "Activated" is worked out now, from the codes. */
+export async function toPublicReviews(
+  resellerId: string,
+  rows: ReviewRow[]
+): Promise<PublicReviewDto[]> {
+  const activated = new Set(
+    rows.length === 0
+      ? []
+      : (
+          await prisma.resellerCode.findMany({
+            where: {
+              resellerId,
+              redeemedByUserId: { in: rows.map((row) => row.authorUserId) },
+            },
+            select: { redeemedByUserId: true },
+          })
+        ).map((code) => code.redeemedByUserId)
+  );
+  return rows.map((row) => ({
+    authorDisplay: row.authorDisplay,
+    authorCountry: row.authorCountry,
+    month: row.createdAt.toISOString().slice(0, 7),
+    activated: activated.has(row.authorUserId),
+    rating: row.rating,
+    body: row.body,
+    replyBody: row.replyBody,
+  }));
+}
+
+/** One page of a reseller's published reviews, newest first. */
+export async function findPublishedReviews(
+  resellerId: string,
+  page: number
+): Promise<{ rows: ReviewRow[]; page: number; totalPages: number }> {
+  const where = { resellerId, status: 'PUBLISHED' };
+  const current = Number.isInteger(page) && page > 1 ? page : 1;
+  const [total, rows] = await Promise.all([
+    prisma.resellerReview.count({ where }),
+    prisma.resellerReview.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (current - 1) * REVIEWS_PAGE_SIZE,
+      take: REVIEWS_PAGE_SIZE,
+      select: REVIEW_PUBLIC_SELECT,
+    }),
+  ]);
+  return {
+    rows,
+    page: current,
+    totalPages: Math.max(1, Math.ceil(total / REVIEWS_PAGE_SIZE)),
+  };
+}
+
+/**
+ * The reviews page of one partner handle. Reviews are listed only for a verified, listed reseller
+ * while reviews are on; `item` is what the directory itself would show (null: unknown handle).
+ */
+export async function getPublicReviewPage(
+  handle: string,
+  page: number,
+  now: Date = new Date()
+): Promise<{
+  item: DirectoryItem | null;
+  reviews: PublicReviewDto[];
+  page: number;
+  totalPages: number;
+}> {
+  const nothing = { item: null, reviews: [], page: 1, totalPages: 1 };
+  const partnerHandle = handle.replace(/^@+/, '').trim().toUpperCase();
+  if (!HANDLE.test(partnerHandle)) return nothing;
+  const row = await prisma.resellerProfile.findFirst({
+    where: { partnerHandle },
+    select: { ...DIRECTORY_PROFILE_SELECT, id: true },
+  });
+  if (!row) return nothing;
+
+  const reviewsOn = await isResellerReviewsEnabled();
+  const share = reviewsOn
+    ? (await onTimeShareByHandle([partnerHandle], now)).get(partnerHandle)
+    : undefined;
+  const item = buildDirectoryItem(
+    row,
+    now,
+    reviewsOn ? { paidOnTimePct: share ?? null } : undefined
+  );
+  if (item === null) return nothing;
+  // The rating fields are only ever set for a verified, published partner.
+  if (item.ratingCount === undefined) {
+    return { ...nothing, item };
+  }
+
+  const published = await findPublishedReviews(row.id, page);
+  return {
+    item,
+    reviews: await toPublicReviews(row.id, published.rows),
+    page: published.page,
+    totalPages: published.totalPages,
+  };
 }

@@ -166,8 +166,11 @@ export function RatingSummary({
  */
 export function DirectoryCard({
   item,
+  linkToReviews = true,
 }: {
   item: DirectoryItem;
+  /** false on the reviews page itself. */
+  linkToReviews?: boolean;
 }): React.ReactElement {
   const { t, language } = useLocale();
   const { box } = STATUS_STYLE[item.status];
@@ -301,12 +304,14 @@ export function DirectoryCard({
       {verified && item.ratingCount !== undefined ? (
         <div className="mt-auto space-y-2 border-t pt-3">
           <RatingSummary item={item} />
-          <Link
-            href={`/reseller/directory/${item.partnerHandle}`}
-            className="inline-block text-sm font-medium text-primary underline"
-          >
-            {t('reseller.reviews.see', 'See reviews')}
-          </Link>
+          {linkToReviews ? (
+            <Link
+              href={`/reseller/directory/${item.partnerHandle}`}
+              className="inline-block text-sm font-medium text-primary underline"
+            >
+              {t('reseller.reviews.see', 'See reviews')}
+            </Link>
+          ) : null}
         </div>
       ) : null}
     </li>

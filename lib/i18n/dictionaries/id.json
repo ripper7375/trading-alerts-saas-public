@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "Lihat ulasan",
   "reseller.reviews.sort_by": "Urutkan menurut",
   "reseller.reviews.sort_name": "Nama",
-  "reseller.reviews.sort_rating": "Nilai"
+  "reseller.reviews.sort_rating": "Nilai",
+  "reseller.reviews.stars_of": "{rating} dari 5 bintang",
+  "reseller.reviews.member": "Anggota DavinTrade",
+  "reseller.reviews.activated": "Sudah diaktifkan",
+  "reseller.reviews.not_activated": "Belum diaktifkan",
+  "reseller.reviews.reply": "Balasan reseller",
+  "reseller.reviews.back": "Kembali ke direktori",
+  "reseller.reviews.heading": "Ulasan pelanggan",
+  "reseller.reviews.rules": "Aturan ulasan: tulis tentang pembelian Anda sendiri. Nilai 1 sampai 3 bintang harus disertai komentar. Jangan cantumkan nomor telepon, tautan, atau data orang lain. Kami menghapus ulasan hanya karena data pribadi, pelecehan, konten yang tidak terkait, atau kepalsuan yang terbukti, tidak pernah karena ulasannya negatif. Untuk meminta penghapusan, kirim e-mail ke support@davintrade.app."
 }

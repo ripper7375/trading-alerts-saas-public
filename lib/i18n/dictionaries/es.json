@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "Ver reseñas",
   "reseller.reviews.sort_by": "Ordenar por",
   "reseller.reviews.sort_name": "Nombre",
-  "reseller.reviews.sort_rating": "Valoración"
+  "reseller.reviews.sort_rating": "Valoración",
+  "reseller.reviews.stars_of": "{rating} de 5 estrellas",
+  "reseller.reviews.member": "Miembro de DavinTrade",
+  "reseller.reviews.activated": "Activado",
+  "reseller.reviews.not_activated": "No activado",
+  "reseller.reviews.reply": "Respuesta del revendedor",
+  "reseller.reviews.back": "Volver al directorio",
+  "reseller.reviews.heading": "Reseñas de clientes",
+  "reseller.reviews.rules": "Normas de las reseñas: escribe sobre tu propia compra. Una valoración de 1 a 3 estrellas necesita un comentario. No incluyas números de teléfono, enlaces ni datos de otras personas. Solo retiramos una reseña por datos personales, abuso, contenido ajeno al tema o falsedad demostrada, nunca por ser negativa. Para pedirnos que retiremos una, escribe a support@davintrade.app."
 }

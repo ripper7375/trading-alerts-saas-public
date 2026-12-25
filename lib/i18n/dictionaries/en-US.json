@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "See reviews",
   "reseller.reviews.sort_by": "Sort by",
   "reseller.reviews.sort_name": "Name",
-  "reseller.reviews.sort_rating": "Rating"
+  "reseller.reviews.sort_rating": "Rating",
+  "reseller.reviews.stars_of": "{rating} out of 5 stars",
+  "reseller.reviews.member": "DavinTrade member",
+  "reseller.reviews.activated": "Activated",
+  "reseller.reviews.not_activated": "Not activated",
+  "reseller.reviews.reply": "Reseller's reply",
+  "reseller.reviews.back": "Back to the directory",
+  "reseller.reviews.heading": "Customer reviews",
+  "reseller.reviews.rules": "Review rules: write about your own purchase. A rating of 1 to 3 stars needs a comment. Do not include phone numbers, links or other people's details. We remove a review only for personal data, abuse, unrelated content or proven fakery, never because it is negative. To ask us to remove one, e-mail support@davintrade.app."
 }

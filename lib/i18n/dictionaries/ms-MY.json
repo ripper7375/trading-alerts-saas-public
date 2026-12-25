@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "Lihat ulasan",
   "reseller.reviews.sort_by": "Isih mengikut",
   "reseller.reviews.sort_name": "Nama",
-  "reseller.reviews.sort_rating": "Penilaian"
+  "reseller.reviews.sort_rating": "Penilaian",
+  "reseller.reviews.stars_of": "{rating} daripada 5 bintang",
+  "reseller.reviews.member": "Ahli DavinTrade",
+  "reseller.reviews.activated": "Diaktifkan",
+  "reseller.reviews.not_activated": "Belum diaktifkan",
+  "reseller.reviews.reply": "Balasan penjual semula",
+  "reseller.reviews.back": "Kembali ke direktori",
+  "reseller.reviews.heading": "Ulasan pelanggan",
+  "reseller.reviews.rules": "Peraturan ulasan: tulis tentang pembelian anda sendiri. Penilaian 1 hingga 3 bintang memerlukan komen. Jangan sertakan nombor telefon, pautan atau butiran orang lain. Kami mengalih keluar ulasan hanya kerana data peribadi, penyalahgunaan, kandungan tidak berkaitan atau pemalsuan yang terbukti, tidak sekali-kali kerana ia negatif. Untuk meminta kami mengalih keluar ulasan, e-mel support@davintrade.app."
 }

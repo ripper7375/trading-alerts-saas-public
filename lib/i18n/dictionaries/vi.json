@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "Xem đánh giá",
   "reseller.reviews.sort_by": "Sắp xếp theo",
   "reseller.reviews.sort_name": "Tên",
-  "reseller.reviews.sort_rating": "Điểm đánh giá"
+  "reseller.reviews.sort_rating": "Điểm đánh giá",
+  "reseller.reviews.stars_of": "{rating} trên 5 sao",
+  "reseller.reviews.member": "Thành viên DavinTrade",
+  "reseller.reviews.activated": "Đã kích hoạt",
+  "reseller.reviews.not_activated": "Chưa kích hoạt",
+  "reseller.reviews.reply": "Phản hồi của đại lý",
+  "reseller.reviews.back": "Quay lại danh bạ",
+  "reseller.reviews.heading": "Đánh giá của khách hàng",
+  "reseller.reviews.rules": "Quy tắc đánh giá: hãy viết về giao dịch mua của chính bạn. Đánh giá từ 1 đến 3 sao cần có nhận xét. Không đưa số điện thoại, liên kết hoặc thông tin của người khác. Chúng tôi chỉ gỡ đánh giá vì dữ liệu cá nhân, lăng mạ, nội dung không liên quan hoặc giả mạo đã được chứng minh, không bao giờ vì đánh giá tiêu cực. Để yêu cầu gỡ, hãy gửi e-mail tới support@davintrade.app."
 }

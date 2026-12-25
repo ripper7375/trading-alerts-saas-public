@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "समीक्षाएँ देखें",
   "reseller.reviews.sort_by": "क्रम",
   "reseller.reviews.sort_name": "नाम",
-  "reseller.reviews.sort_rating": "रेटिंग"
+  "reseller.reviews.sort_rating": "रेटिंग",
+  "reseller.reviews.stars_of": "5 में से {rating} स्टार",
+  "reseller.reviews.member": "DavinTrade सदस्य",
+  "reseller.reviews.activated": "सक्रिय हुआ",
+  "reseller.reviews.not_activated": "सक्रिय नहीं हुआ",
+  "reseller.reviews.reply": "रीसेलर का जवाब",
+  "reseller.reviews.back": "निर्देशिका पर वापस जाएँ",
+  "reseller.reviews.heading": "ग्राहकों की समीक्षाएँ",
+  "reseller.reviews.rules": "समीक्षा के नियम: अपनी खुद की खरीद के बारे में लिखें। 1 से 3 स्टार की रेटिंग के साथ टिप्पणी ज़रूरी है। फ़ोन नंबर, लिंक या दूसरों की जानकारी शामिल न करें। हम कोई समीक्षा सिर्फ़ निजी डेटा, अपशब्द, असंबंधित सामग्री या साबित फ़र्ज़ीपन पर हटाते हैं, नकारात्मक होने पर कभी नहीं। हटाने के लिए support@davintrade.app पर ई-मेल करें।"
 }

@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "查看評價",
   "reseller.reviews.sort_by": "排序方式",
   "reseller.reviews.sort_name": "名稱",
-  "reseller.reviews.sort_rating": "評分"
+  "reseller.reviews.sort_rating": "評分",
+  "reseller.reviews.stars_of": "{rating} 星（滿分 5 星）",
+  "reseller.reviews.member": "DavinTrade 會員",
+  "reseller.reviews.activated": "已啟用",
+  "reseller.reviews.not_activated": "未啟用",
+  "reseller.reviews.reply": "經銷商回覆",
+  "reseller.reviews.back": "返回名錄",
+  "reseller.reviews.heading": "顧客評價",
+  "reseller.reviews.rules": "評價規則：請評價您本人的購買。1 至 3 星評分需要填寫評論。請勿包含電話號碼、連結或他人資料。我們僅會因個人資料、辱罵、無關內容或經證實的虛假而刪除評價，絕不會因為評價負面而刪除。如需申請刪除，請寄電子郵件至 support@davintrade.app。"
 }

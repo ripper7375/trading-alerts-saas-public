@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "عرض المراجعات",
   "reseller.reviews.sort_by": "ترتيب حسب",
   "reseller.reviews.sort_name": "الاسم",
-  "reseller.reviews.sort_rating": "التقييم"
+  "reseller.reviews.sort_rating": "التقييم",
+  "reseller.reviews.stars_of": "{rating} من 5 نجوم",
+  "reseller.reviews.member": "عضو في DavinTrade",
+  "reseller.reviews.activated": "تم التفعيل",
+  "reseller.reviews.not_activated": "لم يتم التفعيل",
+  "reseller.reviews.reply": "رد الموزّع",
+  "reseller.reviews.back": "العودة إلى الدليل",
+  "reseller.reviews.heading": "مراجعات العملاء",
+  "reseller.reviews.rules": "قواعد المراجعات: اكتب عن عملية الشراء الخاصة بك. يتطلب التقييم من نجمة إلى 3 نجوم تعليقًا. لا تُضمّن أرقام هواتف أو روابط أو بيانات أشخاص آخرين. لا نزيل المراجعة إلا بسبب البيانات الشخصية أو الإساءة أو المحتوى غير ذي الصلة أو التزوير المثبت، ولا نزيلها أبدًا لأنها سلبية. لطلب إزالة مراجعة، راسلنا على support@davintrade.app."
 }

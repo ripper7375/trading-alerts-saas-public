@@ -6158,5 +6158,13 @@
   "reseller.reviews.see": "Yorumları gör",
   "reseller.reviews.sort_by": "Sıralama",
   "reseller.reviews.sort_name": "Ad",
-  "reseller.reviews.sort_rating": "Puan"
+  "reseller.reviews.sort_rating": "Puan",
+  "reseller.reviews.stars_of": "5 üzerinden {rating} yıldız",
+  "reseller.reviews.member": "DavinTrade üyesi",
+  "reseller.reviews.activated": "Etkinleştirildi",
+  "reseller.reviews.not_activated": "Etkinleştirilmedi",
+  "reseller.reviews.reply": "Bayinin yanıtı",
+  "reseller.reviews.back": "Dizine dön",
+  "reseller.reviews.heading": "Müşteri yorumları",
+  "reseller.reviews.rules": "Yorum kuralları: kendi satın alımınız hakkında yazın. 1 ila 3 yıldızlık puan için yorum gerekir. Telefon numarası, bağlantı veya başkalarına ait bilgiler eklemeyin. Bir yorumu yalnızca kişisel veri, hakaret, konu dışı içerik veya kanıtlanmış sahtecilik nedeniyle kaldırırız; olumsuz olduğu için asla kaldırmayız. Kaldırılmasını istemek için support@davintrade.app adresine e-posta gönderin."
 }
