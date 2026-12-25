@@ -32,6 +32,8 @@ import { parseHttpsUrl } from '@/lib/reseller/urls';
 export const DIRECTORY_MAX_PAGE_SIZE = 24;
 export const DIRECTORY_MAX_PAGE = 500;
 export const DIRECTORY_MAX_QUERY_LENGTH = 64;
+/** A rating average is shown (and sorted on) from this many published reviews. */
+export const RATING_MIN_REVIEWS = 3;
 /** A substring search shorter than this would just be a browse in disguise. */
 export const DIRECTORY_MIN_SUBSTRING_LENGTH = 2;
 

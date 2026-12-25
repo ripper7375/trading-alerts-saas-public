@@ -1,0 +1,265 @@
+/**
+ * Customer ratings and reviews of resellers (Stage 2, spec 5).
+ *
+ * One review per customer and reseller. A comment with contact details or a link, a review that
+ * rests on a code that could not be used, and any version of a review an admin once hid wait for
+ * the admin (D8, D9, D21). The rating totals live on `ResellerProfile` and are recomputed under a
+ * lock on that row with every change (D2).
+ *
+ * @module lib/reseller/reviews
+ */
+
+import 'server-only';
+
+import type { Prisma } from '.prisma/non-market-client';
+
+import { prisma } from '@/lib/db/prisma';
+
+import { AdminApiError } from './admin-api';
+import { RATING_MIN_REVIEWS } from './directory';
+import { reviewEligibility } from './review-eligibility';
+import {
+  REVIEW_MAX_LENGTH,
+  cleanReviewText,
+  hasContactDetails,
+  maskDisplayName,
+} from './review-text';
+
+/** A rating of 1 to 3 stars says why, in at least this many characters (D20). */
+export const REVIEW_COMMENT_MIN = 10;
+
+export type ReviewStatus = 'PUBLISHED' | 'HELD' | 'HIDDEN' | 'DELETED';
+
+export interface MyReviewDto {
+  rating: number;
+  body: string | null;
+  status: Exclude<ReviewStatus, 'DELETED'>;
+  replyBody: string | null;
+  updatedAt: string;
+}
+
+export function myReviewDto(row: {
+  rating: number;
+  body: string | null;
+  status: string;
+  replyBody: string | null;
+  updatedAt: Date;
+}): MyReviewDto {
+  return {
+    rating: row.rating,
+    body: row.body,
+    status: row.status as MyReviewDto['status'],
+    replyBody: row.replyBody,
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+/** Serialises every change to one reseller's reviews, so the totals cannot drift. */
+export async function lockResellerForReviews(
+  tx: Prisma.TransactionClient,
+  resellerId: string
+): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "ResellerProfile" WHERE "id" = ${resellerId} FOR UPDATE`;
+}
+
+/** Count, sum and sort rank of the PUBLISHED reviews. Call under `lockResellerForReviews`. */
+export async function recomputeRating(
+  tx: Prisma.TransactionClient,
+  resellerId: string
+): Promise<void> {
+  const totals = await tx.resellerReview.aggregate({
+    where: { resellerId, status: 'PUBLISHED' },
+    _count: { _all: true },
+    _sum: { rating: true },
+  });
+  const ratingCount = totals._count._all;
+  const ratingSum = totals._sum.rating ?? 0;
+  await tx.resellerProfile.update({
+    where: { id: resellerId },
+    data: {
+      ratingCount,
+      ratingSum,
+      ratingRank:
+        ratingCount >= RATING_MIN_REVIEWS
+          ? Math.round((ratingSum * 100) / ratingCount)
+          : 0,
+    },
+  });
+}
+
+/** In-app notices are English, as in Stage 1. */
+export async function notifyAdmins(
+  tx: Prisma.TransactionClient,
+  title: string,
+  body: string
+): Promise<void> {
+  const admins = await tx.user.findMany({
+    where: { role: 'ADMIN' },
+    select: { id: true },
+  });
+  await tx.notification.createMany({
+    data: admins.map((admin) => ({
+      userId: admin.id,
+      type: 'SYSTEM' as const,
+      title,
+      body,
+      link: '/admin/resellers/reviews',
+    })),
+  });
+}
+
+export async function notifyResellerOfReview(
+  tx: Prisma.TransactionClient,
+  resellerUserId: string
+): Promise<void> {
+  await tx.notification.createMany({
+    data: [
+      {
+        userId: resellerUserId,
+        type: 'SYSTEM' as const,
+        title: 'New customer review',
+        body: 'A customer rated you. You can read it and reply in your dashboard.',
+        link: '/reseller/dashboard',
+      },
+    ],
+  });
+}
+
+export async function saveMyReview(
+  input: {
+    userId: string;
+    resellerId: string;
+    rating: number;
+    body: string | null;
+  },
+  now: Date = new Date()
+): Promise<MyReviewDto> {
+  const { userId, resellerId, rating } = input;
+
+  const eligibility = await reviewEligibility(userId, resellerId, now);
+  if (!eligibility.allowed) {
+    throw eligibility.reason === 'TOO_EARLY'
+      ? new AdminApiError(409, 'TOO_EARLY', 'You cannot rate this reseller yet')
+      : new AdminApiError(
+          403,
+          'NOT_A_BUYER',
+          'Only customers of this reseller can rate them'
+        );
+  }
+  if (rating > eligibility.maxStars) {
+    throw new AdminApiError(
+      422,
+      'TOO_MANY_STARS',
+      `You can give up to ${eligibility.maxStars} stars`
+    );
+  }
+  const body = input.body === null ? null : cleanReviewText(input.body);
+  const length = body === null ? 0 : [...body].length;
+  if (length > REVIEW_MAX_LENGTH) {
+    throw new AdminApiError(400, 'INVALID_INPUT', 'The comment is too long');
+  }
+  if (rating <= 3 && length < REVIEW_COMMENT_MIN) {
+    throw new AdminApiError(
+      422,
+      'COMMENT_REQUIRED',
+      `Say why in at least ${REVIEW_COMMENT_MIN} characters`
+    );
+  }
+
+  const author = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { name: true },
+  });
+
+  return prisma.$transaction(async (tx) => {
+    await lockResellerForReviews(tx, resellerId);
+    const key = {
+      resellerId_authorUserId: { resellerId, authorUserId: userId },
+    };
+    const existing = await tx.resellerReview.findUnique({ where: key });
+
+    const held =
+      eligibility.held ||
+      Boolean(existing?.hiddenAt) ||
+      (body !== null && hasContactDetails(body));
+    const status: ReviewStatus = held ? 'HELD' : 'PUBLISHED';
+    const data = {
+      codeId: eligibility.codeId,
+      rating,
+      body,
+      status,
+      basis: eligibility.held ? 'FAILED_CODE' : 'BUYER',
+      authorDisplay: maskDisplayName(author?.name ?? null),
+      authorCountry: eligibility.country,
+    };
+
+    const row = !existing
+      ? await tx.resellerReview.create({
+          data: { resellerId, authorUserId: userId, createdAt: now, ...data },
+        })
+      : await tx.resellerReview.update({
+          where: key,
+          data:
+            existing.status === 'DELETED'
+              ? {
+                  ...data,
+                  createdAt: now,
+                  replyBody: null,
+                  repliedAt: null,
+                  reportedAt: null,
+                  reportReason: null,
+                  reportNote: null,
+                }
+              : data,
+        });
+    await recomputeRating(tx, resellerId);
+
+    if (existing?.status !== status) {
+      const reseller = await tx.resellerProfile.findUnique({
+        where: { id: resellerId },
+        select: { userId: true, partnerHandle: true },
+      });
+      if (reseller && status === 'HELD') {
+        await notifyAdmins(
+          tx,
+          'Review waiting for approval',
+          `A customer review of @${reseller.partnerHandle} is waiting for your decision.`
+        );
+      } else if (reseller) {
+        await notifyResellerOfReview(tx, reseller.userId);
+      }
+    }
+    return myReviewDto(row);
+  });
+}
+
+/** The author may delete at any time (D14). That an admin once hid it is remembered (D9). */
+export async function deleteMyReview(
+  userId: string,
+  resellerId: string
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await lockResellerForReviews(tx, resellerId);
+    const key = {
+      resellerId_authorUserId: { resellerId, authorUserId: userId },
+    };
+    const existing = await tx.resellerReview.findUnique({
+      where: key,
+      select: { status: true },
+    });
+    if (!existing || existing.status === 'DELETED') return;
+    await tx.resellerReview.update({
+      where: key,
+      data: {
+        status: 'DELETED',
+        body: null,
+        replyBody: null,
+        repliedAt: null,
+        reportedAt: null,
+        reportReason: null,
+        reportNote: null,
+      },
+    });
+    await recomputeRating(tx, resellerId);
+  });
+}
