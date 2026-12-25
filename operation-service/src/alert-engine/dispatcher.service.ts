@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { BarredAccountsService } from '../user-ban/barred-accounts.service';
 import { alertEngineLogger, newFireCorrelationId } from './alert-engine.logger';
 import { NotifyBridgeService } from './notify-bridge.service';
 import type { Dispatch } from './evaluator';
@@ -17,7 +18,10 @@ import type { FireEvent } from './types';
 export class DispatcherService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly notifyBridge: NotifyBridgeService
+    private readonly notifyBridge: NotifyBridgeService,
+    // Optional only for tests that build the class by hand; the module always provides it
+    // (user-ban.wiring.spec.ts).
+    @Optional() private readonly barred?: BarredAccountsService
   ) {}
 
   dispatch: Dispatch = async (fire: FireEvent): Promise<void> => {
@@ -28,6 +32,11 @@ export class DispatcherService {
       symbol: fire.symbol,
       timeframe: fire.timeframe,
     });
+    // A fire queued before the ban still reaches this worker.
+    if (await this.barred?.isBarred(fire.userId)) {
+      log.info('fire skipped: the account is not active');
+      return;
+    }
     log.info('dispatching fire');
 
     const title = `${fire.symbol} ${fire.timeframe} alert`;
