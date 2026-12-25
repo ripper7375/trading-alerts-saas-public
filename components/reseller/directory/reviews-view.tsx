@@ -7,6 +7,7 @@ import type { DirectoryItem } from '@/lib/reseller/directory';
 import type { PublicReviewDto } from '@/lib/reseller/reviews';
 
 import { DirectoryCard, countryName, flagEmoji } from './directory-card';
+import { MyReviewForm } from './my-review-form';
 
 export interface ReviewsViewProps {
   handle: string;
@@ -138,6 +139,7 @@ export function ReviewsView({
   reviews,
   page,
   totalPages,
+  reviewsOn,
 }: ReviewsViewProps): React.ReactElement {
   const { t } = useLocale();
   const listed = item?.ratingCount !== undefined;
@@ -171,6 +173,11 @@ export function ReviewsView({
           <DirectoryCard item={item} linkToReviews={false} />
         </ul>
       )}
+
+      {/* In every status, so a customer of a suspended reseller can still write (D13). */}
+      {item !== null && reviewsOn ? (
+        <MyReviewForm handle={handle} listed={listed} />
+      ) : null}
 
       {listed ? (
         <section

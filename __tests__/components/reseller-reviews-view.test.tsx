@@ -30,7 +30,24 @@ const review = (over: Partial<PublicReviewDto> = {}): PublicReviewDto => ({
   ...over,
 });
 
-beforeEach(() => window.localStorage.setItem(LOCALE_STORAGE_KEY, 'en-US'));
+jest.mock('next/navigation', () => ({
+  ...jest.requireActual('next/navigation'),
+  useRouter: () => ({ refresh: jest.fn() }),
+}));
+
+beforeEach(() => {
+  window.localStorage.setItem(LOCALE_STORAGE_KEY, 'en-US');
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      allowed: true,
+      maxStars: 5,
+      held: false,
+      review: null,
+    }),
+  })) as unknown as typeof fetch;
+});
 afterEach(() => window.localStorage.clear());
 
 function mount(props: Partial<React.ComponentProps<typeof ReviewsView>> = {}) {
@@ -112,5 +129,25 @@ describe('ReviewsView', () => {
     expect(
       screen.getByRole('link', { name: 'Back to the directory' })
     ).toHaveAttribute('href', '/reseller/directory');
+  });
+});
+
+describe('the customer form on the reviews page', () => {
+  it('is there in every partner status while reviews are on (D13)', async () => {
+    mount({
+      item: { partnerHandle: 'TONY', country: 'TH', status: 'SUSPENDED' },
+      reviews: [],
+      reviewsOn: true,
+    });
+    expect(await screen.findByText('Rate this reseller')).toBeInTheDocument();
+  });
+
+  it('is absent while reviews are off or for an unknown handle', () => {
+    mount({ reviewsOn: false });
+    mount({ item: null, reviews: [], reviewsOn: true });
+    expect(global.fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('/api/reseller/reviews/mine'),
+      expect.anything()
+    );
   });
 });
