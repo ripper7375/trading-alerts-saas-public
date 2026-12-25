@@ -77,6 +77,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-25 landing-hero-slideshow -->
+
+> **Landing hero redesign (2026-12-25): new headline layout, a five-picture audience slideshow and a link to the guest preview. On `feat/landing-hero-redesign`, in review, not merged.**
+> **Needs from Davin:** review and merge (merging deploys; no environment variable, migration or grant). Before PRO sales
+> open, switch the AI chat on (`REPLY_ENABLED`): the hero advertises conversational AI, his choice as pre-launch marketing.
+> Optional: replace pictures with generator errors (price axis `5800.00` under `3400.00`, garbled ticker words).
+> **Changed & verified:** `landing-hero.tsx`, new `hero-slideshow.tsx` and its test, five pictures in `public/`, words in
+> all 20 dictionaries. Root Jest 953 suites / 29286 passed (6 / 104 skipped), types and lint passed; browser on a local
+> dev server at desktop, laptop and 375 wide (light theme and Arabic only before the slideshow). `next build` left to CI.
+> **Unconfirmed / found:** translations are drafts; swipe is tested in Jest only, not on a touch device; the old
+> `davintrade-research-*-revised1.jpeg` pictures are unused and remain. Homepage visitors now reach `/terminal-ads`, so
+> that ad funnel's figures will include them.
+
 <!-- session 2026-12-25 drawings-free-create -->
 
 > **Drawings API now refuses FREE creation (2026-12-25): merged to `main` (PR 669, `a7801b1e`) and deployed.**
@@ -90,10 +103,3 @@ Full historical details of earlier builds live in
 > 200; a request without a sign-in gets 401 on both sides. On `main` only the held-migration check had failed when read.
 > **Unconfirmed / found:** the FREE refusal was not tried with a real account. A PRO plan that expires while the chart is
 > open can still draw until the session refreshes, and that line is not saved (no error shown). Read from code, not run.
-
-<!-- session 2026-12-25 chart-line-alerts -->
-
-> **Two-chart line alerts (2026-12-25): a PRO trader can add, list and remove an alert on the selected drawing from the top bar, and extend a trendline to the right. Built on `claude/zen-nightingale-b06925`, behind `NEXT_PUBLIC_LINE_ALERTS_ENABLED` (off).**
-> **Needs from Davin:** None for the merge; he approved commit, PR and merge (2026-12-25; flag off, no migration or grant). Before the flag goes on: the `prices:*` choice (3A/3B/3C).
-> **Changed & verified:** with `main` (`95a8d68d`) merged in, types, lint, operating docs and `next build` passed; root Jest 949 suites / 29263 passed (6 / 104 skipped); preflight `SAFE TO MERGE` with the flag line ticked. Browser: `/dev/workspace`, sample data, drawings and alerts APIs stood in.
-> **Unconfirmed / found:** nothing saved to a real database, no alert fired, no touch device. The alerts list shows `TRENDLINE · either` and `line` in English. With PR 664's right-click menu (checked in the browser), `Delete` pressed in the menu erased the drawing behind it, and so its alerts; fixed on this branch.

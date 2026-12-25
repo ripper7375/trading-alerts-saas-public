@@ -26,6 +26,8 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
+- **AI chat before PRO sales (2026-12-25) - OPEN (Davin):** the landing hero advertises conversational AI as
+  pre-launch marketing. Set `REPLY_ENABLED` before PRO is sold.
 - **Free sample codes: before the redemption check goes live (2026-12-25) - OPEN (Davin):** merged
   ([PR #661](https://github.com/ripper7375/trading-alerts-saas-public/pull/661)), migration applied, both switches
   off. In this order: (1) publish the privacy text for the device characteristics the check stores; (2) confirm
