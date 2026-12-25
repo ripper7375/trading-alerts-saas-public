@@ -1,6 +1,6 @@
 # Reseller claim on redeem and automatic activation (Stage 1)
 
-Branch `feat/reseller-claim-stage1`, from `origin/main` `a98bdbf7`. Pushed as a draft Pull Request on 2026-12-25; not merged.
+Branch `feat/reseller-claim-stage1`, from `origin/main` `a98bdbf7`. Draft [PR #672](https://github.com/ripper7375/trading-alerts-saas-public/pull/672); not merged.
 Design, contract amendment drafts and plan are in `D:\SaaS\davintrade-reseller-program\`
 (untracked): `reseller-claim-activation-and-reviews-design.md`,
 `reseller-agreement-v3.4-amendments-draft.md`, `plans/2026-12-25-reseller-claim-activation-stage1.md`.
@@ -28,13 +28,14 @@ does not mirror them and has no source change.
 ## Rollout order (merging to `main` deploys production)
 
 1. Davin applies the migration.
-2. Deploy `operation-service` (it sends the four new e-mails; older code skips unknown events, so the
-   mails queued before it would be lost).
-3. Deploy the monolith (merge). Check that the Vercel plan allows the two added crons
-   (`/api/cron/reseller-claims`, `/api/cron/reseller-queue-digest`).
-4. A lawyer reviews the v3.4 amendments; the `.docx` templates are updated and resellers sign.
-5. Publish a contact channel and handle for every reseller.
-6. Turn `reseller_claim_enabled` on.
+2. Merge. It deploys the monolith and `operation-service` together: check that both deployed, and that
+   the Vercel plan allows the two added crons (`/api/cron/reseller-claims`,
+   `/api/cron/reseller-queue-digest`).
+3. A lawyer reviews the v3.4 amendments; the `.docx` templates are updated and resellers sign.
+4. Publish a contact channel and handle for every reseller.
+5. Turn `reseller_claim_enabled` on. `operation-service` must be running the new code by now: it sends
+   the four new e-mails, and older code skips unknown events, so those mails would be lost. None of them
+   can be queued while the switch is off.
 
 The activation time shown to customers assumes an admin confirms payments every day, weekends
 included.
