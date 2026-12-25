@@ -24,6 +24,16 @@ jest.mock('@/lib/auth/auth-throttle', () => ({
 jest.mock('@/lib/reseller/redeem', () => ({
   redeemResellerCode: (...a: unknown[]) => mockRedeem(...a),
 }));
+const mockCardForCode = jest.fn();
+const mockCardForTyped = jest.fn();
+jest.mock('@/lib/reseller/seller-card', () => ({
+  sellerCardForCode: (...a: unknown[]) => mockCardForCode(...a),
+  sellerCardForTypedCode: (...a: unknown[]) => mockCardForTyped(...a),
+}));
+const mockListClaims = jest.fn();
+jest.mock('@/lib/reseller/claims', () => ({
+  listClaimsForUser: (...a: unknown[]) => mockListClaims(...a),
+}));
 const mockSample = jest.fn();
 jest.mock('@/lib/sample-code/redeem', () => ({
   redeemSampleCode: (...a: unknown[]) => mockSample(...a),
@@ -423,15 +433,96 @@ describe('POST /api/reseller/redeem', () => {
 });
 
 describe('a code registered but not yet funded', () => {
-  it('answers 200 WAITING, never with a tier or an internal id', async () => {
-    mockGetServerSession.mockResolvedValue({ user: { id: 'u1' } });
+  const claim = { codeId: 'code-1', state: 'AWAITING_PAYMENT' };
+
+  beforeEach(() => {
     mockRedeem.mockResolvedValue({ ok: true, waiting: true, codeId: 'code-1' });
-    const response = await POST(request({ code: CODE }));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    const body = await response.json();
-    expect(body).toMatchObject({ ok: true, state: 'WAITING' });
-    expect(body).not.toHaveProperty('tier');
-    expect(JSON.stringify(body)).not.toContain(CODE);
+    mockListClaims.mockResolvedValue([{ codeId: 'other' }, claim]);
+  });
+
+  it('answers 200 WAITING with that claim, never with a tier', async () => {
+    const { status, body, res } = await call(request({ code: CODE }));
+    expect(status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(body).toEqual({ ok: true, state: 'WAITING', claim });
+    expect(mockListClaims).toHaveBeenCalledWith('u1');
+  });
+
+  it('still answers WAITING when the claim cannot be read', async () => {
+    mockListClaims.mockRejectedValue(new Error('db'));
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { status, body } = await call(request({ code: CODE }));
+    expect(status).toBe(200);
+    expect(body).toEqual({ ok: true, state: 'WAITING', claim: null });
+    log.mockRestore();
+  });
+});
+
+describe('the seller card on a warning', () => {
+  const seller = { partnerHandle: 'TON' };
+  const refusal = (code: string, over: Record<string, unknown> = {}) => ({
+    ok: false,
+    code,
+    status: 409,
+    ...over,
+  });
+
+  beforeEach(() => {
+    mockCardForCode.mockResolvedValue(seller);
+    mockCardForTyped.mockResolvedValue(seller);
+  });
+
+  it('takes the seller of an unknown code from the typed text', async () => {
+    mockRedeem.mockResolvedValue(refusal('CODE_INVALID', { status: 404 }));
+    const { body } = await call(request({ code: CODE }));
+    expect(body).toEqual({ ok: false, code: 'CODE_INVALID', seller });
+    expect(mockCardForTyped).toHaveBeenCalledWith(CODE);
+    expect(mockCardForCode).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'CODE_UNAVAILABLE',
+    'CODE_ALREADY_REDEEMED',
+    'CODE_CLAIMED_BY_ANOTHER',
+  ])('takes the seller of a %s code from the database', async (code) => {
+    mockRedeem.mockResolvedValue(refusal(code, { resellerId: 'res-1' }));
+    const { body } = await call(request({ code: CODE }));
+    expect(body).toEqual({ ok: false, code, seller });
+    expect(mockCardForCode).toHaveBeenCalledWith('res-1');
+    expect(JSON.stringify(body)).not.toContain('res-1');
+  });
+
+  it('says mine and shows no seller for a code this account already used', async () => {
+    mockRedeem.mockResolvedValue(
+      refusal('CODE_ALREADY_REDEEMED', { resellerId: 'res-1', mine: true })
+    );
+    const { body } = await call(request({ code: CODE }));
+    expect(body).toEqual({
+      ok: false,
+      code: 'CODE_ALREADY_REDEEMED',
+      mine: true,
+    });
+    expect(mockCardForCode).not.toHaveBeenCalled();
+  });
+
+  it('still returns the refusal when the seller look-up fails', async () => {
+    mockRedeem.mockResolvedValue(refusal('CODE_INVALID', { status: 404 }));
+    mockCardForTyped.mockRejectedValue(new Error('db'));
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { status, body } = await call(request({ code: CODE }));
+    expect(status).toBe(404);
+    expect(body).toEqual({ ok: false, code: 'CODE_INVALID', seller: null });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('DAVIN');
+    log.mockRestore();
+  });
+
+  it('looks nothing up for a refusal that is not about the code', async () => {
+    mockRedeem.mockResolvedValue(
+      refusal('LIVE_CARD_SUBSCRIPTION', { resellerId: 'res-1' })
+    );
+    const { body } = await call(request({ code: CODE }));
+    expect(body).toEqual({ ok: false, code: 'LIVE_CARD_SUBSCRIPTION' });
+    expect(mockCardForCode).not.toHaveBeenCalled();
+    expect(mockCardForTyped).not.toHaveBeenCalled();
   });
 });
