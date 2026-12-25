@@ -276,14 +276,12 @@ export class AlertCheckerService {
     this.logger.log('Starting alert check...');
 
     try {
-      // Fetch all active alerts, except those of banned accounts (user ban, design §9.3)
-      const barred = [...((await this.barred?.barredIds()) ?? [])];
-      const activeAlerts = await this.prisma.alert.findMany({
-        where: {
-          isActive: true,
-          ...(barred.length > 0 ? { userId: { notIn: barred } } : {}),
-        },
-      });
+      // Fetch all active alerts, except those of banned accounts (user ban, design §9.3).
+      // Filtered here: a query parameter per banned account would hit the database's bind limit.
+      const barred = await this.barred?.barredIds();
+      const activeAlerts = (
+        await this.prisma.alert.findMany({ where: { isActive: true } })
+      ).filter((alert) => !barred?.has(alert.userId));
 
       this.logger.log(`Found ${activeAlerts.length} active alerts`);
 

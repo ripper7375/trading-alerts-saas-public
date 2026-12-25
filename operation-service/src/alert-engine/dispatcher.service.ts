@@ -32,7 +32,8 @@ export class DispatcherService {
       symbol: fire.symbol,
       timeframe: fire.timeframe,
     });
-    // A fire queued before the ban still reaches this worker.
+    // A fire queued before the ban still reaches this worker. Its one-shot mark is already spent:
+    // the price did cross while the account was active.
     if (await this.barred?.isBarred(fire.userId)) {
       log.info('fire skipped: the account is not active');
       return;

@@ -128,8 +128,8 @@ describe('evaluatePriceEvent with a muted user', () => {
 });
 
 describe('AlertCheckerService and a banned user', () => {
-  function harness(banned: string[]) {
-    const findMany = jest.fn().mockResolvedValue([]);
+  function harness(banned: string[], alerts: object[] = []) {
+    const findMany = jest.fn().mockResolvedValue(alerts);
     const prisma = {
       alert: { findMany },
     } as unknown as ConstructorParameters<typeof AlertCheckerService>[0];
@@ -138,17 +138,39 @@ describe('AlertCheckerService and a banned user', () => {
       {} as ConstructorParameters<typeof AlertCheckerService>[1],
       barredList(banned).service
     );
-    return { service, findMany };
+    // No price, so the check stops after asking which symbols it has to look at.
+    const price = jest.fn().mockResolvedValue(0);
+    Object.assign(service, { fetchCurrentPrice: price });
+    return { service, findMany, price };
   }
 
-  it('leaves the banned accounts out of its query', async () => {
-    const { service, findMany } = harness(['u1', 'u2']);
+  const alertOf = (userId: string, symbol: string) => ({
+    id: `alert-${userId}`,
+    userId,
+    symbol,
+    timeframe: 'M10',
+  });
+
+  it('does not check the alerts of banned accounts', async () => {
+    const { service, price } = harness(
+      ['u1', 'u2'],
+      [alertOf('u1', 'XAUUSD'), alertOf('u3', 'EURUSD')]
+    );
 
     await service.checkAlerts();
 
-    expect(findMany).toHaveBeenCalledWith({
-      where: { isActive: true, userId: { notIn: ['u1', 'u2'] } },
-    });
+    expect(price.mock.calls.map(([symbol]) => symbol)).toEqual(['EURUSD']);
+  });
+
+  // A query parameter per banned account would, past the database's bind limit, stop every
+  // alert check, so the list is applied to the rows instead.
+  it('does not put the banned ids into the query, however many there are', async () => {
+    const many = Array.from({ length: 70_000 }, (_, n) => `banned-${n}`);
+    const { service, findMany } = harness(many);
+
+    await service.checkAlerts();
+
+    expect(findMany).toHaveBeenCalledWith({ where: { isActive: true } });
   });
 
   it('asks the same query as before when nobody is banned', async () => {

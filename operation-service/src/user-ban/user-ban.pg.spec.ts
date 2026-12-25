@@ -287,6 +287,12 @@ const run = randomBytes(4).toString('hex');
       affiliate: 'SUSPENDED',
       cases: [{ ref, status: 'OPEN' }],
     });
+    await expect(
+      prisma.accountDeletionRequest.findUniqueOrThrow({
+        where: { id: `del-${id}` },
+        select: { status: true, cancelledAt: true },
+      })
+    ).resolves.toEqual({ status: 'PENDING', cancelledAt: null });
     const audit = await prisma.userBanAuditLog.findMany({
       where: { actorId: { in: ['admin-1', 'admin-2'] } },
       select: { action: true },
@@ -294,6 +300,31 @@ const run = randomBytes(4).toString('hex');
     expect(audit.map((a) => a.action)).toEqual(
       expect.arrayContaining(['BAN_APPLIED', 'TERMINATE', 'UNDO_TERMINATE'])
     );
+  });
+
+  it('lets only one of an unban and a terminate win', async () => {
+    const id = await seed();
+    const { caseRef } = await ban(id);
+    const ref = caseRef as string;
+
+    const results = await Promise.allSettled([
+      service.unban({ caseRef: ref, adminId: 'admin-1' }),
+      service.terminate({
+        caseRef: ref,
+        adminId: 'admin-2',
+        reason: 'pg spec',
+        confirmation: `TERMINATE ${ref}`,
+        stepUpToken: 'proof',
+      }),
+    ]);
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const { user, cases } = await state(id);
+    const terminated = user.accountStatus === 'TERMINATED';
+    expect(cases).toEqual([
+      { ref, status: terminated ? 'TERMINATED' : 'UNBANNED' },
+    ]);
+    expect(redis.keys.has(`ub:ban:${id}`)).toBe(terminated);
   });
 
   it('honours the allow-list row', async () => {

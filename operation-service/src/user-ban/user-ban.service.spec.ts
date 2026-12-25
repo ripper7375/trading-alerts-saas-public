@@ -469,6 +469,23 @@ describe('UserBanService.unban', () => {
     });
   });
 
+  // The tombstone has no expiry, so this is the way back when Redis was lost mid-unban.
+  it('removes the tombstone when an unban that could not reach Redis is repeated', async () => {
+    const h = fullAccount();
+    const ref = await banned(h);
+    h.redis.status = 'reconnecting';
+    await expect(
+      h.service.unban({ caseRef: ref, adminId: 'admin1' })
+    ).resolves.toMatchObject({ outcome: 'unbanned', gate: 'failed' });
+    expect(h.redis.keys.has('ub:ban:u1')).toBe(true);
+    h.redis.status = 'ready';
+
+    await expect(
+      h.service.unban({ caseRef: ref, adminId: 'admin1' })
+    ).resolves.toMatchObject({ outcome: 'already_active', gate: 'synced' });
+    expect(h.redis.keys.has('ub:ban:u1')).toBe(false);
+  });
+
   it('is idempotent', async () => {
     const h = fullAccount();
     const ref = await banned(h);
@@ -652,6 +669,45 @@ describe('UserBanService.terminate', () => {
     expect(h.db.rows('affiliateProfile')[0]).toMatchObject({
       status: 'ACTIVE',
     });
+  });
+
+  it('gives back, on undo, the deletion requests it cancelled', async () => {
+    const { h, ref } = await bannedAccount();
+    await h.service.terminate(step(ref));
+
+    await h.service.undoTerminate({
+      caseRef: ref,
+      adminId: 'admin2',
+      stepUpToken: 'another-proof',
+    });
+
+    expect(
+      h.db
+        .rows('accountDeletionRequest')
+        .map((row) => [row['id'], row['status'], row['cancelledAt'] ?? null])
+    ).toEqual([
+      ['del1', 'PENDING', null],
+      ['del2', 'CONFIRMED', null],
+      ['del3', 'COMPLETED', null],
+    ]);
+  });
+
+  it('leaves a cancelled request alone on undo when something else changed it', async () => {
+    const { h, ref } = await bannedAccount();
+    await h.service.terminate(step(ref));
+    Object.assign(h.db.rows('accountDeletionRequest')[0] as Row, {
+      status: 'EXPIRED',
+    });
+
+    await h.service.undoTerminate({
+      caseRef: ref,
+      adminId: 'admin2',
+      stepUpToken: 'another-proof',
+    });
+
+    expect(
+      h.db.rows('accountDeletionRequest').map((row) => row['status'])
+    ).toEqual(['EXPIRED', 'CONFIRMED', 'COMPLETED']);
   });
 
   it('refuses the undo after the window, and without step-up', async () => {

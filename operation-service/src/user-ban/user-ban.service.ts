@@ -5,7 +5,9 @@
  * Each action is one database transaction that locks the user row first: the state of the account,
  * the revoked sessions, the case, the cascade, the outbox event and the audit row commit together
  * or not at all. Redis is written only after the commit, by `BanGateService`; a failure there is
- * reported as `gate: 'failed'` and the database stands (the outbox delivery repeats the write).
+ * reported as `gate: 'failed'` and the database stands. The outbox delivery retries the write a
+ * few times. If those fail too, only repeating the call rewrites the keys, so a caller must treat
+ * `gate: 'failed'` as unfinished.
  *
  * No Stripe call is made here (order UB2-7): billing is flagged by the case's snapshot and left
  * alone. The affiliate and reseller cascade is record-first (UB2-8): it sets the profile status and
@@ -72,7 +74,12 @@ interface PriorStatuses {
   affiliate: ProfileBefore | null;
   reseller: ProfileBefore | null;
   /** Written by terminate, read by its undo. */
-  terminate?: { isActive: boolean; affiliate: string | null };
+  terminate?: {
+    isActive: boolean;
+    affiliate: string | null;
+    /** The account-deletion requests terminate cancelled, as they were. */
+    deletionRequests?: { id: string; status: string }[];
+  };
 }
 
 type Tx = Prisma.TransactionClient;
@@ -386,12 +393,17 @@ export class UserBanService {
         where: { id: userId },
         data: { accountStatus: 'TERMINATED', isActive: false },
       });
+      const openRequest = {
+        in: [DELETION_STATUS.PENDING, DELETION_STATUS.CONFIRMED],
+      };
+      const deletionRequests = await tx.accountDeletionRequest.findMany({
+        where: { userId, status: openRequest },
+        select: { id: true, status: true },
+      });
       await tx.accountDeletionRequest.updateMany({
         where: {
-          userId,
-          status: {
-            in: [DELETION_STATUS.PENDING, DELETION_STATUS.CONFIRMED],
-          },
+          id: { in: deletionRequests.map((request) => request.id) },
+          status: openRequest,
         },
         data: { status: DELETION_STATUS.CANCELLED, cancelledAt: now },
       });
@@ -411,6 +423,7 @@ export class UserBanService {
         terminate: {
           isActive: user.isActive,
           affiliate: affiliate?.status ?? null,
+          deletionRequests,
         },
       };
       await tx.userBanCase.update({
@@ -480,6 +493,17 @@ export class UserBanService {
         where: { id: userId },
         data: { accountStatus: 'BANNED', isActive: was?.isActive ?? true },
       });
+      // Only those still as terminate left them.
+      for (const request of was?.deletionRequests ?? []) {
+        await tx.accountDeletionRequest.updateMany({
+          where: {
+            id: request.id,
+            userId,
+            status: DELETION_STATUS.CANCELLED,
+          },
+          data: { status: request.status, cancelledAt: null },
+        });
+      }
       if (was?.affiliate) {
         await tx.affiliateProfile.updateMany({
           where: { userId, status: 'INACTIVE' },
