@@ -66,7 +66,7 @@ Full historical details of earlier builds live in
   Production; Gate G-C passed; Phase D is blocked by `D7`.
 - **PRO countdown meter on `/usage` (2026-12-21):** all three phases (hourly plan check, the countdown, the top-up history, the push) are built and committed on branch `feat/pro-countdown-meter`, not merged and not open to users; see the `pro-countdown-push` entry below for what Davin has to do first.
 - **Chart drawing (2026-12-25):** mouse drawing and saving the picture are on `main` (PR 662, `cd3e6992`); editing
-  a drawing's style and the FREE lock are in a PR approved for merge; no screen can attach a line alert yet.
+  a drawing's style and the FREE lock are on `main` (PR 665, `67a849d5`); no screen on `main` can attach a line alert yet.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
@@ -74,16 +74,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-25 chart-line-alerts -->
+
+> **Two-chart line alerts (2026-12-25): a PRO trader can add, list and remove an alert on the selected drawing from the top bar, and extend a trendline to the right. Built on `claude/zen-nightingale-b06925`, behind `NEXT_PUBLIC_LINE_ALERTS_ENABLED` (off).**
+> **Needs from Davin:** None for the merge; he approved commit, PR and merge (2026-12-25; flag off, no migration or grant). Before the flag goes on: the `prices:*` choice (3A/3B/3C).
+> **Changed & verified:** types, lint and `next build` (flag on) passed; root Jest 947 suites / 29243 passed (6 / 104 skipped). Browser: `/dev/workspace`, sample data, drawings and alerts APIs stood in.
+> **Unconfirmed / found:** nothing saved to a real database, no alert fired, no touch device. A right-click on the chart still saves the picture; a press on the alerts list within 0.3 s of the pointer moving again is taken by that hidden picture. The alerts list shows `TRENDLINE · either` and `line` in English.
+
 <!-- session 2026-12-25 chart-drawing-toolbar -->
 
-> **Two-chart drawing toolbar (2026-12-25): a drawing's text, colour and width can be edited, and FREE sees the tools locked. On `claude/great-elbakyan-db5f56`, in a PR against `main`.**
+> **Two-chart drawing toolbar (2026-12-25): a drawing's text, colour and width can be edited, and FREE sees the tools locked. Merged to `main` (PR 665, `67a849d5`).**
 > **Needs from Davin:** None. **Decided (2026-12-25):** he approved commit, PR and merge (merging deploys; no migration, grant or environment change). He was told that an expired PRO account (now FREE) can still see, move and delete drawings saved earlier and cannot draw new ones, and that the drawings API still accepts up to 10 from FREE, and approved the merge without change.
 > **Changed & verified:** an "Edit style" button in the top bar opens the selected drawing's editor; for FREE the six tools and that button lead to the upgrade modal or `/pricing` (new key in all 20 dictionaries). Also fixed: saves run one at a time (quick edits could be stored out of order), and `Delete` inside a dialog no longer erases the drawing behind it. Root Jest 945 suites / 29212 passed (6 / 104 skipped); types, lint and `next build` passed. Browser: `/dev/workspace`, sample data, drawings API stood in.
 > **Unconfirmed / found:** no save to a real database, no touch device. From the code, a text mark's box is sized for Latin letters, so a Chinese or Japanese label would overflow it.
-
-<!-- session 2026-12-25 chart-image-and-drawing -->
-
-> **Terminal chart (2026-12-25): saving the picture and mouse drawing fixed; merged to `main` (PR 662, `cd3e6992`).**
-> **Needs from Davin:** line alerts still need the `prices:*` choice (3A/3B/3C).
-> **Changed & verified:** right-click saves the whole chart (drawings, overlays, labels), also over blank space; PRO draws all six tools with the mouse, also in blank space, where slots count XAUUSD trading time (`marketTime.ts`); only one drawing is selected across the two charts, so the trash button cannot erase a second one; FREE still cannot draw. Root Jest 937 suites / 29056 passed and `next build` passed before the fast-forward to `adf8c864`; after it types, lint and 441 chart tests passed. Browser: `/dev/workspace`, sample data.
-> **Unconfirmed / found:** no save to a real database, no touch device, the native Save dialog was not completed; holidays are not in the market calendar; across a closure a sloped line's alert price (clock time) differs from the drawn line; a text mark always reads "Text".

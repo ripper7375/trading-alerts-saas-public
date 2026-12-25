@@ -203,8 +203,9 @@ search it with `Grep` instead of bulk-reading.
 - **Terminal chart line alerts & live ticks (2026-11-28) — OPEN (gated on Thai Windows VPS and an open market):**
   Phase 3: no publisher of `prices:*` found while the UI says line alerts are live; Davin chooses 3A, 3B or 3C.
   Phase 4: verify the `rates[time]` offset; needs an ADR and security sign-off. Candlesticks resolved 2026-11-29.
-  2026-12-25: no screen can attach a line alert either (the two-chart view hides that toolbar), and a trendline is
-  watched only between its two points.
+  2026-12-25: the two-chart view can add, list and remove line alerts, and extend a trendline to the right, behind
+  `NEXT_PUBLIC_LINE_ALERTS_ENABLED` (off by default: turn it on only once `prices:*` has a publisher). Also: the worker
+  prices a sloped line by clock time, the chart draws it by bar count, so they differ across market closures.
   [Plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md), [details](./history/waiting-on-details-archive-2026-12-15.md).
 - **Drawings API still accepts FREE writes (2026-12-25) — OPEN:** the two-chart view locks the tools for FREE, but
   `/api/drawings` (web and `operation-service`) still takes up to 10 drawings from a FREE account.

@@ -30,6 +30,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-25 chart-image-and-drawing: saving the chart picture and mouse drawing fixed, merged (PR 662)                                                                                                    |
 | ad-hoc      | 2026-12-23 reseller-view-bonus-m4: monthly Wise payout batches and reseller Wise recipients, behind `RESELLER_WISE_PAYOUT_ENABLED` (off), draft PR                                                       |
 | ad-hoc      | 2026-12-22 reseller-view-bonus-m3: YouTube verification behind `RESELLER_YOUTUBE_API_ENABLED` (off), merged as PR #640                                                                                   |
 | —           | PRO eligibility guardrails (2026-12-21) — Davin's PRO rules audited against the code; the money-loss gaps are closed, a no-card trial may subscribe by card, and a transfer that keeps old days now t... |
