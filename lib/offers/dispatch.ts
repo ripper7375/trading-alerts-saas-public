@@ -83,6 +83,20 @@ async function candidateUserIds(input: RecipientInput): Promise<string[]> {
   return subscriptions.map((subscription) => subscription.userId);
 }
 
+/**
+ * A banned or terminated account gets no marketing message (user ban, design §9.3). Checked here
+ * and not in `offer-rules.ts`, which money-service keeps a byte copy of for checkout.
+ */
+async function isBarredAccount(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { accountStatus: true },
+  });
+  return (
+    user?.accountStatus === 'BANNED' || user?.accountStatus === 'TERMINATED'
+  );
+}
+
 /** The users who would get the offer if it were sent now. Read-only. */
 export async function findRecipients(
   input: RecipientInput,
@@ -91,7 +105,10 @@ export async function findRecipients(
   const candidates = await candidateUserIds(input);
   const eligible: string[] = [];
   for (const userId of candidates) {
-    if (await canBeSentOffer(db, userId, input.segment, now)) {
+    if (
+      (await canBeSentOffer(db, userId, input.segment, now)) &&
+      !(await isBarredAccount(userId))
+    ) {
       eligible.push(userId);
     }
   }

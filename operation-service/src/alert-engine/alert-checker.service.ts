@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { BarredAccountsService } from '../user-ban/barred-accounts.service';
 import { NotifyBridgeService } from './notify-bridge.service';
 
 /**
@@ -106,7 +107,9 @@ export class AlertCheckerService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly notifyBridge: NotifyBridgeService
+    private readonly notifyBridge: NotifyBridgeService,
+    // Optional only for tests that build the class by hand (user-ban.wiring.spec.ts).
+    @Optional() private readonly barred?: BarredAccountsService
   ) {}
 
   /**
@@ -273,10 +276,12 @@ export class AlertCheckerService {
     this.logger.log('Starting alert check...');
 
     try {
-      // Fetch all active alerts
-      const activeAlerts = await this.prisma.alert.findMany({
-        where: { isActive: true },
-      });
+      // Fetch all active alerts, except those of banned accounts (user ban, design §9.3).
+      // Filtered here: a query parameter per banned account would hit the database's bind limit.
+      const barred = await this.barred?.barredIds();
+      const activeAlerts = (
+        await this.prisma.alert.findMany({ where: { isActive: true } })
+      ).filter((alert) => !barred?.has(alert.userId));
 
       this.logger.log(`Found ${activeAlerts.length} active alerts`);
 

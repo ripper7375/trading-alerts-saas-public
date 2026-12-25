@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 
+import { UserBanGateModule } from '../user-ban/user-ban-gate.module';
+
 import { AlertCheckerService } from './alert-checker.service';
 import { AlertCronScheduler } from './alert-cron.scheduler';
 import { AlertQueueService } from './alert-queue.service';
@@ -26,7 +28,7 @@ import { NotifyBridgeService } from './notify-bridge.service';
  * @module alert-engine/alert-engine.module
  */
 @Module({
-  imports: [ScheduleModule.forRoot()],
+  imports: [ScheduleModule.forRoot(), UserBanGateModule],
   providers: [
     DispatcherService,
     NotifyBridgeService,
