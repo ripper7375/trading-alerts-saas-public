@@ -3685,6 +3685,7 @@
   "charts.error_loading": "خطأ في تحميل الرسم البياني",
   "charts.fire_once": "تفعيل مرة واحدة ثم التعطيل",
   "charts.line_style": "نمط الخط",
+  "charts.extend_right": "تمديد إلى اليمين",
   "charts.line_width": "سُمك الخط",
   "charts.live": "مباشر",
   "charts.loading_ellipsis": "جارٍ التحميل…",

@@ -3299,6 +3299,7 @@
   "charts.error_loading": "Erro ao carregar o gráfico",
   "charts.fire_once": "Acionar uma vez e depois desativar",
   "charts.line_style": "Estilo da linha",
+  "charts.extend_right": "Prolongar para a direita",
   "charts.line_width": "Espessura da linha",
   "charts.live": "Em direto",
   "charts.loading_ellipsis": "A carregar…",

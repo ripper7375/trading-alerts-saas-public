@@ -3299,6 +3299,7 @@
   "charts.error_loading": "Fehler beim Laden des Charts",
   "charts.fire_once": "Einmal auslösen, dann deaktivieren",
   "charts.line_style": "Linienstil",
+  "charts.extend_right": "Nach rechts verlängern",
   "charts.line_width": "Linienstärke",
   "charts.live": "Live",
   "charts.loading_ellipsis": "Wird geladen…",

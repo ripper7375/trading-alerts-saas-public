@@ -34,14 +34,17 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable';
+import { usePresentation } from '@/components/workspace/presentation-context';
 import { isViewOnlyPair } from '@/lib/charts/zoom-profiles';
 import { useLocale } from '@/lib/context/locale-context';
+import { isLineAlertsEnabled } from '@/lib/features/line-alerts';
 import { cn } from '@/lib/utils';
 
 import { useOptionalChat } from '@/components/chat/chat-provider';
 import { pendingInstant } from '@/components/chat/chat-state';
 
 import { MarketContextBadge } from './ask-ai-button';
+import { requestAddAlert } from './drawing/alertRequest';
 import { requestStyleEdit } from './drawing/styleEditRequest';
 import type { DrawingType } from './drawing/types';
 import { ChartPaneLabel } from './mtf/ChartPaneLabel';
@@ -208,6 +211,37 @@ export function MtfStackedCharts({
       setSelectedIn((prev) =>
         prev[panel] === hasSelection ? prev : { ...prev, [panel]: hasSelection }
       );
+    },
+    []
+  );
+
+  // line alerts: hidden until switched on, and on the ad route, where no
+  // drawing is saved
+  const presentation = usePresentation() !== null;
+  const lineAlerts = isLineAlertsEnabled() && !presentation;
+  // which pane's selected drawing can take an alert
+  const [alertableIn, setAlertableIn] = useState({
+    upper: false,
+    lower: false,
+  });
+  const reportAlertable = useCallback(
+    (panel: 'upper' | 'lower', alertable: boolean) => {
+      setAlertableIn((prev) =>
+        prev[panel] === alertable ? prev : { ...prev, [panel]: alertable }
+      );
+    },
+    []
+  );
+  // the pane whose alerts list shows; one list at a time
+  const [alertsListIn, setAlertsListIn] = useState<'upper' | 'lower' | null>(
+    null
+  );
+  const showAlertsList = useCallback(
+    (panel: 'upper' | 'lower', open: boolean) => {
+      setAlertsListIn((prev) => {
+        if (open) return panel;
+        return prev === panel ? null : prev;
+      });
     },
     []
   );
@@ -435,6 +469,9 @@ export function MtfStackedCharts({
           if (activePanel === 'upper') setActiveTool(tool);
         }}
         onSelectionChange={(selected) => reportSelection('upper', selected)}
+        onAlertableChange={(alertable) => reportAlertable('upper', alertable)}
+        alertsPanelOpen={alertsListIn === 'upper'}
+        onAlertsPanelOpenChange={(open) => showAlertsList('upper', open)}
         priceMode={upperPriceMode}
         externalMtfEnabled={mtfEnabled}
         watermark={!isPro ? 'DavinTrade' : undefined}
@@ -453,6 +490,14 @@ export function MtfStackedCharts({
       onDeleteSelected={handleDeleteSelected}
       hasSelection={selectedIn.upper || selectedIn.lower}
       onEditStyle={requestStyleEdit}
+      onAddAlert={lineAlerts ? requestAddAlert : undefined}
+      canAddAlert={alertableIn.upper || alertableIn.lower}
+      onToggleAlerts={
+        lineAlerts
+          ? () => showAlertsList(activePanel, alertsListIn !== activePanel)
+          : undefined
+      }
+      alertsOpen={alertsListIn === activePanel}
       onUpgrade={onOpenUpgradeModal}
       priceMode={activePriceMode}
       onPriceModeChange={handlePriceModeChange}
@@ -567,6 +612,13 @@ export function MtfStackedCharts({
                   }}
                   onSelectionChange={(selected) =>
                     reportSelection('lower', selected)
+                  }
+                  onAlertableChange={(alertable) =>
+                    reportAlertable('lower', alertable)
+                  }
+                  alertsPanelOpen={alertsListIn === 'lower'}
+                  onAlertsPanelOpenChange={(open) =>
+                    showAlertsList('lower', open)
                   }
                   priceMode={lowerPriceMode}
                   watermark={!isPro ? 'DavinTrade' : undefined}

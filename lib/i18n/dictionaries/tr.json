@@ -3299,6 +3299,7 @@
   "charts.error_loading": "Grafik yüklenirken hata oluştu",
   "charts.fire_once": "Bir kez tetiklen, sonra devre dışı bırak",
   "charts.line_style": "Çizgi stili",
+  "charts.extend_right": "Sağa doğru uzat",
   "charts.line_width": "Çizgi kalınlığı",
   "charts.live": "Canlı",
   "charts.loading_ellipsis": "Yükleniyor…",

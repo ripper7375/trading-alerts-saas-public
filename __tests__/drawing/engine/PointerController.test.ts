@@ -120,7 +120,7 @@ describe('PointerController', () => {
     controller.destroy();
   });
 
-  it.each(['dialog', 'alertdialog', 'listbox'])(
+  it.each(['dialog', 'alertdialog', 'listbox', 'menu'])(
     'leaves the keys pressed in a %s open over the chart',
     (role) => {
       const { engine, controller } = setup();

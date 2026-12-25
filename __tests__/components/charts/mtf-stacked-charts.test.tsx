@@ -112,15 +112,42 @@ jest.mock('@/components/charts/drawing/DrawingLayer', () => ({
     timeframe,
     externalTool,
     onSelectionChange,
+    onAlertableChange,
+    alertsPanelOpen,
+    onAlertsPanelOpenChange,
   }: {
     timeframe: string;
     externalTool?: string | null;
     onSelectionChange?: (hasSelection: boolean) => void;
+    onAlertableChange?: (alertable: boolean) => void;
+    alertsPanelOpen?: boolean;
+    onAlertsPanelOpenChange?: (open: boolean) => void;
   }) => (
     <div
       data-testid={`drawing-layer-${timeframe}`}
       data-tool={externalTool ?? ''}
+      data-alerts-open={String(alertsPanelOpen === true)}
     >
+      <button
+        type="button"
+        data-testid={`alertable-${timeframe}`}
+        onClick={() => onAlertableChange?.(true)}
+      />
+      <button
+        type="button"
+        data-testid={`not-alertable-${timeframe}`}
+        onClick={() => onAlertableChange?.(false)}
+      />
+      <button
+        type="button"
+        data-testid={`open-alerts-${timeframe}`}
+        onClick={() => onAlertsPanelOpenChange?.(true)}
+      />
+      <button
+        type="button"
+        data-testid={`close-alerts-${timeframe}`}
+        onClick={() => onAlertsPanelOpenChange?.(false)}
+      />
       <button
         type="button"
         data-testid={`select-${timeframe}`}
@@ -152,6 +179,7 @@ jest.mock('next-auth/react', () => ({
   useSession: () => mockUseSession(),
 }));
 
+import { onAddAlertRequest } from '@/components/charts/drawing/alertRequest';
 import { onStyleEditRequest } from '@/components/charts/drawing/styleEditRequest';
 import { useFiredAlertMarkers } from '@/components/charts/drawing/useFiredAlertMarkers';
 import { MtfStackedCharts } from '@/components/charts/mtf-stacked-charts';
@@ -160,6 +188,10 @@ import {
   FALLBACK_TOTAL_HEIGHT_PX,
   paneCanvasHeights,
 } from '@/components/charts/mtf-split-layout';
+import {
+  fetchNothing,
+  PresentationProvider,
+} from '@/components/workspace/presentation-context';
 
 describe('MtfStackedCharts', () => {
   beforeEach(() => {
@@ -472,6 +504,164 @@ describe('MtfStackedCharts drawing toolbar by tier', () => {
 
     expect(asked).not.toHaveBeenCalled();
     stop();
+  });
+});
+
+/**
+ * Line alerts, from the same toolbar. They stay hidden until they are switched
+ * on: production has nothing that would fire them yet.
+ */
+describe('MtfStackedCharts line alert controls', () => {
+  const FLAG = 'NEXT_PUBLIC_LINE_ALERTS_ENABLED';
+  const flagBefore = process.env[FLAG];
+  const LOCKED = ': a PRO feature — upgrade to unlock';
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env[FLAG] = 'true';
+    localStorage.setItem(
+      LOCALE_STORAGE_KEY,
+      JSON.stringify(defaultPreferences)
+    );
+    mockUseOhlcvFeed.mockReturnValue({
+      data: null,
+      isConnected: true,
+      isLoading: false,
+      error: null,
+      source: 'db',
+      lastUpdatedAt: null,
+    } as ReturnType<typeof useOhlcvFeed>);
+    mockUseSession.mockReturnValue({ data: { user: { tier: 'PRO' } } });
+  });
+
+  afterEach(() => {
+    if (flagBefore === undefined) delete process.env[FLAG];
+    else process.env[FLAG] = flagBefore;
+  });
+
+  const addButton = () =>
+    screen.getByRole('button', { name: 'Add price alert' });
+  const listButton = () => screen.getByRole('button', { name: 'Alerts' });
+  const listOpenIn = (timeframe: string) =>
+    screen
+      .getByTestId(`drawing-layer-${timeframe}`)
+      .getAttribute('data-alerts-open');
+
+  it.each([true, false])(
+    'shows no alert control while they are switched off (PRO: %s)',
+    async (isPro) => {
+      delete process.env[FLAG];
+      render(<MtfStackedCharts symbol="XAUUSD" isPro={isPro} />);
+      await screen.findByTestId('drawing-layer-M15');
+
+      expect(
+        screen.queryByRole('button', { name: /^(Add price alert|Alerts)/ })
+      ).not.toBeInTheDocument();
+    }
+  );
+
+  it.each(['M15', 'M5'])(
+    'asks for an alert only while an alertable drawing of %s is selected',
+    async (timeframe) => {
+      render(<MtfStackedCharts symbol="XAUUSD" />);
+      await screen.findByTestId('drawing-layer-M15');
+      const asked = jest.fn();
+      const stop = onAddAlertRequest(asked);
+
+      expect(addButton()).toBeDisabled();
+      fireEvent.click(screen.getByTestId(`alertable-${timeframe}`));
+      expect(addButton()).toBeEnabled();
+      fireEvent.click(addButton());
+      expect(asked).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByTestId(`not-alertable-${timeframe}`));
+      expect(addButton()).toBeDisabled();
+      stop();
+    }
+  );
+
+  it('shows and hides the alerts list of the active chart', async () => {
+    render(<MtfStackedCharts symbol="XAUUSD" />);
+    await screen.findByTestId('drawing-layer-M15');
+    expect(listButton()).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(listButton());
+    expect(listOpenIn('M15')).toBe('true');
+    expect(listOpenIn('M5')).toBe('false');
+    expect(listButton()).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(listButton());
+    expect(listOpenIn('M15')).toBe('false');
+    expect(listButton()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('moves the list to the chart last pressed', async () => {
+    render(<MtfStackedCharts symbol="XAUUSD" />);
+    await screen.findByTestId('drawing-layer-M15');
+    fireEvent.click(listButton());
+
+    fireEvent.pointerDown(screen.getByTestId('mtf-lower-container'));
+    expect(listButton()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(listButton());
+
+    expect(listOpenIn('M5')).toBe('true');
+    expect(listOpenIn('M15')).toBe('false');
+  });
+
+  it('follows a chart that opens or closes its own list', async () => {
+    render(<MtfStackedCharts symbol="XAUUSD" />);
+    await screen.findByTestId('drawing-layer-M15');
+
+    // what a chart does once an alert of its own is created
+    fireEvent.click(screen.getByTestId('open-alerts-M5'));
+    expect(listOpenIn('M5')).toBe('true');
+
+    // the other chart closing what it does not show changes nothing
+    fireEvent.click(screen.getByTestId('close-alerts-M15'));
+    expect(listOpenIn('M5')).toBe('true');
+
+    fireEvent.click(screen.getByTestId('close-alerts-M5'));
+    expect(listOpenIn('M5')).toBe('false');
+  });
+
+  it('locks both controls for a FREE user', async () => {
+    const onOpenUpgradeModal = jest.fn();
+    render(
+      <MtfStackedCharts
+        symbol="XAUUSD"
+        isPro={false}
+        onOpenUpgradeModal={onOpenUpgradeModal}
+      />
+    );
+    await screen.findByTestId('drawing-layer-M15');
+    const asked = jest.fn();
+    const stop = onAddAlertRequest(asked);
+    // even with a saved drawing selected
+    fireEvent.click(screen.getByTestId('alertable-M15'));
+
+    for (const name of ['Add price alert', 'Alerts']) {
+      const button = screen.getByRole('button', { name: `${name}${LOCKED}` });
+      expect(button).toBeEnabled();
+      fireEvent.click(button);
+    }
+
+    expect(onOpenUpgradeModal).toHaveBeenCalledTimes(2);
+    expect(asked).not.toHaveBeenCalled();
+    expect(listOpenIn('M15')).toBe('false');
+    stop();
+  });
+
+  it('offers neither on the ad route, where nothing is saved', async () => {
+    render(
+      <PresentationProvider value={{ fetchMarket: fetchNothing }}>
+        <MtfStackedCharts symbol="XAUUSD" isPro={true} />
+      </PresentationProvider>
+    );
+    await screen.findByTestId('drawing-layer-M15');
+
+    expect(
+      screen.queryByRole('button', { name: /^(Add price alert|Alerts)/ })
+    ).not.toBeInTheDocument();
   });
 });
 

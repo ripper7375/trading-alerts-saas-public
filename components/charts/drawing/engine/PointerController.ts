@@ -10,7 +10,7 @@
  *
  * One drawing is selected across all the charts on screen: the toolbar's trash
  * button and the Delete key reach every one of them. Keys pressed in a text
- * field, or in a dialog or list open over the chart, are left to it.
+ * field, or in a dialog, list or menu open over the chart, are left to it.
  *
  * Framework-agnostic: created and disposed by DrawingLayer.
  *
@@ -24,7 +24,8 @@ const TEXT_ENTRY =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
 /** Surfaces that open over the page and have their own use for these keys. */
-const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="listbox"]';
+const OVERLAY =
+  '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]';
 
 /** The controllers of the charts on screen. */
 const onScreen = new Set<PointerController>();
@@ -87,7 +88,8 @@ export class PointerController {
     if (e.target instanceof Element) {
       // erasing a chat question must not erase the selected drawing
       if (e.target.closest(TEXT_ENTRY)) return;
-      // nor must a key meant for the style editor, or for a list it opened
+      // nor must a key meant for the style editor, for a list it opened, or for
+      // the chart's own right-click menu
       const overlay = e.target.closest(OVERLAY);
       if (overlay && !overlay.contains(this.element)) return;
     }

@@ -10,6 +10,13 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-25 chart-drawing-toolbar -->
+
+> **Two-chart drawing toolbar (2026-12-25): a drawing's text, colour and width can be edited, and FREE sees the tools locked. Merged to `main` (PR 665, `67a849d5`).**
+> **Needs from Davin:** None. **Decided (2026-12-25):** he approved commit, PR and merge (merging deploys; no migration, grant or environment change). He was told that an expired PRO account (now FREE) can still see, move and delete drawings saved earlier and cannot draw new ones, and that the drawings API still accepts up to 10 from FREE, and approved the merge without change.
+> **Changed & verified:** an "Edit style" button in the top bar opens the selected drawing's editor; for FREE the six tools and that button lead to the upgrade modal or `/pricing` (new key in all 20 dictionaries). Also fixed: saves run one at a time (quick edits could be stored out of order), and `Delete` inside a dialog no longer erases the drawing behind it. Root Jest 945 suites / 29212 passed (6 / 104 skipped); types, lint and `next build` passed. Browser: `/dev/workspace`, sample data, drawings API stood in.
+> **Unconfirmed / found:** no save to a real database, no touch device. From the code, a text mark's box is sized for Latin letters, so a Chinese or Japanese label would overflow it.
+
 <!-- session 2026-12-25 chart-image-and-drawing -->
 
 > **Terminal chart (2026-12-25): saving the picture and mouse drawing fixed; merged to `main` (PR 662, `cd3e6992`).**

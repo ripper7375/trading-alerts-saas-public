@@ -3299,6 +3299,7 @@
   "charts.error_loading": "चार्ट लोड करने में त्रुटि",
   "charts.fire_once": "एक बार ट्रिगर करें, फिर बंद करें",
   "charts.line_style": "लाइन स्टाइल",
+  "charts.extend_right": "दाईं ओर बढ़ाएँ",
   "charts.line_width": "लाइन की मोटाई",
   "charts.live": "लाइव",
   "charts.loading_ellipsis": "लोड हो रहा है…",

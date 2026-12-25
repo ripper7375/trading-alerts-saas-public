@@ -1352,6 +1352,7 @@
   "charts.error_loading": "圖表加載出錯",
   "charts.fire_once": "觸發一次後停用",
   "charts.line_style": "線型",
+  "charts.extend_right": "向右延伸",
   "charts.line_width": "線寬",
   "charts.live": "即時",
   "charts.loading_ellipsis": "載入中…",
