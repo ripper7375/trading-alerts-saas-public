@@ -6091,5 +6091,6 @@
   "pricing.renews_yearly": "Kart ödemeleri, Ayarlar → Faturalandırma bölümünden iptal edene kadar her yıl otomatik yenilenir.",
   "terms.operator": "DavinTrade AI, XAUUSD altın fiyatı referans verileri için bir nicel analiz hizmetidir ve şu işletme tarafından yürütülür:",
   "terms.adults_only": "Hesap oluşturmak veya aktivasyon kodu kullanmak için en az 18 yaşında olmalısınız.",
-  "pricing.unavailable": "Fiyatlar geçici olarak gösterilemiyor. Lütfen sayfayı yenileyin."
+  "pricing.unavailable": "Fiyatlar geçici olarak gösterilemiyor. Lütfen sayfayı yenileyin.",
+  "charts.drawing.tool_pro_locked": "{tool}: PRO özelliği — kilidi açmak için yükseltin"
 }

@@ -6091,5 +6091,6 @@
   "pricing.renews_yearly": "Pembayaran kad diperbaharui secara automatik setiap tahun sehingga anda membatalkannya di Tetapan → Pengebilan.",
   "terms.operator": "DavinTrade AI ialah perkhidmatan analisis kuantitatif untuk data rujukan harga emas XAUUSD, dikendalikan oleh:",
   "terms.adults_only": "Anda mesti berumur sekurang-kurangnya 18 tahun untuk membuat akaun atau menebus kod pengaktifan.",
-  "pricing.unavailable": "Harga tidak tersedia buat sementara waktu. Sila muat semula halaman."
+  "pricing.unavailable": "Harga tidak tersedia buat sementara waktu. Sila muat semula halaman.",
+  "charts.drawing.tool_pro_locked": "{tool}: ciri PRO — naik taraf untuk membukanya"
 }

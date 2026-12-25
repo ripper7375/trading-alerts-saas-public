@@ -6091,5 +6091,6 @@
   "pricing.renews_yearly": "Kartenzahlungen verlängern sich automatisch jedes Jahr, bis Sie unter Einstellungen → Abrechnung kündigen.",
   "terms.operator": "DavinTrade AI ist ein quantitativer Analysedienst für XAUUSD-Goldpreis-Referenzdaten, betrieben von:",
   "terms.adults_only": "Sie müssen mindestens 18 Jahre alt sein, um ein Konto zu erstellen oder einen Aktivierungscode einzulösen.",
-  "pricing.unavailable": "Die Preise sind vorübergehend nicht verfügbar. Bitte laden Sie die Seite neu."
+  "pricing.unavailable": "Die Preise sind vorübergehend nicht verfügbar. Bitte laden Sie die Seite neu.",
+  "charts.drawing.tool_pro_locked": "{tool}: eine PRO-Funktion – jetzt upgraden"
 }

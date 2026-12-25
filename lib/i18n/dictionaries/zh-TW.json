@@ -6091,5 +6091,6 @@
   "pricing.renews_yearly": "信用卡付款每年自動續訂，直至您於「設定 → 帳單」取消。",
   "terms.operator": "DavinTrade AI 是一項針對 XAUUSD 黃金價格參考資料的量化分析服務，營運者為：",
   "terms.adults_only": "建立帳戶或兌換啟用碼須年滿 18 歲。",
-  "pricing.unavailable": "價格暫時無法顯示，請重新整理頁面。"
+  "pricing.unavailable": "價格暫時無法顯示，請重新整理頁面。",
+  "charts.drawing.tool_pro_locked": "{tool}：PRO 功能 — 升級以解鎖"
 }

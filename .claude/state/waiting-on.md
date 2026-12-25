@@ -206,6 +206,8 @@ search it with `Grep` instead of bulk-reading.
   2026-12-25: no screen can attach a line alert either (the two-chart view hides that toolbar), and a trendline is
   watched only between its two points.
   [Plan](../../docs/architecture/TERMINAL-CHART-OHLCV-ARCHITECTURE-AND-PLAN.md), [details](./history/waiting-on-details-archive-2026-12-15.md).
+- **Drawings API still accepts FREE writes (2026-12-25) — OPEN:** the two-chart view locks the tools for FREE, but
+  `/api/drawings` (web and `operation-service`) still takes up to 10 drawings from a FREE account.
 - **Database ledger & Wave 2 scaling (2026-09-01..10-24) — OPEN:**
   `20260214000000_rag_dual_memory` marked applied in `_prisma_migrations` with 0 tables created (execute
   SQL manually when needed); Redis T5 latency decision (Unit R); Unit P-operation & F4 push/review;

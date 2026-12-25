@@ -8,6 +8,9 @@
  * - Component 8: Chart display mode toggles (Bar vs Candlestick)
  * - Component 9: M5 Overlay toggle button (relocated from chart divider)
  *
+ * The drawing tools are PRO only: for a FREE user they are shown locked, and a
+ * press takes the upgrade path.
+ *
  * On a view-only timeframe profile (`H1 - M15`, `H4 - H1`) the drawing toolbar
  * and the M5 Overlay button are not there; a `TF Profile : H1 - M15` label
  * takes the toolbar's place. The indicator toggles, the Padlock TF button and
@@ -30,7 +33,9 @@ import {
   EyeOff,
   Lock,
   Unlock,
+  Palette,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import type { ComponentType } from 'react';
 
 import type { DrawingType } from '@/components/charts/drawing/types';
@@ -69,6 +74,12 @@ export interface MtfTopBarProps {
   activeTool: DrawingType | null;
   onSelectTool: (tool: DrawingType | null) => void;
   onDeleteSelected?: () => void;
+  /** Whether a drawing of either pane is selected. */
+  hasSelection?: boolean;
+  /** Opens the style editor of the selected drawing. */
+  onEditStyle?: () => void;
+  /** A FREE user's press on a locked tool. Omitted, the pricing page opens. */
+  onUpgrade?: (() => void) | undefined;
   priceMode: 'CANDLE' | 'BAR' | 'HIDE';
   onPriceModeChange: (mode: 'CANDLE' | 'BAR' | 'HIDE') => void;
   isPro: boolean;
@@ -142,6 +153,9 @@ export function MtfTopBar({
   activeTool,
   onSelectTool,
   onDeleteSelected,
+  hasSelection = false,
+  onEditStyle,
+  onUpgrade,
   priceMode,
   onPriceModeChange,
   isPro,
@@ -156,6 +170,22 @@ export function MtfTopBar({
   lowerTimeframe = 'M5',
 }: MtfTopBarProps): React.JSX.Element {
   const { t } = useLocale();
+  const router = useRouter();
+  const upgrade = onUpgrade ?? (() => router.push('/pricing'));
+  /** The name of a tool as a FREE user reads it. */
+  const lockedName = (tool: string): string =>
+    t(
+      'charts.drawing.tool_pro_locked',
+      '{tool}: a PRO feature — upgrade to unlock'
+    ).replace('{tool}', tool);
+  const editStyleName = t('charts.drawing.edit_style', 'Edit style');
+  const editStyleLabel = isPro ? editStyleName : lockedName(editStyleName);
+  const lockBadge = (
+    <Lock
+      aria-hidden="true"
+      className="absolute bottom-0.5 end-0.5 h-2.5 w-2.5 text-amber-500"
+    />
+  );
   const viewOnly = isViewOnlyPair(upperTimeframe, lowerTimeframe);
   /** `{upper}` and `{lower}` of a sentence about the two panes. */
   const withPanes = (text: string): string =>
@@ -181,7 +211,10 @@ export function MtfTopBar({
           {TOOLS.map((tool) => {
             const Icon = tool.icon;
             const isActive = activeTool === tool.id;
-            const label = t(tool.key, tool.fallback);
+            // the cursor draws nothing, so it is not locked
+            const locked = !isPro && tool.id !== null;
+            const name = t(tool.key, tool.fallback);
+            const label = locked ? lockedName(name) : name;
             return (
               <Button
                 key={tool.id ?? 'select'}
@@ -190,19 +223,35 @@ export function MtfTopBar({
                 className={cn(
                   'h-7 w-7 rounded-md text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground',
                   isActive &&
-                    'shadow-xs border border-[#2962FF] bg-[#2962FF]/20 font-bold text-[#2962FF] dark:text-blue-400'
+                    'shadow-xs border border-[#2962FF] bg-[#2962FF]/20 font-bold text-[#2962FF] dark:text-blue-400',
+                  locked && 'relative'
                 )}
-                onClick={() => onSelectTool(tool.id)}
+                onClick={() => (locked ? upgrade() : onSelectTool(tool.id))}
                 title={label}
                 aria-label={label}
               >
                 <Icon className="h-3.5 w-3.5" />
+                {locked && lockBadge}
               </Button>
             );
           })}
           {onDeleteSelected && (
             <>
               <div className="mx-0.5 h-4 w-px bg-border/60" />
+              {onEditStyle && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="relative h-7 w-7 rounded-md text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground"
+                  onClick={isPro ? onEditStyle : upgrade}
+                  disabled={isPro && !hasSelection}
+                  title={editStyleLabel}
+                  aria-label={editStyleLabel}
+                >
+                  <Palette className="h-3.5 w-3.5" />
+                  {!isPro && lockBadge}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
@@ -217,6 +266,14 @@ export function MtfTopBar({
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </>
+          )}
+          {!isPro && (
+            <span
+              data-testid="drawing-tools-pro-badge"
+              className="mx-0.5 shrink-0 rounded bg-amber-500/20 px-1 text-[9px] font-bold text-amber-700 dark:text-amber-400"
+            >
+              PRO
+            </span>
           )}
         </div>
       )}

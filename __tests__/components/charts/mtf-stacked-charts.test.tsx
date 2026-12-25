@@ -42,9 +42,10 @@ function render(ui: React.ReactElement, options?: RenderOptions) {
   });
 }
 
+const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({
   usePathname: () => '/terminal',
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 jest.mock('@/hooks/use-ohlcv-feed', () => ({
@@ -104,18 +105,32 @@ const appliedChartHeights = (
   jest.requireMock('lightweight-charts') as { __appliedHeights: number[] }
 ).__appliedHeights;
 
+// the two hidden buttons stand in for a press on a drawing of this chart, and off it
 jest.mock('@/components/charts/drawing/DrawingLayer', () => ({
   DrawingLayer: ({
     timeframe,
     externalTool,
+    onSelectionChange,
   }: {
     timeframe: string;
     externalTool?: string | null;
+    onSelectionChange?: (hasSelection: boolean) => void;
   }) => (
     <div
       data-testid={`drawing-layer-${timeframe}`}
       data-tool={externalTool ?? ''}
-    />
+    >
+      <button
+        type="button"
+        data-testid={`select-${timeframe}`}
+        onClick={() => onSelectionChange?.(true)}
+      />
+      <button
+        type="button"
+        data-testid={`deselect-${timeframe}`}
+        onClick={() => onSelectionChange?.(false)}
+      />
+    </div>
   ),
 }));
 
@@ -136,6 +151,7 @@ jest.mock('next-auth/react', () => ({
   useSession: () => mockUseSession(),
 }));
 
+import { onStyleEditRequest } from '@/components/charts/drawing/styleEditRequest';
 import { useFiredAlertMarkers } from '@/components/charts/drawing/useFiredAlertMarkers';
 import { MtfStackedCharts } from '@/components/charts/mtf-stacked-charts';
 import {
@@ -248,7 +264,8 @@ describe('MtfStackedCharts', () => {
     render(<MtfStackedCharts symbol="XAUUSD" isPro={isPro} />);
     const layer = await screen.findByTestId('drawing-layer-M15');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Horizontal Line' }));
+    // a FREE user's button is named as locked
+    fireEvent.click(screen.getByRole('button', { name: /^Horizontal Line/ }));
 
     expect(layer.getAttribute('data-tool')).toBe(armed);
   });
@@ -280,6 +297,143 @@ describe('MtfStackedCharts', () => {
     const timeframes = mockUseOhlcvFeed.mock.calls.map((c) => c[1]);
     expect(timeframes).toContain('M1');
     expect(timeframes).toContain('M5');
+  });
+});
+
+/**
+ * The toolbar above the two charts. A PRO user edits the selected drawing from
+ * it; a FREE user sees which tools PRO unlocks.
+ */
+describe('MtfStackedCharts drawing toolbar by tier', () => {
+  const LOCKED = ': a PRO feature — upgrade to unlock';
+  const DRAWING_BUTTONS = [
+    'Horizontal Line',
+    'Trendline',
+    'Parallel Channel',
+    'Fib Retracement',
+    'Fib Extension',
+    'Text',
+    'Edit style',
+  ];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    localStorage.setItem(
+      LOCALE_STORAGE_KEY,
+      JSON.stringify(defaultPreferences)
+    );
+    mockUseOhlcvFeed.mockReturnValue({
+      data: null,
+      isConnected: true,
+      isLoading: false,
+      error: null,
+      source: 'db',
+      lastUpdatedAt: null,
+    } as ReturnType<typeof useOhlcvFeed>);
+    mockUseSession.mockReturnValue({ data: { user: { tier: 'PRO' } } });
+  });
+
+  const editButton = () => screen.getByRole('button', { name: 'Edit style' });
+
+  it.each(['M15', 'M5'])(
+    'offers the style editor while a drawing of the %s chart is selected',
+    async (timeframe) => {
+      render(<MtfStackedCharts symbol="XAUUSD" />);
+      await screen.findByTestId('drawing-layer-M15');
+      const asked = jest.fn();
+      const stop = onStyleEditRequest(asked);
+
+      expect(editButton()).toBeDisabled();
+      fireEvent.click(screen.getByTestId(`select-${timeframe}`));
+      expect(editButton()).toBeEnabled();
+      fireEvent.click(editButton());
+      expect(asked).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByTestId(`deselect-${timeframe}`));
+      expect(editButton()).toBeDisabled();
+      stop();
+    }
+  );
+
+  it('keeps the editor offered when the selection moves to the other chart', async () => {
+    render(<MtfStackedCharts symbol="XAUUSD" />);
+    await screen.findByTestId('drawing-layer-M15');
+
+    fireEvent.click(screen.getByTestId('select-M15'));
+    fireEvent.click(screen.getByTestId('select-M5'));
+    fireEvent.click(screen.getByTestId('deselect-M15'));
+
+    expect(editButton()).toBeEnabled();
+  });
+
+  it('shows a PRO user no locked tool', async () => {
+    render(<MtfStackedCharts symbol="XAUUSD" />);
+    await screen.findByTestId('drawing-layer-M15');
+
+    expect(
+      screen.queryByRole('button', { name: /a PRO feature/ })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('drawing-tools-pro-badge')
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows a FREE user every drawing tool as locked', async () => {
+    render(<MtfStackedCharts symbol="XAUUSD" isPro={false} />);
+    await screen.findByTestId('drawing-layer-M15');
+
+    for (const name of DRAWING_BUTTONS) {
+      const button = screen.getByRole('button', { name: `${name}${LOCKED}` });
+      expect(button).toBeEnabled();
+      expect(button).toHaveAttribute('title', `${name}${LOCKED}`);
+    }
+    expect(screen.getByTestId('drawing-tools-pro-badge')).toHaveTextContent(
+      'PRO'
+    );
+  });
+
+  it('sends a FREE press on a locked tool to the upgrade modal', async () => {
+    const onOpenUpgradeModal = jest.fn();
+    render(
+      <MtfStackedCharts
+        symbol="XAUUSD"
+        isPro={false}
+        onOpenUpgradeModal={onOpenUpgradeModal}
+      />
+    );
+    const layer = await screen.findByTestId('drawing-layer-M15');
+
+    for (const name of DRAWING_BUTTONS) {
+      fireEvent.click(screen.getByRole('button', { name: `${name}${LOCKED}` }));
+    }
+
+    expect(onOpenUpgradeModal).toHaveBeenCalledTimes(DRAWING_BUTTONS.length);
+    expect(layer.getAttribute('data-tool')).toBe('');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('sends a FREE press to the pricing page when there is no upgrade modal', async () => {
+    render(<MtfStackedCharts symbol="XAUUSD" isPro={false} />);
+    await screen.findByTestId('drawing-layer-M15');
+
+    fireEvent.click(screen.getByRole('button', { name: `Trendline${LOCKED}` }));
+
+    expect(mockPush).toHaveBeenCalledWith('/pricing');
+  });
+
+  it('keeps a FREE user from the editor even with a saved drawing selected', async () => {
+    render(<MtfStackedCharts symbol="XAUUSD" isPro={false} />);
+    await screen.findByTestId('drawing-layer-M15');
+    const asked = jest.fn();
+    const stop = onStyleEditRequest(asked);
+
+    fireEvent.click(screen.getByTestId('select-M15'));
+    fireEvent.click(
+      screen.getByRole('button', { name: `Edit style${LOCKED}` })
+    );
+
+    expect(asked).not.toHaveBeenCalled();
+    stop();
   });
 });
 
