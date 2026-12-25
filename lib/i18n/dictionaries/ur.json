@@ -6091,5 +6091,21 @@
   "pricing.renews_yearly": "کارڈ کی ادائیگیاں ہر سال خود بخود تجدید ہوتی ہیں جب تک آپ ترتیبات ← بلنگ میں منسوخ نہ کریں۔",
   "terms.operator": "DavinTrade AI سونے XAUUSD کی حوالہ جاتی قیمت کے ڈیٹا کی مقداری تجزیاتی خدمت ہے، جسے چلاتا ہے:",
   "terms.adults_only": "اکاؤنٹ بنانے یا ایکٹیویشن کوڈ استعمال کرنے کے لیے آپ کی عمر کم از کم 18 سال ہونی چاہیے۔",
-  "pricing.unavailable": "قیمتیں عارضی طور پر دستیاب نہیں۔ براہِ کرم صفحہ تازہ کریں۔"
+  "pricing.unavailable": "قیمتیں عارضی طور پر دستیاب نہیں۔ براہِ کرم صفحہ تازہ کریں۔",
+  "charts.share.menu_save": "تصویر محفوظ کریں",
+  "charts.share.menu_copy": "تصویر کاپی کریں",
+  "charts.share.menu_share": "تصویر سوشل میڈیا پر شیئر کریں",
+  "charts.share.title": "چارٹ کی تصویر شیئر کریں",
+  "charts.share.description": "یہ تصویر آپ کا چارٹ ہے جیسا وہ اس وقت نظر آ رہا ہے۔",
+  "charts.share.device": "اس ڈیوائس کی کسی ایپ سے شیئر کریں",
+  "charts.share.device_hint": "تصویر ساتھ ہی جاتی ہے، محفوظ کرنے کی ضرورت نہیں۔",
+  "charts.share.choose": "پوسٹ کرنے کی جگہ منتخب کریں",
+  "charts.share.copied": "تصویر کاپی ہو گئی۔",
+  "charts.share.copy_failed": "آپ کا براؤزر تصویر کاپی نہیں کر سکا۔ اس کے بجائے ڈاؤن لوڈ کریں۔",
+  "charts.share.saved": "تصویر ڈاؤن لوڈ ہو گئی۔",
+  "charts.share.share_failed": "شیئر نہیں ہو سکا۔ نیچے سے کوئی پلیٹ فارم منتخب کریں۔",
+  "charts.share.paste_step": "{platform} کھولیں، پھر تصویر چسپاں کرنے کے لیے لکھنے کی جگہ پر {keys} دبائیں۔",
+  "charts.share.paste_step_touch": "{platform} کھولیں، پھر لکھنے کی جگہ کو دبا کر رکھیں اور پیسٹ منتخب کریں۔",
+  "charts.share.upload_step": "{platform} کھولیں، نئی پوسٹ بنائیں اور ڈاؤن لوڈ کی ہوئی تصویر منتخب کریں۔",
+  "charts.share.open": "{platform} کھولیں"
 }

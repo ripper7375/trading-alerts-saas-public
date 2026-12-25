@@ -13,6 +13,7 @@ import {
   render as rtlRender,
   screen,
   fireEvent,
+  within,
   type RenderOptions,
 } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from '@jest/globals';
@@ -253,18 +254,55 @@ describe('MtfStackedCharts', () => {
     expect(layer.getAttribute('data-tool')).toBe(armed);
   });
 
+  // two charts share the screen: each button shares the one it sits on
+  it.each([
+    ['mtf-upper-container', 'M15'],
+    ['mtf-lower-container', 'M5'],
+  ])('shares from the button on %s the %s chart', async (testId, timeframe) => {
+    mockUseOhlcvFeed.mockReturnValue({
+      data: {
+        symbol: 'XAUUSD',
+        timeframe,
+        ohlcv: [{ time: 1704067200, open: 1, high: 2, low: 0, close: 1 }],
+        metadata: { timestamp: 1704067200, bars: 1 },
+      },
+      isConnected: true,
+      isLoading: false,
+      error: null,
+      source: 'db',
+      lastUpdatedAt: null,
+    } as ReturnType<typeof useOhlcvFeed>);
+    // jsdom encodes no picture and makes no address for one
+    const toBlob = jest
+      .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+      .mockImplementation((done) => done(new Blob(['png'])));
+    URL.createObjectURL = () => 'blob:chart';
+    URL.revokeObjectURL = () => {};
+
+    render(<MtfStackedCharts symbol="XAUUSD" isPro={true} />);
+    const pane = within(screen.getByTestId(testId));
+    fireEvent.click(
+      pane.getByRole('button', { name: `Share chart image (${timeframe})` })
+    );
+
+    expect(
+      await screen.findByRole('img', { name: `XAUUSD ${timeframe}` })
+    ).not.toBeNull();
+    toBlob.mockRestore();
+  });
+
   it.each(['mtf-upper-container', 'mtf-lower-container'])(
-    'saves the chart picture from the blank part of %s',
+    'opens the chart picture menu from the blank part of %s',
     async (testId) => {
       render(<MtfStackedCharts symbol="XAUUSD" isPro={true} />);
       await screen.findByTestId('drawing-layer-M15');
       const pane = screen.getByTestId(testId);
 
-      pane.dispatchEvent(
-        new MouseEvent('pointerdown', { bubbles: true, button: 2 })
-      );
+      fireEvent.contextMenu(pane);
 
-      expect(pane.querySelector('canvas[data-chart-snapshot]')).not.toBeNull();
+      expect(
+        screen.getByRole('menuitem', { name: 'Share image to social media' })
+      ).not.toBeNull();
     }
   );
 

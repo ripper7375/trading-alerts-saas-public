@@ -6091,5 +6091,21 @@
   "pricing.renews_yearly": "Los pagos con tarjeta se renuevan automáticamente cada año hasta que canceles en Configuración → Facturación.",
   "terms.operator": "DavinTrade AI es un servicio de análisis cuantitativo para datos de referencia del precio del oro XAUUSD, operado por:",
   "terms.adults_only": "Debes tener al menos 18 años para crear una cuenta o canjear un código de activación.",
-  "pricing.unavailable": "Los precios no están disponibles temporalmente. Actualiza la página."
+  "pricing.unavailable": "Los precios no están disponibles temporalmente. Actualiza la página.",
+  "charts.share.menu_save": "Guardar imagen",
+  "charts.share.menu_copy": "Copiar imagen",
+  "charts.share.menu_share": "Compartir imagen en redes sociales",
+  "charts.share.title": "Compartir imagen del gráfico",
+  "charts.share.description": "La imagen es tu gráfico tal como se ve ahora mismo.",
+  "charts.share.device": "Compartir con una app de este dispositivo",
+  "charts.share.device_hint": "La imagen va incluida, sin necesidad de guardarla.",
+  "charts.share.choose": "Elige dónde publicar",
+  "charts.share.copied": "Imagen copiada.",
+  "charts.share.copy_failed": "Tu navegador no pudo copiar la imagen. Descárgala en su lugar.",
+  "charts.share.saved": "Imagen descargada.",
+  "charts.share.share_failed": "No se pudo compartir. Elige una plataforma abajo.",
+  "charts.share.paste_step": "Abre {platform} y pulsa {keys} donde escribes para pegar la imagen.",
+  "charts.share.paste_step_touch": "Abre {platform}, mantén pulsado donde escribes y elige Pegar.",
+  "charts.share.upload_step": "Abre {platform}, crea una publicación nueva y elige la imagen descargada.",
+  "charts.share.open": "Abrir {platform}"
 }

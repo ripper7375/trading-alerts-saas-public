@@ -6091,5 +6091,21 @@
   "pricing.renews_yearly": "信用卡付款每年自動續訂，直至您於「設定 → 帳單」取消。",
   "terms.operator": "DavinTrade AI 是一項針對 XAUUSD 黃金價格參考資料的量化分析服務，營運者為：",
   "terms.adults_only": "建立帳戶或兌換啟用碼須年滿 18 歲。",
-  "pricing.unavailable": "價格暫時無法顯示，請重新整理頁面。"
+  "pricing.unavailable": "價格暫時無法顯示，請重新整理頁面。",
+  "charts.share.menu_save": "儲存圖片",
+  "charts.share.menu_copy": "複製圖片",
+  "charts.share.menu_share": "分享圖片到社群媒體",
+  "charts.share.title": "分享圖表圖片",
+  "charts.share.description": "圖片就是您目前看到的圖表。",
+  "charts.share.device": "使用此裝置上的應用程式分享",
+  "charts.share.device_hint": "圖片會一併傳送，不需另外儲存。",
+  "charts.share.choose": "選擇發佈平台",
+  "charts.share.copied": "圖片已複製。",
+  "charts.share.copy_failed": "瀏覽器無法複製圖片，請改為下載。",
+  "charts.share.saved": "圖片已下載。",
+  "charts.share.share_failed": "分享未成功，請在下方選擇平台。",
+  "charts.share.paste_step": "開啟 {platform}，在輸入框中按 {keys} 貼上圖片。",
+  "charts.share.paste_step_touch": "開啟 {platform}，長按輸入框並選擇「貼上」。",
+  "charts.share.upload_step": "開啟 {platform}，建立新貼文並選擇下載的圖片。",
+  "charts.share.open": "開啟 {platform}"
 }
