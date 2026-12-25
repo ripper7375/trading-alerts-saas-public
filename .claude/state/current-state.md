@@ -79,8 +79,8 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-25 drawings-free-create -->
 
-> **Drawings API now refuses FREE creation (2026-12-25): committed on `fix/drawings-free-create`, not pushed or merged.**
-> **Needs from Davin:** approve push, PR and merge (merging deploys Vercel and `operation-service`; no migration, grant or
+> **Drawings API now refuses FREE creation (2026-12-25): PR open from `fix/drawings-free-create`, not merged.**
+> **Needs from Davin:** approve the merge (merging deploys Vercel and `operation-service`; no migration, grant or
 > environment change). `PATCH` still accepts a FREE style change (colour, width, text); he had it committed without a block.
 > **Changed & verified:** `POST /api/drawings` and `operation-service` `POST /drawings` answer 403
 > `Drawing tools are a PRO feature` to any tier but PRO; `DRAWING_LIMITS.FREE` is 0; OpenAPI part 21 says so. `GET`, `PATCH`
