@@ -65,8 +65,9 @@ Full historical details of earlier builds live in
   `43a2caa1`) and the `H1`/`H4` backend ([PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557), `cbee4ab6`) are on `main`; the menu is off in
   Production; Gate G-C passed; Phase D is blocked by `D7`.
 - **PRO countdown meter on `/usage` (2026-12-21):** all three phases (hourly plan check, the countdown, the top-up history, the push) are built and committed on branch `feat/pro-countdown-meter`, not merged and not open to users; see the `pro-countdown-push` entry below for what Davin has to do first.
-- **Chart drawing (2026-12-25):** mouse drawing and saving the picture are in a PR, not merged; no screen can
-  attach a line alert yet.
+- **Chart drawing and sharing (2026-12-25):** mouse drawing and saving the picture are merged
+  ([PR #662](https://github.com/ripper7375/trading-alerts-saas-public/pull/662)); sharing a chart picture is in a PR,
+  not merged; no screen can attach a line alert yet.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
@@ -74,16 +75,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-25 chart-share-social -->
+
+> **Chart sharing (2026-12-25): a right-click menu and a share button on each chart, on `feat/chart-share-image`, in a PR against `main`, not merged.**
+> **Needs from Davin:** merge it (this deploys); then try one real paste per platform, and the share sheet on an iPhone.
+> **Changed & verified:** right-click on a chart opens its own menu (save, copy, share) in place of the browser's; a share button at each chart's top left opens the same dialog (10 platforms, and the device's share sheet where there is one); nothing is uploaded. New `chart-share.ts`, `chart-image-menu.tsx`, `share-chart-dialog.tsx`; `charts.share.*` in all 20 dictionaries. Types, lint, root Jest 946 suites / 29210 passed (6 suites skipped), `next build` passed. Browser: a temporary page with sample bars (removed), desktop, 375 px and dark.
+> **Unconfirmed / found:** no real post to any platform, no real share sheet or iPhone; the test browser refuses clipboard writes, so a successful copy was simulated; translations are drafts; "Inspect" is no longer in the chart's right-click menu.
+
 <!-- session 2026-12-25 chart-image-and-drawing -->
 
 > **Terminal chart (2026-12-25): saving the picture and mouse drawing fixed, on `fix/chart-image-export`, in a PR against `main`, not merged.**
 > **Needs from Davin:** merge it (this deploys); then start the two proposed sessions one at a time (line alerts; toolbar text/colour editing and a FREE lock). Line alerts also still need the `prices:*` choice (3A/3B/3C).
 > **Changed & verified:** right-click saves the whole chart (drawings, overlays, labels), also over blank space; PRO draws all six tools with the mouse, also in blank space, where slots count XAUUSD trading time (`marketTime.ts`); only one drawing is selected across the two charts, so the trash button cannot erase a second one; FREE still cannot draw. Root Jest 937 suites / 29056 passed and `next build` passed before the fast-forward to `adf8c864`; after it types, lint and 441 chart tests passed. Browser: `/dev/workspace`, sample data.
 > **Unconfirmed / found:** no save to a real database, no touch device, the native Save dialog was not completed; holidays are not in the market calendar; across a closure a sloped line's alert price (clock time) differs from the drawn line; a text mark always reads "Text".
-
-<!-- session 2026-12-23 reseller-view-bonus-m4 -->
-
-> **Reseller View Bonus v2, Milestone 4 (2026-12-23): monthly Wise payout batches and reseller Wise recipients, behind `RESELLER_WISE_PAYOUT_ENABLED` (off), on `feat/reseller-view-bonus-m4`, in a draft PR against `main`, not merged.**
-> **Needs from Davin:** sign off the `money-service` change before the merge; close Pre-M4. **Done:** he applied the two `2026122203/04` migrations to `<PROD_DB>`. **Decided:** keep the bounce hold and the sweep bound; the notice wording waits for M0 / polish.
-> **Changed & verified:** types (both apps), lint, audit, operating docs 0; root Jest 905 suites / 28100 passed plus 4 new screen tests; money-service 93 suites / 1785 passed; PG 18 specs 53 (as `money_svc`) + 44 passed.
-> **Unconfirmed / found:** nothing ran against real Wise; no screen was viewed in a browser; `next build` not run; translations are drafts. Details: [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m4.md).

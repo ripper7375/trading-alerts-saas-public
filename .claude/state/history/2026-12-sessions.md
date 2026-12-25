@@ -10,6 +10,13 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-23 reseller-view-bonus-m4 -->
+
+> **Reseller View Bonus v2, Milestone 4 (2026-12-23): monthly Wise payout batches and reseller Wise recipients, behind `RESELLER_WISE_PAYOUT_ENABLED` (off), on `feat/reseller-view-bonus-m4`, in a draft PR against `main`, not merged.**
+> **Needs from Davin:** sign off the `money-service` change before the merge; close Pre-M4. **Done:** he applied the two `2026122203/04` migrations to `<PROD_DB>`. **Decided:** keep the bounce hold and the sweep bound; the notice wording waits for M0 / polish.
+> **Changed & verified:** types (both apps), lint, audit, operating docs 0; root Jest 905 suites / 28100 passed plus 4 new screen tests; money-service 93 suites / 1785 passed; PG 18 specs 53 (as `money_svc`) + 44 passed.
+> **Unconfirmed / found:** nothing ran against real Wise; no screen was viewed in a browser; `next build` not run; translations are drafts. Details: [handoff](../../../docs/handoffs/2026-12-22-reseller-view-bonus-m4.md).
+
 <!-- session 2026-12-22 reseller-view-bonus-m3 -->
 
 > **Reseller View Bonus v2, Milestone 3 (2026-12-22): YouTube OAuth and Analytics API verification, behind `RESELLER_YOUTUBE_API_ENABLED` (off). MERGED as [PR #640](https://github.com/ripper7375/trading-alerts-saas-public/pull/640) (`02cabbd0`); migration `20261222020000_reseller_view_bonus_v2_m3` applied to `<PROD_DB>`; Vercel live, Railway skipped; the five new variables are deliberately unset.**
