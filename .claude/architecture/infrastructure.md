@@ -78,19 +78,18 @@ related_docs:
   `engines.node` is `24.x` in the three NestJS services and `>=24.0.0` in the monolith and `frontend/`; `packages/types` stays `>=22.0.0`.
   Every CI workflow runs Node 24 and `.nvmrc` says `24`. Vercel maps the monolith to the latest 24.x and rolls patch releases itself. All four
   Railway services build from Dockerfiles, so the image tags and digests set the patches, raised by hand at each security
-  release: `operation-service` and `operation-service-worker` from `operation-service/Dockerfile` (live on 24.22.3 since
-  2026-11-29, `c86e8091`), `railway-gateway` from `railway-gateway/Dockerfile` (Node 24.22.3 and Python 3.11.18,
-  `7fbac9d0`) and `money-service` from `money-service/Dockerfile` (24.22.3, `3db3cea8`; healthcheck `/health`, draining
-  seconds 30), all live since 2026-11-29.
+  release: `operation-service` and `operation-service-worker` from `operation-service/Dockerfile`, `railway-gateway`
+  from `railway-gateway/Dockerfile` (Node and Python 3.11.18) and `money-service` from `money-service/Dockerfile`
+  (healthcheck `/health`, draining seconds 30). All pin Node 24.24.0, and the build logs of 2026-12-25 show Railway
+  pulling that image.
   Railway stops reading `railway.toml` / `railway.json` on **2027-01-01**, and the dashboard builder still says Railpack.
   Which major Railway used before the Node 24 change was never confirmed. The chat stack's two Dockerfiles
   (`infra/contabo-chat-stack/apps/server`, `apps/bot-worker`) say `node:22-alpine` since 2026-10-22; the VPS picks them up only through the rebuild in
   `docs/runbooks/contabo-chat-stack.md`.
 - **Node patch floor (2026-12-09): 22.24.0 / 24.24.0**, set by the Node.js security release of 2026-12-09 (24.24.0 fixes four
-  High CVEs in `http2`, `tls` and `crypto`). The three service Dockerfiles pin 24.24.0; the bullet above still records what was
-  last verified live (24.22.3) until the deploys are read back. `security/security-inventory.yaml` still holds the 2026-11-11
-  floors: raise them in a `security-override` PR after the deploys. What the repository cannot pin (the chat VPS image, Vercel)
-  still has to be read from a build log or `node -v`.
+  High CVEs in `http2`, `tls` and `crypto`). The Railway images are on it (bullet above).
+  `security/security-inventory.yaml` still holds the 2026-11-11 floors: raise them in a `security-override` PR.
+  What the repository cannot pin (the chat VPS image, Vercel) still has to be read from a build log or `node -v`.
 - **dLocal has no production account and is to be retired** (2026-11-23, Davin; first item of [waiting-on](../state/waiting-on.md)). It declined to open one for DavinTrade, so every dLocal
   rule below (the key, the webhook claim, the stacked expiry, the S4 deploy) describes code that can only run in the sandbox until the retirement order removes it. DavinTrade has not launched.
 - **money-service refuses to guess its public URL or its dLocal key** (Remediation 6.5): Stripe checkout needs `NEXTAUTH_URL`, dLocal create-payment needs

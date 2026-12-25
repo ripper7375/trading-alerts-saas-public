@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-12-17
+updated_at: 2026-12-25
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -137,16 +137,15 @@ search it with `Grep` instead of bulk-reading.
   `davintrade-pre-launch-security-check-lists/WS-19-handoff-2026-12-16.md`.
 
 - **Node 24.22.3 floor & Brotli guard (`e6fd6494`, 2026-11-12) — OPEN (Davin):**
-  Developer machine and all four Railway services are on `24.22.3`; details moved 2026-12-15 to
-  [resolved-waiting-on.md](./history/resolved-waiting-on.md).
-  **Open:** the gateway's first closed-bar cycle on the new image (market closed at the deploy); the first real
-  `money-service` webhook deliveries (runbook B.4), also the launch-day 415 check; verify patch >= `22.23.5` /
-  `24.22.3` on Vercel and chat VPS; optional `zstd` refusal decision; draining seconds on the other three
-  services (no variable, Railway default `0`, read 2026-11-30). Steps:
+  Details moved 2026-12-15 to [resolved-waiting-on.md](./history/resolved-waiting-on.md).
+  **Open:** the gateway's first closed-bar cycle on its Dockerfile image; the first real `money-service` webhook
+  deliveries (runbook B.4), also the launch-day 415 check; optional `zstd` refusal decision; draining seconds on the
+  other three services (no variable, Railway default `0`, read 2026-11-30). Steps:
   [railway-services-deploy](../../docs/runbooks/railway-services-deploy.md).
-- **Node.js security release of 2026-12-09 — WATCH (Davin):** HIGH on `26.x`/`24.x`/`22.x`
-  ([notice](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)). After release: check CVEs, raise
-  the three `*/Dockerfile` tags (ask Davin), chat stack image, Vercel, dev machine. [Details](./history/waiting-on-details-archive-2026-12-15.md).
+- **Node.js security release of 2026-12-09, floor `22.24.0` / `24.24.0` — OPEN (Davin):** Railway is done (build logs of
+  2026-12-25 pull `24.24.0`). **Open:** dev machines (computer 1 read `24.22.3` on 2026-12-25; computer 2 not read);
+  the Vercel patch (not read); the chat VPS image (restore checklist below); `node_runtime_floors` in
+  `security/security-inventory.yaml` still `24.22.3` / `22.23.5` (`security-override` PR).
 - **pnpm CVE-2026-145650 (2026-12-08) — NOT AFFECTED, 2 reads open (Davin):** `pnpm --version` on computer 2; Vercel
   and Railway install settings. Any move to pnpm 12 must be `>= 12.10.0`. [Details](./history/waiting-on-details-archive-2026-12-15.md).
 - **Railway Config as Code cutoff 2027-01-01 — nothing has to move (Davin: optional):** after the first deploy past
