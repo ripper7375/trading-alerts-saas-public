@@ -87,3 +87,78 @@ describe('drawing persistence', () => {
     );
   });
 });
+
+/**
+ * The style editor saves on every keystroke. Two requests for one drawing in
+ * flight can reach the server in either order, and the older label would stay.
+ */
+describe('drawing persistence with edits in quick succession', () => {
+  /** A server whose PATCH stays open until the test answers it. */
+  function slowServer() {
+    const patched: string[] = [];
+    const posted: string[] = [];
+    const answers: (() => void)[] = [];
+    const fn = async (
+      _url: string,
+      init?: { method?: string; body?: string }
+    ): Promise<{ ok: boolean; json: () => Promise<unknown> }> => {
+      if (init?.method === 'POST') {
+        posted.push(JSON.parse(init.body ?? '{}').style.text);
+        const id = `srv_${posted.length}`;
+        return { ok: true, json: async () => ({ drawing: { id } }) };
+      }
+      if (init?.method === 'PATCH') {
+        patched.push(JSON.parse(init.body ?? '{}').style.text);
+        await new Promise<void>((resolve) => answers.push(resolve));
+      }
+      return { ok: true, json: async () => ({ success: true }) };
+    };
+    const answer = (): void => answers.shift()?.();
+    return { fn, patched, posted, answer };
+  }
+
+  const label = (id: string, text: string): MarkSnapshot => ({
+    ...hline(id, 1980),
+    type: 'TEXT',
+    style: { ...style, text },
+  });
+
+  const idle = (): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('holds a later save back until the earlier one is answered', async () => {
+    const server = slowServer();
+    const p = createDrawingPersistence('XAUUSD', 'M15', server.fn);
+    await p.sync([label('local_1', 'S')]);
+
+    const saves = [p.sync([label('local_1', 'Su')])];
+    await idle();
+    saves.push(p.sync([label('local_1', 'Sup')]));
+    saves.push(p.sync([label('local_1', 'Supp')]));
+    await idle();
+    expect(server.patched).toEqual(['Su']);
+
+    server.answer();
+    await idle();
+    // only the latest of the edits that waited is sent
+    expect(server.patched).toEqual(['Su', 'Supp']);
+
+    server.answer();
+    await Promise.all(saves);
+  });
+
+  it('knows the server id of a mark whose save is still waiting', async () => {
+    const server = slowServer();
+    const p = createDrawingPersistence('XAUUSD', 'M15', server.fn);
+    await p.sync([label('local_1', 'a')]);
+    const first = p.sync([label('local_1', 'b')]);
+    await idle();
+
+    const second = p.sync([label('local_1', 'b'), label('local_2', 'new')]);
+    const id = p.resolveServerId('local_2');
+    server.answer();
+
+    await expect(id).resolves.toBe('srv_2');
+    await Promise.all([first, second]);
+  });
+});

@@ -73,7 +73,13 @@ export function AlertsPanel({
   const du = drawingUsage(tier, drawingCount);
 
   return (
-    <div className="absolute right-2 top-2 z-10 flex max-h-[90%] w-72 flex-col rounded-lg border border-slate-200 bg-white/95 text-slate-700 shadow-lg dark:border-[#2a2e39] dark:bg-[#1e222d]/95 dark:text-[#d1d4dc]">
+    // a dialog, so a Delete or Backspace pressed in it does not reach the
+    // selected drawing behind (`PointerController`)
+    <div
+      role="dialog"
+      aria-label={t('alerts.page_title', 'Alerts')}
+      className="absolute right-2 top-2 z-10 flex max-h-[90%] w-72 flex-col rounded-lg border border-slate-200 bg-white/95 text-slate-700 shadow-lg dark:border-[#2a2e39] dark:bg-[#1e222d]/95 dark:text-[#d1d4dc]"
+    >
       <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 dark:border-[#2a2e39]">
         <span className="text-sm font-semibold">
           {t('alerts.page_title', 'Alerts')}

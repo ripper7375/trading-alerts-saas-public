@@ -23,11 +23,13 @@ import {
   type Time,
 } from 'lightweight-charts';
 import { useSession } from 'next-auth/react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { usePresentation } from '@/components/workspace/presentation-context';
+import { isLineAlertsEnabled } from '@/lib/features/line-alerts';
 
 import { AlertDialog, type LineAlertValues } from './AlertDialog';
+import { onAddAlertRequest } from './alertRequest';
 import { AlertsPanel } from './AlertsPanel';
 import { DrawingEngine } from './engine/DrawingEngine';
 import { PointerController } from './engine/PointerController';
@@ -37,6 +39,7 @@ import {
   type DrawingPersistence,
 } from './persistence';
 import { StyleEditor } from './StyleEditor';
+import { onStyleEditRequest } from './styleEditRequest';
 import { Toolbar } from './Toolbar';
 import { type Tier } from './tierUsage';
 import type { DrawingStyle, DrawingType, MarkSnapshot } from './types';
@@ -53,6 +56,14 @@ interface DrawingLayerProps {
   hideToolbar?: boolean;
   externalTool?: DrawingType | null;
   onActiveToolChange?: (tool: DrawingType | null) => void;
+  /** Whether a drawing of this chart is selected, for a toolbar outside it. */
+  onSelectionChange?: (hasSelection: boolean) => void;
+  /** Whether the selected drawing of this chart can take a line alert. */
+  onAlertableChange?: (alertable: boolean) => void;
+  /** Whether this chart's alerts list shows. Omitted, the layer decides. */
+  alertsPanelOpen?: boolean;
+  /** The layer opened or closed its alerts list. */
+  onAlertsPanelOpenChange?: (open: boolean) => void;
 }
 
 export function DrawingLayer({
@@ -65,6 +76,10 @@ export function DrawingLayer({
   hideToolbar = false,
   externalTool,
   onActiveToolChange,
+  onSelectionChange,
+  onAlertableChange,
+  alertsPanelOpen,
+  onAlertsPanelOpenChange,
 }: DrawingLayerProps): React.JSX.Element {
   const engineRef = useRef<DrawingEngine | null>(null);
   const persistenceRef = useRef<DrawingPersistence | null>(null);
@@ -75,6 +90,10 @@ export function DrawingLayer({
   onMarksChangeRef.current = onMarksChange;
   const onActiveToolChangeRef = useRef(onActiveToolChange);
   onActiveToolChangeRef.current = onActiveToolChange;
+  const onSelectionChangeRef = useRef(onSelectionChange);
+  onSelectionChangeRef.current = onSelectionChange;
+  const onAlertableChangeRef = useRef(onAlertableChange);
+  onAlertableChangeRef.current = onAlertableChange;
 
   const [activeTool, setActiveTool] = useState<DrawingType | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
@@ -92,7 +111,13 @@ export function DrawingLayer({
   const [styleType, setStyleType] = useState<DrawingType | null>(null);
   const [styleValue, setStyleValue] = useState<DrawingStyle | null>(null);
 
-  const [alertsPanelOpen, setAlertsPanelOpen] = useState(false);
+  const lineAlerts = isLineAlertsEnabled();
+  const [ownPanelOpen, setOwnPanelOpen] = useState(false);
+  const panelOpen = alertsPanelOpen ?? ownPanelOpen;
+  const setPanelOpen = (open: boolean): void => {
+    setOwnPanelOpen(open);
+    onAlertsPanelOpenChange?.(open);
+  };
   const [drawingCount, setDrawingCount] = useState(0);
   const [alertsRefreshKey, setAlertsRefreshKey] = useState(0);
 
@@ -104,6 +129,20 @@ export function DrawingLayer({
     : session?.user?.tier === 'PRO' || session?.user?.tier === 'FREE'
       ? session.user.tier
       : 'FREE';
+
+  // does nothing while no drawing of this chart is selected
+  const openStyleEditor = useCallback((): void => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const style = engine.getSelectedStyle();
+    if (!style) return;
+    setStyleType(engine.getSelectedType());
+    setStyleValue(style);
+    setStyleOpen(true);
+  }, []);
+
+  // the toolbar above two stacked charts asks for the editor from outside
+  useEffect(() => onStyleEditRequest(openStyleEditor), [openStyleEditor]);
 
   useEffect(() => {
     // a tool is armed, or a mark is selected or being drawn
@@ -123,6 +162,8 @@ export function DrawingLayer({
     };
 
     let cancelled = false;
+    // how many drawings there were, to tell a deletion from an edit
+    let count = 0;
     const persistence = presentation
       ? createInMemoryPersistence()
       : createDrawingPersistence(symbol, timeframe);
@@ -132,16 +173,24 @@ export function DrawingLayer({
       onOverlayActiveChange: onActiveChange,
       onSelectionChange: (id) => {
         setHasSelection(id !== null);
-        setCanAddAlert(
-          id !== null && engine.getSelectedAlertLevels().length > 0
-        );
+        const alertable =
+          id !== null && engine.getSelectedAlertLevels().length > 0;
+        setCanAddAlert(alertable);
+        onSelectionChangeRef.current?.(id !== null);
+        onAlertableChangeRef.current?.(alertable);
       },
       onActiveToolChange: (tool) => {
         setActiveTool(tool);
         onActiveToolChangeRef.current?.(tool);
       },
       onMarksChange: (snaps) => {
-        void persistence.sync(snaps); // autosave (create/update/delete diff)
+        const deleted = snaps.length < count;
+        count = snaps.length;
+        // autosave (create/update/delete diff)
+        void persistence.sync(snaps).then(() => {
+          // a deleted drawing takes its alerts with it: read the list again
+          if (deleted) setAlertsRefreshKey((k) => k + 1);
+        });
         setDrawingCount(snaps.length);
         onMarksChangeRef.current?.(snaps);
       },
@@ -152,6 +201,7 @@ export function DrawingLayer({
     void persistence.load().then((snaps) => {
       if (cancelled) return;
       if (snaps.length > 0) engine.loadMarks(snaps);
+      count = engine.getSnapshots().length;
       setDrawingCount(snaps.length);
     });
 
@@ -180,6 +230,9 @@ export function DrawingLayer({
       engine.destroy();
       engineRef.current = null;
       persistenceRef.current = null;
+      // the drawings leave with the engine, and the selection with them
+      onSelectionChangeRef.current?.(false);
+      onAlertableChangeRef.current?.(false);
     };
   }, [chart, series, symbol, timeframe, presentation]);
 
@@ -199,9 +252,10 @@ export function DrawingLayer({
     engineRef.current?.deleteSelected();
   };
 
-  const handleAddAlert = (): void => {
+  // does nothing while no drawing of this chart can take an alert
+  const openAlertDialog = useCallback((): void => {
     // V8: line alerts are PRO-exclusive (server enforces too); a presentation saves nothing to alert on.
-    if (tier !== 'PRO' || presentation) return;
+    if (!lineAlerts || tier !== 'PRO' || presentation) return;
     const engine = engineRef.current;
     if (!engine) return;
     const levels = engine.getSelectedAlertLevels();
@@ -210,7 +264,9 @@ export function DrawingLayer({
     setAlertLevels(levels);
     setAlertError(null);
     setAlertOpen(true);
-  };
+  }, [lineAlerts, tier, presentation]);
+
+  useEffect(() => onAddAlertRequest(openAlertDialog), [openAlertDialog]);
 
   const handleAlertSubmit = async (values: LineAlertValues): Promise<void> => {
     const persistence = persistenceRef.current;
@@ -240,22 +296,12 @@ export function DrawingLayer({
       }
       setAlertOpen(false);
       setAlertsRefreshKey((k) => k + 1);
-      setAlertsPanelOpen(true);
+      setPanelOpen(true);
     } catch {
       setAlertError('Network error — please try again.');
     } finally {
       setAlertSubmitting(false);
     }
-  };
-
-  const handleEditStyle = (): void => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    const style = engine.getSelectedStyle();
-    if (!style) return;
-    setStyleType(engine.getSelectedType());
-    setStyleValue(style);
-    setStyleOpen(true);
   };
 
   const handleStyleChange = (patch: Partial<DrawingStyle>): void => {
@@ -270,24 +316,24 @@ export function DrawingLayer({
           chartHeight={chartHeight}
           activeTool={activeTool}
           hasSelection={hasSelection}
-          canAddAlert={canAddAlert}
+          canAddAlert={lineAlerts && canAddAlert}
           isPro={tier === 'PRO'}
-          alertsOpen={alertsPanelOpen}
+          alertsOpen={panelOpen}
           onSelectTool={handleSelectTool}
           onDelete={handleDelete}
-          onAddAlert={handleAddAlert}
-          onEditStyle={handleEditStyle}
-          onToggleAlerts={() => setAlertsPanelOpen((o) => !o)}
+          onAddAlert={openAlertDialog}
+          onEditStyle={openStyleEditor}
+          onToggleAlerts={() => setPanelOpen(!panelOpen)}
         />
       )}
-      {alertsPanelOpen && (
+      {lineAlerts && panelOpen && (
         <AlertsPanel
           symbol={symbol}
           timeframe={timeframe}
           tier={tier}
           drawingCount={drawingCount}
           refreshKey={alertsRefreshKey}
-          onClose={() => setAlertsPanelOpen(false)}
+          onClose={() => setPanelOpen(false)}
         />
       )}
       <StyleEditor
@@ -296,6 +342,7 @@ export function DrawingLayer({
         type={styleType}
         style={styleValue}
         onChange={handleStyleChange}
+        offerExtendRight={lineAlerts}
       />
       <AlertDialog
         open={alertOpen}
