@@ -79,14 +79,20 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-25 theme-toggle-stale-tab -->
 
-> **Theme toggle no longer replaces the site with the error page (2026-12-25): branch `fix/theme-toggle-crash`, PR open, not merged.**
-> **Needs from Davin:** review and merge (merging deploys; no migration or grant). Optional: set
-> `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` in Vercel (Production and Preview) so tabs opened before a deploy keep working.
-> **Changed & verified:** `appearance-provider.tsx` catches a failed save; new `appearance-provider-save-failure.test.tsx`
-> failed before and passes after; the 12 theme tests, ESLint and Prettier passed. Reproduced on production with a tab
-> opened before a deploy (`UnrecognizedActionError`). Full suite and build left to CI.
-> **Unconfirmed / found:** not tried on a deployed build. In an old tab the choice is still not saved until reload. The
-> global error page stays in English for an Arabic visitor (cause unknown; separate session).
+> **Theme toggle no longer replaces the site with the error page (2026-12-25): merged to `main` (PR 675, `4a5f812d`) and
+> deployed.**
+> **Needs from Davin:** None for this fix. A tab opened before the deploy still runs the old code: reload it once.
+> **Changed & verified:** `appearance-provider.tsx` catches a failed save; `appearance-provider-save-failure.test.tsx`
+> failed before and passes after; all 29 PR checks green. Reproduced before the fix with a tab opened before a deploy
+> (`UnrecognizedActionError`).
+> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged); no error logs on the
+> new deployment when read. On davintrade.app the toggle saved (200), and with the save faked to fail the theme still
+> changed and the page stayed. The migration-history check failed on the known unapplied
+> `20261114000000_add_trendline_context_tables`.
+> **Unconfirmed / found:** `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` is now set for Production (checked by name only). Not yet
+> shown that action ids survive a deploy: the theme save id began `409f7e0c` on this one, so compare after the next. In an
+> old tab the choice is still not saved until reload. The global error page stays in English for an Arabic visitor
+> (separate session).
 
 <!-- session 2026-12-25 reseller-claim-activation -->
 
