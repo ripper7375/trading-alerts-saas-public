@@ -1,18 +1,37 @@
 /**
  * Bodies of the internal user-ban endpoints. The global ValidationPipe refuses unknown fields, so a
- * caller cannot set a trigger, a mode or an actor type through them.
+ * caller cannot set a trigger, a mode, an actor type or the acting admin through them: `adminId`
+ * comes from the session. A step-up proof travels in a header, not here.
+ *
+ * Free text is cleaned before it is validated (order UB3-13): control and bidirectional-override
+ * characters are removed, line breaks and tabs stay.
  */
 
+import { Transform } from 'class-transformer';
 import {
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   Length,
   Matches,
   MaxLength,
+  Min,
 } from 'class-validator';
 
 const CASE_REF = /^BC-[0-9A-HJKMNP-TV-Z]{6}$/;
+
+/** C0 and C1 controls but tab and line feed, then the bidirectional marks and isolates. */
+const UNSAFE_CHARACTERS =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
+const CleanText = (): PropertyDecorator =>
+  Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value.replace(/\r\n?/g, '\n').replace(UNSAFE_CHARACTERS, '').trim()
+      : value
+  );
 
 export class ManualBanDto {
   @IsString()
@@ -20,42 +39,34 @@ export class ManualBanDto {
   @MaxLength(64)
   userId!: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(64)
-  adminId!: string;
-
+  @CleanText()
   @IsString()
   @Length(3, 450)
   reason!: string;
 }
 
-class CaseActionDto {
+export class CaseRefDto {
   @Matches(CASE_REF)
   caseRef!: string;
+}
 
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(64)
-  adminId!: string;
+/** An action that changes a case names the version the administrator was looking at. */
+export class CaseActionDto extends CaseRefDto {
+  @IsInt()
+  @Min(0)
+  expectedVersion!: number;
 }
 
 export class UnbanDto extends CaseActionDto {
   @IsOptional()
+  @CleanText()
   @IsString()
   @MaxLength(1000)
   note?: string;
 }
 
-/** A missing step-up proof is answered by the service (401 `STEP_UP_REQUIRED`), not as a bad body. */
-export class UndoTerminateDto extends CaseActionDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(4096)
-  stepUpToken?: string;
-}
-
-export class TerminateDto extends UndoTerminateDto {
+export class TerminateDto extends CaseActionDto {
+  @CleanText()
   @IsString()
   @Length(3, 1000)
   reason!: string;
@@ -63,4 +74,11 @@ export class TerminateDto extends UndoTerminateDto {
   @IsString()
   @MaxLength(64)
   confirmation!: string;
+}
+
+export class NoteDto extends CaseRefDto {
+  @CleanText()
+  @IsString()
+  @Length(3, 1000)
+  text!: string;
 }

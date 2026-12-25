@@ -1,39 +1,215 @@
 /**
- * UB-2b: the internal endpoints through a real Nest HTTP pipeline, with the same validation pipe
- * and exception filter as the service. Only the holder of the service token reaches them.
+ * UB-3a: the internal user-ban routes through a real Nest HTTP pipeline, with the service's
+ * validation pipe and exception filter and the REAL guards. Only an administrator's own session
+ * opens them (order UB-3, K1); `adminId` comes from that session.
  */
 
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import hkdf from '@panva/hkdf';
+import { EncryptJWT, SignJWT } from 'jose';
 import request from 'supertest';
 
+import { clearUserActiveCache } from '../auth/user-active.util';
 import { AllExceptionsFilter } from '../common/filters/all-exceptions.filter';
+import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
 
 import { UserBanController } from './user-ban.controller';
 import { UserBanService } from './user-ban.service';
 
-const TOKEN = 'svc-token-for-tests';
+const SECRET = 'test-nextauth-secret-value-not-real';
+const SVC_TOKEN = 'svc-token-for-tests';
+const REF = 'BC-ABC123';
 
-describe('UserBanController (internal endpoints)', () => {
+const account = (role: string, twoFactorEnabled: boolean) => ({
+  isActive: true,
+  deletedAt: null,
+  sessionVersion: 0,
+  role,
+  tier: 'FREE',
+  accountStatus: 'ACTIVE',
+  twoFactorEnabled,
+});
+
+const ACCOUNTS: Record<string, ReturnType<typeof account>> = {
+  'admin-1': account('ADMIN', true),
+  'admin-no2fa': account('ADMIN', false),
+  'user-1': account('USER', true),
+};
+
+async function sessionToken(
+  id: string,
+  claims: Record<string, unknown> = {}
+): Promise<string> {
+  const key = await hkdf(
+    'sha256',
+    SECRET,
+    '',
+    'NextAuth.js Generated Encryption Key',
+    32
+  );
+  return new EncryptJWT({
+    id,
+    email: `${id}@example.com`,
+    role: ACCOUNTS[id]?.role,
+    tier: 'FREE',
+    authTime: Math.floor(Date.now() / 1000),
+    mfa: true,
+    ...claims,
+  })
+    .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
+    .setIssuedAt()
+    .setExpirationTime('1h')
+    .encrypt(key);
+}
+
+let proofs = 0;
+function stepUpProof(subject = 'admin-1'): Promise<string> {
+  proofs += 1;
+  return new SignJWT({ purpose: 'user_ban_stepup' })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer('davintrade-2fa')
+    .setAudience('operation-service:user-ban')
+    .setSubject(subject)
+    .setJti(`jti-${proofs}`)
+    .setIssuedAt()
+    .setExpirationTime('120s')
+    .sign(new TextEncoder().encode(SECRET));
+}
+
+const versioned = { caseRef: REF, expectedVersion: 0 };
+
+/** Every route with a body it accepts, the service method behind it and what that method gets. */
+const ROUTES = [
+  {
+    route: 'ban',
+    method: 'manualBan',
+    body: { userId: 'u1', reason: 'SQL probing' },
+    stepUp: false,
+    asAdmin: true,
+  },
+  {
+    route: 'unban',
+    method: 'unban',
+    body: { ...versioned, note: 'false positive' },
+    stepUp: false,
+    asAdmin: true,
+  },
+  {
+    route: 'terminate',
+    method: 'terminate',
+    body: {
+      ...versioned,
+      reason: 'repeated attacks',
+      confirmation: `TERMINATE ${REF}`,
+    },
+    stepUp: true,
+    asAdmin: true,
+  },
+  {
+    route: 'cancel-termination-request',
+    method: 'cancelTerminationRequest',
+    body: versioned,
+    stepUp: false,
+    asAdmin: true,
+  },
+  {
+    route: 'undo-terminate',
+    method: 'undoTerminate',
+    body: versioned,
+    stepUp: true,
+    asAdmin: true,
+  },
+  {
+    route: 'resync',
+    method: 'resync',
+    body: { caseRef: REF },
+    stepUp: false,
+    asAdmin: false,
+  },
+  {
+    route: 'seen',
+    method: 'markSeen',
+    body: { caseRef: REF },
+    stepUp: false,
+    asAdmin: false,
+  },
+  {
+    route: 'note',
+    method: 'addNote',
+    body: { caseRef: REF, text: 'checked by hand' },
+    stepUp: false,
+    asAdmin: true,
+  },
+] as const;
+
+const bodyOf = (route: string): Record<string, unknown> => ({
+  ...ROUTES.find((entry) => entry.route === route)!.body,
+});
+
+describe('UserBanController (admin routes)', () => {
   let app: INestApplication;
-  const originalToken = process.env['SVC_TOKEN'];
-  const service = {
-    manualBan: jest.fn(),
-    unban: jest.fn(),
-    terminate: jest.fn(),
-    undoTerminate: jest.fn(),
+  const originalSecret = process.env['NEXTAUTH_SECRET'];
+  const originalSvcToken = process.env['SVC_TOKEN'];
+  const service = Object.fromEntries(
+    ROUTES.map(({ method }) => [method, jest.fn()])
+  ) as Record<(typeof ROUTES)[number]['method'], jest.Mock>;
+
+  const spent = new Set<string>();
+  const redisClient = {
+    status: 'ready',
+    set: async (key: string) => {
+      if (spent.has(key)) return null;
+      spent.add(key);
+      return 'OK';
+    },
+  };
+  const prisma = {
+    user: {
+      findUnique: async ({ where }: { where: { id: string } }) =>
+        ACCOUNTS[where.id] ?? null,
+    },
   };
 
-  const post = (path: string, body: object, token: string | null = TOKEN) => {
-    const call = request(app.getHttpServer()).post(path).send(body);
-    return token === null ? call : call.set('Authorization', `Bearer ${token}`);
+  const post = async (
+    route: string,
+    body: object,
+    options: { token?: string | null; proof?: string | null } = {}
+  ) => {
+    const token =
+      options.token === undefined
+        ? await sessionToken('admin-1')
+        : options.token;
+    const proof =
+      options.proof === undefined ? await stepUpProof() : options.proof;
+    let call = request(app.getHttpServer())
+      .post(`/internal/user-ban/${route}`)
+      .send(body);
+    if (token !== null) call = call.set('Authorization', `Bearer ${token}`);
+    if (proof !== null) call = call.set('X-UserBan-Step-Up', proof);
+    return call;
+  };
+
+  const noServiceCall = (): void => {
+    for (const mock of Object.values(service)) {
+      expect(mock).not.toHaveBeenCalled();
+    }
   };
 
   beforeAll(async () => {
-    process.env['SVC_TOKEN'] = TOKEN;
+    process.env['NEXTAUTH_SECRET'] = SECRET;
+    process.env['SVC_TOKEN'] = SVC_TOKEN;
     const moduleRef = await Test.createTestingModule({
       controllers: [UserBanController],
-      providers: [{ provide: UserBanService, useValue: service }],
+      providers: [
+        { provide: UserBanService, useValue: service },
+        { provide: PrismaService, useValue: prisma },
+        {
+          provide: RedisService,
+          useValue: { getClient: () => redisClient },
+        },
+      ],
     }).compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(
@@ -49,93 +225,166 @@ describe('UserBanController (internal endpoints)', () => {
 
   afterAll(async () => {
     await app.close();
-    if (originalToken === undefined) delete process.env['SVC_TOKEN'];
-    else process.env['SVC_TOKEN'] = originalToken;
+    if (originalSecret === undefined) delete process.env['NEXTAUTH_SECRET'];
+    else process.env['NEXTAUTH_SECRET'] = originalSecret;
+    if (originalSvcToken === undefined) delete process.env['SVC_TOKEN'];
+    else process.env['SVC_TOKEN'] = originalSvcToken;
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service.manualBan.mockResolvedValue({
-      outcome: 'banned',
-      caseRef: 'BC-ABC123',
-      gate: 'synced',
+    clearUserActiveCache();
+    redisClient.status = 'ready';
+    for (const mock of Object.values(service)) {
+      mock.mockResolvedValue({ caseRef: REF });
+    }
+  });
+
+  describe.each(ROUTES)(
+    'POST $route',
+    ({ route, method, body, stepUp, asAdmin }) => {
+      it.each<[string, () => Promise<string | null>, number, string | null]>([
+        ['no token', async () => null, 401, null],
+        ['the service token', async () => SVC_TOKEN, 401, null],
+        [
+          'a user who is no admin',
+          () => sessionToken('user-1'),
+          403,
+          'ADMIN_REQUIRED',
+        ],
+        [
+          'an admin without two-factor',
+          () => sessionToken('admin-no2fa'),
+          403,
+          'ADMIN_2FA_REQUIRED',
+        ],
+        [
+          'an admin session with no second factor',
+          () => sessionToken('admin-1', { mfa: undefined }),
+          403,
+          'ADMIN_MFA_REQUIRED',
+        ],
+      ])('refuses %s', async (_name, token, status, error) => {
+        const response = await post(route, body, { token: await token() });
+
+        expect(response.status).toBe(status);
+        if (error) expect(response.body.error).toBe(error);
+        noServiceCall();
+      });
+
+      it('takes the admin from the session, never from the body', async () => {
+        const proof = stepUp ? await stepUpProof() : null;
+
+        const response = await post(route, body, { proof });
+
+        expect(response.status).toBe(200);
+        expect(service[method]).toHaveBeenCalledWith({
+          ...body,
+          ...(asAdmin ? { adminId: 'admin-1' } : {}),
+          ...(stepUp ? { stepUpToken: proof } : {}),
+        });
+        jest.clearAllMocks();
+
+        const forged = await post(route, { ...body, adminId: 'admin-2' });
+
+        expect(forged.status).toBe(400);
+        noServiceCall();
+      });
+    }
+  );
+
+  describe.each(['terminate', 'undo-terminate'])('%s step-up', (route) => {
+    it('is refused without a proof, and with another admin’s', async () => {
+      for (const proof of [null, await stepUpProof('admin-2')]) {
+        const response = await post(route, bodyOf(route), { proof });
+
+        expect(response.status).toBe(401);
+        expect(response.body.error).toBe('STEP_UP_REQUIRED');
+      }
+      noServiceCall();
+    });
+
+    it('opens one call only', async () => {
+      const proof = await stepUpProof();
+
+      expect((await post(route, bodyOf(route), { proof })).status).toBe(200);
+      expect((await post(route, bodyOf(route), { proof })).status).toBe(401);
+    });
+
+    it('fails closed while Redis is down', async () => {
+      redisClient.status = 'reconnecting';
+
+      const response = await post(route, bodyOf(route));
+
+      expect(response.status).toBe(503);
+      expect(response.body.error).toBe('STEP_UP_UNAVAILABLE');
+      noServiceCall();
     });
   });
 
-  const ban = { userId: 'u1', adminId: 'admin1', reason: 'SQL probing' };
-  const unban = { caseRef: 'BC-ABC123', adminId: 'admin1' };
-  const terminate = {
-    ...unban,
-    reason: 'repeated attacks',
-    confirmation: 'TERMINATE BC-ABC123',
-    stepUpToken: 'proof',
-  };
-  const undo = { ...unban, stepUpToken: 'proof' };
-
   it.each([
-    ['/internal/user-ban/ban', ban],
-    ['/internal/user-ban/unban', unban],
-    ['/internal/user-ban/terminate', terminate],
-    ['/internal/user-ban/undo-terminate', undo],
-  ])('%s refuses a missing or wrong token', async (path, body) => {
-    await post(path, body, null).expect(401);
-    await post(path, body, 'wrong').expect(401);
+    'unban',
+    'terminate',
+    'cancel-termination-request',
+    'undo-terminate',
+  ])('%s needs the version of the case', async (route) => {
+    for (const expectedVersion of [undefined, -1, 1.5, '0']) {
+      const response = await post(route, {
+        ...bodyOf(route),
+        expectedVersion,
+      });
 
-    expect(service.manualBan).not.toHaveBeenCalled();
-    expect(service.unban).not.toHaveBeenCalled();
-    expect(service.terminate).not.toHaveBeenCalled();
-    expect(service.undoTerminate).not.toHaveBeenCalled();
+      expect(response.status).toBe(400);
+    }
+    noServiceCall();
   });
 
-  it('bans and returns the case reference', async () => {
-    const response = await post('/internal/user-ban/ban', ban).expect(200);
+  it.each<[string, string, Record<string, unknown>]>([
+    ['no user', 'ban', { reason: 'SQL probing' }],
+    ['no reason', 'ban', { userId: 'u1' }],
+    [
+      'a reason of control characters',
+      'ban',
+      { userId: 'u1', reason: 'ab\u0000\u0007\u202E' },
+    ],
+    ['a blank reason', 'ban', { userId: 'u1', reason: '     ' }],
+    [
+      'an unknown field',
+      'ban',
+      { userId: 'u1', reason: 'SQL probing', trigger: 'AUTO_CRITICAL' },
+    ],
+    ['a case reference that is not one', 'resync', { caseRef: "x' OR 1=1" }],
+    ['a note that is too short', 'note', { caseRef: REF, text: 'ab' }],
+    [
+      'a note that is too long',
+      'note',
+      { caseRef: REF, text: 'a'.repeat(1001) },
+    ],
+  ])('rejects %s', async (_name, route, body) => {
+    const response = await post(route, body);
 
-    expect(response.body).toEqual({
-      outcome: 'banned',
-      caseRef: 'BC-ABC123',
-      gate: 'synced',
-    });
-    expect(service.manualBan).toHaveBeenCalledWith(ban);
+    expect(response.status).toBe(400);
+    noServiceCall();
   });
 
-  it('passes unban, terminate and undo to the service', async () => {
-    service.unban.mockResolvedValue({ outcome: 'unbanned' });
-    service.terminate.mockResolvedValue({ outcome: 'terminated' });
-    service.undoTerminate.mockResolvedValue({ outcome: 'restored_to_banned' });
+  it.each<[string, string]>([
+    ['ban', 'reason'],
+    ['unban', 'note'],
+    ['terminate', 'reason'],
+    ['note', 'text'],
+  ])(
+    '%s strips control and bidirectional characters from %s',
+    async (route, field) => {
+      const method = ROUTES.find((entry) => entry.route === route)!.method;
 
-    await post('/internal/user-ban/unban', unban).expect(200);
-    await post('/internal/user-ban/terminate', terminate).expect(200);
-    await post('/internal/user-ban/undo-terminate', undo).expect(200);
+      await post(route, {
+        ...bodyOf(route),
+        [field]: ' \u202Efirst\u0000 line\u2066\r\nsecond\u009F\u200F ',
+      });
 
-    expect(service.unban).toHaveBeenCalledWith(unban);
-    expect(service.terminate).toHaveBeenCalledWith(terminate);
-    expect(service.undoTerminate).toHaveBeenCalledWith(undo);
-  });
-
-  it('lets the service answer a missing step-up proof', async () => {
-    service.terminate.mockResolvedValue({ outcome: 'terminated' });
-    const { stepUpToken: _omitted, ...without } = terminate;
-
-    await post('/internal/user-ban/terminate', without).expect(200);
-
-    expect(service.terminate).toHaveBeenCalledWith(without);
-  });
-
-  it.each([
-    ['no user', { adminId: 'a', reason: 'SQL probing' }],
-    ['no admin', { userId: 'u1', reason: 'SQL probing' }],
-    ['no reason', { userId: 'u1', adminId: 'a' }],
-    ['an unknown field', { ...ban, trigger: 'AUTO_CRITICAL' }],
-  ])('rejects a ban with %s', async (_name, body) => {
-    await post('/internal/user-ban/ban', body).expect(400);
-    expect(service.manualBan).not.toHaveBeenCalled();
-  });
-
-  it('rejects a case reference that is not one', async () => {
-    await post('/internal/user-ban/unban', {
-      ...unban,
-      caseRef: "x' OR 1=1",
-    }).expect(400);
-    expect(service.unban).not.toHaveBeenCalled();
-  });
+      expect(service[method]).toHaveBeenCalledWith(
+        expect.objectContaining({ [field]: 'first line\nsecond' })
+      );
+    }
+  );
 });

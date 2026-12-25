@@ -1,47 +1,112 @@
 /**
- * The internal user-ban endpoints (design v1.2 §14.1). The admin routes of UB-3 are their callers;
- * the only credential is the service token the outbox consumer already uses. The service is on a
- * public URL, so the guard is the protection, not the network.
+ * The internal user-ban endpoints (design v1.2 §14.1). The admin routes of UB-3 are their callers,
+ * forwarding the administrator's own session: the service checks ADMIN, two-factor and a completed
+ * second factor itself and takes `adminId` from that session (order UB-3, K1). The service token
+ * does not open them. The service is on a public URL, so the guards are the protection, not the
+ * network.
  */
 
-import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 
-import { SvcTokenGuard } from '../outbox/svc-token.guard';
+import { AdminGuard } from '../auth/admin.guard';
+import {
+  JwtAuthGuard,
+  type AuthenticatedRequest,
+} from '../auth/jwt-auth.guard';
 
 import {
+  CaseActionDto,
+  CaseRefDto,
   ManualBanDto,
+  NoteDto,
   TerminateDto,
   UnbanDto,
-  UndoTerminateDto,
 } from './dto/user-ban.dto';
+import { USER_BAN_STEP_UP_HEADER, UserBanStepUpGuard } from './step-up.guard';
 import { UserBanService } from './user-ban.service';
 
-@UseGuards(SvcTokenGuard)
+@UseGuards(JwtAuthGuard, AdminGuard)
 @Controller('internal/user-ban')
 export class UserBanController {
   constructor(private readonly userBan: UserBanService) {}
 
   @Post('ban')
   @HttpCode(200)
-  ban(@Body() dto: ManualBanDto) {
-    return this.userBan.manualBan(dto);
+  ban(@Req() request: AuthenticatedRequest, @Body() dto: ManualBanDto) {
+    return this.userBan.manualBan({ ...dto, adminId: request.user.id });
   }
 
   @Post('unban')
   @HttpCode(200)
-  unban(@Body() dto: UnbanDto) {
-    return this.userBan.unban(dto);
+  unban(@Req() request: AuthenticatedRequest, @Body() dto: UnbanDto) {
+    return this.userBan.unban({ ...dto, adminId: request.user.id });
   }
 
   @Post('terminate')
   @HttpCode(200)
-  terminate(@Body() dto: TerminateDto) {
-    return this.userBan.terminate(dto);
+  @UseGuards(UserBanStepUpGuard)
+  terminate(
+    @Req() request: AuthenticatedRequest,
+    @Headers(USER_BAN_STEP_UP_HEADER) stepUpToken: string,
+    @Body() dto: TerminateDto
+  ) {
+    return this.userBan.terminate({
+      ...dto,
+      adminId: request.user.id,
+      stepUpToken,
+    });
+  }
+
+  @Post('cancel-termination-request')
+  @HttpCode(200)
+  cancelTerminationRequest(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: CaseActionDto
+  ) {
+    return this.userBan.cancelTerminationRequest({
+      ...dto,
+      adminId: request.user.id,
+    });
   }
 
   @Post('undo-terminate')
   @HttpCode(200)
-  undoTerminate(@Body() dto: UndoTerminateDto) {
-    return this.userBan.undoTerminate(dto);
+  @UseGuards(UserBanStepUpGuard)
+  undoTerminate(
+    @Req() request: AuthenticatedRequest,
+    @Headers(USER_BAN_STEP_UP_HEADER) stepUpToken: string,
+    @Body() dto: CaseActionDto
+  ) {
+    return this.userBan.undoTerminate({
+      ...dto,
+      adminId: request.user.id,
+      stepUpToken,
+    });
+  }
+
+  @Post('resync')
+  @HttpCode(200)
+  resync(@Body() dto: CaseRefDto) {
+    return this.userBan.resync({ ...dto });
+  }
+
+  @Post('seen')
+  @HttpCode(200)
+  seen(@Body() dto: CaseRefDto) {
+    return this.userBan.markSeen({ ...dto });
+  }
+
+  @Post('note')
+  @HttpCode(200)
+  note(@Req() request: AuthenticatedRequest, @Body() dto: NoteDto) {
+    return this.userBan.addNote({ ...dto, adminId: request.user.id });
   }
 }

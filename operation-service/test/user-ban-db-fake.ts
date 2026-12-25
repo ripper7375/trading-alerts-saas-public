@@ -80,6 +80,11 @@ export const FAKE_TABLES = [
 
 export type FakeTable = (typeof FAKE_TABLES)[number];
 
+/** The column defaults of `schema.prisma` that the service reads back. */
+const SCHEMA_DEFAULTS: Partial<Record<FakeTable, Row>> = {
+  userBanCase: { version: 0 },
+};
+
 interface Args {
   where?: Where;
   data?: Row;
@@ -162,7 +167,11 @@ export function createUserBanDbFake(
       },
       create: async (args) => {
         step(`${table}.create`);
-        const row: Row = { id: `${table}-${nextId++}`, createdAt: new Date() };
+        const row: Row = {
+          id: `${table}-${nextId++}`,
+          createdAt: new Date(),
+          ...SCHEMA_DEFAULTS[table],
+        };
         apply(row, args.data ?? {});
         state[table].push(row);
         return project(row, args.select);
