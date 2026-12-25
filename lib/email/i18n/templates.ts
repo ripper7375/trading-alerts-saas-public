@@ -970,6 +970,160 @@ export function buildResellerCodeRedeemedEmail(
   );
 }
 
+// ─── Reseller claim on redeem ───────────────────────────────────────────────
+
+type MessageRef = [
+  key: EmailMessageKey,
+  vars?: Record<string, string | number>,
+];
+
+/**
+ * The claim-on-redeem notices: a header, one paragraph and links. None of them
+ * prints a price, an amount or a full code.
+ */
+function resellerNotice(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    subject: MessageRef;
+    heading: EmailMessageKey;
+    body: MessageRef;
+    /** `[path on the app, link text]`. */
+    links: Array<[string, EmailMessageKey]>;
+  }
+): BuiltEmail {
+  const ctx = createContext(locale);
+  const name = displayName(ctx, input.name);
+  const url = appUrl(BANNER_URL_FALLBACK);
+  const support = textLink(
+    `mailto:${SUPPORT_EMAIL}`,
+    SUPPORT_EMAIL,
+    'color: #2563eb;'
+  );
+  const links = input.links
+    .map(([path, key]) =>
+      banner.p(
+        textLink(
+          `${url}${path}`,
+          ctx.p(key),
+          'color: #0066cc; font-weight: 600;'
+        )
+      )
+    )
+    .join('\n\n    ');
+
+  const inner = `${banner.header(
+    'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+    'white',
+    ctx.h(input.heading)
+  )}
+
+  ${banner.content(`${banner.p(ctx.h('common.greeting', { name }))}
+
+    ${banner.p(ctx.h(input.body[0], input.body[1]))}
+
+    ${links}
+
+    ${banner.signature(
+      ctx,
+      url,
+      `${ctx.h('common.needHelpContact', { email: raw(support) })}<br><br>`
+    )}`)}`;
+
+  return finish(
+    ctx.p(input.subject[0], input.subject[1]),
+    documentShell(ctx, ctx.p(input.heading), banner.bodyStyle, inner)
+  );
+}
+
+/** `RESELLER_CUSTOMER_WAITING`: to the reseller whose unpaid code a buyer registered. */
+export function buildResellerCustomerWaitingEmail(
+  locale: EmailLocale,
+  input: { name: string | null | undefined; sequenceLabel: string }
+): BuiltEmail {
+  const vars = { sequenceLabel: input.sequenceLabel };
+  return resellerNotice(locale, {
+    name: input.name,
+    subject: ['resellerWaiting.subject', vars],
+    heading: 'resellerWaiting.heading',
+    body: ['resellerWaiting.body', vars],
+    links: [['/reseller/dashboard', 'payoutDetails.resellerDashboard']],
+  });
+}
+
+/** `RESELLER_CLAIM_CLOSED`: to the buyer whose registered code was cancelled or expired. */
+export function buildResellerClaimClosedEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    codeLast4: string;
+    partnerHandle: string;
+  }
+): BuiltEmail {
+  return resellerNotice(locale, {
+    name: input.name,
+    subject: ['claimClosed.subject'],
+    heading: 'claimClosed.heading',
+    body: [
+      'claimClosed.body',
+      { codeLast4: input.codeLast4, partnerHandle: input.partnerHandle },
+    ],
+    links: [
+      ['/redeem', 'claimClosed.redeem'],
+      [
+        `/reseller/directory?q=${encodeURIComponent(input.partnerHandle)}`,
+        'claimClosed.directory',
+      ],
+    ],
+  });
+}
+
+/** `RESELLER_CODE_REPORTED`: to the admins, for a buyer's report on a code. */
+export function buildResellerCodeReportedEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    kind: string;
+    /** The reseller name on the code, when one could be read. */
+    handle: string | null;
+  }
+): BuiltEmail {
+  return resellerNotice(locale, {
+    name: input.name,
+    subject: ['codeReported.subject'],
+    heading: 'codeReported.heading',
+    body: [
+      'codeReported.body',
+      { kind: input.kind, handle: input.handle ?? '-' },
+    ],
+    links: [['/admin/resellers/code-reports', 'codeReported.open']],
+  });
+}
+
+/** `RESELLER_ADMIN_QUEUE`: the admins' daily count before the activation batch. */
+export function buildResellerAdminQueueEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    pendingPayments: number;
+    waitingBuyers: number;
+  }
+): BuiltEmail {
+  return resellerNotice(locale, {
+    name: input.name,
+    subject: ['adminQueue.subject'],
+    heading: 'adminQueue.heading',
+    body: [
+      'adminQueue.body',
+      {
+        pendingPayments: input.pendingPayments,
+        waitingBuyers: input.waitingBuyers,
+      },
+    ],
+    links: [['/admin/resellers/reports', 'adminQueue.open']],
+  });
+}
+
 /**
  * Sent when a subscriber moves from monthly to yearly billing and the switch has
  * been made (Manage Subscription S3, workflow W5a). `amountCharged` is what the

@@ -322,4 +322,25 @@ export const id: EmailMessages = {
   'sampleEnding.body': 'Sampel PRO gratis Anda berakhir pada {date}.',
   'sampleEnding.notice':
     'Sampel PRO gratis Anda berakhir pada {date}. Tukarkan pass PRO dari reseller Anda atau pilih paket.',
+  'resellerWaiting.subject':
+    'Seorang pelanggan menunggu kode {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': 'Seorang pelanggan menunggu',
+  'resellerWaiting.body':
+    'Seorang pelanggan telah mendaftarkan kode **{sequenceLabel}** Anda dan sedang menunggu. Kode diaktifkan setelah DavinTrade mengonfirmasi pembayaran Anda.',
+  'claimClosed.subject': 'Kode Anda tidak dapat diaktifkan lagi - DavinTrade',
+  'claimClosed.heading': 'Kode tidak tersedia lagi',
+  'claimClosed.body':
+    'Kode berakhiran **{codeLast4}** dari reseller **{partnerHandle}** dibatalkan atau kedaluwarsa sebelum diaktifkan. Jangan membayarnya lagi. Hubungi reseller Anda untuk penggantian atau pengembalian dana.',
+  'claimClosed.redeem': 'Tukarkan kode lain',
+  'claimClosed.directory': 'Cari reseller ini di Direktori Reseller',
+  'codeReported.subject': 'Seorang pembeli melaporkan kode - DavinTrade',
+  'codeReported.heading': 'Laporan kode baru',
+  'codeReported.body': 'Alasan: **{kind}**. Nama reseller: **{handle}**.',
+  'codeReported.open': 'Buka laporan kode',
+  'adminQueue.subject':
+    'Ada pembayaran reseller yang menunggu Anda - DavinTrade',
+  'adminQueue.heading': 'Menunggu pemeriksaan Anda',
+  'adminQueue.body':
+    'Pembayaran yang perlu diverifikasi: **{pendingPayments}**. Pembeli yang menunggu aktivasi: **{waitingBuyers}**.',
+  'adminQueue.open': 'Buka antrean aktivasi',
 };

@@ -284,4 +284,23 @@ export const zh: EmailMessages = {
   'sampleEnding.body': '您的 PRO 免费体验将于 {date} 结束。',
   'sampleEnding.notice':
     '您的 PRO 免费体验将于 {date} 结束。请兑换经销商提供的 PRO 通行证，或选择一个方案。',
+  'resellerWaiting.subject': '有客户正在等待代码 {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': '有客户正在等待',
+  'resellerWaiting.body':
+    '有客户登记了您的代码 **{sequenceLabel}** 并正在等待。DavinTrade 确认您的付款后，该代码将被激活。',
+  'claimClosed.subject': '您的代码已无法激活 - DavinTrade',
+  'claimClosed.heading': '代码已不可用',
+  'claimClosed.body':
+    '经销商 **{partnerHandle}** 的尾号为 **{codeLast4}** 的代码在激活前已被取消或过期。请勿再次为其付款。请联系经销商更换或退款。',
+  'claimClosed.redeem': '兑换其他代码',
+  'claimClosed.directory': '在经销商目录中查找该经销商',
+  'codeReported.subject': '有买家举报了一个代码 - DavinTrade',
+  'codeReported.heading': '新的代码举报',
+  'codeReported.body': '原因：**{kind}**。经销商名称：**{handle}**。',
+  'codeReported.open': '打开代码举报',
+  'adminQueue.subject': '有经销商付款等待您处理 - DavinTrade',
+  'adminQueue.heading': '等待您核对',
+  'adminQueue.body':
+    '待核对的付款：**{pendingPayments}**。等待激活的买家：**{waitingBuyers}**。',
+  'adminQueue.open': '打开激活队列',
 };

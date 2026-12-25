@@ -2,8 +2,9 @@
  * GET or POST /api/cron/reseller-claims  (Authorization: Bearer CRON_SECRET)
  *
  * Claim on redeem: activates paid codes that a buyer registered and that were not activated at
- * confirm time (or were paid by card, which does not pass through the confirm route). Scheduled in
- * `vercel.json` shortly after the 10:00 ICT batch.
+ * confirm time (or were paid by card, which does not pass through the confirm route), and tells
+ * buyers whose registered code was cancelled or expired. Scheduled in `vercel.json` shortly after
+ * the 10:00 ICT batch.
  *
  * @module app/api/cron/reseller-claims/route
  */
@@ -13,6 +14,7 @@ import { timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { activateDueClaims } from '@/lib/reseller/activation';
+import { notifyClosedClaims } from '@/lib/reseller/claim-jobs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,11 +39,13 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   ) {
     return reply({ error: 'Unauthorized' }, 401);
   }
-  try {
-    return reply(await activateDueClaims(), 200);
-  } catch {
+  // Each job runs even when the other fails.
+  const activation = await activateDueClaims().catch(() => null);
+  const closed = await notifyClosedClaims().catch(() => null);
+  if (!activation || !closed) {
     return reply({ error: 'Reseller claims job unavailable' }, 503);
   }
+  return reply({ ...activation, ...closed }, 200);
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {

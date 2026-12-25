@@ -25,7 +25,11 @@ import {
   buildPaymentReceiptEmail,
   buildPlanSwitchScheduledEmail,
   buildPrepaidExpiringReminderEmail,
+  buildResellerAdminQueueEmail,
+  buildResellerClaimClosedEmail,
   buildResellerCodeRedeemedEmail,
+  buildResellerCodeReportedEmail,
+  buildResellerCustomerWaitingEmail,
   buildSubscriptionCanceledEmail,
   buildSubscriptionResumedEmail,
   buildSubscriptionUpgradedEmail,
@@ -438,6 +442,63 @@ export async function sendResellerCodeRedeemedEmail(
 
   console.log('[Email] Sending reseller pass activated email');
 
+  return sendEmail(email, template.subject, template.html);
+}
+
+// Reseller claim on redeem. None of these prints a price or a full code.
+
+export async function sendResellerCustomerWaitingEmail(
+  email: string,
+  name: string,
+  sequenceLabel: string,
+  locale?: EmailLocale
+): Promise<EmailResult> {
+  const template = buildResellerCustomerWaitingEmail(
+    await localeFor(email, locale),
+    { name, sequenceLabel }
+  );
+  return sendEmail(email, template.subject, template.html);
+}
+
+export async function sendResellerClaimClosedEmail(
+  email: string,
+  name: string,
+  codeLast4: string,
+  partnerHandle: string,
+  locale?: EmailLocale
+): Promise<EmailResult> {
+  const template = buildResellerClaimClosedEmail(
+    await localeFor(email, locale),
+    { name, codeLast4, partnerHandle }
+  );
+  return sendEmail(email, template.subject, template.html);
+}
+
+export async function sendResellerCodeReportedEmail(
+  email: string,
+  name: string,
+  kind: string,
+  handle: string | null,
+  locale?: EmailLocale
+): Promise<EmailResult> {
+  const template = buildResellerCodeReportedEmail(
+    await localeFor(email, locale),
+    { name, kind, handle }
+  );
+  return sendEmail(email, template.subject, template.html);
+}
+
+export async function sendResellerAdminQueueEmail(
+  email: string,
+  name: string,
+  pendingPayments: number,
+  waitingBuyers: number,
+  locale?: EmailLocale
+): Promise<EmailResult> {
+  const template = buildResellerAdminQueueEmail(
+    await localeFor(email, locale),
+    { name, pendingPayments, waitingBuyers }
+  );
   return sendEmail(email, template.subject, template.html);
 }
 

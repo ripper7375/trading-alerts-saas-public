@@ -26,4 +26,24 @@ export const enGB: EmailMessages = {
   'sampleEnding.body': 'Your free PRO sample ends on {date}.',
   'sampleEnding.notice':
     'Your free PRO sample ends on {date}. Redeem a PRO pass from your reseller, or choose a plan.',
+  'resellerWaiting.subject':
+    'A customer is waiting for code {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': 'A customer is waiting',
+  'resellerWaiting.body':
+    'A customer registered your code **{sequenceLabel}** and is waiting. It activates once DavinTrade confirms your payment.',
+  'claimClosed.subject': 'Your code can no longer be activated - DavinTrade',
+  'claimClosed.heading': 'Code no longer available',
+  'claimClosed.body':
+    'The code ending in **{codeLast4}** from the reseller **{partnerHandle}** was cancelled or expired before it was activated. Do not pay for it again. Contact your reseller for a replacement or a refund.',
+  'claimClosed.redeem': 'Redeem another code',
+  'claimClosed.directory': 'Find this reseller in the Reseller Directory',
+  'codeReported.subject': 'A buyer reported a code - DavinTrade',
+  'codeReported.heading': 'New code report',
+  'codeReported.body': 'Reason: **{kind}**. Reseller name: **{handle}**.',
+  'codeReported.open': 'Open the code reports',
+  'adminQueue.subject': 'Reseller payments are waiting for you - DavinTrade',
+  'adminQueue.heading': 'Waiting for your check',
+  'adminQueue.body':
+    'Payments to verify: **{pendingPayments}**. Buyers waiting for activation: **{waitingBuyers}**.',
+  'adminQueue.open': 'Open the activation queue',
 };

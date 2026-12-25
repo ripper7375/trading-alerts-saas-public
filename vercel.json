@@ -29,6 +29,10 @@
     {
       "path": "/api/cron/reseller-claims",
       "schedule": "15 3 * * *"
+    },
+    {
+      "path": "/api/cron/reseller-queue-digest",
+      "schedule": "5 2 * * *"
     }
   ]
 }

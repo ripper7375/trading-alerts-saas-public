@@ -323,4 +323,25 @@ export const ja: EmailMessages = {
   'sampleEnding.body': 'PRO 無料サンプルは {date} に終了します。',
   'sampleEnding.notice':
     'PRO 無料サンプルは {date} に終了します。販売代理店の PRO パスを利用するか、プランをお選びください。',
+  'resellerWaiting.subject':
+    'コード {sequenceLabel} を待っているお客様がいます - DavinTrade',
+  'resellerWaiting.heading': 'お客様がお待ちです',
+  'resellerWaiting.body':
+    'お客様があなたのコード **{sequenceLabel}** を登録してお待ちです。DavinTrade がお支払いを確認すると有効化されます。',
+  'claimClosed.subject':
+    'お持ちのコードは有効化できなくなりました - DavinTrade',
+  'claimClosed.heading': 'コードは利用できなくなりました',
+  'claimClosed.body':
+    '販売代理店 **{partnerHandle}** の末尾 **{codeLast4}** のコードは、有効化される前に取り消されたか期限切れになりました。このコードに再度支払わないでください。代理店に交換または返金を依頼してください。',
+  'claimClosed.redeem': '別のコードを利用する',
+  'claimClosed.directory': '代理店一覧でこの代理店を探す',
+  'codeReported.subject': '購入者がコードを報告しました - DavinTrade',
+  'codeReported.heading': '新しいコード報告',
+  'codeReported.body': '理由: **{kind}**。代理店名: **{handle}**。',
+  'codeReported.open': 'コード報告を開く',
+  'adminQueue.subject': '確認待ちの代理店からの支払いがあります - DavinTrade',
+  'adminQueue.heading': '確認をお待ちしています',
+  'adminQueue.body':
+    '確認待ちの支払い: **{pendingPayments}**。有効化を待っている購入者: **{waitingBuyers}**。',
+  'adminQueue.open': '有効化の待機一覧を開く',
 };

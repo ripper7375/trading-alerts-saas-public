@@ -318,4 +318,24 @@ export const hi: EmailMessages = {
   'sampleEnding.body': 'आपका मुफ़्त PRO सैंपल {date} को समाप्त होगा।',
   'sampleEnding.notice':
     'आपका मुफ़्त PRO सैंपल {date} को समाप्त होगा। अपने रीसेलर का PRO पास रिडीम करें, या कोई प्लान चुनें।',
+  'resellerWaiting.subject':
+    'एक ग्राहक कोड {sequenceLabel} की प्रतीक्षा कर रहा है - DavinTrade',
+  'resellerWaiting.heading': 'एक ग्राहक प्रतीक्षा कर रहा है',
+  'resellerWaiting.body':
+    'एक ग्राहक ने आपका कोड **{sequenceLabel}** पंजीकृत किया है और प्रतीक्षा कर रहा है। DavinTrade द्वारा आपके भुगतान की पुष्टि होते ही यह सक्रिय हो जाएगा।',
+  'claimClosed.subject': 'आपका कोड अब सक्रिय नहीं हो सकता - DavinTrade',
+  'claimClosed.heading': 'कोड अब उपलब्ध नहीं है',
+  'claimClosed.body':
+    'रीसेलर **{partnerHandle}** का **{codeLast4}** पर समाप्त होने वाला कोड सक्रिय होने से पहले रद्द हो गया या उसकी अवधि समाप्त हो गई। इसके लिए दोबारा भुगतान न करें। बदले में कोड या धनवापसी के लिए अपने रीसेलर से संपर्क करें।',
+  'claimClosed.redeem': 'दूसरा कोड रिडीम करें',
+  'claimClosed.directory': 'रीसेलर निर्देशिका में इस रीसेलर को खोजें',
+  'codeReported.subject': 'एक खरीदार ने कोड की रिपोर्ट की - DavinTrade',
+  'codeReported.heading': 'नई कोड रिपोर्ट',
+  'codeReported.body': 'कारण: **{kind}**। रीसेलर का नाम: **{handle}**।',
+  'codeReported.open': 'कोड रिपोर्ट खोलें',
+  'adminQueue.subject': 'रीसेलर के भुगतान आपकी प्रतीक्षा में हैं - DavinTrade',
+  'adminQueue.heading': 'आपकी जाँच की प्रतीक्षा में',
+  'adminQueue.body':
+    'सत्यापन के लिए भुगतान: **{pendingPayments}**। सक्रियण की प्रतीक्षा कर रहे खरीदार: **{waitingBuyers}**।',
+  'adminQueue.open': 'सक्रियण कतार खोलें',
 };

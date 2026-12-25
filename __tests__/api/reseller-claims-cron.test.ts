@@ -7,10 +7,15 @@
  */
 
 const mockDue = jest.fn();
+const mockClosed = jest.fn();
 
 jest.mock('server-only', () => ({}));
 jest.mock('@/lib/reseller/activation', () => ({
   activateDueClaims: (...a: unknown[]) => mockDue(...a),
+}));
+
+jest.mock('@/lib/reseller/claim-jobs', () => ({
+  notifyClosedClaims: (...a: unknown[]) => mockClosed(...a),
 }));
 
 import { readFileSync } from 'fs';
@@ -31,6 +36,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   process.env['CRON_SECRET'] = 'test-cron-secret';
   mockDue.mockResolvedValue({ activated: 2, blocked: 1 });
+  mockClosed.mockResolvedValue({ notified: 3 });
 });
 afterAll(() => {
   process.env['CRON_SECRET'] = previous;
@@ -49,6 +55,14 @@ describe('/api/cron/reseller-claims', () => {
     const response = await call('Bearer test-cron-secret');
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ activated: 2, blocked: 1 });
+  });
+
+  it('also sends the closed-claim notices, even when activation fails', async () => {
+    const response = await call('Bearer test-cron-secret');
+    expect(await response.json()).toMatchObject({ notified: 3 });
+    mockDue.mockRejectedValue(new Error('db down'));
+    expect((await call('Bearer test-cron-secret')).status).toBe(503);
+    expect(mockClosed).toHaveBeenCalledTimes(2);
   });
 
   it('is scheduled after the 10:00 ICT batch', () => {

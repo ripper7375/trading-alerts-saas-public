@@ -324,4 +324,23 @@ export const th: EmailMessages = {
   'sampleEnding.body': 'สิทธิ์ทดลอง PRO ฟรีของคุณจะสิ้นสุดวันที่ {date}',
   'sampleEnding.notice':
     'สิทธิ์ทดลอง PRO ฟรีของคุณจะสิ้นสุดวันที่ {date} แลกพาส PRO จากตัวแทนจำหน่ายของคุณ หรือเลือกแพ็กเกจ',
+  'resellerWaiting.subject': 'มีลูกค้ารอโค้ด {sequenceLabel} อยู่ - DavinTrade',
+  'resellerWaiting.heading': 'มีลูกค้ากำลังรอ',
+  'resellerWaiting.body':
+    'ลูกค้าได้ลงทะเบียนโค้ด **{sequenceLabel}** ของคุณและกำลังรออยู่ โค้ดจะเปิดใช้งานเมื่อ DavinTrade ยืนยันการชำระเงินของคุณ',
+  'claimClosed.subject': 'โค้ดของคุณไม่สามารถเปิดใช้งานได้อีก - DavinTrade',
+  'claimClosed.heading': 'โค้ดไม่พร้อมใช้งานแล้ว',
+  'claimClosed.body':
+    'โค้ดที่ลงท้ายด้วย **{codeLast4}** จากตัวแทนจำหน่าย **{partnerHandle}** ถูกยกเลิกหรือหมดอายุก่อนเปิดใช้งาน อย่าชำระเงินสำหรับโค้ดนี้อีก โปรดติดต่อตัวแทนจำหน่ายเพื่อขอโค้ดใหม่หรือคืนเงิน',
+  'claimClosed.redeem': 'แลกโค้ดอื่น',
+  'claimClosed.directory': 'ค้นหาตัวแทนรายนี้ในรายชื่อตัวแทนจำหน่าย',
+  'codeReported.subject': 'ผู้ซื้อรายงานโค้ด - DavinTrade',
+  'codeReported.heading': 'มีรายงานโค้ดใหม่',
+  'codeReported.body': 'สาเหตุ: **{kind}** ชื่อตัวแทนจำหน่าย: **{handle}**',
+  'codeReported.open': 'เปิดรายงานโค้ด',
+  'adminQueue.subject': 'มีการชำระเงินของตัวแทนจำหน่ายรอคุณอยู่ - DavinTrade',
+  'adminQueue.heading': 'รอการตรวจสอบจากคุณ',
+  'adminQueue.body':
+    'การชำระเงินที่ต้องตรวจ: **{pendingPayments}** ผู้ซื้อที่รอเปิดใช้งาน: **{waitingBuyers}**',
+  'adminQueue.open': 'เปิดคิวการเปิดใช้งาน',
 };
