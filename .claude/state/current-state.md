@@ -77,16 +77,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-25 reseller-claim-activation -->
+
+> **Reseller claim on redeem (2026-12-25): a buyer can register an unpaid code and gets PRO once the wholesale payment is confirmed; fake, cancelled and reused codes warn at once. Branch `feat/reseller-claim-stage1`, not pushed, not merged.**
+> **Needs from Davin:** push/merge decision, after the migration, the lawyer's review of contract v3.4 and the rollout order in the [handoff](../../docs/handoffs/2026-12-25-reseller-claim-activation.md); say whether any reseller has already signed v3.3 or received codes.
+> **Changed & verified:** types, lint, `next build`, root Jest 968 suites / 29552 passed (6 / 104 skipped), all 72 migrations on an empty scratch database, reseller database specs, a local browser walk-through; `money-service` unchanged.
+> **Unconfirmed / found:** admin screens not opened in a browser, money-service confirm and e-mail delivery not run; translations are drafts; `application.pg.spec.ts` fails on its own uncheck-summed wallet fixture (old).
+
 <!-- session 2026-12-25 chart-line-alerts -->
 
 > **Two-chart line alerts (2026-12-25): a PRO trader can add, list and remove an alert on the selected drawing from the top bar, and extend a trendline to the right. Built on `claude/zen-nightingale-b06925`, behind `NEXT_PUBLIC_LINE_ALERTS_ENABLED` (off).**
 > **Needs from Davin:** None for the merge; he approved commit, PR and merge (2026-12-25; flag off, no migration or grant). Before the flag goes on: the `prices:*` choice (3A/3B/3C).
 > **Changed & verified:** with `main` (`95a8d68d`) merged in, types, lint, operating docs and `next build` passed; root Jest 949 suites / 29263 passed (6 / 104 skipped); preflight `SAFE TO MERGE` with the flag line ticked. Browser: `/dev/workspace`, sample data, drawings and alerts APIs stood in.
 > **Unconfirmed / found:** nothing saved to a real database, no alert fired, no touch device. The alerts list shows `TRENDLINE · either` and `line` in English. With PR 664's right-click menu (checked in the browser), `Delete` pressed in the menu erased the drawing behind it, and so its alerts; fixed on this branch.
-
-<!-- session 2026-12-25 chart-share-social -->
-
-> **Chart sharing (2026-12-25): a right-click menu and a share button on each chart, merged to `main` (PR 664, `95a8d68d`).**
-> **Needs from Davin:** try one real paste per platform, and the share sheet on an iPhone.
-> **Changed & verified:** right-click on a chart opens its own menu (save, copy, share) in place of the browser's; a share button at each chart's top left opens the same dialog (10 platforms, and the device's share sheet where there is one); nothing is uploaded. New `chart-share.ts`, `chart-image-menu.tsx`, `share-chart-dialog.tsx`; `charts.share.*` in all 20 dictionaries. Types, lint, root Jest 946 suites / 29210 passed (6 suites skipped), `next build` passed. Browser: a temporary page with sample bars (removed), desktop, 375 px and dark.
-> **Unconfirmed / found:** no real post to any platform, no real share sheet or iPhone; the test browser refuses clipboard writes, so a successful copy was simulated; translations are drafts; "Inspect" is no longer in the chart's right-click menu.

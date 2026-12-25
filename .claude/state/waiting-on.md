@@ -26,6 +26,10 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
+- **Reseller claim on redeem, Stage 1 (2026-12-25) - OPEN (Davin):** built on `feat/reseller-claim-stage1`,
+  not pushed or merged; `20261226000000_reseller_claim_on_redeem` is not applied. Before merge and switch-on,
+  follow the rollout order in the [handoff](../../docs/handoffs/2026-12-25-reseller-claim-activation.md)
+  (`operation-service` before the monolith; contract v3.4; a public contact per reseller).
 - **Free sample codes: before the redemption check goes live (2026-12-25) - OPEN (Davin):** merged
   ([PR #661](https://github.com/ripper7375/trading-alerts-saas-public/pull/661)), migration applied, both switches
   off. In this order: (1) publish the privacy text for the device characteristics the check stores; (2) confirm
