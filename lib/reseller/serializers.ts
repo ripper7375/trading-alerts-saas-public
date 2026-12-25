@@ -51,6 +51,7 @@ export const RESELLER_PROFILE_SELECT = {
   taxDocKey: true,
   status: true,
   complianceStrikes: true,
+  raisedUnpaidCap: true,
   suspendedAt: true,
   suspensionReason: true,
   notes: true,
@@ -84,6 +85,7 @@ export interface ResellerProfileRow {
   taxDocKey: string | null;
   status: string;
   complianceStrikes: number;
+  raisedUnpaidCap?: number | null;
   suspendedAt: Date | null;
   suspensionReason: string | null;
   notes: string | null;
@@ -118,6 +120,7 @@ export interface ResellerProfileDto {
   hasTaxDocument: boolean;
   status: string;
   complianceStrikes: number;
+  raisedUnpaidCap: number | null;
   suspendedAt: string | null;
   suspensionReason: string | null;
   notes: string | null;
@@ -195,6 +198,7 @@ export function serializeResellerProfile(
     hasTaxDocument: row.taxDocKey !== null,
     status: row.status,
     complianceStrikes: row.complianceStrikes,
+    raisedUnpaidCap: row.raisedUnpaidCap ?? null,
     suspendedAt: iso(row.suspendedAt),
     suspensionReason: row.suspensionReason,
     notes: row.notes,

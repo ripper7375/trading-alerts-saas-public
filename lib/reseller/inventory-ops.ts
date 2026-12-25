@@ -21,7 +21,9 @@ import type {
 } from './inventory-types';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { generateResellerCode } from './code-generator';
+import { getResellerSettings } from './config';
 import { serializeResellerCode } from './serializers';
+import { effectiveUnpaidCap } from './trusted';
 import { toCsv } from './urls';
 
 const DAY_MS = 86_400_000;
@@ -60,7 +62,19 @@ async function issueBatchOnce(
       );
       const profile = await tx.resellerProfile.findUnique({
         where: { id: resellerId },
-        select: { id: true, status: true, partnerHandle: true },
+        select: {
+          id: true,
+          status: true,
+          partnerHandle: true,
+          raisedUnpaidCap: true,
+          publicListing: {
+            select: {
+              isPublished: true,
+              publicContactChannel: true,
+              publicContactHandle: true,
+            },
+          },
+        },
       });
       if (!profile)
         throw new AdminApiError(404, 'NOT_FOUND', 'Reseller not found');
@@ -90,15 +104,37 @@ async function issueBatchOnce(
         );
       }
 
+      // A buyer who registers a code is told to reach the reseller: there must be a way.
+      const { settings } = await getResellerSettings(tx);
+      const listing = profile.publicListing;
+      if (
+        settings.claimEnabled.value === true &&
+        !(
+          listing?.isPublished &&
+          listing.publicContactChannel &&
+          listing.publicContactHandle
+        )
+      ) {
+        throw new AdminApiError(
+          409,
+          'PUBLIC_CONTACT_REQUIRED',
+          'Publish a contact channel and handle for this reseller before issuing codes'
+        );
+      }
+
       const unpaid = await tx.resellerCode.count({
         where: { contractId: contract.id, status: 'PENDING_PAYMENT' },
       });
-      if (unpaid + input.count > contract.maxUnpaidCodes) {
+      const limit = effectiveUnpaidCap(
+        contract.maxUnpaidCodes,
+        profile.raisedUnpaidCap
+      );
+      if (unpaid + input.count > limit) {
         throw new AdminApiError(
           409,
           'MAX_UNPAID_EXCEEDED',
-          'That would exceed the unpaid-code limit of the contract',
-          { unpaid, requested: input.count, limit: contract.maxUnpaidCodes }
+          'That would exceed the unpaid-code limit of this reseller',
+          { unpaid, requested: input.count, limit }
         );
       }
 

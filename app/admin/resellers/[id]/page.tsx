@@ -122,6 +122,7 @@ export default function AdminResellerDetailPage(): React.ReactElement {
           <OverviewTab
             profile={detail.reseller}
             contracts={detail.contracts}
+            trusted={detail.trusted}
             reload={load}
           />
         </TabsContent>

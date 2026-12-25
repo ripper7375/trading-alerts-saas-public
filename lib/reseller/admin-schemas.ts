@@ -140,6 +140,14 @@ export const patchResellerSchema = z.discriminatedUnion('action', [
       registeredTronWallet: z.union([z.literal(''), tronAddressSchema]),
     })
     .strict(),
+  /** Raise (or, with null, drop) the unpaid-code ceiling; the maximum is a setting. */
+  z
+    .object({
+      action: z.literal('set_raised_cap'),
+      cap: z.number().int().min(1).nullable(),
+      reason: text(1000),
+    })
+    .strict(),
 ]);
 export type PatchResellerInput = z.infer<typeof patchResellerSchema>;
 

@@ -21,6 +21,8 @@ export interface ProfileDto {
   taxIdMasked: string | null;
   hasTaxDocument: boolean;
   complianceStrikes: number;
+  /** An admin's raised unpaid-code ceiling; null or absent: the contract's figure. */
+  raisedUnpaidCap?: number | null;
   status: string;
   suspensionReason: string | null;
   notes: string | null;
@@ -91,6 +93,17 @@ export interface SettlementDto {
   createdAt: string;
 }
 
+/** The record shown before raising a reseller's ceiling. */
+export interface TrustedDto {
+  noStrikes: boolean;
+  neverSuspended: boolean;
+  noUpheldReport: boolean;
+  onTimePct: number | null;
+  onTimeOk: boolean;
+  minOnTimePct: number | null;
+  capMax: number | null;
+}
+
 export interface CodeDto {
   id: string;
   code: string;
@@ -123,6 +136,7 @@ export interface DetailResponse {
   settlements: SettlementDto[];
   codeCounts: Record<string, number>;
   audit: AuditDto[];
+  trusted?: TrustedDto;
 }
 
 // ─── Milestone 4: videos and Day-30 View Bonus (lib/reseller/serializers.ts) ───────────────────

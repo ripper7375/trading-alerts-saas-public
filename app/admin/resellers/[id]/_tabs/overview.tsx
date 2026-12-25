@@ -29,20 +29,23 @@ import {
   usd,
   withStepUp,
 } from '../../_lib/api';
-import type { ContractDto, ProfileDto } from '../../_lib/types';
+import type { ContractDto, ProfileDto, TrustedDto } from '../../_lib/types';
 import { ActionDialog, Field, StatusBadge, selectClass } from '../../_lib/ui';
 
+import { CeilingCard } from './ceiling-card';
 import { PublicListingCard } from './public-listing-card';
 
 interface Props {
   profile: ProfileDto;
   contracts: ContractDto[];
+  trusted?: TrustedDto;
   reload: () => Promise<void>;
 }
 
 export function OverviewTab({
   profile,
   contracts,
+  trusted,
   reload,
 }: Props): React.ReactElement {
   const base = `/api/admin/resellers/${profile.id}`;
@@ -271,6 +274,16 @@ export function OverviewTab({
       </div>
 
       <PublicListingCard resellerId={profile.id} />
+
+      {trusted ? (
+        <CeilingCard
+          resellerId={profile.id}
+          contractCap={activeContract?.maxUnpaidCodes ?? null}
+          raised={profile.raisedUnpaidCap ?? null}
+          trusted={trusted}
+          reload={reload}
+        />
+      ) : null}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
