@@ -6093,5 +6093,21 @@
   "terms.operator": "DavinTrade AI ialah perkhidmatan analisis kuantitatif untuk data rujukan harga emas XAUUSD, dikendalikan oleh:",
   "terms.adults_only": "Anda mesti berumur sekurang-kurangnya 18 tahun untuk membuat akaun atau menebus kod pengaktifan.",
   "pricing.unavailable": "Harga tidak tersedia buat sementara waktu. Sila muat semula halaman.",
-  "charts.drawing.tool_pro_locked": "{tool}: ciri PRO — naik taraf untuk membukanya"
+  "charts.drawing.tool_pro_locked": "{tool}: ciri PRO — naik taraf untuk membukanya",
+  "charts.share.menu_save": "Simpan imej",
+  "charts.share.menu_copy": "Salin imej",
+  "charts.share.menu_share": "Kongsi imej ke media sosial",
+  "charts.share.title": "Kongsi imej carta",
+  "charts.share.description": "Imej ini ialah carta anda seperti yang dipaparkan sekarang.",
+  "charts.share.device": "Kongsi dengan aplikasi pada peranti ini",
+  "charts.share.device_hint": "Imej dihantar bersama, tidak perlu disimpan.",
+  "charts.share.choose": "Pilih tempat untuk menyiarkan",
+  "charts.share.copied": "Imej disalin.",
+  "charts.share.copy_failed": "Pelayar anda tidak dapat menyalin imej. Muat turun sahaja.",
+  "charts.share.saved": "Imej dimuat turun.",
+  "charts.share.share_failed": "Perkongsian tidak berjaya. Pilih platform di bawah.",
+  "charts.share.paste_step": "Buka {platform}, kemudian tekan {keys} di ruang menulis untuk menampal imej.",
+  "charts.share.paste_step_touch": "Buka {platform}, kemudian tekan lama ruang menulis dan pilih Tampal.",
+  "charts.share.upload_step": "Buka {platform}, buat siaran baharu dan pilih imej yang dimuat turun.",
+  "charts.share.open": "Buka {platform}"
 }

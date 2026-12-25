@@ -6093,5 +6093,21 @@
   "terms.operator": "DavinTrade AI è un servizio di analisi quantitativa per i dati di riferimento del prezzo dell’oro XAUUSD, gestito da:",
   "terms.adults_only": "Devi avere almeno 18 anni per creare un account o riscattare un codice di attivazione.",
   "pricing.unavailable": "I prezzi sono temporaneamente non disponibili. Aggiorna la pagina.",
-  "charts.drawing.tool_pro_locked": "{tool}: funzionalità PRO — esegui l'upgrade per sbloccarla"
+  "charts.drawing.tool_pro_locked": "{tool}: funzionalità PRO — esegui l'upgrade per sbloccarla",
+  "charts.share.menu_save": "Salva immagine",
+  "charts.share.menu_copy": "Copia immagine",
+  "charts.share.menu_share": "Condividi l'immagine sui social",
+  "charts.share.title": "Condividi l'immagine del grafico",
+  "charts.share.description": "L'immagine è il tuo grafico così come appare ora.",
+  "charts.share.device": "Condividi con un'app di questo dispositivo",
+  "charts.share.device_hint": "L'immagine viene allegata, senza bisogno di salvarla.",
+  "charts.share.choose": "Scegli dove pubblicare",
+  "charts.share.copied": "Immagine copiata.",
+  "charts.share.copy_failed": "Il browser non è riuscito a copiare l'immagine. Scaricala invece.",
+  "charts.share.saved": "Immagine scaricata.",
+  "charts.share.share_failed": "Condivisione non riuscita. Scegli una piattaforma qui sotto.",
+  "charts.share.paste_step": "Apri {platform} e premi {keys} dove scrivi per incollare l'immagine.",
+  "charts.share.paste_step_touch": "Apri {platform}, tieni premuto dove scrivi e scegli Incolla.",
+  "charts.share.upload_step": "Apri {platform}, crea un nuovo post e scegli l'immagine scaricata.",
+  "charts.share.open": "Apri {platform}"
 }

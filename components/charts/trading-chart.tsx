@@ -17,6 +17,7 @@ import { useLocale } from '@/lib/context/locale-context';
 import { useChartAppearance } from '@/components/providers/appearance-provider';
 import { usePresentation } from '@/components/workspace/presentation-context';
 
+import { ChartImageMenu } from './chart-image-menu';
 import { DrawingLayer } from './drawing/DrawingLayer';
 import { useEventMarkers } from './drawing/useEventMarkers';
 import { useFiredAlertMarkers } from './drawing/useFiredAlertMarkers';
@@ -450,8 +451,11 @@ export function TradingChart({
     }
   }, [data]);
 
-  // "Save image as" on the chart gets everything on it, not one canvas layer
-  useChartSnapshot(chartApi, surfaceRef, () => ({
+  // nothing to share until there are candles on the chart
+  const hasBars = chartApi !== null && (data?.ohlcv.length ?? 0) > 0;
+  // the chart's own right-click menu: its picture has everything on it, not one
+  // canvas layer
+  const imageMenu = useChartSnapshot(chartApi, surfaceRef, () => ({
     watermark:
       cardRef.current?.querySelector('[data-slot="chart-watermark"]') ?? null,
     caption: `${symbol} · ${timeframe}`,
@@ -562,11 +566,17 @@ export function TradingChart({
             )}
           </div>
         )}
-        {overlayBadge && (
-          <div className="pointer-events-auto absolute left-2.5 top-2.5 z-20">
-            {overlayBadge}
-          </div>
-        )}
+        {/* the top-left corner: the pane's badge, then its share button */}
+        <div className="pointer-events-auto absolute left-2.5 top-2.5 z-20 flex items-start gap-2">
+          {overlayBadge}
+          <ChartImageMenu
+            request={imageMenu.request}
+            onClose={imageMenu.close}
+            takePicture={hasBars ? imageMenu.takePicture : undefined}
+            symbol={symbol}
+            timeframe={timeframe}
+          />
+        </div>
         {/*
           The z-index of both overlays is required. Nothing between them and
           the canvases below makes a stacking context, so lightweight-charts'

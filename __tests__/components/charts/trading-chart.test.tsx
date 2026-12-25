@@ -11,6 +11,7 @@
 
 import React from 'react';
 import {
+  fireEvent,
   render as rtlRender,
   screen,
   waitFor,
@@ -893,21 +894,39 @@ describe('TradingChart Component', () => {
   // ──────────────────────────────────────────────────────────
   // Cleanup
   // ──────────────────────────────────────────────────────────
-  describe('saving the chart picture', () => {
-    it('puts the whole picture under a right press on the chart', () => {
+  describe('the chart picture menu', () => {
+    it('opens on a right-click on the chart', () => {
       const { container } = render(
         <TradingChart symbol="XAUUSD" timeframe="M5" />
       );
       const surface = container.querySelector('[data-chart-surface]');
       expect(surface).not.toBeNull();
 
-      surface?.dispatchEvent(
-        new MouseEvent('pointerdown', { bubbles: true, button: 2, buttons: 2 })
-      );
+      fireEvent.contextMenu(surface as Element);
 
       expect(
-        container.querySelector('canvas[data-chart-snapshot]')
+        screen.getByRole('menuitem', { name: 'Share image to social media' })
       ).not.toBeNull();
+    });
+
+    it('has a share button once there are candles', () => {
+      mockUseOhlcvFeed.mockReturnValue(connectedState);
+
+      render(<TradingChart symbol="XAUUSD" timeframe="M5" />);
+
+      expect(
+        screen.getByRole('button', { name: 'Share chart image (M5)' })
+      ).not.toBeNull();
+    });
+
+    it('has no share button while there is nothing to share', () => {
+      mockUseOhlcvFeed.mockReturnValue(loadingState);
+
+      render(<TradingChart symbol="XAUUSD" timeframe="M5" />);
+
+      expect(
+        screen.queryByRole('button', { name: /Share chart image/ })
+      ).toBeNull();
     });
   });
 

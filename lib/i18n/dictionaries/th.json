@@ -6093,5 +6093,21 @@
   "terms.operator": "DavinTrade AI เป็นบริการวิเคราะห์เชิงปริมาณสำหรับข้อมูลราคาอ้างอิงทองคำ XAUUSD ดำเนินการโดย:",
   "terms.adults_only": "คุณต้องมีอายุอย่างน้อย 18 ปี จึงจะสร้างบัญชีหรือแลกรหัสเปิดใช้ได้",
   "pricing.unavailable": "ไม่สามารถแสดงราคาได้ชั่วคราว กรุณารีเฟรชหน้านี้",
-  "charts.drawing.tool_pro_locked": "{tool}: ฟีเจอร์ PRO — อัปเกรดเพื่อปลดล็อก"
+  "charts.drawing.tool_pro_locked": "{tool}: ฟีเจอร์ PRO — อัปเกรดเพื่อปลดล็อก",
+  "charts.share.menu_save": "บันทึกรูปภาพ",
+  "charts.share.menu_copy": "คัดลอกรูปภาพ",
+  "charts.share.menu_share": "แชร์รูปภาพไปยังโซเชียลมีเดีย",
+  "charts.share.title": "แชร์ภาพกราฟ",
+  "charts.share.description": "ภาพนี้คือกราฟของคุณตามที่เห็นอยู่ตอนนี้",
+  "charts.share.device": "แชร์ด้วยแอปในอุปกรณ์นี้",
+  "charts.share.device_hint": "ภาพจะถูกส่งไปด้วย ไม่ต้องบันทึกก่อน",
+  "charts.share.choose": "เลือกที่ที่จะโพสต์",
+  "charts.share.copied": "คัดลอกรูปภาพแล้ว",
+  "charts.share.copy_failed": "เบราว์เซอร์คัดลอกรูปภาพไม่ได้ กรุณาดาวน์โหลดแทน",
+  "charts.share.saved": "ดาวน์โหลดรูปภาพแล้ว",
+  "charts.share.share_failed": "แชร์ไม่สำเร็จ กรุณาเลือกแพลตฟอร์มด้านล่าง",
+  "charts.share.paste_step": "เปิด {platform} แล้วกด {keys} ในช่องพิมพ์เพื่อวางรูปภาพ",
+  "charts.share.paste_step_touch": "เปิด {platform} แล้วแตะค้างในช่องพิมพ์ จากนั้นเลือก วาง",
+  "charts.share.upload_step": "เปิด {platform} สร้างโพสต์ใหม่ แล้วเลือกรูปภาพที่ดาวน์โหลดไว้",
+  "charts.share.open": "เปิด {platform}"
 }

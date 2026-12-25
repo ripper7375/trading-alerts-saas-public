@@ -6093,5 +6093,21 @@
   "terms.operator": "DavinTrade AI는 XAUUSD 금 가격 참고 데이터를 위한 정량 분석 서비스이며 운영자는 다음과 같습니다:",
   "terms.adults_only": "계정을 만들거나 활성화 코드를 등록하려면 만 18세 이상이어야 합니다.",
   "pricing.unavailable": "가격을 일시적으로 표시할 수 없습니다. 페이지를 새로 고쳐 주세요.",
-  "charts.drawing.tool_pro_locked": "{tool}: PRO 기능 — 업그레이드하여 잠금 해제"
+  "charts.drawing.tool_pro_locked": "{tool}: PRO 기능 — 업그레이드하여 잠금 해제",
+  "charts.share.menu_save": "이미지 저장",
+  "charts.share.menu_copy": "이미지 복사",
+  "charts.share.menu_share": "소셜 미디어에 이미지 공유",
+  "charts.share.title": "차트 이미지 공유",
+  "charts.share.description": "지금 보이는 차트 그대로의 이미지입니다.",
+  "charts.share.device": "이 기기의 앱으로 공유",
+  "charts.share.device_hint": "이미지가 함께 전송되므로 저장할 필요가 없습니다.",
+  "charts.share.choose": "게시할 곳 선택",
+  "charts.share.copied": "이미지를 복사했습니다.",
+  "charts.share.copy_failed": "브라우저에서 이미지를 복사할 수 없습니다. 대신 다운로드하세요.",
+  "charts.share.saved": "이미지를 다운로드했습니다.",
+  "charts.share.share_failed": "공유하지 못했습니다. 아래에서 플랫폼을 선택하세요.",
+  "charts.share.paste_step": "{platform}을(를) 열고 입력란에서 {keys}를 눌러 이미지를 붙여넣으세요.",
+  "charts.share.paste_step_touch": "{platform}을(를) 열고 입력란을 길게 누른 뒤 붙여넣기를 선택하세요.",
+  "charts.share.upload_step": "{platform}을(를) 열고 새 게시물을 만든 다음 다운로드한 이미지를 선택하세요.",
+  "charts.share.open": "{platform} 열기"
 }

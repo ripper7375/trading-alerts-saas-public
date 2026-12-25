@@ -6093,5 +6093,21 @@
   "terms.operator": "DavinTrade AI là dịch vụ phân tích định lượng dữ liệu giá tham chiếu vàng XAUUSD, được vận hành bởi:",
   "terms.adults_only": "Bạn phải đủ 18 tuổi trở lên để tạo tài khoản hoặc đổi mã kích hoạt.",
   "pricing.unavailable": "Giá tạm thời không hiển thị được. Vui lòng tải lại trang.",
-  "charts.drawing.tool_pro_locked": "{tool}: tính năng PRO — nâng cấp để mở khóa"
+  "charts.drawing.tool_pro_locked": "{tool}: tính năng PRO — nâng cấp để mở khóa",
+  "charts.share.menu_save": "Lưu hình ảnh",
+  "charts.share.menu_copy": "Sao chép hình ảnh",
+  "charts.share.menu_share": "Chia sẻ hình ảnh lên mạng xã hội",
+  "charts.share.title": "Chia sẻ ảnh biểu đồ",
+  "charts.share.description": "Ảnh là biểu đồ của bạn đúng như đang hiển thị.",
+  "charts.share.device": "Chia sẻ bằng ứng dụng trên thiết bị này",
+  "charts.share.device_hint": "Ảnh được gửi kèm, không cần lưu trước.",
+  "charts.share.choose": "Chọn nơi đăng",
+  "charts.share.copied": "Đã sao chép ảnh.",
+  "charts.share.copy_failed": "Trình duyệt không sao chép được ảnh. Hãy tải ảnh xuống.",
+  "charts.share.saved": "Đã tải ảnh xuống.",
+  "charts.share.share_failed": "Chia sẻ không thành công. Hãy chọn một nền tảng bên dưới.",
+  "charts.share.paste_step": "Mở {platform}, rồi nhấn {keys} trong ô soạn thảo để dán ảnh.",
+  "charts.share.paste_step_touch": "Mở {platform}, rồi nhấn giữ ô soạn thảo và chọn Dán.",
+  "charts.share.upload_step": "Mở {platform}, tạo bài đăng mới và chọn ảnh đã tải xuống.",
+  "charts.share.open": "Mở {platform}"
 }

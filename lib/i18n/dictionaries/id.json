@@ -6093,5 +6093,21 @@
   "terms.operator": "DavinTrade AI adalah layanan analisis kuantitatif untuk data referensi harga emas XAUUSD, yang dioperasikan oleh:",
   "terms.adults_only": "Anda harus berusia minimal 18 tahun untuk membuat akun atau menukarkan kode aktivasi.",
   "pricing.unavailable": "Harga sementara tidak tersedia. Silakan muat ulang halaman.",
-  "charts.drawing.tool_pro_locked": "{tool}: fitur PRO — tingkatkan untuk membukanya"
+  "charts.drawing.tool_pro_locked": "{tool}: fitur PRO — tingkatkan untuk membukanya",
+  "charts.share.menu_save": "Simpan gambar",
+  "charts.share.menu_copy": "Salin gambar",
+  "charts.share.menu_share": "Bagikan gambar ke media sosial",
+  "charts.share.title": "Bagikan gambar grafik",
+  "charts.share.description": "Gambar ini adalah grafik Anda seperti yang terlihat sekarang.",
+  "charts.share.device": "Bagikan dengan aplikasi di perangkat ini",
+  "charts.share.device_hint": "Gambar ikut terkirim, tidak perlu disimpan.",
+  "charts.share.choose": "Pilih tempat memposting",
+  "charts.share.copied": "Gambar disalin.",
+  "charts.share.copy_failed": "Browser tidak bisa menyalin gambar. Unduh saja gambarnya.",
+  "charts.share.saved": "Gambar diunduh.",
+  "charts.share.share_failed": "Gagal membagikan. Pilih platform di bawah.",
+  "charts.share.paste_step": "Buka {platform}, lalu tekan {keys} di kolom tulisan untuk menempel gambar.",
+  "charts.share.paste_step_touch": "Buka {platform}, lalu tekan lama kolom tulisan dan pilih Tempel.",
+  "charts.share.upload_step": "Buka {platform}, buat postingan baru, lalu pilih gambar yang diunduh.",
+  "charts.share.open": "Buka {platform}"
 }

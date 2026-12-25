@@ -6093,5 +6093,21 @@
   "terms.operator": "DavinTrade AI XAUUSD सोने के संदर्भ मूल्य डेटा के लिए एक मात्रात्मक विश्लेषण सेवा है, जिसका संचालक है:",
   "terms.adults_only": "खाता बनाने या एक्टिवेशन कोड रिडीम करने के लिए आपकी आयु कम से कम 18 वर्ष होनी चाहिए।",
   "pricing.unavailable": "भाव फ़िलहाल उपलब्ध नहीं हैं। कृपया पेज रीफ़्रेश करें।",
-  "charts.drawing.tool_pro_locked": "{tool}: एक PRO सुविधा — अनलॉक करने के लिए अपग्रेड करें"
+  "charts.drawing.tool_pro_locked": "{tool}: एक PRO सुविधा — अनलॉक करने के लिए अपग्रेड करें",
+  "charts.share.menu_save": "इमेज सेव करें",
+  "charts.share.menu_copy": "इमेज कॉपी करें",
+  "charts.share.menu_share": "इमेज सोशल मीडिया पर शेयर करें",
+  "charts.share.title": "चार्ट इमेज शेयर करें",
+  "charts.share.description": "यह इमेज आपका चार्ट है जैसा वह अभी दिख रहा है।",
+  "charts.share.device": "इस डिवाइस के किसी ऐप से शेयर करें",
+  "charts.share.device_hint": "इमेज साथ में भेजी जाती है, सेव करने की ज़रूरत नहीं।",
+  "charts.share.choose": "चुनें कि कहाँ पोस्ट करना है",
+  "charts.share.copied": "इमेज कॉपी हो गई।",
+  "charts.share.copy_failed": "आपका ब्राउज़र इमेज कॉपी नहीं कर सका। इसे डाउनलोड करें।",
+  "charts.share.saved": "इमेज डाउनलोड हो गई।",
+  "charts.share.share_failed": "शेयर नहीं हो सका। नीचे से कोई प्लेटफ़ॉर्म चुनें।",
+  "charts.share.paste_step": "{platform} खोलें, फिर इमेज पेस्ट करने के लिए लिखने की जगह पर {keys} दबाएँ।",
+  "charts.share.paste_step_touch": "{platform} खोलें, फिर लिखने की जगह को दबाकर रखें और पेस्ट चुनें।",
+  "charts.share.upload_step": "{platform} खोलें, नई पोस्ट बनाएँ और डाउनलोड की गई इमेज चुनें।",
+  "charts.share.open": "{platform} खोलें"
 }
