@@ -6092,6 +6092,7 @@
   "terms.operator": "DavinTrade AI es un servicio de análisis cuantitativo para datos de referencia del precio del oro XAUUSD, operado por:",
   "terms.adults_only": "Debes tener al menos 18 años para crear una cuenta o canjear un código de activación.",
   "pricing.unavailable": "Los precios no están disponibles temporalmente. Actualiza la página.",
+  "charts.drawing.tool_pro_locked": "{tool}: función PRO; mejora para desbloquearla",
   "charts.share.menu_save": "Guardar imagen",
   "charts.share.menu_copy": "Copiar imagen",
   "charts.share.menu_share": "Compartir imagen en redes sociales",

@@ -23,7 +23,7 @@ import {
   type Time,
 } from 'lightweight-charts';
 import { useSession } from 'next-auth/react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { usePresentation } from '@/components/workspace/presentation-context';
 
@@ -37,6 +37,7 @@ import {
   type DrawingPersistence,
 } from './persistence';
 import { StyleEditor } from './StyleEditor';
+import { onStyleEditRequest } from './styleEditRequest';
 import { Toolbar } from './Toolbar';
 import { type Tier } from './tierUsage';
 import type { DrawingStyle, DrawingType, MarkSnapshot } from './types';
@@ -53,6 +54,8 @@ interface DrawingLayerProps {
   hideToolbar?: boolean;
   externalTool?: DrawingType | null;
   onActiveToolChange?: (tool: DrawingType | null) => void;
+  /** Whether a drawing of this chart is selected, for a toolbar outside it. */
+  onSelectionChange?: (hasSelection: boolean) => void;
 }
 
 export function DrawingLayer({
@@ -65,6 +68,7 @@ export function DrawingLayer({
   hideToolbar = false,
   externalTool,
   onActiveToolChange,
+  onSelectionChange,
 }: DrawingLayerProps): React.JSX.Element {
   const engineRef = useRef<DrawingEngine | null>(null);
   const persistenceRef = useRef<DrawingPersistence | null>(null);
@@ -75,6 +79,8 @@ export function DrawingLayer({
   onMarksChangeRef.current = onMarksChange;
   const onActiveToolChangeRef = useRef(onActiveToolChange);
   onActiveToolChangeRef.current = onActiveToolChange;
+  const onSelectionChangeRef = useRef(onSelectionChange);
+  onSelectionChangeRef.current = onSelectionChange;
 
   const [activeTool, setActiveTool] = useState<DrawingType | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
@@ -104,6 +110,20 @@ export function DrawingLayer({
     : session?.user?.tier === 'PRO' || session?.user?.tier === 'FREE'
       ? session.user.tier
       : 'FREE';
+
+  // does nothing while no drawing of this chart is selected
+  const openStyleEditor = useCallback((): void => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const style = engine.getSelectedStyle();
+    if (!style) return;
+    setStyleType(engine.getSelectedType());
+    setStyleValue(style);
+    setStyleOpen(true);
+  }, []);
+
+  // the toolbar above two stacked charts asks for the editor from outside
+  useEffect(() => onStyleEditRequest(openStyleEditor), [openStyleEditor]);
 
   useEffect(() => {
     // a tool is armed, or a mark is selected or being drawn
@@ -135,6 +155,7 @@ export function DrawingLayer({
         setCanAddAlert(
           id !== null && engine.getSelectedAlertLevels().length > 0
         );
+        onSelectionChangeRef.current?.(id !== null);
       },
       onActiveToolChange: (tool) => {
         setActiveTool(tool);
@@ -180,6 +201,8 @@ export function DrawingLayer({
       engine.destroy();
       engineRef.current = null;
       persistenceRef.current = null;
+      // the drawings leave with the engine, and the selection with them
+      onSelectionChangeRef.current?.(false);
     };
   }, [chart, series, symbol, timeframe, presentation]);
 
@@ -248,16 +271,6 @@ export function DrawingLayer({
     }
   };
 
-  const handleEditStyle = (): void => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    const style = engine.getSelectedStyle();
-    if (!style) return;
-    setStyleType(engine.getSelectedType());
-    setStyleValue(style);
-    setStyleOpen(true);
-  };
-
   const handleStyleChange = (patch: Partial<DrawingStyle>): void => {
     engineRef.current?.updateSelectedStyle(patch);
     setStyleValue((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -276,7 +289,7 @@ export function DrawingLayer({
           onSelectTool={handleSelectTool}
           onDelete={handleDelete}
           onAddAlert={handleAddAlert}
-          onEditStyle={handleEditStyle}
+          onEditStyle={openStyleEditor}
           onToggleAlerts={() => setAlertsPanelOpen((o) => !o)}
         />
       )}

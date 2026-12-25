@@ -6092,6 +6092,7 @@
   "terms.operator": "DavinTrade AI เป็นบริการวิเคราะห์เชิงปริมาณสำหรับข้อมูลราคาอ้างอิงทองคำ XAUUSD ดำเนินการโดย:",
   "terms.adults_only": "คุณต้องมีอายุอย่างน้อย 18 ปี จึงจะสร้างบัญชีหรือแลกรหัสเปิดใช้ได้",
   "pricing.unavailable": "ไม่สามารถแสดงราคาได้ชั่วคราว กรุณารีเฟรชหน้านี้",
+  "charts.drawing.tool_pro_locked": "{tool}: ฟีเจอร์ PRO — อัปเกรดเพื่อปลดล็อก",
   "charts.share.menu_save": "บันทึกรูปภาพ",
   "charts.share.menu_copy": "คัดลอกรูปภาพ",
   "charts.share.menu_share": "แชร์รูปภาพไปยังโซเชียลมีเดีย",

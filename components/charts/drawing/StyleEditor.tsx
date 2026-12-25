@@ -59,7 +59,8 @@ export function StyleEditor({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xs">
+      {/* the fields are labelled: there is nothing more to describe */}
+      <DialogContent className="sm:max-w-xs" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('charts.style', 'Style')}</DialogTitle>
         </DialogHeader>

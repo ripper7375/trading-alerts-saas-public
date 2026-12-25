@@ -6092,6 +6092,7 @@
   "terms.operator": "DavinTrade AI, XAUUSD altın fiyatı referans verileri için bir nicel analiz hizmetidir ve şu işletme tarafından yürütülür:",
   "terms.adults_only": "Hesap oluşturmak veya aktivasyon kodu kullanmak için en az 18 yaşında olmalısınız.",
   "pricing.unavailable": "Fiyatlar geçici olarak gösterilemiyor. Lütfen sayfayı yenileyin.",
+  "charts.drawing.tool_pro_locked": "{tool}: PRO özelliği — kilidi açmak için yükseltin",
   "charts.share.menu_save": "Resmi kaydet",
   "charts.share.menu_copy": "Resmi kopyala",
   "charts.share.menu_share": "Resmi sosyal medyada paylaş",

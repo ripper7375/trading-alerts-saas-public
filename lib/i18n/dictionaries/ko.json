@@ -6092,6 +6092,7 @@
   "terms.operator": "DavinTrade AI는 XAUUSD 금 가격 참고 데이터를 위한 정량 분석 서비스이며 운영자는 다음과 같습니다:",
   "terms.adults_only": "계정을 만들거나 활성화 코드를 등록하려면 만 18세 이상이어야 합니다.",
   "pricing.unavailable": "가격을 일시적으로 표시할 수 없습니다. 페이지를 새로 고쳐 주세요.",
+  "charts.drawing.tool_pro_locked": "{tool}: PRO 기능 — 업그레이드하여 잠금 해제",
   "charts.share.menu_save": "이미지 저장",
   "charts.share.menu_copy": "이미지 복사",
   "charts.share.menu_share": "소셜 미디어에 이미지 공유",

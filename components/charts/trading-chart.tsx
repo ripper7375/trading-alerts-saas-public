@@ -65,6 +65,8 @@ interface TradingChartProps {
   /** Pass armed tool from external toolbar */
   externalTool?: DrawingType | null;
   onActiveToolChange?: (tool: DrawingType | null) => void;
+  /** Whether a drawing of this chart is selected, for a toolbar outside it. */
+  onSelectionChange?: (hasSelection: boolean) => void;
   /** Price display mode: candlestick, bar, or hidden (indicators only) */
   priceMode?: 'CANDLE' | 'BAR' | 'HIDE';
   /** Stacked mode: fills pane and removes borders/padding */
@@ -132,6 +134,7 @@ export function TradingChart({
   hideToolbar = false,
   externalTool,
   onActiveToolChange,
+  onSelectionChange,
   priceMode = 'CANDLE',
   isStacked = false,
   overlayBadge,
@@ -611,6 +614,7 @@ export function TradingChart({
               hideToolbar={hideToolbar}
               externalTool={externalTool}
               onActiveToolChange={onActiveToolChange}
+              onSelectionChange={onSelectionChange}
             />
           )}
         </div>

@@ -120,6 +120,43 @@ describe('PointerController', () => {
     controller.destroy();
   });
 
+  it.each(['dialog', 'alertdialog', 'listbox'])(
+    'leaves the keys pressed in a %s open over the chart',
+    (role) => {
+      const { engine, controller } = setup();
+      const surface = document.body.appendChild(document.createElement('div'));
+      surface.setAttribute('role', role);
+      const button = surface.appendChild(document.createElement('button'));
+
+      for (const key of ['Backspace', 'Delete', 'Escape']) {
+        button.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true })
+        );
+      }
+
+      expect(engine.deleteSelected).not.toHaveBeenCalled();
+      expect(engine.handleEscape).not.toHaveBeenCalled();
+      surface.remove();
+      controller.destroy();
+    }
+  );
+
+  it('still deletes when the chart itself is inside the dialog', () => {
+    const { element, engine, controller } = setup();
+    const dialog = document.body.appendChild(document.createElement('div'));
+    dialog.setAttribute('role', 'dialog');
+    dialog.appendChild(element);
+    const button = dialog.appendChild(document.createElement('button'));
+
+    button.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })
+    );
+
+    expect(engine.deleteSelected).toHaveBeenCalledTimes(1);
+    dialog.remove();
+    controller.destroy();
+  });
+
   it('stops listening once destroyed', () => {
     const { engine, press, controller } = setup();
 
