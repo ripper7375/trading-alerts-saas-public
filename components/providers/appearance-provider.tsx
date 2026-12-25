@@ -140,8 +140,18 @@ export function AppearanceProvider({
   ): Promise<boolean> => {
     return new Promise((resolve) => {
       startTransition(async () => {
-        const res = await saveAppearanceAction({ ...settings, ...overrides });
-        resolve(res.success);
+        try {
+          const res = await saveAppearanceAction({ ...settings, ...overrides });
+          resolve(res.success);
+        } catch (error) {
+          // The call itself can fail: offline, a 500, or a tab opened before
+          // a deployment asking for an action the new build does not have.
+          // React hands a rejected transition to the nearest error boundary,
+          // which above this provider is global-error: the whole site. The
+          // choice is already applied on screen; only saving it failed.
+          console.warn('Appearance settings were not saved:', error);
+          resolve(false);
+        }
       });
     });
   };

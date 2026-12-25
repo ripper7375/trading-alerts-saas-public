@@ -10,6 +10,29 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-25 reseller-claim-activation -->
+
+> **Reseller claim on redeem (2026-12-25): a buyer can register an unpaid code and gets PRO once the wholesale payment is confirmed; fake, cancelled and reused codes warn at once. Branch `feat/reseller-claim-stage1`, draft PR, not merged.**
+> **Needs from Davin:** the merge decision (the migration is applied to production); before the switch goes on, the lawyer's review of contract v3.4 and the rollout order in the [handoff](../../../docs/handoffs/2026-12-25-reseller-claim-activation.md); say whether any reseller has already signed v3.3 or received codes; decide the two questions under "Open for Davin" there.
+> **Changed & verified:** types, lint, `next build`, root Jest 968 suites / 29571 passed (6 / 104 skipped), all 72 migrations on an empty scratch database, reseller database specs, a local browser walk-through; `money-service` unchanged. Final review fixes are in (`8c93bbd5`).
+> **Unconfirmed / found:** admin screens not opened in a browser, money-service confirm and e-mail delivery not run; translations are drafts; `application.pg.spec.ts` fails on its own uncheck-summed wallet fixture (old).
+
+<!-- session 2026-12-25 landing-hero-slideshow -->
+
+> **Landing hero redesign (2026-12-25): merged to `main` (PR 673, `2371f361`) and deployed.** New headline layout, a
+> five-picture audience slideshow and a link to the guest preview.
+> **Needs from Davin:** before PRO sales open, switch the AI chat on (`REPLY_ENABLED`): the hero advertises conversational
+> AI, his choice as pre-launch marketing. Optional: replace pictures with generator errors (price axis `5800.00` under
+> `3400.00`, garbled ticker words).
+> **Changed & verified:** `landing-hero.tsx`, new `hero-slideshow.tsx` and its test, five pictures in `public/`, words in
+> all 20 dictionaries. Root Jest 953 suites / 29286 passed (6 / 104 skipped), types and lint passed; all PR checks green.
+> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged). On davintrade.app
+> the hero, all five slides and the preview link showed, and `/terminal-ads` answered 200. On `main` 21 checks passed
+> and only the migration-history check failed; it was red on the two commits before as well.
+> **Unconfirmed / found:** translations are drafts; swipe is tested in Jest only, not on a touch device; the old
+> `davintrade-research-*-revised1.jpeg` pictures are unused and remain. Homepage visitors now reach `/terminal-ads`, so
+> that ad funnel's figures will include them.
+
 <!-- session 2026-12-25 drawings-free-create -->
 
 > **Drawings API now refuses FREE creation (2026-12-25): merged to `main` (PR 669, `a7801b1e`) and deployed.**

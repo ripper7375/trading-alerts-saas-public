@@ -60,6 +60,12 @@ Read only the section matching your task. Full incident details and long command
 - **Browser & CSS:** `ResizeObserver`/`rAF` pause when hidden; `localhost` upgrades to https (`127.0.0.1` needs `allowedDevOrigins`).
   Tailwind tokens must keep `/ <alpha-value>` (`oklch(var(--x) / <alpha-value>)`). Client `use()` must not precede hooks during SSR hydration.
 
+## Deployed frontend
+
+- **A tab older than the last deploy (2026-12-25):** its Server Action ids are gone, so the call rejects with
+  `UnrecognizedActionError`. Unhandled inside `startTransition`, that shows the global error page: catch it.
+  Production has a fixed `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` since `4a5f812d`; ids across deploys not yet compared.
+
 ## YAML registry files
 
 - Quote `'off'`, `'on'`, `'yes'`, `'no'` in YAML registries (`flag: 'off'`); PyYAML 1.1 parses unquoted values as booleans and `mcd_worker` rejects them.
