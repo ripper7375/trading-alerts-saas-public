@@ -150,10 +150,7 @@ describe('RealtimeGateway with two instances on one Redis', () => {
 
   afterAll(async () => {
     process.env['NEXTAUTH_SECRET'] = originalSecret;
-    for (const { app, gateway, redis } of instances) {
-      // The gateway quits its connections before Nest closes the websocket server; the adapter's
-      // unsubscribe would then reject. Nothing to unsubscribe from in this test.
-      gateway.server.of('/').adapter.close = () => undefined;
+    for (const { app, redis } of instances) {
       await app.close();
       await redis.quit();
     }
