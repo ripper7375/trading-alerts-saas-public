@@ -53,7 +53,7 @@ included.
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit`, `npm run lint`, `npm run build` | pass |
-| `npm run test:ci` | 968 suites, 29,552 tests passed (6 suites, 104 tests skipped) |
+| `npm run test:ci` | 968 suites, 29,571 tests passed (6 suites, 104 tests skipped), after the review fixes |
 | `operation-service` `npm test` | 1,438 passed; 2 auth two-factor tests failed under load and pass when run alone |
 | `money-service` `npm test` | 94 suites, 1,815 passed (2 suites skipped); no source change |
 | `prisma migrate deploy` on an empty scratch database | all 72 migrations apply, the new one included |
@@ -76,6 +76,7 @@ script (money-service was not run).
 | The same code from a second account | "Code already used" with the card |
 | Confirm, then the daily claims job | activated 1: the buyer is PRO until 2027-01-24, the notice is gone |
 | Reseller dashboard | "Customers waiting for your payment: 1"; "Customer waiting since" on the code, which can be copied |
+| After the review fixes: a paid claim, buyer opens `/redeem` | taken to the plan page showing the PRO pass; the header badge catches up within 30 seconds (the session cache) |
 
 **Not seen in a browser:** the admin screens (they need an account with two-factor authentication;
 component tests cover them), the money-service confirm path, real e-mail delivery, a phone, and the
@@ -89,3 +90,25 @@ right-to-left layout of the new notices.
 - The waiting banner sits in the billing layout, so it also shows on the cancel and change-plan pages.
 - The admin digest is queued only while the program and claim switches are on.
 - A raised ceiling can be set only on an active reseller; clearing it is always allowed.
+
+## Final review and what it changed
+
+One fresh reviewer found nothing critical. Fixed, each test first: an unpaid card checkout read as a
+payment being checked late; a code past its payment deadline could still be claimed; warnings, the
+seller card, typed-code reports and copying an unpaid code were not behind the claim switch; releasing
+a claim could race with its activation; a buyer whose visit activated a claim saw the old plan.
+
+## Open for Davin
+
+- A suspended reseller with a payment already submitted shows the buyer "closed", as the design says,
+  yet the payment can still be confirmed and the buyer then gets PRO. Keep, or show "being checked"?
+- Deleting an account does not clear its claim data (`claimedByUserId`, `claimedCountry`) or its code
+  reports. Needs a privacy decision.
+- A lawyer has to review the v3.4 amendments; the 19 non-English translations are drafts.
+
+## Known and left as is (minor)
+
+- Two reports of one code sent at the same instant can both be stored (limit: 5 an hour).
+- The admin daily mail keeps counting a paid claim that cannot activate until it is released.
+- The "not yet activated" notice does not say why (for example the 365-day limit).
+- The reseller dashboard shows the contract’s unpaid limit, not a raised one.

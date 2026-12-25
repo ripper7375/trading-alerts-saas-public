@@ -80,8 +80,8 @@ Full historical details of earlier builds live in
 <!-- session 2026-12-25 reseller-claim-activation -->
 
 > **Reseller claim on redeem (2026-12-25): a buyer can register an unpaid code and gets PRO once the wholesale payment is confirmed; fake, cancelled and reused codes warn at once. Branch `feat/reseller-claim-stage1`, not pushed, not merged.**
-> **Needs from Davin:** push/merge decision, after the migration, the lawyer's review of contract v3.4 and the rollout order in the [handoff](../../docs/handoffs/2026-12-25-reseller-claim-activation.md); say whether any reseller has already signed v3.3 or received codes.
-> **Changed & verified:** types, lint, `next build`, root Jest 968 suites / 29552 passed (6 / 104 skipped), all 72 migrations on an empty scratch database, reseller database specs, a local browser walk-through; `money-service` unchanged.
+> **Needs from Davin:** push/merge decision, after the migration, the lawyer's review of contract v3.4 and the rollout order in the [handoff](../../docs/handoffs/2026-12-25-reseller-claim-activation.md); say whether any reseller has already signed v3.3 or received codes; decide the two questions under "Open for Davin" there.
+> **Changed & verified:** types, lint, `next build`, root Jest 968 suites / 29571 passed (6 / 104 skipped), all 72 migrations on an empty scratch database, reseller database specs, a local browser walk-through; `money-service` unchanged. Final review fixes are in (`8c93bbd5`).
 > **Unconfirmed / found:** admin screens not opened in a browser, money-service confirm and e-mail delivery not run; translations are drafts; `application.pg.spec.ts` fails on its own uncheck-summed wallet fixture (old).
 
 <!-- session 2026-12-25 chart-line-alerts -->
