@@ -5,20 +5,54 @@ import { useEffect, useState } from 'react';
 import { AlertOctagon, RefreshCw, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  APPEARANCE_COOKIE_NAME,
+  sanitizeAppearanceSettings,
+} from '@/lib/appearance/types';
+import { loadDictionary } from '@/lib/i18n/client-dictionaries';
 import { isSupportedLanguage, textDirection } from '@/lib/i18n/languages';
 import { LOCALE_COOKIE } from '@/lib/i18n/locale-resolver';
+import { inter } from './fonts';
+import './globals.css';
+
+function readCookie(name: string): string {
+  if (typeof document === 'undefined') return '';
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match?.[1] ? decodeURIComponent(match[1]) : '';
+}
 
 /**
  * The language cookie, if it names a supported language. This page replaces
  * the root layout, so LocaleProvider is not available here.
  */
 function cookieLanguage(): string {
-  if (typeof document === 'undefined') return 'en-GB';
-  const match = document.cookie.match(
-    new RegExp(`(?:^|; )${LOCALE_COOKIE}=([^;]*)`)
-  );
-  const value = match?.[1] ? decodeURIComponent(match[1]) : '';
+  const value = readCookie(LOCALE_COOKIE);
   return isSupportedLanguage(value) ? value : 'en-GB';
+}
+
+/**
+ * The theme the visitor was looking at. AppearanceProvider is gone with the
+ * root layout, but its class is still on <html> during this page's first
+ * render. Without one (the first load failed), the appearance cookie, then the
+ * system setting.
+ */
+function visitorTheme(): 'dark' | 'light' {
+  if (typeof document === 'undefined') return 'light';
+  const current = document.documentElement.classList;
+  if (current.contains('dark')) return 'dark';
+  if (current.contains('light')) return 'light';
+
+  let stored: unknown;
+  try {
+    stored = JSON.parse(readCookie(APPEARANCE_COOKIE_NAME));
+  } catch {
+    stored = undefined;
+  }
+  const { theme } = sanitizeAppearanceSettings(stored);
+  if (theme !== 'system') return theme;
+  return window.matchMedia?.('(prefers-color-scheme: dark)')?.matches
+    ? 'dark'
+    : 'light';
 }
 
 export default function GlobalError({
@@ -28,6 +62,8 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // Read in the initialiser: by the first effect, React has cleared <html>.
+  const [theme] = useState(visitorTheme);
   const [language, setLanguage] = useState('en-GB');
   const [dict, setDict] = useState<Record<string, string>>({});
   const t = (key: string, fallback: string): string => dict[key] ?? fallback;
@@ -43,11 +79,12 @@ export default function GlobalError({
     const lang = cookieLanguage();
     setLanguage(lang);
     let cancelled = false;
-    import(`@/lib/i18n/dictionaries/${lang}.json`)
-      .then((mod) => {
-        if (!cancelled) setDict(mod.default || {});
-      })
-      .catch(() => {});
+    // Never import() a path built from `lang`: the production bundle held
+    // en-GB.json alone for one. This loader names every language literally,
+    // and resolves to English rather than rejecting.
+    void loadDictionary(lang).then((dictionary) => {
+      if (!cancelled) setDict(dictionary);
+    });
     return () => {
       cancelled = true;
     };
@@ -57,9 +94,11 @@ export default function GlobalError({
     <html
       lang={language}
       dir={textDirection(language)}
+      className={`${inter.variable} ${theme}`}
+      style={{ colorScheme: theme }}
       suppressHydrationWarning
     >
-      <body className="flex min-h-screen items-center justify-center bg-slate-50 p-4 text-slate-900 dark:bg-[#050609] dark:text-slate-100">
+      <body className="flex min-h-screen items-center justify-center bg-slate-50 p-4 font-sans text-slate-900 antialiased dark:bg-[#050609] dark:text-slate-100">
         <Card className="w-full max-w-md space-y-6 border-rose-500/30 bg-white/95 p-6 text-center shadow-2xl backdrop-blur-2xl dark:bg-[#0a0d18]/95">
           <div className="flex justify-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-500/40 bg-rose-500/15 text-rose-600 dark:text-rose-400">

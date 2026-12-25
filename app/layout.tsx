@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
+import { inter } from './fonts';
 import { Providers } from './providers';
 import './globals.css';
 import { CONSENT_COOKIE_NAME, parseConsentCookie } from '@/lib/consent/consent';
@@ -13,14 +13,6 @@ import {
   detectedTimezoneFromHeaders,
   resolveRequestPreferences,
 } from '@/lib/i18n/server-locale';
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-inter',
-  fallback: ['system-ui', 'arial', 'sans-serif'],
-  adjustFontFallback: true,
-});
 
 export const metadata: Metadata = {
   title: {
