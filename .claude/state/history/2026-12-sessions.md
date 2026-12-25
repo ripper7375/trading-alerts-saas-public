@@ -10,6 +10,50 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-25 reseller-claim-activation -->
+
+> **Reseller claim on redeem (2026-12-25): a buyer can register an unpaid code and gets PRO once the wholesale payment is confirmed; fake, cancelled and reused codes warn at once. Branch `feat/reseller-claim-stage1`, draft PR, not merged.**
+> **Needs from Davin:** the merge decision (the migration is applied to production); before the switch goes on, the lawyer's review of contract v3.4 and the rollout order in the [handoff](../../../docs/handoffs/2026-12-25-reseller-claim-activation.md); say whether any reseller has already signed v3.3 or received codes; decide the two questions under "Open for Davin" there.
+> **Changed & verified:** types, lint, `next build`, root Jest 968 suites / 29571 passed (6 / 104 skipped), all 72 migrations on an empty scratch database, reseller database specs, a local browser walk-through; `money-service` unchanged. Final review fixes are in (`8c93bbd5`).
+> **Unconfirmed / found:** admin screens not opened in a browser, money-service confirm and e-mail delivery not run; translations are drafts; `application.pg.spec.ts` fails on its own uncheck-summed wallet fixture (old).
+
+<!-- session 2026-12-25 landing-hero-slideshow -->
+
+> **Landing hero redesign (2026-12-25): merged to `main` (PR 673, `2371f361`) and deployed.** New headline layout, a
+> five-picture audience slideshow and a link to the guest preview.
+> **Needs from Davin:** before PRO sales open, switch the AI chat on (`REPLY_ENABLED`): the hero advertises conversational
+> AI, his choice as pre-launch marketing. Optional: replace pictures with generator errors (price axis `5800.00` under
+> `3400.00`, garbled ticker words).
+> **Changed & verified:** `landing-hero.tsx`, new `hero-slideshow.tsx` and its test, five pictures in `public/`, words in
+> all 20 dictionaries. Root Jest 953 suites / 29286 passed (6 / 104 skipped), types and lint passed; all PR checks green.
+> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged). On davintrade.app
+> the hero, all five slides and the preview link showed, and `/terminal-ads` answered 200. On `main` 21 checks passed
+> and only the migration-history check failed; it was red on the two commits before as well.
+> **Unconfirmed / found:** translations are drafts; swipe is tested in Jest only, not on a touch device; the old
+> `davintrade-research-*-revised1.jpeg` pictures are unused and remain. Homepage visitors now reach `/terminal-ads`, so
+> that ad funnel's figures will include them.
+
+<!-- session 2026-12-25 drawings-free-create -->
+
+> **Drawings API now refuses FREE creation (2026-12-25): merged to `main` (PR 669, `a7801b1e`) and deployed.**
+> **Needs from Davin:** optionally, try a create signed in as FREE on production (expect 403). `PATCH` still accepts a FREE
+> style change (colour, width, text); he shipped it without a block.
+> **Changed & verified:** `POST /api/drawings` and `operation-service` `POST /drawings` answer 403
+> `Drawing tools are a PRO feature` to any tier but PRO; `DRAWING_LIMITS.FREE` is 0; OpenAPI part 21 says so. `GET`, `PATCH`
+> and `DELETE` unchanged. New `__tests__/api/drawings.test.ts`. Types (root and `operation-service`), lint and format of the
+> changed files passed; root Jest 950 suites / 29270 passed (6 / 104 skipped); `operation-service` 85 / 1430 (1 / 8 skipped).
+> **After the merge:** Vercel, `operation-service` and its worker deployed (the other services were skipped); `/health`
+> 200; a request without a sign-in gets 401 on both sides. On `main` only the held-migration check had failed when read.
+> **Unconfirmed / found:** the FREE refusal was not tried with a real account. A PRO plan that expires while the chart is
+> open can still draw until the session refreshes, and that line is not saved (no error shown). Read from code, not run.
+
+<!-- session 2026-12-25 chart-line-alerts -->
+
+> **Two-chart line alerts (2026-12-25): a PRO trader can add, list and remove an alert on the selected drawing from the top bar, and extend a trendline to the right. Built on `claude/zen-nightingale-b06925`, behind `NEXT_PUBLIC_LINE_ALERTS_ENABLED` (off).**
+> **Needs from Davin:** None for the merge; he approved commit, PR and merge (2026-12-25; flag off, no migration or grant). Before the flag goes on: the `prices:*` choice (3A/3B/3C).
+> **Changed & verified:** with `main` (`95a8d68d`) merged in, types, lint, operating docs and `next build` passed; root Jest 949 suites / 29263 passed (6 / 104 skipped); preflight `SAFE TO MERGE` with the flag line ticked. Browser: `/dev/workspace`, sample data, drawings and alerts APIs stood in.
+> **Unconfirmed / found:** nothing saved to a real database, no alert fired, no touch device. The alerts list shows `TRENDLINE · either` and `line` in English. With PR 664's right-click menu (checked in the browser), `Delete` pressed in the menu erased the drawing behind it, and so its alerts; fixed on this branch.
+
 <!-- session 2026-12-25 chart-share-social -->
 
 > **Chart sharing (2026-12-25): a right-click menu and a share button on each chart, merged to `main` (PR 664, `95a8d68d`).**

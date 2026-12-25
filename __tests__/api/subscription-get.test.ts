@@ -1149,3 +1149,48 @@ describe('GET /api/subscription -- trial path and reseller contact (free samples
     expect(body.trial).not.toHaveProperty('resellerContact');
   });
 });
+
+// A stored subscription id the Stripe account does not have (for example a
+// test-mode id left in the row after the move to live keys).
+describe('GET /api/subscription -- the stored subscription is not in Stripe', () => {
+  const stripeError = (code: string): Error =>
+    Object.assign(new Error("No such subscription: 'sub_1'"), { code });
+
+  beforeEach(() => {
+    mockUserFindUnique.mockResolvedValue({ ...TRIAL_FIELDS, tier: 'PRO' });
+    mockSubscriptionFindUnique.mockResolvedValue(stripeRow('ACTIVE'));
+  });
+
+  it('offers no Stripe action and promises no renewal', async () => {
+    mockGetSubscription.mockRejectedValue(stripeError('resource_missing'));
+    const { status, body } = await get();
+    expect(status).toBe(200);
+    expect(body.allowedActions).toEqual([]);
+    expect(body.subscription.renewsAutomatically).toBe(false);
+    expect(body.subscription.currentPeriodEnd).toBeNull();
+  });
+
+  it('looks up no invoice to pay for it', async () => {
+    mockSubscriptionFindUnique.mockResolvedValue(stripeRow('PAST_DUE'));
+    mockGetSubscription.mockRejectedValue(stripeError('resource_missing'));
+    const { body } = await get();
+    expect(mockGetOpenInvoiceUrl).not.toHaveBeenCalled();
+    expect(body.allowedActions).toEqual([]);
+  });
+
+  it('keeps the stored answer on any other Stripe failure', async () => {
+    mockGetSubscription.mockRejectedValue(stripeError('api_connection_error'));
+    const { body } = await get();
+    expect(body.allowedActions).toContain('cancel');
+    expect(body.subscription.renewsAutomatically).toBe(true);
+    expect(body.subscription.currentPeriodEnd).not.toBeNull();
+  });
+
+  it('keeps the plan when only the customer lookup is missing', async () => {
+    mockGetCustomerPaymentMethods.mockRejectedValue(
+      stripeError('resource_missing')
+    );
+    const { body } = await get();
+    expect(body.allowedActions).toContain('cancel');
+  });
+});

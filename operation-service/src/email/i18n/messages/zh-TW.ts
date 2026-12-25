@@ -284,4 +284,23 @@ export const zhTW: EmailMessages = {
   'sampleEnding.body': '您的 PRO 免費體驗將於 {date} 結束。',
   'sampleEnding.notice':
     '您的 PRO 免費體驗將於 {date} 結束。請兌換經銷商提供的 PRO 通行證，或選擇一個方案。',
+  'resellerWaiting.subject': '有客戶正在等待代碼 {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': '有客戶正在等待',
+  'resellerWaiting.body':
+    '有客戶登記了您的代碼 **{sequenceLabel}** 並正在等待。DavinTrade 確認您的付款後，該代碼將會啟用。',
+  'claimClosed.subject': '您的代碼已無法啟用 - DavinTrade',
+  'claimClosed.heading': '代碼已無法使用',
+  'claimClosed.body':
+    '經銷商 **{partnerHandle}** 末碼為 **{codeLast4}** 的代碼在啟用前已被取消或過期。請勿再次為其付款。請聯絡經銷商更換或退款。',
+  'claimClosed.redeem': '兌換其他代碼',
+  'claimClosed.directory': '在經銷商目錄中尋找此經銷商',
+  'codeReported.subject': '有買家檢舉了一組代碼 - DavinTrade',
+  'codeReported.heading': '新的代碼檢舉',
+  'codeReported.body': '原因：**{kind}**。經銷商名稱：**{handle}**。',
+  'codeReported.open': '開啟代碼檢舉',
+  'adminQueue.subject': '有經銷商付款等待您處理 - DavinTrade',
+  'adminQueue.heading': '等待您核對',
+  'adminQueue.body':
+    '待核對的付款：**{pendingPayments}**。等待啟用的買家：**{waitingBuyers}**。',
+  'adminQueue.open': '開啟啟用佇列',
 };

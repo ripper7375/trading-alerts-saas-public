@@ -67,7 +67,10 @@ type NumericName =
   | 'minGeoSharePct'
   | 'viewBonusGraceDays'
   | 'maxBonusVideosPerContract'
-  | 'bonusMinPayoutUsd';
+  | 'bonusMinPayoutUsd'
+  | 'buyerMaxWaitingClaims'
+  | 'raisedUnpaidCapMax'
+  | 'trustedMinOnTimePct';
 
 type PlatformListName = 'bonusGeoPlatforms' | 'allowedPlatforms';
 
@@ -115,6 +118,7 @@ interface RecentChange {
 
 type SettingsMap = Record<NumericName, SettingMeta<number>> & {
   enabled: SettingMeta<boolean>;
+  claimEnabled: SettingMeta<boolean>;
   stripeCheckoutEnabled: SettingMeta<boolean>;
   eligibleCountries: SettingMeta<string[]>;
   bonusGeoMode: SettingMeta<string>;
@@ -132,6 +136,7 @@ interface SettingsResponse {
 
 type Draft = Record<NumericName, string> & {
   enabled: boolean;
+  claimEnabled: boolean;
   stripeCheckoutEnabled: boolean;
   eligibleCountries: string;
   bonusGeoMode: string;
@@ -157,6 +162,9 @@ const INVENTORY: NumericName[] = [
   'maxUnpaidCodes',
   'pendingCodeTtlDays',
   'remittanceSlaHours',
+  'buyerMaxWaitingClaims',
+  'raisedUnpaidCapMax',
+  'trustedMinOnTimePct',
 ];
 const BONUS: NumericName[] = [
   'viewBonusWindowDays',
@@ -178,6 +186,7 @@ const NUMERIC: NumericName[] = [...MONEY, ...INVENTORY, ...BONUS];
 function toDraft(data: SettingsResponse): Draft {
   const draft = {
     enabled: data.settings.enabled.value === true,
+    claimEnabled: data.settings.claimEnabled.value === true,
     stripeCheckoutEnabled: data.settings.stripeCheckoutEnabled.value === true,
     eligibleCountries: (data.settings.eligibleCountries.value ?? []).join(', '),
     bonusGeoMode: data.settings.bonusGeoMode.value ?? 'VIEWS_AND_GEO',
@@ -292,6 +301,26 @@ export default function ResellerSettingsPage(): React.ReactElement {
         return t(
           'admin.reseller.settings.enabled_label',
           'Reseller program enabled'
+        );
+      case 'claimEnabled':
+        return t(
+          'admin.reseller.settings.claim_label',
+          'Buyers can register unfunded codes'
+        );
+      case 'buyerMaxWaitingClaims':
+        return t(
+          'admin.reseller.settings.buyer_claims_label',
+          'Waiting codes per buyer account'
+        );
+      case 'raisedUnpaidCapMax':
+        return t(
+          'admin.reseller.settings.raised_cap_label',
+          'Highest raised unpaid-code ceiling'
+        );
+      case 'trustedMinOnTimePct':
+        return t(
+          'admin.reseller.settings.on_time_label',
+          'Trusted reseller: paid on time (%)'
         );
       case 'stripeCheckoutEnabled':
         return t(
@@ -460,6 +489,14 @@ export default function ResellerSettingsPage(): React.ReactElement {
         to: String(draft.enabled),
       });
     }
+    const claimSaved = data.settings.claimEnabled.value === true;
+    if (draft.claimEnabled !== claimSaved) {
+      changes.push({
+        setting: 'claimEnabled',
+        from: String(claimSaved),
+        to: String(draft.claimEnabled),
+      });
+    }
     const cardSaved = data.settings.stripeCheckoutEnabled.value === true;
     if (draft.stripeCheckoutEnabled !== cardSaved) {
       changes.push({
@@ -535,6 +572,7 @@ export default function ResellerSettingsPage(): React.ReactElement {
     for (const change of pendingChanges) {
       if (
         change.setting === 'enabled' ||
+        change.setting === 'claimEnabled' ||
         change.setting === 'stripeCheckoutEnabled'
       )
         body[change.setting] = change.to === 'true';
@@ -916,6 +954,32 @@ export default function ResellerSettingsPage(): React.ReactElement {
             </p>
           )}
           {renderMeta(settings.enabled)}
+          <div className="mt-4 border-t border-border pt-4">
+            <div className="flex items-center gap-3">
+              <Switch
+                id="setting-claimEnabled"
+                data-testid="switch-claimEnabled"
+                checked={draft.claimEnabled}
+                onCheckedChange={(checked) =>
+                  setDraft({ ...draft, claimEnabled: checked })
+                }
+              />
+              <Label htmlFor="setting-claimEnabled" className="text-foreground">
+                {labelFor('claimEnabled')}
+              </Label>
+              <Badge
+                variant="outline"
+                data-testid="source-claimEnabled"
+                className={sourceBadgeClass(settings.claimEnabled.source)}
+              >
+                {sourceLabel(settings.claimEnabled.source)}
+              </Badge>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {settings.claimEnabled.description}
+            </p>
+            {renderMeta(settings.claimEnabled)}
+          </div>
           <div className="mt-4 border-t border-border pt-4">
             <div className="flex items-center gap-3">
               <Switch

@@ -63,6 +63,10 @@ const EXPECTED = [
   'app/api/admin/resellers/bonus-claims/batch-decide/route.ts',
   'app/api/admin/resellers/bonus-claims/queue/route.ts',
   'app/api/admin/resellers/codes/[codeId]/revoke/route.ts',
+  // claim on redeem: releasing a registration, and buyers' reports of suspect codes
+  'app/api/admin/resellers/codes/[codeId]/release-claim/route.ts',
+  'app/api/admin/resellers/code-reports/route.ts',
+  'app/api/admin/resellers/code-reports/[reportId]/route.ts',
   'app/api/admin/resellers/crypto-ledger/import/route.ts',
   'app/api/admin/resellers/crypto-ledger/route.ts',
   'app/api/admin/resellers/payout-batches/[batchId]/[action]/route.ts',
@@ -107,7 +111,7 @@ function dbTouchers(source: string): string[] {
 }
 
 describe('the route set', () => {
-  it('is exactly the 43 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c, 1 from the payout-wallet hardening, 1 from Milestone 6d, 3 from View Bonus v2 M2, 4 from View Bonus v2 M4)', () => {
+  it('is exactly the 46 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c, 1 from the payout-wallet hardening, 1 from Milestone 6d, 3 from View Bonus v2 M2, 4 from View Bonus v2 M4, 3 from claim on redeem)', () => {
     expect(ROUTES).toEqual(EXPECTED);
   });
 });

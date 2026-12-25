@@ -46,12 +46,16 @@ function settingsResponse(stripeCheckoutEnabled: boolean) {
       'minGeoSharePct',
       'maxBonusVideosPerContract',
       'bonusMinPayoutUsd',
+      'buyerMaxWaitingClaims',
+      'raisedUnpaidCapMax',
+      'trustedMinOnTimePct',
     ].map((name) => [name, meta(1)])
   );
   return {
     settings: {
       ...numbers,
       enabled: meta(false),
+      claimEnabled: meta(false),
       stripeCheckoutEnabled: meta(stripeCheckoutEnabled),
       eligibleCountries: meta([]),
       bonusGeoMode: meta('VIEWS_ONLY'),
@@ -96,3 +100,25 @@ describe.each([false, true])(
     });
   }
 );
+
+describe('claim on redeem settings', () => {
+  it('shows the claim switch and the three claim numbers', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => settingsResponse(false),
+    }) as unknown as typeof fetch;
+
+    render(<ResellerSettingsPage />);
+
+    const toggle = await screen.findByTestId('switch-claimEnabled');
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    for (const label of [
+      'Waiting codes per buyer account',
+      'Highest raised unpaid-code ceiling',
+      'Trusted reseller: paid on time (%)',
+    ]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+  });
+});

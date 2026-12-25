@@ -40,6 +40,14 @@ interface Report {
     cutoffBatchDate: string;
     due: boolean;
     sourceWalletMismatch: boolean;
+    waitingBuyers?: number;
+  }>;
+  claimedUnpaid?: Array<{
+    codeId: string;
+    resellerId: string;
+    partnerHandle: string;
+    sequenceLabel: string;
+    claimedAt: string;
   }>;
   financials: { allTime: Financials; monthToDate: Financials };
   funnel: {
@@ -316,6 +324,7 @@ export default function AdminResellerReportsPage(): React.ReactElement {
           'Payment',
           'Transaction',
           'Codes',
+          'Buyers waiting',
           'Due (USD)',
           'State',
         ]}
@@ -327,10 +336,24 @@ export default function AdminResellerReportsPage(): React.ReactElement {
             {q.externalTransactionRef ?? '-'}
           </span>,
           q.codeCount,
+          q.waitingBuyers ?? 0,
           usd(q.totalUsd),
           `${q.due ? 'Check now' : 'Upcoming'}${
             q.sourceWalletMismatch ? ' · wallet mismatch' : ''
           }`,
+        ])}
+      />
+
+      <Watchlist
+        title="Buyers waiting on unpaid codes"
+        empty="Nobody is waiting on an unpaid code."
+        head={['Reseller', 'Code', 'Waiting since']}
+        rows={(report.claimedUnpaid ?? []).map((c) => [
+          handleLink(c.resellerId, c.partnerHandle),
+          <span key="c" className="font-mono">
+            {c.sequenceLabel}
+          </span>,
+          fmtDateTime(c.claimedAt),
         ])}
       />
 

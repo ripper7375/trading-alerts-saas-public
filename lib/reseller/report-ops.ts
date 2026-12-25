@@ -79,6 +79,16 @@ export interface ResellerReport {
     /** The batch time has passed: this one should be checked now. */
     due: boolean;
     sourceWalletMismatch: boolean;
+    /** Buyers who registered a code on this payment and wait for it. */
+    waitingBuyers: number;
+  }>;
+  /** Registered codes nobody has paid for yet, longest waiting first. */
+  claimedUnpaid: Array<{
+    codeId: string;
+    resellerId: string;
+    partnerHandle: string;
+    sequenceLabel: string;
+    claimedAt: string;
   }>;
   watchlists: {
     remittance: Array<{
@@ -288,9 +298,27 @@ export async function buildResellerReport(
         cutoffBatchDate: true,
         needsReviewReason: true,
         reseller: { select: { partnerHandle: true } },
+        // the codes bound to this payment (the relation is named for what confirming does)
+        unlockedCodes: {
+          where: { claimedByUserId: { not: null } },
+          select: { id: true },
+        },
       },
     }),
   ]);
+
+  const waiting = await prisma.resellerCode.findMany({
+    where: { status: 'PENDING_PAYMENT', claimedByUserId: { not: null } },
+    orderBy: { claimedAt: 'asc' },
+    take: WATCHLIST_LIMIT,
+    select: {
+      id: true,
+      resellerId: true,
+      sequenceLabel: true,
+      claimedAt: true,
+      reseller: { select: { partnerHandle: true } },
+    },
+  });
 
   const counts = {
     PENDING_PAYMENT: 0,
@@ -371,6 +399,20 @@ export async function buildResellerReport(
               due: row.cutoffBatchDate.getTime() <= now.getTime(),
               sourceWalletMismatch:
                 row.needsReviewReason === SOURCE_WALLET_MISMATCH,
+              waitingBuyers: row.unlockedCodes?.length ?? 0,
+            },
+          ]
+        : []
+    ),
+    claimedUnpaid: waiting.flatMap((code) =>
+      code.claimedAt
+        ? [
+            {
+              codeId: code.id,
+              resellerId: code.resellerId,
+              partnerHandle: code.reseller.partnerHandle,
+              sequenceLabel: code.sequenceLabel,
+              claimedAt: code.claimedAt.toISOString(),
             },
           ]
         : []

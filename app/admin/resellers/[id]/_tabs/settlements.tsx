@@ -369,6 +369,11 @@ export function SettlementsTab({
                   }}
                 />
                 <span className="font-mono">{c.sequenceLabel}</span>
+                {c.claimedAt ? (
+                  <span className="text-xs font-medium text-amber-600">
+                    buyer waiting
+                  </span>
+                ) : null}
               </label>
             ))}
         </div>

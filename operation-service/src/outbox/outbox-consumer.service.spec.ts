@@ -20,6 +20,10 @@ import {
   sendPrepaidExpiringReminderEmail,
   sendPlanSwitchScheduledEmail,
   sendResellerCodeRedeemedEmail,
+  sendResellerCustomerWaitingEmail,
+  sendResellerClaimClosedEmail,
+  sendResellerCodeReportedEmail,
+  sendResellerAdminQueueEmail,
   sendSubscriptionCanceledEmail,
   sendSubscriptionResumedEmail,
   sendSubscriptionUpgradedEmail,
@@ -43,6 +47,10 @@ jest.mock('../email/subscription-email.util', () => ({
   sendPlanSwitchScheduledEmail: jest.fn(),
   sendSubscriptionCanceledEmail: jest.fn(),
   sendResellerCodeRedeemedEmail: jest.fn(),
+  sendResellerCustomerWaitingEmail: jest.fn(),
+  sendResellerClaimClosedEmail: jest.fn(),
+  sendResellerCodeReportedEmail: jest.fn(),
+  sendResellerAdminQueueEmail: jest.fn(),
   sendSubscriptionResumedEmail: jest.fn(),
   sendSubscriptionUpgradedEmail: jest.fn(),
   sendTrialEndingReminderEmail: jest.fn(),
@@ -521,6 +529,72 @@ describe('OutboxConsumerService', () => {
       expect(result).toEqual({ status: 'skipped', reason: 'user-not-found' });
       expect(mockSendSubscriptionResumedEmail).not.toHaveBeenCalled();
     });
+  });
+
+  describe('claim on redeem notices', () => {
+    const cases = [
+      [
+        'RESELLER_CUSTOMER_WAITING',
+        { sequenceLabel: 'TON-001' },
+        sendResellerCustomerWaitingEmail,
+        ['TON-001'],
+      ],
+      [
+        'RESELLER_CLAIM_CLOSED',
+        { codeLast4: 'GHJK', partnerHandle: 'TON' },
+        sendResellerClaimClosedEmail,
+        ['GHJK', 'TON'],
+      ],
+      [
+        'RESELLER_CODE_REPORTED',
+        { kind: 'NOT_FOUND', handle: null },
+        sendResellerCodeReportedEmail,
+        ['NOT_FOUND', null],
+      ],
+      [
+        'RESELLER_ADMIN_QUEUE',
+        { pendingPayments: 3, waitingBuyers: 0 },
+        sendResellerAdminQueueEmail,
+        [3, 0],
+      ],
+    ] as const;
+
+    it.each(cases)(
+      '%s is sent to the aggregate user',
+      async (eventType, body, send, args) => {
+        (send as jest.Mock).mockResolvedValue({ success: true });
+        expect(
+          await service.processEvent(makeEvent(eventType, { ...body }))
+        ).toEqual({ status: 'processed' });
+        expect(findUnique).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { id: 'user_1' } })
+        );
+        expect(send).toHaveBeenCalledWith('ada@example.com', 'Ada', ...args);
+      }
+    );
+
+    it.each([
+      ['RESELLER_CUSTOMER_WAITING', {}],
+      ['RESELLER_CUSTOMER_WAITING', { sequenceLabel: 7 }],
+      ['RESELLER_CLAIM_CLOSED', { codeLast4: 'GHJK' }],
+      [
+        'RESELLER_CLAIM_CLOSED',
+        { codeLast4: 'DAVIN-TON-ABCDEFGHJK', partnerHandle: 'TON' },
+      ],
+      ['RESELLER_CODE_REPORTED', { kind: 'OTHER', handle: 'TON' }],
+      ['RESELLER_ADMIN_QUEUE', { pendingPayments: '3', waitingBuyers: 0 }],
+      ['RESELLER_ADMIN_QUEUE', { pendingPayments: -1, waitingBuyers: 0 }],
+    ])(
+      'skips %s with payload %j as invalid, without claiming',
+      async (eventType, body) => {
+        expect(await service.processEvent(makeEvent(eventType, body))).toEqual({
+          status: 'skipped',
+          reason: 'invalid-payload',
+        });
+        expect(findUnique).not.toHaveBeenCalled();
+        expect(redis.set).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('RESELLER_CODE_REDEEMED (Reseller M2b)', () => {

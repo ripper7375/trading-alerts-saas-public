@@ -285,6 +285,53 @@ export function buildDirectoryItem(
 }
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// SELLER CARD (shown with a redeem warning)
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+export type SellerCard = DirectoryItem & {
+  /** Only for a holder of this seller's genuine code, once the seller is no longer authorized. */
+  formerContact?: {
+    publicContactChannel: string;
+    publicContactHandle: string;
+  };
+};
+
+/**
+ * The directory card for the seller of a code. It is the public card, plus one exception: a buyer
+ * who holds a genuine code of a suspended or former reseller still gets the business chat handle
+ * of a listing that is still switched on, so they can ask for a refund (agreement v3.4 clause 4.4).
+ * The database only lets a listing be published once the reseller's consent is recorded.
+ */
+export function buildSellerCard(
+  row: DirectoryProfileRow,
+  now: Date,
+  opts: { holdsGenuineCode: boolean }
+): SellerCard | null {
+  const item = buildDirectoryItem(row, now);
+  if (item === null) return null;
+  if (!opts.holdsGenuineCode || item.status === 'VERIFIED_ACTIVE') return item;
+
+  const listing = row.publicListing;
+  if (
+    !listing?.isPublished ||
+    !listing.publicContactChannel ||
+    !listing.publicContactHandle ||
+    !(MESSAGING_CHANNELS as readonly string[]).includes(
+      listing.publicContactChannel
+    )
+  ) {
+    return item;
+  }
+  return {
+    ...item,
+    formerContact: {
+      publicContactChannel: listing.publicContactChannel,
+      publicContactHandle: listing.publicContactHandle,
+    },
+  };
+}
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SEARCH
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

@@ -25,8 +25,9 @@
  *
  * Scratch database: the non-Reseller tables from
  * `prisma migrate diff --from-empty --to-schema prisma/non-market-data/schema.prisma --script`
- * (without the eight Reseller blocks), then
- * `prisma/migrations/20261216000000_add_reseller_program_tables/migration.sql` itself.
+ * (without the Reseller blocks), then
+ * every migration that names a Reseller table, in order (later milestones add columns):
+ * `grep -rl '"Reseller' prisma/migrations --include=migration.sql | sort`.
  * Run: CYCLE_PG_URL=postgres://postgres@127.0.0.1:55433/rs CYCLE_PG_ALLOW_WIPE=yes \
  *   npx jest --testMatch '**\/__tests__/lib/reseller/redeem.pg.spec.ts' --coverage=false
  */
@@ -45,8 +46,15 @@ if (
 const suite = enabled ? describe : describe.skip;
 
 jest.mock('server-only', () => ({}));
+const mockClaiming = { value: false };
 jest.mock('@/lib/reseller/config', () => ({
-  getResellerSettings: async () => ({ effectiveEnabled: true }),
+  getResellerSettings: async () => ({
+    effectiveEnabled: true,
+    settings: {
+      claimEnabled: mockClaiming,
+      buyerMaxWaitingClaims: { value: 3 },
+    },
+  }),
 }));
 jest.mock('@/lib/reseller/redeem-throttle', () => ({
   RedeemThrottleUnavailableError: class extends Error {},
@@ -72,6 +80,7 @@ jest.mock('@/lib/db/prisma', () => {
 });
 
 import { prisma } from '@/lib/db/prisma';
+import { activateClaimedCode } from '@/lib/reseller/activation';
 import { redeemResellerCode } from '@/lib/reseller/redeem';
 
 const RUN = randomBytes(4).toString('hex');
@@ -251,6 +260,25 @@ async function codeRow(code: string): Promise<Row> {
   return (
     await db.query(`SELECT * FROM "ResellerCode" WHERE "code" = $1`, [code])
   ).rows[0] as Row;
+}
+
+/** A code nobody has paid for yet. */
+async function pendingCode(g: Ground): Promise<string> {
+  let tail = '';
+  for (let i = 0; i < 10; i += 1) tail += ALPHABET[randomInt(ALPHABET.length)];
+  const code = `DAVIN-${g.handle}-${tail}`;
+  await insert('ResellerCode', {
+    id: uid('code'),
+    code,
+    sequenceLabel: `${g.handle}-${++seq}`,
+    resellerId: g.resellerId,
+    contractId: g.contractId,
+    batchId: g.batchId,
+    durationDays: 30,
+    pendingExpiresAt: new Date('2027-12-31T00:00:00.000Z'),
+    updatedAt: NOW,
+  });
+  return code;
 }
 
 suite('redeemResellerCode on a real PostgreSQL', () => {
@@ -517,5 +545,91 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
     ).toBe('BANK_TRANSFER');
     expect((await codeRow(c1))['status']).toBe('ACTIVE');
     expect((await codeRow(c2))['status']).toBe('ACTIVE');
+  });
+
+  it('two buyers registering one unfunded code at once: one wins, and only that buyer redeems it', async () => {
+    const g = await seedGround();
+    await update('ResellerProfile', g.resellerId, { status: 'ACTIVE' });
+    await update('ResellerContract', g.contractId, {
+      status: 'ACTIVE',
+      signedAt: NOW,
+      signedDocumentKey: 'reseller-contracts/test.pdf',
+    });
+    mockClaiming.value = true;
+    const code = await pendingCode(g);
+    const buyers = [await newUser(), await newUser()];
+
+    const results = await Promise.all(
+      buyers.map((userId) =>
+        redeemResellerCode({ userId, rawCode: code, now: NOW, country: 'TH' })
+      )
+    );
+
+    const won = results.findIndex((r) => r.ok && r.waiting === true);
+    expect(won).toBeGreaterThanOrEqual(0);
+    const lost = results[1 - won];
+    expect(lost).toMatchObject({ ok: false, code: 'CODE_CLAIMED_BY_ANOTHER' });
+    const winner = buyers[won]!;
+    const loser = buyers[1 - won]!;
+    const claimed = await codeRow(code);
+    expect(claimed['status']).toBe('PENDING_PAYMENT');
+    expect(claimed['claimedByUserId']).toBe(winner);
+    expect(claimed['soldReportedAt']).not.toBeNull();
+
+    // Funded: the other buyer is still refused, the claimant redeems.
+    await update('ResellerCode', claimed['id'] as string, {
+      status: 'ACTIVE',
+      settlementId: g.settlementId,
+      settledWholesalePriceUsd: '8.00',
+      unlockedAt: NOW,
+      unlockedBy: 'admin-1',
+    });
+    expect(
+      await redeemResellerCode({ userId: loser, rawCode: code, now: NOW })
+    ).toMatchObject({ ok: false, code: 'CODE_CLAIMED_BY_ANOTHER' });
+    expect(
+      await redeemResellerCode({ userId: winner, rawCode: code, now: NOW })
+    ).toMatchObject({ ok: true, tier: 'PRO' });
+    expect((await codeRow(code))['redeemedByUserId']).toBe(winner);
+  });
+
+  it('activates a paid claim for its claimant, and takes no claim past the payment deadline', async () => {
+    const g = await seedGround();
+    await update('ResellerProfile', g.resellerId, { status: 'ACTIVE' });
+    await update('ResellerContract', g.contractId, {
+      status: 'ACTIVE',
+      signedAt: NOW,
+      signedDocumentKey: 'reseller-contracts/test.pdf',
+    });
+    mockClaiming.value = true;
+    const buyer = await newUser();
+
+    const late = await pendingCode(g);
+    await update('ResellerCode', (await codeRow(late))['id'] as string, {
+      pendingExpiresAt: new Date(NOW.getTime() - DAY),
+    });
+    expect(
+      await redeemResellerCode({ userId: buyer, rawCode: late, now: NOW })
+    ).toMatchObject({ ok: false, code: 'CODE_UNAVAILABLE' });
+    expect((await codeRow(late))['claimedByUserId']).toBeNull();
+
+    const code = await pendingCode(g);
+    expect(
+      await redeemResellerCode({ userId: buyer, rawCode: code, now: NOW })
+    ).toMatchObject({ ok: true, waiting: true });
+    const id = (await codeRow(code))['id'] as string;
+    await update('ResellerCode', id, {
+      status: 'ACTIVE',
+      settlementId: g.settlementId,
+      settledWholesalePriceUsd: '8.00',
+      unlockedAt: NOW,
+      unlockedBy: 'admin-1',
+    });
+    expect(await activateClaimedCode(id, NOW)).toEqual({
+      outcome: 'ACTIVATED',
+    });
+    const row = await codeRow(code);
+    expect(row['status']).toBe('REDEEMED');
+    expect(row['redeemedByUserId']).toBe(buyer);
   });
 });

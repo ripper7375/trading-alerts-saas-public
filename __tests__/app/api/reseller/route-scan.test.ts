@@ -54,12 +54,22 @@ const OAUTH_ROUTES = [
   `${BASE}/integrations/youtube/connect/route.ts`,
 ];
 
+/**
+ * Claim on redeem: like `redeem`, these belong to a signed-in buyer rather than a reseller, so they
+ * have their own gate (below).
+ */
+const BUYER_ROUTES = [
+  `${BASE}/claims/route.ts`,
+  `${BASE}/code-reports/route.ts`,
+];
+
 const PORTAL_ROUTES = walk(BASE)
   .filter(
     (f) =>
       f !== `${BASE}/redeem/route.ts` &&
       !APPLY_ROUTES.includes(f) &&
       !PUBLIC_ROUTES.includes(f) &&
+      !BUYER_ROUTES.includes(f) &&
       !OAUTH_ROUTES.includes(f)
   )
   .sort();
@@ -272,6 +282,36 @@ describe('self-serve reseller routes', () => {
     const src = read('lib/reseller/portal-api.ts');
     expect(src).toContain("url.protocol === 'https:'");
     expect(src).toContain("endsWith('.stripe.com')");
+  });
+});
+
+describe('the buyer routes (claim on redeem)', () => {
+  it.each(BUYER_ROUTES)(
+    '%s checks the session before any database work and answers no-store',
+    (file) => {
+      const src = read(file);
+      const body = src.slice(src.indexOf('export async function'));
+      const guard = body.indexOf("code: 'UNAUTHORIZED'");
+      expect(guard).toBeGreaterThan(-1);
+      for (const toucher of [
+        'activateClaimsForUser(',
+        'listClaimsForUser(',
+        'enforcePortalRateLimit(',
+        'parseJsonBody(',
+        'createCodeReport(',
+      ]) {
+        const at = body.indexOf(toucher);
+        if (at > -1) expect([toucher, at > guard]).toEqual([toucher, true]);
+      }
+      expect(src).not.toMatch(/requireAdmin|resellerId|searchParams/);
+      expect(src).toMatch(/NO_STORE|portalJson\(/);
+    }
+  );
+
+  it('limits the reports an account can send', () => {
+    expect(read(`${BASE}/code-reports/route.ts`)).toContain(
+      'PORTAL_BUDGETS.codeReport'
+    );
   });
 });
 

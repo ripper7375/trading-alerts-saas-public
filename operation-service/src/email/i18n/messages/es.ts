@@ -331,4 +331,26 @@ export const es: EmailMessages = {
   'sampleEnding.body': 'Tu muestra gratuita de PRO termina el {date}.',
   'sampleEnding.notice':
     'Tu muestra gratuita de PRO termina el {date}. Canjea un pase PRO de tu revendedor o elige un plan.',
+  'resellerWaiting.subject':
+    'Un cliente está esperando el código {sequenceLabel} - DavinTrade',
+  'resellerWaiting.heading': 'Un cliente está esperando',
+  'resellerWaiting.body':
+    'Un cliente registró su código **{sequenceLabel}** y está esperando. Se activa cuando DavinTrade confirme su pago.',
+  'claimClosed.subject': 'Su código ya no se puede activar - DavinTrade',
+  'claimClosed.heading': 'Código ya no disponible',
+  'claimClosed.body':
+    'El código que termina en **{codeLast4}** del revendedor **{partnerHandle}** se canceló o caducó antes de activarse. No vuelva a pagar por él. Pida a su revendedor un reemplazo o un reembolso.',
+  'claimClosed.redeem': 'Canjear otro código',
+  'claimClosed.directory':
+    'Buscar a este revendedor en el directorio de revendedores',
+  'codeReported.subject': 'Un comprador denunció un código - DavinTrade',
+  'codeReported.heading': 'Nueva denuncia de código',
+  'codeReported.body':
+    'Motivo: **{kind}**. Nombre del revendedor: **{handle}**.',
+  'codeReported.open': 'Abrir las denuncias de códigos',
+  'adminQueue.subject': 'Hay pagos de revendedores esperándole - DavinTrade',
+  'adminQueue.heading': 'Pendiente de su revisión',
+  'adminQueue.body':
+    'Pagos por verificar: **{pendingPayments}**. Compradores esperando la activación: **{waitingBuyers}**.',
+  'adminQueue.open': 'Abrir la cola de activación',
 };

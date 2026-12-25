@@ -73,6 +73,9 @@ const PAYOUT_MODELS = [
   'ResellerWiseTransfer',
 ] as const;
 
+// Claim on redeem (Stage 1): buyers' reports of suspect codes, monolith-only.
+const CODE_REPORT_MODEL = 'ResellerCodeReport';
+
 describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => {
   it.each(MODELS)('declares model %s', (name) => {
     expect(schema).toMatch(new RegExp(`\\nmodel ${name} \\{`));
@@ -92,6 +95,7 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
         ...EVIDENCE_MODELS,
         PLATFORM_CONNECTION_MODEL,
         ...PAYOUT_MODELS,
+        CODE_REPORT_MODEL,
       ].sort()
     );
     expect(schema).not.toMatch(/\nenum Reseller/);
@@ -499,9 +503,19 @@ const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
     'publicListing',
     // View Bonus v2 M3: back-relation to the monolith-only OAuth connections (no column)
     'platformConnections',
+    // Claim on redeem: the admin's raised ceiling, read only by the monolith
+    'raisedUnpaidCap',
   ],
   ResellerContract: ['batches', 'videoSubmissions'],
-  ResellerCode: ['batch'],
+  // Claim on redeem: the buyer's registration, written and read only by the monolith
+  ResellerCode: [
+    'batch',
+    'claimedByUserId',
+    'claimedAt',
+    'claimedCountry',
+    'claimBlockedNotifiedAt',
+    'claimClosedNotifiedAt',
+  ],
   ResellerSettlement: [],
   // relations to unmirrored models (`videoSubmissionId` stays a plain scalar) and the M2
   // evidence columns money-service never reads
@@ -557,8 +571,15 @@ describe('Milestones 3 + 4: the money-service mirror subset', () => {
   it.each(M3_MIRRORED.filter((n) => n !== 'ResellerProfile'))(
     '%s: the block attributes (@@unique, @@index) are identical',
     (name) => {
+      // an index over a column the mirror drops cannot exist there
+      const dropped = M3_DROPPED_FIELDS[name];
       expect(blockAttributes(modelBlock(moneySchema, name))).toEqual(
-        blockAttributes(modelBlock(schema, name))
+        blockAttributes(modelBlock(schema, name)).filter(
+          (attribute) =>
+            !dropped.some((field) =>
+              new RegExp(`[\\[ ,]${field}[\\],( ]`).test(attribute)
+            )
+        )
       );
     }
   );

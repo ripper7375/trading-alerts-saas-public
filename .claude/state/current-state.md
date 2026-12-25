@@ -77,23 +77,37 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
-<!-- session 2026-12-25 drawings-free-create -->
+<!-- session 2026-12-25 subscription-missing-in-stripe -->
 
-> **Drawings API now refuses FREE creation (2026-12-25): merged to `main` (PR 669, `a7801b1e`) and deployed.**
-> **Needs from Davin:** optionally, try a create signed in as FREE on production (expect 403). `PATCH` still accepts a FREE
-> style change (colour, width, text); he shipped it without a block.
-> **Changed & verified:** `POST /api/drawings` and `operation-service` `POST /drawings` answer 403
-> `Drawing tools are a PRO feature` to any tier but PRO; `DRAWING_LIMITS.FREE` is 0; OpenAPI part 21 says so. `GET`, `PATCH`
-> and `DELETE` unchanged. New `__tests__/api/drawings.test.ts`. Types (root and `operation-service`), lint and format of the
-> changed files passed; root Jest 950 suites / 29270 passed (6 / 104 skipped); `operation-service` 85 / 1430 (1 / 8 skipped).
-> **After the merge:** Vercel, `operation-service` and its worker deployed (the other services were skipped); `/health`
-> 200; a request without a sign-in gets 401 on both sides. On `main` only the held-migration check had failed when read.
-> **Unconfirmed / found:** the FREE refusal was not tried with a real account. A PRO plan that expires while the chart is
-> open can still draw until the session refreshes, and that line is not saved (no error shown). Read from code, not run.
+> **Billing page no longer offers dead Stripe actions (2026-12-25): merged to `main` (PR 677, `23bc9b35`) and
+> deployed.** `GET /api/subscription` had logged `No such subscription` since 2026-12-13.
+> **Needs from Davin:** look up the live webhook that found no row (see [waiting-on](./waiting-on.md)).
+> **Changed & verified:** for `resource_missing` on the subscription lookup, `app/api/subscription/route.ts` returns no
+> actions, no renewal and no period end, and writes nothing (a wrong key would answer the same for everyone). Four new
+> cases in `subscription-get.test.ts`, the two behaviour ones red before. Types, lint, `next build`, root Jest 973
+> suites / 29599 passed (6 / 104 skipped) by hand; 29 PR checks green.
+> **Cause and repair:** production rows still held Stripe **test-mode** ids from before the live keys. Davin ran one SQL
+> statement: three test accounts are now FREE with the ids cleared, with no invoice or commission rows behind them.
+> Before any change of Stripe account, check every stored id against the new key.
+> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged); no runtime errors
+> in the first minutes; `/` and `/pricing` 200, the billing APIs 401 signed out. The migration-history check failed on the
+> known unapplied `20261114000000_add_trendline_context_tables`.
+> **Unconfirmed / found:** the signed-in billing page was not opened in a browser. The page shows PRO with no buttons and
+> no explanation in this case. The commit and first push ran without hooks (new worktree, no `.husky/_`).
 
-<!-- session 2026-12-25 chart-line-alerts -->
+<!-- session 2026-12-25 theme-toggle-stale-tab -->
 
-> **Two-chart line alerts (2026-12-25): a PRO trader can add, list and remove an alert on the selected drawing from the top bar, and extend a trendline to the right. Built on `claude/zen-nightingale-b06925`, behind `NEXT_PUBLIC_LINE_ALERTS_ENABLED` (off).**
-> **Needs from Davin:** None for the merge; he approved commit, PR and merge (2026-12-25; flag off, no migration or grant). Before the flag goes on: the `prices:*` choice (3A/3B/3C).
-> **Changed & verified:** with `main` (`95a8d68d`) merged in, types, lint, operating docs and `next build` passed; root Jest 949 suites / 29263 passed (6 / 104 skipped); preflight `SAFE TO MERGE` with the flag line ticked. Browser: `/dev/workspace`, sample data, drawings and alerts APIs stood in.
-> **Unconfirmed / found:** nothing saved to a real database, no alert fired, no touch device. The alerts list shows `TRENDLINE · either` and `line` in English. With PR 664's right-click menu (checked in the browser), `Delete` pressed in the menu erased the drawing behind it, and so its alerts; fixed on this branch.
+> **Theme toggle no longer replaces the site with the error page (2026-12-25): merged to `main` (PR 675, `4a5f812d`) and
+> deployed.**
+> **Needs from Davin:** None for this fix. A tab opened before the deploy still runs the old code: reload it once.
+> **Changed & verified:** `appearance-provider.tsx` catches a failed save; `appearance-provider-save-failure.test.tsx`
+> failed before and passes after; all 29 PR checks green. Reproduced before the fix with a tab opened before a deploy
+> (`UnrecognizedActionError`).
+> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged); no error logs on the
+> new deployment when read. On davintrade.app the toggle saved (200), and with the save faked to fail the theme still
+> changed and the page stayed. The migration-history check failed on the known unapplied
+> `20261114000000_add_trendline_context_tables`.
+> **Unconfirmed / found:** `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` is now set for Production (checked by name only). Not yet
+> shown that action ids survive a deploy: the theme save id began `409f7e0c` on this one, so compare after the next. In an
+> old tab the choice is still not saved until reload. The global error page stays in English for an Arabic visitor
+> (separate session).

@@ -321,4 +321,24 @@ export const ur: EmailMessages = {
   'sampleEnding.body': 'آپ کا مفت PRO سیمپل {date} کو ختم ہوگا۔',
   'sampleEnding.notice':
     'آپ کا مفت PRO سیمپل {date} کو ختم ہوگا۔ اپنے ری سیلر کا PRO پاس ریڈیم کریں، یا کوئی پلان منتخب کریں۔',
+  'resellerWaiting.subject':
+    'ایک گاہک کوڈ {sequenceLabel} کا انتظار کر رہا ہے - DavinTrade',
+  'resellerWaiting.heading': 'ایک گاہک انتظار کر رہا ہے',
+  'resellerWaiting.body':
+    'ایک گاہک نے آپ کا کوڈ **{sequenceLabel}** رجسٹر کیا ہے اور انتظار کر رہا ہے۔ DavinTrade آپ کی ادائیگی کی تصدیق کرتے ہی اسے فعال کر دے گا۔',
+  'claimClosed.subject': 'آپ کا کوڈ اب فعال نہیں ہو سکتا - DavinTrade',
+  'claimClosed.heading': 'کوڈ اب دستیاب نہیں',
+  'claimClosed.body':
+    'ری سیلر **{partnerHandle}** کا **{codeLast4}** پر ختم ہونے والا کوڈ فعال ہونے سے پہلے منسوخ یا ختم ہو گیا۔ اس کے لیے دوبارہ ادائیگی نہ کریں۔ متبادل یا رقم کی واپسی کے لیے اپنے ری سیلر سے رابطہ کریں۔',
+  'claimClosed.redeem': 'دوسرا کوڈ استعمال کریں',
+  'claimClosed.directory': 'اس ری سیلر کو ری سیلر ڈائریکٹری میں تلاش کریں',
+  'codeReported.subject': 'ایک خریدار نے کوڈ کی اطلاع دی - DavinTrade',
+  'codeReported.heading': 'کوڈ کی نئی اطلاع',
+  'codeReported.body': 'وجہ: **{kind}**۔ ری سیلر کا نام: **{handle}**۔',
+  'codeReported.open': 'کوڈ کی اطلاعات کھولیں',
+  'adminQueue.subject': 'ری سیلر کی ادائیگیاں آپ کی منتظر ہیں - DavinTrade',
+  'adminQueue.heading': 'آپ کی جانچ کا منتظر',
+  'adminQueue.body':
+    'تصدیق طلب ادائیگیاں: **{pendingPayments}**۔ فعالیت کے منتظر خریدار: **{waitingBuyers}**۔',
+  'adminQueue.open': 'فعالیت کی قطار کھولیں',
 };

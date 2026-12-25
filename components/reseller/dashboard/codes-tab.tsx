@@ -304,7 +304,9 @@ export function CodesTab({
                         {row.code ? (
                           <span className="flex items-center gap-2">
                             <code>{row.code}</code>
-                            {row.status === 'ACTIVE' ? (
+                            {row.status === 'ACTIVE' ||
+                            (row.status === 'PENDING_PAYMENT' &&
+                              data.claimsEnabled) ? (
                               <Button
                                 type="button"
                                 size="sm"
@@ -326,6 +328,20 @@ export function CodesTab({
                         {row.settlementId && row.status === 'PENDING_PAYMENT'
                           ? ` (${boundLabel(row.settlementId)})`
                           : ''}
+                        {row.customerWaitingSince ? (
+                          <span
+                            className="block text-xs font-medium text-primary"
+                            data-testid="reseller-code-waiting"
+                          >
+                            {t(
+                              'reseller.codes.waiting_since',
+                              'Customer waiting since {time}'
+                            ).replace(
+                              '{time}',
+                              formatDateTime(row.customerWaitingSince)
+                            )}
+                          </span>
+                        ) : null}
                       </td>
                       <td className="p-2" data-testid="reseller-code-sold">
                         {row.soldReportedAt ? (

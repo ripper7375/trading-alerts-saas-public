@@ -26,7 +26,11 @@ import {
   buildPaymentReceiptEmail,
   buildPayoutDetailsChangedEmail,
   buildPlanSwitchScheduledEmail,
+  buildResellerAdminQueueEmail,
+  buildResellerClaimClosedEmail,
   buildResellerCodeRedeemedEmail,
+  buildResellerCodeReportedEmail,
+  buildResellerCustomerWaitingEmail,
   buildSampleTrialEndingReminderEmail,
   buildSampleTrialStartedEmail,
   buildSubscriptionCanceledEmail,
@@ -58,6 +62,29 @@ const BUILDERS: Record<string, (locale: EmailLocale) => BuiltEmail> = {
       name: 'Ada',
       days: 30,
       expiresAt: new Date('2027-01-15T12:00:00.000Z'),
+    }),
+  resellerCustomerWaiting: (l) =>
+    buildResellerCustomerWaitingEmail(l, {
+      name: 'Ada',
+      sequenceLabel: 'TON-001',
+    }),
+  resellerClaimClosed: (l) =>
+    buildResellerClaimClosedEmail(l, {
+      name: 'Ada',
+      codeLast4: 'GHJK',
+      partnerHandle: 'TON',
+    }),
+  resellerCodeReported: (l) =>
+    buildResellerCodeReportedEmail(l, {
+      name: 'Ada',
+      kind: 'NOT_FOUND',
+      handle: null,
+    }),
+  resellerAdminQueue: (l) =>
+    buildResellerAdminQueueEmail(l, {
+      name: 'Ada',
+      pendingPayments: 3,
+      waitingBuyers: 2,
     }),
   sampleStarted: (l) =>
     buildSampleTrialStartedEmail(l, {
@@ -873,6 +900,41 @@ describe('the reseller pass activated e-mail (Reseller M2b)', () => {
       }
     );
     expect(mail.html).not.toContain('<b>Ada</b>');
+  });
+});
+
+describe('the claim-on-redeem notices', () => {
+  const builders = [
+    'resellerCustomerWaiting',
+    'resellerClaimClosed',
+    'resellerCodeReported',
+    'resellerAdminQueue',
+  ];
+
+  it.each([...EMAIL_LANGUAGES])(
+    'in %s print no price, money sign or full code',
+    (language) => {
+      for (const name of builders) {
+        const mail = BUILDERS[name]!({ language } as EmailLocale);
+        const all = `${mail.subject}\n${mail.html}\n${mail.text}`;
+        expect({ name, found: all.match(/\$|USD|wholesale|DAVIN-/) }).toEqual({
+          name,
+          found: null,
+        });
+      }
+    }
+  );
+
+  it('link to the pages the reader needs', () => {
+    const html = (name: string): string =>
+      BUILDERS[name]!({ language: 'en-US' } as EmailLocale).html;
+    expect(html('resellerCustomerWaiting')).toContain('/reseller/dashboard');
+    expect(html('resellerClaimClosed')).toContain('/redeem"');
+    expect(html('resellerClaimClosed')).toContain('/reseller/directory?q=TON');
+    expect(html('resellerCodeReported')).toContain(
+      '/admin/resellers/code-reports'
+    );
+    expect(html('resellerAdminQueue')).toContain('/admin/resellers/reports');
   });
 });
 

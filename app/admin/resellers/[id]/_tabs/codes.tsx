@@ -48,6 +48,8 @@ export function CodesTab({
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [marking, setMarking] = useState(false);
   const [soldAt, setSoldAt] = useState('');
+  const [releasing, setReleasing] = useState<CodeDto | null>(null);
+  const [releaseReason, setReleaseReason] = useState('');
 
   const load = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page) });
@@ -171,6 +173,13 @@ export function CodesTab({
                   <td className="px-4 py-2 font-mono">{c.code}</td>
                   <td className="px-4 py-2">
                     <StatusBadge status={c.status} />
+                    {c.claimedAt &&
+                    (c.status === 'PENDING_PAYMENT' ||
+                      c.status === 'ACTIVE') ? (
+                      <span className="mt-1 block text-xs font-medium text-amber-600">
+                        Buyer waiting since {fmtDateTime(c.claimedAt)}
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-4 py-2" data-testid="admin-code-sold">
                     {fmtDateTime(c.soldReportedAt)}
@@ -183,6 +192,21 @@ export function CodesTab({
                         : '-'}
                   </td>
                   <td className="px-4 py-2 text-right">
+                    {c.claimedAt &&
+                    (c.status === 'PENDING_PAYMENT' ||
+                      c.status === 'ACTIVE') ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mr-2"
+                        onClick={() => {
+                          setReleaseReason('');
+                          setReleasing(c);
+                        }}
+                      >
+                        Release claim
+                      </Button>
+                    ) : null}
                     {c.status === 'PENDING_PAYMENT' || c.status === 'ACTIVE' ? (
                       <Button
                         size="sm"
@@ -362,6 +386,34 @@ export function CodesTab({
             id="r-reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+      </ActionDialog>
+
+      <ActionDialog
+        open={releasing !== null}
+        title={`Release the claim on ${releasing?.sequenceLabel ?? 'code'}`}
+        description="Removes the buyer's registration. The code keeps its status and can be registered again."
+        submitLabel="Release"
+        submitDisabled={releaseReason.trim().length < 3}
+        onClose={() => setReleasing(null)}
+        onSubmit={async () => {
+          if (!releasing) return null;
+          const r = await adminApi(
+            `/api/admin/resellers/codes/${releasing.id}/release-claim`,
+            { json: { reason: releaseReason.trim() } }
+          );
+          if (!r.ok) return r.error;
+          await load();
+          await reload();
+          return null;
+        }}
+      >
+        <Field label="Reason" htmlFor="rel-reason">
+          <Textarea
+            id="rel-reason"
+            value={releaseReason}
+            onChange={(e) => setReleaseReason(e.target.value)}
           />
         </Field>
       </ActionDialog>

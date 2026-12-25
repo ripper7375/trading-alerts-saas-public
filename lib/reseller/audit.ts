@@ -52,6 +52,10 @@ export const RESELLER_ADMIN_ACTION = {
   APPLICATION_PII_PURGED: 'APPLICATION_PII_PURGED',
   // Milestone 6d: an Admin changed what the public directory shows (or hides) for a reseller.
   PUBLIC_LISTING_UPDATED: 'PUBLIC_LISTING_UPDATED',
+  // Claim on redeem: an admin decided a buyer's report, released a claim or raised a ceiling.
+  CODE_REPORT_DECIDED: 'CODE_REPORT_DECIDED',
+  CLAIM_RELEASED: 'CLAIM_RELEASED',
+  RAISED_CAP_SET: 'RAISED_CAP_SET',
   // Free sample codes (Milestone 1). `resellerId` is null for codes the admin holds.
   SAMPLE_BATCH_ISSUED: 'SAMPLE_BATCH_ISSUED',
   SAMPLE_CODES_EXPORTED: 'SAMPLE_CODES_EXPORTED',

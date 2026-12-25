@@ -327,4 +327,24 @@ export const tr: EmailMessages = {
   'sampleEnding.body': 'Ücretsiz PRO denemeniz {date} tarihinde bitiyor.',
   'sampleEnding.notice':
     'Ücretsiz PRO denemeniz {date} tarihinde bitiyor. Satıcınızdan aldığınız bir PRO geçişini kullanın veya bir plan seçin.',
+  'resellerWaiting.subject':
+    'Bir müşteri {sequenceLabel} kodunu bekliyor - DavinTrade',
+  'resellerWaiting.heading': 'Bir müşteri bekliyor',
+  'resellerWaiting.body':
+    'Bir müşteri **{sequenceLabel}** kodunuzu kaydetti ve bekliyor. DavinTrade ödemenizi onayladığında kod etkinleşir.',
+  'claimClosed.subject': 'Kodunuz artık etkinleştirilemiyor - DavinTrade',
+  'claimClosed.heading': 'Kod artık kullanılamıyor',
+  'claimClosed.body':
+    '**{partnerHandle}** bayisinin **{codeLast4}** ile biten kodu, etkinleştirilmeden önce iptal edildi veya süresi doldu. Bu kod için tekrar ödeme yapmayın. Yeni kod veya iade için bayinizle iletişime geçin.',
+  'claimClosed.redeem': 'Başka bir kod kullan',
+  'claimClosed.directory': "Bu bayiyi Bayi Rehberi'nde bulun",
+  'codeReported.subject': 'Bir alıcı bir kodu bildirdi - DavinTrade',
+  'codeReported.heading': 'Yeni kod bildirimi',
+  'codeReported.body': 'Neden: **{kind}**. Bayi adı: **{handle}**.',
+  'codeReported.open': 'Kod bildirimlerini aç',
+  'adminQueue.subject': 'Bayi ödemeleri sizi bekliyor - DavinTrade',
+  'adminQueue.heading': 'Kontrolünüzü bekliyor',
+  'adminQueue.body':
+    'Doğrulanacak ödemeler: **{pendingPayments}**. Etkinleştirme bekleyen alıcılar: **{waitingBuyers}**.',
+  'adminQueue.open': 'Etkinleştirme kuyruğunu aç',
 };

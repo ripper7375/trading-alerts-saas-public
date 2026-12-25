@@ -15,6 +15,10 @@
  *   4. the failures-only throttle (fail closed when Redis is down)
  *   5. the code is looked up; a code that is not ACTIVE is a counted failure
  *
+ * Claim on redeem (`reseller_claim_enabled`): an unfunded code is registered to the buyer instead
+ * of refused. It starts the remittance window, nobody else can redeem it, and it is redeemed for
+ * the claimant once the payment is confirmed (`lib/reseller/activation.ts`).
+ *
  * Phase 2 (one transaction, 10 s):
  *   `SELECT ... FOR UPDATE` on the User row serialises two redemptions by one
  *   user (H-11: it holds under PgBouncer transaction pooling, where an advisory
@@ -78,6 +82,8 @@ export const REDEEM_STATUS = {
   COMP_ACCOUNT_BLOCKED: 409,
   OTHER_PREPAID_PLAN_ACTIVE: 409,
   MAX_STACK_EXCEEDED: 409,
+  CODE_CLAIMED_BY_ANOTHER: 409,
+  TOO_MANY_WAITING: 409,
 } as const;
 
 export type RedeemErrorCode = keyof typeof REDEEM_STATUS;
@@ -85,6 +91,7 @@ export type RedeemErrorCode = keyof typeof REDEEM_STATUS;
 export type RedeemResult =
   | {
       ok: true;
+      waiting?: false;
       tier: 'PRO';
       expiresAt: Date;
       durationDays: number;
@@ -96,6 +103,8 @@ export type RedeemResult =
        */
       carriedDays: number;
     }
+  /** The code is registered to this buyer and waits for the reseller's payment. */
+  | { ok: true; waiting: true; codeId: string }
   | {
       ok: false;
       code: RedeemErrorCode;
@@ -104,6 +113,10 @@ export type RedeemResult =
       retryAfterSeconds?: number;
       /** MAX_STACK_EXCEEDED: the first moment the same code would fit. */
       earliestRedeemAt?: Date;
+      /** A genuine code's reseller. For the server only: never serialized. */
+      resellerId?: string;
+      /** CODE_ALREADY_REDEEMED by this same account. */
+      mine?: boolean;
     };
 
 export interface RedeemInput {
@@ -130,22 +143,29 @@ const FAILURE_KIND: Partial<Record<RedeemErrorCode, RedeemFailureKind>> = {
   CODE_NOT_ACTIVATED: 'NOT_ACTIVATED',
   CODE_UNAVAILABLE: 'UNAVAILABLE',
   CODE_ALREADY_REDEEMED: 'ALREADY_REDEEMED',
+  CODE_CLAIMED_BY_ANOTHER: 'ALREADY_REDEEMED',
 };
 
-/** The answer for a code that is not ACTIVE. */
-function refusalForStatus(status: string | null): RedeemResult {
+/** The answer for a genuine code that is not ACTIVE. */
+function refusalForStatus(status: string, resellerId: string): RedeemResult {
   switch (status) {
     case 'PENDING_PAYMENT':
-      return refuse('CODE_NOT_ACTIVATED');
+      return refuse('CODE_NOT_ACTIVATED', { resellerId });
     case 'REDEEMED':
-      return refuse('CODE_ALREADY_REDEEMED');
+      return refuse('CODE_ALREADY_REDEEMED', { resellerId });
     case 'REVOKED':
     case 'EXPIRED':
-      return refuse('CODE_UNAVAILABLE');
+      return refuse('CODE_UNAVAILABLE', { resellerId });
     default:
       return refuse('CODE_INVALID');
   }
 }
+
+/** Whether a code is registered to an account other than this one. */
+const claimedByAnother = (
+  claimedByUserId: string | null | undefined,
+  userId: string
+): boolean => Boolean(claimedByUserId) && claimedByUserId !== userId;
 
 /** The tail kept for support and the audit trail: never the whole code. */
 export function codeLast4(code: string): string {
@@ -167,11 +187,15 @@ export async function redeemResellerCode(
   const now = input.now ?? new Date();
 
   // 1. Master switch, fail closed: a settings read that fails is "off".
+  let claiming: boolean;
+  let maxWaiting: number;
   try {
     const settings = await getResellerSettings();
     if (!settings.effectiveEnabled) {
       return refuse('RESELLER_PROGRAM_DISABLED');
     }
+    claiming = settings.settings?.claimEnabled.value === true;
+    maxWaiting = settings.settings?.buyerMaxWaitingClaims.value ?? 0;
   } catch {
     return refuse('RESELLER_PROGRAM_DISABLED');
   }
@@ -230,24 +254,65 @@ export async function redeemResellerCode(
 
   // 5. Look the code up outside the transaction (a refusal must never be
   // rolled back together with the failure it caused).
-  let found: { id: string; status: string } | null;
+  let found: {
+    id: string;
+    status: string;
+    resellerId: string;
+    claimedByUserId: string | null;
+    redeemedByUserId: string | null;
+  } | null;
   try {
     found = await prisma.resellerCode.findUnique({
       where: { code: normalized },
-      select: { id: true, status: true },
+      select: {
+        id: true,
+        status: true,
+        resellerId: true,
+        claimedByUserId: true,
+        redeemedByUserId: true,
+      },
     });
   } catch (error) {
     await releaseRedeemAttempt(reservation);
     throw error;
   }
   if (!found) return finish(refuse('CODE_INVALID'));
-  if (found.status !== 'ACTIVE') return finish(refusalForStatus(found.status));
+
+  const open = found.status === 'PENDING_PAYMENT' || found.status === 'ACTIVE';
+  if (open && claimedByAnother(found.claimedByUserId, input.userId)) {
+    return finish(
+      refuse('CODE_CLAIMED_BY_ANOTHER', { resellerId: found.resellerId })
+    );
+  }
+  if (found.status === 'PENDING_PAYMENT') {
+    // Already registered to this buyer: nothing to write, and not a guess.
+    if (found.claimedByUserId === input.userId) {
+      return finish({ ok: true, waiting: true, codeId: found.id });
+    }
+    if (!claiming) {
+      return finish(refusalForStatus(found.status, found.resellerId));
+    }
+  } else if (found.status !== 'ACTIVE') {
+    const refusal = refusalForStatus(found.status, found.resellerId);
+    return finish(
+      !refusal.ok &&
+        found.status === 'REDEEMED' &&
+        found.redeemedByUserId === input.userId
+        ? { ...refusal, mine: true }
+        : refusal
+    );
+  }
 
   // Phase 2.
+  const phaseTwo = { ...input, now, codeId: found.id };
+  const unfunded = found.status === 'PENDING_PAYMENT';
   let result: RedeemResult;
   try {
     result = await prisma.$transaction(
-      (tx) => redeemInTransaction(tx, { ...input, now, codeId: found.id }),
+      (tx) =>
+        unfunded
+          ? claimInTransaction(tx, { ...phaseTwo, maxWaiting })
+          : redeemInTransaction(tx, phaseTwo),
       { timeout: REDEEM_TRANSACTION_TIMEOUT_MS }
     );
   } catch (error) {
@@ -259,9 +324,247 @@ export async function redeemResellerCode(
 
 type Tx = Prisma.TransactionClient;
 
-async function redeemInTransaction(
+type Eligibility =
+  | { ok: false; refusal: RedeemResult }
+  | {
+      ok: true;
+      newExpiresAt: Date;
+      /** Days still left on a trial or pass that the new days are added after. */
+      carriedDays: number;
+    };
+
+/**
+ * The conflict guards and the stacked expiry, shared by a redemption and a claim (so nobody holds
+ * a claim that could not apply). None of these is a guess.
+ */
+async function loadEligibility(
   tx: Tx,
-  input: RedeemInput & { now: Date; codeId: string }
+  input: {
+    userId: string;
+    resellerUserId: string;
+    durationDays: number;
+    now: Date;
+  }
+): Promise<Eligibility> {
+  const { userId, now } = input;
+  const no = (
+    code: RedeemErrorCode,
+    extra: Partial<Extract<RedeemResult, { ok: false }>> = {}
+  ): Eligibility => ({ ok: false, refusal: refuse(code, extra) });
+
+  const subscription = await tx.subscription.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      status: true,
+      expiresAt: true,
+      billingProvider: true,
+      dLocalPaymentId: true,
+      stripeSubscriptionId: true,
+    },
+  });
+  const trial = await tx.trialGrant.findUnique({
+    where: { userId },
+    select: { endsAt: true },
+  });
+
+  if (input.resellerUserId === userId) {
+    return no('SELF_REDEMPTION_FORBIDDEN');
+  }
+
+  const expiresAtMs = subscription?.expiresAt?.getTime() ?? null;
+  if (
+    subscription?.stripeSubscriptionId &&
+    (LIVE_CARD_STATUSES.includes(subscription.status) ||
+      (expiresAtMs !== null && expiresAtMs > now.getTime()))
+  ) {
+    return no('LIVE_CARD_SUBSCRIPTION');
+  }
+
+  if (
+    subscription?.billingProvider === 'RESELLER_COMP' &&
+    subscription.status === 'ACTIVE'
+  ) {
+    return no('COMP_ACCOUNT_BLOCKED');
+  }
+
+  // A prepaid plan that has run out (the downgrade job has not reached it yet)
+  // is over; one with no end date is treated as running.
+  const otherPrepaidActive =
+    subscription?.status === 'ACTIVE' &&
+    (Boolean(subscription.dLocalPaymentId) ||
+      OTHER_PREPAID_PROVIDERS.includes(subscription.billingProvider ?? '')) &&
+    (expiresAtMs === null || expiresAtMs > now.getTime());
+  if (otherPrepaidActive) return no('OTHER_PREPAID_PLAN_ACTIVE');
+
+  // Stacked expiry: max(now, trial end, running reseller pass) + duration.
+  const passEnd = currentExpiryOf(
+    subscription?.billingProvider === 'RESELLER_CODE' ? subscription : null
+  );
+  const trialEnd = trial?.endsAt ?? null;
+  const base = new Date(
+    Math.max(trialEnd?.getTime() ?? 0, passEnd?.getTime() ?? 0)
+  );
+  const newExpiresAt = stackedExpiry(base, input.durationDays, now.getTime());
+  // Same rounding as a bank transfer's "days carried over" (lib/transfer/review.ts).
+  const carriedDays =
+    base.getTime() > now.getTime()
+      ? Math.ceil((base.getTime() - now.getTime()) / DAY_MS)
+      : 0;
+
+  if (newExpiresAt.getTime() > now.getTime() + MAX_STACK_DAYS * DAY_MS) {
+    // The first moment this code fits under the cap.
+    return no('MAX_STACK_EXCEEDED', {
+      earliestRedeemAt: new Date(
+        newExpiresAt.getTime() - MAX_STACK_DAYS * DAY_MS
+      ),
+    });
+  }
+  return { ok: true, newExpiresAt, carriedDays };
+}
+
+/**
+ * Registers an unfunded code to the buyer. Nothing is granted: it records who is waiting, starts
+ * the reseller's remittance window and tells the reseller.
+ */
+async function claimInTransaction(
+  tx: Tx,
+  input: RedeemInput & { now: Date; codeId: string; maxWaiting: number }
+): Promise<RedeemResult> {
+  const { userId, now, codeId } = input;
+
+  // The same row lock as a redemption: the waiting limit holds under concurrency.
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+  const user = await tx.user.findUnique({
+    where: { id: userId },
+    select: { id: true, isActive: true, deletedAt: true },
+  });
+  if (!user || user.isActive !== true || user.deletedAt !== null) {
+    return refuse('ACCOUNT_INACTIVE');
+  }
+
+  const read = () =>
+    tx.resellerCode.findUnique({
+      where: { id: codeId },
+      select: {
+        id: true,
+        code: true,
+        sequenceLabel: true,
+        status: true,
+        durationDays: true,
+        resellerId: true,
+        claimedByUserId: true,
+        settlementId: true,
+        pendingExpiresAt: true,
+        reseller: { select: { userId: true, status: true } },
+        contract: { select: { status: true, endDate: true } },
+      },
+    });
+  const code = await read();
+  if (!code) return refuse('CODE_INVALID');
+  const { resellerId } = code;
+  const waiting: RedeemResult = { ok: true, waiting: true, codeId };
+  if (code.claimedByUserId === userId) return waiting;
+  if (claimedByAnother(code.claimedByUserId, userId)) {
+    return refuse('CODE_CLAIMED_BY_ANOTHER', { resellerId });
+  }
+  // Paid between the look-up and the lock: redeem it.
+  if (code.status === 'ACTIVE') return redeemInTransaction(tx, input);
+  if (code.status !== 'PENDING_PAYMENT') {
+    return refusalForStatus(code.status, resellerId);
+  }
+  if (
+    code.reseller.userId !== userId &&
+    (code.reseller.status !== 'ACTIVE' ||
+      code.contract.status !== 'ACTIVE' ||
+      code.contract.endDate.getTime() <= now.getTime())
+  ) {
+    return refuse('CODE_UNAVAILABLE', { resellerId });
+  }
+  // A code on a payment is in flight; an unbound one past its deadline can never be paid for.
+  if (
+    code.settlementId === null &&
+    code.pendingExpiresAt.getTime() <= now.getTime()
+  ) {
+    return refuse('CODE_UNAVAILABLE', { resellerId });
+  }
+
+  const eligibility = await loadEligibility(tx, {
+    userId,
+    resellerUserId: code.reseller.userId,
+    durationDays: code.durationDays,
+    now,
+  });
+  if (!eligibility.ok) return eligibility.refusal;
+
+  const waitingCount = await tx.resellerCode.count({
+    where: {
+      claimedByUserId: userId,
+      status: { in: ['PENDING_PAYMENT', 'ACTIVE'] },
+    },
+  });
+  if (waitingCount >= input.maxWaiting) return refuse('TOO_MANY_WAITING');
+
+  const claimed = await tx.resellerCode.updateMany({
+    where: { id: codeId, status: 'PENDING_PAYMENT', claimedByUserId: null },
+    data: {
+      claimedByUserId: userId,
+      claimedAt: now,
+      claimedCountry: input.country ?? null,
+    },
+  });
+  if (claimed.count !== 1) {
+    // Someone else won, or the code moved on: say which.
+    const again = await read();
+    if (again?.claimedByUserId === userId) return waiting;
+    if (claimedByAnother(again?.claimedByUserId, userId)) {
+      return refuse('CODE_CLAIMED_BY_ANOTHER', { resellerId });
+    }
+    return again?.status === 'ACTIVE'
+      ? redeemInTransaction(tx, input)
+      : refusalForStatus(again?.status ?? '', resellerId);
+  }
+
+  // A buyer holding the code is a sale: the contract's remittance window starts.
+  await tx.resellerCode.updateMany({
+    where: { id: codeId, soldReportedAt: null },
+    data: { soldReportedAt: now },
+  });
+  await tx.resellerAuditLog.create({
+    data: {
+      resellerId,
+      actorId: userId,
+      actorRole: 'USER',
+      action: 'CODE_CLAIMED',
+      entityType: 'ResellerCode',
+      entityId: codeId,
+      ipAddress: input.ip ?? null,
+      metadata: {
+        codeLast4: codeLast4(code.code),
+        redeemerCountry: input.country ?? null,
+      },
+    },
+  });
+  await tx.outboxEvent.create({
+    data: {
+      aggregateType: 'User',
+      aggregateId: code.reseller.userId,
+      eventType: 'RESELLER_CUSTOMER_WAITING',
+      payload: { sequenceLabel: code.sequenceLabel },
+    },
+  });
+  return waiting;
+}
+
+/** The redemption of an ACTIVE code, also used to activate a claim. */
+export async function redeemInTransaction(
+  tx: Tx,
+  input: RedeemInput & {
+    now: Date;
+    codeId: string;
+    /** Activation: redeem only while the claim is still this account's. */
+    claimantOnly?: boolean;
+  }
 ): Promise<RedeemResult> {
   const { userId, now } = input;
 
@@ -290,88 +593,42 @@ async function redeemInTransaction(
       status: true,
       durationDays: true,
       resellerId: true,
+      claimedByUserId: true,
       reseller: { select: { userId: true } },
     },
   });
   if (!code) return refuse('CODE_INVALID');
   // Taken by someone else between the look-up and the lock.
-  if (code.status !== 'ACTIVE') return refusalForStatus(code.status);
+  if (code.status !== 'ACTIVE') {
+    return refusalForStatus(code.status, code.resellerId);
+  }
+  // An admin may release a claim while its activation is under way.
+  if (input.claimantOnly && code.claimedByUserId !== userId) {
+    return refuse('CODE_ALREADY_REDEEMED');
+  }
+  if (claimedByAnother(code.claimedByUserId, userId)) {
+    return refuse('CODE_CLAIMED_BY_ANOTHER', { resellerId: code.resellerId });
+  }
 
-  const subscription = await tx.subscription.findUnique({
-    where: { userId },
-    select: {
-      id: true,
-      status: true,
-      expiresAt: true,
-      billingProvider: true,
-      dLocalPaymentId: true,
-      stripeSubscriptionId: true,
-    },
+  const eligibility = await loadEligibility(tx, {
+    userId,
+    resellerUserId: code.reseller.userId,
+    durationDays: code.durationDays,
+    now,
   });
-  const trial = await tx.trialGrant.findUnique({
-    where: { userId },
-    select: { endsAt: true },
-  });
-
-  // Eligibility and conflict guards. None of them is a guess, so none counts.
-  if (code.reseller.userId === userId) {
-    return refuse('SELF_REDEMPTION_FORBIDDEN');
-  }
-
-  const expiresAtMs = subscription?.expiresAt?.getTime() ?? null;
-  if (
-    subscription?.stripeSubscriptionId &&
-    (LIVE_CARD_STATUSES.includes(subscription.status) ||
-      (expiresAtMs !== null && expiresAtMs > now.getTime()))
-  ) {
-    return refuse('LIVE_CARD_SUBSCRIPTION');
-  }
-
-  if (
-    subscription?.billingProvider === 'RESELLER_COMP' &&
-    subscription.status === 'ACTIVE'
-  ) {
-    return refuse('COMP_ACCOUNT_BLOCKED');
-  }
-
-  // A prepaid plan that has run out (the downgrade job has not reached it yet)
-  // is over; one with no end date is treated as running.
-  const otherPrepaidActive =
-    subscription?.status === 'ACTIVE' &&
-    (Boolean(subscription.dLocalPaymentId) ||
-      OTHER_PREPAID_PROVIDERS.includes(subscription.billingProvider ?? '')) &&
-    (expiresAtMs === null || expiresAtMs > now.getTime());
-  if (otherPrepaidActive) return refuse('OTHER_PREPAID_PLAN_ACTIVE');
-
-  // Stacked expiry: max(now, trial end, running reseller pass) + duration.
-  const passEnd = currentExpiryOf(
-    subscription?.billingProvider === 'RESELLER_CODE' ? subscription : null
-  );
-  const trialEnd = trial?.endsAt ?? null;
-  const base = new Date(
-    Math.max(trialEnd?.getTime() ?? 0, passEnd?.getTime() ?? 0)
-  );
-  const newExpiresAt = stackedExpiry(base, code.durationDays, now.getTime());
-  const stacked = base.getTime() > now.getTime();
-  // Same rounding as a bank transfer's "days carried over" (lib/transfer/review.ts).
-  const carriedDays = stacked
-    ? Math.ceil((base.getTime() - now.getTime()) / DAY_MS)
-    : 0;
-
-  const ceiling = now.getTime() + MAX_STACK_DAYS * DAY_MS;
-  if (newExpiresAt.getTime() > ceiling) {
-    // The first moment this code fits under the cap.
-    return refuse('MAX_STACK_EXCEEDED', {
-      earliestRedeemAt: new Date(
-        newExpiresAt.getTime() - MAX_STACK_DAYS * DAY_MS
-      ),
-    });
-  }
+  if (!eligibility.ok) return eligibility.refusal;
+  const { newExpiresAt, carriedDays } = eligibility;
 
   // The atomic claim: two requests for one code, or a revoke at the same time,
   // leave exactly one winner.
   const claimed = await tx.resellerCode.updateMany({
-    where: { id: code.id, status: 'ACTIVE' },
+    where: {
+      id: code.id,
+      status: 'ACTIVE',
+      ...(input.claimantOnly
+        ? { claimedByUserId: userId }
+        : { OR: [{ claimedByUserId: null }, { claimedByUserId: userId }] }),
+    },
     data: {
       status: 'REDEEMED',
       redeemedByUserId: userId,
@@ -482,7 +739,7 @@ async function redeemInTransaction(
     tier: 'PRO',
     expiresAt: newExpiresAt,
     durationDays: code.durationDays,
-    stacked,
+    stacked: carriedDays > 0,
     carriedDays,
   };
 }

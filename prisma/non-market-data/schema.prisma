@@ -2067,6 +2067,9 @@ model ResellerProfile {
   suspendedAt       DateTime?
   suspensionReason  String?
   notes             String?
+  // An admin's raised unpaid-code ceiling for a trusted reseller; null = the contract's figure.
+  // Monolith only (money-service does not mirror it).
+  raisedUnpaidCap   Int?
 
   createdBy String // admin user id
   createdAt DateTime @default(now())
@@ -2225,6 +2228,14 @@ model ResellerCode {
   unlockedAt               DateTime?
   unlockedBy               String?
 
+  // A buyer's registration of the code, usually before it is funded (claim on redeem).
+  // Statuses do not change: a claimed code is activated once it is ACTIVE. Monolith only.
+  claimedByUserId        String? // logical reference to User.id (no FK)
+  claimedAt              DateTime?
+  claimedCountry         String?
+  claimBlockedNotifiedAt DateTime?
+  claimClosedNotifiedAt  DateTime?
+
   // Set at self-serve redemption
   redeemedByUserId String? // logical reference to User.id (no FK)
   redeemedAt       DateTime?
@@ -2246,6 +2257,32 @@ model ResellerCode {
   @@index([settlementId])
   @@index([redeemedByUserId])
   @@index([status, pendingExpiresAt])
+  @@index([claimedByUserId])
+}
+
+/// A buyer's report of a code that raised a warning (not found, cancelled, used
+/// by another account). Monolith only. It never suspends or publishes anything:
+/// an admin decides. The full text is kept only when no such code exists.
+model ResellerCodeReport {
+  id             String    @id @default(cuid())
+  reporterUserId String // logical reference to User.id (no FK)
+  kind           String // 'NOT_FOUND' | 'CANCELLED' | 'USED_BY_ANOTHER'
+  enteredCode    String?
+  codeLast4      String?
+  codeId         String?
+  resellerId     String?
+  handle         String?
+  sellerContact  String
+  channel        String?
+  note           String?
+  status         String    @default("OPEN") // 'OPEN' | 'UPHELD' | 'DISMISSED'
+  decidedBy      String?
+  decidedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([resellerId])
+  @@index([reporterUserId])
 }
 
 /// One wholesale remittance (Skrill, Wise or, in Phase 2, card-only Stripe
