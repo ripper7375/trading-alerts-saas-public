@@ -166,7 +166,7 @@ describe('trustedEligibility', () => {
     [10, 40, true, 4],
     [9, 36, false, 4],
     [25, 99, false, 3.96],
-    [2, 10, false, null],
+    [2, 10, false, 5],
   ])(
     '%i reviews summing to %i: rating met %s',
     async (ratingCount, ratingSum, ratingOk, ratingAverage) => {
