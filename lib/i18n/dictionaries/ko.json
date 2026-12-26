@@ -1533,6 +1533,7 @@
   "nav.admin.system_terminals": "터미널 및 Flask API",
   "nav.admin.tutorials": "아카데미 튜토리얼",
   "nav.admin.users": "사용자",
+  "nav.admin.user_ban": "User Ban",
   "nav.affiliate": "제휴 포털",
   "nav.affiliate.back_to_app": "앱으로 돌아가기",
   "nav.affiliate.code_inventory": "코드 재고",

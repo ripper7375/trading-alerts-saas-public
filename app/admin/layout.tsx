@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { UserBanNavBadge } from '@/components/admin/user-ban/nav-badge';
 import { LoginTracker } from '@/components/auth/login-tracker';
 import { TokenRefreshProvider } from '@/components/auth/token-refresh-provider';
 import { Badge } from '@/components/ui/badge';
@@ -65,6 +66,13 @@ const adminNavItems: AdminNavItem[] = [
     labelKey: 'nav.admin.fraud_alerts',
     fallback: 'Fraud Alerts',
     href: '/admin/fraud-alerts',
+  },
+  {
+    id: 'user-ban',
+    icon: '🛡️',
+    labelKey: 'nav.admin.user_ban',
+    fallback: 'User Ban',
+    href: '/admin/user-ban',
   },
   {
     id: 'api-usage',
@@ -287,22 +295,32 @@ export default async function AdminLayout({
           className="min-h-[calc(100vh-65px)] w-16 shrink-0 border-r border-border bg-card p-2 sm:w-64 sm:p-4"
         >
           <nav aria-label="Admin sections" className="space-y-1 sm:space-y-2">
-            {adminNavItems.map((item) => (
-              <Link
-                key={item.id}
-                href={item.href}
-                className={cn(
-                  'flex items-center gap-3 rounded-lg px-2 py-3 sm:px-4',
-                  'text-muted-foreground hover:bg-accent hover:text-foreground',
-                  'transition-colors'
-                )}
-              >
-                <span className="text-lg sm:text-xl">{item.icon}</span>
-                <span className="hidden sm:inline">
-                  {dict[item.labelKey] ?? item.fallback}
-                </span>
-              </Link>
-            ))}
+            {adminNavItems.map((item) => {
+              const link = (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className={cn(
+                    'flex items-center gap-3 rounded-lg px-2 py-3 sm:px-4',
+                    'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    'transition-colors'
+                  )}
+                >
+                  <span className="text-lg sm:text-xl">{item.icon}</span>
+                  <span className="hidden sm:inline">
+                    {dict[item.labelKey] ?? item.fallback}
+                  </span>
+                </Link>
+              );
+              if (item.id !== 'user-ban') return link;
+              // The badge and its toast sit beside the link: a button must not be inside one.
+              return (
+                <div key={item.id} className="relative">
+                  {link}
+                  <UserBanNavBadge />
+                </div>
+              );
+            })}
           </nav>
 
           {/* Divider */}

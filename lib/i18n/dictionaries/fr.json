@@ -1533,6 +1533,7 @@
   "nav.admin.system_terminals": "Terminaux et API Flask",
   "nav.admin.tutorials": "Tutoriels Academy",
   "nav.admin.users": "Utilisateurs",
+  "nav.admin.user_ban": "User Ban",
   "nav.affiliate": "Portail d'affiliation",
   "nav.affiliate.back_to_app": "Retour à l'application",
   "nav.affiliate.code_inventory": "Inventaire des codes",

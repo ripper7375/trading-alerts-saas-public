@@ -64,6 +64,7 @@
   "nav.admin.dashboard": "แดชบอร์ด",
   "nav.admin.bi_dashboards": "ระบบธุรกิจอัจฉริยะ",
   "nav.admin.users": "ผู้ใช้งาน",
+  "nav.admin.user_ban": "User Ban",
   "nav.admin.fraud_alerts": "การแจ้งเตือนการฉ้อโกง",
   "nav.admin.api_usage": "การใช้งาน API",
   "nav.admin.system_status": "สถานะระบบ",

@@ -1533,6 +1533,7 @@
   "nav.admin.system_terminals": "終端與 Flask API",
   "nav.admin.tutorials": "學院教程",
   "nav.admin.users": "使用者",
+  "nav.admin.user_ban": "User Ban",
   "nav.affiliate": "推廣聯盟",
   "nav.affiliate.back_to_app": "返回應用",
   "nav.affiliate.code_inventory": "推廣碼庫存",
