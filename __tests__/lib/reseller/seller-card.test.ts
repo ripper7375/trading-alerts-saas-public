@@ -12,6 +12,10 @@ const mockFindFirst = jest.fn();
 const mockFindUnique = jest.fn();
 
 jest.mock('server-only', () => ({}));
+const mockReviewsOn = jest.fn();
+jest.mock('@/lib/reseller/config', () => ({
+  isResellerReviewsEnabled: () => mockReviewsOn(),
+}));
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
     resellerProfile: {
@@ -141,5 +145,32 @@ describe('the look-ups', () => {
       expect.objectContaining({ where: { id: 'res-1' } })
     );
     expect(card?.formerContact?.publicContactHandle).toBe('@tonygold');
+  });
+});
+
+describe('the link to the reviews page', () => {
+  const unlisted = () => row({ publicListing: null });
+
+  it('is offered for a verified, listed seller while reviews are on', async () => {
+    mockReviewsOn.mockResolvedValue(true);
+    mockFindUnique.mockResolvedValue(row());
+    mockFindFirst.mockResolvedValue(row());
+    await expect(sellerCardForCode('res-1', NOW)).resolves.toMatchObject({
+      hasReviewsPage: true,
+    });
+    await expect(
+      sellerCardForTypedCode('DAVIN-TONY-ABCDEFGHJK', NOW)
+    ).resolves.toMatchObject({ hasReviewsPage: true });
+  });
+
+  it.each([
+    ['reviews are off', false, row],
+    ['the seller is unlisted', true, unlisted],
+    ['the seller is no longer authorized', true, former],
+  ])('is not offered when %s', async (_, on, make) => {
+    mockReviewsOn.mockResolvedValue(on);
+    mockFindUnique.mockResolvedValue(make());
+    const card = await sellerCardForCode('res-1', NOW);
+    expect(card).not.toHaveProperty('hasReviewsPage');
   });
 });

@@ -320,6 +320,8 @@ export function buildDirectoryItem(
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 export type SellerCard = DirectoryItem & {
+  /** Set while reviews are on for a verified, listed seller: the card links to the reviews. */
+  hasReviewsPage?: true;
   /** Only for a holder of this seller's genuine code, once the seller is no longer authorized. */
   formerContact?: {
     publicContactChannel: string;

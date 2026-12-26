@@ -37,12 +37,20 @@ jest.mock('@/lib/reseller/config', () => ({
   isResellerReviewsEnabled: () => mockReviewsOn(),
 }));
 const mockUpsertAttempt = jest.fn();
+const mockProfile = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
     resellerCodeAttempt: {
       upsert: (...a: unknown[]) => mockUpsertAttempt(...a),
     },
+    resellerProfile: {
+      findUnique: (...a: unknown[]) => mockProfile(...a),
+    },
   },
+}));
+const mockEligibility = jest.fn();
+jest.mock('@/lib/reseller/review-eligibility', () => ({
+  reviewEligibility: (...a: unknown[]) => mockEligibility(...a),
 }));
 const mockListClaims = jest.fn();
 jest.mock('@/lib/reseller/claims', () => ({
@@ -575,6 +583,7 @@ describe('a genuine code that could not be used (ratings and reviews)', () => {
     mockReviewsOn.mockResolvedValue(true);
     mockClaimsOn.mockResolvedValue(false);
     mockUpsertAttempt.mockResolvedValue({});
+    mockEligibility.mockResolvedValue({ allowed: false });
   });
 
   it.each(['CODE_ALREADY_REDEEMED', 'CODE_CLAIMED_BY_ANOTHER'])(
@@ -671,5 +680,122 @@ describe('a genuine code that could not be used (ratings and reviews)', () => {
         /code-9|res-9|codeId|resellerId/
       );
     }
+  });
+});
+
+describe('the invitation to rate in a redeem answer', () => {
+  const allowed = {
+    allowed: true,
+    maxStars: 5,
+    held: false,
+    codeId: 'code-9',
+    country: 'TH',
+  };
+  const invite = { partnerHandle: 'TONY', held: false };
+  const genuine = { codeId: 'code-9', resellerId: 'res-9' };
+  const passed = {
+    ok: true,
+    tier: 'PRO',
+    expiresAt: new Date('2027-01-15T12:00:00.000Z'),
+    durationDays: 30,
+    stacked: false,
+    carriedDays: 0,
+    resellerId: 'res-9',
+  };
+  const waiting = { ok: true, waiting: true, ...genuine };
+  const refused = (code: string, extra: Record<string, unknown> = {}) => ({
+    ok: false,
+    code,
+    status: 409,
+    ...genuine,
+    ...extra,
+  });
+  const answerFor = async (result: unknown) => {
+    mockRedeem.mockResolvedValue(result);
+    return (await call(request({ code: CODE }))).body;
+  };
+
+  beforeEach(() => {
+    mockReviewsOn.mockResolvedValue(true);
+    mockClaimsOn.mockResolvedValue(false);
+    mockUpsertAttempt.mockResolvedValue({});
+    mockEligibility.mockResolvedValue(allowed);
+    mockProfile.mockResolvedValue({ partnerHandle: 'TONY' });
+  });
+
+  it.each([
+    ['a successful pass', passed],
+    ['a used code', refused('CODE_ALREADY_REDEEMED')],
+    ['a code claimed by another', refused('CODE_CLAIMED_BY_ANOTHER')],
+    ['a cancelled code', refused('CODE_UNAVAILABLE')],
+    ['your own used code', refused('CODE_ALREADY_REDEEMED', { mine: true })],
+  ])('invites after %s', async (_, result) => {
+    expect((await answerFor(result))['review']).toEqual(invite);
+    expect(mockEligibility).toHaveBeenCalledWith('u1', 'res-9');
+  });
+
+  it('invites a registration whose claim is closed, not one still waiting', async () => {
+    mockListClaims.mockResolvedValue([{ codeId: 'code-9', state: 'CLOSED' }]);
+    expect((await answerFor(waiting))['review']).toEqual(invite);
+    mockListClaims.mockResolvedValue([{ codeId: 'code-9', state: 'CHECKING' }]);
+    expect(await answerFor(waiting)).not.toHaveProperty('review');
+  });
+
+  it('records the attempt before it looks at who may rate', async () => {
+    await answerFor(refused('CODE_ALREADY_REDEEMED'));
+    expect(mockUpsertAttempt.mock.invocationCallOrder[0]).toBeLessThan(
+      mockEligibility.mock.invocationCallOrder[0]!
+    );
+  });
+
+  it('says when the review will be checked first', async () => {
+    mockEligibility.mockResolvedValue({ ...allowed, held: true });
+    expect(
+      (await answerFor(refused('CODE_ALREADY_REDEEMED')))['review']
+    ).toEqual({ partnerHandle: 'TONY', held: true });
+  });
+
+  it.each([
+    ['an unknown code', { ok: false, code: 'CODE_INVALID', status: 404 }],
+    ['a code not activated yet', refused('CODE_NOT_ACTIVATED')],
+  ])('never invites after %s', async (_, result) => {
+    expect(await answerFor(result)).not.toHaveProperty('review');
+    expect(mockEligibility).not.toHaveBeenCalled();
+  });
+
+  it('never invites after a free sample', async () => {
+    mockSample.mockResolvedValue({
+      ok: true,
+      tier: 'PRO',
+      expiresAt: new Date('2027-01-15T12:00:00.000Z'),
+      durationDays: 3,
+      stacked: false,
+      kind: 'FREE_SAMPLE',
+    });
+    const { body } = await call(request({ code: 'FREE-ABCDEFGHJK' }));
+    expect(body).not.toHaveProperty('review');
+  });
+
+  it('does not invite a customer who may not rate yet', async () => {
+    mockEligibility.mockResolvedValue({
+      allowed: false,
+      reason: 'TOO_EARLY',
+      openFrom: null,
+    });
+    expect(await answerFor(passed)).not.toHaveProperty('review');
+  });
+
+  it('adds nothing while reviews are off', async () => {
+    mockReviewsOn.mockResolvedValue(false);
+    expect(await answerFor(passed)).not.toHaveProperty('review');
+    expect(mockEligibility).not.toHaveBeenCalled();
+  });
+
+  it('keeps the answer when the look-up fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockEligibility.mockRejectedValue(new Error('db'));
+    const body = await answerFor(passed);
+    expect(body).toMatchObject({ ok: true, tier: 'PRO' });
+    expect(body).not.toHaveProperty('review');
   });
 });

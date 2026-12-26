@@ -6191,5 +6191,6 @@
   "reseller.reviews.prompt": "Comment s’est passé votre achat chez @{handle} ? Notez-le pour aider d’autres acheteurs.",
   "reseller.reviews.rate": "Noter",
   "privacy.share_reviews_title": "Avis publics",
-  "privacy.share_reviews_body": "Si vous notez un revendeur, nous publions vos étoiles, votre commentaire, une forme abrégée de votre nom, votre pays et le mois, et le revendeur peut répondre. Vous pouvez modifier ou supprimer votre avis, et la suppression de votre compte l’efface. Si vous saisissez un code de revendeur inutilisable, nous l’enregistrons afin que vous puissiez noter ce revendeur."
+  "privacy.share_reviews_body": "Si vous notez un revendeur, nous publions vos étoiles, votre commentaire, une forme abrégée de votre nom, votre pays et le mois, et le revendeur peut répondre. Vous pouvez modifier ou supprimer votre avis, et la suppression de votre compte l’efface. Si vous saisissez un code de revendeur inutilisable, nous l’enregistrons afin que vous puissiez noter ce revendeur.",
+  "reseller.reviews.invite_held": "Avez-vous acheté ce code à @{handle} ? Attribuez jusqu’à 3 étoiles et racontez ce qui s’est passé. Nous vérifions avant publication."
 }

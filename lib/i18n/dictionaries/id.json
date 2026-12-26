@@ -6191,5 +6191,6 @@
   "reseller.reviews.prompt": "Bagaimana reseller Anda @{handle}? Beri nilai untuk membantu pembeli lain.",
   "reseller.reviews.rate": "Beri nilai",
   "privacy.share_reviews_title": "Ulasan publik",
-  "privacy.share_reviews_body": "Jika Anda menilai reseller, kami menerbitkan bintang, komentar, bentuk singkat nama, negara, dan bulan Anda, dan reseller dapat membalas. Anda dapat mengubah atau menghapus ulasan, dan menghapus akun akan menghapusnya. Jika Anda memasukkan kode reseller yang tidak dapat digunakan, kami mencatatnya agar Anda dapat menilai reseller tersebut."
+  "privacy.share_reviews_body": "Jika Anda menilai reseller, kami menerbitkan bintang, komentar, bentuk singkat nama, negara, dan bulan Anda, dan reseller dapat membalas. Anda dapat mengubah atau menghapus ulasan, dan menghapus akun akan menghapusnya. Jika Anda memasukkan kode reseller yang tidak dapat digunakan, kami mencatatnya agar Anda dapat menilai reseller tersebut.",
+  "reseller.reviews.invite_held": "Apakah Anda membeli kode ini dari @{handle}? Beri maksimal 3 bintang dan ceritakan yang terjadi. Kami memeriksanya sebelum diterbitkan."
 }

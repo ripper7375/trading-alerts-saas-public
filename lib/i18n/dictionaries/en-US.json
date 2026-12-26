@@ -6191,5 +6191,6 @@
   "reseller.reviews.prompt": "How was your reseller @{handle}? Rate them to help other buyers.",
   "reseller.reviews.rate": "Rate",
   "privacy.share_reviews_title": "Public reviews",
-  "privacy.share_reviews_body": "If you rate a reseller, we publish your stars, your comment, a shortened form of your name, your country and the month, and the reseller can reply. You can change or delete your review, and deleting your account removes it. If you enter a reseller’s code that cannot be used, we record that so you can rate the reseller."
+  "privacy.share_reviews_body": "If you rate a reseller, we publish your stars, your comment, a shortened form of your name, your country and the month, and the reseller can reply. You can change or delete your review, and deleting your account removes it. If you enter a reseller’s code that cannot be used, we record that so you can rate the reseller.",
+  "reseller.reviews.invite_held": "Did you buy this code from @{handle}? Give up to 3 stars and say what happened. We check it before it is published."
 }

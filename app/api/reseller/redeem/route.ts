@@ -43,6 +43,8 @@ import {
 import type { SellerCard } from '@/lib/reseller/directory';
 import { type RedeemResult, redeemResellerCode } from '@/lib/reseller/redeem';
 import { recordCodeAttempt } from '@/lib/reseller/review-attempts';
+import { reviewEligibility } from '@/lib/reseller/review-eligibility';
+import { prisma } from '@/lib/db/prisma';
 import {
   sellerCardForCode,
   sellerCardForTypedCode,
@@ -125,11 +127,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const result = await redeemResellerCode(input);
 
     if (result.ok && result.waiting) {
+      const claim = await waitingClaim(input.userId, result.codeId);
       return json(
         {
           ok: true,
           state: 'WAITING',
-          claim: await waitingClaim(input.userId, result.codeId),
+          claim,
+          // Still inside the window: nothing to rate yet.
+          ...(claim?.state === 'CLOSED' &&
+            (await reviewInvite(input.userId, result.resellerId))),
         },
         200
       );
@@ -144,17 +150,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           durationDays: result.durationDays,
           stacked: result.stacked,
           carriedDays: result.carriedDays,
+          ...(await reviewInvite(input.userId, result.resellerId)),
         },
         200
       );
     }
 
+    // Record first: a failed code is what lets this customer rate.
     await rememberAttempt(input, result);
     return refusal(result, {
       ...(result.earliestRedeemAt && {
         earliestRedeemAt: result.earliestRedeemAt.toISOString(),
       }),
       ...(await sellerFields(result, rawCode)),
+      ...(ATTEMPT_ANSWERS[result.code] &&
+        (await reviewInvite(input.userId, result.resellerId))),
     });
   } catch (error) {
     // Nothing from the request (it holds a code) goes into the log.
@@ -191,6 +201,36 @@ async function rememberAttempt(
     answer,
     country: input.country,
   });
+}
+
+/**
+ * `review` for an answer about a reseller's code, when this customer may rate that reseller now
+ * (D23). A look-up failure drops it and changes nothing else.
+ */
+async function reviewInvite(
+  userId: string,
+  resellerId: string | undefined
+): Promise<{ review?: { partnerHandle: string; held: boolean } }> {
+  if (!resellerId) return {};
+  try {
+    if (!(await isResellerReviewsEnabled())) return {};
+    const eligibility = await reviewEligibility(userId, resellerId);
+    if (!eligibility.allowed) return {};
+    const reseller = await prisma.resellerProfile.findUnique({
+      where: { id: resellerId },
+      select: { partnerHandle: true },
+    });
+    if (!reseller) return {};
+    return {
+      review: {
+        partnerHandle: reseller.partnerHandle,
+        held: eligibility.held,
+      },
+    };
+  } catch (error) {
+    logLookup('review', error);
+    return {};
+  }
 }
 
 /** The claim the buyer now holds, or null: the registration already happened. */

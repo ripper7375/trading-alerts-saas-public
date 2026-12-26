@@ -6191,5 +6191,6 @@
   "reseller.reviews.prompt": "Bagaimana penjual semula anda @{handle}? Nilaikan untuk membantu pembeli lain.",
   "reseller.reviews.rate": "Nilai",
   "privacy.share_reviews_title": "Ulasan awam",
-  "privacy.share_reviews_body": "Jika anda menilai penjual semula, kami menerbitkan bintang, komen, bentuk ringkas nama, negara dan bulan anda, dan penjual semula boleh membalas. Anda boleh mengubah atau memadam ulasan, dan memadam akaun akan mengalih keluarnya. Jika anda memasukkan kod penjual semula yang tidak dapat digunakan, kami merekodkannya supaya anda boleh menilai penjual semula itu."
+  "privacy.share_reviews_body": "Jika anda menilai penjual semula, kami menerbitkan bintang, komen, bentuk ringkas nama, negara dan bulan anda, dan penjual semula boleh membalas. Anda boleh mengubah atau memadam ulasan, dan memadam akaun akan mengalih keluarnya. Jika anda memasukkan kod penjual semula yang tidak dapat digunakan, kami merekodkannya supaya anda boleh menilai penjual semula itu.",
+  "reseller.reviews.invite_held": "Adakah anda membeli kod ini daripada @{handle}? Beri sehingga 3 bintang dan ceritakan apa yang berlaku. Kami menyemaknya sebelum diterbitkan."
 }

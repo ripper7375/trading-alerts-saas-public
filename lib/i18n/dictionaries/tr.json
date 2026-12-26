@@ -6191,5 +6191,6 @@
   "reseller.reviews.prompt": "Bayiniz @{handle} nasıldı? Diğer alıcılara yardımcı olmak için değerlendirin.",
   "reseller.reviews.rate": "Değerlendir",
   "privacy.share_reviews_title": "Herkese açık yorumlar",
-  "privacy.share_reviews_body": "Bir bayiyi değerlendirirseniz yıldızlarınızı, yorumunuzu, adınızın kısaltılmış biçimini, ülkenizi ve ayı yayımlarız; bayi yanıt verebilir. Yorumunuzu değiştirebilir veya silebilirsiniz; hesabınızı silmek onu da kaldırır. Bir bayinin kullanılamayan kodunu girerseniz, bayiyi değerlendirebilmeniz için bunu kaydederiz."
+  "privacy.share_reviews_body": "Bir bayiyi değerlendirirseniz yıldızlarınızı, yorumunuzu, adınızın kısaltılmış biçimini, ülkenizi ve ayı yayımlarız; bayi yanıt verebilir. Yorumunuzu değiştirebilir veya silebilirsiniz; hesabınızı silmek onu da kaldırır. Bir bayinin kullanılamayan kodunu girerseniz, bayiyi değerlendirebilmeniz için bunu kaydederiz.",
+  "reseller.reviews.invite_held": "Bu kodu @{handle} adlı bayiden mi aldınız? En fazla 3 yıldız verin ve ne olduğunu anlatın. Yayımlamadan önce kontrol ediyoruz."
 }

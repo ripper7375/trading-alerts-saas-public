@@ -6191,5 +6191,6 @@
   "reseller.reviews.prompt": "Como foi seu revendedor @{handle}? Avalie para ajudar outros compradores.",
   "reseller.reviews.rate": "Avaliar",
   "privacy.share_reviews_title": "Avaliações públicas",
-  "privacy.share_reviews_body": "Se você avaliar um revendedor, publicamos suas estrelas, seu comentário, uma forma abreviada do seu nome, seu país e o mês, e o revendedor pode responder. Você pode alterar ou excluir sua avaliação, e excluir sua conta a remove. Se você inserir um código de revendedor que não pode ser usado, registramos isso para que você possa avaliá-lo."
+  "privacy.share_reviews_body": "Se você avaliar um revendedor, publicamos suas estrelas, seu comentário, uma forma abreviada do seu nome, seu país e o mês, e o revendedor pode responder. Você pode alterar ou excluir sua avaliação, e excluir sua conta a remove. Se você inserir um código de revendedor que não pode ser usado, registramos isso para que você possa avaliá-lo.",
+  "reseller.reviews.invite_held": "Você comprou este código de @{handle}? Dê até 3 estrelas e conte o que aconteceu. Verificamos antes de publicar."
 }

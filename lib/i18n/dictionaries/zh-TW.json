@@ -6191,5 +6191,6 @@
   "reseller.reviews.prompt": "您的經銷商 @{handle} 如何？評價一下，幫助其他買家。",
   "reseller.reviews.rate": "評價",
   "privacy.share_reviews_title": "公開評價",
-  "privacy.share_reviews_body": "如果您評價經銷商，我們會公開您的星級、評論、縮寫姓名、國家和月份，經銷商可以回覆。您可以修改或刪除評價，刪除帳戶後評價也會移除。如果您輸入的經銷商代碼無法使用，我們會記錄下來，以便您評價該經銷商。"
+  "privacy.share_reviews_body": "如果您評價經銷商，我們會公開您的星級、評論、縮寫姓名、國家和月份，經銷商可以回覆。您可以修改或刪除評價，刪除帳戶後評價也會移除。如果您輸入的經銷商代碼無法使用，我們會記錄下來，以便您評價該經銷商。",
+  "reseller.reviews.invite_held": "您是向 @{handle} 購買這組代碼嗎？最多可評 3 星並說明經過。發布前我們會先審核。"
 }

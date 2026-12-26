@@ -13,8 +13,10 @@ import 'server-only';
 import { prisma } from '@/lib/db/prisma';
 
 import { canonicalizeTypedCode } from './code-generator';
+import { isResellerReviewsEnabled } from './config';
 import {
   DIRECTORY_PROFILE_SELECT,
+  type DirectoryProfileRow,
   type SellerCard,
   buildSellerCard,
 } from './directory';
@@ -26,6 +28,23 @@ export function handleFromTypedCode(raw: string): string | null {
   return canonicalizeTypedCode(raw)?.match(TYPED_HANDLE)?.[1] ?? null;
 }
 
+/** While reviews are on, a verified and listed seller's card links to its reviews page. */
+async function sellerCard(
+  row: DirectoryProfileRow,
+  now: Date,
+  opts: { holdsGenuineCode: boolean }
+): Promise<SellerCard | null> {
+  const card = buildSellerCard(row, now, opts);
+  if (
+    card?.status === 'VERIFIED_ACTIVE' &&
+    row.publicListing?.isPublished &&
+    (await isResellerReviewsEnabled())
+  ) {
+    return { ...card, hasReviewsPage: true };
+  }
+  return card;
+}
+
 /** The seller of a genuine code, for the buyer who holds it. */
 export async function sellerCardForCode(
   resellerId: string,
@@ -35,7 +54,7 @@ export async function sellerCardForCode(
     where: { id: resellerId },
     select: DIRECTORY_PROFILE_SELECT,
   });
-  return row ? buildSellerCard(row, now, { holdsGenuineCode: true }) : null;
+  return row ? sellerCard(row, now, { holdsGenuineCode: true }) : null;
 }
 
 /** The partner a typed, unknown code names, if there is one. */
@@ -49,5 +68,5 @@ export async function sellerCardForTypedCode(
     where: { partnerHandle: handle },
     select: DIRECTORY_PROFILE_SELECT,
   });
-  return row ? buildSellerCard(row, now, { holdsGenuineCode: false }) : null;
+  return row ? sellerCard(row, now, { holdsGenuineCode: false }) : null;
 }
