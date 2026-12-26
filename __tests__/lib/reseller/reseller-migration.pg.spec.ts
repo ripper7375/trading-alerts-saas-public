@@ -37,8 +37,8 @@
  *      (no foreign key leaves the eight Reseller tables, so they are all they need; the whole
  *      history also works);
  *   3. CYCLE_PG_URL=postgres://postgres@127.0.0.1:55432/<db> CYCLE_PG_ALLOW_WIPE=yes \
- *        npx jest --testMatch '**\/__tests__/lib/reseller/*.pg.spec.ts' --coverage=false
- *      (the root Jest only collects *.test.ts);
+ *        npx jest --testMatch '**\/__tests__/lib/reseller/reseller-migration.pg.spec.ts' --coverage=false
+ *      (the root Jest only collects *.test.ts; the other *.pg.spec.ts files need the whole history);
  *   4. stop and remove the instance.
  */
 
@@ -278,23 +278,26 @@ suite('Reseller tables on a real PostgreSQL', () => {
       const { rows } = await db.query(
         `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE 'Reseller%' ORDER BY 1`
       );
-      expect(rows.map((r) => r.table_name)).toEqual([
-        'ResellerAuditLog',
-        'ResellerBonusAiReview',
-        'ResellerBonusEvidenceUpload',
-        'ResellerCode',
-        'ResellerCodeBatch',
-        'ResellerContract',
-        'ResellerPayoutBatch',
-        'ResellerPayoutItem',
-        'ResellerPlatformConnection',
-        'ResellerProfile',
-        'ResellerSettlement',
-        'ResellerVideoSubmission',
-        'ResellerViewBonusClaim',
-        'ResellerWiseRecipient',
-        'ResellerWiseTransfer',
-      ]);
+      // arrayContaining: on the whole history, later migrations add more Reseller% tables.
+      expect(rows.map((r) => r.table_name)).toEqual(
+        expect.arrayContaining([
+          'ResellerAuditLog',
+          'ResellerBonusAiReview',
+          'ResellerBonusEvidenceUpload',
+          'ResellerCode',
+          'ResellerCodeBatch',
+          'ResellerContract',
+          'ResellerPayoutBatch',
+          'ResellerPayoutItem',
+          'ResellerPlatformConnection',
+          'ResellerProfile',
+          'ResellerSettlement',
+          'ResellerVideoSubmission',
+          'ResellerViewBonusClaim',
+          'ResellerWiseRecipient',
+          'ResellerWiseTransfer',
+        ])
+      );
     });
 
     it('has the 8 partial unique indexes, each partial', async () => {
