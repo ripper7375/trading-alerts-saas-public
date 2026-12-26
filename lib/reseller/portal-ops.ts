@@ -21,6 +21,7 @@ import { prisma } from '@/lib/db/prisma';
 import { claimWindow, stringList } from './bonus-terms';
 import {
   isResellerClaimEnabled,
+  isResellerReviewsEnabled,
   isResellerStripeCheckoutEnabled,
 } from './config';
 import {
@@ -393,6 +394,8 @@ export async function buildResellerDashboard(
     stripeCheckoutEnabled: await isResellerStripeCheckoutEnabled(),
     /** Buyers may register an unpaid code, so it may be handed over before payment. */
     claimsEnabled: await isResellerClaimEnabled(),
+    /** Ratings and reviews are on: the portal offers its Reviews tab. */
+    reviewsEnabled: await isResellerReviewsEnabled(),
     codes: codeRows.map(serializePortalCode),
     settlements: settlementRows.map(
       (row): PortalSettlementDto => ({

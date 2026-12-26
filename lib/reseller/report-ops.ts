@@ -20,6 +20,8 @@ import { prisma } from '@/lib/db/prisma';
 
 import { centsToUsdString, usdStringToCents } from './bonus-math';
 import { addBusinessDaysUtc } from './business-days';
+import { getResellerSettings, isResellerReviewsEnabled } from './config';
+import { ratingShown } from './trusted';
 import { SOURCE_WALLET_MISMATCH } from './usdt';
 
 const DAY_MS = 86_400_000;
@@ -81,6 +83,14 @@ export interface ResellerReport {
     sourceWalletMismatch: boolean;
     /** Buyers who registered a code on this payment and wait for it. */
     waitingBuyers: number;
+  }>;
+  /** Resellers with a raised ceiling whose rating is now under the minimum (flag only, 4.8). */
+  raisedBelowRating: Array<{
+    resellerId: string;
+    partnerHandle: string;
+    raisedUnpaidCap: number;
+    ratingAverage: number;
+    ratingCount: number;
   }>;
   /** Registered codes nobody has paid for yet, longest waiting first. */
   claimedUnpaid: Array<{
@@ -149,6 +159,41 @@ function financials(input: {
 
 const pct = (part: number, whole: number): number =>
   whole === 0 ? 0 : Math.round((part / whole) * 1000) / 10;
+
+/** Nothing is lowered automatically: the admin sees who to look at. Empty while reviews are off. */
+async function raisedBelowRatingList(): Promise<
+  ResellerReport['raisedBelowRating']
+> {
+  if (!(await isResellerReviewsEnabled())) return [];
+  const [{ settings }, raised] = await Promise.all([
+    getResellerSettings(),
+    prisma.resellerProfile.findMany({
+      where: { raisedUnpaidCap: { not: null }, ratingCount: { gt: 0 } },
+      select: {
+        id: true,
+        partnerHandle: true,
+        raisedUnpaidCap: true,
+        ratingCount: true,
+        ratingSum: true,
+      },
+      orderBy: { partnerHandle: 'asc' },
+    }),
+  ]);
+  const min = settings.trustedMinRating.value;
+  return raised.flatMap((row) =>
+    min !== null && row.ratingSum / row.ratingCount < min
+      ? [
+          {
+            resellerId: row.id,
+            partnerHandle: row.partnerHandle,
+            raisedUnpaidCap: row.raisedUnpaidCap!,
+            ratingAverage: ratingShown(row.ratingCount, row.ratingSum)!,
+            ratingCount: row.ratingCount,
+          },
+        ]
+      : []
+  );
+}
 
 export async function buildResellerReport(
   now: Date = new Date()
@@ -361,8 +406,11 @@ export async function buildResellerReport(
     })
     .slice(0, WATCHLIST_LIMIT);
 
+  const raisedBelowRating = await raisedBelowRatingList();
+
   return {
     generatedAt: now.toISOString(),
+    raisedBelowRating,
     financials: {
       allTime: financials({
         confirmed: confirmedAll._sum.amountReceivedUsd,

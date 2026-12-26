@@ -16,6 +16,11 @@ const trusted = {
   onTimeOk: false,
   minOnTimePct: 90,
   capMax: 50,
+  ratingCount: 0,
+  ratingAverage: null,
+  ratingOk: null as boolean | null,
+  minRating: 4,
+  minReviews: 10,
 };
 
 let fetchMock: jest.Mock;
@@ -85,4 +90,24 @@ it('removes a raise', async () => {
     cap: null,
     reason: 'late twice',
   });
+});
+
+it('shows the rating criteria only while reviews are on', () => {
+  const card = (over: Partial<typeof trusted>) =>
+    render(
+      <CeilingCard
+        resellerId="res-1"
+        contractCap={10}
+        raised={null}
+        trusted={{ ...trusted, ...over }}
+        reload={reload}
+      />
+    );
+  const off = card({});
+  expect(screen.getByTestId('ceiling-checks')).not.toHaveTextContent('Rating');
+  off.unmount();
+  card({ ratingOk: false, ratingAverage: 3.96, ratingCount: 25 });
+  expect(screen.getByTestId('ceiling-checks')).toHaveTextContent(
+    'Rating 3.96 from 25 reviews (needs 4 from 10): not met'
+  );
 });

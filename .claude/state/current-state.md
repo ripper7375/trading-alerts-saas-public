@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-25
+updated_at: 2026-12-26
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -77,6 +77,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-26 reseller-reviews-stage2 -->
+
+> **Reseller ratings and reviews, Stage 2 (2026-12-26): built on `feat/reseller-reviews-stage2`, not pushed, not merged.**
+> **Needs from Davin:** decide whether a fresh reviewer should read the branch; then push; apply
+> `20261227000000_reseller_reviews` before merging (merging deploys); lawyer check before the switch.
+> **Changed & verified:** one rating per customer and reseller, public reviews page, moderation queues, portal tab,
+> all behind `reseller_reviews_enabled` (off). `TZ=UTC` tests, `tsc`, lint, build and a local walk-through passed
+> ([handoff](../../docs/handoffs/2026-12-26-reseller-ratings.md)).
+> **Unconfirmed / found:** self-review only; `application.pg.spec.ts` already fails on `main` (invalid test wallet).
+
 <!-- session 2026-12-25 operation-service-shutdown -->
 
 > **`operation-service` shutdown crash fixed (2026-12-25): PR open from `fix/operation-service-shutdown-redis-order`,
@@ -89,18 +99,3 @@ Full historical details of earlier builds live in
 > the production stack; fixed exit 0 with a client connected, with Redis down, and in the worker.
 > **Unconfirmed / found:** not observed on Railway; the first deploy with this fix still crashes once, in the instance
 > being replaced. Duplicate alerts across instances: fixed, merged (PR 680).
-
-<!-- session 2026-12-25 realtime-duplicate-delivery -->
-
-> **Realtime events arrive once when two `operation-service` instances run (2026-12-25): merged to `main` (PR 680,
-> `f9dd8caf`) and deployed.** Each browser used to get one copy per instance, so twice during every deploy.
-> **Needs from Davin:** None.
-> **Changed & verified:** `realtime.gateway.ts` sends `notification`, `alert_fired` and `pro_time_changed` with
-> `server.local`, to its own sockets only. A two-instance test on one Redis got two copies before and one after.
-> `operation-service` types, tests (1518 passed, 15 skipped) and build; 57 PR checks green.
-> **After the merge:** `operation-service` and its worker deployed, the other Railway services were skipped, Vercel
-> passed; `/health` and the socket.io handshake answered 200, and the new instance subscribed to its three channels.
-> The migration-history check failed on the known unapplied `20261114000000_add_trendline_context_tables`.
-> **Unconfirmed / found:** no real alert was fired on Production. The shutdown-order fix is separate work; once it
-> is on `main`, the `adapter.close` stub in `realtime.gateway.fanout.spec.ts` can go. The first case of
-> `lazy-charts.test.tsx` took 51 s against its 30 s limit and failed one push while another test run was going.

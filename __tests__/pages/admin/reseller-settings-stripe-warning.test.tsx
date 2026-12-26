@@ -49,6 +49,8 @@ function settingsResponse(stripeCheckoutEnabled: boolean) {
       'buyerMaxWaitingClaims',
       'raisedUnpaidCapMax',
       'trustedMinOnTimePct',
+      'trustedMinRating',
+      'trustedMinReviews',
     ].map((name) => [name, meta(1)])
   );
   return {
@@ -56,6 +58,7 @@ function settingsResponse(stripeCheckoutEnabled: boolean) {
       ...numbers,
       enabled: meta(false),
       claimEnabled: meta(false),
+      reviewsEnabled: meta(false),
       stripeCheckoutEnabled: meta(stripeCheckoutEnabled),
       eligibleCountries: meta([]),
       bonusGeoMode: meta('VIEWS_ONLY'),
@@ -117,6 +120,27 @@ describe('claim on redeem settings', () => {
       'Waiting codes per buyer account',
       'Highest raised unpaid-code ceiling',
       'Trusted reseller: paid on time (%)',
+    ]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+  });
+});
+
+describe('ratings and reviews settings', () => {
+  it('shows the reviews switch and the two rating criteria', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => settingsResponse(false),
+    }) as unknown as typeof fetch;
+
+    render(<ResellerSettingsPage />);
+
+    const toggle = await screen.findByTestId('switch-reviewsEnabled');
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    for (const label of [
+      'Trusted reseller: rating average',
+      'Trusted reseller: number of reviews',
     ]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }

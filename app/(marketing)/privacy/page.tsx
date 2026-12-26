@@ -5,6 +5,7 @@ import { CookieSettingsTrigger } from '@/components/consent/cookie-settings-trig
 import { getServerTranslator } from '@/lib/i18n/server-translator';
 import { BusinessContact } from '@/components/legal/business-contact';
 import { LEGAL_NAME, legalEntityLine } from '@/lib/legal/entity';
+import { isResellerReviewsEnabled } from '@/lib/reseller/config';
 import { isThTransferEnabled } from '@/lib/trial/th-transfer-flag';
 
 const LIST =
@@ -19,6 +20,8 @@ const SUBHEADING = 'text-sm font-semibold text-slate-900 dark:text-slate-200';
  */
 export default async function PrivacyPage() {
   const t = await getServerTranslator();
+  // The line about public reviews shows only while there are any (ratings and reviews, D18).
+  const reviewsOn = await isResellerReviewsEnabled();
 
   return (
     <div className="bg-slate-50 text-slate-900 dark:bg-[#050609] dark:text-slate-100">
@@ -154,6 +157,17 @@ export default async function PrivacyPage() {
                     '— only an anonymized referral code and commission amount, if you signed up through an affiliate link.'
                   )}
                 </li>
+                {reviewsOn && (
+                  <li>
+                    <strong className={STRONG}>
+                      {t('privacy.share_reviews_title', 'Public reviews')}
+                    </strong>{' '}
+                    {t(
+                      'privacy.share_reviews_body',
+                      'If you rate a reseller, we publish your stars, your comment, a shortened form of your name, your country and the month, and the reseller can reply. You can change or delete your review, and deleting your account removes it. If you enter a reseller’s code that cannot be used, we record that so you can rate the reseller.'
+                    )}
+                  </li>
+                )}
                 <li>
                   <strong className="text-slate-900 dark:text-slate-200">
                     {t('Law enforcement')}

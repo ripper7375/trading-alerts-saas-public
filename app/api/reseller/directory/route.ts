@@ -1,11 +1,12 @@
 /**
- * GET /api/reseller/directory?country=TH&q=@handle&page=1&pageSize=24
+ * GET /api/reseller/directory?country=TH&q=@handle&page=1&pageSize=24&sort=rating
  *
  * The public, read-only twin of the `/reseller/directory` page (Reseller Milestone 6d): a buyer, or
  * Support sending a link, checks whether a seller is an authorized DavinTrade reseller. No session
  * is needed, so the route answers ONLY what `lib/reseller/directory.ts` allows (handle, country,
  * a three-value status and, for a verified AND published partner, the public brand and chat
- * handle). Never a score, a legal name, an e-mail, a payout detail or a price.
+ * handle, and while reviews are on the rating average, the number of reviews and the share paid in
+ * time). Never an onboarding score, a legal name, an e-mail, a payout detail or a price.
  *
  * - Off when the reseller program is off (404 `RESELLER_PROGRAM_DISABLED`, never cached).
  * - Anti-scraping: 60 requests a minute per client address (Redis). A Redis outage fails OPEN here:
@@ -19,7 +20,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { clientIp } from '@/lib/auth/auth-throttle';
-import { isResellerProgramEnabled } from '@/lib/reseller/config';
+import {
+  isResellerProgramEnabled,
+  isResellerReviewsEnabled,
+} from '@/lib/reseller/config';
 import {
   directoryQuerySchema,
   searchDirectory,
@@ -88,7 +92,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return refusal(400, 'INVALID_QUERY', 'Invalid query');
     }
 
-    const result = await searchDirectory(parsed.data);
+    const result = await searchDirectory(parsed.data, new Date(), {
+      reviews: await isResellerReviewsEnabled(),
+    });
     return NextResponse.json(
       { enabled: true, ...result },
       {
