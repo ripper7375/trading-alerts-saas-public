@@ -40,18 +40,36 @@ REM The terminal the administrator TUNES. This is what is watched.
 set WATCHDOG_STANDBY_DIR=C:\MT5-B\MQL5\Files
 REM The terminal currently FEEDING production. Read only for impact analysis
 REM (how far the candidate line has moved from the approved one).
-set WATCHDOG_ACTIVE_DIR=C:\MT5-A\MQL5\Files
+REM The live terminal is C:\MT5 and is NOT renamed (a running terminal is not renamed);
+REM this said C:\MT5-A until 2026-11-10. Terminal B is C:\MT5-B.
+set WATCHDOG_ACTIVE_DIR=C:\MT5\MQL5\Files
 
 set WATCHDOG_STATE_PATH=%ROOT%\database\centroid_watchdog_state.json
 set WATCHDOG_LOG_DIR=%ROOT%\logs
 
 REM Leave the webhook blank to run in log-only mode -- alerts are still written
 REM in full to centroid_watchdog.log, so nothing is lost while it is unset.
+REM NEVER write the real webhook URL (or the Telegram token) into THIS file: it is
+REM tracked in a public repository. Set it on the VPS only, on the installed service:
+REM   nssm set DavinTradeCentroidWatchdog AppEnvironmentExtra <every variable, repeated>.
 REM FORMAT: generic | discord | telegram
 set ADMIN_ALERT_WEBHOOK_URL=
 set ADMIN_ALERT_WEBHOOK_FORMAT=generic
 set ADMIN_ALERT_TELEGRAM_CHAT_ID=
 REM -------------------------------------------
+
+REM Batch files do not stop on error, so refuse up front to register a service that
+REM cannot start. The live VPS keeps its Python files flat in C:\Scripts, not in
+REM per-service folders: edit WATCHDOG above if centroid_watchdog.py lives elsewhere.
+if not exist "%PYTHON%" (
+    echo [ERROR] Python not found: %PYTHON% -- edit PYTHON at the top of this file.
+    exit /b 1
+)
+if not exist "%WATCHDOG%" (
+    echo [ERROR] Watchdog script not found: %WATCHDOG%
+    echo         Copy centroid_watchdog.py there, or edit WATCHDOG at the top of this file.
+    exit /b 1
+)
 
 if not exist "%WATCHDOG_LOG_DIR%" mkdir "%WATCHDOG_LOG_DIR%"
 
