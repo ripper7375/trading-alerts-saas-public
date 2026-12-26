@@ -1,7 +1,8 @@
 # Reseller ratings and customer reviews (Stage 2)
 
-Branch `feat/reseller-reviews-stage2`, from `origin/main` `48ed8371`. Committed locally: **not pushed,
-not merged, migration not applied**. Design, contract amendment draft and plan are in
+Branch `feat/reseller-reviews-stage2`, from `origin/main` `48ed8371`. **Merged and deployed on 2026-12-26**
+([PR #685](https://github.com/ripper7375/trading-alerts-saas-public/pull/685), merge commit `8e625add`); the
+migration is applied and `reseller_reviews_enabled` is off. Design, contract amendment draft and plan are in
 `D:\SaaS\davintrade-reseller-program\` (untracked):
 `reseller-claim-activation-and-reviews-design.md`, `reseller-agreement-v3.4-amendments-draft.md`,
 `plans/2026-12-25-reseller-ratings-stage2.md`.
@@ -28,7 +29,8 @@ not merged, migration not applied**. Design, contract amendment draft and plan a
 
 ## Database
 
-`prisma/migrations/20261227000000_reseller_reviews/migration.sql` is **not applied**. Additive: tables
+`prisma/migrations/20261227000000_reseller_reviews/migration.sql` was applied to Production on 2026-12-26
+(`prisma db execute`, then `migrate resolve --applied`). Additive: tables
 `ResellerReview` and `ResellerCodeAttempt`, and the columns `ratingCount`, `ratingSum`, `ratingRank`
 on `ResellerProfile`. No grant is added. `money_svc` can already read `ResellerProfile` as a whole, so
 it can see the three new columns. `money-service` and `operation-service` have no source change.
@@ -48,8 +50,9 @@ Rollback SQL is in the migration file.
 ## Rollout order (merging to `main` deploys production)
 
 1. Stage 1 is deployed (2026-12-25, PR 672).
-2. Davin applies `20261227000000_reseller_reviews`.
-3. Merge (monolith only; follow `.claude/protocols/merge-preflight.md`).
+2. Davin applies `20261227000000_reseller_reviews` (done 2026-12-26).
+3. Merge (monolith only; follow `.claude/protocols/merge-preflight.md`). Done 2026-12-26: Vercel deployed,
+   all Railway services skipped.
 4. A lawyer checks the review rules, the privacy line, contract clause 4.5, the keeping of claim data
    and code reports after account deletion, and the record of failed code attempts (defamation, Thai
    Computer Crime Act, PDPA). The privacy line is in `app/(marketing)/privacy/page.tsx` and shows only
@@ -65,6 +68,7 @@ Rollback SQL is in the migration file.
 - All migrations apply to an empty PostgreSQL 18. `prisma migrate diff` against the schema shows no
   Reseller difference.
 - `reviews.pg.spec.ts` passes; without the row lock its concurrency case fails.
+- PR 686 (merged 2026-12-26) fixed the two specs described in the next two points.
 - The other reseller `*.pg.spec.ts` pass with the setup each one documents, except
   `application.pg.spec.ts`: it fails as committed on `main`, because its test wallet has no valid
   TRC-20 checksum.
@@ -103,6 +107,12 @@ confirm screen.
   records the attempt.
 - With the claim switch off, a customer holding an unpaid code cannot register it, so they cannot rate
   until it is redeemed.
+
+## After the merge (2026-12-26)
+
+`/`, `/redeem`, `/reseller/directory` and `/reseller/directory/<handle>` answered 200; the review API and admin
+routes refused a signed-out caller; no error or fatal log on the new Vercel deployment when checked. The public
+directory API answered `RESELLER_PROGRAM_DISABLED`, so no customer flow was tried on Production.
 
 ## Self-review only
 
