@@ -185,7 +185,7 @@ export default function ReviewModerationPage(): React.ReactElement {
             </p>
             {review.failedCode ? (
               <p className="font-medium">
-                {`Code did not work: ${review.failedCode.answer}, now ${review.failedCode.codeStatus}, tried by ${review.failedCode.accounts} accounts`}
+                {`Code did not work: ${review.failedCode.answer}, now ${review.failedCode.codeStatus}, tried by ${review.failedCode.accounts} ${review.failedCode.accounts === 1 ? 'account' : 'accounts'}`}
               </p>
             ) : null}
             {review.reportReason ? (

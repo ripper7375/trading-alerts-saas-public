@@ -251,7 +251,7 @@ export function MyReviewForm({
             <legend className="font-medium">
               {t('reseller.reviews.your_rating', 'Your rating')}
             </legend>
-            <div className="flex gap-1" dir="ltr">
+            <div className="inline-flex gap-1" dir="ltr">
               {STARS.map((n) => (
                 <label
                   key={n}

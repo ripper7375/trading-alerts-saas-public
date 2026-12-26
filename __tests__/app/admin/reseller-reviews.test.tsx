@@ -84,6 +84,20 @@ describe('review moderation', () => {
     ).toBeInTheDocument();
   });
 
+  it('says "1 account" for a code only one customer tried', async () => {
+    queues['HELD'] = [
+      review({
+        failedCode: { answer: 'USED', codeStatus: 'REDEEMED', accounts: 1 },
+      }),
+    ];
+    render(<ReviewsPage />);
+    expect(
+      await screen.findByText(
+        'Code did not work: USED, now REDEEMED, tried by 1 account'
+      )
+    ).toBeInTheDocument();
+  });
+
   it('approves', async () => {
     render(<ReviewsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
