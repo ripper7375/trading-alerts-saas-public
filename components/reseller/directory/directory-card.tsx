@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
 
 import { useLocale } from '@/lib/context/locale-context';
@@ -112,6 +113,52 @@ function CopyButton({ value }: { value: string }): React.ReactElement {
   );
 }
 
+/** The rating and punctuality lines, present only while reviews are on (see the item). */
+export function RatingSummary({
+  item,
+}: {
+  item: DirectoryItem;
+}): React.ReactElement | null {
+  const { t } = useLocale();
+  const { ratingCount, ratingAverage, paidOnTimePct } = item;
+  if (ratingCount === undefined) return null;
+  const rating =
+    ratingAverage !== undefined
+      ? t(
+          'reseller.reviews.rating_summary',
+          'Rating {average}/5 · Reviews: {count}'
+        )
+          .replace('{average}', String(ratingAverage))
+          .replace('{count}', String(ratingCount))
+      : ratingCount > 0
+        ? t('reseller.reviews.count', 'Reviews: {count}').replace(
+            '{count}',
+            String(ratingCount)
+          )
+        : t('reseller.reviews.none', 'No reviews yet');
+  return (
+    <div className="space-y-1 text-sm">
+      <p className="font-medium">{rating}</p>
+      {paidOnTimePct !== undefined ? (
+        <>
+          <p>
+            {t(
+              'reseller.reviews.paid_on_time',
+              'Paid within the window: {pct}%'
+            ).replace('{pct}', String(paidOnTimePct))}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'reseller.reviews.paid_on_time_hint',
+              'Share of registered codes this reseller paid for in time over the last 90 days.'
+            )}
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * One partner. A verified, published partner shows the full card; any other status shows the
  * handle, the country, the badge and a plain "do not pay" warning, and nothing else (the item
@@ -119,8 +166,11 @@ function CopyButton({ value }: { value: string }): React.ReactElement {
  */
 export function DirectoryCard({
   item,
+  linkToReviews = true,
 }: {
   item: DirectoryItem;
+  /** false on the reviews page itself. */
+  linkToReviews?: boolean;
 }): React.ReactElement {
   const { t, language } = useLocale();
   const { box } = STATUS_STYLE[item.status];
@@ -249,6 +299,20 @@ export function DirectoryCard({
             </div>
           ) : null}
         </dl>
+      ) : null}
+
+      {verified && item.ratingCount !== undefined ? (
+        <div className="mt-auto space-y-2 border-t pt-3">
+          <RatingSummary item={item} />
+          {linkToReviews ? (
+            <Link
+              href={`/reseller/directory/${item.partnerHandle}`}
+              className="inline-block text-sm font-medium text-primary underline"
+            >
+              {t('reseller.reviews.see', 'See reviews')}
+            </Link>
+          ) : null}
+        </div>
       ) : null}
     </li>
   );

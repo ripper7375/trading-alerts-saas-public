@@ -109,12 +109,18 @@ const PUBLIC_EXACT_PATHS = new Set<string>([
   '/api/reseller/directory',
 ]);
 
+// Ratings and reviews (Stage 2, D16): one partner's reviews page, `/reseller/directory/<handle>`.
+// The handle shape only: nothing else below '/reseller/' opens up.
+const PUBLIC_REVIEWS_PAGE = /^\/reseller\/directory\/[A-Za-z0-9]{2,12}$/;
+
 function isProtectedPath(pathname: string): boolean {
   const trimmed =
     pathname.length > 1 && pathname.endsWith('/')
       ? pathname.slice(0, -1)
       : pathname;
-  if (PUBLIC_EXACT_PATHS.has(trimmed)) return false;
+  if (PUBLIC_EXACT_PATHS.has(trimmed) || PUBLIC_REVIEWS_PAGE.test(trimmed)) {
+    return false;
+  }
   return PROTECTED_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix));
 }
 

@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-25
+updated_at: 2026-12-26
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -70,7 +70,7 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-26):** UB-1, UB-2 and UB-3a are merged and deployed; UB-3b is in progress. Design and orders
+- **User ban (2026-12-26):** UB-1, UB-2, UB-3a and UB-3b are merged. Design and orders
   are private (gitignored folder `davintrade-user-ban/`).
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
@@ -81,24 +81,23 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-26 user-ban-progress-and-merge-queue -->
 
-> **User ban: foundations, enforcement and the admin sign-in (UB-1, UB-2, UB-3a) are on `main` and deployed; no real
-> account has been banned (2026-12-26).**
+> **User ban: foundations, enforcement, the admin sign-in and the read-only admin console (UB-1, UB-2, UB-3a, UB-3b)
+> are on `main`; no real account has been banned (2026-12-26).**
 > **Needs from Davin:** nothing for the merged work; before the first real ban see [waiting-on](./waiting-on.md).
 > **Changed & verified:** PRs #621 and #624 (schema, shared code), #654 and #668 (refusal at every gate; ban, unban and
-> terminate), #679 (`f2d42860`, admin sign-in for the ban routes, which no longer accept the service token). The merge
-> queue of 2026-12-25 (#681, #679, #682, #683, #684) is merged and deployed; after it `operation-service` answered
-> `/health` 200, and the ban route had answered 401 without credentials.
-> **Unconfirmed / found:** no ban and no admin-session call was made on Production; #683 (global error page) was not
-> opened in a browser there. UB-3b (read-only admin pages) is in progress in its own session.
+> terminate), #679 (`f2d42860`, admin sign-in for the ban routes, which no longer accept the service token) and #688
+> (`e130823d`, case lists and a case page, no action buttons). The merge queue of 2026-12-25 (#681, #679, #682, #683,
+> #684) is merged and deployed; after it `operation-service` answered `/health` 200, and the ban route had answered
+> 401 without credentials.
+> **Unconfirmed / found:** no ban and no admin-session call was made on Production; the console and #683 (global error
+> page) were not opened in a browser there. Actions in the console are the next step.
 
-<!-- session 2026-12-25 operation-service-shutdown -->
+<!-- session 2026-12-26 reseller-reviews-stage2 -->
 
-> **`operation-service` shutdown crash fixed (2026-12-25): merged to `main` (PR 684, `48ed8371`) and deployed.**
-> **Needs from Davin:** None.
-> **Changed & verified:** the gateway and `RedisService` quit Redis in `onApplicationShutdown`, after the websocket and
-> HTTP servers close; the socket.io adapter unsubscribes only while its connection is ready. New
-> `realtime.gateway.shutdown.spec.ts` and `test/redis-server-fake.ts` failed before the fix. On the latest `main`,
-> `operation-service` `tsc`, build and Jest passed (counts in the PR). Local Docker, real Redis, SIGTERM: unfixed exit 1 with
-> the production stack; fixed exit 0 with a client connected, with Redis down, and in the worker.
-> **Unconfirmed / found:** not observed on Railway; the first deploy with this fix still crashes once, in the instance
-> being replaced. Duplicate alerts across instances: fixed, merged (PR 680).
+> **Reseller ratings and reviews, Stage 2 (2026-12-26): merged to `main` (PR 685); the switch is off.**
+> **Needs from Davin:** lawyer check before turning `reseller_reviews_enabled` on.
+> **Changed & verified:** one rating per customer and reseller, public reviews page, moderation queues, portal tab,
+> all behind `reseller_reviews_enabled`. `TZ=UTC` tests, `tsc`, lint, build and a local walk-through passed
+> ([handoff](../../docs/handoffs/2026-12-26-reseller-ratings.md)). After the merge, the Production migration check
+> listed only the held trendline migration, so `20261227000000_reseller_reviews` is applied.
+> **Unconfirmed / found:** self-review only; the two PostgreSQL specs that failed on `main` are fixed (PR 686).

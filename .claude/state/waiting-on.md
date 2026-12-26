@@ -29,6 +29,9 @@ search it with `Grep` instead of bulk-reading.
 - **Stripe live webhook with no matching row (2026-12-25) - OPEN (Davin):** production logged
   `[Webhook] Subscription not found` once, 2026-12-12 23:08 UTC, for a live-account subscription. Open that delivery in
   the Stripe Dashboard: if the subscription is active and was charged, a payer has no row.
+- **Reseller ratings and reviews, Stage 2 (2026-12-26) - OPEN (Davin):** built on `feat/reseller-reviews-stage2`, not
+  pushed. `20261227000000_reseller_reviews` is not applied: apply it before merging. Before the switch: lawyer check and
+  contract v3.4. Order in the [handoff](../../docs/handoffs/2026-12-26-reseller-ratings.md).
 - **Reseller claim on redeem, Stage 1 (2026-12-25) - OPEN (Davin):** built on `feat/reseller-claim-stage1`,
   draft [PR #672](https://github.com/ripper7375/trading-alerts-saas-public/pull/672), not merged;
   `20261226000000_reseller_claim_on_redeem` is applied to production (2026-12-25). Before the switch goes on,

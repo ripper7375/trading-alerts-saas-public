@@ -709,3 +709,103 @@ describe('warnings, the seller card and reports (claim on redeem)', () => {
     );
   });
 });
+
+describe('the invitation to rate (ratings and reviews)', () => {
+  const HELD =
+    'Did you buy this code from @TONY? Give up to 3 stars and say what happened. We check it before it is published.';
+  const PLAIN = 'How was your reseller @TONY? Rate them to help other buyers.';
+  const review = (held: boolean) => ({ partnerHandle: 'TONY', held });
+
+  async function submit(
+    status: number,
+    body: Record<string, unknown>
+  ): Promise<void> {
+    answer(status, body);
+    mount(true);
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: CODE },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
+  }
+
+  const rateLink = () =>
+    expect(screen.getByRole('link', { name: 'Rate' })).toHaveAttribute(
+      'href',
+      '/reseller/directory/TONY'
+    );
+
+  it('shows in the success box without a reload', async () => {
+    await submit(200, {
+      ok: true,
+      tier: 'PRO',
+      expiresAt: '2027-01-15T12:00:00.000Z',
+      durationDays: 30,
+      review: review(false),
+    });
+    const box = await screen.findByTestId('redeem-success');
+    expect(box).toHaveTextContent(PLAIN);
+    rateLink();
+  });
+
+  it.each([
+    ['with a warning', { seller: null }],
+    ['with a plain error (claim switch off)', {}],
+  ])('asks after a code that did not work, %s', async (_, extra) => {
+    await submit(409, {
+      ok: false,
+      code: 'CODE_ALREADY_REDEEMED',
+      review: review(true),
+      ...extra,
+    });
+    expect(await screen.findByText(HELD)).toBeInTheDocument();
+    rateLink();
+  });
+
+  it('asks on a registration that is already cancelled', async () => {
+    await submit(200, {
+      ok: true,
+      state: 'WAITING',
+      claim: {
+        codeId: 'code-1',
+        codeLast4: 'GHJK',
+        state: 'CLOSED',
+        expectedAt: null,
+        payBy: null,
+        seller: null,
+      },
+      review: review(false),
+    });
+    expect(await screen.findByText(PLAIN)).toBeInTheDocument();
+  });
+
+  it('shows nothing without an invitation', async () => {
+    await submit(409, { ok: false, code: 'CODE_ALREADY_REDEEMED' });
+    await screen.findByTestId('redeem-error');
+    expect(screen.queryByRole('link', { name: 'Rate' })).toBeNull();
+  });
+
+  it.each([
+    [true, 1],
+    [undefined, 0],
+  ])(
+    'links the seller card to the reviews (%s)',
+    async (hasReviewsPage, links) => {
+      await submit(410, {
+        ok: false,
+        code: 'CODE_UNAVAILABLE',
+        seller: {
+          partnerHandle: 'TONY',
+          country: 'TH',
+          status: 'VERIFIED_ACTIVE',
+          ...(hasReviewsPage && { hasReviewsPage }),
+        },
+      });
+      await screen.findByTestId('redeem-warning');
+      const found = screen.queryAllByRole('link', { name: 'See reviews' });
+      expect(found).toHaveLength(links);
+      if (links) {
+        expect(found[0]).toHaveAttribute('href', '/reseller/directory/TONY');
+      }
+    }
+  );
+});

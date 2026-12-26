@@ -10,6 +10,18 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-25 operation-service-shutdown -->
+
+> **`operation-service` shutdown crash fixed (2026-12-25): merged to `main` (PR 684, `48ed8371`) and deployed.**
+> **Needs from Davin:** None.
+> **Changed & verified:** the gateway and `RedisService` quit Redis in `onApplicationShutdown`, after the websocket and
+> HTTP servers close; the socket.io adapter unsubscribes only while its connection is ready. New
+> `realtime.gateway.shutdown.spec.ts` and `test/redis-server-fake.ts` failed before the fix. On the latest `main`,
+> `operation-service` `tsc`, build and Jest passed (counts in the PR). Local Docker, real Redis, SIGTERM: unfixed exit 1 with
+> the production stack; fixed exit 0 with a client connected, with Redis down, and in the worker.
+> **Unconfirmed / found:** not observed on Railway; the first deploy with this fix still crashes once, in the instance
+> being replaced. Duplicate alerts across instances: fixed, merged (PR 680).
+
 <!-- session 2026-12-25 realtime-duplicate-delivery -->
 
 > **Realtime events arrive once when two `operation-service` instances run (2026-12-25): merged to `main` (PR 680,

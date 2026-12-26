@@ -21,6 +21,7 @@
  *    wiped), are re-verified before 30 days, and API figures are never kept longer than that
  *    (`youtube-connection-ops.ts`). The 90-day evidence purge clears them too.
  *  - The encrypted payout details are cleared 90 days after a TERMINATED reseller's final close.
+ *  - Reviews and recorded failed codes of deleted accounts are removed (`review-retention.ts`).
  *
  *  - Reseller applications (Milestone 6c), 90 days after a REJECTED decision: the three KYC files
  *    are deleted, then the encrypted personal data, the file keys, the two keyed hashes, the masked
@@ -51,6 +52,7 @@ import { parseChecklist } from './application-scoring';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { EVIDENCE_UPLOAD_PURGE_AFTER_MS } from './evidence-config';
 import { purgeTerminatedPayoutDetails } from './profile-ops';
+import { purgeDeletedReviewers } from './review-retention';
 import {
   RESELLER_PREFIXES,
   ResellerStorageKeyError,
@@ -82,6 +84,8 @@ export interface ResellerRetentionResult {
   ipPurge: 'done' | 'refused' | 'failed';
   sampleHashesPurged: number;
   sampleHashesFailed: number;
+  reviewsDeleted: number;
+  attemptsDeleted: number;
 }
 
 export async function runResellerRetention(
@@ -106,11 +110,21 @@ export async function runResellerRetention(
     ipPurge: 'done',
     sampleHashesPurged: 0,
     sampleHashesFailed: 0,
+    reviewsDeleted: 0,
+    attemptsDeleted: 0,
   };
 
   // First, and on its own: not every step below catches its own error, and none of them may keep
   // these hashes alive.
   await purgeSampleHashes(cutoff, result);
+
+  try {
+    Object.assign(result, await purgeDeletedReviewers());
+  } catch (error) {
+    console.error('[reseller-retention] could not remove deleted reviews', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
+  }
 
   const settlements = await prisma.resellerSettlement.findMany({
     where: {

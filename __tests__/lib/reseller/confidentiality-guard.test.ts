@@ -364,7 +364,7 @@ describe('the reseller portal (Milestone 5)', () => {
 
   it('no portal file names a redeemer, a ciphertext column, a screenshot key or an admin identity', () => {
     const offenders = PORTAL.filter((f) =>
-      /redeemedByUserId|redeemerCountry|subscriptionId|payoutDetailsEncrypted|taxIdEncrypted|sparkAdsAuthCodeEncrypted|metaPartnershipCodeEncrypted|screenshotKey|screenshotSha256|reviewedBy|verifiedBy|paidBy/.test(
+      /authorUserId|redeemedByUserId|redeemerCountry|subscriptionId|payoutDetailsEncrypted|taxIdEncrypted|sparkAdsAuthCodeEncrypted|metaPartnershipCodeEncrypted|screenshotKey|screenshotSha256|reviewedBy|verifiedBy|paidBy/.test(
         strip(f)
       )
     );
@@ -387,6 +387,10 @@ describe('the reseller portal (Milestone 5)', () => {
         'app/api/reseller/integrations/youtube/route.ts',
         // View Bonus v2 M4: the Wise recipient routes use the reseller guard
         'app/api/reseller/payout-step-up/route.ts',
+        // Ratings and reviews: the reseller's own reviews, replies and reports
+        'app/api/reseller/reviews/[reviewId]/reply/route.ts',
+        'app/api/reseller/reviews/[reviewId]/report/route.ts',
+        'app/api/reseller/reviews/route.ts',
         // Free sample codes M5
         'app/api/reseller/samples/[id]/route.ts',
         'app/api/reseller/samples/route.ts',
@@ -524,6 +528,9 @@ describe('the public reseller directory (Milestone 6d)', () => {
     'app/reseller/directory/page.tsx',
     'components/reseller/directory/directory-card.tsx',
     'components/reseller/directory/directory-view.tsx',
+    // Ratings and reviews: one partner's reviews page
+    'app/reseller/directory/[handle]/page.tsx',
+    'components/reseller/directory/reviews-view.tsx',
   ];
 
   // Code only: a comment may say what the file refuses to read.
@@ -563,6 +570,12 @@ describe('the public reseller directory (Milestone 6d)', () => {
     );
     expect(read('app/api/reseller/directory/route.ts')).toContain(
       "'noindex, nofollow'"
+    );
+  });
+
+  it('never indexes the reviews page', () => {
+    expect(read('app/reseller/directory/[handle]/page.tsx')).toMatch(
+      /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/
     );
   });
 
@@ -633,8 +646,12 @@ describe('the public reseller directory never returns what it was not meant to',
   const findFirst = jest.fn();
   const findMany = jest.fn();
   const count = jest.fn();
+  const findCodes = jest.fn();
+  let reviewsOn = false;
 
   beforeEach(() => {
+    reviewsOn = false;
+    findCodes.mockReset().mockResolvedValue([]);
     jest.resetModules();
     jest.doMock('server-only', () => ({}));
     jest.doMock('@/lib/db/prisma', () => ({
@@ -644,10 +661,12 @@ describe('the public reseller directory never returns what it was not meant to',
           findMany: (...a: unknown[]) => findMany(...a),
           count: (...a: unknown[]) => count(...a),
         },
+        resellerCode: { findMany: (...a: unknown[]) => findCodes(...a) },
       },
     }));
     jest.doMock('@/lib/reseller/config', () => ({
       isResellerProgramEnabled: async () => true,
+      isResellerReviewsEnabled: async () => reviewsOn,
     }));
     jest.doMock('@/lib/rate-limit', () => ({
       checkRateLimit: async () => ({ success: true }),
@@ -711,6 +730,43 @@ describe('the public reseller directory never returns what it was not meant to',
         'primaryPlatform',
         'publicContactChannel',
         'publicContactHandle',
+        'status',
+        'verifiedSinceYearMonth',
+      ].sort()
+    );
+  });
+
+  it('with reviews on it adds the rating and the on-time share, never the sum', async () => {
+    reviewsOn = true;
+    count.mockResolvedValue(1);
+    findMany.mockResolvedValue([
+      { ...poisonedRow('ACTIVE', true), ratingCount: 3, ratingSum: 13 },
+    ]);
+    findCodes.mockResolvedValue(
+      Array.from({ length: 5 }, () => ({
+        claimedAt: new Date(Date.now() - 10 * 86_400_000),
+        contract: { remittanceSlaHours: 48 },
+        settlement: null,
+        reseller: { partnerHandle: 'TONY' },
+      }))
+    );
+
+    const body = await call('');
+
+    expectClean(body);
+    expect(body).not.toMatch(/ratingSum|ratingRank/);
+    expect(Object.keys(JSON.parse(body).items[0]).sort()).toEqual(
+      [
+        'country',
+        'displayName',
+        'paidOnTimePct',
+        'partnerHandle',
+        'primaryChannelUrl',
+        'primaryPlatform',
+        'publicContactChannel',
+        'publicContactHandle',
+        'ratingAverage',
+        'ratingCount',
         'status',
         'verifiedSinceYearMonth',
       ].sort()

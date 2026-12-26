@@ -13,6 +13,10 @@ import {
   CodeWarning,
   type WarningKind,
 } from '@/components/reseller/redeem-notices';
+import {
+  ReviewInvite,
+  type ReviewInviteData,
+} from '@/components/reseller/review-invite';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/lib/context/locale-context';
 import type { ClaimStatusDto } from '@/lib/reseller/claims';
@@ -52,6 +56,7 @@ interface Success {
   sample: boolean;
   /** Days still left on a trial or pass that the new days were added after. */
   carriedDays: number;
+  review?: ReviewInviteData;
 }
 
 interface Failure {
@@ -63,6 +68,7 @@ interface Failure {
   seller?: SellerCard | null;
   /** This account used the code itself: a notice, not a warning. */
   mine?: boolean;
+  review?: ReviewInviteData;
 }
 
 /** Uppercase, no spaces: what the box shows while the visitor types or pastes. */
@@ -113,6 +119,7 @@ export function RedeemView({
   /** A code just registered; `claim` null when its details could not be read. */
   const [registered, setRegistered] = useState<{
     claim: ClaimStatusDto | null;
+    review?: ReviewInviteData;
   } | null>(null);
   /** The code that was waiting when the page opened, '' when there was none. */
   const [waiting, setWaiting] = useState('');
@@ -186,12 +193,13 @@ export function RedeemView({
           claim?: ClaimStatusDto | null;
           seller?: SellerCard | null;
           mine?: boolean;
+          review?: ReviewInviteData;
         };
         if (res.ok && body.ok && body.state === 'WAITING') {
           clearPendingRedemption();
           setWaiting('');
           setCode('');
-          setRegistered({ claim: body.claim ?? null });
+          setRegistered({ claim: body.claim ?? null, review: body.review });
           setPhase('idle');
           return;
         }
@@ -204,6 +212,7 @@ export function RedeemView({
             expiresAt: body.expiresAt,
             sample: body.kind === 'FREE_SAMPLE',
             carriedDays: body.carriedDays ?? 0,
+            review: body.review,
           });
           setPhase('done');
           // The tier lives in the session token: refresh it so the next page
@@ -225,6 +234,7 @@ export function RedeemView({
           typed: code,
           ...(body.seller !== undefined && { seller: body.seller }),
           mine: body.mine,
+          review: body.review,
         });
       } catch {
         setFailure({ code: 'REDEEM_FAILED' });
@@ -453,6 +463,7 @@ export function RedeemView({
           <Button asChild>
             <Link href="/dashboard">{t('Go to Dashboard')}</Link>
           </Button>
+          {success.review ? <ReviewInvite review={success.review} /> : null}
         </div>
       ) : (
         <form
@@ -531,7 +542,9 @@ export function RedeemView({
           target={{ rawCode: failure.typed ?? '' }}
         />
       ) : null}
+      {failure?.review ? <ReviewInvite review={failure.review} /> : null}
       {registered ? <ClaimNotice claim={registered.claim} /> : null}
+      {registered?.review ? <ReviewInvite review={registered.review} /> : null}
     </main>
   );
 }

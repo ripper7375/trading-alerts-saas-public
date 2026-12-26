@@ -332,7 +332,31 @@ describe('Cookie settings dialog', () => {
   });
 });
 
+const mockReviewsOn = jest.fn(async () => false);
+jest.mock('@/lib/reseller/config', () => ({
+  isResellerReviewsEnabled: () => mockReviewsOn(),
+}));
+
 describe('/privacy', () => {
+  it('says reviews are public only while reviews are on', async () => {
+    const off = withConsent(await PrivacyPage(), {
+      version: 'v1',
+      choice: 'reject',
+    });
+    expect(off.container.textContent).not.toContain('Public reviews');
+    off.unmount();
+
+    mockReviewsOn.mockResolvedValueOnce(true);
+    const on = withConsent(await PrivacyPage(), {
+      version: 'v1',
+      choice: 'reject',
+    });
+    expect(on.container.textContent).toContain('Public reviews');
+    expect(on.container.textContent).toContain(
+      'deleting your account removes it. If you enter a reseller’s code that cannot be used, we record that so you can rate the reseller.'
+    );
+  });
+
   it('carries the counsel-approved text of 2026-12-07, with the TA-P9 preview-storage lines (Davin 2026-12-08, counsel pending)', async () => {
     const { container } = withConsent(await PrivacyPage(), {
       version: 'v1',

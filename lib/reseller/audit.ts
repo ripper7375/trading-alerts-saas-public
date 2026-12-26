@@ -56,6 +56,11 @@ export const RESELLER_ADMIN_ACTION = {
   CODE_REPORT_DECIDED: 'CODE_REPORT_DECIDED',
   CLAIM_RELEASED: 'CLAIM_RELEASED',
   RAISED_CAP_SET: 'RAISED_CAP_SET',
+  // Ratings and reviews: an admin's moderation decision (the reason, never the text).
+  REVIEW_APPROVED: 'REVIEW_APPROVED',
+  REVIEW_HIDDEN: 'REVIEW_HIDDEN',
+  REVIEW_RESTORED: 'REVIEW_RESTORED',
+  REVIEW_REPORT_DISMISSED: 'REVIEW_REPORT_DISMISSED',
   // Free sample codes (Milestone 1). `resellerId` is null for codes the admin holds.
   SAMPLE_BATCH_ISSUED: 'SAMPLE_BATCH_ISSUED',
   SAMPLE_CODES_EXPORTED: 'SAMPLE_CODES_EXPORTED',

@@ -70,7 +70,9 @@ type NumericName =
   | 'bonusMinPayoutUsd'
   | 'buyerMaxWaitingClaims'
   | 'raisedUnpaidCapMax'
-  | 'trustedMinOnTimePct';
+  | 'trustedMinOnTimePct'
+  | 'trustedMinRating'
+  | 'trustedMinReviews';
 
 type PlatformListName = 'bonusGeoPlatforms' | 'allowedPlatforms';
 
@@ -119,6 +121,7 @@ interface RecentChange {
 type SettingsMap = Record<NumericName, SettingMeta<number>> & {
   enabled: SettingMeta<boolean>;
   claimEnabled: SettingMeta<boolean>;
+  reviewsEnabled: SettingMeta<boolean>;
   stripeCheckoutEnabled: SettingMeta<boolean>;
   eligibleCountries: SettingMeta<string[]>;
   bonusGeoMode: SettingMeta<string>;
@@ -137,6 +140,7 @@ interface SettingsResponse {
 type Draft = Record<NumericName, string> & {
   enabled: boolean;
   claimEnabled: boolean;
+  reviewsEnabled: boolean;
   stripeCheckoutEnabled: boolean;
   eligibleCountries: string;
   bonusGeoMode: string;
@@ -165,6 +169,8 @@ const INVENTORY: NumericName[] = [
   'buyerMaxWaitingClaims',
   'raisedUnpaidCapMax',
   'trustedMinOnTimePct',
+  'trustedMinRating',
+  'trustedMinReviews',
 ];
 const BONUS: NumericName[] = [
   'viewBonusWindowDays',
@@ -187,6 +193,7 @@ function toDraft(data: SettingsResponse): Draft {
   const draft = {
     enabled: data.settings.enabled.value === true,
     claimEnabled: data.settings.claimEnabled.value === true,
+    reviewsEnabled: data.settings.reviewsEnabled.value === true,
     stripeCheckoutEnabled: data.settings.stripeCheckoutEnabled.value === true,
     eligibleCountries: (data.settings.eligibleCountries.value ?? []).join(', '),
     bonusGeoMode: data.settings.bonusGeoMode.value ?? 'VIEWS_AND_GEO',
@@ -306,6 +313,21 @@ export default function ResellerSettingsPage(): React.ReactElement {
         return t(
           'admin.reseller.settings.claim_label',
           'Buyers can register unfunded codes'
+        );
+      case 'reviewsEnabled':
+        return t(
+          'admin.reseller.settings.reviews_label',
+          'Customers can rate resellers'
+        );
+      case 'trustedMinRating':
+        return t(
+          'admin.reseller.settings.min_rating_label',
+          'Trusted reseller: rating average'
+        );
+      case 'trustedMinReviews':
+        return t(
+          'admin.reseller.settings.min_reviews_label',
+          'Trusted reseller: number of reviews'
         );
       case 'buyerMaxWaitingClaims':
         return t(
@@ -497,6 +519,14 @@ export default function ResellerSettingsPage(): React.ReactElement {
         to: String(draft.claimEnabled),
       });
     }
+    const reviewsSaved = data.settings.reviewsEnabled.value === true;
+    if (draft.reviewsEnabled !== reviewsSaved) {
+      changes.push({
+        setting: 'reviewsEnabled',
+        from: String(reviewsSaved),
+        to: String(draft.reviewsEnabled),
+      });
+    }
     const cardSaved = data.settings.stripeCheckoutEnabled.value === true;
     if (draft.stripeCheckoutEnabled !== cardSaved) {
       changes.push({
@@ -573,6 +603,7 @@ export default function ResellerSettingsPage(): React.ReactElement {
       if (
         change.setting === 'enabled' ||
         change.setting === 'claimEnabled' ||
+        change.setting === 'reviewsEnabled' ||
         change.setting === 'stripeCheckoutEnabled'
       )
         body[change.setting] = change.to === 'true';
@@ -979,6 +1010,35 @@ export default function ResellerSettingsPage(): React.ReactElement {
               {settings.claimEnabled.description}
             </p>
             {renderMeta(settings.claimEnabled)}
+          </div>
+          <div className="mt-4 border-t border-border pt-4">
+            <div className="flex items-center gap-3">
+              <Switch
+                id="setting-reviewsEnabled"
+                data-testid="switch-reviewsEnabled"
+                checked={draft.reviewsEnabled}
+                onCheckedChange={(checked) =>
+                  setDraft({ ...draft, reviewsEnabled: checked })
+                }
+              />
+              <Label
+                htmlFor="setting-reviewsEnabled"
+                className="text-foreground"
+              >
+                {labelFor('reviewsEnabled')}
+              </Label>
+              <Badge
+                variant="outline"
+                data-testid="source-reviewsEnabled"
+                className={sourceBadgeClass(settings.reviewsEnabled.source)}
+              >
+                {sourceLabel(settings.reviewsEnabled.source)}
+              </Badge>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {settings.reviewsEnabled.description}
+            </p>
+            {renderMeta(settings.reviewsEnabled)}
           </div>
           <div className="mt-4 border-t border-border pt-4">
             <div className="flex items-center gap-3">
