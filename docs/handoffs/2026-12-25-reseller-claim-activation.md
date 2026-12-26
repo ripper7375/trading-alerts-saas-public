@@ -1,6 +1,6 @@
 # Reseller claim on redeem and automatic activation (Stage 1)
 
-Branch `feat/reseller-claim-stage1`, from `origin/main` `a98bdbf7`. Draft [PR #672](https://github.com/ripper7375/trading-alerts-saas-public/pull/672); not merged.
+Branch `feat/reseller-claim-stage1`, from `origin/main` `a98bdbf7`. Merged and deployed on 2026-12-25 ([PR #672](https://github.com/ripper7375/trading-alerts-saas-public/pull/672), merge commit `8c16b69c`); `reseller_claim_enabled` is off.
 Design, contract amendment drafts and plan are in `D:\SaaS\davintrade-reseller-program\`
 (untracked): `reseller-claim-activation-and-reviews-design.md`,
 `reseller-agreement-v3.4-amendments-draft.md`, `plans/2026-12-25-reseller-claim-activation-stage1.md`.
@@ -28,7 +28,7 @@ does not mirror them and has no source change.
 ## Rollout order (merging to `main` deploys production)
 
 1. Davin applies the migration. Done on 2026-12-25.
-2. Merge. It deploys the monolith and `operation-service` together: check that both deployed, and that
+2. Merge (done 2026-12-25; both deployed, both crons registered). It deploys the monolith and `operation-service` together: check that both deployed, and that
    the Vercel plan allows the two added crons (`/api/cron/reseller-claims`,
    `/api/cron/reseller-queue-digest`).
 3. A lawyer reviews the v3.4 amendments; the `.docx` templates are updated and resellers sign.
