@@ -29,8 +29,8 @@ before commit of the OKF refactor).
 ## December 2026 — [2026-12-sessions.md](./2026-12-sessions.md)
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| ad-hoc      | 2026-12-25 operation-service-shutdown: Redis closes after the websocket server on shutdown, merged (PR 684)                                                                                              | [2026-12-sessions.md](./2026-12-sessions.md) |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-25 operation-service-shutdown: Redis closes after the websocket server on shutdown, merged (PR 684)                                                                                              |
 | ad-hoc      | 2026-12-25 realtime-duplicate-delivery: realtime events arrive once with two `operation-service` instances, merged (PR 680) and deployed                                                                 |
 | ad-hoc      | 2026-12-25 subscription-missing-in-stripe: no dead Stripe actions on the billing page, merged to `main` (PR 677, `23bc9b35`)                                                                             |
 | ad-hoc      | 2026-12-25 theme-toggle-stale-tab: a failed theme save no longer crashes the site, merged to `main` (PR 675, `4a5f812d`)                                                                                 |
