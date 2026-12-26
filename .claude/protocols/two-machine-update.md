@@ -27,18 +27,19 @@ he is using, step 3 on the other one. If the other computer has already pulled (
 
 Before step 1, Syncthing shows **Up to Date** on both computers.
 
-**Step 1.** Pull on one computer.
+**Step 1.** Pull on one computer. The command prints `STEP 1 STOPPED` when the checkout is not on
+`main` or the pull fails.
 
 Computer 2:
 
 ```powershell
-git -C D:\SaaS pull --ff-only
+if ((git -C D:\SaaS branch --show-current) -ne 'main') { 'STEP 1 STOPPED: not on main. Do not continue.' } else { git -C D:\SaaS pull --ff-only; if ($LASTEXITCODE) { 'STEP 1 STOPPED: git pull failed, see the error above. Do not continue.' } }
 ```
 
 Computer 1:
 
 ```powershell
-git -C 'D:\SaaS Project\trading-alerts-saas-public' pull --ff-only
+if ((git -C 'D:\SaaS Project\trading-alerts-saas-public' branch --show-current) -ne 'main') { 'STEP 1 STOPPED: not on main. Do not continue.' } else { git -C 'D:\SaaS Project\trading-alerts-saas-public' pull --ff-only; if ($LASTEXITCODE) { 'STEP 1 STOPPED: git pull failed, see the error above. Do not continue.' } }
 ```
 
 **Step 2.** Wait until Syncthing shows **Up to Date**.
@@ -65,8 +66,11 @@ yet`, is normal.
 ## Stop here
 
 - `cannot lock ref`: run the same command once more.
-- Pull refuses (local edits or diverged history), the checkout is not on `main`, the script says
-  `STOPPED` or is missing, or the counts differ after Syncthing is Up to Date: stop and use the realign
-  manual, `davintrade-node-issue-and-git-sync-bw-2-machines/git-sync-between-2-machines-operations-manual-th.md`
-  (untracked, so it exists only in the main checkout).
+- `STEP 1 STOPPED`: do not run steps 2 and 3. This is **not** a realign case by itself: read the error
+  and `git status` on that computer first (wrong branch, local edits, diverged history, network).
+- Step 3 says `STOPPED` or the script is missing, or the counts differ after Syncthing is Up to Date:
+  use the realign manual,
+  `davintrade-node-issue-and-git-sync-bw-2-machines/git-sync-between-2-machines-operations-manual-th.md`
+  (untracked, so it exists only in the main checkout). If step 3 says `a git operation is in progress`,
+  wait a moment and run it once more first.
 - Never restore, reset or discard a file without Davin's yes.
