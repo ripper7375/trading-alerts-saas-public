@@ -81,6 +81,23 @@ export default function AdminResellersPage(): React.ReactElement {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [onboarding, setOnboarding] = useState(false);
+  /** Reviews held or reported, waiting for a decision. */
+  const [openReviews, setOpenReviews] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const result = await adminApi<{ open: number }>(
+        '/api/admin/resellers/reviews'
+      );
+      if (alive && result.ok && result.data) {
+        setOpenReviews(result.data.open ?? 0);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [form, setForm] = useState(EMPTY_FORM);
 
   const load = useCallback(async () => {
@@ -141,6 +158,11 @@ export default function AdminResellersPage(): React.ReactElement {
           </Button>
           <Button asChild variant="outline">
             <Link href="/admin/resellers/code-reports">Code reports</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/resellers/reviews">
+              {openReviews > 0 ? `Reviews (${openReviews})` : 'Reviews'}
+            </Link>
           </Button>
           <Button asChild variant="outline">
             <Link href="/admin/resellers/bonus-queue">View Bonus queue</Link>

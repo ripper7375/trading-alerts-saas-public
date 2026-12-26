@@ -123,7 +123,31 @@ describe('JwtAuthGuard', () => {
       tier: 'PRO',
       role: 'USER',
       isAffiliate: true,
+      mfa: false,
     });
+  });
+
+  it.each([
+    ['the claim is true', true, true],
+    ['there is no claim', undefined, false],
+    ['the claim is not a boolean', 'true', false],
+  ])('sets mfa only when %s', async (_name, claim, expected) => {
+    const token = await mintTestToken({
+      id: 'user-1',
+      email: 'alice@example.com',
+      tier: 'PRO',
+      role: 'USER',
+      mfa: claim,
+    });
+    const request: Partial<AuthenticatedRequest> = {
+      headers: { authorization: `Bearer ${token}` },
+    };
+
+    await makeGuard().canActivate({
+      switchToHttp: () => ({ getRequest: () => request }),
+    } as unknown as ExecutionContext);
+
+    expect(request.user?.mfa).toBe(expected);
   });
 
   describe('the verified e-mail owner of the request (language matching)', () => {
@@ -429,6 +453,7 @@ describe('JwtAuthGuard', () => {
         tier: 'FREE',
         role: 'USER',
         isAffiliate: false,
+        mfa: false,
       });
     });
 

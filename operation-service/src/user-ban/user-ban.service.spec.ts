@@ -106,8 +106,18 @@ function fullAccount(): Harness {
 
 const manualBan = { userId: 'u1', adminId: 'admin1', reason: 'SQL probing' };
 
+/** `manualBan` refuses a partner (order UB-3, K2), so the cascade is exercised through `ban`. */
+const banCommand = {
+  userId: 'u1',
+  actor: { type: 'ADMIN' as const, id: 'admin1' },
+  trigger: 'MANUAL_ADMIN' as const,
+  mode: 'manual' as const,
+  summary: 'Manual ban: SQL probing',
+  reason: 'SQL probing',
+};
+
 async function banned(h: Harness): Promise<string> {
-  const result = await h.service.manualBan(manualBan);
+  const result = await h.service.ban(banCommand);
   return result.caseRef as string;
 }
 
@@ -133,7 +143,7 @@ describe('UserBanService.ban', () => {
   it('bans, revokes every session and writes the case, the outbox event and the audit row', async () => {
     const h = fullAccount();
 
-    const result = await h.service.manualBan(manualBan);
+    const result = await h.service.ban(banCommand);
 
     expect(result.outcome).toBe('banned');
     expect(result.caseRef).toMatch(/^BC-[0-9A-HJKMNP-TV-Z]{6}$/);
@@ -250,7 +260,7 @@ describe('UserBanService.ban', () => {
     const h = fullAccount();
     await h.redis.set('ub:latch:u1', '1');
 
-    const result = await h.service.manualBan(manualBan);
+    const result = await h.service.ban(banCommand);
 
     expect(result.gate).toBe('synced');
     expect([...h.redis.keys.keys()]).toEqual(['ub:ban:u1']);
@@ -266,7 +276,7 @@ describe('UserBanService.ban', () => {
     const h = fullAccount();
     h.redis.status = 'reconnecting';
 
-    const result = await h.service.manualBan(manualBan);
+    const result = await h.service.ban(banCommand);
 
     expect(result).toMatchObject({ outcome: 'banned', gate: 'failed' });
     expect(h.db.rows('user')[0]).toMatchObject({ accountStatus: 'BANNED' });
@@ -275,7 +285,7 @@ describe('UserBanService.ban', () => {
 
   it('is idempotent: a second call changes nothing and puts a lost tombstone back', async () => {
     const h = fullAccount();
-    const first = await h.service.manualBan(manualBan);
+    const first = await h.service.ban(banCommand);
     h.redis.keys.clear();
 
     const second = await h.service.manualBan(manualBan);
@@ -380,9 +390,7 @@ describe('UserBanService.ban', () => {
     await h.redis.set('ub:latch:u1', '1');
     h.db.failNext('outboxEvent.create');
 
-    await expect(h.service.manualBan(manualBan)).rejects.toThrow(
-      'forced failure'
-    );
+    await expect(h.service.ban(banCommand)).rejects.toThrow('forced failure');
 
     expect(h.db.rows('user')[0]).toMatchObject({
       accountStatus: 'ACTIVE',
@@ -416,6 +424,7 @@ describe('UserBanService.unban', () => {
       caseRef: ref,
       adminId: 'admin2',
       note: 'false positive',
+      expectedVersion: 0,
     });
 
     expect(result).toMatchObject({ outcome: 'unbanned', gate: 'synced' });
@@ -459,7 +468,11 @@ describe('UserBanService.unban', () => {
       status: 'TERMINATED',
     });
 
-    await h.service.unban({ caseRef: ref, adminId: 'admin1' });
+    await h.service.unban({
+      caseRef: ref,
+      adminId: 'admin1',
+      expectedVersion: 0,
+    });
 
     expect(h.db.rows('resellerProfile')[0]).toMatchObject({
       status: 'TERMINATED',
@@ -475,13 +488,21 @@ describe('UserBanService.unban', () => {
     const ref = await banned(h);
     h.redis.status = 'reconnecting';
     await expect(
-      h.service.unban({ caseRef: ref, adminId: 'admin1' })
+      h.service.unban({
+        caseRef: ref,
+        adminId: 'admin1',
+        expectedVersion: 0,
+      })
     ).resolves.toMatchObject({ outcome: 'unbanned', gate: 'failed' });
     expect(h.redis.keys.has('ub:ban:u1')).toBe(true);
     h.redis.status = 'ready';
 
     await expect(
-      h.service.unban({ caseRef: ref, adminId: 'admin1' })
+      h.service.unban({
+        caseRef: ref,
+        adminId: 'admin1',
+        expectedVersion: 0,
+      })
     ).resolves.toMatchObject({ outcome: 'already_active', gate: 'synced' });
     expect(h.redis.keys.has('ub:ban:u1')).toBe(false);
   });
@@ -489,10 +510,18 @@ describe('UserBanService.unban', () => {
   it('is idempotent', async () => {
     const h = fullAccount();
     const ref = await banned(h);
-    await h.service.unban({ caseRef: ref, adminId: 'admin1' });
+    await h.service.unban({
+      caseRef: ref,
+      adminId: 'admin1',
+      expectedVersion: 0,
+    });
 
     await expect(
-      h.service.unban({ caseRef: ref, adminId: 'admin1' })
+      h.service.unban({
+        caseRef: ref,
+        adminId: 'admin1',
+        expectedVersion: 0,
+      })
     ).resolves.toMatchObject({ outcome: 'already_active' });
     expect(h.db.rows('userBanAuditLog')).toHaveLength(2);
     expect(h.db.rows('outboxEvent')).toHaveLength(2);
@@ -502,18 +531,34 @@ describe('UserBanService.unban', () => {
     const h = fullAccount();
 
     await expect(
-      refusal(h.service.unban({ caseRef: 'BC-000000', adminId: 'admin1' }))
+      refusal(
+        h.service.unban({
+          caseRef: 'BC-000000',
+          adminId: 'admin1',
+          expectedVersion: 0,
+        })
+      )
     ).resolves.toEqual({ status: 404, error: 'CASE_NOT_FOUND' });
   });
 
   it('refuses a closed case of an account that was banned again', async () => {
     const h = fullAccount();
     const oldRef = await banned(h);
-    await h.service.unban({ caseRef: oldRef, adminId: 'admin1' });
+    await h.service.unban({
+      caseRef: oldRef,
+      adminId: 'admin1',
+      expectedVersion: 0,
+    });
     await banned(h);
 
     await expect(
-      refusal(h.service.unban({ caseRef: oldRef, adminId: 'admin1' }))
+      refusal(
+        h.service.unban({
+          caseRef: oldRef,
+          adminId: 'admin1',
+          expectedVersion: 1,
+        })
+      )
     ).resolves.toEqual({ status: 409, error: 'CASE_NOT_OPEN' });
     expect(h.db.rows('user')[0]).toMatchObject({ accountStatus: 'BANNED' });
   });
@@ -526,6 +571,7 @@ describe('UserBanService.terminate', () => {
     reason: 'repeated attacks',
     confirmation: `TERMINATE ${ref}`,
     stepUpToken: 'step-up-proof',
+    expectedVersion: 0,
   });
 
   async function bannedAccount(): Promise<{ h: Harness; ref: string }> {
@@ -614,9 +660,15 @@ describe('UserBanService.terminate', () => {
   it('terminates only a banned account', async () => {
     const h = fullAccount();
     const ref = await banned(h);
-    await h.service.unban({ caseRef: ref, adminId: 'admin1' });
+    await h.service.unban({
+      caseRef: ref,
+      adminId: 'admin1',
+      expectedVersion: 0,
+    });
 
-    await expect(refusal(h.service.terminate(step(ref)))).resolves.toEqual({
+    await expect(
+      refusal(h.service.terminate({ ...step(ref), expectedVersion: 1 }))
+    ).resolves.toEqual({
       status: 409,
       error: 'NOT_BANNED',
     });
@@ -630,7 +682,13 @@ describe('UserBanService.terminate', () => {
       outcome: 'already_terminated',
     });
     await expect(
-      refusal(h.service.unban({ caseRef: ref, adminId: 'admin1' }))
+      refusal(
+        h.service.unban({
+          caseRef: ref,
+          adminId: 'admin1',
+          expectedVersion: 1,
+        })
+      )
     ).resolves.toEqual({ status: 403, error: 'ACCOUNT_TERMINATED' });
     expect(h.db.rows('outboxEvent')).toHaveLength(2);
   });
@@ -643,6 +701,7 @@ describe('UserBanService.terminate', () => {
       caseRef: ref,
       adminId: 'admin2',
       stepUpToken: 'another-proof',
+      expectedVersion: 1,
     });
 
     expect(result).toMatchObject({ outcome: 'restored_to_banned' });
@@ -665,7 +724,11 @@ describe('UserBanService.terminate', () => {
     });
 
     // and the restored case can still be unbanned, back to what the account was before
-    await h.service.unban({ caseRef: ref, adminId: 'admin1' });
+    await h.service.unban({
+      caseRef: ref,
+      adminId: 'admin1',
+      expectedVersion: 2,
+    });
     expect(h.db.rows('affiliateProfile')[0]).toMatchObject({
       status: 'ACTIVE',
     });
@@ -679,6 +742,7 @@ describe('UserBanService.terminate', () => {
       caseRef: ref,
       adminId: 'admin2',
       stepUpToken: 'another-proof',
+      expectedVersion: 1,
     });
 
     expect(
@@ -703,6 +767,7 @@ describe('UserBanService.terminate', () => {
       caseRef: ref,
       adminId: 'admin2',
       stepUpToken: 'another-proof',
+      expectedVersion: 1,
     });
 
     expect(
@@ -713,7 +778,12 @@ describe('UserBanService.terminate', () => {
   it('refuses the undo after the window, and without step-up', async () => {
     const { h, ref } = await bannedAccount();
     await h.service.terminate(step(ref));
-    const undo = { caseRef: ref, adminId: 'admin1', stepUpToken: 'p' };
+    const undo = {
+      caseRef: ref,
+      adminId: 'admin1',
+      stepUpToken: 'p',
+      expectedVersion: 1,
+    };
 
     await expect(
       refusal(h.service.undoTerminate({ ...undo, stepUpToken: '' }))
@@ -729,5 +799,446 @@ describe('UserBanService.terminate', () => {
     expect(h.db.rows('user')[0]).toMatchObject({
       accountStatus: 'TERMINATED',
     });
+  });
+});
+
+// ── UB-3a: the rules of the admin plane ──────────────────────────────────────────────────────────
+
+const admin = (id: string, overrides: Row = {}): Row => ({
+  id,
+  role: 'ADMIN',
+  accountStatus: 'ACTIVE',
+  isActive: true,
+  deletedAt: null,
+  twoFactorEnabled: true,
+  ...overrides,
+});
+
+const setting = (key: string, value: string): Row => ({
+  id: `cfg-${key}`,
+  key: `user_ban.${key}`,
+  value,
+});
+
+const TWO_APPROVALS = setting('terminate.required_approvals', '2');
+
+/** A banned FREE account and two admins, with whatever settings a test needs. */
+async function policyCase(
+  settings: Row[] = [],
+  admins: Row[] = [admin('admin1'), admin('admin2')]
+): Promise<{ h: Harness; ref: string }> {
+  const h = harness({
+    user: [userRow({ tier: 'FREE' }), ...admins],
+    systemConfig: settings,
+  });
+  const ref = await banned(h);
+  return { h, ref };
+}
+
+const termination = (
+  ref: string,
+  adminId: string,
+  expectedVersion: number
+) => ({
+  caseRef: ref,
+  adminId,
+  expectedVersion,
+  reason: 'repeated attacks',
+  confirmation: `TERMINATE ${ref}`,
+  stepUpToken: 'step-up-proof',
+});
+
+const caseRow = (h: Harness): Row => h.db.rows('userBanCase')[0] as Row;
+const actions = (h: Harness): unknown[] =>
+  h.db.rows('userBanAuditLog').map((row) => row['action']);
+
+const CONFLICT = { status: 409, error: 'CASE_VERSION_CONFLICT' };
+
+describe('UserBanService partner refusal (until UB-2M)', () => {
+  const profile = (overrides: Row = {}): Row => ({
+    id: 'p1',
+    userId: 'u1',
+    status: 'ACTIVE',
+    suspendedAt: null,
+    suspensionReason: null,
+    pendingCommissions: '0',
+    ...overrides,
+  });
+
+  it.each<[string, Parameters<typeof createUserBanDbFake>[0]]>([
+    ['an affiliate', { affiliateProfile: [profile()] }],
+    ['a reseller', { resellerProfile: [profile()] }],
+    [
+      'an affiliate whose profile is inactive',
+      { affiliateProfile: [profile({ status: 'INACTIVE' })] },
+    ],
+  ])('refuses a manual ban of %s and changes nothing', async (_name, rows) => {
+    const h = harness({ user: [userRow()], ...rows });
+
+    await expect(refusal(h.service.manualBan(manualBan))).resolves.toEqual({
+      status: 409,
+      error: 'PARTNER_BAN_BLOCKED',
+    });
+
+    expect(h.db.rows('user')[0]).toMatchObject({
+      accountStatus: 'ACTIVE',
+      sessionVersion: 3,
+    });
+    expect(h.db.rows('userBanCase')).toHaveLength(0);
+    expect(h.redis.keys.size).toBe(0);
+  });
+
+  it.each(['FREE', 'PRO'])(
+    'bans a %s account with no profile',
+    async (tier) => {
+      const h = harness({ user: [userRow({ tier })] });
+
+      await expect(h.service.manualBan(manualBan)).resolves.toMatchObject({
+        outcome: 'banned',
+      });
+    }
+  );
+
+  // The engine of UB-6 may have banned a partner: a second manual ban still repairs the gate.
+  it('answers already_banned for a partner that is banned already', async () => {
+    const h = fullAccount();
+    await banned(h);
+    h.redis.keys.clear();
+
+    await expect(h.service.manualBan(manualBan)).resolves.toMatchObject({
+      outcome: 'already_banned',
+      gate: 'synced',
+    });
+    expect(h.redis.keys.has('ub:ban:u1')).toBe(true);
+  });
+});
+
+describe('UserBanService optimistic concurrency', () => {
+  it('refuses an unban from a stale page', async () => {
+    const { h, ref } = await policyCase();
+
+    await expect(
+      refusal(
+        h.service.unban({
+          caseRef: ref,
+          adminId: 'admin1',
+          expectedVersion: 7,
+        })
+      )
+    ).resolves.toEqual(CONFLICT);
+    expect(h.db.rows('user')[0]).toMatchObject({ accountStatus: 'BANNED' });
+  });
+
+  it('accepts a repeated call whose target state already holds, whatever its version', async () => {
+    const { h, ref } = await policyCase();
+    const unban = { caseRef: ref, adminId: 'admin1', expectedVersion: 0 };
+    await h.service.unban(unban);
+
+    await expect(h.service.unban(unban)).resolves.toMatchObject({
+      outcome: 'already_active',
+    });
+
+    const again = await policyCase();
+    const terminate = termination(again.ref, 'admin1', 0);
+    await again.h.service.terminate(terminate);
+
+    await expect(again.h.service.terminate(terminate)).resolves.toMatchObject({
+      outcome: 'already_terminated',
+    });
+  });
+
+  it('refuses a terminate and an undo from a stale page', async () => {
+    const { h, ref } = await policyCase();
+
+    await expect(
+      refusal(h.service.terminate(termination(ref, 'admin1', 7)))
+    ).resolves.toEqual(CONFLICT);
+
+    await h.service.terminate(termination(ref, 'admin1', 0));
+    await expect(
+      refusal(
+        h.service.undoTerminate({
+          caseRef: ref,
+          adminId: 'admin1',
+          expectedVersion: 0,
+          stepUpToken: 'p',
+        })
+      )
+    ).resolves.toEqual(CONFLICT);
+    expect(h.db.rows('user')[0]).toMatchObject({
+      accountStatus: 'TERMINATED',
+    });
+  });
+});
+
+describe('UserBanService terminate policy', () => {
+  it('records the first of two approvals and leaves the account banned', async () => {
+    const { h, ref } = await policyCase([TWO_APPROVALS]);
+
+    const result = await h.service.terminate(termination(ref, 'admin1', 0));
+
+    expect(result).toMatchObject({ outcome: 'requested', caseRef: ref });
+    expect(caseRow(h)).toMatchObject({
+      status: 'OPEN',
+      terminationRequestedBy: 'admin1',
+      terminationRequestedAt: expect.any(Date),
+      version: 1,
+    });
+    expect(h.db.rows('user')[0]).toMatchObject({ accountStatus: 'BANNED' });
+    expect(h.db.rows('outboxEvent')).toHaveLength(1);
+    expect(h.db.rows('userBanAuditLog').at(-1)).toMatchObject({
+      action: 'TERMINATION_REQUESTED',
+      actorId: 'admin1',
+      detail: { reason: 'repeated attacks', stepUp: true },
+    });
+  });
+
+  it('does not let the requester approve', async () => {
+    const { h, ref } = await policyCase([TWO_APPROVALS]);
+    await h.service.terminate(termination(ref, 'admin1', 0));
+
+    await expect(
+      refusal(h.service.terminate(termination(ref, 'admin1', 1)))
+    ).resolves.toEqual({ status: 409, error: 'SECOND_ADMIN_REQUIRED' });
+    expect(h.db.rows('user')[0]).toMatchObject({ accountStatus: 'BANNED' });
+  });
+
+  it('terminates on the approval of a different admin', async () => {
+    const { h, ref } = await policyCase([TWO_APPROVALS]);
+    await h.service.terminate(termination(ref, 'admin1', 0));
+
+    const result = await h.service.terminate(termination(ref, 'admin2', 1));
+
+    expect(result.outcome).toBe('terminated');
+    expect(caseRow(h)).toMatchObject({
+      status: 'TERMINATED',
+      resolvedBy: 'admin2',
+      terminationRequestedBy: 'admin1',
+      version: 2,
+    });
+    expect(h.db.rows('userBanAuditLog').at(-1)).toMatchObject({
+      action: 'TERMINATE',
+      actorId: 'admin2',
+      detail: { requestedBy: 'admin1' },
+    });
+  });
+
+  it.each<[string, Row[], Row[]]>([
+    ['there is one admin', [admin('admin1')], []],
+    [
+      'the other admin has no two-factor',
+      [admin('admin1'), admin('admin2', { twoFactorEnabled: false })],
+      [],
+    ],
+    [
+      'the other admin is deactivated',
+      [admin('admin1'), admin('admin2', { isActive: false })],
+      [],
+    ],
+    [
+      'the other admin is deleted',
+      [admin('admin1'), admin('admin2', { deletedAt: new Date() })],
+      [],
+    ],
+    [
+      'the other admin is not in the allowed list',
+      [admin('admin1'), admin('admin2')],
+      [setting('terminate.allowed_admin_ids', '["admin1"]')],
+    ],
+  ])('ignores the two-person rule while %s', async (_name, admins, extra) => {
+    const { h, ref } = await policyCase([TWO_APPROVALS, ...extra], admins);
+
+    await expect(
+      h.service.terminate(termination(ref, 'admin1', 0))
+    ).resolves.toMatchObject({ outcome: 'terminated' });
+  });
+
+  it('limits who may request and approve to the allowed list, but not who may undo', async () => {
+    const { h, ref } = await policyCase(
+      [
+        TWO_APPROVALS,
+        setting('terminate.allowed_admin_ids', '["admin1","admin2"]'),
+      ],
+      [admin('admin1'), admin('admin2'), admin('admin3')]
+    );
+    const NOT_ALLOWED = { status: 403, error: 'ADMIN_NOT_ALLOWED' };
+
+    await expect(
+      refusal(h.service.terminate(termination(ref, 'admin3', 0)))
+    ).resolves.toEqual(NOT_ALLOWED);
+    await h.service.terminate(termination(ref, 'admin1', 0));
+    await expect(
+      refusal(h.service.terminate(termination(ref, 'admin3', 1)))
+    ).resolves.toEqual(NOT_ALLOWED);
+    await h.service.terminate(termination(ref, 'admin2', 1));
+
+    await expect(
+      h.service.undoTerminate({
+        caseRef: ref,
+        adminId: 'admin3',
+        expectedVersion: 2,
+        stepUpToken: 'p',
+      })
+    ).resolves.toMatchObject({ outcome: 'restored_to_banned' });
+  });
+
+  it('cancels a pending request, once', async () => {
+    const { h, ref } = await policyCase([TWO_APPROVALS]);
+    await h.service.terminate(termination(ref, 'admin1', 0));
+    const cancel = { caseRef: ref, adminId: 'admin2', expectedVersion: 1 };
+
+    await expect(
+      refusal(
+        h.service.cancelTerminationRequest({ ...cancel, expectedVersion: 0 })
+      )
+    ).resolves.toEqual(CONFLICT);
+    await expect(h.service.cancelTerminationRequest(cancel)).resolves.toEqual({
+      outcome: 'cancelled',
+      caseRef: ref,
+    });
+    await expect(h.service.cancelTerminationRequest(cancel)).resolves.toEqual({
+      outcome: 'cancelled',
+      caseRef: ref,
+    });
+
+    expect(caseRow(h)).toMatchObject({
+      terminationRequestedBy: null,
+      terminationRequestedAt: null,
+      version: 2,
+    });
+    expect(actions(h)).toEqual([
+      'BAN_APPLIED',
+      'TERMINATION_REQUESTED',
+      'TERMINATION_REQUEST_CANCELLED',
+    ]);
+  });
+
+  it('does not report a cancel on a case that is closed', async () => {
+    const { h, ref } = await policyCase();
+    await h.service.terminate(termination(ref, 'admin1', 0));
+
+    await expect(
+      refusal(
+        h.service.cancelTerminationRequest({
+          caseRef: ref,
+          adminId: 'admin1',
+          expectedVersion: 1,
+        })
+      )
+    ).resolves.toEqual({ status: 409, error: 'CASE_NOT_OPEN' });
+  });
+
+  it('clears a pending request on unban', async () => {
+    const { h, ref } = await policyCase([TWO_APPROVALS]);
+    await h.service.terminate(termination(ref, 'admin1', 0));
+
+    await h.service.unban({
+      caseRef: ref,
+      adminId: 'admin1',
+      expectedVersion: 1,
+    });
+
+    expect(caseRow(h)).toMatchObject({
+      terminationRequestedBy: null,
+      terminationRequestedAt: null,
+    });
+  });
+
+  it('clears the request on undo, so a new termination needs two admins again', async () => {
+    const { h, ref } = await policyCase([TWO_APPROVALS]);
+    await h.service.terminate(termination(ref, 'admin1', 0));
+    await h.service.terminate(termination(ref, 'admin2', 1));
+
+    await h.service.undoTerminate({
+      caseRef: ref,
+      adminId: 'admin1',
+      expectedVersion: 2,
+      stepUpToken: 'p',
+    });
+
+    expect(caseRow(h)).toMatchObject({ terminationRequestedBy: null });
+    await expect(
+      h.service.terminate(termination(ref, 'admin2', 3))
+    ).resolves.toMatchObject({ outcome: 'requested' });
+  });
+});
+
+describe('UserBanService resync, seen and note', () => {
+  it('writes the keys the database asks for, and leaves a latch of an active account', async () => {
+    const { h, ref } = await policyCase();
+    await h.service.unban({
+      caseRef: ref,
+      adminId: 'admin1',
+      expectedVersion: 0,
+    });
+    await h.redis.set('ub:ban:u1', '1');
+    await h.redis.set('ub:latch:u1', '1');
+
+    await expect(h.service.resync({ caseRef: ref })).resolves.toEqual({
+      caseRef: ref,
+      gate: 'synced',
+    });
+    expect([...h.redis.keys.keys()]).toEqual(['ub:latch:u1']);
+    expect(actions(h)).toEqual(['BAN_APPLIED', 'UNBAN']);
+  });
+
+  it('puts a lost tombstone back, and says so when Redis is down', async () => {
+    const { h, ref } = await policyCase();
+    h.redis.keys.clear();
+
+    await h.service.resync({ caseRef: ref });
+    expect(h.redis.keys.has('ub:ban:u1')).toBe(true);
+
+    h.redis.status = 'reconnecting';
+    await expect(h.service.resync({ caseRef: ref })).resolves.toMatchObject({
+      gate: 'failed',
+    });
+  });
+
+  it('marks a case seen once and leaves its version', async () => {
+    const { h, ref } = await policyCase();
+
+    await h.service.markSeen({ caseRef: ref });
+    const first = caseRow(h)['adminSeenAt'] as Date;
+    await h.service.markSeen({ caseRef: ref });
+
+    expect(first).toBeInstanceOf(Date);
+    expect(caseRow(h)['adminSeenAt']).toEqual(first);
+    expect(caseRow(h)['version']).toBe(0);
+  });
+
+  it('adds a note to the audit trail and leaves the version', async () => {
+    const { h, ref } = await policyCase();
+
+    await h.service.addNote({
+      caseRef: ref,
+      adminId: 'admin2',
+      text: 'checked by hand',
+    });
+
+    expect(h.db.rows('userBanAuditLog').at(-1)).toMatchObject({
+      caseId: caseRow(h)['id'],
+      actorType: 'ADMIN',
+      actorId: 'admin2',
+      action: 'NOTE',
+      detail: { text: 'checked by hand' },
+    });
+    expect(caseRow(h)['version']).toBe(0);
+  });
+
+  it('refuses all three for an unknown case', async () => {
+    const h = fullAccount();
+    const unknown = { caseRef: 'BC-000000', adminId: 'admin1', text: 'xyz' };
+    const NOT_FOUND = { status: 404, error: 'CASE_NOT_FOUND' };
+
+    await expect(refusal(h.service.resync(unknown))).resolves.toEqual(
+      NOT_FOUND
+    );
+    await expect(refusal(h.service.markSeen(unknown))).resolves.toEqual(
+      NOT_FOUND
+    );
+    await expect(refusal(h.service.addNote(unknown))).resolves.toEqual(
+      NOT_FOUND
+    );
   });
 });

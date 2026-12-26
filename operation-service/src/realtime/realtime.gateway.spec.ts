@@ -124,6 +124,8 @@ describe('RealtimeGateway', () => {
   let redisService: jest.Mocked<RedisService>;
   let fakeRedis: jest.Mocked<Redis>;
   let fakeServer: jest.Mocked<Server>;
+  /** `server.local.to`: this instance's own sockets. There is no cluster-wide `server.to`. */
+  let localTo: jest.Mock;
   let prisma: {
     user: { findUnique: jest.Mock };
     userSession: { findUnique: jest.Mock; updateMany: jest.Mock };
@@ -151,9 +153,10 @@ describe('RealtimeGateway', () => {
       getClient: jest.fn().mockReturnValue(fakeRedis),
     } as unknown as jest.Mocked<RedisService>;
 
+    localTo = jest.fn().mockReturnValue({ emit: jest.fn() });
     fakeServer = {
       adapter: jest.fn(),
-      to: jest.fn().mockReturnValue({ emit: jest.fn() }),
+      local: { to: localTo },
     } as unknown as jest.Mocked<Server>;
 
     gateway = new RealtimeGateway(
@@ -417,9 +420,9 @@ describe('RealtimeGateway', () => {
     it("emits pro_time_changed with no arguments to the user's room only", () => {
       messageHandler()('pro-time:changed', '{"userId":"user-42"}');
 
-      expect(fakeServer.to).toHaveBeenCalledTimes(1);
-      expect(fakeServer.to).toHaveBeenCalledWith('user:user-42');
-      const emit = fakeServer.to.mock.results[0]?.value.emit as jest.Mock;
+      expect(localTo).toHaveBeenCalledTimes(1);
+      expect(localTo).toHaveBeenCalledWith('user:user-42');
+      const emit = localTo.mock.results[0]?.value.emit as jest.Mock;
       expect(emit).toHaveBeenCalledTimes(1);
       expect(emit).toHaveBeenCalledWith('pro_time_changed');
     });
@@ -429,14 +432,14 @@ describe('RealtimeGateway', () => {
       messageHandler()('pro-time:changed', '{"userId":""}');
       messageHandler()('other:channel', '{"userId":"user-42"}');
 
-      expect(fakeServer.to).not.toHaveBeenCalled();
+      expect(localTo).not.toHaveBeenCalled();
     });
 
     it('deliverProTimeChanged emits to that user room', () => {
       gateway.deliverProTimeChanged('user-7');
 
-      expect(fakeServer.to).toHaveBeenCalledWith('user:user-7');
-      const emit = fakeServer.to.mock.results[0]?.value.emit as jest.Mock;
+      expect(localTo).toHaveBeenCalledWith('user:user-7');
+      const emit = localTo.mock.results[0]?.value.emit as jest.Mock;
       expect(emit).toHaveBeenCalledWith('pro_time_changed');
     });
   });
@@ -662,9 +665,7 @@ describe('RealtimeGateway', () => {
   describe('deliver', () => {
     it('emits notification and alert_fired to the firing user room', () => {
       const emit = jest.fn();
-      fakeServer.to.mockReturnValue({
-        emit,
-      } as unknown as ReturnType<Server['to']>);
+      localTo.mockReturnValue({ emit });
 
       const msg: AlertFiredMessage = {
         userId: 'user-7',
@@ -689,16 +690,14 @@ describe('RealtimeGateway', () => {
 
       gateway.deliver(msg);
 
-      expect(fakeServer.to).toHaveBeenCalledWith('user:user-7');
+      expect(localTo).toHaveBeenCalledWith('user:user-7');
       expect(emit).toHaveBeenCalledWith('notification', msg.notification);
       expect(emit).toHaveBeenCalledWith('alert_fired', msg.marker);
     });
 
     it('emits only the notification for a message with no chart marker', () => {
       const emit = jest.fn();
-      fakeServer.to.mockReturnValue({
-        emit,
-      } as unknown as ReturnType<Server['to']>);
+      localTo.mockReturnValue({ emit });
       const onMessageHandler = fakeRedis.on.mock.calls.find(
         (call) => call[0] === 'message'
       )?.[1] as (channel: string, raw: string) => void;
@@ -717,7 +716,7 @@ describe('RealtimeGateway', () => {
 
       onMessageHandler('alerts:fired', JSON.stringify(msg));
 
-      expect(fakeServer.to).toHaveBeenCalledWith('user:user-7');
+      expect(localTo).toHaveBeenCalledWith('user:user-7');
       expect(emit.mock.calls).toEqual([['notification', msg.notification]]);
     });
 
@@ -777,9 +776,17 @@ describe('RealtimeGateway', () => {
     });
   });
 
-  describe('onModuleDestroy', () => {
-    it('quits every dedicated Redis connection it opened', async () => {
+  describe('shutdown', () => {
+    // Nest runs onModuleDestroy BEFORE it closes the websocket server, and socket.io's Redis
+    // adapter still unsubscribes while it closes (realtime.gateway.shutdown.spec.ts).
+    it('keeps its Redis connections open in onModuleDestroy', async () => {
       await gateway.onModuleDestroy();
+
+      expect(fakeRedis.quit).not.toHaveBeenCalled();
+    });
+
+    it('quits every dedicated Redis connection it opened in onApplicationShutdown', async () => {
+      await gateway.onApplicationShutdown();
       // pubClient, subClient, and alertsSubscriber all resolve to the same
       // fakeRedis instance here (duplicate() returns itself) — 3 calls.
       expect(fakeRedis.quit).toHaveBeenCalledTimes(3);

@@ -36,9 +36,15 @@ import { authOptions } from '@/lib/auth/auth-options';
 import { clientIp } from '@/lib/auth/auth-throttle';
 import { listClaimsForUser } from '@/lib/reseller/claims';
 import { canonicalizeTypedCode } from '@/lib/reseller/code-generator';
-import { isResellerClaimEnabled } from '@/lib/reseller/config';
+import {
+  isResellerClaimEnabled,
+  isResellerReviewsEnabled,
+} from '@/lib/reseller/config';
 import type { SellerCard } from '@/lib/reseller/directory';
 import { type RedeemResult, redeemResellerCode } from '@/lib/reseller/redeem';
+import { recordCodeAttempt } from '@/lib/reseller/review-attempts';
+import { reviewEligibility } from '@/lib/reseller/review-eligibility';
+import { prisma } from '@/lib/db/prisma';
 import {
   sellerCardForCode,
   sellerCardForTypedCode,
@@ -121,11 +127,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const result = await redeemResellerCode(input);
 
     if (result.ok && result.waiting) {
+      const claim = await waitingClaim(input.userId, result.codeId);
       return json(
         {
           ok: true,
           state: 'WAITING',
-          claim: await waitingClaim(input.userId, result.codeId),
+          claim,
+          // Still inside the window: nothing to rate yet.
+          ...(claim?.state === 'CLOSED' &&
+            (await reviewInvite(input.userId, result.resellerId))),
         },
         200
       );
@@ -140,16 +150,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           durationDays: result.durationDays,
           stacked: result.stacked,
           carriedDays: result.carriedDays,
+          ...(await reviewInvite(input.userId, result.resellerId)),
         },
         200
       );
     }
 
+    // Record first: a failed code is what lets this customer rate.
+    await rememberAttempt(input, result);
     return refusal(result, {
       ...(result.earliestRedeemAt && {
         earliestRedeemAt: result.earliestRedeemAt.toISOString(),
       }),
       ...(await sellerFields(result, rawCode)),
+      ...(ATTEMPT_ANSWERS[result.code] &&
+        (await reviewInvite(input.userId, result.resellerId))),
     });
   } catch (error) {
     // Nothing from the request (it holds a code) goes into the log.
@@ -158,6 +173,63 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       error instanceof Error ? error.name : 'unknown error'
     );
     return json({ ok: false, code: 'REDEEM_FAILED' }, 500);
+  }
+}
+
+/** Answers that mean a genuine code of the reseller did not work for this customer. */
+const ATTEMPT_ANSWERS: Record<string, 'UNAVAILABLE' | 'USED'> = {
+  CODE_UNAVAILABLE: 'UNAVAILABLE',
+  CODE_ALREADY_REDEEMED: 'USED',
+  CODE_CLAIMED_BY_ANOTHER: 'USED',
+};
+
+/**
+ * While reviews are on, a genuine code that could not be used lets the customer rate its reseller.
+ * An unknown code never does: anyone can type any handle.
+ */
+async function rememberAttempt(
+  input: { userId: string; country: string | null },
+  result: Extract<RedeemResult, { ok: false }>
+): Promise<void> {
+  const answer = ATTEMPT_ANSWERS[result.code];
+  if (!answer || result.mine || !result.codeId || !result.resellerId) return;
+  if (!(await isResellerReviewsEnabled())) return;
+  await recordCodeAttempt({
+    userId: input.userId,
+    codeId: result.codeId,
+    resellerId: result.resellerId,
+    answer,
+    country: input.country,
+  });
+}
+
+/**
+ * `review` for an answer about a reseller's code, when this customer may rate that reseller now
+ * (D23). A look-up failure drops it and changes nothing else.
+ */
+async function reviewInvite(
+  userId: string,
+  resellerId: string | undefined
+): Promise<{ review?: { partnerHandle: string; held: boolean } }> {
+  if (!resellerId) return {};
+  try {
+    if (!(await isResellerReviewsEnabled())) return {};
+    const eligibility = await reviewEligibility(userId, resellerId);
+    if (!eligibility.allowed) return {};
+    const reseller = await prisma.resellerProfile.findUnique({
+      where: { id: resellerId },
+      select: { partnerHandle: true },
+    });
+    if (!reseller) return {};
+    return {
+      review: {
+        partnerHandle: reseller.partnerHandle,
+        held: eligibility.held,
+      },
+    };
+  } catch (error) {
+    logLookup('review', error);
+    return {};
   }
 }
 

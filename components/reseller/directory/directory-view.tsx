@@ -7,31 +7,37 @@ import type { DirectoryPage } from '@/lib/reseller/directory';
 
 import { DirectoryCard, countryName, flagEmoji } from './directory-card';
 
+interface SearchInput {
+  q: string;
+  country: string;
+  sort?: 'handle' | 'rating';
+}
+
 type ViewProps =
   | { state: 'disabled' }
   | {
       state: 'invalid';
       countries: string[];
-      input: { q: string; country: string };
+      input: SearchInput;
+      reviews?: boolean;
     }
   | {
       state: 'ready';
       countries: string[];
-      input: { q: string; country: string };
+      input: SearchInput;
       result: DirectoryPage;
+      reviews?: boolean;
     };
 
 /** Where "report a dispute" goes: the public Support Centre. */
 export const SUPPORT_CENTRE_PATH = '/help';
 
 /** `?country=..&q=..&page=..` for a page link: only what is set, so the URL stays shareable. */
-export function directoryHref(
-  input: { q: string; country: string },
-  page: number
-): string {
+export function directoryHref(input: SearchInput, page: number): string {
   const params = new URLSearchParams();
   if (input.country) params.set('country', input.country);
   if (input.q) params.set('q', input.q);
+  if (input.sort === 'rating') params.set('sort', 'rating');
   if (page > 1) params.set('page', String(page));
   const query = params.toString();
   return query ? `/reseller/directory?${query}` : '/reseller/directory';
@@ -87,9 +93,11 @@ function BuyerNotice(): React.ReactElement {
 function SearchForm({
   countries,
   input,
+  reviews,
 }: {
   countries: string[];
-  input: { q: string; country: string };
+  input: SearchInput;
+  reviews: boolean;
 }): React.ReactElement {
   const { t, language } = useLocale();
   // A country in the URL that has no listed partner still stays selectable, so a shared link
@@ -104,7 +112,11 @@ function SearchForm({
       method="get"
       action="/reseller/directory"
       role="search"
-      className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+      className={`grid grid-cols-1 gap-3 sm:items-end ${
+        reviews
+          ? 'sm:grid-cols-[1fr_auto_auto_auto]'
+          : 'sm:grid-cols-[1fr_auto_auto]'
+      }`}
     >
       <div className="space-y-1">
         <label htmlFor="directory-q" className="block text-sm font-medium">
@@ -150,6 +162,26 @@ function SearchForm({
           ))}
         </select>
       </div>
+      {reviews ? (
+        <div className="space-y-1">
+          <label htmlFor="directory-sort" className="block text-sm font-medium">
+            {t('reseller.reviews.sort_by', 'Sort by')}
+          </label>
+          <select
+            id="directory-sort"
+            name="sort"
+            defaultValue={input.sort ?? 'handle'}
+            className="h-10 w-full rounded-md border bg-background px-3 text-sm sm:w-32"
+          >
+            <option value="handle">
+              {t('reseller.reviews.sort_name', 'Name')}
+            </option>
+            <option value="rating">
+              {t('reseller.reviews.sort_rating', 'Rating')}
+            </option>
+          </select>
+        </div>
+      ) : null}
       <button
         type="submit"
         className="h-10 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
@@ -165,7 +197,7 @@ function Pagination({
   input,
 }: {
   result: DirectoryPage;
-  input: { q: string; country: string };
+  input: SearchInput;
 }): React.ReactElement | null {
   const { t } = useLocale();
   if (result.totalPages <= 1) return null;
@@ -232,7 +264,11 @@ export function DirectoryView(props: ViewProps): React.ReactElement {
         </p>
       ) : (
         <>
-          <SearchForm countries={props.countries} input={props.input} />
+          <SearchForm
+            countries={props.countries}
+            input={props.input}
+            reviews={props.reviews === true}
+          />
 
           {props.state === 'invalid' ? (
             <p role="alert" className="rounded-lg border border-red-400 p-4">

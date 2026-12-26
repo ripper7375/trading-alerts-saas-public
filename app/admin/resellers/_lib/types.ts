@@ -102,6 +102,12 @@ export interface TrustedDto {
   onTimeOk: boolean;
   minOnTimePct: number | null;
   capMax: number | null;
+  ratingCount: number;
+  ratingAverage: number | null;
+  /** null while ratings and reviews are off. */
+  ratingOk: boolean | null;
+  minRating: number | null;
+  minReviews: number | null;
 }
 
 export interface CodeDto {

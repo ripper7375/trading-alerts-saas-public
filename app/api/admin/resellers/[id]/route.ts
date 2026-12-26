@@ -87,6 +87,8 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
       trusted: {
         ...trusted,
         minOnTimePct: settings.trustedMinOnTimePct.value,
+        minRating: settings.trustedMinRating.value,
+        minReviews: settings.trustedMinReviews.value,
         capMax: settings.raisedUnpaidCapMax.value,
       },
     });

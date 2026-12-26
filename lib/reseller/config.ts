@@ -75,7 +75,10 @@ export type ResellerSettingName =
   | 'claimEnabled'
   | 'buyerMaxWaitingClaims'
   | 'raisedUnpaidCapMax'
-  | 'trustedMinOnTimePct';
+  | 'trustedMinOnTimePct'
+  | 'reviewsEnabled'
+  | 'trustedMinRating'
+  | 'trustedMinReviews';
 
 export interface BooleanResellerSettingDefinition {
   key: string;
@@ -149,6 +152,9 @@ export const RESELLER_SETTING_DEFINITIONS: {
   buyerMaxWaitingClaims: NumberResellerSettingDefinition;
   raisedUnpaidCapMax: NumberResellerSettingDefinition;
   trustedMinOnTimePct: NumberResellerSettingDefinition;
+  reviewsEnabled: BooleanResellerSettingDefinition;
+  trustedMinRating: NumberResellerSettingDefinition;
+  trustedMinReviews: NumberResellerSettingDefinition;
 } = {
   enabled: {
     key: 'reseller_program_enabled',
@@ -389,6 +395,35 @@ export const RESELLER_SETTING_DEFINITIONS: {
     description:
       'Share of registered codes a reseller must pay within the remittance window (last 90 days) to be shown as eligible for a raised ceiling.',
   },
+  reviewsEnabled: {
+    key: 'reseller_reviews_enabled',
+    valueType: 'boolean',
+    default: false,
+    description:
+      'Customers can rate their reseller, and the directory shows ratings and reviews. Needs the v3.4 agreement and the lawyer check. Moderation stays available when this is off.',
+  },
+  trustedMinRating: {
+    key: 'reseller_trusted_min_rating',
+    valueType: 'number',
+    default: 4,
+    min: 1,
+    max: 5,
+    integer: false,
+    money: false,
+    description:
+      'Rating average a reseller needs to be shown as eligible for a raised ceiling.',
+  },
+  trustedMinReviews: {
+    key: 'reseller_trusted_min_reviews',
+    valueType: 'number',
+    default: 10,
+    min: 1,
+    max: 500,
+    integer: true,
+    money: false,
+    description:
+      'Published reviews a reseller needs before the rating average counts.',
+  },
 };
 
 export const RESELLER_SETTING_NAMES: ResellerSettingName[] = [
@@ -416,6 +451,9 @@ export const RESELLER_SETTING_NAMES: ResellerSettingName[] = [
   'buyerMaxWaitingClaims',
   'raisedUnpaidCapMax',
   'trustedMinOnTimePct',
+  'reviewsEnabled',
+  'trustedMinRating',
+  'trustedMinReviews',
 ];
 
 export const RESELLER_MONEY_SETTING_NAMES: ResellerMoneySettingName[] = [
@@ -425,7 +463,7 @@ export const RESELLER_MONEY_SETTING_NAMES: ResellerMoneySettingName[] = [
   'viewBonusCapUsd',
 ];
 
-/** All 20 SystemConfig keys, in RESELLER_SETTING_NAMES order. */
+/** All SystemConfig keys, in RESELLER_SETTING_NAMES order. */
 export const RESELLER_SETTING_KEY_LIST: string[] = RESELLER_SETTING_NAMES.map(
   (name) => RESELLER_SETTING_DEFINITIONS[name].key
 );
@@ -488,6 +526,9 @@ export interface ResolvedResellerSettings {
     buyerMaxWaitingClaims: ResolvedResellerSetting<number>;
     raisedUnpaidCapMax: ResolvedResellerSetting<number>;
     trustedMinOnTimePct: ResolvedResellerSetting<number>;
+    reviewsEnabled: ResolvedResellerSetting<boolean>;
+    trustedMinRating: ResolvedResellerSetting<number>;
+    trustedMinReviews: ResolvedResellerSetting<number>;
   };
   /** DB switch (default false). */
   enabled: boolean;
@@ -813,6 +854,27 @@ export async function isResellerProgramEnabled(
     return (await getResellerSettings(client)).effectiveEnabled;
   } catch (error) {
     console.error('[reseller-config] program switch unreadable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
+
+/**
+ * Ratings and reviews: the program is on AND `reseller_reviews_enabled` says so. A database failure
+ * answers `false`.
+ */
+export async function isResellerReviewsEnabled(
+  client: SystemConfigReader = prisma
+): Promise<boolean> {
+  try {
+    const resolved = await getResellerSettings(client);
+    return (
+      resolved.effectiveEnabled &&
+      resolved.settings.reviewsEnabled.value === true
+    );
+  } catch (error) {
+    console.error('[reseller-config] reviews switch unreadable', {
       error: error instanceof Error ? error.message : String(error),
     });
     return false;

@@ -213,3 +213,66 @@ describe('directoryHref', () => {
     );
   });
 });
+
+describe('ratings in the directory', () => {
+  const rated = (over: Partial<DirectoryItem>): DirectoryItem => ({
+    ...VERIFIED,
+    ...over,
+  });
+  const view = (items: DirectoryItem[], reviews = true) =>
+    mount(
+      <DirectoryView
+        state="ready"
+        countries={['TH']}
+        input={{ q: '', country: '', sort: 'handle' }}
+        result={page(items, { mode: 'browse' })}
+        reviews={reviews}
+      />
+    );
+
+  it('shows the average, the count, the on-time share and a link to the reviews', () => {
+    view([rated({ ratingCount: 3, ratingAverage: 4.3, paidOnTimePct: 80 })]);
+    expect(screen.getByText('Rating 4.3/5 · Reviews: 3')).toBeInTheDocument();
+    expect(screen.getByText('Paid within the window: 80%')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Share of registered codes this reseller paid for in time over the last 90 days.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See reviews' })).toHaveAttribute(
+      'href',
+      '/reseller/directory/TONY'
+    );
+  });
+
+  it('shows only the count under 3 reviews, and says when there are none', () => {
+    view([
+      rated({ ratingCount: 2 }),
+      rated({ partnerHandle: 'ANNA', ratingCount: 0 }),
+    ]);
+    expect(screen.getByText('Reviews: 2')).toBeInTheDocument();
+    expect(screen.getByText('No reviews yet')).toBeInTheDocument();
+    expect(screen.queryByText(/Paid within the window/)).toBeNull();
+  });
+
+  it('shows no rating and no sort while reviews are off', () => {
+    view([VERIFIED], false);
+    expect(screen.queryByRole('link', { name: 'See reviews' })).toBeNull();
+    expect(screen.queryByLabelText('Sort by')).toBeNull();
+  });
+
+  it('offers the two sort orders and keeps the choice in page links', () => {
+    view([rated({ ratingCount: 0 })]);
+    const sort = screen.getByLabelText('Sort by');
+    expect(sort).toHaveAttribute('name', 'sort');
+    expect(within(sort).getByRole('option', { name: 'Name' })).toHaveValue(
+      'handle'
+    );
+    expect(within(sort).getByRole('option', { name: 'Rating' })).toHaveValue(
+      'rating'
+    );
+    expect(directoryHref({ q: '', country: 'TH', sort: 'rating' }, 2)).toBe(
+      '/reseller/directory?country=TH&sort=rating&page=2'
+    );
+  });
+});

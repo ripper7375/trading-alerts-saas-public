@@ -19,6 +19,8 @@ const mockDb: Record<string, Record<string, jest.Mock>> = {
   resellerCode: { groupBy: jest.fn(), findMany: jest.fn() },
   resellerContract: { findMany: jest.fn() },
   resellerVideoSubmission: { findMany: jest.fn() },
+  resellerProfile: { findMany: jest.fn() },
+  systemConfig: { findMany: jest.fn() },
 };
 jest.mock('@/lib/db/prisma', () => ({
   prisma: new Proxy({}, { get: (_t, key: string) => mockDb[key] }),
@@ -77,6 +79,8 @@ beforeEach(() => {
   ).mockResolvedValueOnce(2);
   mockDb['resellerContract']!['findMany']!.mockResolvedValue([]);
   mockDb['resellerVideoSubmission']!['findMany']!.mockResolvedValue([]);
+  mockDb['resellerProfile']!['findMany']!.mockResolvedValue([]);
+  mockDb['systemConfig']!['findMany']!.mockResolvedValue([]);
 });
 
 describe('buildResellerReport', () => {
@@ -316,5 +320,61 @@ describe('buyers waiting for a payment (claim on redeem)', () => {
       claimedByUserId: { not: null },
     });
     expect(call.orderBy).toEqual({ claimedAt: 'asc' });
+  });
+});
+
+describe('raised resellers below the rating minimum', () => {
+  const profile = (
+    partnerHandle: string,
+    ratingCount: number,
+    ratingSum: number
+  ) => ({
+    id: `id-${partnerHandle}`,
+    partnerHandle,
+    raisedUnpaidCap: 25,
+    ratingCount,
+    ratingSum,
+  });
+  const reviewsOn = () =>
+    mockDb['systemConfig']!['findMany']!.mockResolvedValue([
+      { key: 'reseller_program_enabled', value: 'true' },
+      { key: 'reseller_reviews_enabled', value: 'true' },
+    ]);
+
+  it('lists only raised resellers whose average is under it', async () => {
+    reviewsOn();
+    mockDb['resellerProfile']!['findMany']!.mockResolvedValue([
+      profile('LOW', 25, 99),
+      profile('GOOD', 10, 40),
+      profile('FEW', 2, 2),
+    ]);
+    const report = await buildResellerReport(NOW);
+    expect(report.raisedBelowRating).toEqual([
+      {
+        resellerId: 'id-LOW',
+        partnerHandle: 'LOW',
+        raisedUnpaidCap: 25,
+        ratingAverage: 3.96,
+        ratingCount: 25,
+      },
+      {
+        resellerId: 'id-FEW',
+        partnerHandle: 'FEW',
+        raisedUnpaidCap: 25,
+        ratingAverage: 1,
+        ratingCount: 2,
+      },
+    ]);
+    expect(mockDb['resellerProfile']!['findMany']!).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { raisedUnpaidCap: { not: null }, ratingCount: { gt: 0 } },
+      })
+    );
+  });
+
+  it('is empty while reviews are off', async () => {
+    const report = await buildResellerReport(NOW);
+    expect(report.raisedBelowRating).toEqual([]);
+    expect(mockDb['resellerProfile']!['findMany']!).not.toHaveBeenCalled();
   });
 });

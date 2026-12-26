@@ -31,8 +31,20 @@ const mockUploadDeleteMany = jest.fn();
 const mockSampleFindMany = jest.fn();
 const mockSampleUpdateMany = jest.fn();
 const mockIdentityDelete = jest.fn();
-jest.mock('@/lib/db/prisma', () => ({
-  prisma: {
+const mockQueryRaw = jest.fn();
+const mockExecuteRaw = jest.fn();
+const mockReviewDeleteMany = jest.fn();
+const mockReviewAggregate = jest.fn();
+const mockProfileUpdate = jest.fn();
+jest.mock('@/lib/db/prisma', () => {
+  const prisma: Record<string, unknown> = {
+    $queryRaw: (...a: unknown[]) => mockQueryRaw(...a),
+    $executeRaw: (...a: unknown[]) => mockExecuteRaw(...a),
+    $transaction: (cb: (tx: unknown) => unknown) => cb(prisma),
+    resellerReview: {
+      deleteMany: (...a: unknown[]) => mockReviewDeleteMany(...a),
+      aggregate: (...a: unknown[]) => mockReviewAggregate(...a),
+    },
     sampleCode: {
       findMany: (...a: unknown[]) => mockSampleFindMany(...a),
       updateMany: (...a: unknown[]) => mockSampleUpdateMany(...a),
@@ -64,6 +76,7 @@ jest.mock('@/lib/db/prisma', () => ({
     },
     resellerProfile: {
       updateMany: (...a: unknown[]) => mockProfileUpdateMany(...a),
+      update: (...a: unknown[]) => mockProfileUpdate(...a),
     },
     resellerSettlement: {
       findMany: (...a: unknown[]) => mockFindMany(...a),
@@ -75,8 +88,9 @@ jest.mock('@/lib/db/prisma', () => ({
     resellerAuditLog: {
       updateMany: (...a: unknown[]) => mockAuditUpdateMany(...a),
     },
-  },
-}));
+  };
+  return { prisma };
+});
 const mockDeleteObject = jest.fn();
 jest.mock('@/lib/storage/r2', () => ({
   deleteObject: (...a: unknown[]) => {
@@ -116,6 +130,9 @@ beforeEach(() => {
   mockUploadDeleteMany.mockResolvedValue({ count: 1 });
   mockSampleFindMany.mockResolvedValue([]);
   mockSampleUpdateMany.mockResolvedValue({ count: 0 });
+  // no reviews of deleted accounts (the first query) and nothing to lock
+  mockQueryRaw.mockResolvedValue([]);
+  mockExecuteRaw.mockResolvedValue(0);
 });
 
 describe('free sample redeemer hashes (D-3 / P-2: purged 90 days after redemption)', () => {
@@ -528,5 +545,65 @@ describe('View Bonus v2 M2: recordings and AI reviews', () => {
     expect(mockDeleteObject).not.toHaveBeenCalled();
     expect(mockUploadDeleteMany).not.toHaveBeenCalled();
     expect(result.evidenceUploadsFailed).toBe(1);
+  });
+});
+
+describe('reviews of deleted accounts (D15, D24)', () => {
+  const sqlOf = (call: unknown[]) => (call[0] as string[]).join('?');
+
+  it('removes their reviews, lowers the totals under the lock, and their attempts', async () => {
+    mockQueryRaw.mockResolvedValueOnce([
+      { id: 'rev-1', resellerId: 'res-1' },
+      { id: 'rev-2', resellerId: 'res-1' },
+      { id: 'rev-3', resellerId: 'res-2' },
+    ]);
+    mockReviewDeleteMany
+      .mockResolvedValueOnce({ count: 2 })
+      .mockResolvedValueOnce({ count: 1 });
+    mockReviewAggregate.mockResolvedValue({
+      _count: { _all: 1 },
+      _sum: { rating: 4 },
+    });
+    mockExecuteRaw.mockResolvedValue(3);
+
+    const result = await runResellerRetention(NOW);
+
+    expect(result).toMatchObject({ reviewsDeleted: 3, attemptsDeleted: 3 });
+    const select = sqlOf(mockQueryRaw.mock.calls[0]!);
+    // deleted accounts only: a deactivated one (24 h grace) keeps its review
+    expect(select).toContain('"deletedAt" IS NOT NULL');
+    expect(select).not.toContain('isActive');
+    expect(mockReviewDeleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ['rev-1', 'rev-2'] } },
+    });
+    expect(sqlOf(mockQueryRaw.mock.calls[1]!)).toContain('FOR UPDATE');
+    expect(mockProfileUpdate).toHaveBeenCalledWith({
+      where: { id: 'res-1' },
+      data: { ratingCount: 1, ratingSum: 4, ratingRank: 0 },
+    });
+    expect(mockProfileUpdate).toHaveBeenCalledTimes(2);
+    const removed = sqlOf(mockExecuteRaw.mock.calls[0]!);
+    expect(removed).toContain('DELETE FROM "ResellerCodeAttempt"');
+    expect(removed).toContain('"deletedAt" IS NOT NULL');
+  });
+
+  it('does nothing on a second run', async () => {
+    const result = await runResellerRetention(NOW);
+    expect(result).toMatchObject({ reviewsDeleted: 0, attemptsDeleted: 0 });
+    expect(mockReviewDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it('never touches claim data or code reports (D19), and a failure stops nothing else', async () => {
+    mockQueryRaw.mockRejectedValueOnce(new Error('db'));
+    mockAuditUpdateMany.mockResolvedValue({ count: 7 });
+    const result = await runResellerRetention(NOW);
+    expect(result).toMatchObject({ reviewsDeleted: 0, ipsCleared: 7 });
+    for (const file of ['retention.ts', 'review-retention.ts']) {
+      const source = require('fs').readFileSync(
+        `lib/reseller/${file}`,
+        'utf8'
+      ) as string;
+      expect(source).not.toMatch(/resellerCodeReport|claimedByUserId/);
+    }
   });
 });

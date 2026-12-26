@@ -10,6 +10,41 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-25 subscription-missing-in-stripe -->
+
+> **Billing page no longer offers dead Stripe actions (2026-12-25): merged to `main` (PR 677, `23bc9b35`) and
+> deployed.** `GET /api/subscription` had logged `No such subscription` since 2026-12-13.
+> **Needs from Davin:** look up the live webhook that found no row (see [waiting-on](../waiting-on.md)).
+> **Changed & verified:** for `resource_missing` on the subscription lookup, `app/api/subscription/route.ts` returns no
+> actions, no renewal and no period end, and writes nothing (a wrong key would answer the same for everyone). Four new
+> cases in `subscription-get.test.ts`, the two behaviour ones red before. Types, lint, `next build`, root Jest 973
+> suites / 29599 passed (6 / 104 skipped) by hand; 29 PR checks green.
+> **Cause and repair:** production rows still held Stripe **test-mode** ids from before the live keys. Davin ran one SQL
+> statement: three test accounts are now FREE with the ids cleared, with no invoice or commission rows behind them.
+> Before any change of Stripe account, check every stored id against the new key.
+> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged); no runtime errors
+> in the first minutes; `/` and `/pricing` 200, the billing APIs 401 signed out. The migration-history check failed on the
+> known unapplied `20261114000000_add_trendline_context_tables`.
+> **Unconfirmed / found:** the signed-in billing page was not opened in a browser. The page shows PRO with no buttons and
+> no explanation in this case. The commit and first push ran without hooks (new worktree, no `.husky/_`).
+
+<!-- session 2026-12-25 theme-toggle-stale-tab -->
+
+> **Theme toggle no longer replaces the site with the error page (2026-12-25): merged to `main` (PR 675, `4a5f812d`) and
+> deployed.**
+> **Needs from Davin:** None for this fix. A tab opened before the deploy still runs the old code: reload it once.
+> **Changed & verified:** `appearance-provider.tsx` catches a failed save; `appearance-provider-save-failure.test.tsx`
+> failed before and passes after; all 29 PR checks green. Reproduced before the fix with a tab opened before a deploy
+> (`UnrecognizedActionError`).
+> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged); no error logs on the
+> new deployment when read. On davintrade.app the toggle saved (200), and with the save faked to fail the theme still
+> changed and the page stayed. The migration-history check failed on the known unapplied
+> `20261114000000_add_trendline_context_tables`.
+> **Unconfirmed / found:** `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` is now set for Production (checked by name only). Not yet
+> shown that action ids survive a deploy: the theme save id began `409f7e0c` on this one, so compare after the next. In an
+> old tab the choice is still not saved until reload. The global error page stays in English for an Arabic visitor
+> (separate session).
+
 <!-- session 2026-12-25 reseller-claim-activation -->
 
 > **Reseller claim on redeem (2026-12-25): a buyer can register an unpaid code and gets PRO once the wholesale payment is confirmed; fake, cancelled and reused codes warn at once. Merged to `main` (PR 672, `8c16b69c`) and deployed; the claim switch is off.**
@@ -670,3 +705,18 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > **Rulings:** a burst of signals when the 5 s gap allows makes one call now and at most one follow-up (not exactly one): a signal that lands during a call cannot know the call already saw the new state; a burst inside the gap makes exactly one call at its end.
 > **Manual check (Davin, dev environment, operation-service deployed, seeded dev user on a code plan):** (1) open `/usage` in tab A, redeem a code in tab B: the chip and the new history row appear in about 3 to 10 s; (2) set `PRO_COUNTDOWN_PUSH_ENABLED=false` and reload: the chip takes up to 30 s and no socket is opened (Network panel); (3) stop operation-service: polling takes over with no error shown; (4) a card, bank-transfer, partner, trial and FREE user: no token request, no socket; (5) let a code plan run out and the hourly check withdraw it: the page drops the meter within seconds of the job.
 > **Unconfirmed / found:** nothing was run against a live Redis, a live gateway or a signed-in browser (the gateway end-to-end test uses an in-memory Redis double). The push cannot be faster than money-service's 5-second outbox poll.
+
+<!-- session 2026-12-25 realtime-duplicate-delivery -->
+
+> **Realtime events arrive once when two `operation-service` instances run (2026-12-25): merged to `main` (PR 680,
+> `f9dd8caf`) and deployed.** Each browser used to get one copy per instance, so twice during every deploy.
+> **Needs from Davin:** None.
+> **Changed & verified:** `realtime.gateway.ts` sends `notification`, `alert_fired` and `pro_time_changed` with
+> `server.local`, to its own sockets only. A two-instance test on one Redis got two copies before and one after.
+> `operation-service` types, tests (1518 passed, 15 skipped) and build; 57 PR checks green.
+> **After the merge:** `operation-service` and its worker deployed, the other Railway services were skipped, Vercel
+> passed; `/health` and the socket.io handshake answered 200, and the new instance subscribed to its three channels.
+> The migration-history check failed on the known unapplied `20261114000000_add_trendline_context_tables`.
+> **Unconfirmed / found:** no real alert was fired on Production. The shutdown-order fix is separate work; once it
+> is on `main`, the `adapter.close` stub in `realtime.gateway.fanout.spec.ts` can go. The first case of
+> `lazy-charts.test.tsx` took 51 s against its 30 s limit and failed one push while another test run was going.

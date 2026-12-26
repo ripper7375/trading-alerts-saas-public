@@ -75,6 +75,8 @@ const PAYOUT_MODELS = [
 
 // Claim on redeem (Stage 1): buyers' reports of suspect codes, monolith-only.
 const CODE_REPORT_MODEL = 'ResellerCodeReport';
+// Ratings and reviews (Stage 2), monolith-only.
+const REVIEW_MODELS = ['ResellerReview', 'ResellerCodeAttempt'];
 
 describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => {
   it.each(MODELS)('declares model %s', (name) => {
@@ -96,6 +98,7 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
         PLATFORM_CONNECTION_MODEL,
         ...PAYOUT_MODELS,
         CODE_REPORT_MODEL,
+        ...REVIEW_MODELS,
       ].sort()
     );
     expect(schema).not.toMatch(/\nenum Reseller/);
@@ -505,6 +508,10 @@ const M3_DROPPED_FIELDS: Record<(typeof M3_MIRRORED)[number], string[]> = {
     'platformConnections',
     // Claim on redeem: the admin's raised ceiling, read only by the monolith
     'raisedUnpaidCap',
+    // Ratings and reviews: the rating totals, written and read only by the monolith
+    'ratingCount',
+    'ratingSum',
+    'ratingRank',
   ],
   ResellerContract: ['batches', 'videoSubmissions'],
   // Claim on redeem: the buyer's registration, written and read only by the monolith

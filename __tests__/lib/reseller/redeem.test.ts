@@ -324,6 +324,7 @@ describe('a clean redemption', () => {
       durationDays: 30,
       stacked: false,
       carriedDays: 0,
+      resellerId: 'res-1',
     });
   });
 
@@ -829,6 +830,7 @@ describe('claim on redeem (an unfunded code)', () => {
       ok: true,
       waiting: true,
       codeId: 'code-1',
+      resellerId: 'res-1',
     });
     expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith({
       where: {
@@ -883,6 +885,7 @@ describe('claim on redeem (an unfunded code)', () => {
       ok: true,
       waiting: true,
       codeId: 'code-1',
+      resellerId: 'res-1',
     });
     expect(mockDb.$transaction).not.toHaveBeenCalled();
     expect(mockRecordFailure).not.toHaveBeenCalled();
@@ -997,5 +1000,51 @@ describe('claim on redeem (an unfunded code)', () => {
       code: 'CODE_ALREADY_REDEEMED',
       mine: true,
     });
+  });
+});
+
+/** For the review record: the route needs to know which genuine code was tried. Server only. */
+describe('a refusal about a genuine code names the code and its reseller', () => {
+  const found = (over: Record<string, unknown>) =>
+    mockDb.resellerCode.findUnique.mockResolvedValue({
+      id: 'code-1',
+      resellerId: 'res-1',
+      ...over,
+    });
+  const genuine = { codeId: 'code-1', resellerId: 'res-1' };
+
+  it.each([
+    [{ status: 'REDEEMED' }, 'CODE_ALREADY_REDEEMED'],
+    [{ status: 'REVOKED' }, 'CODE_UNAVAILABLE'],
+    [{ status: 'EXPIRED' }, 'CODE_UNAVAILABLE'],
+    [
+      { status: 'ACTIVE', claimedByUserId: 'someone-else' },
+      'CODE_CLAIMED_BY_ANOTHER',
+    ],
+  ])('%o', async (row, code) => {
+    found(row);
+    expect(await redeem()).toMatchObject({ ok: false, code, ...genuine });
+  });
+
+  it('also when the code is taken between the look-up and the lock', async () => {
+    mockDb.resellerCode.findUnique
+      .mockResolvedValueOnce({
+        id: 'code-1',
+        status: 'ACTIVE',
+        resellerId: 'res-1',
+      })
+      .mockResolvedValue(codeRow({ status: 'REDEEMED' }));
+    expect(await redeem()).toMatchObject({
+      ok: false,
+      code: 'CODE_ALREADY_REDEEMED',
+      ...genuine,
+    });
+  });
+
+  it('names nothing for an unknown code', async () => {
+    mockDb.resellerCode.findUnique.mockResolvedValue(null);
+    const result = await redeem();
+    expect(result).not.toHaveProperty('codeId');
+    expect(result).not.toHaveProperty('resellerId');
   });
 });

@@ -12,7 +12,8 @@
  *   CYCLE_PG_URL         a postgres URL on localhost or 127.0.0.1 (anything else is refused)
  *   CYCLE_PG_ALLOW_WIPE  "yes": it EMPTIES the two application tables and inserts tagged rows
  * The database needs the whole migration history (`prisma migrate deploy`); for the grant test, the
- * `money_svc` role with prisma/roles/roles.sql.
+ * `money_svc` and `core_app` roles from prisma/roles/roles.sql (it expects a database named
+ * `railway`).
  * Run: CYCLE_PG_URL=... CYCLE_PG_ALLOW_WIPE=yes npx jest --testMatch '**\/__tests__/lib/reseller/application.pg.spec.ts' --coverage=false
  */
 
@@ -57,6 +58,8 @@ import {
 import { submitApplicationSchema } from '@/lib/reseller/application-schemas';
 import { runResellerRetention } from '@/lib/reseller/retention';
 
+import { makeTronAddress } from '../../helpers/tron-address';
+
 const URL = process.env['CYCLE_PG_URL'] ?? '';
 const enabled = URL !== '' && process.env['CYCLE_PG_ALLOW_WIPE'] === 'yes';
 if (
@@ -68,9 +71,8 @@ if (
 const suite = enabled ? describe : describe.skip;
 
 const RUN = randomBytes(4).toString('hex');
-const BASE58 = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-const wallet = (): string =>
-  `T${Array.from(randomBytes(33), (b) => BASE58[b % BASE58.length]).join('')}`;
+/** A new valid address each call: the schema checks the Base58Check checksum. */
+const wallet = (): string => makeTronAddress(randomBytes(8).toString('hex'));
 
 suite('reseller applications on PostgreSQL', () => {
   let db: Client;

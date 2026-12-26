@@ -14,8 +14,10 @@ const findFirst = jest.fn();
 const findMany = jest.fn();
 const count = jest.fn();
 const groupBy = jest.fn();
+const findCodes = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
+    resellerCode: { findMany: (...args: unknown[]) => findCodes(...args) },
     resellerProfile: {
       findFirst: (...args: unknown[]) => findFirst(...args),
       findMany: (...args: unknown[]) => findMany(...args),
@@ -33,6 +35,7 @@ import {
   normalizeHandleQuery,
   resolveDirectoryStatus,
   searchDirectory,
+  ratingAverageOf,
   verifiedSinceYearMonth,
   type ContractWindow,
   type DirectoryProfileRow,
@@ -86,6 +89,7 @@ beforeEach(() => {
   count.mockResolvedValue(0);
   findMany.mockResolvedValue([]);
   findFirst.mockResolvedValue(null);
+  findCodes.mockResolvedValue([]);
 });
 
 describe('resolveDirectoryStatus', () => {
@@ -277,6 +281,9 @@ describe('the Prisma select is an allowlist', () => {
         'primaryChannelUrl',
         'primaryPlatform',
         'publicListing',
+        // ratings and reviews: shown as a count and an average, only while reviews are on
+        'ratingCount',
+        'ratingSum',
         'status',
       ].sort()
     );
@@ -310,13 +317,17 @@ describe('the Prisma select is an allowlist', () => {
 
 describe('directoryQuerySchema', () => {
   it('defaults to page 1 of 24 and all countries', () => {
-    expect(directoryQuerySchema.parse({})).toEqual({ page: 1, pageSize: 24 });
+    expect(directoryQuerySchema.parse({})).toEqual({
+      page: 1,
+      pageSize: 24,
+      sort: 'handle',
+    });
   });
 
   it('treats empty query-string values as not given', () => {
     expect(
       directoryQuerySchema.parse({ country: '', q: '  ', page: '' })
-    ).toEqual({ page: 1, pageSize: 24 });
+    ).toEqual({ page: 1, pageSize: 24, sort: 'handle' });
   });
 
   it('upper-cases and trims the country, trims q', () => {
@@ -530,5 +541,132 @@ describe('listDirectoryCountries', () => {
       status: 'ACTIVE',
       publicListing: { is: { isPublished: true } },
     });
+  });
+});
+
+describe('ratings and punctuality in the directory', () => {
+  const rated = (over: Record<string, unknown> = {}) =>
+    row({ ratingCount: 3, ratingSum: 13, ...over } as never);
+  const reputation = { paidOnTimePct: 80 };
+  const paidClaims = (handle: string) =>
+    Array.from({ length: 5 }, () => ({
+      claimedAt: day(-10),
+      contract: { remittanceSlaHours: 48 },
+      settlement: {
+        status: 'CONFIRMED',
+        cutoffBatchDate: day(-9),
+        createdAt: day(-10),
+        paidAt: day(-9),
+      },
+      reseller: { partnerHandle: handle },
+    }));
+
+  it.each([
+    [2, 10, null],
+    [3, 13, 4.3],
+    [4, 17, 4.3],
+    [10, 40, 4],
+  ])('%i reviews summing to %i average %s', (n, sum, average) => {
+    expect(ratingAverageOf(n, sum)).toBe(average);
+  });
+
+  it('reads the rating totals and still never the id', () => {
+    expect(DIRECTORY_PROFILE_SELECT).toMatchObject({
+      ratingCount: true,
+      ratingSum: true,
+    });
+    expect(DIRECTORY_PROFILE_SELECT).not.toHaveProperty('id');
+  });
+
+  it('adds nothing while reviews are off', () => {
+    expect(buildDirectoryItem(rated(), NOW)).not.toHaveProperty('ratingCount');
+  });
+
+  it('shows the count alone under 3 reviews, the average from 3', () => {
+    expect(
+      buildDirectoryItem(
+        rated({ ratingCount: 2, ratingSum: 9 }),
+        NOW,
+        reputation
+      )
+    ).toMatchObject({ ratingCount: 2, paidOnTimePct: 80 });
+    expect(
+      buildDirectoryItem(
+        rated({ ratingCount: 2, ratingSum: 9 }),
+        NOW,
+        reputation
+      )
+    ).not.toHaveProperty('ratingAverage');
+    expect(buildDirectoryItem(rated(), NOW, reputation)).toMatchObject({
+      ratingCount: 3,
+      ratingAverage: 4.3,
+    });
+  });
+
+  it('leaves the share out when there is none', () => {
+    expect(
+      buildDirectoryItem(rated(), NOW, { paidOnTimePct: null })
+    ).not.toHaveProperty('paidOnTimePct');
+  });
+
+  it.each([
+    ['suspended', { status: 'SUSPENDED' }],
+    ['former', { status: 'TERMINATED' }],
+    ['unlisted', { publicListing: null }],
+  ])('shows no rating for a %s partner', (_, over) => {
+    const item = buildDirectoryItem(rated(over), NOW, reputation)!;
+    for (const key of ['ratingCount', 'ratingAverage', 'paidOnTimePct']) {
+      expect(item).not.toHaveProperty(key);
+    }
+  });
+
+  it('searches without reputation and ignores the sort while reviews are off', async () => {
+    count.mockResolvedValue(1);
+    findMany.mockResolvedValue([rated()]);
+    const page = await searchDirectory(
+      directoryQuerySchema.parse({ sort: 'rating' }),
+      NOW
+    );
+    expect(findMany.mock.calls[0][0].orderBy).toEqual({
+      partnerHandle: 'asc',
+    });
+    expect(page.items[0]).not.toHaveProperty('ratingCount');
+    expect(findCodes).not.toHaveBeenCalled();
+  });
+
+  it('adds reputation and sorts by rating, the exact handle still first', async () => {
+    findFirst.mockResolvedValue(rated({ partnerHandle: 'ZED' }));
+    count.mockResolvedValue(1);
+    findMany.mockResolvedValue([rated({ partnerHandle: 'ZEDD' })]);
+    findCodes.mockResolvedValue([...paidClaims('ZED')]);
+
+    const page = await searchDirectory(
+      directoryQuerySchema.parse({ q: 'zed', sort: 'rating' }),
+      NOW,
+      { reviews: true }
+    );
+
+    expect(findMany.mock.calls[0][0].orderBy).toEqual([
+      { ratingRank: 'desc' },
+      { ratingCount: 'desc' },
+      { partnerHandle: 'asc' },
+    ]);
+    expect(page.items.map((item) => item.partnerHandle)).toEqual([
+      'ZED',
+      'ZEDD',
+    ]);
+    expect(page.items[0]).toMatchObject({
+      ratingAverage: 4.3,
+      paidOnTimePct: 100,
+    });
+    expect(page.items[1]).not.toHaveProperty('paidOnTimePct');
+  });
+
+  it('accepts only the two sort orders', () => {
+    expect(directoryQuerySchema.parse({}).sort).toBe('handle');
+    expect(directoryQuerySchema.parse({ sort: '' }).sort).toBe('handle');
+    expect(directoryQuerySchema.safeParse({ sort: 'price' }).success).toBe(
+      false
+    );
   });
 });

@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-25
+updated_at: 2026-12-26
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -77,37 +77,25 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
-<!-- session 2026-12-25 subscription-missing-in-stripe -->
+<!-- session 2026-12-26 reseller-reviews-stage2 -->
 
-> **Billing page no longer offers dead Stripe actions (2026-12-25): merged to `main` (PR 677, `23bc9b35`) and
-> deployed.** `GET /api/subscription` had logged `No such subscription` since 2026-12-13.
-> **Needs from Davin:** look up the live webhook that found no row (see [waiting-on](./waiting-on.md)).
-> **Changed & verified:** for `resource_missing` on the subscription lookup, `app/api/subscription/route.ts` returns no
-> actions, no renewal and no period end, and writes nothing (a wrong key would answer the same for everyone). Four new
-> cases in `subscription-get.test.ts`, the two behaviour ones red before. Types, lint, `next build`, root Jest 973
-> suites / 29599 passed (6 / 104 skipped) by hand; 29 PR checks green.
-> **Cause and repair:** production rows still held Stripe **test-mode** ids from before the live keys. Davin ran one SQL
-> statement: three test accounts are now FREE with the ids cleared, with no invoice or commission rows behind them.
-> Before any change of Stripe account, check every stored id against the new key.
-> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged); no runtime errors
-> in the first minutes; `/` and `/pricing` 200, the billing APIs 401 signed out. The migration-history check failed on the
-> known unapplied `20261114000000_add_trendline_context_tables`.
-> **Unconfirmed / found:** the signed-in billing page was not opened in a browser. The page shows PRO with no buttons and
-> no explanation in this case. The commit and first push ran without hooks (new worktree, no `.husky/_`).
+> **Reseller ratings and reviews, Stage 2 (2026-12-26): built on `feat/reseller-reviews-stage2`, not pushed, not merged.**
+> **Needs from Davin:** decide whether a fresh reviewer should read the branch; then push; apply
+> `20261227000000_reseller_reviews` before merging (merging deploys); lawyer check before the switch.
+> **Changed & verified:** one rating per customer and reseller, public reviews page, moderation queues, portal tab,
+> all behind `reseller_reviews_enabled` (off). `TZ=UTC` tests, `tsc`, lint, build and a local walk-through passed
+> ([handoff](../../docs/handoffs/2026-12-26-reseller-ratings.md)).
+> **Unconfirmed / found:** self-review only; `application.pg.spec.ts` already fails on `main` (invalid test wallet).
 
-<!-- session 2026-12-25 theme-toggle-stale-tab -->
+<!-- session 2026-12-25 operation-service-shutdown -->
 
-> **Theme toggle no longer replaces the site with the error page (2026-12-25): merged to `main` (PR 675, `4a5f812d`) and
-> deployed.**
-> **Needs from Davin:** None for this fix. A tab opened before the deploy still runs the old code: reload it once.
-> **Changed & verified:** `appearance-provider.tsx` catches a failed save; `appearance-provider-save-failure.test.tsx`
-> failed before and passes after; all 29 PR checks green. Reproduced before the fix with a tab opened before a deploy
-> (`UnrecognizedActionError`).
-> **After the merge:** Vercel deployed; every Railway service was skipped (watched paths unchanged); no error logs on the
-> new deployment when read. On davintrade.app the toggle saved (200), and with the save faked to fail the theme still
-> changed and the page stayed. The migration-history check failed on the known unapplied
-> `20261114000000_add_trendline_context_tables`.
-> **Unconfirmed / found:** `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` is now set for Production (checked by name only). Not yet
-> shown that action ids survive a deploy: the theme save id began `409f7e0c` on this one, so compare after the next. In an
-> old tab the choice is still not saved until reload. The global error page stays in English for an Arabic visitor
-> (separate session).
+> **`operation-service` shutdown crash fixed (2026-12-25): PR open from `fix/operation-service-shutdown-redis-order`,
+> not merged.**
+> **Needs from Davin:** approve the merge (merging deploys; no migration, grant or environment change).
+> **Changed & verified:** the gateway and `RedisService` quit Redis in `onApplicationShutdown`, after the websocket and
+> HTTP servers close; the socket.io adapter unsubscribes only while its connection is ready. New
+> `realtime.gateway.shutdown.spec.ts` and `test/redis-server-fake.ts` failed before the fix. On the latest `main`,
+> `operation-service` `tsc`, build and Jest passed (counts in the PR). Local Docker, real Redis, SIGTERM: unfixed exit 1 with
+> the production stack; fixed exit 0 with a client connected, with Redis down, and in the worker.
+> **Unconfirmed / found:** not observed on Railway; the first deploy with this fix still crashes once, in the instance
+> being replaced. Duplicate alerts across instances: fixed, merged (PR 680).

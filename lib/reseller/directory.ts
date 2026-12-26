@@ -27,11 +27,14 @@ import { z } from 'zod';
 
 import { prisma } from '@/lib/db/prisma';
 import { MESSAGING_CHANNELS } from '@/lib/reseller/application-constants';
+import { onTimeShareByHandle } from '@/lib/reseller/punctuality';
 import { parseHttpsUrl } from '@/lib/reseller/urls';
 
 export const DIRECTORY_MAX_PAGE_SIZE = 24;
 export const DIRECTORY_MAX_PAGE = 500;
 export const DIRECTORY_MAX_QUERY_LENGTH = 64;
+/** A rating average is shown (and sorted on) from this many published reviews. */
+export const RATING_MIN_REVIEWS = 3;
 /** A substring search shorter than this would just be a browse in disguise. */
 export const DIRECTORY_MIN_SUBSTRING_LENGTH = 2;
 
@@ -54,6 +57,11 @@ export interface DirectoryItem {
   publicContactHandle?: string;
   /** `YYYY-MM` (UTC) of the first contract start; never an exact date or a contract number. */
   verifiedSinceYearMonth?: string;
+  /** Ratings (only while reviews are on): published reviews, their average from 3 of them, and
+   * the share of registered codes paid for in time over 90 days, from 5 claims. */
+  ratingCount?: number;
+  ratingAverage?: number;
+  paidOnTimePct?: number;
 }
 
 export interface DirectoryPage {
@@ -111,6 +119,11 @@ export const directoryQuerySchema = z
         .min(1)
         .max(DIRECTORY_MAX_PAGE_SIZE)
         .default(DIRECTORY_MAX_PAGE_SIZE)
+    ),
+    /** `rating` is ignored while reviews are off. */
+    sort: z.preprocess(
+      emptyToUndefined,
+      z.enum(['handle', 'rating']).default('handle')
     ),
   })
   .strict();
@@ -223,6 +236,8 @@ export const DIRECTORY_PROFILE_SELECT = {
   status: true,
   primaryPlatform: true,
   primaryChannelUrl: true,
+  ratingCount: true,
+  ratingSum: true,
   contracts: {
     where: { status: { in: [...PAST_OR_LIVE_CONTRACT_STATUSES] } },
     select: { status: true, startDate: true, endDate: true },
@@ -241,13 +256,21 @@ export type DirectoryProfileRow = Prisma.ResellerProfileGetPayload<{
   select: typeof DIRECTORY_PROFILE_SELECT;
 }>;
 
+/** The average with one decimal, or null under 3 reviews. */
+export function ratingAverageOf(count: number, sum: number): number | null {
+  if (count < RATING_MIN_REVIEWS) return null;
+  return Math.round((sum * 10) / count) / 10;
+}
+
 /**
  * The card for one partner. A partner that is not VERIFIED_ACTIVE, or whose listing is missing or
  * unpublished, gets the minimal card (handle, country, status) and never any contact data.
  */
 export function buildDirectoryItem(
   row: DirectoryProfileRow,
-  now: Date
+  now: Date,
+  /** Given only while reviews are on. */
+  reputation?: { paidOnTimePct: number | null }
 ): DirectoryItem | null {
   const status = resolveDirectoryStatus(row.status, row.contracts, now);
   if (status === null) return null;
@@ -281,6 +304,14 @@ export function buildDirectoryItem(
   }
   const since = verifiedSinceYearMonth(row.contracts, now);
   if (since) item.verifiedSinceYearMonth = since;
+  if (reputation) {
+    item.ratingCount = row.ratingCount;
+    const average = ratingAverageOf(row.ratingCount, row.ratingSum);
+    if (average !== null) item.ratingAverage = average;
+    if (reputation.paidOnTimePct !== null) {
+      item.paidOnTimePct = reputation.paidOnTimePct;
+    }
+  }
   return item;
 }
 
@@ -289,6 +320,8 @@ export function buildDirectoryItem(
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 export type SellerCard = DirectoryItem & {
+  /** Set while reviews are on for a verified, listed seller: the card links to the reviews. */
+  hasReviewsPage?: true;
   /** Only for a holder of this seller's genuine code, once the seller is no longer authorized. */
   formerContact?: {
     publicContactChannel: string;
@@ -356,22 +389,23 @@ function browseWhere(
 
 export async function searchDirectory(
   query: DirectoryQuery,
-  now: Date = new Date()
+  now: Date = new Date(),
+  opts: { reviews?: boolean } = {}
 ): Promise<DirectoryPage> {
+  const reviews = opts.reviews === true;
   const { country, page, pageSize } = query;
   const handleQuery = normalizeHandleQuery(query.q);
   const verifying = handleQuery.length > 0;
 
   // The exact-handle answer (any post-onboarding status), page 1 first slot.
-  let exact: DirectoryItem | null = null;
-  if (verifying) {
-    const row = await prisma.resellerProfile.findFirst({
-      where: { partnerHandle: handleQuery },
-      select: DIRECTORY_PROFILE_SELECT,
-    });
-    exact = row ? buildDirectoryItem(row, now) : null;
-  }
-  const exactCount = exact ? 1 : 0;
+  const exactRow = verifying
+    ? await prisma.resellerProfile.findFirst({
+        where: { partnerHandle: handleQuery },
+        select: DIRECTORY_PROFILE_SELECT,
+      })
+    : null;
+  const exactCount =
+    exactRow && buildDirectoryItem(exactRow, now) !== null ? 1 : 0;
 
   // Substring matches: published, verified partners only, never the exact one again.
   let where: Prisma.ResellerProfileWhereInput = browseWhere(country, now);
@@ -413,17 +447,40 @@ export async function searchDirectory(
           prisma.resellerProfile.findMany({
             where,
             select: DIRECTORY_PROFILE_SELECT,
-            orderBy: { partnerHandle: 'asc' },
+            orderBy:
+              reviews && query.sort === 'rating'
+                ? [
+                    { ratingRank: 'desc' },
+                    { ratingCount: 'desc' },
+                    { partnerHandle: 'asc' },
+                  ]
+                : { partnerHandle: 'asc' },
             skip,
             take,
           }),
         ])
       : [await prisma.resellerProfile.count({ where }), []];
 
+  const shown = [...(exactCount && page === 1 ? [exactRow!] : []), ...rows];
+  const shares = reviews
+    ? await onTimeShareByHandle(
+        shown.map((row) => row.partnerHandle),
+        now
+      )
+    : null;
+  const card = (row: DirectoryProfileRow): DirectoryItem | null =>
+    buildDirectoryItem(
+      row,
+      now,
+      shares
+        ? { paidOnTimePct: shares.get(row.partnerHandle) ?? null }
+        : undefined
+    );
+
   const items: DirectoryItem[] = [];
-  if (exact && page === 1) items.push(exact);
+  if (exactCount && page === 1) items.push(card(exactRow!)!);
   for (const row of rows) {
-    const item = buildDirectoryItem(row, now);
+    const item = card(row);
     // A browse row is verified by construction; this only guards a status race between queries.
     if (item && item.status === 'VERIFIED_ACTIVE') items.push(item);
   }

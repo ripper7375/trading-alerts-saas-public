@@ -31,6 +31,18 @@ export class UserBanConfigService {
     return (await this.get('user_ban.terminate.undo_hours')) as number;
   }
 
+  /** 2 turns on the two-person rule (design UB-D21); the service says when it is ignored. */
+  async terminateRequiredApprovals(): Promise<1 | 2> {
+    return (await this.get('user_ban.terminate.required_approvals')) as 1 | 2;
+  }
+
+  /** The admins who may request or approve a terminate; empty means every admin. */
+  async terminateAllowedAdminIds(): Promise<ReadonlySet<string>> {
+    return new Set(
+      (await this.get('user_ban.terminate.allowed_admin_ids')) as string[]
+    );
+  }
+
   async signalsTerminatedMonths(): Promise<number> {
     return (await this.get(
       'user_ban.retention.signals_terminated_months'
