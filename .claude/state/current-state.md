@@ -70,6 +70,8 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
+- **User ban (2026-12-26):** UB-1, UB-2 and UB-3a are merged and deployed; UB-3b is in progress. Design and orders
+  are private (gitignored folder `davintrade-user-ban/`).
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
@@ -77,11 +79,22 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-26 user-ban-progress-and-merge-queue -->
+
+> **User ban: foundations, enforcement and the admin sign-in (UB-1, UB-2, UB-3a) are on `main` and deployed; no real
+> account has been banned (2026-12-26).**
+> **Needs from Davin:** nothing for the merged work; before the first real ban see [waiting-on](./waiting-on.md).
+> **Changed & verified:** PRs #621 and #624 (schema, shared code), #654 and #668 (refusal at every gate; ban, unban and
+> terminate), #679 (`f2d42860`, admin sign-in for the ban routes, which no longer accept the service token). The merge
+> queue of 2026-12-25 (#681, #679, #682, #683, #684) is merged and deployed; after it `operation-service` answered
+> `/health` 200, and the ban route had answered 401 without credentials.
+> **Unconfirmed / found:** no ban and no admin-session call was made on Production; #683 (global error page) was not
+> opened in a browser there. UB-3b (read-only admin pages) is in progress in its own session.
+
 <!-- session 2026-12-25 operation-service-shutdown -->
 
-> **`operation-service` shutdown crash fixed (2026-12-25): PR open from `fix/operation-service-shutdown-redis-order`,
-> not merged.**
-> **Needs from Davin:** approve the merge (merging deploys; no migration, grant or environment change).
+> **`operation-service` shutdown crash fixed (2026-12-25): merged to `main` (PR 684, `48ed8371`) and deployed.**
+> **Needs from Davin:** None.
 > **Changed & verified:** the gateway and `RedisService` quit Redis in `onApplicationShutdown`, after the websocket and
 > HTTP servers close; the socket.io adapter unsubscribes only while its connection is ready. New
 > `realtime.gateway.shutdown.spec.ts` and `test/redis-server-fake.ts` failed before the fix. On the latest `main`,
@@ -89,18 +102,3 @@ Full historical details of earlier builds live in
 > the production stack; fixed exit 0 with a client connected, with Redis down, and in the worker.
 > **Unconfirmed / found:** not observed on Railway; the first deploy with this fix still crashes once, in the instance
 > being replaced. Duplicate alerts across instances: fixed, merged (PR 680).
-
-<!-- session 2026-12-25 realtime-duplicate-delivery -->
-
-> **Realtime events arrive once when two `operation-service` instances run (2026-12-25): merged to `main` (PR 680,
-> `f9dd8caf`) and deployed.** Each browser used to get one copy per instance, so twice during every deploy.
-> **Needs from Davin:** None.
-> **Changed & verified:** `realtime.gateway.ts` sends `notification`, `alert_fired` and `pro_time_changed` with
-> `server.local`, to its own sockets only. A two-instance test on one Redis got two copies before and one after.
-> `operation-service` types, tests (1518 passed, 15 skipped) and build; 57 PR checks green.
-> **After the merge:** `operation-service` and its worker deployed, the other Railway services were skipped, Vercel
-> passed; `/health` and the socket.io handshake answered 200, and the new instance subscribed to its three channels.
-> The migration-history check failed on the known unapplied `20261114000000_add_trendline_context_tables`.
-> **Unconfirmed / found:** no real alert was fired on Production. The shutdown-order fix is separate work; once it
-> is on `main`, the `adapter.close` stub in `realtime.gateway.fanout.spec.ts` can go. The first case of
-> `lazy-charts.test.tsx` took 51 s against its 30 s limit and failed one push while another test run was going.

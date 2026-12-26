@@ -42,6 +42,11 @@ search it with `Grep` instead of bulk-reading.
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set on Vercel, setting them together;
   (3) turn on `sample_code_link_check_enabled` alone, review what it records, then decide on
   `sample_code_link_check_enforce`.
+- **User ban: before the first real ban (2026-12-26) - OPEN (Davin):** (1) do not ban an affiliate or reseller on
+  Production until the private money order UB-2M is approved and merged, or hold their payouts by hand; (2) if a ban
+  answers that the gate failed, send it again; (3) confirm the web app and the services use the same Redis and the
+  outbox publisher is on; (4) set `UB_KEYRING` before the appeal unit (UB-4). There is no staging web app, so units
+  are rehearsed locally.
 - **Reseller payments: withholding tax (WHT) - to build later (Davin, 2026-12-24), not in Phase 1:** nothing
   calculates or deducts it; a bonus is paid in full. Needed: per-payment calculation by income type and payee,
   deduction before transfer, the payee's tax ID, the WHT certificate (50 ทวิ), monthly filing and remittance to

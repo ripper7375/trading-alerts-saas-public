@@ -30,6 +30,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-25 realtime-duplicate-delivery: realtime events arrive once with two instances, merged to `main` (PR 680, `f9dd8caf`)                                                                            |
 | ad-hoc      | 2026-12-25 subscription-missing-in-stripe: no dead Stripe actions on the billing page, merged to `main` (PR 677, `23bc9b35`)                                                                             |
 | ad-hoc      | 2026-12-25 theme-toggle-stale-tab: a failed theme save no longer crashes the site, merged to `main` (PR 675, `4a5f812d`)                                                                                 |
 | ad-hoc      | 2026-12-25 reseller-claim-activation: claim on redeem, built on `feat/reseller-claim-stage1`                                                                                                             |
@@ -39,6 +40,7 @@ before commit of the OKF refactor).
 | ad-hoc      | 2026-12-25 chart-share-social: a right-click menu and a share button on each chart, merged to `main` (PR 664, `95a8d68d`)                                                                                |
 | ad-hoc      | 2026-12-25 chart-drawing-toolbar: edit a drawing's style, FREE sees the tools locked, merged (PR 665)                                                                                                    |
 | ad-hoc      | 2026-12-25 chart-image-and-drawing: saving the whole chart as a picture and mouse drawing, merged as PR #662                                                                                             |
+| ad-hoc      | 2026-12-24 redeem-signup-return: a new e-mail user is brought back to finish activating a code, merged (PR 656)                                                                                          |
 | ad-hoc      | 2026-12-23 reseller-view-bonus-m4: monthly Wise payout batches and reseller Wise recipients, behind `RESELLER_WISE_PAYOUT_ENABLED` (off), draft PR                                                       |
 | ad-hoc      | 2026-12-22 reseller-view-bonus-m3: YouTube verification behind `RESELLER_YOUTUBE_API_ENABLED` (off), merged as PR #640                                                                                   |
 | —           | PRO eligibility guardrails (2026-12-21) — Davin's PRO rules audited against the code; the money-loss gaps are closed, a no-card trial may subscribe by card, and a transfer that keeps old days now t... |
