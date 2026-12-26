@@ -50,6 +50,10 @@ tags: [governance, safety, verification, escalation]
     `.claude/protocols/merge-preflight.md` and tell Davin `SAFE TO MERGE` or `DO NOT MERGE`. An
     unapplied migration or grant, or a missing environment variable, means do not merge. Never
     `--admin`, never edit the branch ruleset, never push to `main` directly.
+11. **New commits on `main` → remind Davin to update both computers.** After any merge, and in your
+    first reply when local `main` is behind `origin/main`, give him the three steps of
+    `.claude/protocols/two-machine-update.md` (pull on one computer, wait for Syncthing, run the
+    script on the other) with the commands ready to paste. He runs them.
 
 Also binding everywhere: never modify `overrides`/`pnpm.overrides` in `package.json` outside a
 dedicated PR on `main` (details: `.claude/rules/security-overrides.md`). Never commit or push
