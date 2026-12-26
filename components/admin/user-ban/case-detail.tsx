@@ -1,0 +1,350 @@
+'use client';
+
+/**
+ * One ban case, read only (design §11.3, order UB-3 section 5.2). Every stored text is rendered as
+ * text: no HTML, no links made from it.
+ *
+ * Opening an unseen case posts `seen` once; reading never changes anything by itself.
+ */
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import type { BanActor, BanCaseDetail } from '@/lib/admin/user-ban/types';
+import { useLocale } from '@/lib/context/locale-context';
+import { formatCurrencyAmount } from '@/lib/country-config';
+
+import { BAN_CHANGED_EVENT } from './nav-badge';
+
+/** The USD figures as they are owed, never converted. */
+const usd = (amount: number): string =>
+  formatCurrencyAmount(amount, { currency: 'USD', language: 'en-US' });
+
+function who(actor: BanActor | null): string {
+  if (!actor) return 'System';
+  return actor.name ?? actor.email ?? actor.id;
+}
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <Card className="border-border bg-card">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1 text-sm">{children}</CardContent>
+    </Card>
+  );
+}
+
+function Field({
+  label,
+  children,
+  testId,
+}: {
+  label: string;
+  children: React.ReactNode;
+  testId?: string;
+}): React.ReactElement {
+  return (
+    <div className="flex flex-wrap gap-x-2">
+      <span className="text-muted-foreground">{label}:</span>
+      <span className="break-all" data-testid={testId}>
+        {children}
+      </span>
+    </div>
+  );
+}
+
+function GateWarning({
+  gate,
+}: {
+  gate: BanCaseDetail['gate'];
+}): React.ReactElement | null {
+  if (gate.state === 'match') return null;
+  const expected = gate.shouldBeClosed ? 'refused' : 'allowed';
+  return (
+    <div
+      role="alert"
+      data-testid="gate-warning"
+      className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm"
+    >
+      {gate.state === 'mismatch'
+        ? `Redis and the database disagree. The database says this account is ${expected}; the live gate says otherwise. Re-sync is not part of this console yet.`
+        : `The live gate could not be checked (Redis did not answer). The database says this account is ${expected}.`}
+    </div>
+  );
+}
+
+export function BanCaseDetailView({
+  caseRef,
+}: {
+  caseRef: string;
+}): React.ReactElement {
+  const { formatDateTime } = useLocale();
+  const [data, setData] = useState<BanCaseDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const marked = useRef<string | null>(null);
+
+  useEffect(() => {
+    let stale = false;
+    const load = async (): Promise<void> => {
+      try {
+        const response = await fetch(`/api/admin/user-ban/cases/${caseRef}`, {
+          cache: 'no-store',
+        });
+        if (stale) return;
+        if (!response.ok) {
+          setError(
+            response.status === 404
+              ? 'No such case'
+              : 'The case could not be loaded. Reload the page to try again.'
+          );
+          return;
+        }
+        const body = (await response.json()) as BanCaseDetail;
+        if (stale) return;
+        setData(body);
+        if (body.case.seenAt || marked.current === caseRef) return;
+        marked.current = caseRef;
+        const seen = await fetch(`/api/admin/user-ban/cases/${caseRef}/seen`, {
+          method: 'POST',
+        });
+        if (seen.ok) window.dispatchEvent(new Event(BAN_CHANGED_EVENT));
+      } catch {
+        if (!stale) {
+          setError(
+            'The case could not be loaded. Reload the page to try again.'
+          );
+        }
+      }
+    };
+    void load();
+    return () => {
+      stale = true;
+    };
+  }, [caseRef]);
+
+  const back = (
+    <Link href="/admin/user-ban" className="text-sm underline">
+      ← All cases
+    </Link>
+  );
+
+  if (!data) {
+    return (
+      <div className="space-y-4">
+        {back}
+        {error ? (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        )}
+      </div>
+    );
+  }
+
+  const { case: banCase, user, subscription, affiliate, reseller } = data;
+  const date = (value: string | null): string =>
+    value ? formatDateTime(value) : '—';
+
+  return (
+    <div className="space-y-4">
+      {back}
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="font-mono text-2xl font-bold">{banCase.ref}</h1>
+        <Badge>{banCase.status}</Badge>
+        <span className="text-sm text-muted-foreground">
+          banned {date(banCase.bannedAt)} by {who(banCase.bannedBy)}
+        </span>
+      </div>
+
+      <GateWarning gate={data.gate} />
+      {data.deletionRequest && (
+        <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+          Pending account deletion ({data.deletionRequest.status}), requested{' '}
+          {date(data.deletionRequest.requestedAt)}.
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="User">
+          {user ? (
+            <>
+              <Field label="E-mail">{user.email}</Field>
+              <Field label="Name">{user.name ?? '—'}</Field>
+              <Field label="Tier">{user.tier}</Field>
+              <Field label="Account">
+                {user.accountStatus}
+                {user.isActive ? '' : ' (deactivated)'}
+              </Field>
+              <Field label="Created">{date(user.createdAt)}</Field>
+              <Link href={`/admin/users/${user.id}`} className="underline">
+                Open the user page
+              </Link>
+            </>
+          ) : (
+            <p>This account no longer exists.</p>
+          )}
+        </Section>
+
+        <Section title="Why this ban">
+          <p className="max-h-48 overflow-auto whitespace-pre-wrap break-words">
+            {banCase.summary}
+          </p>
+          <Field label="Trigger">
+            {banCase.trigger} ({banCase.mode})
+          </Field>
+          <Field label="Rules">{banCase.ruleIds.join(', ') || '—'}</Field>
+          <Field label="Score">{banCase.score}</Field>
+          {banCase.accountTakeoverHint && (
+            <p className="text-amber-700 dark:text-amber-300">
+              Possible account takeover: the user may be the victim.
+            </p>
+          )}
+        </Section>
+
+        <Section title="Subscription">
+          {subscription ? (
+            <>
+              <Field label="Status">{subscription.status}</Field>
+              <Field label="Provider">{subscription.provider ?? '—'}</Field>
+              <Field label="Plan">{subscription.planType ?? '—'}</Field>
+              <Field label="Renews or ends">
+                {date(subscription.renewsAt)}
+              </Field>
+              {subscription.cancelAtPeriodEnd && (
+                <p>Set to cancel at the end of the period.</p>
+              )}
+              {subscription.stripeSubscriptionId && (
+                <Field label="Stripe subscription">
+                  {subscription.stripeSubscriptionId}
+                </Field>
+              )}
+              <p className="text-muted-foreground">
+                A ban does not change billing.
+              </p>
+            </>
+          ) : (
+            <p>No subscription.</p>
+          )}
+        </Section>
+
+        <Section title="Partner records">
+          {!affiliate && !reseller && <p>Not an affiliate or reseller.</p>}
+          {affiliate && (
+            <>
+              <Field label="Affiliate">{affiliate.status}</Field>
+              <Field label="Pending commissions">
+                {usd(affiliate.pendingUsd)}
+              </Field>
+              <Field label="Approved, not paid">
+                {usd(affiliate.approvedUnpaidUsd)}
+              </Field>
+            </>
+          )}
+          {reseller && (
+            <>
+              <Field label="Reseller">
+                {reseller.status} ({reseller.partnerHandle})
+              </Field>
+              <Link
+                href={`/admin/resellers/${reseller.profileId}`}
+                className="underline"
+              >
+                Open the reseller and its terminate-for-breach flow
+              </Link>
+              <p className="text-muted-foreground">
+                A ban does not end the reseller contract.
+              </p>
+            </>
+          )}
+        </Section>
+
+        <Section title="Case">
+          <Field label="First opened by an admin">{date(banCase.seenAt)}</Field>
+          {banCase.terminationRequestedBy && (
+            <Field label="Termination requested">
+              by {who(banCase.terminationRequestedBy)},{' '}
+              {date(banCase.terminationRequestedAt)}
+            </Field>
+          )}
+          {banCase.resolution && (
+            <>
+              <Field label="Resolution">
+                {banCase.resolution} by {who(banCase.resolvedBy)},{' '}
+                {date(banCase.resolvedAt)}
+              </Field>
+              <p className="whitespace-pre-wrap break-words">
+                {banCase.resolutionNote}
+              </p>
+            </>
+          )}
+          {banCase.undoUntil && (
+            <Field label="Undo possible until">{date(banCase.undoUntil)}</Field>
+          )}
+          {banCase.probationUntil && (
+            <Field label="Probation until">
+              {date(banCase.probationUntil)}
+            </Field>
+          )}
+          <Field label="Version" testId="case-version">
+            {banCase.version}
+          </Field>
+        </Section>
+
+        <Section title="Evidence">
+          {data.evidence.length === 0 ? (
+            <p>No detection signals: detection is not running yet.</p>
+          ) : (
+            <ul className="max-h-64 space-y-1 overflow-auto">
+              {data.evidence.map((signal) => (
+                <li key={signal.id} className="break-words">
+                  {date(signal.createdAt)} · {signal.ruleId} · {signal.severity}{' '}
+                  · {signal.points} points · {signal.method ?? ''}{' '}
+                  {signal.route ?? ''} {signal.status ?? ''}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
+
+      <Section title="Audit trail">
+        {data.audit.length === 0 ? (
+          <p>No entries.</p>
+        ) : (
+          <ul className="space-y-3">
+            {data.audit.map((entry) => (
+              <li key={entry.id} className="border-b border-border pb-2">
+                <p className="font-medium">
+                  {entry.action}{' '}
+                  <span className="font-normal text-muted-foreground">
+                    {date(entry.createdAt)} ·{' '}
+                    {entry.actorType === 'ADMIN'
+                      ? who(entry.actor)
+                      : entry.actorType}
+                  </span>
+                </p>
+                {entry.detail.map((line) => (
+                  <p key={line} className="whitespace-pre-wrap break-words">
+                    {line}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
+  );
+}
