@@ -42,6 +42,13 @@ interface Report {
     sourceWalletMismatch: boolean;
     waitingBuyers?: number;
   }>;
+  raisedBelowRating?: Array<{
+    resellerId: string;
+    partnerHandle: string;
+    raisedUnpaidCap: number;
+    ratingAverage: number;
+    ratingCount: number;
+  }>;
   claimedUnpaid?: Array<{
     codeId: string;
     resellerId: string;
@@ -356,6 +363,20 @@ export default function AdminResellerReportsPage(): React.ReactElement {
           fmtDateTime(c.claimedAt),
         ])}
       />
+
+      {report.raisedBelowRating?.length ? (
+        <Watchlist
+          title="Raised ceiling, rating below the minimum"
+          empty=""
+          head={['Reseller', 'Raised to', 'Rating', 'Reviews']}
+          rows={report.raisedBelowRating.map((r) => [
+            handleLink(r.resellerId, r.partnerHandle),
+            r.raisedUnpaidCap,
+            r.ratingAverage,
+            r.ratingCount,
+          ])}
+        />
+      ) : null}
 
       <ExportCard />
 

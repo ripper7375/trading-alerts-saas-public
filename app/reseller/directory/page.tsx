@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 
 import { DirectoryView } from '@/components/reseller/directory/directory-view';
-import { isResellerProgramEnabled } from '@/lib/reseller/config';
+import {
+  isResellerProgramEnabled,
+  isResellerReviewsEnabled,
+} from '@/lib/reseller/config';
 import {
   directoryQuerySchema,
   listDirectoryCountries,
@@ -47,9 +50,11 @@ export default async function ResellerDirectoryPage({
     q: firstValue(raw['q']),
     page: firstValue(raw['page']),
     pageSize: undefined,
+    sort: firstValue(raw['sort']),
   });
 
   const countries = await listDirectoryCountries();
+  const reviews = await isResellerReviewsEnabled();
   if (!parsed.success) {
     return (
       <DirectoryView
@@ -59,17 +64,25 @@ export default async function ResellerDirectoryPage({
           q: firstValue(raw['q']) ?? '',
           country: firstValue(raw['country']) ?? '',
         }}
+        reviews={reviews}
       />
     );
   }
 
-  const result: DirectoryPage = await searchDirectory(parsed.data);
+  const result: DirectoryPage = await searchDirectory(parsed.data, new Date(), {
+    reviews,
+  });
   return (
     <DirectoryView
       state="ready"
       countries={countries}
-      input={{ q: parsed.data.q ?? '', country: parsed.data.country ?? '' }}
+      input={{
+        q: parsed.data.q ?? '',
+        country: parsed.data.country ?? '',
+        sort: parsed.data.sort,
+      }}
       result={result}
+      reviews={reviews}
     />
   );
 }

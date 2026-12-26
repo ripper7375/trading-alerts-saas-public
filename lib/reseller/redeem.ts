@@ -102,9 +102,11 @@ export type RedeemResult =
        * the new days were added after; 0 when not stacked.
        */
       carriedDays: number;
+      /** The code's reseller. For the server only: never serialized. */
+      resellerId: string;
     }
   /** The code is registered to this buyer and waits for the reseller's payment. */
-  | { ok: true; waiting: true; codeId: string }
+  | { ok: true; waiting: true; codeId: string; resellerId: string }
   | {
       ok: false;
       code: RedeemErrorCode;
@@ -113,7 +115,8 @@ export type RedeemResult =
       retryAfterSeconds?: number;
       /** MAX_STACK_EXCEEDED: the first moment the same code would fit. */
       earliestRedeemAt?: Date;
-      /** A genuine code's reseller. For the server only: never serialized. */
+      /** A genuine code and its reseller. For the server only: never serialized. */
+      codeId?: string;
       resellerId?: string;
       /** CODE_ALREADY_REDEEMED by this same account. */
       mine?: boolean;
@@ -146,16 +149,19 @@ const FAILURE_KIND: Partial<Record<RedeemErrorCode, RedeemFailureKind>> = {
   CODE_CLAIMED_BY_ANOTHER: 'ALREADY_REDEEMED',
 };
 
+/** A genuine code, as named in an answer about it. */
+type Genuine = { codeId: string; resellerId: string };
+
 /** The answer for a genuine code that is not ACTIVE. */
-function refusalForStatus(status: string, resellerId: string): RedeemResult {
+function refusalForStatus(status: string, genuine: Genuine): RedeemResult {
   switch (status) {
     case 'PENDING_PAYMENT':
-      return refuse('CODE_NOT_ACTIVATED', { resellerId });
+      return refuse('CODE_NOT_ACTIVATED', genuine);
     case 'REDEEMED':
-      return refuse('CODE_ALREADY_REDEEMED', { resellerId });
+      return refuse('CODE_ALREADY_REDEEMED', genuine);
     case 'REVOKED':
     case 'EXPIRED':
-      return refuse('CODE_UNAVAILABLE', { resellerId });
+      return refuse('CODE_UNAVAILABLE', genuine);
     default:
       return refuse('CODE_INVALID');
   }
@@ -277,23 +283,22 @@ export async function redeemResellerCode(
     throw error;
   }
   if (!found) return finish(refuse('CODE_INVALID'));
+  const genuine = { codeId: found.id, resellerId: found.resellerId };
 
   const open = found.status === 'PENDING_PAYMENT' || found.status === 'ACTIVE';
   if (open && claimedByAnother(found.claimedByUserId, input.userId)) {
-    return finish(
-      refuse('CODE_CLAIMED_BY_ANOTHER', { resellerId: found.resellerId })
-    );
+    return finish(refuse('CODE_CLAIMED_BY_ANOTHER', genuine));
   }
   if (found.status === 'PENDING_PAYMENT') {
     // Already registered to this buyer: nothing to write, and not a guess.
     if (found.claimedByUserId === input.userId) {
-      return finish({ ok: true, waiting: true, codeId: found.id });
+      return finish({ ok: true, waiting: true, ...genuine });
     }
     if (!claiming) {
-      return finish(refusalForStatus(found.status, found.resellerId));
+      return finish(refusalForStatus(found.status, genuine));
     }
   } else if (found.status !== 'ACTIVE') {
-    const refusal = refusalForStatus(found.status, found.resellerId);
+    const refusal = refusalForStatus(found.status, genuine);
     return finish(
       !refusal.ok &&
         found.status === 'REDEEMED' &&
@@ -463,15 +468,16 @@ async function claimInTransaction(
   const code = await read();
   if (!code) return refuse('CODE_INVALID');
   const { resellerId } = code;
-  const waiting: RedeemResult = { ok: true, waiting: true, codeId };
+  const genuine = { codeId, resellerId };
+  const waiting: RedeemResult = { ok: true, waiting: true, ...genuine };
   if (code.claimedByUserId === userId) return waiting;
   if (claimedByAnother(code.claimedByUserId, userId)) {
-    return refuse('CODE_CLAIMED_BY_ANOTHER', { resellerId });
+    return refuse('CODE_CLAIMED_BY_ANOTHER', genuine);
   }
   // Paid between the look-up and the lock: redeem it.
   if (code.status === 'ACTIVE') return redeemInTransaction(tx, input);
   if (code.status !== 'PENDING_PAYMENT') {
-    return refusalForStatus(code.status, resellerId);
+    return refusalForStatus(code.status, genuine);
   }
   if (
     code.reseller.userId !== userId &&
@@ -479,14 +485,14 @@ async function claimInTransaction(
       code.contract.status !== 'ACTIVE' ||
       code.contract.endDate.getTime() <= now.getTime())
   ) {
-    return refuse('CODE_UNAVAILABLE', { resellerId });
+    return refuse('CODE_UNAVAILABLE', genuine);
   }
   // A code on a payment is in flight; an unbound one past its deadline can never be paid for.
   if (
     code.settlementId === null &&
     code.pendingExpiresAt.getTime() <= now.getTime()
   ) {
-    return refuse('CODE_UNAVAILABLE', { resellerId });
+    return refuse('CODE_UNAVAILABLE', genuine);
   }
 
   const eligibility = await loadEligibility(tx, {
@@ -518,11 +524,11 @@ async function claimInTransaction(
     const again = await read();
     if (again?.claimedByUserId === userId) return waiting;
     if (claimedByAnother(again?.claimedByUserId, userId)) {
-      return refuse('CODE_CLAIMED_BY_ANOTHER', { resellerId });
+      return refuse('CODE_CLAIMED_BY_ANOTHER', genuine);
     }
     return again?.status === 'ACTIVE'
       ? redeemInTransaction(tx, input)
-      : refusalForStatus(again?.status ?? '', resellerId);
+      : refusalForStatus(again?.status ?? '', genuine);
   }
 
   // A buyer holding the code is a sale: the contract's remittance window starts.
@@ -598,16 +604,17 @@ export async function redeemInTransaction(
     },
   });
   if (!code) return refuse('CODE_INVALID');
+  const genuine = { codeId: code.id, resellerId: code.resellerId };
   // Taken by someone else between the look-up and the lock.
   if (code.status !== 'ACTIVE') {
-    return refusalForStatus(code.status, code.resellerId);
+    return refusalForStatus(code.status, genuine);
   }
   // An admin may release a claim while its activation is under way.
   if (input.claimantOnly && code.claimedByUserId !== userId) {
     return refuse('CODE_ALREADY_REDEEMED');
   }
   if (claimedByAnother(code.claimedByUserId, userId)) {
-    return refuse('CODE_CLAIMED_BY_ANOTHER', { resellerId: code.resellerId });
+    return refuse('CODE_CLAIMED_BY_ANOTHER', genuine);
   }
 
   const eligibility = await loadEligibility(tx, {
@@ -636,7 +643,7 @@ export async function redeemInTransaction(
       redeemerCountry: input.country ?? null,
     },
   });
-  if (claimed.count !== 1) return refuse('CODE_ALREADY_REDEEMED');
+  if (claimed.count !== 1) return refuse('CODE_ALREADY_REDEEMED', genuine);
 
   // The plan. `amountUsd = 0` is what keeps the wholesale price off every
   // customer surface and out of MRR; the Stripe columns are cleared so no
@@ -741,5 +748,6 @@ export async function redeemInTransaction(
     durationDays: code.durationDays,
     stacked: carriedDays > 0,
     carriedDays,
+    resellerId: code.resellerId,
   };
 }

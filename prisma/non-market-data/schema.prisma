@@ -2071,6 +2071,13 @@ model ResellerProfile {
   // Monolith only (money-service does not mirror it).
   raisedUnpaidCap   Int?
 
+  // Ratings and reviews (Stage 2): totals of the PUBLISHED reviews, recomputed with every change
+  // under a lock on this row. ratingRank is the average x 100 from 3 reviews (else 0), for sorting.
+  // Monolith only.
+  ratingCount Int @default(0)
+  ratingSum   Int @default(0)
+  ratingRank  Int @default(0)
+
   createdBy String // admin user id
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2283,6 +2290,51 @@ model ResellerCodeReport {
   @@index([status, createdAt])
   @@index([resellerId])
   @@index([reporterUserId])
+}
+
+/// A customer's rating of a reseller (one per customer and reseller). Monolith only.
+model ResellerReview {
+  id            String    @id @default(cuid())
+  resellerId    String // logical reference, as ResellerCodeReport
+  authorUserId  String // logical reference to User.id (no FK)
+  codeId        String // the code that made the author eligible at the last save
+  rating        Int
+  body          String?
+  authorDisplay String?
+  authorCountry String?
+  status        String // 'PUBLISHED' | 'HELD' | 'HIDDEN' | 'DELETED'
+  basis         String    @default("BUYER") // 'BUYER' | 'FAILED_CODE', set at each save
+  replyBody     String?
+  repliedAt     DateTime?
+  hiddenBy      String?
+  hiddenAt      DateTime?
+  hiddenReason  String? // 'PERSONAL_DATA' | 'ABUSE' | 'OFF_TOPIC' | 'FAKE'
+  hiddenNote    String?
+  reportedAt    DateTime?
+  reportReason  String?
+  reportNote    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([resellerId, authorUserId])
+  @@index([resellerId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([authorUserId])
+}
+
+/// A genuine code a customer tried that could not be used: it exists only to allow their review.
+model ResellerCodeAttempt {
+  id         String   @id @default(cuid())
+  userId     String // logical reference to User.id (no FK)
+  codeId     String
+  resellerId String
+  answer     String // 'UNAVAILABLE' | 'USED'
+  country    String?
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, codeId])
+  @@index([resellerId, userId])
+  @@index([codeId])
 }
 
 /// One wholesale remittance (Skrill, Wise or, in Phase 2, card-only Stripe

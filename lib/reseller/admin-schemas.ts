@@ -15,6 +15,7 @@ import {
   PAYOUT_METHODS,
   PRIMARY_PLATFORMS,
 } from '@/lib/reseller/application-constants';
+import { REVIEW_REASONS } from '@/lib/reseller/review-text';
 import { parseHttpsUrl } from '@/lib/reseller/urls';
 import {
   TRON_ADDRESS_PATTERN,
@@ -605,3 +606,17 @@ export const payoutBatchFundedSchema = z
     note: z.string().trim().max(1000).optional(),
   })
   .strict();
+
+/** Admin moderation of a review: a hide needs one of the four reasons and a note. */
+export const reviewDecisionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('APPROVE') }).strict(),
+  z
+    .object({
+      action: z.literal('HIDE'),
+      reason: z.enum(REVIEW_REASONS),
+      note: z.string().trim().min(10).max(500),
+    })
+    .strict(),
+  z.object({ action: z.literal('RESTORE') }).strict(),
+  z.object({ action: z.literal('DISMISS_REPORT') }).strict(),
+]);

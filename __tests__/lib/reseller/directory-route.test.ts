@@ -13,8 +13,10 @@ import { NextRequest } from 'next/server';
 jest.mock('server-only', () => ({}));
 
 let programEnabled = true;
+let reviewsEnabled = false;
 jest.mock('@/lib/reseller/config', () => ({
   isResellerProgramEnabled: jest.fn(async () => programEnabled),
+  isResellerReviewsEnabled: jest.fn(async () => reviewsEnabled),
 }));
 
 const checkRateLimit = jest.fn();
@@ -59,6 +61,7 @@ const PAGE = {
 beforeEach(() => {
   jest.clearAllMocks();
   programEnabled = true;
+  reviewsEnabled = false;
   checkRateLimit.mockResolvedValue({ success: true });
   searchDirectory.mockResolvedValue(PAGE);
 });
@@ -78,7 +81,18 @@ describe('GET /api/reseller/directory', () => {
       country: 'TH',
       page: 1,
       pageSize: 24,
+      sort: 'handle',
     });
+    expect(searchDirectory.mock.calls[0][2]).toEqual({ reviews: false });
+  });
+
+  it('asks for ratings only while reviews are on', async () => {
+    reviewsEnabled = true;
+
+    await GET(get('?sort=rating'));
+
+    expect(searchDirectory.mock.calls[0][0]).toMatchObject({ sort: 'rating' });
+    expect(searchDirectory.mock.calls[0][2]).toEqual({ reviews: true });
   });
 
   it('is off (404, never cached) when the reseller program is off, and reads nothing', async () => {
@@ -143,6 +157,7 @@ describe('GET /api/reseller/directory', () => {
       q: '@Tony',
       page: 2,
       pageSize: 12,
+      sort: 'handle',
     });
   });
 

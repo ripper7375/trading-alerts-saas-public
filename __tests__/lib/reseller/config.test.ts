@@ -14,6 +14,7 @@ import {
   RESELLER_SETTINGS_CATEGORY,
   ResellerPricingUnsetError,
   getResellerSettings,
+  isResellerReviewsEnabled,
   parseResellerSettingValue,
   requireResellerPricing,
   resellerPricingUnsetBody,
@@ -49,10 +50,10 @@ function client(
 }
 
 describe('reseller settings catalog', () => {
-  it('defines exactly 24 keys, all reseller_*, unique', () => {
-    expect(RESELLER_SETTING_NAMES).toHaveLength(24);
-    expect(RESELLER_SETTING_KEY_LIST).toHaveLength(24);
-    expect(new Set(RESELLER_SETTING_KEY_LIST).size).toBe(24);
+  it('defines exactly 27 keys, all reseller_*, unique', () => {
+    expect(RESELLER_SETTING_NAMES).toHaveLength(27);
+    expect(RESELLER_SETTING_KEY_LIST).toHaveLength(27);
+    expect(new Set(RESELLER_SETTING_KEY_LIST).size).toBe(27);
     expect(
       RESELLER_SETTING_KEY_LIST.every((k) => k.startsWith('reseller_'))
     ).toBe(true);
@@ -110,6 +111,35 @@ describe('reseller settings catalog', () => {
     const resolved = resolveResellerSettings([], undefined);
     expect(resolved.settings.claimEnabled.value).toBe(false);
     expect(resolved.settings.buyerMaxWaitingClaims.value).toBe(3);
+  });
+
+  it('holds the review keys, bounds and defaults', () => {
+    const d = RESELLER_SETTING_DEFINITIONS;
+    expect(d.reviewsEnabled).toMatchObject({
+      key: 'reseller_reviews_enabled',
+      valueType: 'boolean',
+      default: false,
+    });
+    expect(d.trustedMinRating).toMatchObject({
+      key: 'reseller_trusted_min_rating',
+      default: 4,
+      min: 1,
+      max: 5,
+      integer: false,
+      money: false,
+    });
+    expect(d.trustedMinReviews).toMatchObject({
+      key: 'reseller_trusted_min_reviews',
+      default: 10,
+      min: 1,
+      max: 500,
+      integer: true,
+      money: false,
+    });
+    const resolved = resolveResellerSettings([], undefined);
+    expect(resolved.settings.reviewsEnabled.value).toBe(false);
+    expect(resolved.settings.trustedMinRating.value).toBe(4);
+    expect(resolved.settings.trustedMinReviews.value).toBe(10);
   });
 
   it('holds the View Bonus v2 keys, bounds and defaults', () => {
@@ -475,5 +505,26 @@ describe('requireResellerPricing (fail-closed reader)', () => {
     await expect(
       requireResellerPricing(client(new Error('connection reset')))
     ).rejects.toBeInstanceOf(ResellerPricingUnsetError);
+  });
+});
+
+describe('isResellerReviewsEnabled', () => {
+  const on = { key: 'reseller_program_enabled', value: 'true' };
+  const reviews = { key: 'reseller_reviews_enabled', value: 'true' };
+
+  it('needs the program and the reviews switch', async () => {
+    await expect(isResellerReviewsEnabled(client([on, reviews]))).resolves.toBe(
+      true
+    );
+    await expect(isResellerReviewsEnabled(client([on]))).resolves.toBe(false);
+    await expect(isResellerReviewsEnabled(client([reviews]))).resolves.toBe(
+      false
+    );
+  });
+
+  it('answers false when the settings cannot be read', async () => {
+    await expect(
+      isResellerReviewsEnabled(client(new Error('db down')))
+    ).resolves.toBe(false);
   });
 });

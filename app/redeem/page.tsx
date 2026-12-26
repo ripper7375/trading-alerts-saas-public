@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 
 import { AccessNotice } from '@/components/legal/access-notice';
 import { RedeemView } from '@/components/reseller/redeem-view';
+import { ReviewPrompts } from '@/components/reseller/review-prompts';
 import { WaitingClaims } from '@/components/reseller/waiting-claim-banner';
 import { getSession } from '@/lib/auth/session';
 import { isSampleLinkCheckCollecting } from '@/lib/sample-code/config';
@@ -34,7 +35,12 @@ export default async function RedeemPage(): Promise<React.ReactElement> {
         signedIn={signedIn}
         collectDeviceTraits={collectDeviceTraits}
       />
-      {signedIn ? <WaitingClaims /> : null}
+      {signedIn ? (
+        <>
+          <WaitingClaims />
+          <ReviewPrompts />
+        </>
+      ) : null}
       <AccessNotice />
     </>
   );

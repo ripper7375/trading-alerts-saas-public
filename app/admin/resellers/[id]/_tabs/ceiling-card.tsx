@@ -63,6 +63,12 @@ export function CeilingCard({
     ['No upheld code report', trusted.noUpheldReport],
     [onTime, trusted.onTimeOk],
   ];
+  if (trusted.ratingOk !== null) {
+    checks.push([
+      `Rating ${trusted.ratingAverage ?? '-'} from ${trusted.ratingCount} reviews (needs ${trusted.minRating ?? '-'} from ${trusted.minReviews ?? '-'})`,
+      trusted.ratingOk,
+    ]);
+  }
   const wanted = Number(cap);
   const capValid =
     Number.isInteger(wanted) && wanted >= 1 && wanted <= (trusted.capMax ?? 0);

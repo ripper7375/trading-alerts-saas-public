@@ -79,9 +79,26 @@ describe('/reseller portal gate', () => {
     }
   );
 
+  // Ratings and reviews (D16): one partner's reviews page, handle shape only.
   it.each([
-    '/reseller/directory/extra',
-    '/reseller/directory/admin',
+    '/reseller/directory/TONY',
+    '/reseller/directory/TONY/',
+    '/th/reseller/directory/tony',
+  ])('lets a signed-out visitor open the reviews page %s', async (path) => {
+    const response = await proxy(makeRequest(path));
+
+    expect(getToken).not.toHaveBeenCalled();
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('keeps the reviews page Pixel-free', () => {
+    expect(isPixelSafeUrl('/reseller/directory/TONY', '')).toBe(false);
+  });
+
+  it.each([
+    '/reseller/directory/TONY/extra',
+    '/reseller/directory/a-b',
+    '/reseller/directory/ABCDEFGHIJKLM',
     '/reseller/directory-x',
     '/reseller/apply',
     '/reseller/apply/status',
@@ -89,7 +106,7 @@ describe('/reseller portal gate', () => {
     '/reseller/dashboard/codes',
     '/reseller/anything-else',
     '/th/reseller/apply',
-    '/th/reseller/directory/extra',
+    '/th/reseller/directory/tony/extra',
   ])('still sends a signed-out visitor from %s to /login', async (path) => {
     (getToken as jest.Mock).mockResolvedValueOnce(null);
 

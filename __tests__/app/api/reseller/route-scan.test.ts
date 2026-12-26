@@ -61,6 +61,8 @@ const OAUTH_ROUTES = [
 const BUYER_ROUTES = [
   `${BASE}/claims/route.ts`,
   `${BASE}/code-reports/route.ts`,
+  // Ratings and reviews: the customer's own review
+  `${BASE}/reviews/mine/route.ts`,
 ];
 
 const PORTAL_ROUTES = walk(BASE)
@@ -91,6 +93,10 @@ const EXPECTED = [
   // Free sample codes M5: the reseller's own codes, and marking one handed out
   'app/api/reseller/samples/route.ts',
   'app/api/reseller/samples/[id]/route.ts',
+  // Ratings and reviews: the reseller's own reviews, one reply each and a report
+  'app/api/reseller/reviews/route.ts',
+  'app/api/reseller/reviews/[reviewId]/reply/route.ts',
+  'app/api/reseller/reviews/[reviewId]/report/route.ts',
 ].sort();
 
 describe('self-serve reseller routes', () => {
@@ -118,6 +124,10 @@ describe('self-serve reseller routes', () => {
         'commitVideoBonusClaim(',
         'reportCodesSold(',
         'listResellerSamples(',
+        'listReviewsForReseller(',
+        'setReviewReply(',
+        'reportReview(',
+        'isResellerReviewsEnabled(',
         'markResellerSampleHandedOut(',
         'disconnectYouTube(',
         'getYouTubeStatus(',
@@ -184,9 +194,12 @@ describe('self-serve reseller routes', () => {
   );
 
   it('every write takes its budget; only the checkout forwards, and never touches Stripe or the database', () => {
-    // the dashboard and the sample list only read
+    // the dashboard, the sample list and the review list only read
     for (const file of EXPECTED.filter(
-      (f) => !f.includes('dashboard') && !f.endsWith('samples/route.ts')
+      (f) =>
+        !f.includes('dashboard') &&
+        !f.endsWith('samples/route.ts') &&
+        !f.endsWith('reseller/reviews/route.ts')
     )) {
       expect(read(file)).toContain('enforcePortalRateLimit(');
     }
@@ -299,11 +312,29 @@ describe('the buyer routes (claim on redeem)', () => {
         'enforcePortalRateLimit(',
         'parseJsonBody(',
         'createCodeReport(',
+        'isResellerReviewsEnabled(',
+        'prisma.',
+        'resellerIdForHandle(',
+        'listReviewPrompts(',
+        'getMyReviewState(',
+        'saveMyReview(',
+        'deleteMyReview(',
       ]) {
         const at = body.indexOf(toucher);
         if (at > -1) expect([toucher, at > guard]).toEqual([toucher, true]);
       }
-      expect(src).not.toMatch(/requireAdmin|resellerId|searchParams/);
+      // The review route takes one query value, a public partner handle, and the only reseller id
+      // it may use is the one looked up from that handle: it selects nobody else's data.
+      const scanned = file.endsWith('reviews/mine/route.ts')
+        ? src
+            .replaceAll(
+              "request.nextUrl.searchParams.get('handle')",
+              "'handle'"
+            )
+            .replaceAll('resellerId: await resellerIdForHandle(', 'looked-up(')
+            .replaceAll('resellerIdForHandle', 'idForHandle')
+        : src;
+      expect(scanned).not.toMatch(/requireAdmin|resellerId|searchParams/);
       expect(src).toMatch(/NO_STORE|portalJson\(/);
     }
   );

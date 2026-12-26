@@ -586,3 +586,39 @@ describe('a failed load', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('the Reviews tab (ratings and reviews)', () => {
+  it('is offered only while reviews are on', async () => {
+    mount();
+    await screen.findByTestId('reseller-contract');
+    expect(screen.queryByRole('tab', { name: 'Reviews' })).toBeNull();
+  });
+
+  it('opens the reviews', async () => {
+    Object.assign(base, { reviewsEnabled: true });
+    const usual = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url.startsWith('/api/reseller/reviews')
+        ? Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              reviews: [],
+              page: 1,
+              totalPages: 1,
+              ratingCount: 0,
+              ratingAverage: null,
+            }),
+          })
+        : usual(url, init)
+    );
+    try {
+      mount();
+      await screen.findByTestId('reseller-contract');
+      fireEvent.click(screen.getByRole('tab', { name: 'Reviews' }));
+      expect(await screen.findByTestId('reseller-reviews')).toBeInTheDocument();
+    } finally {
+      delete (base as Record<string, unknown>)['reviewsEnabled'];
+    }
+  });
+});

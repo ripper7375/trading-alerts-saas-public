@@ -62,7 +62,7 @@ function SellerBlock({
       </div>
     );
   }
-  const { formerContact, ...item } = seller;
+  const { formerContact, hasReviewsPage, ...item } = seller;
   return (
     <div className="space-y-2 text-sm text-foreground">
       {typed && item.status === 'VERIFIED_ACTIVE' ? (
@@ -76,6 +76,14 @@ function SellerBlock({
       <ul>
         <DirectoryCard item={item} />
       </ul>
+      {hasReviewsPage ? (
+        <Link
+          href={`/reseller/directory/${item.partnerHandle}`}
+          className="inline-block underline"
+        >
+          {t('reseller.reviews.see', 'See reviews')}
+        </Link>
+      ) : null}
       {formerContact ? (
         <p>
           {t(
