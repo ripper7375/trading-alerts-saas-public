@@ -4,377 +4,278 @@ title MT5 Collector - Active / Hot-Standby Promotion Tool
 color 0F
 
 :: ============================================================================
-:: promote_terminal.bat — Active / Hot-Standby MT5 Terminal Promotion Script
+:: promote_terminal.bat -- Active / Hot-Standby MT5 terminal promotion menu (v2.29)
 :: ----------------------------------------------------------------------------
-:: Purpose:
-::   Automates the promotion switch between Terminal A and Terminal B for MT5Collector.
-::   Performs pre-flight checks, updates NSSM AppParameters with full arguments,
-::   restarts the service, and displays live tail logs for verification.
+:: Run ON THE VPS, as Administrator, from the folder that also holds:
+::     switch_collector_terminal.py   changes ONLY --export-dir; backs up; verifies
+::     verify_terminal_exports.py     read-only check of a terminal's export files
+::     generate_frozen_preset.py      frozen-baseline presets (menu 4 and 5 only)
+:: Copy the whole active-standby-terminal-operation-for-admin folder there, for
+:: example to C:\Scripts\admin\.
+::
+:: What changed from the first version (2026-09-13), found in the 2026-11-10 audit
+:: and corrected on the VPS on 2026-11-14:
+::   * It no longer REBUILDS the service's AppParameters from constants typed in
+::     here (script path, --timeframes, and a terminal A at C:\MT5-A that does not
+::     exist). The tool now reads the service's CURRENT string and changes only
+::     the --export-dir argument, nothing else.
+::   * The live service has NO --export-dir: its AppParameters is only
+::     C:\Scripts\collector\export_collector_validator_v2.py, so the collector reads
+::     the default written in its script, which is terminal A. A switch to B
+::     therefore ADDS --export-dir <B>, and the way back REMOVES it again, which
+::     gives the original string back byte for byte. The menu and the plan say so.
+::   * Terminal A is the live terminal at C:\MT5, not C:\MT5-A: a running terminal
+::     is not renamed. Edit DIR_TERMINAL_A / DIR_TERMINAL_B below if yours differ.
+::   * The pre-flight checks every one of the 56 export files, each younger than
+::     120 s, instead of "any single .txt younger than 15 minutes".
+::   * English and ASCII only: a VPS console does not render UTF-8 Thai.
 :: ============================================================================
 
-:: 1. ตรวจสอบสิทธิ์ Administrator
+:: 1. Administrator rights: nssm set and nssm restart need them.
 net session >nul 2>&1
 if %errorlevel% neq 0 (
     color 0C
     echo ============================================================================
-    echo [ERROR] สิทธิ์ไม่เพียงพอ! กรุณาคลิกขวาที่ไฟล์นี้แล้วเลือก "Run as administrator"
-    echo [ERROR] Administrator privileges required. Please Run as Administrator.
+    echo [ERROR] Administrator privileges required.
+    echo         Right-click this file and choose "Run as administrator".
     echo ============================================================================
     echo.
     pause
     exit /b 1
 )
 
-:: ---------- CONFIGURATION (สามารถปรับแต่งพาธให้ตรงกับ VPS ได้ที่นี่) ----------
+:: ---------- CONFIGURATION: edit to match this VPS ----------
 set "SERVICE_NAME=MT5Collector"
-set "PYTHON_EXE=C:\Python311\python.exe"
-set "SCRIPT_PATH=C:\Scripts\collector\export_collector_validator_v2.py"
-set "DB_PATH=C:\Scripts\database\xauusd.db"
-set "TIMEFRAMES=M5,M15"
-set "LOG_FILE=C:\Scripts\logs\collector.log"
-
-set "DIR_TERMINAL_A=C:\MT5-A\MQL5\Files"
+:: Terminal A is the live terminal at C:\MT5; it was never renamed. Its export folder
+:: C:\MT5\MQL5\Files is a junction to its real data folder under AppData.
+set "DIR_TERMINAL_A=C:\MT5\MQL5\Files"
 set "DIR_TERMINAL_B=C:\MT5-B\MQL5\Files"
-
-:: Frozen-baseline preset tooling (ARCH-SPEC-2026-09-18-V2.29-FROZEN-ALERT).
-:: The terminal being promoted must be switched to MODE_FROZEN_LINE BEFORE the
-:: collector is pointed at it -- otherwise it is promoted while still refitting,
-:: which is the autonomous repainting this whole architecture exists to stop.
-set "PRESET_SCRIPT=C:\Scripts\collector\generate_frozen_preset.py"
+:: Interpreter for the tools. If it is missing, the first python on PATH is used.
+set "PYTHON_EXE=C:\Python311\python.exe"
+:: Where the frozen-baseline presets are written (menu 4).
 set "PRESET_DIR=C:\Scripts\presets"
-:: ----------------------------------------------------------------------------
+:: An indicator export must be younger than this many seconds; the exporters write every 60.
+set "MAX_AGE_SEC=120"
+:: -----------------------------------------------------------
+
+set "TOOLS=%~dp0"
+set "TOOL_SWITCH=%TOOLS%switch_collector_terminal.py"
+set "TOOL_VERIFY=%TOOLS%verify_terminal_exports.py"
+set "TOOL_PRESET=%TOOLS%generate_frozen_preset.py"
+
+if not exist "%PYTHON_EXE%" (
+    set "PY_FOUND="
+    for /f "delims=" %%P in ('where python 2^>nul') do if not defined PY_FOUND set "PY_FOUND=%%P"
+    if defined PY_FOUND set "PYTHON_EXE=!PY_FOUND!"
+)
+if not exist "%PYTHON_EXE%" (
+    color 0C
+    echo [ERROR] Python was not found at the configured path or on PATH.
+    echo         Edit PYTHON_EXE at the top of this file.
+    echo.
+    pause
+    exit /b 1
+)
+
+for %%T in ("%TOOL_SWITCH%" "%TOOL_VERIFY%") do (
+    if not exist %%T (
+        color 0C
+        echo [ERROR] Missing tool: %%~T
+        echo         Copy the whole active-standby-terminal-operation-for-admin folder to the VPS.
+        echo.
+        pause
+        exit /b 1
+    )
+)
 
 :MENU
 cls
 color 0B
 echo ============================================================================
-echo         MT5 COLLECTOR ACTIVE / HOT-STANDBY PROMOTION TOOL (v2.29)
+echo     MT5 COLLECTOR ACTIVE / HOT-STANDBY PROMOTION TOOL   v2.29
 echo ============================================================================
 echo.
-
-:: 2. ตรวจสอบสถานะ Service และ Argument ปัจจุบัน
-set "CURRENT_PARAMS="
-for /f "tokens=*" %%i in ('nssm get %SERVICE_NAME% AppParameters 2^>nul') do (
-    set "CURRENT_PARAMS=%%i"
-)
-
-if "%CURRENT_PARAMS%"=="" (
-    color 0C
-    echo [คำเตือน] ไม่สามารถดึงข้อมูลจาก Service: %SERVICE_NAME% ได้
-    echo กรุณาตรวจสอบว่าติดตั้ง NSSM และ Service %SERVICE_NAME% เรียบร้อยแล้วหรือไม่
-    echo.
-    set "CURRENT_ACTIVE=UNKNOWN"
-) else (
-    echo %CURRENT_PARAMS% | findstr /i /c:"%DIR_TERMINAL_A%" >nul
-    if !errorlevel! equ 0 (
-        set "CURRENT_ACTIVE=Terminal A"
-        set "CURRENT_DIR=%DIR_TERMINAL_A%"
-        set "RECOMMENDED_TARGET=Terminal B"
-        set "RECOMMENDED_DIR=%DIR_TERMINAL_B%"
-    ) else (
-        echo %CURRENT_PARAMS% | findstr /i /c:"%DIR_TERMINAL_B%" >nul
-        if !errorlevel! equ 0 (
-            set "CURRENT_ACTIVE=Terminal B"
-            set "CURRENT_DIR=%DIR_TERMINAL_B%"
-            set "RECOMMENDED_TARGET=Terminal A"
-            set "RECOMMENDED_DIR=%DIR_TERMINAL_A%"
-        ) else (
-            set "CURRENT_ACTIVE=CUSTOM / OTHER"
-            set "CURRENT_DIR=%CURRENT_PARAMS%"
-            set "RECOMMENDED_TARGET=Terminal B"
-            set "RECOMMENDED_DIR=%DIR_TERMINAL_B%"
-        )
-    )
-)
-
-echo [สถานะการทำงานปัจจุบัน]
-echo   - สถานะ Active ปัจจุบัน : [ %CURRENT_ACTIVE% ]
-echo   - พาธโฟลเดอร์ที่อ่านอยู่ : %CURRENT_DIR%
+call :READ_STATUS
+echo [Current state]
+echo   Service         : %SERVICE_NAME%
+echo   Reads exports   : !SW_EXPORT_DIR!
+if "!SW_EXPORT_DIR_SOURCE!"=="default" echo                     [the script's built-in default: the service has no --export-dir]
+echo   Active terminal : !SW_ACTIVE!    gateway terminal_id: !SW_LABEL!
 echo.
 echo ============================================================================
-echo เลือกการทำงาน:
-echo   [1] สลับระบบไปใช้ Terminal A (%DIR_TERMINAL_A%)
-echo   [2] สลับระบบไปใช้ Terminal B (%DIR_TERMINAL_B%)
-echo   [3] ดู Log ล่าสุดของ Collector (View Recent Logs)
-echo   --- Frozen Baseline (ทำก่อนสลับระบบ / do this BEFORE promoting) ---
-echo   [4] สร้าง Preset สำหรับ Freeze เส้น (Generate frozen .set presets)
-echo   [5] ตรวจสอบว่า Terminal อยู่ในโหมด FROZEN แล้วหรือยัง (Verify FROZEN)
-echo   [0] ออกจากโปรแกรม (Exit)
+echo Select an action:
+echo   [1] Switch ingestion to Terminal A   %DIR_TERMINAL_A%
+echo   [2] Switch ingestion to Terminal B   %DIR_TERMINAL_B%
+echo   [3] Show the recent collector log
+echo   [6] Check one terminal's export files            read-only
+echo   [7] Compare Terminal B with Terminal A           read-only: bars and configuration
+echo   --- Frozen baseline: do this BEFORE promoting ---
+echo   [4] Generate frozen .set presets
+echo   [5] Verify that a terminal reports FROZEN
+echo   [0] Exit
 echo ============================================================================
-if "%CURRENT_ACTIVE%"=="Terminal A" (
-    echo * แนะนำ: ปัจจุบันคือ Terminal A --^> หากต้องการ Promote ให้เลือก [2]
-) else if "%CURRENT_ACTIVE%"=="Terminal B" (
-    echo * แนะนำ: ปัจจุบันคือ Terminal B --^> หากต้องการ Promote ให้เลือก [1]
-)
+if "!SW_ACTIVE!"=="A" echo * Terminal A is active. To promote the standby, choose [2].
+if "!SW_ACTIVE!"=="B" echo * Terminal B is active. To roll back to Terminal A, choose [1].
+if "!SW_ACTIVE!"=="OTHER" echo * The collector reads neither A nor B. Check the path above before switching.
+if "!SW_ACTIVE!"=="UNKNOWN" echo * Cannot tell which terminal is read: the service is unreadable, or it has no --export-dir and the script default is unreadable.
 echo.
 
 set "CHOICE="
-set /p "CHOICE=กรุณาเลือกหมายเลข [0-5]: "
+set /p "CHOICE=Choose [0-7]: "
 
 if "%CHOICE%"=="1" (
-    set "TARGET_TERMINAL=Terminal A"
+    set "TARGET_KEY=A"
+    set "TARGET_NAME=Terminal A"
     set "TARGET_DIR=%DIR_TERMINAL_A%"
     goto :CONFIRM_SWITCH
 )
 if "%CHOICE%"=="2" (
-    set "TARGET_TERMINAL=Terminal B"
+    set "TARGET_KEY=B"
+    set "TARGET_NAME=Terminal B"
     set "TARGET_DIR=%DIR_TERMINAL_B%"
     goto :CONFIRM_SWITCH
 )
-if "%CHOICE%"=="3" (
-    goto :VIEW_LOGS
-)
-if "%CHOICE%"=="4" (
-    goto :GEN_PRESETS
-)
-if "%CHOICE%"=="5" (
-    goto :VERIFY_FROZEN
-)
-if "%CHOICE%"=="0" (
-    exit /b 0
-)
+if "%CHOICE%"=="3" goto :VIEW_LOGS
+if "%CHOICE%"=="4" goto :GEN_PRESETS
+if "%CHOICE%"=="5" goto :VERIFY_FROZEN
+if "%CHOICE%"=="6" goto :CHECK_EXPORTS
+if "%CHOICE%"=="7" goto :COMPARE
+if "%CHOICE%"=="0" exit /b 0
 
 echo.
-echo [ข้อผิดพลาด] ตัวเลือกไม่ถูกต้อง กรุณากดเลือกใหม่อีกครั้ง
+echo [ERROR] Invalid choice. Try again.
 timeout /t 2 >nul
 goto :MENU
+
+:: ----------------------------------------------------------------------------
+:: Reads the service from the NSSM registry key (never from `nssm get`, whose
+:: output is UTF-16 when redirected). Sets SW_ACTIVE, SW_EXPORT_DIR, SW_LABEL,
+:: SW_STDOUT_LOG, SW_STDERR_LOG. A log path of "-" means the service sets none.
+:READ_STATUS
+set "SW_ACTIVE=UNKNOWN"
+set "SW_EXPORT_DIR=(unreadable)"
+set "SW_LABEL=-"
+set "SW_STDOUT_LOG=-"
+set "SW_STDERR_LOG=-"
+set "STATUS_FILE=%TEMP%\promote_status_%RANDOM%.txt"
+"%PYTHON_EXE%" "%TOOL_SWITCH%" status --batch --service "%SERVICE_NAME%" --terminal-a "%DIR_TERMINAL_A%" --terminal-b "%DIR_TERMINAL_B%" >"%STATUS_FILE%" 2>"%STATUS_FILE%.err"
+if errorlevel 1 (
+    echo [WARNING] Could not read the service:
+    type "%STATUS_FILE%.err"
+    echo.
+)
+for /f "usebackq tokens=1,* delims==" %%a in ("%STATUS_FILE%") do set "SW_%%a=%%b"
+del "%STATUS_FILE%" "%STATUS_FILE%.err" >nul 2>&1
+goto :eof
+
+:: ----------------------------------------------------------------------------
+:: Tail of the collector's log files. Python logging writes to STDERR, so with the
+:: stock NSSM setup the startup line "exports=<dir>" is in the stderr log, not in
+:: the stdout one. Both are shown.   usage: call :SHOW_LOGS <lines>
+:SHOW_LOGS
+call :READ_STATUS
+set "LOGS_SHOWN=0"
+if not "!SW_STDERR_LOG!"=="-" if exist "!SW_STDERR_LOG!" (
+    echo --- !SW_STDERR_LOG! ---
+    powershell -NoProfile -Command "Get-Content -LiteralPath '!SW_STDERR_LOG!' -Tail %~1"
+    set "LOGS_SHOWN=1"
+)
+if not "!SW_STDOUT_LOG!"=="-" if /i not "!SW_STDOUT_LOG!"=="!SW_STDERR_LOG!" if exist "!SW_STDOUT_LOG!" (
+    echo --- !SW_STDOUT_LOG! ---
+    powershell -NoProfile -Command "Get-Content -LiteralPath '!SW_STDOUT_LOG!' -Tail %~1"
+    set "LOGS_SHOWN=1"
+)
+if "!LOGS_SHOWN!"=="0" echo No collector log file found. The service's AppStderr / AppStdout are: !SW_STDERR_LOG! / !SW_STDOUT_LOG!
+goto :eof
 
 :: ----------------------------------------------------------------------------
 :CONFIRM_SWITCH
 cls
 color 0E
 echo ============================================================================
-echo                   ยืนยันการสลับระบบ (CONFIRMATION)
+echo   CONFIRM THE SWITCH TO %TARGET_NAME%
 echo ============================================================================
-echo   - สลับจาก : %CURRENT_ACTIVE%
-echo   - สลับไป  : %TARGET_TERMINAL% (%TARGET_DIR%)
 echo.
-
-:: 3. Pre-flight Check: ตรวจสอบโฟลเดอร์ปลายทางและความสดของไฟล์
-echo [*] กำลังตรวจสอบความพร้อมของ %TARGET_TERMINAL%...
-if not exist "%TARGET_DIR%" (
+"%PYTHON_EXE%" "%TOOL_SWITCH%" plan --to %TARGET_KEY% --service "%SERVICE_NAME%" --terminal-a "%DIR_TERMINAL_A%" --terminal-b "%DIR_TERMINAL_B%"
+if errorlevel 1 (
     color 0C
     echo.
-    echo [ข้อผิดพลาดร้ายแรง] ไม่พบโฟลเดอร์: "%TARGET_DIR%"
-    echo กรุณาตรวจสอบว่าติดตั้ง Terminal ถูกต้องตามโฟลเดอร์ที่ระบุหรือไม่
+    echo [STOP] The plan was refused. Nothing was changed.
     echo.
     pause
     goto :MENU
 )
 
-:: ตรวจสอบความสดของไฟล์ในโฟลเดอร์ปลายทางด้วย PowerShell
-set "FRESH_CHECK="
-for /f "usebackq delims=" %%A in (`powershell -NoProfile -Command ^
-    "$files = Get-ChildItem -Path '%TARGET_DIR%' -Filter '*.txt' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending;" ^
-    "if (-not $files) { Write-Output 'NO_FILES'; } else {" ^
-    "    $diff = (Get-Date) - $files[0].LastWriteTime;" ^
-    "    if ($diff.TotalMinutes -gt 15) { Write-Output ('STALE:' + [int]$diff.TotalMinutes); } else { Write-Output 'OK'; }" ^
-    "}"`) do (
-    set "FRESH_CHECK=%%A"
-)
-
-if "%FRESH_CHECK%"=="NO_FILES" (
-    color 0C
-    echo [คำเตือน] ไม่พบไฟล์ .txt ส่งออกจาก %TARGET_TERMINAL% เลย!
-    echo ตรวจสอบให้แน่ใจว่า MT5 เปิดรันอยู่และ Indicator กำลัง Export ไฟล์
-    echo.
-) else if "%FRESH_CHECK:~0,5%"=="STALE" (
-    color 0C
-    echo [คำเตือนร้ายแรง] ไฟล์ล่าสุดใน %TARGET_TERMINAL% เก่าเกิน %FRESH_CHECK:~6% นาที!
-    echo MT5 อาจจะปิดอยู่ หรือไม่ได้เชื่อมต่อกราฟ (Cold Standby)
-    echo หากสลับไปตอนนี้ ระบบ Stale-Guard อาจปฏิเสธข้อมูล!
-    echo.
-) else (
-    echo [+] ตรวจสอบผ่าน: พบไฟล์ Export สดใหม่พร้อมใช้งาน
-    echo.
-)
-
-:: 3b. Pre-flight: is the target actually in FROZEN mode yet?
-:: Promoting a terminal that is still in MODE_DYNAMIC_AUTOFIT makes it the active
-:: producer WHILE it keeps refitting -- so it goes on rewriting ~3000 bars of
-:: history in place, which is exactly the behaviour the frozen baseline exists to
-:: remove. Nothing about it looks wrong afterwards, so it is checked here.
-set "FROZEN_CHECK=NOT_CHECKED"
-if exist "%PRESET_SCRIPT%" (
-    echo [*] กำลังตรวจสอบว่า %TARGET_TERMINAL% อยู่ในโหมด FROZEN แล้วหรือยัง...
-    "%PYTHON_EXE%" "%PRESET_SCRIPT%" --verify --standby-dir "%TARGET_DIR%" >nul 2>&1
-    if !errorlevel! equ 0 (
-        set "FROZEN_CHECK=FROZEN"
-        echo [+] ตรวจสอบผ่าน: ทุก Indicator รายงานโหมด FROZEN
-    ) else (
-        set "FROZEN_CHECK=NOT_FROZEN"
-        color 0C
-        echo.
-        echo [คำเตือนร้ายแรง] %TARGET_TERMINAL% ยังไม่ได้อยู่ในโหมด FROZEN ทั้งหมด!
-        echo หากสลับตอนนี้ Terminal จะยังคงคำนวณเส้นใหม่และเขียนทับประวัติย้อนหลัง ~3,000 แท่ง
-        echo ให้เลือกเมนู [4] สร้าง Preset แล้วโหลดเข้า Indicator ก่อน จากนั้นเลือก [5] เพื่อตรวจสอบ
-        echo (Target is NOT fully FROZEN. Promoting now keeps the repainting bug alive.)
-        echo.
-        echo รายละเอียด:
-        "%PYTHON_EXE%" "%PRESET_SCRIPT%" --verify --standby-dir "%TARGET_DIR%"
-        echo.
-    )
-) else (
-    echo [หมายเหตุ] ไม่พบ %PRESET_SCRIPT% - ข้ามการตรวจสอบโหมด FROZEN
-    echo (Frozen-mode check skipped: preset script not installed on this VPS.)
-)
-
+echo.
 echo ----------------------------------------------------------------------------
-echo กฎเหล็กก่อนกดยืนยัน:
-echo 1. คุณได้ตรวจสอบความถูกต้องของ Indicator บนกราฟ %TARGET_TERMINAL% ด้วยสายตาแล้ว
-echo 2. ปล่อยให้ %CURRENT_ACTIVE% รันนิ่งๆ ไว้อย่างเดิม ห้ามปิด เพื่อใช้เป็น Rollback
-echo 3. %TARGET_TERMINAL% ถูกตั้งเป็นโหมด FROZEN แล้ว [ สถานะ: %FROZEN_CHECK% ]
+echo [1/2] Checking every export file of %TARGET_NAME% ...
+"%PYTHON_EXE%" "%TOOL_VERIFY%" --dir "%TARGET_DIR%" --max-age %MAX_AGE_SEC% --quiet
+set "VERIFY_RC=%errorlevel%"
+
+echo.
+echo [2/2] Frozen-baseline check of %TARGET_NAME% ...
+set "FROZEN_NOTE=not checked, generate_frozen_preset.py is not next to this file"
+if exist "%TOOL_PRESET%" (
+    "%PYTHON_EXE%" "%TOOL_PRESET%" --verify --standby-dir "%TARGET_DIR%" >nul 2>&1
+    if !errorlevel! equ 0 (
+        set "FROZEN_NOTE=every centroid indicator reports FROZEN"
+    ) else (
+        set "FROZEN_NOTE=NOT frozen: it keeps refitting its channel and rewriting about 3000 bars of history"
+    )
+)
+echo       !FROZEN_NOTE!
+
+echo.
+echo ----------------------------------------------------------------------------
+echo Before you confirm:
+echo   1. You looked at the charts of %TARGET_NAME% in MetaTrader and you are happy with them.
+echo   2. The terminal you are leaving keeps RUNNING, untouched. It is your only rollback.
+echo   3. Frozen baseline: !FROZEN_NOTE!
 echo ----------------------------------------------------------------------------
 echo.
+if "%VERIFY_RC%"=="0" (
+    set "NEED=Y"
+    echo Export check: PASSED.
+) else (
+    set "NEED=FORCE"
+    color 0C
+    echo Export check: FAILED. The collector may reject every cycle read from this terminal.
+    echo Choose [6] on the main menu for the details. To switch anyway, type the word FORCE.
+)
+echo.
 set "CONFIRM="
-set /p "CONFIRM=ต้องการดำเนินการสลับระบบทันทีหรือไม่? (พิมพ์ Y เพื่อยืนยัน / N เพื่อยกเลิก): "
-
-if /i "%CONFIRM%" neq "Y" (
+set /p "CONFIRM=Type !NEED! to switch to %TARGET_NAME%, anything else cancels: "
+if /i not "!CONFIRM!"=="!NEED!" (
     echo.
-    echo [ยกเลิก] ยกเลิกการทำงาน ไม่มีการเปลี่ยนแปลงใดๆ
+    echo [CANCELLED] Nothing was changed.
     timeout /t 2 >nul
     goto :MENU
 )
 
-:: 4. สั่งสลับระบบ (The Switch)
 cls
 color 0A
 echo ============================================================================
-echo                      กำลังดำเนินการสลับระบบ...
+echo   SWITCHING TO %TARGET_NAME% ...
 echo ============================================================================
 echo.
-echo [1/3] กำลังตั้งค่า Service ให้ชี้ไปที่ %TARGET_TERMINAL%...
-nssm set %SERVICE_NAME% AppParameters "%SCRIPT_PATH% --export-dir %TARGET_DIR% --db %DB_PATH% --timeframes %TIMEFRAMES%"
-
-if %errorlevel% neq 0 (
+"%PYTHON_EXE%" "%TOOL_SWITCH%" apply --to %TARGET_KEY% --service "%SERVICE_NAME%" --terminal-a "%DIR_TERMINAL_A%" --terminal-b "%DIR_TERMINAL_B%"
+set "APPLY_RC=%errorlevel%"
+echo.
+if not "%APPLY_RC%"=="0" (
     color 0C
-    echo [ข้อผิดพลาด] ไม่สามารถตั้งค่า %SERVICE_NAME% ผ่าน nssm ได้!
-    pause
-    goto :MENU
+    echo [FAILED] Read the message above before you do anything else.
+) else (
+    echo ============================================================================
+    echo   LATEST COLLECTOR LOG
+    echo ============================================================================
+    timeout /t 5 >nul
+    call :SHOW_LOGS 25
+    echo ============================================================================
+    echo The startup line must show exports=%TARGET_DIR%
+    echo Within 5 minutes a "Cycle ... validated" line must follow, not a rejection.
+    echo To go back, run this tool again and choose the other terminal.
+    echo ============================================================================
 )
-
-echo [2/3] กำลังสั่ง Restart Service: %SERVICE_NAME%...
-nssm restart %SERVICE_NAME%
-
-if %errorlevel% neq 0 (
-    color 0C
-    echo [ข้อผิดพลาด] ไม่สามารถสั่ง restart %SERVICE_NAME% ได้!
-    pause
-    goto :MENU
-)
-
-echo.
-echo [3/3] สลับระบบสำเร็จเรียบร้อย!
-echo.
-echo ============================================================================
-echo                       ผลการทำงานล่าสุด (LATEST LOGS)
-echo ============================================================================
-timeout /t 2 >nul
-powershell -NoProfile -Command ^
-    "if (Test-Path '%LOG_FILE%') { Get-Content '%LOG_FILE%' -Tail 25 } else { Write-Host 'ยังไม่พบไฟล์ Log ที่: %LOG_FILE%' }"
-
-echo ============================================================================
-echo [ข้อสังเกต]:
-echo - ตรวจสอบว่าใน Log บรรทัดบนมีข้อความ 'exports=%TARGET_DIR%'
-echo - ระบบจะทยอยซิงค์ข้อมูลย้อนหลัง (~3,000 แท่ง) ขึ้นระบบประมาณ 5-6 นาที
-echo - หากพบความผิดปกติ สามารถรันไฟล์นี้เพื่อสลับกลับ (Rollback) ได้ทันที
-echo ============================================================================
-echo.
-pause
-goto :MENU
-
-:: ----------------------------------------------------------------------------
-:GEN_PRESETS
-cls
-color 0B
-echo ============================================================================
-echo        สร้าง PRESET สำหรับ FREEZE เส้น (GENERATE FROZEN PRESETS)
-echo ============================================================================
-echo.
-echo เลือก Terminal ที่ "กำลังจะถูก Promote" (อ่านค่าเส้นที่อนุมัติแล้วจากที่นี่)
-echo   [A] Terminal A (%DIR_TERMINAL_A%)
-echo   [B] Terminal B (%DIR_TERMINAL_B%)
-echo   [X] ยกเลิก
-echo.
-set "SRC="
-set /p "SRC=เลือก [A/B/X]: "
-if /i "%SRC%"=="X" goto :MENU
-if /i "%SRC%"=="A" set "SRC_DIR=%DIR_TERMINAL_A%"
-if /i "%SRC%"=="B" set "SRC_DIR=%DIR_TERMINAL_B%"
-if not defined SRC_DIR (
-    echo [ข้อผิดพลาด] ตัวเลือกไม่ถูกต้อง
-    timeout /t 2 >nul
-    goto :GEN_PRESETS
-)
-
-if not exist "%PRESET_SCRIPT%" (
-    color 0C
-    echo.
-    echo [ข้อผิดพลาด] ไม่พบสคริปต์: "%PRESET_SCRIPT%"
-    echo คัดลอก generate_frozen_preset.py ไปไว้ที่พาธนั้นก่อน
-    echo.
-    pause
-    set "SRC_DIR="
-    goto :MENU
-)
-
-echo.
-"%PYTHON_EXE%" "%PRESET_SCRIPT%" --standby-dir "%SRC_DIR%" --out-dir "%PRESET_DIR%"
-echo.
-echo ============================================================================
-echo [ขั้นตอนถัดไป - ต้องทำด้วยมือใน MetaTrader]
-echo MetaTrader ไม่มี API ให้โปรแกรมภายนอกแก้ค่า Input ของ Indicator ได้
-echo   1. เปิด %SRC_DIR% ^-^> คลิกขวาที่ Indicator แต่ละตัว ^-^> Properties ^-^> Inputs
-echo      ^-^> Load ^-^> เลือกไฟล์ *_FROZEN.set ที่อยู่ใน %PRESET_DIR% ^-^> OK
-echo   2. กลับมาที่เมนูนี้ แล้วเลือก [5] เพื่อยืนยันว่าเปลี่ยนโหมดสำเร็จจริง
-echo   3. จากนั้นจึงค่อยสลับระบบด้วย [1] หรือ [2]
-echo ============================================================================
-echo.
-set "SRC_DIR="
-pause
-goto :MENU
-
-:: ----------------------------------------------------------------------------
-:VERIFY_FROZEN
-cls
-color 0B
-echo ============================================================================
-echo          ตรวจสอบโหมด FROZEN (VERIFY FROZEN PROJECTION MODE)
-echo ============================================================================
-echo.
-echo   [A] Terminal A (%DIR_TERMINAL_A%)
-echo   [B] Terminal B (%DIR_TERMINAL_B%)
-echo   [X] ยกเลิก
-echo.
-set "VSRC="
-set /p "VSRC=เลือก [A/B/X]: "
-if /i "%VSRC%"=="X" goto :MENU
-if /i "%VSRC%"=="A" set "VDIR=%DIR_TERMINAL_A%"
-if /i "%VSRC%"=="B" set "VDIR=%DIR_TERMINAL_B%"
-if not defined VDIR (
-    echo [ข้อผิดพลาด] ตัวเลือกไม่ถูกต้อง
-    timeout /t 2 >nul
-    goto :VERIFY_FROZEN
-)
-
-if not exist "%PRESET_SCRIPT%" (
-    color 0C
-    echo [ข้อผิดพลาด] ไม่พบสคริปต์: "%PRESET_SCRIPT%"
-    pause
-    set "VDIR="
-    goto :MENU
-)
-
-echo.
-"%PYTHON_EXE%" "%PRESET_SCRIPT%" --verify --standby-dir "%VDIR%"
-echo.
-echo ============================================================================
-echo [ความหมาย]
-echo - ALL FROZEN  = ปลอดภัย พร้อมสลับระบบมาที่ Terminal นี้
-echo - PROBLEM     = ยังไม่ได้โหลด Preset หรือ Terminal ไม่ได้รันอยู่
-echo                 ห้ามสลับระบบ เพราะเส้นจะยังถูกคำนวณใหม่และเขียนทับประวัติ
-echo ============================================================================
-set "VDIR="
 echo.
 pause
 goto :MENU
@@ -384,12 +285,149 @@ goto :MENU
 cls
 color 0B
 echo ============================================================================
-echo                 LOG ล่าสุดของ %SERVICE_NAME% (30 บรรทัด)
+echo   RECENT LOG OF %SERVICE_NAME%
 echo ============================================================================
 echo.
-powershell -NoProfile -Command ^
-    "if (Test-Path '%LOG_FILE%') { Get-Content '%LOG_FILE%' -Tail 30 } else { Write-Host 'ยังไม่พบไฟล์ Log ที่: %LOG_FILE%' }"
+call :SHOW_LOGS 40
 echo.
 echo ============================================================================
+pause
+goto :MENU
+
+:: ----------------------------------------------------------------------------
+:CHECK_EXPORTS
+cls
+color 0B
+echo ============================================================================
+echo   CHECK A TERMINAL'S EXPORT FILES   read-only
+echo ============================================================================
+echo.
+echo   [A] Terminal A   %DIR_TERMINAL_A%
+echo   [B] Terminal B   %DIR_TERMINAL_B%
+echo   [X] Cancel
+echo.
+set "WHICH="
+set /p "WHICH=Choose [A/B/X]: "
+if /i "%WHICH%"=="X" goto :MENU
+set "CHK_DIR="
+if /i "%WHICH%"=="A" set "CHK_DIR=%DIR_TERMINAL_A%"
+if /i "%WHICH%"=="B" set "CHK_DIR=%DIR_TERMINAL_B%"
+if not defined CHK_DIR (
+    echo [ERROR] Invalid choice.
+    timeout /t 2 >nul
+    goto :CHECK_EXPORTS
+)
+echo.
+"%PYTHON_EXE%" "%TOOL_VERIFY%" --dir "%CHK_DIR%" --max-age %MAX_AGE_SEC%
+echo.
+pause
+goto :MENU
+
+:: ----------------------------------------------------------------------------
+:COMPARE
+cls
+color 0B
+echo ============================================================================
+echo   COMPARE TERMINAL B WITH TERMINAL A   read-only
+echo ============================================================================
+echo.
+echo   Checks Terminal B's files, then compares its closed OHLC bars and the
+echo   configuration of every statistic file with Terminal A's. When both match,
+echo   a promote changes the terminal and nothing else.
+echo.
+"%PYTHON_EXE%" "%TOOL_VERIFY%" --dir "%DIR_TERMINAL_B%" --compare-dir "%DIR_TERMINAL_A%" --max-age %MAX_AGE_SEC%
+echo.
+pause
+goto :MENU
+
+:: ----------------------------------------------------------------------------
+:GEN_PRESETS
+cls
+color 0B
+echo ============================================================================
+echo   GENERATE FROZEN PRESETS
+echo ============================================================================
+echo.
+echo Choose the terminal that is ABOUT TO BE PROMOTED. Its approved line is read here.
+echo   [A] Terminal A   %DIR_TERMINAL_A%
+echo   [B] Terminal B   %DIR_TERMINAL_B%
+echo   [X] Cancel
+echo.
+set "SRC="
+set /p "SRC=Choose [A/B/X]: "
+if /i "%SRC%"=="X" goto :MENU
+set "SRC_DIR="
+if /i "%SRC%"=="A" set "SRC_DIR=%DIR_TERMINAL_A%"
+if /i "%SRC%"=="B" set "SRC_DIR=%DIR_TERMINAL_B%"
+if not defined SRC_DIR (
+    echo [ERROR] Invalid choice.
+    timeout /t 2 >nul
+    goto :GEN_PRESETS
+)
+if not exist "%TOOL_PRESET%" (
+    color 0C
+    echo.
+    echo [ERROR] Script not found: "%TOOL_PRESET%"
+    echo         Copy generate_frozen_preset.py next to this file.
+    echo.
+    pause
+    goto :MENU
+)
+echo.
+"%PYTHON_EXE%" "%TOOL_PRESET%" --standby-dir "%SRC_DIR%" --out-dir "%PRESET_DIR%"
+echo.
+echo ============================================================================
+echo NEXT STEPS - by hand, in MetaTrader. It has no API for an outside program to
+echo change an indicator's inputs.
+echo   1. On %SRC_DIR% right-click each centroid indicator, then Properties, Inputs,
+echo      Load, pick its *_FROZEN.set from %PRESET_DIR%, then OK.
+echo   2. Come back to this menu and choose [5] to prove that it took effect.
+echo   3. Only then switch with [1] or [2].
+echo ============================================================================
+echo.
+pause
+goto :MENU
+
+:: ----------------------------------------------------------------------------
+:VERIFY_FROZEN
+cls
+color 0B
+echo ============================================================================
+echo   VERIFY THE FROZEN PROJECTION MODE
+echo ============================================================================
+echo.
+echo   [A] Terminal A   %DIR_TERMINAL_A%
+echo   [B] Terminal B   %DIR_TERMINAL_B%
+echo   [X] Cancel
+echo.
+set "VSRC="
+set /p "VSRC=Choose [A/B/X]: "
+if /i "%VSRC%"=="X" goto :MENU
+set "VDIR="
+if /i "%VSRC%"=="A" set "VDIR=%DIR_TERMINAL_A%"
+if /i "%VSRC%"=="B" set "VDIR=%DIR_TERMINAL_B%"
+if not defined VDIR (
+    echo [ERROR] Invalid choice.
+    timeout /t 2 >nul
+    goto :VERIFY_FROZEN
+)
+if not exist "%TOOL_PRESET%" (
+    color 0C
+    echo [ERROR] Script not found: "%TOOL_PRESET%"
+    echo.
+    pause
+    goto :MENU
+)
+echo.
+"%PYTHON_EXE%" "%TOOL_PRESET%" --verify --standby-dir "%VDIR%"
+echo.
+echo ============================================================================
+echo MEANING
+echo   ALL FROZEN = safe to switch to this terminal.
+echo   PROBLEM    = a preset is not loaded, or the terminal is not running.
+echo                Do not switch: the channel would keep refitting and
+echo                rewriting history.
+echo ============================================================================
+echo.
 pause
 goto :MENU

@@ -3,7 +3,7 @@
 **Status:** Authoritative reference ("the bible") for the XAUUSD data-collection
 pipeline. **MQL5 is the single source of every value** (2026-09-09) — the Python
 calc stack was removed from the pipeline and parked; see §6.
-**Last Updated:** 2026-09-22 (15th indicator `S-R-AutoCalibration_v2_29` onboarded — `market_data` 95 → 103; see §13 item 10)
+**Last Updated:** 2026-11-27 (`§12 item 11` open bug & permanent fix spec added for unbounded `raw_*` staging growth in `xauusd.db` and `rejected_rows.jsonl`; last code change 2026-09-22, see §13 item 10)
 
 > **2026-09-22 — the 15th indicator.** `S-R-AutoCalibration_v2_29` is a replica
 > of the 14th (`SupportAndResistantAutoCalibration_v2_29`) exporting slots
@@ -502,6 +502,10 @@ The pipeline engine. Self-contained: its only local dependency is
   re-request attempts.
 - **CLI:** `--export-dir`, `--db`, `--timeframes M5,M15`, `--once`,
   `--no-completeness`, `--no-market-hours` (last two for mock/testing only).
+- **Staging cleanup bug (OPEN — §12 item 11):** `run_cycle()` currently calls
+  `purge_cycle_rows()` only when a cycle is rejected, **not** after a validated
+  cycle finishes, causing the 15 `raw_*` staging tables to accumulate without
+  bound until fixed per §12 item 11.
 - Deploy as the `MT5Collector` NSSM service (§8.2).
 
 ### 5.3 Schema — `sqlite_schema_v6_xauusd.sql`
@@ -1263,6 +1267,51 @@ LIMIT 1` keeps evaluating a frozen bar. It looks like a quiet market.
     **This matters most under the active/hot-standby topology** (§8.1), where a
     promote points the collector at the standby — precisely the terminal most
     likely to have been left closed.
+11. ⚠ **Unbounded `xauusd.db` `raw_*` staging growth and `rejected_rows.jsonl`
+    bloat — OPEN BUG (diagnosed 2026-11-27).**
+    **Observed evidence (production Vultr VPS teardown, 2026-11-27):** after
+    `17,365` `collection_cycles`, `C:/Scripts/database/xauusd.db` grew to
+    **`25,868.1 MB` (~25.9 GB)** (`raw_best_fit_a` alone held **`9,342,000`** rows
+    across the 15 staging tables; `auto_vacuum = 0` on that legacy DB file), even
+    though active operational tables totaled only `6,000` `market_data`, `21,948`
+    `indicator_statistics`, `752` `economic_events`, `1,376` `cycle_manifests`, and
+    `19` `symbol_specs` (`23.68 MB` compacted). In parallel, `rejected_rows.jsonl`
+    (§5.4) grew to **`529.6 MB`** with no rotation.
+    **Root cause:** in `export_collector_validator_v2.py`, `purge_cycle_rows(conn,
+cycle_id)` deletes only the 15 `raw_*` staging tables (`SOURCES.values()`), and
+    `run_cycle()` calls it on rejected cycles (`missing_files` and `not passed`).
+    After a **validated** cycle runs `promote_cycle()`, `stamp_cycle_facts()`,
+    `stage_statistics()`, and `mark_cycle_finished()`, `run_cycle()` returns `True`
+    **without calling `purge_cycle_rows(conn, cycle_id)`**, permanently retaining
+    all 15 `raw_*` staging tables even though nothing reads them post-cycle.
+    Additionally, existing DB files created before `PRAGMA auto_vacuum =
+INCREMENTAL` (or switched to WAL first) silently lock `auto_vacuum` to `NONE`
+    (`0`) until a one-time offline `VACUUM;` converts the file.
+    **⚠ `ON DELETE CASCADE` trap (`sqlite_schema_v6_xauusd.sql`):** do **not**
+    delete `collection_cycles` rows immediately after `promote_cycle()`. Because
+    `indicator_statistics.cycle_id` declares `REFERENCES collection_cycles
+(cycle_id) ON DELETE CASCADE`, deleting a `collection_cycles` row before
+    `MT5PushWorker` pushes its statistics cascades and wipes unsynced
+    `indicator_statistics` (`synced_at IS NULL`). Always purge `raw_*` rows
+    directly (`purge_cycle_rows`), or delete `collection_cycles` only after an
+    age window **and** `NOT EXISTS (... indicator_statistics WHERE synced_at IS NULL)`.
+    **Permanent fix spec (required before/at new VPS deployment):**
+    1. In `export_collector_validator_v2.py` `run_cycle()`, call
+       `purge_cycle_rows(conn, cycle_id)` immediately after
+       `mark_cycle_finished(conn, cycle_id)` (after both `promote_cycle()` and
+       `stage_statistics()` complete), and commit; add automated tests verifying
+       all 15 `raw_*` tables drop back to `0` rows after a valid cycle while
+       `market_data`, `collection_cycles`, and unsynced `indicator_statistics`
+       remain intact.
+    2. Periodically execute `PRAGMA incremental_vacuum;` (e.g., daily or every N
+       cycles in the collector when `PRAGMA auto_vacuum` is `2` / `INCREMENTAL`;
+       if an existing DB reports `auto_vacuum = 0`, run an offline one-time
+       `VACUUM;` during maintenance to enable incremental vacuuming). Optionally
+       prune aged `collection_cycles` (> 7 days) only when no child row has
+       `synced_at IS NULL`.
+    3. Rotate/size-cap `rejected_rows.jsonl` in `backfill_worker_api_gateway_v5.py`
+       (e.g., archive/rotate once past a size threshold or age) so historical 400
+       quarantines do not grow unboundedly.
 
 ---
 
@@ -1583,6 +1632,7 @@ relay bounded-queue+spill+replay; worker `BACKFILL_API_KEY` via env var.
 | 14th indicator defects (2026-09-20)           | Four §6.3 defects fixed and recompiled (0 errors): `is_backfill` now selects a genuinely separate `_Backfill` export; the intra-bar trigger is reachable; all price formatting uses `_Digits`; the export is exactly `InpExportBars` rows, not one more                    |
 | 15th indicator (2026-09-22)                   | `S-R-AutoCalibration_v2_29` onboarded as `sr2_levels` — 14→15 indicators, 95→103 columns, new `raw_sr2_levels`, stats enum 11→12, point-in-time 69→77; `assert_staging_tables()` guards a stale schema file; migration authored, NOT applied                               |
 | Look-ahead bias (2026-09-20)                  | **Measured** for the first time on two real captures 12 days apart — `*_uoedt` moves 14 % of the EDT channel on 100 % of bars. New `market_data_point_in_time` snapshot lane BUILT (gateway-side, VPS untouched, wire contract untouched); migration authored, NOT applied |
+| SQLite bloat bug (2026-11-27)                 | **OPEN BUG (§12 item 11):** `xauusd.db` reached `25,868.1 MB` (`9.34M` `raw_best_fit_a` rows) and `rejected_rows.jsonl` hit `529.6 MB` because `run_cycle()` skips `purge_cycle_rows()` on validated cycles; permanent fix specified in §12 item 11, not yet coded         |
 | Legacy v2.28/v2.27/v2.26 EAs, `.ex5` binaries | history only — do not deploy                                                                                                                                                                                                                                               |
 
 The files in §0 are the deployment set; everything else in the directory is

@@ -54,6 +54,43 @@ the nearest reported centroid within DRIFT_TOLERANCE_BARS, which is the
 specification's "temporal coordinate stabilises (dT <= 1 bar between cycles)"
 rule made operational.
 
+RECENCY (added 2026-11-20)
+--------------------------
+The centroid indicators cluster with DBSCAN on points normalised by the window's
+own minimum and maximum (bar and price). A new extreme in the window therefore
+reshuffles the clusters and moves the centre of mass of OLD ones by more than
+DRIFT_TOLERANCE_BARS -- and a timestamp that is not within the tolerance of a
+known one is, by the rule above, "new". Measured on the VPS on 2026-11-19 (37
+alerts that day): five of the last six alerts announced centroids that were 2.6
+to 38 days old, and every confirmation that was read reported a slope change of
+0.0 %.
+
+A regime change forms at the RIGHT EDGE of the window, so a reported centroid
+whose time is more than MAX_CENTROID_AGE_SEC older than the standby's live bar is
+filed as known and never tracked. This narrows the specification's
+"T_new not in T_active" clause: a cluster that resolves between two known ones
+is still new, but only while it is within the age limit.
+WATCHDOG_MAX_CENTROID_AGE_HOURS sets the limit (default 48); 0 restores the
+earlier rule exactly.
+
+FOLLOWING (added 2026-11-25)
+----------------------------
+A confirmed cluster keeps growing, and every move of its centre beyond
+DRIFT_TOLERANCE_BARS made it "new" again: one cluster was announced over and
+over (31 alerts on 2026-11-23 after the 01:56 UTC restart and 36 on 2026-11-24,
+with the age limit already running). So a known position now moves with its
+cluster. After the live candidates have taken their centroids, the remaining
+reported ones are paired one to one with the known positions no more than
+KNOWN_FOLLOW_BARS away, closest first, and a paired position moves instead of a
+candidate being opened. The debounce itself still uses DRIFT_TOLERANCE_BARS.
+
+The price: a position whose cluster is gone stays in the list and can be followed
+too, so a new cluster that appears within KNOWN_FOLLOW_BARS of it is taken for
+the old one and is not announced. Each follow beyond DRIFT_TOLERANCE_BARS is
+logged, which is how to check what was absorbed. WATCHDOG_KNOWN_FOLLOW_BARS sets
+the distance (default 6; 0 = off, the rule before this change). The age limit has
+its own switch.
+
 RESTART SAFETY
 --------------
 State is persisted. On the FIRST observation of a (source, timeframe) the
@@ -131,6 +168,38 @@ MIN_POINTS = int(os.environ.get('WATCHDOG_MIN_POINTS', '6'))
 # How far a candidate's own timestamp may move between polls and still be the
 # same centroid (see CENTROID DRIFT above).
 DRIFT_TOLERANCE_BARS = int(os.environ.get('WATCHDOG_DRIFT_TOLERANCE_BARS', '1'))
+
+
+def _follow_bars(raw, default: int = 6) -> int:
+    """WATCHDOG_KNOWN_FOLLOW_BARS -> bars (see FOLLOWING above). Zero or a
+    negative value turns following off; anything that is not a whole number falls
+    back to the default instead of stopping the service from starting."""
+    try:
+        bars = int(raw)
+    except (TypeError, ValueError):
+        bars = default
+    return max(bars, 0)
+
+
+# How far, in bars of the timeframe, a known centroid is followed when the centre
+# of its cluster moves (see FOLLOWING above). 0 = off.
+KNOWN_FOLLOW_BARS = _follow_bars(os.environ.get('WATCHDOG_KNOWN_FOLLOW_BARS', '6'))
+
+
+def _age_limit_sec(raw, default_hours: float = 48.0) -> int:
+    """WATCHDOG_MAX_CENTROID_AGE_HOURS -> seconds (see RECENCY above). Zero or a
+    negative value turns the filter off; anything unreadable falls back to the
+    default instead of stopping the service from starting."""
+    try:
+        hours = float(raw)
+    except (TypeError, ValueError):
+        hours = default_hours
+    return int(hours * 3600) if hours > 0 else 0
+
+
+# A reported centroid older than this, against the standby's live bar, is filed
+# as known and never tracked (see RECENCY above). 0 = off.
+MAX_CENTROID_AGE_SEC = _age_limit_sec(os.environ.get('WATCHDOG_MAX_CENTROID_AGE_HOURS', '48'))
 
 # A candidate that never reaches MIN_POINTS is eventually filed as known rather
 # than tracked forever. It is a real centroid that stayed marginal; the
@@ -378,10 +447,21 @@ def process_source(src_state: dict, source: str, timeframe: str,
     known = list(src_state['known'])
     cands: Dict[str, dict] = src_state['candidates']
     matched_ts = set()
+    filed_old = 0
 
     # --- FORMING: match each live candidate to a reported centroid -----------
     for cid in list(cands.keys()):
         cand = cands[cid]
+        if MAX_CENTROID_AGE_SEC and cand['first_bar_ts'] - cand['ts'] > MAX_CENTROID_AGE_SEC:
+            # Tracked before the age limit existed (the state file of an older
+            # run): an old centroid that moved. Drop it; if it is still reported,
+            # the step below files it in this same poll. Its age is taken when it
+            # was first seen, so a slow genuine cluster is not starved by the bar
+            # clock moving on.
+            logger.info(f"[{source}/{timeframe}] candidate {cand['ts']} is older than "
+                        f"{MAX_CENTROID_AGE_SEC / 3600:g} h -- discarded")
+            del cands[cid]
+            continue
         best = None
         for c in reported:
             if c['ts'] in matched_ts:
@@ -404,6 +484,30 @@ def process_source(src_state: dict, source: str, timeframe: str,
         cand['polls'] += 1
         cand['last_bar_ts'] = bar_ts
 
+    # --- FOLLOW: a known centroid moves with its cluster (see FOLLOWING) -----
+    if KNOWN_FOLLOW_BARS > 0:
+        follow_tol = KNOWN_FOLLOW_BARS * tf_sec
+        unclaimed = {c['ts'] for c in reported} - matched_ts
+        # One to one, closest pair first, so that a centroid still reported where
+        # it was takes its own and a different cluster beside it is left for the
+        # step below. Equal distances: the older known position first, then the
+        # newer reported time (centres drift forward as points join).
+        pairs = sorted((abs(t - k), k, -t) for k in known for t in unclaimed
+                       if _near(t, k, follow_tol))
+        moved: Dict[int, int] = {}
+        for gap, k, neg_t in pairs:
+            t = -neg_t
+            if k in moved or t not in unclaimed:
+                continue
+            moved[k] = t
+            unclaimed.remove(t)
+            matched_ts.add(t)
+            if gap > tol:
+                # A move that used to open a new candidate.
+                logger.info(f"[{source}/{timeframe}] known centroid {k} followed to "
+                            f"{t} ({gap / tf_sec:g} bar(s)) -- same cluster, not announced")
+        known = [moved.get(k, k) for k in known]
+
     # --- DORMANT -> FORMING: anything reported that is neither known nor -----
     #     already being tracked.
     for c in reported:
@@ -412,6 +516,12 @@ def process_source(src_state: dict, source: str, timeframe: str,
         if any(_near(c['ts'], k, tol) for k in known):
             continue
         if any(_near(c['ts'], x['ts'], tol) for x in cands.values()):
+            continue
+        if MAX_CENTROID_AGE_SEC and bar_ts - c['ts'] > MAX_CENTROID_AGE_SEC:
+            # RECENCY: an old centroid that moved is a reshuffle, not a regime
+            # change. File it so that it is not looked at again.
+            known.append(c['ts'])
+            filed_old += 1
             continue
         cands[str(c['ts'])] = {'ts': c['ts'], 'price': c['price'],
                                'points': c['points'], 'peak_points': c['points'],
@@ -447,6 +557,9 @@ def process_source(src_state: dict, source: str, timeframe: str,
                         f"(< {MIN_POINTS}) -- filed as known, not alerted")
             del cands[cid]
 
+    if filed_old:
+        logger.info(f"[{source}/{timeframe}] {filed_old} centroid(s) older than "
+                    f"{MAX_CENTROID_AGE_SEC / 3600:g} h filed as known, not tracked")
     src_state['known'] = sorted(set(known))[-MAX_KNOWN_PER_SOURCE:]
     return confirmations
 
@@ -673,6 +786,16 @@ def main() -> None:
     logger.info(f"Standby: {STANDBY_DIR} | Active: {ACTIVE_DIR} | State: {STATE_PATH}")
     logger.info(f"Confirm after {CONFIRM_BARS} closed bar(s), min {MIN_POINTS} pts, "
                 f"drift tolerance {DRIFT_TOLERANCE_BARS} bar(s), poll {POLL_INTERVAL_SEC}s")
+    if MAX_CENTROID_AGE_SEC:
+        logger.info(f"Centroid age limit: {MAX_CENTROID_AGE_SEC / 3600:g} h "
+                    f"(older centroids are filed as known, never announced)")
+    else:
+        logger.info("Centroid age limit: OFF (the earlier rule: any timestamp not seen before counts as new)")
+    if KNOWN_FOLLOW_BARS:
+        logger.info(f"Known-centroid follow: {KNOWN_FOLLOW_BARS} bar(s) (a known centroid that "
+                    f"moves no more than this is the same cluster)")
+    else:
+        logger.info("Known-centroid follow: OFF (known centroids match within the drift tolerance only)")
     if not WEBHOOK_URL and not args.dry_run:
         logger.warning("ADMIN_ALERT_WEBHOOK_URL is not set -- alerts will be LOGGED ONLY")
 
