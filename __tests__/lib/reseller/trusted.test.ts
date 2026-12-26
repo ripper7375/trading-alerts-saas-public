@@ -60,10 +60,14 @@ const profile = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const settings = (min = 90, max = 50) => ({
+const settings = (min = 90, max = 50, reviewsOn = false) => ({
+  effectiveEnabled: true,
   settings: {
     trustedMinOnTimePct: { value: min },
     raisedUnpaidCapMax: { value: max },
+    reviewsEnabled: { value: reviewsOn },
+    trustedMinRating: { value: 4 },
+    trustedMinReviews: { value: 10 },
   },
 });
 
@@ -109,6 +113,9 @@ describe('trustedEligibility', () => {
       noUpheldReport: true,
       onTimePct: null,
       onTimeOk: false,
+      ratingCount: 0,
+      ratingAverage: null,
+      ratingOk: null,
     });
   });
 
@@ -153,6 +160,33 @@ describe('trustedEligibility', () => {
       },
     ]);
     expect(await run()).toMatchObject({ onTimePct: 100, onTimeOk: true });
+  });
+
+  it.each([
+    [10, 40, true, 4],
+    [9, 36, false, 4],
+    [25, 99, false, 3.96],
+    [2, 10, false, null],
+  ])(
+    '%i reviews summing to %i: rating met %s',
+    async (ratingCount, ratingSum, ratingOk, ratingAverage) => {
+      mockSettings.mockResolvedValue(settings(90, 50, true));
+      mockDb.resellerProfile.findUnique.mockResolvedValue(
+        profile({ ratingCount, ratingSum })
+      );
+      expect(await run()).toMatchObject({
+        ratingCount,
+        ratingAverage,
+        ratingOk,
+      });
+    }
+  );
+
+  it('does not judge the rating while reviews are off', async () => {
+    mockDb.resellerProfile.findUnique.mockResolvedValue(
+      profile({ ratingCount: 20, ratingSum: 20 })
+    );
+    expect(await run()).toMatchObject({ ratingOk: null });
   });
 
   it('reports strikes, a past suspension and an upheld report', async () => {
