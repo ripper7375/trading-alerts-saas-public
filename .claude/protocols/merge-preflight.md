@@ -43,3 +43,4 @@ Design: `docs/superpowers/specs/2026-12-22-merge-gate-design.md`.
    A PR that edits `.github/workflows/merge-gate.yml` changes its own gate: get Davin's explicit
    yes for it, whatever the check says.
 8. After the merge, watch every deployment it started until it succeeds, then report.
+9. In that report, give Davin the two-computer update steps: [two-machine-update](two-machine-update.md).
