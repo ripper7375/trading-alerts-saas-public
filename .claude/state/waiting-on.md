@@ -75,11 +75,15 @@ search it with `Grep` instead of bulk-reading.
 - **Reseller View Bonus v2 M1 (2026-12-22) - on `main` (PR #627, `acf03f1e`):** still open: read the v3.3 wording;
   give `application.pg.spec.ts` a checksummed `wallet()`. See the
   [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m1.md).
-- **PRO eligibility guardrails (2026-12-21) — OPEN (Davin):** PR #625 (`5302c338`) had two defects, fixed 2026-12-22 on
-  `fix/pro-guardrails-invoice-and-trial-ui`: a parked duplicate's invoice could overwrite the existing plan, and
-  `/checkout` blocked a trial user. Production has both until that fix is merged and `money-service` is deployed.
-  Open: read the 18 `subscription.carried` translations; check the first real payments. Admin refunds duplicates.
+- **PRO eligibility guardrails (2026-12-21) — DEPLOYED, checks OPEN (Davin):** PR #625, then PR #628 (`3495b0a1`, a
+  duplicate's invoice could overwrite a plan and `/checkout` blocked a trial user); `money-service` and Vercel were
+  deployed with it on 2026-12-22. Never roll back to `5302c338`. Open: read the 18 `subscription.carried` translations;
+  check the first real payments. Admin refunds duplicates.
   Details: `davintrade-pro-plan-upgrade-guardrails/pro-plan-upgrade-guardrails-manifest-work-completion.md`.
+- **Reseller Program go-live (2026-12-19) - OPEN (Davin):** not open on Production (`RESELLER_PROGRAM_DISABLED`,
+  2026-12-26). The env kill switch `RESELLER_PROGRAM_ENABLED` (set to `false` on Vercel and `money-service` at the
+  2026-12-19 deploy) overrides the `reseller_program_enabled` setting. Go-live checklist:
+  `docs/runbooks/reseller-go-live.md`, not in the repository yet.
 
 - **VAT collection (2026-12-11) — OPEN (Davin):** before registering anywhere, follow
   [stripe-tax-activation.md](../../docs/runbooks/stripe-tax-activation.md). The Thai Stripe account cannot use
@@ -114,8 +118,9 @@ search it with `Grep` instead of bulk-reading.
   is active. Stage 2 (PR required + checks) is drafted in gitignored
   `davintrade-security-monitoring-pipeline/rulesets/README.md` and needs Davin's explicit sign-off.
 - **Dependabot non-prod triage (2026-11-21) — WATCH OPEN (Davin):** [PR #520](https://github.com/ripper7375/trading-alerts-saas-public/pull/520)
-  cleared 5,408 non-prod alerts (90 live remain). Open: (1) confirm daily scheduled run (`17 19 * * *`
-  UTC) keeps `failed=0`; (2) rotate `DEPENDABOT_TRIAGE_TOKEN` every 90 days (by 2027-02-19).
+  cleared 5,408 non-prod alerts (90 live remain). 2026-12-23: Davin replaced `DEPENDABOT_TRIAGE_TOKEN` (90-day expiry)
+  and run `51325453982` succeeded (`failed=0`, 91 live remain). Open: (1) confirm the daily run (`17 19 * * *` UTC)
+  keeps `failed=0`; (2) rotate the token before 2027-03-23.
 - **Security follow-up PRs (#511–#519, 2026-11-21) — OPEN (Davin):** `money-service` webhook watch at launch;
   optional `pgbouncer` check; read `node -v` on Railway, Vercel, chat VPS; keep
   `20261114000000_add_trendline_context_tables` unapplied (migration check fails on it, expected) until `F1`–`F5` are

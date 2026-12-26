@@ -122,6 +122,12 @@ Phase B — Live Rollout & Production Certification (Railway B0 → B5)
 
 Deploys the complete, fully coded software system to live production on Railway.
 
+> **Concurrent Work & Agent Guardrails During Stack D Rollout (`deploy-stack-d-step2.md` & `deploy-stack-d-step3.md`)**
+> Any agent (Claude Code, Codex, or Antigravity) operating in this workspace while Stack D Step 2 / Step 3 deployment is in progress MUST enforce these three precautions:
+> 1. **No Unrelated Commits/Pushes on `main` & Explicit Path Staging Only**: Because Railway `Watch Paths` are unset, every push to `main` triggers automatic rebuilds across Railway (`railway-gateway`, `operation-service`, `money-service`) and Vercel. Agents working on concurrent tasks (e.g., security hardening) must NOT run `git commit` or `git push` on `main`. When committing Stack D rollout changes (such as `nixpacks.toml`, `worker_config.yaml`, `mcdN_registry.yaml`, or `railway-gateway/sensors/`), stage **explicit Stack D file paths only** (`git add <path>`) — never `git add -A` or `git add .` — so concurrent uncommitted edits in the working tree are never mixed into a rollout push.
+> 2. **Workspace Hygiene (`*.sync-conflict-*` & Untracked Artifacts)**: Ensure untracked Syncthing conflict files (`*.sync-conflict-*`) are removed and untracked audit/handoff artifacts are listed in `.gitignore` so they do not pollute root `tsc` checks or risk being staged into the public repository.
+> 3. **Defer Database TLS (`WS-19` / `lib/db/*`) & `MT5_API_KEY` Enforcement Until Rollout Stabilizes**: Do not modify `lib/db/prisma.ts`, `lib/db/market-prisma.ts`, `operation-service/src/prisma/prisma.service.ts`, `prisma.production.config.ts`, or enforce new `MT5_API_KEY` / `DATABASE_CA_CERT` settings while `prisma db execute` migrations, `market_cycles`, and `mcd_outputs` shadow cycles are being verified.
+
 B0 — Database & Container Deployment:
 
 - Apply the 3 additive migrations to production PostgreSQL (cycle_pipeline_tables, sensor_tables, synthesis_tables).

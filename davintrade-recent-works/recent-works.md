@@ -26,15 +26,15 @@ D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-tradingview-ticker-tape
 
 D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-economic-calendar-widget-integration\\economic-calendar-widget-integration-manifest-work-completion.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_multi-timeframe-visualisation\\MTF-RENDER-MANIFEST-WORK-COMPLETION.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_multi-timeframe-visualisation\\MTF-RENDER-MANIFEST-WORK-COMPLETION.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_multi-timeframe-visualisation\\MTF-RENDER-DELIVERY-MANIFEST-WORK-COMPLETION.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_multi-timeframe-visualisation\\MTF-RENDER-DELIVERY-MANIFEST-WORK-COMPLETION.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_multi-timeframe-visualisation\\MTF-TOGGLE-PERSISTENCE-MANIFEST-WORK-COMPLETION.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_multi-timeframe-visualisation\\MTF-TOGGLE-PERSISTENCE-MANIFEST-WORK-COMPLETION.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_multi-timeframe-visualisation\\MTF-DUAL-STACKED-LAYOUT-MANIFEST-WORK-COMPLETION.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_multi-timeframe-visualisation\\MTF-DUAL-STACKED-LAYOUT-MANIFEST-WORK-COMPLETION.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_multi-timeframe-visualisation\\r2-chart-storage-manifest-work-completion.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_multi-timeframe-visualisation\\r2-chart-storage-manifest-work-completion.md
 
 D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-ui-design-stack\\frontend-ui-enhancement-manifest-work-completion.md
 
@@ -42,7 +42,7 @@ D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-currency-index-stack\\c
 
 D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-currency-index-pro-plan\\currency-index-pro-stack-manifest-work-completion.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_data_pipeline_architecture\\active-stanby-terminal-manifest-work-completion.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_data\_pipeline\_architecture\\active-stanby-terminal-manifest-work-completion.md
 
 D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-xaux-vs-usdx-comparison-page\\xaux-vs-usdx-comparison-page-manifest-work-completion.md
 
@@ -50,17 +50,17 @@ D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-currency-index-comparis
 
 D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-frontend-ui-fix\\frontend-ui-fix-1-manifest-work-completion.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_data_pipeline_architecture\\integrating-14th-Indicator-in-stack-c-manifest-work-completion.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_data\_pipeline\_architecture\\integrating-14th-Indicator-in-stack-c-manifest-work-completion.md
 
 D:\\SaaS Project\\trading-alerts-saas-public\\frontend-ui-fix-2-manifest-work-completion.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_data_pipeline_architecture\\frozen-baseline-and-centroid-watchdog-manifest-work-completion.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_data\_pipeline\_architecture\\frozen-baseline-and-centroid-watchdog-manifest-work-completion.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_data_pipeline_architecture\\statistic-data-pipeline-modification-manifest-work-completion.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_data\_pipeline\_architecture\\statistic-data-pipeline-modification-manifest-work-completion.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_data_pipeline_architecture\\S\&R-calibrator-indicator-and-look-ahead-bias-manifest-work-completion.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_data\_pipeline\_architecture\\S\&R-calibrator-indicator-and-look-ahead-bias-manifest-work-completion.md
 
-D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1_EA-and-backfill-worker-on-contabo-vps\\v2_29_data_pipeline_architecture\\integrating-15th-Indicator-in-stack-c-manifest-work-completion.md
+D:\\SaaS Project\\trading-alerts-saas-public\\backend-stack-c\\1\_EA-and-backfill-worker-on-contabo-vps\\v2\_29\_data\_pipeline\_architecture\\integrating-15th-Indicator-in-stack-c-manifest-work-completion.md
 
 D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-disbursement-payout-settings-stack\\disbursement-payout-settings-manifest-work-completion.md
 
@@ -94,12 +94,19 @@ D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-pre-launch-security-che
 
 D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-pre-launch-security-check-lists\\credentials-cleanup-and-security-hardening-manifest-work-completion.md
 
-D:\SaaS Project\trading-alerts-saas-public\davintrade-sync-skills-between-agents-and-computers\sync-skills-between-agents-and-computers-manifest-work-completion.md
+D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-sync-skills-between-agents-and-computers\\sync-skills-between-agents-and-computers-manifest-work-completion.md
 
-D:\SaaS Project\trading-alerts-saas-public\davintrade-node-issue-and-git-sync-bw-2-machines\git-sync-between-2-machines-manifest-work-completion.md
+D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-node-issue-and-git-sync-bw-2-machines\\git-sync-between-2-machines-manifest-work-completion.md
 
-=================================Template for update ====================================================================================
+D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-economic-calendar-mt5-pipeline\\economic-calendar-mt5-data-pipeline.md
 
-Could you write xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-manifest-work-completion.md and save it to D:\\SaaS Project\\trading-alerts-saas-public\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\ folder
+D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-security-monitoring-pipeline\\security-monitoring-pipeline-system-manifest-work-completion.md
 
-You may study D:\\SaaS Project\\trading-alerts-saas-public\\davintrade-uae-dlocal-and-arabic-support-stack\\uae-dlocal-and-arabic-support-manifest-work-completion.md for reference patterns in creating xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-manifest-work-completion.md
+D:\SaaS Project\trading-alerts-saas-public\davintrade-worktree-management-2-computers\worktree-management-system-2-computers-manifest-work-completion.md
+
+D:\SaaS Project\trading-alerts-saas-public\davintrade-pro-plan-countdown-meter\pro-plan-countdown-meter-manifest-work-completion.md
+
+D:\SaaS Project\trading-alerts-saas-public\davintrade-pro-plan-upgrade-guardrails\pro-plan-upgrade-guardrails-manifest-work-completion.md
+
+D:\SaaS Project\trading-alerts-saas-public\davintrade-merge-gate-system\merge-gate-manifest-work-completion.md
+

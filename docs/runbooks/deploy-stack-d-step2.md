@@ -33,6 +33,12 @@ and the new gateway keeps working with the old VPS.
 (§1.4); the migration fails part-way (§2); the gateway logs `relation "…" does not exist` after the
 deploy (§3). Do not push into a half-deployed state.
 
+> **Concurrent Work & Agent Guardrails (Mandatory While This Runbook Is Active)**
+> Any coding agent (Claude Code, Codex, or Antigravity) operating in this repository while Step 2 or Step 3 deployment is in progress MUST observe these three precautions:
+> 1. **No Unrelated Commits/Pushes on `main` & Explicit Path Staging Only**: Because Railway `Watch Paths` are unset (§3), every push to `main` triggers an immediate rebuild of `railway-gateway`, `operation-service`, `money-service`, and Vercel. Agents executing concurrent tasks (e.g., Phase 2.1 security hardening in `lib/`, `app/`, `money-service/`, `mt5-service/`, or `infra/contabo-chat-stack/`) must leave their edits uncommitted (or isolated in a separate worktree) and must **never** run `git commit` or `git push` on `main`. Whenever a rollout commit is made on `main`, stage **explicit Stack D file paths only** (`git add <explicit-path>`), never `git add -A` or `git add .`.
+> 2. **Workspace Hygiene (`*.sync-conflict-*` & Public-Repo Protection)**: Delete untracked Syncthing conflict copies (`*.sync-conflict-*`) before running root `tsc` or staging files, and ensure untracked security audit/handoff folders are listed in `.gitignore` so sensitive findings are never accidentally committed to the public repository.
+> 3. **Freeze on Database Connection Config (`lib/db/*`, `WS-19`) & `MT5_API_KEY` Enforcement During Rollout**: Do not modify `lib/db/prisma.ts`, `lib/db/market-prisma.ts`, `operation-service/src/prisma/prisma.service.ts`, `prisma.production.config.ts`, or enforce new `DATABASE_CA_CERT` / `MT5_API_KEY` gates while `prisma db execute` migrations (§2) and live `market_cycles` / `symbol_specs` ingestion (§5–§6) are being verified.
+
 ---
 
 ## 1. Pre-deploy checks (read-only)

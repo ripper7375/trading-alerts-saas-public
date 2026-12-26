@@ -23,7 +23,8 @@ Review snapshot (SHA-256 of the working files, CRLF checkout):
 - `scripts/security/shift-left-workflows.test.mjs`: `0b4b681e110df92827122f80af283c70a4c2dc37622d0d87368261f0b2444f65`
 - `security/security-inventory.yaml`: `5778e9930518da25ff3c673fec55db37d31615e594f7319ade5202e39186a791`
 
-Status: reviewed and approved for a pull request; not merged
+Status: completed (merged as `359a10d2`); see "After the merge" at the end. Earlier sections record the state
+before the merge.
 
 **PR label reminder:** this change edits `security/security-inventory.yaml`, so the pull request carries the
 **`security-override`** label (`check-overrides.yml`).
@@ -225,3 +226,39 @@ test describe the state before this fix.
 Linux results read before the push, head `4999afb3`: both `Python Security Audit` runs, `Custom Semgrep rules`
 and the OSV scan job passed; the only failure was `Validate security policy files`. CI for the fix commit is
 read on the pull request.
+
+## Final CI, head `90c4e7be`, 2026-11-29 11:59 UTC (not in the merged commit)
+
+- All 48 reported checks passed; none failed or was pending. `mergeable` MERGEABLE, merge state CLEAN. Not
+  merged. The pull request description was updated for the clock fix, as Davin asked.
+- Security script tests on Linux: 615 passed, 0 failed; VEX PASS. `Custom Semgrep rules`: blocking, 1589 files,
+  0 error findings.
+- OSV (informational): runtime critical 9, high 44, the same as before the pins; unpinned requirement lines
+  8 to 5. `mt5-service-legacy` runtime is critical 1, high 7, as before, so the pins did not change it.
+- `main` moved to `1b156784` (pull request 548, terminal chart) after the checks started. It shares no file with
+  this branch. The Semgrep run on that commit: 1595 files, 0 error findings. This branch's checks were not
+  re-run on top of it.
+
+## After the merge (2026-11-29, not committed)
+
+Davin authorized the merge and the clean-up. Pull request 549 was merged at 12:02:54 UTC as
+`359a10d22ce065d64bf85d85245963882707ca9a`. GitHub deleted the remote branch; the worktree and the local
+branch were removed. The Source path above no longer exists.
+
+Main checkout: `git pull --ff-only --no-autostash` moved it from `1b156784` to `359a10d2` (9 files, none of them
+dirty or untracked locally). No stash was made and `git status` was identical before and after. Of 613 dirty or
+untracked files hashed, 612 were identical; `INPUTS-from-computer-1.md` (two-computer sync folder) was
+rewritten by the repository's `reference-transaction` hook with the new `HEAD`.
+
+Post-merge checks on `359a10d2`, read about 12:14 UTC:
+
+- 12 workflows: 11 succeeded. `Check Production Migration Status` failed, as expected: the only unapplied
+  migration is `20261114000000_add_trendline_context_tables`, and it failed on the two earlier `main` commits.
+- Vercel: deployment completed. Railway `operation-service`, `railway-gateway` and `pgbouncer`: no deployment
+  needed (watched paths not modified). `money-service` reports no status and is deployed by hand; nothing under
+  it changed.
+- Not done: no live check of the Vercel site or any service; the Thai MT5 VPS and the Stack C VPS were not
+  touched, so this session installed the new `mt5-service` pins nowhere.
+
+Open: Wave 3b (both VPS version lists), the `mt5-service` dependency upgrade, the OSV remediation, and the
+shared state files (`current-state.md`, `waiting-on.md`), which were not updated.
