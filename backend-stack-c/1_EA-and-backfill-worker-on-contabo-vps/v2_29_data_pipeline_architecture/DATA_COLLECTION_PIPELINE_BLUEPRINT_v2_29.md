@@ -1278,19 +1278,19 @@ LIMIT 1` keeps evaluating a frozen bar. It looks like a quiet market.
     `19` `symbol_specs` (`23.68 MB` compacted). In parallel, `rejected_rows.jsonl`
     (§5.4) grew to **`529.6 MB`** with no rotation.
     **Root cause:** in `export_collector_validator_v2.py`, `purge_cycle_rows(conn,
-    cycle_id)` deletes only the 15 `raw_*` staging tables (`SOURCES.values()`), and
+cycle_id)` deletes only the 15 `raw_*` staging tables (`SOURCES.values()`), and
     `run_cycle()` calls it on rejected cycles (`missing_files` and `not passed`).
     After a **validated** cycle runs `promote_cycle()`, `stamp_cycle_facts()`,
     `stage_statistics()`, and `mark_cycle_finished()`, `run_cycle()` returns `True`
     **without calling `purge_cycle_rows(conn, cycle_id)`**, permanently retaining
     all 15 `raw_*` staging tables even though nothing reads them post-cycle.
     Additionally, existing DB files created before `PRAGMA auto_vacuum =
-    INCREMENTAL` (or switched to WAL first) silently lock `auto_vacuum` to `NONE`
+INCREMENTAL` (or switched to WAL first) silently lock `auto_vacuum` to `NONE`
     (`0`) until a one-time offline `VACUUM;` converts the file.
     **⚠ `ON DELETE CASCADE` trap (`sqlite_schema_v6_xauusd.sql`):** do **not**
     delete `collection_cycles` rows immediately after `promote_cycle()`. Because
     `indicator_statistics.cycle_id` declares `REFERENCES collection_cycles
-    (cycle_id) ON DELETE CASCADE`, deleting a `collection_cycles` row before
+(cycle_id) ON DELETE CASCADE`, deleting a `collection_cycles` row before
     `MT5PushWorker` pushes its statistics cascades and wipes unsynced
     `indicator_statistics` (`synced_at IS NULL`). Always purge `raw_*` rows
     directly (`purge_cycle_rows`), or delete `collection_cycles` only after an
@@ -1632,7 +1632,7 @@ relay bounded-queue+spill+replay; worker `BACKFILL_API_KEY` via env var.
 | 14th indicator defects (2026-09-20)           | Four §6.3 defects fixed and recompiled (0 errors): `is_backfill` now selects a genuinely separate `_Backfill` export; the intra-bar trigger is reachable; all price formatting uses `_Digits`; the export is exactly `InpExportBars` rows, not one more                    |
 | 15th indicator (2026-09-22)                   | `S-R-AutoCalibration_v2_29` onboarded as `sr2_levels` — 14→15 indicators, 95→103 columns, new `raw_sr2_levels`, stats enum 11→12, point-in-time 69→77; `assert_staging_tables()` guards a stale schema file; migration authored, NOT applied                               |
 | Look-ahead bias (2026-09-20)                  | **Measured** for the first time on two real captures 12 days apart — `*_uoedt` moves 14 % of the EDT channel on 100 % of bars. New `market_data_point_in_time` snapshot lane BUILT (gateway-side, VPS untouched, wire contract untouched); migration authored, NOT applied |
-| SQLite bloat bug (2026-11-27)                 | **OPEN BUG (§12 item 11):** `xauusd.db` reached `25,868.1 MB` (`9.34M` `raw_best_fit_a` rows) and `rejected_rows.jsonl` hit `529.6 MB` because `run_cycle()` skips `purge_cycle_rows()` on validated cycles; permanent fix specified in §12 item 11, not yet coded                 |
+| SQLite bloat bug (2026-11-27)                 | **OPEN BUG (§12 item 11):** `xauusd.db` reached `25,868.1 MB` (`9.34M` `raw_best_fit_a` rows) and `rejected_rows.jsonl` hit `529.6 MB` because `run_cycle()` skips `purge_cycle_rows()` on validated cycles; permanent fix specified in §12 item 11, not yet coded         |
 | Legacy v2.28/v2.27/v2.26 EAs, `.ex5` binaries | history only — do not deploy                                                                                                                                                                                                                                               |
 
 The files in §0 are the deployment set; everything else in the directory is
