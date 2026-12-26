@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "評価する",
   "privacy.share_reviews_title": "公開レビュー",
   "privacy.share_reviews_body": "販売代理店を評価すると、星の数、コメント、省略したお名前、国、投稿月が公開され、販売代理店は返信できます。レビューは変更・削除でき、アカウントを削除するとレビューも削除されます。使用できない販売代理店のコードを入力した場合は、その代理店を評価できるようにその事実を記録します。",
-  "reseller.reviews.invite_held": "このコードは@{handle}から購入しましたか？星3つまでで評価し、何があったかを教えてください。公開前に確認します。"
+  "reseller.reviews.invite_held": "このコードは@{handle}から購入しましたか？星3つまでで評価し、何があったかを教えてください。公開前に確認します。",
+  "reseller.tab.reviews": "レビュー",
+  "reseller.reviews.reply_label": "返信",
+  "reseller.reviews.save_reply": "返信を保存",
+  "reseller.reviews.remove_reply": "返信を削除",
+  "reseller.reviews.report": "報告",
+  "reseller.reviews.reported": "報告済み・確認中",
+  "reseller.reviews.reason": "理由",
+  "reseller.reviews.reason_personal": "個人情報",
+  "reseller.reviews.reason_abuse": "誹謗中傷",
+  "reseller.reviews.reason_off_topic": "この販売代理店と無関係",
+  "reseller.reviews.reason_fake": "虚偽が証明できる",
+  "reseller.reviews.reply_has_contact": "返信にはリンク、電話番号、メールアドレス、チャットのIDを含めることはできません。"
 }

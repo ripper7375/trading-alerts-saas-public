@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "Noter",
   "privacy.share_reviews_title": "Avis publics",
   "privacy.share_reviews_body": "Si vous notez un revendeur, nous publions vos étoiles, votre commentaire, une forme abrégée de votre nom, votre pays et le mois, et le revendeur peut répondre. Vous pouvez modifier ou supprimer votre avis, et la suppression de votre compte l’efface. Si vous saisissez un code de revendeur inutilisable, nous l’enregistrons afin que vous puissiez noter ce revendeur.",
-  "reseller.reviews.invite_held": "Avez-vous acheté ce code à @{handle} ? Attribuez jusqu’à 3 étoiles et racontez ce qui s’est passé. Nous vérifions avant publication."
+  "reseller.reviews.invite_held": "Avez-vous acheté ce code à @{handle} ? Attribuez jusqu’à 3 étoiles et racontez ce qui s’est passé. Nous vérifions avant publication.",
+  "reseller.tab.reviews": "Avis",
+  "reseller.reviews.reply_label": "Réponse",
+  "reseller.reviews.save_reply": "Enregistrer la réponse",
+  "reseller.reviews.remove_reply": "Supprimer la réponse",
+  "reseller.reviews.report": "Signaler",
+  "reseller.reviews.reported": "Signalé, en cours de vérification",
+  "reseller.reviews.reason": "Motif",
+  "reseller.reviews.reason_personal": "Données personnelles",
+  "reseller.reviews.reason_abuse": "Propos abusifs",
+  "reseller.reviews.reason_off_topic": "Ne concerne pas ce revendeur",
+  "reseller.reviews.reason_fake": "Fausse, preuve à l’appui",
+  "reseller.reviews.reply_has_contact": "Les réponses ne peuvent contenir ni liens, ni numéros de téléphone, ni adresses e-mail, ni identifiants de messagerie."
 }

@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "ให้คะแนน",
   "privacy.share_reviews_title": "รีวิวสาธารณะ",
   "privacy.share_reviews_body": "หากคุณให้คะแนนตัวแทน เราจะเผยแพร่จำนวนดาว ความคิดเห็น ชื่อแบบย่อ ประเทศ และเดือนของคุณ และตัวแทนตอบกลับได้ คุณแก้ไขหรือลบรีวิวได้ และเมื่อลบบัญชี รีวิวจะถูกลบด้วย หากคุณกรอกโค้ดของตัวแทนที่ใช้งานไม่ได้ เราจะบันทึกไว้เพื่อให้คุณให้คะแนนตัวแทนรายนั้นได้",
-  "reseller.reviews.invite_held": "คุณซื้อโค้ดนี้จาก @{handle} ใช่ไหม ให้ได้สูงสุด 3 ดาวและเล่าว่าเกิดอะไรขึ้น เราจะตรวจสอบก่อนเผยแพร่"
+  "reseller.reviews.invite_held": "คุณซื้อโค้ดนี้จาก @{handle} ใช่ไหม ให้ได้สูงสุด 3 ดาวและเล่าว่าเกิดอะไรขึ้น เราจะตรวจสอบก่อนเผยแพร่",
+  "reseller.tab.reviews": "รีวิว",
+  "reseller.reviews.reply_label": "คำตอบ",
+  "reseller.reviews.save_reply": "บันทึกคำตอบ",
+  "reseller.reviews.remove_reply": "ลบคำตอบ",
+  "reseller.reviews.report": "รายงาน",
+  "reseller.reviews.reported": "รายงานแล้ว กำลังตรวจสอบ",
+  "reseller.reviews.reason": "เหตุผล",
+  "reseller.reviews.reason_personal": "ข้อมูลส่วนบุคคล",
+  "reseller.reviews.reason_abuse": "ถ้อยคำรุนแรง",
+  "reseller.reviews.reason_off_topic": "ไม่เกี่ยวกับตัวแทนรายนี้",
+  "reseller.reviews.reason_fake": "พิสูจน์ได้ว่าเท็จ",
+  "reseller.reviews.reply_has_contact": "คำตอบต้องไม่มีลิงก์ เบอร์โทรศัพท์ อีเมล หรือไอดีแชต"
 }

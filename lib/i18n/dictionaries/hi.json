@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "रेट करें",
   "privacy.share_reviews_title": "सार्वजनिक समीक्षाएँ",
   "privacy.share_reviews_body": "अगर आप किसी रीसेलर को रेट करते हैं, तो हम आपके स्टार, टिप्पणी, नाम का छोटा रूप, देश और महीना प्रकाशित करते हैं, और रीसेलर जवाब दे सकता है। आप अपनी समीक्षा बदल या हटा सकते हैं, और खाता हटाने पर वह भी हट जाती है। अगर आप रीसेलर का ऐसा कोड डालते हैं जो इस्तेमाल नहीं हो सकता, तो हम यह दर्ज करते हैं ताकि आप रीसेलर को रेट कर सकें।",
-  "reseller.reviews.invite_held": "क्या आपने यह कोड @{handle} से खरीदा था? अधिकतम 3 स्टार दें और बताएँ कि क्या हुआ। प्रकाशित करने से पहले हम इसे जाँचते हैं।"
+  "reseller.reviews.invite_held": "क्या आपने यह कोड @{handle} से खरीदा था? अधिकतम 3 स्टार दें और बताएँ कि क्या हुआ। प्रकाशित करने से पहले हम इसे जाँचते हैं।",
+  "reseller.tab.reviews": "समीक्षाएँ",
+  "reseller.reviews.reply_label": "जवाब",
+  "reseller.reviews.save_reply": "जवाब सहेजें",
+  "reseller.reviews.remove_reply": "जवाब हटाएँ",
+  "reseller.reviews.report": "रिपोर्ट करें",
+  "reseller.reviews.reported": "रिपोर्ट हो गई, जाँच जारी",
+  "reseller.reviews.reason": "कारण",
+  "reseller.reviews.reason_personal": "निजी डेटा",
+  "reseller.reviews.reason_abuse": "अपशब्द",
+  "reseller.reviews.reason_off_topic": "इस रीसेलर के बारे में नहीं",
+  "reseller.reviews.reason_fake": "साबित रूप से झूठा",
+  "reseller.reviews.reply_has_contact": "जवाब में लिंक, फ़ोन नंबर, ई-मेल पते या चैट आईडी नहीं हो सकते।"
 }

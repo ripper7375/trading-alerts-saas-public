@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "قيّم",
   "privacy.share_reviews_title": "المراجعات العلنية",
   "privacy.share_reviews_body": "إذا قيّمت موزّعًا، فإننا ننشر نجومك وتعليقك وصيغة مختصرة من اسمك وبلدك والشهر، ويمكن للموزّع الرد. يمكنك تعديل مراجعتك أو حذفها، وحذف حسابك يزيلها. وإذا أدخلت رمز موزّع لا يمكن استخدامه، فإننا نسجل ذلك حتى تتمكن من تقييم الموزّع.",
-  "reseller.reviews.invite_held": "هل اشتريت هذا الرمز من @{handle}؟ امنح ما يصل إلى 3 نجوم واذكر ما حدث. نراجعه قبل نشره."
+  "reseller.reviews.invite_held": "هل اشتريت هذا الرمز من @{handle}؟ امنح ما يصل إلى 3 نجوم واذكر ما حدث. نراجعه قبل نشره.",
+  "reseller.tab.reviews": "المراجعات",
+  "reseller.reviews.reply_label": "الرد",
+  "reseller.reviews.save_reply": "حفظ الرد",
+  "reseller.reviews.remove_reply": "إزالة الرد",
+  "reseller.reviews.report": "إبلاغ",
+  "reseller.reviews.reported": "تم الإبلاغ، قيد التحقق",
+  "reseller.reviews.reason": "السبب",
+  "reseller.reviews.reason_personal": "بيانات شخصية",
+  "reseller.reviews.reason_abuse": "إساءة",
+  "reseller.reviews.reason_off_topic": "لا تخص هذا الموزّع",
+  "reseller.reviews.reason_fake": "كاذبة بالإثبات",
+  "reseller.reviews.reply_has_contact": "لا يمكن أن تتضمن الردود روابط أو أرقام هواتف أو عناوين بريد إلكتروني أو أسماء مستخدمين في الدردشة."
 }

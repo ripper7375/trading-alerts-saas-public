@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "Nilai",
   "privacy.share_reviews_title": "Ulasan awam",
   "privacy.share_reviews_body": "Jika anda menilai penjual semula, kami menerbitkan bintang, komen, bentuk ringkas nama, negara dan bulan anda, dan penjual semula boleh membalas. Anda boleh mengubah atau memadam ulasan, dan memadam akaun akan mengalih keluarnya. Jika anda memasukkan kod penjual semula yang tidak dapat digunakan, kami merekodkannya supaya anda boleh menilai penjual semula itu.",
-  "reseller.reviews.invite_held": "Adakah anda membeli kod ini daripada @{handle}? Beri sehingga 3 bintang dan ceritakan apa yang berlaku. Kami menyemaknya sebelum diterbitkan."
+  "reseller.reviews.invite_held": "Adakah anda membeli kod ini daripada @{handle}? Beri sehingga 3 bintang dan ceritakan apa yang berlaku. Kami menyemaknya sebelum diterbitkan.",
+  "reseller.tab.reviews": "Ulasan",
+  "reseller.reviews.reply_label": "Balasan",
+  "reseller.reviews.save_reply": "Simpan balasan",
+  "reseller.reviews.remove_reply": "Buang balasan",
+  "reseller.reviews.report": "Laporkan",
+  "reseller.reviews.reported": "Dilaporkan, sedang disemak",
+  "reseller.reviews.reason": "Sebab",
+  "reseller.reviews.reason_personal": "Data peribadi",
+  "reseller.reviews.reason_abuse": "Penyalahgunaan",
+  "reseller.reviews.reason_off_topic": "Bukan tentang penjual semula ini",
+  "reseller.reviews.reason_fake": "Terbukti palsu",
+  "reseller.reviews.reply_has_contact": "Balasan tidak boleh mengandungi pautan, nombor telefon, alamat e-mel atau ID sembang."
 }

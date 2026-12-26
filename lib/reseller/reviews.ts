@@ -22,6 +22,7 @@ import {
   type DirectoryItem,
   RATING_MIN_REVIEWS,
   buildDirectoryItem,
+  ratingAverageOf,
 } from './directory';
 import { onTimeShareByHandle } from './punctuality';
 import { reviewEligibility } from './review-eligibility';
@@ -507,4 +508,130 @@ export async function getPublicReviewPage(
     page: published.page,
     totalPages: published.totalPages,
   };
+}
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// THE RESELLER'S SIDE (the portal; the reseller comes from the session)
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/** The only grounds to report or hide a review: there is none for "negative". */
+export const REVIEW_REASONS = [
+  'PERSONAL_DATA',
+  'ABUSE',
+  'OFF_TOPIC',
+  'FAKE',
+] as const;
+export type ReviewReason = (typeof REVIEW_REASONS)[number];
+
+export interface PortalReviewDto extends PublicReviewDto {
+  id: string;
+  /** A report of this review is waiting for the admin. */
+  reported: boolean;
+}
+
+async function toPortalReviews(
+  resellerId: string,
+  rows: ReviewRow[]
+): Promise<PortalReviewDto[]> {
+  const published = await toPublicReviews(resellerId, rows);
+  return published.map((review, index) => ({
+    ...review,
+    id: rows[index]!.id,
+    reported: rows[index]!.reportedAt !== null,
+  }));
+}
+
+export async function listReviewsForReseller(
+  resellerId: string,
+  page: number
+): Promise<{
+  reviews: PortalReviewDto[];
+  page: number;
+  totalPages: number;
+}> {
+  const found = await findPublishedReviews(resellerId, page);
+  return {
+    reviews: await toPortalReviews(resellerId, found.rows),
+    page: found.page,
+    totalPages: found.totalPages,
+  };
+}
+
+/** The reseller's own count and average (from 3 reviews), as the directory shows them. */
+export async function getRatingSummary(
+  resellerId: string
+): Promise<{ ratingCount: number; ratingAverage: number | null }> {
+  const profile = await prisma.resellerProfile.findUnique({
+    where: { id: resellerId },
+    select: { ratingCount: true, ratingSum: true },
+  });
+  const ratingCount = profile?.ratingCount ?? 0;
+  return {
+    ratingCount,
+    ratingAverage: ratingAverageOf(ratingCount, profile?.ratingSum ?? 0),
+  };
+}
+
+/** A published review of this reseller, or 404 (which confirms nothing about other reviews). */
+async function ownPublishedReview(
+  resellerId: string,
+  reviewId: string
+): Promise<ReviewRow> {
+  const row = await prisma.resellerReview.findFirst({
+    where: { id: reviewId, resellerId, status: 'PUBLISHED' },
+    select: REVIEW_PUBLIC_SELECT,
+  });
+  if (!row) throw new AdminApiError(404, 'NOT_FOUND', 'Review not found');
+  return row;
+}
+
+/** One reply per review; `null` (or nothing left after cleaning) removes it. */
+export async function setReviewReply(
+  resellerId: string,
+  reviewId: string,
+  body: string | null
+): Promise<PortalReviewDto> {
+  await ownPublishedReview(resellerId, reviewId);
+  const reply = body === null ? null : cleanReviewText(body);
+  if (reply !== null && [...reply].length > REVIEW_MAX_LENGTH) {
+    throw new AdminApiError(400, 'INVALID_INPUT', 'The reply is too long');
+  }
+  // A customer's comment with contact details is held; a reply with them is refused (D8).
+  if (reply !== null && hasContactDetails(reply)) {
+    throw new AdminApiError(
+      422,
+      'REPLY_HAS_CONTACT',
+      'Replies cannot contain links, phone numbers, e-mail addresses or chat handles'
+    );
+  }
+  const row = await prisma.resellerReview.update({
+    where: { id: reviewId },
+    data: { replyBody: reply, repliedAt: reply === null ? null : new Date() },
+    select: REVIEW_PUBLIC_SELECT,
+  });
+  return (await toPortalReviews(resellerId, [row]))[0]!;
+}
+
+/** Asks the admin to look. Nothing public changes; a second report while one is open is ignored. */
+export async function reportReview(
+  resellerId: string,
+  reviewId: string,
+  reason: ReviewReason,
+  note: string | null
+): Promise<PortalReviewDto> {
+  const row = await ownPublishedReview(resellerId, reviewId);
+  const reportedAt = new Date();
+  await prisma.$transaction(async (tx) => {
+    const filed = await tx.resellerReview.updateMany({
+      where: { id: reviewId, reportedAt: null },
+      data: { reportedAt, reportReason: reason, reportNote: note },
+    });
+    if (filed.count !== 1) return;
+    await notifyAdmins(
+      tx,
+      'Review reported by a reseller',
+      'A reseller reported a customer review. See the review queue.'
+    );
+  });
+  return (await toPortalReviews(resellerId, [{ ...row, reportedAt }]))[0]!;
 }

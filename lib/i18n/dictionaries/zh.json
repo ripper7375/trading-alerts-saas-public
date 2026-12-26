@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "评价",
   "privacy.share_reviews_title": "公开评价",
   "privacy.share_reviews_body": "如果您评价经销商，我们会公开您的星级、评论、缩写姓名、国家和月份，经销商可以回复。您可以修改或删除评价，删除账户后评价也会移除。如果您输入的经销商代码无法使用，我们会记录下来，以便您评价该经销商。",
-  "reseller.reviews.invite_held": "您是从 @{handle} 购买的这个代码吗？最多可评 3 星并说明经过。发布前我们会先审核。"
+  "reseller.reviews.invite_held": "您是从 @{handle} 购买的这个代码吗？最多可评 3 星并说明经过。发布前我们会先审核。",
+  "reseller.tab.reviews": "评价",
+  "reseller.reviews.reply_label": "回复",
+  "reseller.reviews.save_reply": "保存回复",
+  "reseller.reviews.remove_reply": "删除回复",
+  "reseller.reviews.report": "举报",
+  "reseller.reviews.reported": "已举报，审核中",
+  "reseller.reviews.reason": "原因",
+  "reseller.reviews.reason_personal": "个人数据",
+  "reseller.reviews.reason_abuse": "辱骂",
+  "reseller.reviews.reason_off_topic": "与该经销商无关",
+  "reseller.reviews.reason_fake": "可证实虚假",
+  "reseller.reviews.reply_has_contact": "回复中不能包含链接、电话号码、电子邮箱或聊天账号。"
 }

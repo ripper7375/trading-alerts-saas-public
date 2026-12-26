@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "평가하기",
   "privacy.share_reviews_title": "공개 리뷰",
   "privacy.share_reviews_body": "리셀러를 평가하면 별점, 댓글, 축약된 이름, 국가, 작성 월이 게시되며 리셀러가 답변할 수 있습니다. 리뷰는 수정하거나 삭제할 수 있고, 계정을 삭제하면 함께 삭제됩니다. 사용할 수 없는 리셀러 코드를 입력하면 해당 리셀러를 평가할 수 있도록 이를 기록합니다.",
-  "reseller.reviews.invite_held": "@{handle}에게서 이 코드를 구매하셨나요? 별 3개까지 주고 무슨 일이 있었는지 알려 주세요. 게시 전에 확인합니다."
+  "reseller.reviews.invite_held": "@{handle}에게서 이 코드를 구매하셨나요? 별 3개까지 주고 무슨 일이 있었는지 알려 주세요. 게시 전에 확인합니다.",
+  "reseller.tab.reviews": "리뷰",
+  "reseller.reviews.reply_label": "답변",
+  "reseller.reviews.save_reply": "답변 저장",
+  "reseller.reviews.remove_reply": "답변 삭제",
+  "reseller.reviews.report": "신고",
+  "reseller.reviews.reported": "신고됨, 확인 중",
+  "reseller.reviews.reason": "사유",
+  "reseller.reviews.reason_personal": "개인정보",
+  "reseller.reviews.reason_abuse": "욕설",
+  "reseller.reviews.reason_off_topic": "이 리셀러와 무관함",
+  "reseller.reviews.reason_fake": "거짓임이 입증됨",
+  "reseller.reviews.reply_has_contact": "답변에는 링크, 전화번호, 이메일 주소, 채팅 ID를 포함할 수 없습니다."
 }

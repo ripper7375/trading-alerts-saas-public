@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "Değerlendir",
   "privacy.share_reviews_title": "Herkese açık yorumlar",
   "privacy.share_reviews_body": "Bir bayiyi değerlendirirseniz yıldızlarınızı, yorumunuzu, adınızın kısaltılmış biçimini, ülkenizi ve ayı yayımlarız; bayi yanıt verebilir. Yorumunuzu değiştirebilir veya silebilirsiniz; hesabınızı silmek onu da kaldırır. Bir bayinin kullanılamayan kodunu girerseniz, bayiyi değerlendirebilmeniz için bunu kaydederiz.",
-  "reseller.reviews.invite_held": "Bu kodu @{handle} adlı bayiden mi aldınız? En fazla 3 yıldız verin ve ne olduğunu anlatın. Yayımlamadan önce kontrol ediyoruz."
+  "reseller.reviews.invite_held": "Bu kodu @{handle} adlı bayiden mi aldınız? En fazla 3 yıldız verin ve ne olduğunu anlatın. Yayımlamadan önce kontrol ediyoruz.",
+  "reseller.tab.reviews": "Yorumlar",
+  "reseller.reviews.reply_label": "Yanıt",
+  "reseller.reviews.save_reply": "Yanıtı kaydet",
+  "reseller.reviews.remove_reply": "Yanıtı kaldır",
+  "reseller.reviews.report": "Bildir",
+  "reseller.reviews.reported": "Bildirildi, inceleniyor",
+  "reseller.reviews.reason": "Neden",
+  "reseller.reviews.reason_personal": "Kişisel veri",
+  "reseller.reviews.reason_abuse": "Hakaret",
+  "reseller.reviews.reason_off_topic": "Bu bayiyle ilgili değil",
+  "reseller.reviews.reason_fake": "Kanıtlanabilir biçimde yanlış",
+  "reseller.reviews.reply_has_contact": "Yanıtlar bağlantı, telefon numarası, e-posta adresi veya sohbet kullanıcı adı içeremez."
 }

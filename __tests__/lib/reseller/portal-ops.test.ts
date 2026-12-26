@@ -238,6 +238,19 @@ describe('buildResellerDashboard', () => {
     );
   });
 
+  it('says whether reviews are on', async () => {
+    expect((await buildResellerDashboard(context, NOW)).reviewsEnabled).toBe(
+      false
+    );
+    mock.configMany.mockResolvedValue([
+      { key: 'reseller_program_enabled', value: 'true' },
+      { key: 'reseller_reviews_enabled', value: 'true' },
+    ]);
+    expect((await buildResellerDashboard(context, NOW)).reviewsEnabled).toBe(
+      true
+    );
+  });
+
   it('keeps ciphertext, admin identities and hashes out of the whole payload', async () => {
     mock.videoMany.mockResolvedValue([
       {

@@ -9,11 +9,18 @@ import { useLocale } from '@/lib/context/locale-context';
 import { BonusTab } from './bonus-tab';
 import { CodesTab } from './codes-tab';
 import { OverviewTab } from './overview-tab';
+import { ReviewsTab } from './reviews-tab';
 import { SamplesTab } from './samples-tab';
 import type { DashboardData } from './types';
 import { VideosTab } from './videos-tab';
 
-type TabId = 'overview' | 'inventory' | 'videos' | 'bonus' | 'samples';
+type TabId =
+  | 'overview'
+  | 'inventory'
+  | 'videos'
+  | 'bonus'
+  | 'samples'
+  | 'reviews';
 const TABS: TabId[] = ['overview', 'inventory', 'videos', 'bonus', 'samples'];
 
 /** The card payment is confirmed by Stripe's webhook, so after a return the page re-reads for up to a minute. */
@@ -73,7 +80,10 @@ export function ResellerDashboard(): React.ReactElement {
     videos: t('reseller.tab.videos', 'Videos and ads'),
     bonus: t('reseller.tab.bonus', 'View Bonus'),
     samples: t('reseller.tab.samples', 'Free samples'),
+    reviews: t('reseller.tab.reviews', 'Reviews'),
   };
+  // Offered only while ratings and reviews are on.
+  const tabs: TabId[] = data?.reviewsEnabled ? [...TABS, 'reviews'] : TABS;
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
@@ -118,7 +128,7 @@ export function ResellerDashboard(): React.ReactElement {
         role="tablist"
         className="flex flex-wrap gap-2 border-b border-border pb-2"
       >
-        {TABS.map((id) => (
+        {tabs.map((id) => (
           <Button
             key={id}
             type="button"
@@ -169,6 +179,7 @@ export function ResellerDashboard(): React.ReactElement {
             />
           ) : null}
           {tab === 'samples' ? <SamplesTab /> : null}
+          {tab === 'reviews' ? <ReviewsTab /> : null}
         </>
       ) : null}
     </main>

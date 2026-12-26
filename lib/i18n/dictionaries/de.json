@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "Bewerten",
   "privacy.share_reviews_title": "Öffentliche Rezensionen",
   "privacy.share_reviews_body": "Wenn Sie einen Händler bewerten, veröffentlichen wir Ihre Sterne, Ihren Kommentar, eine gekürzte Form Ihres Namens, Ihr Land und den Monat, und der Händler kann antworten. Sie können Ihre Rezension ändern oder löschen; mit Ihrem Konto wird sie entfernt. Wenn Sie einen Händlercode eingeben, der nicht verwendet werden kann, speichern wir das, damit Sie den Händler bewerten können.",
-  "reseller.reviews.invite_held": "Haben Sie diesen Code bei @{handle} gekauft? Vergeben Sie bis zu 3 Sterne und schildern Sie, was passiert ist. Wir prüfen es vor der Veröffentlichung."
+  "reseller.reviews.invite_held": "Haben Sie diesen Code bei @{handle} gekauft? Vergeben Sie bis zu 3 Sterne und schildern Sie, was passiert ist. Wir prüfen es vor der Veröffentlichung.",
+  "reseller.tab.reviews": "Rezensionen",
+  "reseller.reviews.reply_label": "Antwort",
+  "reseller.reviews.save_reply": "Antwort speichern",
+  "reseller.reviews.remove_reply": "Antwort entfernen",
+  "reseller.reviews.report": "Melden",
+  "reseller.reviews.reported": "Gemeldet, wird geprüft",
+  "reseller.reviews.reason": "Grund",
+  "reseller.reviews.reason_personal": "Personenbezogene Daten",
+  "reseller.reviews.reason_abuse": "Beleidigung",
+  "reseller.reviews.reason_off_topic": "Betrifft nicht diesen Händler",
+  "reseller.reviews.reason_fake": "Nachweislich falsch",
+  "reseller.reviews.reply_has_contact": "Antworten dürfen keine Links, Telefonnummern, E-Mail-Adressen oder Chat-Namen enthalten."
 }

@@ -364,7 +364,7 @@ describe('the reseller portal (Milestone 5)', () => {
 
   it('no portal file names a redeemer, a ciphertext column, a screenshot key or an admin identity', () => {
     const offenders = PORTAL.filter((f) =>
-      /redeemedByUserId|redeemerCountry|subscriptionId|payoutDetailsEncrypted|taxIdEncrypted|sparkAdsAuthCodeEncrypted|metaPartnershipCodeEncrypted|screenshotKey|screenshotSha256|reviewedBy|verifiedBy|paidBy/.test(
+      /authorUserId|redeemedByUserId|redeemerCountry|subscriptionId|payoutDetailsEncrypted|taxIdEncrypted|sparkAdsAuthCodeEncrypted|metaPartnershipCodeEncrypted|screenshotKey|screenshotSha256|reviewedBy|verifiedBy|paidBy/.test(
         strip(f)
       )
     );
@@ -387,6 +387,10 @@ describe('the reseller portal (Milestone 5)', () => {
         'app/api/reseller/integrations/youtube/route.ts',
         // View Bonus v2 M4: the Wise recipient routes use the reseller guard
         'app/api/reseller/payout-step-up/route.ts',
+        // Ratings and reviews: the reseller's own reviews, replies and reports
+        'app/api/reseller/reviews/[reviewId]/reply/route.ts',
+        'app/api/reseller/reviews/[reviewId]/report/route.ts',
+        'app/api/reseller/reviews/route.ts',
         // Free sample codes M5
         'app/api/reseller/samples/[id]/route.ts',
         'app/api/reseller/samples/route.ts',

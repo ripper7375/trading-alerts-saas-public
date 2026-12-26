@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "Rate",
   "privacy.share_reviews_title": "Public reviews",
   "privacy.share_reviews_body": "If you rate a reseller, we publish your stars, your comment, a shortened form of your name, your country and the month, and the reseller can reply. You can change or delete your review, and deleting your account removes it. If you enter a reseller’s code that cannot be used, we record that so you can rate the reseller.",
-  "reseller.reviews.invite_held": "Did you buy this code from @{handle}? Give up to 3 stars and say what happened. We check it before it is published."
+  "reseller.reviews.invite_held": "Did you buy this code from @{handle}? Give up to 3 stars and say what happened. We check it before it is published.",
+  "reseller.tab.reviews": "Reviews",
+  "reseller.reviews.reply_label": "Reply",
+  "reseller.reviews.save_reply": "Save reply",
+  "reseller.reviews.remove_reply": "Remove reply",
+  "reseller.reviews.report": "Report",
+  "reseller.reviews.reported": "Reported, being checked",
+  "reseller.reviews.reason": "Reason",
+  "reseller.reviews.reason_personal": "Personal data",
+  "reseller.reviews.reason_abuse": "Abuse",
+  "reseller.reviews.reason_off_topic": "Not about this reseller",
+  "reseller.reviews.reason_fake": "Provably false",
+  "reseller.reviews.reply_has_contact": "Replies cannot contain links, phone numbers, e-mail addresses or chat handles."
 }

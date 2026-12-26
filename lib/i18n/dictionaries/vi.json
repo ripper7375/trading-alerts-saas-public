@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "Đánh giá",
   "privacy.share_reviews_title": "Đánh giá công khai",
   "privacy.share_reviews_body": "Nếu bạn đánh giá một đại lý, chúng tôi đăng số sao, nhận xét, tên viết tắt, quốc gia và tháng của bạn, và đại lý có thể phản hồi. Bạn có thể sửa hoặc xóa đánh giá; xóa tài khoản sẽ gỡ đánh giá. Nếu bạn nhập mã của đại lý mà không dùng được, chúng tôi ghi lại để bạn có thể đánh giá đại lý đó.",
-  "reseller.reviews.invite_held": "Bạn mua mã này từ @{handle}? Cho tối đa 3 sao và kể lại chuyện đã xảy ra. Chúng tôi kiểm tra trước khi đăng."
+  "reseller.reviews.invite_held": "Bạn mua mã này từ @{handle}? Cho tối đa 3 sao và kể lại chuyện đã xảy ra. Chúng tôi kiểm tra trước khi đăng.",
+  "reseller.tab.reviews": "Đánh giá",
+  "reseller.reviews.reply_label": "Phản hồi",
+  "reseller.reviews.save_reply": "Lưu phản hồi",
+  "reseller.reviews.remove_reply": "Xóa phản hồi",
+  "reseller.reviews.report": "Báo cáo",
+  "reseller.reviews.reported": "Đã báo cáo, đang kiểm tra",
+  "reseller.reviews.reason": "Lý do",
+  "reseller.reviews.reason_personal": "Dữ liệu cá nhân",
+  "reseller.reviews.reason_abuse": "Lăng mạ",
+  "reseller.reviews.reason_off_topic": "Không liên quan đến đại lý này",
+  "reseller.reviews.reason_fake": "Sai sự thật có chứng cứ",
+  "reseller.reviews.reply_has_contact": "Phản hồi không được chứa liên kết, số điện thoại, địa chỉ e-mail hoặc tên tài khoản chat."
 }

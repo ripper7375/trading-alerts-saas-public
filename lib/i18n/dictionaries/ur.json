@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "ریٹ کریں",
   "privacy.share_reviews_title": "عوامی تبصرے",
   "privacy.share_reviews_body": "اگر آپ کسی ری سیلر کو ریٹ کرتے ہیں تو ہم آپ کے ستارے، تبصرہ، نام کی مختصر شکل، ملک اور مہینہ شائع کرتے ہیں، اور ری سیلر جواب دے سکتا ہے۔ آپ اپنا تبصرہ بدل یا حذف کر سکتے ہیں، اور اکاؤنٹ حذف کرنے سے وہ ہٹ جاتا ہے۔ اگر آپ ری سیلر کا ایسا کوڈ درج کریں جو استعمال نہ ہو سکے تو ہم اسے ریکارڈ کرتے ہیں تاکہ آپ ری سیلر کو ریٹ کر سکیں۔",
-  "reseller.reviews.invite_held": "کیا آپ نے یہ کوڈ @{handle} سے خریدا؟ زیادہ سے زیادہ 3 ستارے دیں اور بتائیں کیا ہوا۔ شائع کرنے سے پہلے ہم اسے جانچتے ہیں۔"
+  "reseller.reviews.invite_held": "کیا آپ نے یہ کوڈ @{handle} سے خریدا؟ زیادہ سے زیادہ 3 ستارے دیں اور بتائیں کیا ہوا۔ شائع کرنے سے پہلے ہم اسے جانچتے ہیں۔",
+  "reseller.tab.reviews": "تبصرے",
+  "reseller.reviews.reply_label": "جواب",
+  "reseller.reviews.save_reply": "جواب محفوظ کریں",
+  "reseller.reviews.remove_reply": "جواب ہٹائیں",
+  "reseller.reviews.report": "رپورٹ کریں",
+  "reseller.reviews.reported": "رپورٹ ہو گیا، جانچ جاری ہے",
+  "reseller.reviews.reason": "وجہ",
+  "reseller.reviews.reason_personal": "ذاتی ڈیٹا",
+  "reseller.reviews.reason_abuse": "بدزبانی",
+  "reseller.reviews.reason_off_topic": "اس ری سیلر سے متعلق نہیں",
+  "reseller.reviews.reason_fake": "ثابت شدہ جھوٹ",
+  "reseller.reviews.reply_has_contact": "جوابات میں لنکس، فون نمبر، ای میل پتے یا چیٹ آئی ڈی شامل نہیں ہو سکتے۔"
 }

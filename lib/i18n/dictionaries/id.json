@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "Beri nilai",
   "privacy.share_reviews_title": "Ulasan publik",
   "privacy.share_reviews_body": "Jika Anda menilai reseller, kami menerbitkan bintang, komentar, bentuk singkat nama, negara, dan bulan Anda, dan reseller dapat membalas. Anda dapat mengubah atau menghapus ulasan, dan menghapus akun akan menghapusnya. Jika Anda memasukkan kode reseller yang tidak dapat digunakan, kami mencatatnya agar Anda dapat menilai reseller tersebut.",
-  "reseller.reviews.invite_held": "Apakah Anda membeli kode ini dari @{handle}? Beri maksimal 3 bintang dan ceritakan yang terjadi. Kami memeriksanya sebelum diterbitkan."
+  "reseller.reviews.invite_held": "Apakah Anda membeli kode ini dari @{handle}? Beri maksimal 3 bintang dan ceritakan yang terjadi. Kami memeriksanya sebelum diterbitkan.",
+  "reseller.tab.reviews": "Ulasan",
+  "reseller.reviews.reply_label": "Balasan",
+  "reseller.reviews.save_reply": "Simpan balasan",
+  "reseller.reviews.remove_reply": "Hapus balasan",
+  "reseller.reviews.report": "Laporkan",
+  "reseller.reviews.reported": "Sudah dilaporkan, sedang diperiksa",
+  "reseller.reviews.reason": "Alasan",
+  "reseller.reviews.reason_personal": "Data pribadi",
+  "reseller.reviews.reason_abuse": "Pelecehan",
+  "reseller.reviews.reason_off_topic": "Bukan tentang reseller ini",
+  "reseller.reviews.reason_fake": "Terbukti palsu",
+  "reseller.reviews.reply_has_contact": "Balasan tidak boleh berisi tautan, nomor telepon, alamat e-mail, atau nama akun chat."
 }

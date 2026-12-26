@@ -6192,5 +6192,17 @@
   "reseller.reviews.rate": "Avaliar",
   "privacy.share_reviews_title": "Avaliações públicas",
   "privacy.share_reviews_body": "Se avaliar um revendedor, publicamos as suas estrelas, o seu comentário, uma forma abreviada do seu nome, o seu país e o mês, e o revendedor pode responder. Pode alterar ou eliminar a sua avaliação, e eliminar a conta remove-a. Se introduzir um código de revendedor que não possa ser usado, registamos isso para que o possa avaliar.",
-  "reseller.reviews.invite_held": "Comprou este código a @{handle}? Dê até 3 estrelas e conte o que aconteceu. Verificamos antes de publicar."
+  "reseller.reviews.invite_held": "Comprou este código a @{handle}? Dê até 3 estrelas e conte o que aconteceu. Verificamos antes de publicar.",
+  "reseller.tab.reviews": "Avaliações",
+  "reseller.reviews.reply_label": "Resposta",
+  "reseller.reviews.save_reply": "Guardar resposta",
+  "reseller.reviews.remove_reply": "Remover resposta",
+  "reseller.reviews.report": "Denunciar",
+  "reseller.reviews.reported": "Denunciada, em verificação",
+  "reseller.reviews.reason": "Motivo",
+  "reseller.reviews.reason_personal": "Dados pessoais",
+  "reseller.reviews.reason_abuse": "Abuso",
+  "reseller.reviews.reason_off_topic": "Não é sobre este revendedor",
+  "reseller.reviews.reason_fake": "Comprovadamente falsa",
+  "reseller.reviews.reply_has_contact": "As respostas não podem conter ligações, números de telefone, endereços de e-mail ou nomes de chat."
 }
