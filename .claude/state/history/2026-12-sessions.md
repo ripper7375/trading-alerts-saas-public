@@ -705,3 +705,18 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > **Rulings:** a burst of signals when the 5 s gap allows makes one call now and at most one follow-up (not exactly one): a signal that lands during a call cannot know the call already saw the new state; a burst inside the gap makes exactly one call at its end.
 > **Manual check (Davin, dev environment, operation-service deployed, seeded dev user on a code plan):** (1) open `/usage` in tab A, redeem a code in tab B: the chip and the new history row appear in about 3 to 10 s; (2) set `PRO_COUNTDOWN_PUSH_ENABLED=false` and reload: the chip takes up to 30 s and no socket is opened (Network panel); (3) stop operation-service: polling takes over with no error shown; (4) a card, bank-transfer, partner, trial and FREE user: no token request, no socket; (5) let a code plan run out and the hourly check withdraw it: the page drops the meter within seconds of the job.
 > **Unconfirmed / found:** nothing was run against a live Redis, a live gateway or a signed-in browser (the gateway end-to-end test uses an in-memory Redis double). The push cannot be faster than money-service's 5-second outbox poll.
+
+<!-- session 2026-12-25 realtime-duplicate-delivery -->
+
+> **Realtime events arrive once when two `operation-service` instances run (2026-12-25): merged to `main` (PR 680,
+> `f9dd8caf`) and deployed.** Each browser used to get one copy per instance, so twice during every deploy.
+> **Needs from Davin:** None.
+> **Changed & verified:** `realtime.gateway.ts` sends `notification`, `alert_fired` and `pro_time_changed` with
+> `server.local`, to its own sockets only. A two-instance test on one Redis got two copies before and one after.
+> `operation-service` types, tests (1518 passed, 15 skipped) and build; 57 PR checks green.
+> **After the merge:** `operation-service` and its worker deployed, the other Railway services were skipped, Vercel
+> passed; `/health` and the socket.io handshake answered 200, and the new instance subscribed to its three channels.
+> The migration-history check failed on the known unapplied `20261114000000_add_trendline_context_tables`.
+> **Unconfirmed / found:** no real alert was fired on Production. The shutdown-order fix is separate work; once it
+> is on `main`, the `adapter.close` stub in `realtime.gateway.fanout.spec.ts` can go. The first case of
+> `lazy-charts.test.tsx` took 51 s against its 30 s limit and failed one push while another test run was going.
