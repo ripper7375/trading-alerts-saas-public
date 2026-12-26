@@ -10,6 +10,33 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-25 operation-service-shutdown -->
+
+> **`operation-service` shutdown crash fixed (2026-12-25): merged to `main` (PR 684, `48ed8371`) and deployed.**
+> **Needs from Davin:** None.
+> **Changed & verified:** the gateway and `RedisService` quit Redis in `onApplicationShutdown`, after the websocket and
+> HTTP servers close; the socket.io adapter unsubscribes only while its connection is ready. New
+> `realtime.gateway.shutdown.spec.ts` and `test/redis-server-fake.ts` failed before the fix. On the latest `main`,
+> `operation-service` `tsc`, build and Jest passed (counts in the PR). Local Docker, real Redis, SIGTERM: unfixed exit 1 with
+> the production stack; fixed exit 0 with a client connected, with Redis down, and in the worker.
+> **Unconfirmed / found:** not observed on Railway; the first deploy with this fix still crashes once, in the instance
+> being replaced. Duplicate alerts across instances: fixed, merged (PR 680).
+
+<!-- session 2026-12-25 realtime-duplicate-delivery -->
+
+> **Realtime events arrive once when two `operation-service` instances run (2026-12-25): merged to `main` (PR 680,
+> `f9dd8caf`) and deployed.** Each browser used to get one copy per instance, so twice during every deploy.
+> **Needs from Davin:** None.
+> **Changed & verified:** `realtime.gateway.ts` sends `notification`, `alert_fired` and `pro_time_changed` with
+> `server.local`, to its own sockets only. A two-instance test on one Redis got two copies before and one after.
+> `operation-service` types, tests (1518 passed, 15 skipped) and build; 57 PR checks green.
+> **After the merge:** `operation-service` and its worker deployed, the other Railway services were skipped, Vercel
+> passed; `/health` and the socket.io handshake answered 200, and the new instance subscribed to its three channels.
+> The migration-history check failed on the known unapplied `20261114000000_add_trendline_context_tables`.
+> **Unconfirmed / found:** no real alert was fired on Production. The shutdown-order fix is separate work; once it
+> is on `main`, the `adapter.close` stub in `realtime.gateway.fanout.spec.ts` can go. The first case of
+> `lazy-charts.test.tsx` took 51 s against its 30 s limit and failed one push while another test run was going.
+
 <!-- session 2026-12-25 subscription-missing-in-stripe -->
 
 > **Billing page no longer offers dead Stripe actions (2026-12-25): merged to `main` (PR 677, `23bc9b35`) and
@@ -109,6 +136,13 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > **Needs from Davin:** line alerts still need the `prices:*` choice (3A/3B/3C).
 > **Changed & verified:** right-click saves the whole chart (drawings, overlays, labels), also over blank space; PRO draws all six tools with the mouse, also in blank space, where slots count XAUUSD trading time (`marketTime.ts`); only one drawing is selected across the two charts, so the trash button cannot erase a second one; FREE still cannot draw. Root Jest 937 suites / 29056 passed and `next build` passed before the fast-forward to `adf8c864`; after it types, lint and 441 chart tests passed. Browser: `/dev/workspace`, sample data.
 > **Unconfirmed / found:** no save to a real database, no touch device, the native Save dialog was not completed; holidays are not in the market calendar; across a closure a sloped line's alert price (clock time) differs from the drawn line; a text mark always reads "Text".
+
+<!-- session 2026-12-24 redeem-signup-return -->
+
+> **Free sample follow-up (2026-12-24): a new e-mail user is now brought back to finish activating their code (M2 open item 10). MERGED as [PR #656](https://github.com/ripper7375/trading-alerts-saas-public/pull/656) (`26edf0f2`); Vercel deployed, Railway skipped (watched paths not modified).**
+> **Needs from Davin:** try a real e-mail sign-up on Production: open `/redeem` signed out, Create Account, verify, sign in in the same window; the card should appear (no code needed).
+> **Changed & verified:** client only, no auth flow changed: new `lib/reseller/pending-code.ts` and `components/reseller/pending-code-prompt.tsx` (mounted in `client-providers.tsx`), `redeem-view.tsx`, 2 strings in all 20 dictionaries. `tsc` 0, lint 0, root Jest on the branch 919 suites / 28747 passed (5 skipped); unit, integration and full test checks on `main` passed; `/`, `/redeem`, `/pricing`, `/login` answer 200; card placement viewed in a browser with a faked session.
+> **Unconfirmed / found:** no real sign-up run; `next build` not run locally (the PR's build check passed); translations are drafts; the card cannot follow a user to another browser or device. Noticed, not changed: the referral code check in `components/auth/register-form.tsx` is a client-side mock.
 
 <!-- session 2026-12-23 reseller-view-bonus-m4 -->
 
@@ -705,18 +739,3 @@ Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols
 > **Rulings:** a burst of signals when the 5 s gap allows makes one call now and at most one follow-up (not exactly one): a signal that lands during a call cannot know the call already saw the new state; a burst inside the gap makes exactly one call at its end.
 > **Manual check (Davin, dev environment, operation-service deployed, seeded dev user on a code plan):** (1) open `/usage` in tab A, redeem a code in tab B: the chip and the new history row appear in about 3 to 10 s; (2) set `PRO_COUNTDOWN_PUSH_ENABLED=false` and reload: the chip takes up to 30 s and no socket is opened (Network panel); (3) stop operation-service: polling takes over with no error shown; (4) a card, bank-transfer, partner, trial and FREE user: no token request, no socket; (5) let a code plan run out and the hourly check withdraw it: the page drops the meter within seconds of the job.
 > **Unconfirmed / found:** nothing was run against a live Redis, a live gateway or a signed-in browser (the gateway end-to-end test uses an in-memory Redis double). The push cannot be faster than money-service's 5-second outbox poll.
-
-<!-- session 2026-12-25 realtime-duplicate-delivery -->
-
-> **Realtime events arrive once when two `operation-service` instances run (2026-12-25): merged to `main` (PR 680,
-> `f9dd8caf`) and deployed.** Each browser used to get one copy per instance, so twice during every deploy.
-> **Needs from Davin:** None.
-> **Changed & verified:** `realtime.gateway.ts` sends `notification`, `alert_fired` and `pro_time_changed` with
-> `server.local`, to its own sockets only. A two-instance test on one Redis got two copies before and one after.
-> `operation-service` types, tests (1518 passed, 15 skipped) and build; 57 PR checks green.
-> **After the merge:** `operation-service` and its worker deployed, the other Railway services were skipped, Vercel
-> passed; `/health` and the socket.io handshake answered 200, and the new instance subscribed to its three channels.
-> The migration-history check failed on the known unapplied `20261114000000_add_trendline_context_tables`.
-> **Unconfirmed / found:** no real alert was fired on Production. The shutdown-order fix is separate work; once it
-> is on `main`, the `adapter.close` stub in `realtime.gateway.fanout.spec.ts` can go. The first case of
-> `lazy-charts.test.tsx` took 51 s against its 30 s limit and failed one push while another test run was going.

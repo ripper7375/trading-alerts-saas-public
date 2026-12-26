@@ -146,8 +146,12 @@ order's allowed paths. Add the entry when this is merged.
 9. **Billing plan card for trial users.** Under the banner a no-card trial (LINE or sample) sees
    "Pro Plan $29.00 /month, Active". It predates M2 and was not changed; sample users will read it
    as a charge. Worth a small follow-up.
-10. **E-mail sign-up does not return to `/redeem` (review F4).** Left as a follow-up: the pending
-    code stays in the browser for 24 hours, but nothing sends a new e-mail user back to the page.
+10. **E-mail sign-up return (review F4): done** (2026-12-24,
+    [PR #656](https://github.com/ripper7375/trading-alerts-saas-public/pull/656), `26edf0f2`).
+    E-mail sign-up still ends on the workbench, but a signed-in visitor with an unfinished redemption
+    now gets a "Finish activating your code" card that links to the bare `/redeem`. No auth flow
+    changed. It does not reach a different browser or device, and no real e-mail sign-up has been
+    run on Production yet.
 11. `/pricing` logs a hydration mismatch in the marketing header's theme button (not an M2 file).
 
 ## Incident during the browser check
