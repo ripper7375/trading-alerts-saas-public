@@ -18,6 +18,7 @@ import { prisma } from '@/lib/db/prisma';
 import { AdminApiError } from './admin-api';
 import { isResellerReviewsEnabled } from './config';
 import {
+  DIRECTORY_MAX_PAGE,
   DIRECTORY_PROFILE_SELECT,
   type DirectoryItem,
   RATING_MIN_REVIEWS,
@@ -447,7 +448,9 @@ export async function findPublishedReviews(
   page: number
 ): Promise<{ rows: ReviewRow[]; page: number; totalPages: number }> {
   const where = { resellerId, status: 'PUBLISHED' };
-  const current = Number.isInteger(page) && page > 1 ? page : 1;
+  // `?page=1e20` is an integer too: capped, so the offset stays one the database accepts.
+  const current =
+    Number.isInteger(page) && page > 1 ? Math.min(page, DIRECTORY_MAX_PAGE) : 1;
   const [total, rows] = await Promise.all([
     prisma.resellerReview.count({ where }),
     prisma.resellerReview.findMany({

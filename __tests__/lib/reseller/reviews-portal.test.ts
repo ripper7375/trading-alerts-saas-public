@@ -121,6 +121,15 @@ describe('listReviewsForReseller', () => {
     );
   });
 
+  // `?page=1e20` on the public page must not reach the database as an impossible offset.
+  it('caps an absurd page number', async () => {
+    const { page } = await listReviewsForReseller('res-1', 1e20);
+    expect(page).toBe(500);
+    expect(mockDb.resellerReview.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 4990 })
+    );
+  });
+
   it('says which ones are already reported', async () => {
     mockDb.resellerReview.findMany.mockResolvedValue([
       row({ reportedAt: new Date() }),
