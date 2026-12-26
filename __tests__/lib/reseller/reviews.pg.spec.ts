@@ -64,6 +64,7 @@ jest.mock('@/lib/db/prisma', () => {
 import { prisma } from '@/lib/db/prisma';
 import { recordCodeAttempt } from '@/lib/reseller/review-attempts';
 import { deleteMyReview, saveMyReview } from '@/lib/reseller/reviews';
+import { purgeDeletedReviewers } from '@/lib/reseller/review-retention';
 
 const RUN = randomBytes(4).toString('hex');
 let db: Client;
@@ -162,6 +163,49 @@ suite('reviews on a real database', () => {
     await expect(hide('NEGATIVE')).rejects.toThrow(/ResellerReview_hidden_chk/);
     await expect(hide(null)).rejects.toThrow(/ResellerReview_hidden_chk/);
     await expect(hide('FAKE')).resolves.toMatchObject({ rowCount: 1 });
+  });
+
+  it('removes the review and attempts of a deleted account only', async () => {
+    const resellerId = await newReseller();
+    const [gone, kept] = [await newUser(), await newUser()];
+    await saveMyReview({ userId: gone, resellerId, rating: 5, body: null });
+    await saveMyReview({
+      userId: kept,
+      resellerId,
+      rating: 3,
+      body: 'ten chars!',
+    });
+    await recordCodeAttempt({
+      userId: gone,
+      codeId: uid('code'),
+      resellerId,
+      answer: 'USED',
+      country: null,
+    });
+    // deactivated, not yet deleted: nothing goes
+    await prisma.user.update({
+      where: { id: gone },
+      data: { isActive: false },
+    });
+    await purgeDeletedReviewers();
+    await expect(totals(resellerId)).resolves.toMatchObject({ ratingCount: 2 });
+
+    await prisma.user.update({
+      where: { id: gone },
+      data: { deletedAt: new Date() },
+    });
+    await expect(purgeDeletedReviewers()).resolves.toEqual({
+      reviewsDeleted: 1,
+      attemptsDeleted: 1,
+    });
+    await expect(totals(resellerId)).resolves.toMatchObject({
+      ratingCount: 1,
+      ratingSum: 3,
+    });
+    await expect(purgeDeletedReviewers()).resolves.toEqual({
+      reviewsDeleted: 0,
+      attemptsDeleted: 0,
+    });
   });
 
   it('records one attempt per customer and code', async () => {
