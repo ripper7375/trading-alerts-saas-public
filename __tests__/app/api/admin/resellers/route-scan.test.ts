@@ -74,6 +74,9 @@ const EXPECTED = [
   'app/api/admin/resellers/payout-batches/preview/route.ts',
   'app/api/admin/resellers/payout-batches/route.ts',
   'app/api/admin/resellers/reports/export/route.ts',
+  // ratings and reviews: the moderation queues and the decision
+  'app/api/admin/resellers/reviews/route.ts',
+  'app/api/admin/resellers/reviews/[reviewId]/route.ts',
   'app/api/admin/resellers/reports/summary/route.ts',
   'app/api/admin/resellers/route.ts',
   'app/api/admin/resellers/settlements/[settlementId]/confirm/route.ts',
@@ -111,7 +114,7 @@ function dbTouchers(source: string): string[] {
 }
 
 describe('the route set', () => {
-  it('is exactly the 46 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c, 1 from the payout-wallet hardening, 1 from Milestone 6d, 3 from View Bonus v2 M2, 4 from View Bonus v2 M4, 3 from claim on redeem)', () => {
+  it('is exactly the 48 documented routes (15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c, 1 from the payout-wallet hardening, 1 from Milestone 6d, 3 from View Bonus v2 M2, 4 from View Bonus v2 M4, 3 from claim on redeem, 2 from ratings and reviews)', () => {
     expect(ROUTES).toEqual(EXPECTED);
   });
 });

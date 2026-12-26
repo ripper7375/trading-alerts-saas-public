@@ -11,6 +11,15 @@ import { splitGraphemes } from '@/lib/ads/guided-chat';
 
 export const REVIEW_MAX_LENGTH = 500;
 
+/** The only grounds to report or hide a review: there is none for "negative" (D12). */
+export const REVIEW_REASONS = [
+  'PERSONAL_DATA',
+  'ABUSE',
+  'OFF_TOPIC',
+  'FAKE',
+] as const;
+export type ReviewReason = (typeof REVIEW_REASONS)[number];
+
 /** Bidi overrides and isolates, zero-width space, byte-order mark, and controls except newline. */
 const INVISIBLE =
   /[\u202A-\u202E\u2066-\u2069\u200B\uFEFF\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g;

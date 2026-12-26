@@ -28,6 +28,8 @@ import { onTimeShareByHandle } from './punctuality';
 import { reviewEligibility } from './review-eligibility';
 import {
   REVIEW_MAX_LENGTH,
+  REVIEW_REASONS,
+  type ReviewReason,
   cleanReviewText,
   hasContactDetails,
   maskDisplayName,
@@ -514,14 +516,7 @@ export async function getPublicReviewPage(
 // THE RESELLER'S SIDE (the portal; the reseller comes from the session)
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-/** The only grounds to report or hide a review: there is none for "negative". */
-export const REVIEW_REASONS = [
-  'PERSONAL_DATA',
-  'ABUSE',
-  'OFF_TOPIC',
-  'FAKE',
-] as const;
-export type ReviewReason = (typeof REVIEW_REASONS)[number];
+export { REVIEW_REASONS, type ReviewReason };
 
 export interface PortalReviewDto extends PublicReviewDto {
   id: string;
