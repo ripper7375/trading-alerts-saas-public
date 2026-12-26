@@ -8,7 +8,8 @@
 -- constraints. No existing column or row changes.
 --
 -- money-service and operation-service need no change: neither reads or writes the new tables or
--- columns, and no database role is given access to them.
+-- columns. No grant is added: money_svc can already read "ResellerProfile" as a whole, so it can
+-- see the three new columns; it gets nothing on the two new tables.
 --
 -- Rollout order: apply this migration BEFORE deploying the monolith. Everything a customer can see
 -- stays off until the SystemConfig key "reseller_reviews_enabled" is true.
