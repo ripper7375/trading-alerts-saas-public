@@ -5,8 +5,9 @@ losing money when buying or receiving PRO. Written 2026-12-22.
 
 **Status:** merged as PR [#625](https://github.com/ripper7375/trading-alerts-saas-public/pull/625)
 (work commit `28f6a33d`, merge commit `5302c338`) and deployed to production on 2026-12-21.
-**Two defects found afterwards (D1, D2) were fixed on 2026-12-22. Production has them until that
-fix is merged and `money-service` is deployed: check the deployed commit. Read section 2.**
+**Two defects found afterwards (D1, D2) were fixed, merged as PR
+[#628](https://github.com/ripper7375/trading-alerts-saas-public/pull/628) (work commit `673c84e3`,
+merge commit `3495b0a1`) and deployed on 2026-12-22. Read section 2.**
 
 Where this file and the code disagree, the code wins. Line numbers are left out on purpose: search
 for the symbol names.
@@ -26,10 +27,8 @@ for the symbol names.
 
 ## 2. Defects found after the first release (fixed 2026-12-22)
 
-Both were found on 2026-12-22 and fixed the same day on branch
-`fix/pro-guardrails-invoice-and-trial-ui`. The first release (`5302c338`) has both. To tell whether
-production is fixed, check that the deployed monolith and `money-service` commits contain
-`cardCheckoutConflictOf` inside `findSubscriptionForInvoice`.
+Both were found, fixed and released on 2026-12-22 (PR #628). The first release (`5302c338`) has
+both, so **never roll `money-service` or the monolith back to it**.
 
 ### D1. The parked subscription's invoice could overwrite the existing plan (money)
 
@@ -208,8 +207,9 @@ After the D1 / D2 fixes (2026-12-22, local run): monolith `components`, `pages`,
   Railway `redeploy` with `commitSha`). A plain redeploy reuses the old build.
 - Read [docs/runbooks/railway-services-deploy.md](../docs/runbooks/railway-services-deploy.md)
   first. A change to `money-service` needs Davin's sign-off before the push.
-- 2026-12-21: all three services Active at `5302c338`, money-service `/health` healthy. The build
-  log was not read line by line.
+- 2026-12-21: all three services Active at `5302c338`, money-service `/health` healthy.
+- 2026-12-22: `money-service` deployed at `3495b0a1`, `/health` healthy, Vercel success
+  (`operation-service` unchanged). Build logs were not read line by line.
 
 ## 10. Not verified and known limits
 

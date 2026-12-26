@@ -52,6 +52,12 @@ import `yaml` and `jsonschema` or does not reproduce the fixtures (§2.3); the w
 does not exist` (§1 was not done); any `EVALUATOR_ERROR` row appears in B1 or B3 (§3.3, §5); a replay says
 `LOGIC_DIVERGENCE` (§3.4). Do not push into a half-deployed state.
 
+> **Concurrent Work & Agent Guardrails (Mandatory While This Runbook Is Active)**
+> Any coding agent (Claude Code, Codex, or Antigravity) operating in this repository while Step 2 or Step 3 deployment is in progress MUST observe these three precautions:
+> 1. **No Unrelated Commits/Pushes on `main` & Explicit Path Staging Only**: Because Railway `Watch Paths` are unset, every push to `main` triggers an immediate rebuild across Railway (`railway-gateway`, `operation-service`, `money-service`) and Vercel. In §2.4 (`nixpacks.toml`, `railway-gateway/sensors/`) and §3.3 (`mcd_worker/worker_config.yaml`, `mcdN_registry.yaml`), each rollout step requires a clean, single-purpose commit and push on `main`. Always stage **explicit Stack D file paths only** (`git add <explicit-path>`), never `git add -A` or `git add .`, so concurrent uncommitted edits in the working tree (such as Phase 2.1 security hardening) are never swept into a rollout commit. Agents working on concurrent tasks must **never** run `git commit` or `git push` on `main` while this runbook is active.
+> 2. **Workspace Hygiene (`*.sync-conflict-*` & Public-Repo Protection)**: Delete untracked Syncthing conflict copies (`*.sync-conflict-*`) so they cannot interfere with `tsc` or `check:sensor-kit`, and ensure untracked security audit/handoff artifacts are listed in `.gitignore` so they are never staged into the public repository.
+> 3. **Freeze on Database Connection Config (`lib/db/*`, `WS-19`) & `MT5_API_KEY` Enforcement During Rollout**: Do not modify `lib/db/prisma.ts`, `lib/db/market-prisma.ts`, `operation-service/src/prisma/prisma.service.ts`, `prisma.production.config.ts`, or enforce new `DATABASE_CA_CERT` / `MT5_API_KEY` gates while `prisma db execute` (§1), live `mcd_outputs` shadow evaluation (§3), or `replay-cycle.js` / `measure-sensors.js` (§3.4, §4) are running.
+
 ---
 
 ## 1. B0a — The migration

@@ -68,3 +68,7 @@ I'm generating the 2x2 visual storyboard grid now. This will show Davin across a
 I'm going to regenerate Scene 2 to fix the audio repetition and ensure the environment stays consistent with the luxury study from Scene 1. I'll use your brand-anchor image as the primary reference for both Davin and the office setting to lock in the visual continuity.
 
 Please maintain Davin character (face shape prop and custume) + environment consistency and clear audio delivery (no double saying).
+
+=============================================================
+
+His individuality and voice is calm, gentle, and being expert and highly professional in Forex trading. He possesses lavish and luxurious lifestyle. He is British guy. His sound, pronunciation and accent is Received Pronunciation (RP) mixed with Estuary English.

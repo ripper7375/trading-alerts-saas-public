@@ -4,7 +4,9 @@ status: active
 updated_at: 2026-11-29
 ---
 
-# Handoff: supply-chain hardening Wave 2 (NestJS services) / pull request, not merged
+# Handoff: supply-chain hardening Wave 2 (NestJS services) / merged and deployed
+
+**Current state is under "After the merge" at the end.** The sections before it record the pre-merge review.
 
 Date: 2026-11-29, Asia/Bangkok (the file name keeps the date the task specified)
 From / to: Claude Code (Executor) to Davin and Advisor
@@ -19,14 +21,11 @@ dirty and untracked files at entry; none was in the three service folders or `.g
 Committed from a separate clean worktree on branch `claude/supply-chain-wave2-nestjs`, off the same SHA.
 Review snapshot: the nine paths under "Changed and verified" (6 modified: 19 insertions, 11 deletions; 3 new)
 plus this handoff.
-Status: built / in pull request, awaiting owner review
+Status: completed (deployed); first real webhook delivery still to be observed
 
 ## Needs from Davin
 
-1. Review the pull request and its CI checks, then say whether to merge. **Merging to `main` is deploying.**
-   The gates are under "Railway pre-push gates".
-2. `operation-service-worker`: say whether this fourth Railway service still deploys from GitHub (see
-   "Unconfirmed / found").
+None. The first real webhook delivery after launch closes runbook B.4.
 
 ## Changed and verified
 
@@ -180,3 +179,31 @@ real delivery, and that should be reported instead of waited for.
 Davin and Advisor review the pull request. The Executor merges only when told. Rollback after a merge is a
 revert of that merge. Shared state files were not updated; ownership of these paths stays with this session
 until acknowledged.
+
+## After the merge (2026-11-29)
+
+Davin approved all three services to deploy, cleared gate A.3 (no Node version override on any of the four
+services) and confirmed `operation-service-worker` is not connected to GitHub auto-deploy. Pull request 547 was
+merged at 10:42:12 UTC as `5dde9d779303cf521e8685216def3d65b8cc95fc` with all 50 checks successful. The remote
+and local feature branches and the worktree are gone; the main checkout was fast-forwarded to the merge.
+
+| Service                    | Deployment | Result                                                                   |
+| -------------------------- | ---------- | ------------------------------------------------------------------------ |
+| `operation-service`        | `31d2e912` | Success, online; `nodejs-24.10.0`, npm 9.9.4; `/health` 200, database up |
+| `railway-gateway`          | `829a3122` | Success, online; `nodejs_24`, `npm-9_x`; `/api/v1/health` 200, all up    |
+| `money-service`            | `4f9325d0` | Success, online; `nodejs-24.10.0`, npm 9.9.4; `/health` 200, database up |
+| `operation-service-worker` | `2baaccba` | Unchanged (2026-10-19)                                                   |
+
+- Both new build logs show `npm ci --include=dev`, then `npm run build` running `prisma generate` (7.10.1). The
+  gateway log also shows `/opt/venv` created with Python 3.11 and the pip packages installed. The gateway's exact
+  Node patch was not found in its log. The logs were filtered for these lines, not read in full.
+- Error-level runtime lines of both new deployments: only npm's warning
+  ``config production Use `--omit=dev` instead``.
+- `pgbouncer`: no deployment needed. Vercel production also built from the merge and succeeded.
+- `money-service` was deployed by hand by Davin (10:59:49 UTC, success 11:01:53). Its build log shows the default
+  `npm ci` (980 packages), then `npm run build` running `prisma generate`; the application started and mapped the
+  webhook routes. Its only error-level line is the same npm warning.
+- B.4: no webhook delivery was in the HTTP log when checked at about 11:05 UTC (the only request was the health
+  check). The app has not launched, so this was not waited for. The launch-day 415 check stays open.
+- The Node 24 item in `waiting-on.md` was not updated: that file holds other uncommitted edits.
+- This section is not committed.
