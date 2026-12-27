@@ -73,6 +73,8 @@ const wise = {
   transferIds: new Map<string, number>(),
   nextTransferId: 1_000_000 + randomInt(0, 1_000_000_000),
   quoteRate: 36,
+  /** What a batch group reports; a cancel request is answered with this when it is set. */
+  groupStatus: null as string | null,
 };
 
 const wiseClient = {
@@ -112,8 +114,12 @@ const wiseClient = {
       }
       return { id };
     }
-    if (method === 'GET') return { version: 3 };
-    return { version: 4, payInDetails: [{ type: 'bank_transfer' }] };
+    if (method === 'GET') return { version: 3, status: wise.groupStatus };
+    return {
+      version: 4,
+      status: wise.groupStatus ?? options.body?.['status'],
+      payInDetails: [{ type: 'bank_transfer' }],
+    };
   },
 };
 
@@ -747,5 +753,47 @@ suite('View Bonus v2 M4 monthly Wise payouts on a real PostgreSQL', () => {
     await expect(
       cron.createResellerBonusPayoutBatch(fifth(11))
     ).resolves.toMatchObject({ outcome: 'created' });
+  }, 60_000);
+
+  it('keeps the claims while Wise is still cancelling the group, and releases them once it has', async () => {
+    const w = await world();
+    const claimId = await claim(w, 12, '20.00');
+    await planner.createBatch({ now: fifth(12) });
+    const item = await itemOf(w.resellerId);
+    const batchId = item['bId'] as string;
+    await batches.prepare(batchId);
+    await batches.complete(batchId, 'admin-9');
+    const batchRow = (): Promise<Row> =>
+      one(`SELECT * FROM "ResellerPayoutBatch" WHERE "id" = $1`, [batchId]);
+    const pending = {
+      response: expect.objectContaining({
+        code: 'PAYOUT_BATCH_CANCEL_PENDING',
+      }),
+    };
+
+    wise.groupStatus = 'PROCESSING_CANCEL';
+    try {
+      await expect(batches.cancel(batchId, 'admin-9')).rejects.toMatchObject(
+        pending
+      );
+      expect((await claimRow(claimId))['payoutItemId']).toBe(item['id']);
+      expect(await batchRow()).toMatchObject({
+        status: 'AWAITING_MANUAL_FUNDING',
+        cancelledAt: expect.any(Date),
+      });
+      await expect(
+        batches.markFunded(batchId, {
+          fundedAt: new Date(),
+          adminId: 'admin-9',
+        })
+      ).rejects.toMatchObject(pending);
+
+      wise.groupStatus = 'CANCELLED';
+      await batches.cancel(batchId, 'admin-9');
+    } finally {
+      wise.groupStatus = null;
+    }
+    expect((await claimRow(claimId))['payoutItemId']).toBeNull();
+    expect((await batchRow())['status']).toBe('CANCELLED');
   }, 60_000);
 });
