@@ -75,6 +75,23 @@ describe('useRealtimeSocket', () => {
     });
   });
 
+  // The gateway closes a banned account's sockets itself (design §9.3): ask at once.
+  it.each([
+    ['io server disconnect', 1],
+    ['transport close', 0],
+    ['io client disconnect', 0],
+  ])('after "%s" asks for a suspension check %i time(s)', async (reason, n) => {
+    const asked = jest.fn();
+    window.addEventListener('dt:check-suspension', asked);
+    renderHook(() => useRealtimeSocket());
+    await waitFor(() => expect(capturedHandlers['disconnect']).toBeDefined());
+
+    act(() => capturedHandlers['disconnect']?.(reason));
+
+    expect(asked).toHaveBeenCalledTimes(n);
+    window.removeEventListener('dt:check-suspension', asked);
+  });
+
   it('calls onProTimeChanged when the server emits pro_time_changed', async () => {
     const onProTimeChanged = jest.fn();
     renderHook(() => useRealtimeSocket({ onProTimeChanged }));

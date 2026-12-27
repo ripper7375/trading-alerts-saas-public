@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "अपशब्द",
   "reseller.reviews.reason_off_topic": "इस रीसेलर के बारे में नहीं",
   "reseller.reviews.reason_fake": "साबित रूप से झूठा",
-  "reseller.reviews.reply_has_contact": "जवाब में लिंक, फ़ोन नंबर, ई-मेल पते या चैट आईडी नहीं हो सकते।"
+  "reseller.reviews.reply_has_contact": "जवाब में लिंक, फ़ोन नंबर, ई-मेल पते या चैट आईडी नहीं हो सकते।",
+  "auth.suspended.title": "खाता निलंबित है",
+  "auth.suspended.body": "आपका खाता निलंबित कर दिया गया है। कृपया व्यवस्थापक से संपर्क करें।",
+  "auth.suspended.appeal": "इस निर्णय के विरुद्ध अपील करें"
 }

@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 
 import { ACCOUNT_DEACTIVATED_CODE } from '@/lib/account/deletion';
+import { ACCOUNT_BANNED_CODE } from '@/lib/auth/account-suspended';
 import { prisma } from '@/lib/db/prisma';
 import { getRedisClient } from '@/lib/redis/client';
 import { trustedCountry } from '@/lib/trial/trusted-country';
@@ -73,7 +74,7 @@ export const ADMIN_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 export const SESSION_REVOKED_CODE = 'SESSION_REVOKED';
 export const SESSION_EXPIRED_CODE = 'SESSION_EXPIRED';
 /** The refusal of a banned and of a terminated account: one code, so neither says more. */
-export const ACCOUNT_BANNED_CODE = 'ACCOUNT_BANNED';
+export { ACCOUNT_BANNED_CODE };
 
 /** Redis keys of the ban tombstone (no TTL) and the latch (120 s); the ban service writes them. */
 export const BAN_KEY_PREFIX = 'ub:ban:';

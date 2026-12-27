@@ -29,6 +29,9 @@ it.each([
   ['/th/reset-password', ''],
   ['/forgot-password', ''],
   ['/verify-2fa', ''],
+  // Who lands here is a person with a suspended account: not something to tell Meta.
+  ['/account-suspended', ''],
+  ['/th/account-suspended', ''],
   ['/settings/account', ''],
   ['/settings/account/delete/confirm', ''],
   // WP-B1b: LINE returns to the trial callback with `code` and `state` in the URL.

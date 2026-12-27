@@ -18,6 +18,10 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { ACCOUNT_DEACTIVATED_CODE } from '@/lib/account/deletion';
+import {
+  ACCOUNT_BANNED_CODE,
+  ACCOUNT_SUSPENDED_PATH,
+} from '@/lib/auth/account-suspended';
 import { isAuthBridgeEnabled } from '@/lib/auth/auth-bridge-flag';
 import { navigateAfterLogin } from '@/lib/auth/post-login-navigation';
 import {
@@ -183,6 +187,12 @@ export default function LoginForm(): React.JSX.Element {
           return;
         }
 
+        // The server answers this only to a right password (lib/auth/account-suspended.ts).
+        if (body?.error === ACCOUNT_BANNED_CODE) {
+          router.push(ACCOUNT_SUSPENDED_PATH);
+          return;
+        }
+
         if (body?.error === 'EMAIL_NOT_VERIFIED') {
           setError('unverified');
         } else if (body?.error === ACCOUNT_DEACTIVATED_CODE) {
@@ -215,6 +225,9 @@ export default function LoginForm(): React.JSX.Element {
         if (result.error.includes('TWO_FACTOR_REQUIRED:')) {
           const token = result.error.replace('TWO_FACTOR_REQUIRED:', '');
           router.push(twoFactorUrl(token));
+          return;
+        } else if (result.error.includes(ACCOUNT_BANNED_CODE)) {
+          router.push(ACCOUNT_SUSPENDED_PATH);
           return;
         } else if (result.error.includes('EMAIL_NOT_VERIFIED')) {
           setError('unverified');

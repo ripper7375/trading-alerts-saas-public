@@ -21,12 +21,15 @@ jest.mock('next-auth/providers/credentials', () => ({
 }));
 
 const mockUserFindUnique = jest.fn();
+const mockAccountFindUnique = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
   prisma: {
     user: { findUnique: (...a: unknown[]) => mockUserFindUnique(...a) },
     // WS-20: the OAuth signIn callback asks whether the identity is already linked (no: unlinked).
-    account: { findUnique: jest.fn() },
+    account: {
+      findUnique: (...a: unknown[]) => mockAccountFindUnique(...a),
+    },
     // WS-22: a sign-in writes its device row and applies the two-device limit (nobody to evict).
     userSession: { create: async () => ({ id: 'sid-1' }) },
     $transaction: async () => [],
@@ -87,6 +90,7 @@ describe('F21: deactivated accounts', () => {
 
   beforeEach(() => {
     mockUserFindUnique.mockReset();
+    mockAccountFindUnique.mockReset();
     clearUserActiveCache();
     consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
     consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -183,6 +187,58 @@ describe('F21: deactivated accounts', () => {
       await expect(runSignIn()).resolves.toBe(
         '/login?error=ACCOUNT_DEACTIVATED'
       );
+    });
+
+    // Only a verified Google address or an already linked identity proves whose account it is.
+    // Any other is answered like every unlinked address, so it learns nothing about the account.
+    function signInDeactivatedWith(provider: string): Promise<unknown> {
+      mockUserFindUnique.mockResolvedValue({
+        id: 'user-1',
+        isActive: false,
+        emailVerified: new Date(),
+        accounts: [{ id: 'a' }],
+        image: 'x',
+      });
+      const callback = authOptions.callbacks?.signIn;
+      if (!callback) throw new Error('signIn callback missing');
+      return Promise.resolve(
+        callback({
+          user: oauthUser,
+          account: { provider, providerAccountId: 'x-1', type: 'oauth' },
+          profile: {},
+        } as never)
+      );
+    }
+
+    it.each(['twitter', 'linkedin'])(
+      'tells a %s identity that is linked to the deactivated account',
+      async (provider) => {
+        mockAccountFindUnique.mockResolvedValue({ userId: 'user-1' });
+
+        await expect(signInDeactivatedWith(provider)).resolves.toBe(
+          '/login?error=ACCOUNT_DEACTIVATED'
+        );
+      }
+    );
+
+    it.each([
+      ['nobody', null],
+      ['another account', { userId: 'user-2' }],
+    ])(
+      'says nothing about the account to an identity that belongs to %s',
+      async (_name, link) => {
+        mockAccountFindUnique.mockResolvedValue(link);
+
+        await expect(signInDeactivatedWith('linkedin')).resolves.toBe(
+          '/login?error=OAuthAccountNotLinked'
+        );
+      }
+    );
+
+    it('refuses when the link cannot be read', async () => {
+      mockAccountFindUnique.mockRejectedValue(new Error('database down'));
+
+      await expect(signInDeactivatedWith('linkedin')).resolves.toBe(false);
     });
 
     it('lets an active account through', async () => {

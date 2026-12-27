@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "Beleidigung",
   "reseller.reviews.reason_off_topic": "Betrifft nicht diesen Händler",
   "reseller.reviews.reason_fake": "Nachweislich falsch",
-  "reseller.reviews.reply_has_contact": "Antworten dürfen keine Links, Telefonnummern, E-Mail-Adressen oder Chat-Namen enthalten."
+  "reseller.reviews.reply_has_contact": "Antworten dürfen keine Links, Telefonnummern, E-Mail-Adressen oder Chat-Namen enthalten.",
+  "auth.suspended.title": "Konto gesperrt",
+  "auth.suspended.body": "Ihr Konto wurde gesperrt. Bitte wenden Sie sich an den Administrator.",
+  "auth.suspended.appeal": "Einspruch einlegen"
 }

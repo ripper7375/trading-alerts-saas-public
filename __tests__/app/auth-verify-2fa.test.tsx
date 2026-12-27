@@ -24,9 +24,10 @@ import {
 } from '@testing-library/react';
 
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 const mockGet = jest.fn();
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
   useSearchParams: () => ({ get: mockGet }),
   // LocaleProvider (now mounted via withLocale() below) calls usePathname()
   // -- Session 9-2's own public-pages.test.tsx established this same stub.
@@ -209,6 +210,54 @@ describe('verify-2fa page', () => {
     expect(screen.queryByText('Verified!')).not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 1700));
     expect(mockNavigateAfterLogin).not.toHaveBeenCalled();
+  });
+
+  it('goes to the suspended page when NextAuth refuses a banned account', async () => {
+    mockIsAuthBridgeEnabled.mockReturnValue(false);
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: async () => VERIFIED_BODY,
+    });
+    mockSignIn.mockResolvedValue({ ok: false, error: 'ACCOUNT_BANNED' });
+
+    render(withLocale(<TwoFactorVerificationPage />));
+    typeCode();
+
+    // The spent code step is replaced, so "back" does not return to it.
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('/account-suspended')
+    );
+    expect(
+      screen.queryByText('Session expired. Please log in again.')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Verified!')).not.toBeInTheDocument();
+    expect(mockNavigateAfterLogin).not.toHaveBeenCalled();
+  });
+
+  it('goes to the suspended page when the bridge sign-in refuses a banned account', async () => {
+    mockIsAuthBridgeEnabled.mockReturnValue(true);
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => VERIFIED_BODY,
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          error: 'ACCOUNT_BANNED',
+          code: 'ACCOUNT_BANNED',
+        }),
+      });
+
+    render(withLocale(<TwoFactorVerificationPage />));
+    typeCode();
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('/account-suspended')
+    );
+    expect(mockGetSession).not.toHaveBeenCalled();
+    expect(screen.queryByText('Verified!')).not.toBeInTheDocument();
   });
 
   it('shows an error and does not navigate when the bridge sign-in is refused', async () => {

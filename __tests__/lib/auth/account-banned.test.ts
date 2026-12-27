@@ -7,7 +7,8 @@
  * - a password sign-in answers ACCOUNT_BANNED, only after the password check and before the 2FA
  *   challenge; a wrong password says nothing about the account,
  * - the completion of a 2FA sign-in refuses an account banned between the code and that step,
- * - an OAuth sign-in of an existing banned account is sent to /login?error=ACCOUNT_BANNED,
+ * - an OAuth sign-in of an existing banned account is sent to /account-suspended, only when the
+ *   identity is proven to be that account's (a verified Google address, or a linked identity),
  * - a session that already exists stops on the next read, and a ban tombstone or latch in Redis
  *   stops it without a database read.
  */
@@ -19,12 +20,21 @@ jest.mock('next-auth/providers/credentials', () => ({
   default: (options: { id: string }) => ({ id: options.id, options }),
 }));
 
+const mockCookieSet = jest.fn();
+jest.mock('next/headers', () => ({
+  cookies: async () => ({ set: (...a: unknown[]) => mockCookieSet(...a) }),
+  headers: async () => new Headers(),
+}));
+
 const mockUserFindUnique = jest.fn();
+const mockAccountFindUnique = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   __esModule: true,
   prisma: {
     user: { findUnique: (...a: unknown[]) => mockUserFindUnique(...a) },
-    account: { findUnique: jest.fn() },
+    account: {
+      findUnique: (...a: unknown[]) => mockAccountFindUnique(...a),
+    },
     userSession: { create: async () => ({ id: 'sid-1' }) },
     $transaction: async () => [],
   },
@@ -101,6 +111,8 @@ function signInWith(password: string): Promise<unknown> {
 
 beforeEach(() => {
   mockUserFindUnique.mockReset();
+  mockAccountFindUnique.mockReset();
+  mockCookieSet.mockReset();
   mockExists.mockReset();
   mockExists.mockResolvedValue(0);
   clearUserActiveCache();
@@ -178,7 +190,10 @@ describe('password sign-in', () => {
 });
 
 describe('OAuth sign-in', () => {
-  async function oauthSignIn(existing: Record<string, unknown>) {
+  async function oauthSignIn(
+    existing: Record<string, unknown>,
+    provider = 'google'
+  ) {
     mockUserFindUnique.mockResolvedValue({
       id: 'user-1',
       isActive: true,
@@ -194,17 +209,16 @@ describe('OAuth sign-in', () => {
     if (!callback) throw new Error('signIn callback missing');
     return callback({
       user: { id: 'user-1', email: 'alice@example.com' },
-      account: { provider: 'google', providerAccountId: 'g-1' },
-      profile: { email_verified: true },
+      account: { provider, providerAccountId: 'g-1' },
+      profile: provider === 'google' ? { email_verified: true } : {},
     } as never);
   }
 
   it.each(SHUT)(
-    'sends a %s account to /login?error=ACCOUNT_BANNED',
+    'sends a %s account to the suspended page after a verified Google sign-in',
     async (_name, status) => {
-      await expect(oauthSignIn(status)).resolves.toBe(
-        '/login?error=ACCOUNT_BANNED'
-      );
+      // A string is a redirect: NextAuth makes no session and links nothing.
+      await expect(oauthSignIn(status)).resolves.toBe('/account-suspended');
       expect(mockUserFindUnique).toHaveBeenCalledWith(
         expect.objectContaining({
           select: expect.objectContaining({ accountStatus: true, role: true }),
@@ -212,6 +226,49 @@ describe('OAuth sign-in', () => {
       );
     }
   );
+
+  it.each(['twitter', 'linkedin'])(
+    'sends a banned account to the suspended page when the %s identity is linked to it',
+    async (provider) => {
+      mockAccountFindUnique.mockResolvedValue({ userId: 'user-1' });
+
+      await expect(
+        oauthSignIn({ accountStatus: 'BANNED' }, provider)
+      ).resolves.toBe('/account-suspended');
+      expect(mockAccountFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            provider_providerAccountId: {
+              provider,
+              providerAccountId: 'g-1',
+            },
+          },
+        })
+      );
+    }
+  );
+
+  it.each([
+    ['nobody', null],
+    ['another account', { userId: 'user-2' }],
+  ])(
+    'answers like any unlinked address when the identity belongs to %s',
+    async (_name, link) => {
+      mockAccountFindUnique.mockResolvedValue(link);
+
+      await expect(
+        oauthSignIn({ accountStatus: 'BANNED' }, 'linkedin')
+      ).resolves.toBe('/login?error=OAuthAccountNotLinked');
+    }
+  );
+
+  it('refuses when the link cannot be read', async () => {
+    mockAccountFindUnique.mockRejectedValue(new Error('database down'));
+
+    await expect(
+      oauthSignIn({ accountStatus: 'BANNED' }, 'twitter')
+    ).resolves.toBe(false);
+  });
 
   it('lets an active account in', async () => {
     await expect(oauthSignIn({})).resolves.toBe(true);
@@ -256,6 +313,47 @@ describe('an existing session (jwt callback)', () => {
 
     await expect(runJwt()).rejects.toThrow('ACCOUNT_BANNED');
     expect(mockUserFindUnique).not.toHaveBeenCalled();
+  });
+
+  // NextAuth clears the session cookie on this refusal, so the browser is left a short notice:
+  // without it, nothing would say afterwards why the session ended.
+  const NOTICE = [
+    'dt-account-suspended',
+    '1',
+    expect.objectContaining({ maxAge: 600, path: '/', sameSite: 'lax' }),
+  ];
+
+  it.each(SHUT)('leaves the notice for a %s account', async (_name, status) => {
+    mockUserFindUnique.mockResolvedValue(stateRow(status));
+
+    await expect(runJwt()).rejects.toThrow('ACCOUNT_BANNED');
+
+    expect(mockCookieSet).toHaveBeenCalledWith(...NOTICE);
+  });
+
+  it.each([
+    ['an active account', {}],
+    ['a deactivated account', { isActive: false }],
+    ['a revoked session', { sessionVersion: 7 }],
+  ])('leaves no suspension notice for %s', async (_name, overrides) => {
+    mockUserFindUnique.mockResolvedValue(stateRow(overrides));
+
+    await runJwt().catch(() => undefined);
+
+    expect(mockCookieSet).not.toHaveBeenCalledWith(
+      'dt-account-suspended',
+      expect.anything(),
+      expect.anything()
+    );
+  });
+
+  it('refuses all the same where cookies cannot be written', async () => {
+    mockCookieSet.mockImplementation(() => {
+      throw new Error('Cookies can only be modified in a Server Action');
+    });
+    mockUserFindUnique.mockResolvedValue(stateRow({ accountStatus: 'BANNED' }));
+
+    await expect(runJwt()).rejects.toThrow(/^ACCOUNT_BANNED$/);
   });
 
   it('keeps the session of an active account', async () => {

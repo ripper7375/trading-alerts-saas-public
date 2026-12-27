@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "إساءة",
   "reseller.reviews.reason_off_topic": "لا تخص هذا الموزّع",
   "reseller.reviews.reason_fake": "كاذبة بالإثبات",
-  "reseller.reviews.reply_has_contact": "لا يمكن أن تتضمن الردود روابط أو أرقام هواتف أو عناوين بريد إلكتروني أو أسماء مستخدمين في الدردشة."
+  "reseller.reviews.reply_has_contact": "لا يمكن أن تتضمن الردود روابط أو أرقام هواتف أو عناوين بريد إلكتروني أو أسماء مستخدمين في الدردشة.",
+  "auth.suspended.title": "الحساب موقوف",
+  "auth.suspended.body": "تم إيقاف حسابك. يرجى التواصل مع المسؤول.",
+  "auth.suspended.appeal": "الاعتراض على هذا القرار"
 }

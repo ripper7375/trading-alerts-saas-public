@@ -389,6 +389,57 @@ describe('LoginForm', () => {
     });
   });
 
+  describe('suspended (banned or terminated) account', () => {
+    const GENERIC = 'Invalid email or password. Please try again.';
+
+    it('goes to the suspended page when NextAuth answers ACCOUNT_BANNED', async () => {
+      mockIsAuthBridgeEnabled.mockReturnValue(false);
+      mockSignIn.mockResolvedValue({ ok: false, error: 'ACCOUNT_BANNED' });
+
+      render(withLocale(<LoginForm />));
+      await fillAndSubmit();
+
+      // Exactly this address: no query string, nothing about the person.
+      await waitFor(() =>
+        expect(mockPush).toHaveBeenCalledWith('/account-suspended')
+      );
+      expect(screen.queryByText(GENERIC)).not.toBeInTheDocument();
+      expect(mockNavigateAfterLogin).not.toHaveBeenCalled();
+    });
+
+    it('goes to the suspended page when token-login answers ACCOUNT_BANNED', async () => {
+      mockIsAuthBridgeEnabled.mockReturnValue(true);
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: false,
+        json: async () => ({
+          error: 'ACCOUNT_BANNED',
+          code: 'ACCOUNT_BANNED',
+          message: 'ACCOUNT_BANNED',
+        }),
+      });
+
+      render(withLocale(<LoginForm />));
+      await fillAndSubmit();
+
+      await waitFor(() =>
+        expect(mockPush).toHaveBeenCalledWith('/account-suspended')
+      );
+      expect(screen.queryByText(GENERIC)).not.toBeInTheDocument();
+      expect(mockGetSession).not.toHaveBeenCalled();
+    });
+
+    it('keeps the generic message and stays on the page after a wrong password', async () => {
+      mockIsAuthBridgeEnabled.mockReturnValue(false);
+      mockSignIn.mockResolvedValue({ ok: false, error: 'INVALID_CREDENTIALS' });
+
+      render(withLocale(<LoginForm />));
+      await fillAndSubmit();
+
+      expect(await screen.findByText(GENERIC)).toBeInTheDocument();
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+  });
+
   describe('OAuth account not linked (CODE-05)', () => {
     const GENERIC = 'Invalid email or password. Please try again.';
 

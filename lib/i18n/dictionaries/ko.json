@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "욕설",
   "reseller.reviews.reason_off_topic": "이 리셀러와 무관함",
   "reseller.reviews.reason_fake": "거짓임이 입증됨",
-  "reseller.reviews.reply_has_contact": "답변에는 링크, 전화번호, 이메일 주소, 채팅 ID를 포함할 수 없습니다."
+  "reseller.reviews.reply_has_contact": "답변에는 링크, 전화번호, 이메일 주소, 채팅 ID를 포함할 수 없습니다.",
+  "auth.suspended.title": "계정 정지",
+  "auth.suspended.body": "회원님의 계정이 정지되었습니다. 관리자에게 문의해 주세요.",
+  "auth.suspended.appeal": "이의 제기하기"
 }

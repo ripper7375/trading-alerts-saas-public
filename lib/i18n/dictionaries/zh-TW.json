@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "辱罵",
   "reseller.reviews.reason_off_topic": "與此經銷商無關",
   "reseller.reviews.reason_fake": "可證實虛假",
-  "reseller.reviews.reply_has_contact": "回覆中不能包含連結、電話號碼、電子郵件地址或聊天帳號。"
+  "reseller.reviews.reply_has_contact": "回覆中不能包含連結、電話號碼、電子郵件地址或聊天帳號。",
+  "auth.suspended.title": "帳戶已遭停權",
+  "auth.suspended.body": "您的帳戶已遭停權，請聯絡管理員。",
+  "auth.suspended.appeal": "對此決定提出申訴"
 }
