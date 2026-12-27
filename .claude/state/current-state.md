@@ -33,8 +33,9 @@ Full historical details of earlier builds live in
   and on `origin/main`. MCD0–3 and SYN run in `shadow` on the gateway (stored, not shown to users).
   Stage B3 closed 2026-11-26; MCD0 1.1.0 deployed (`12f69ed3`) and M5 switched to `most_recent` (14:40Z) the same day. Terminal B hot standby
   built & dry-rehearsed (2026-11-21); Watchdog recency filter (`d2d78f762cf0`) live on VPS; D4 drift patch
-  (`98543acd7af9`) approved by the Advisor, deployment not yet confirmed.
-- **Security & CI (2026-10-23..11-21):** remediation WS-1..WS-17 built (pending deploy/migrations);
+  (`98543acd7af9`) approved by the Advisor, deployment not yet confirmed. Terminal switch and export-check tools are on `main`
+  (PR 691, 2026-12-26), not reviewed line by line and not run on the VPS from that copy.
+- **Security & CI (2026-10-23..11-21):** remediation WS-1..WS-17 built (code and its migrations are on Production);
   PRs #511–#519 merged & deployed; Dependabot non-prod triage ([PR #520](https://github.com/ripper7375/trading-alerts-saas-public/pull/520))
   cut open alerts 5,498 -> 90; GitHub Ruleset Stage 1 (`27789976`) active on `main`; Node floor
   **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open). All four Railway
@@ -65,7 +66,9 @@ Full historical details of earlier builds live in
 - **Chart Zoom (2026-12-01):** the UI ([PR #556](https://github.com/ripper7375/trading-alerts-saas-public/pull/556),
   `43a2caa1`) and the `H1`/`H4` backend ([PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557), `cbee4ab6`) are on `main`; the menu is off in
   Production; Gate G-C passed; Phase D is blocked by `D7`.
-- **PRO countdown meter on `/usage` (2026-12-21):** all three phases (hourly plan check, the countdown, the top-up history, the push) are built and committed on branch `feat/pro-countdown-meter`, not merged and not open to users; see the `pro-countdown-push` entry below for what Davin has to do first.
+- **PRO countdown meter on `/usage` (2026-12-21):** all three phases are merged
+  ([PR #622](https://github.com/ripper7375/trading-alerts-saas-public/pull/622)); its switches default on, and the
+  checks before opening it to users are in [waiting-on](./waiting-on.md).
 - **Chart drawing and sharing (2026-12-25):** mouse drawing and saving the picture are on `main`
   ([PR #662](https://github.com/ripper7375/trading-alerts-saas-public/pull/662)), as are editing a drawing's style and the
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
@@ -97,8 +100,8 @@ Full historical details of earlier builds live in
 > yet. `npx prisma` fails in some worktrees ("Cannot find module"): run `node node_modules/prisma/build/index.js`.
 > **Later the same day:** PRs 709 (`a20fa153`, affiliate accounts can be banned), 710 (`0bc28246`, reseller money is
 > held), 712 (`e14b5ba3`, reseller accounts can be banned) and 714 (`5eb6b1d2`, `/account-suspended` page, also reached
-> by a ban while the app is open) were merged and deployed. No partner has been banned; the new page was opened on
-> Production, but no real ban has been tried against it.
+> by a ban while the app is open) were merged and deployed. Davin then tried a ban against the new page on Production
+> and reported that it works. No partner has been banned.
 
 <!-- session 2026-12-27 bundle-size-and-load-tests -->
 

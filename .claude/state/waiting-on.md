@@ -46,10 +46,11 @@ search it with `Grep` instead of bulk-reading.
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set on Vercel, setting them together;
   (3) turn on `sample_code_link_check_enabled` alone, review what it records, then decide on
   `sample_code_link_check_enforce`.
-- **User ban (2026-12-27) - OPEN (Davin):** (1) with a test account, ban and sign in, then ban while signed in: both
-  should show the suspended page (PR 714); lift the ban afterwards; (2) affiliate and reseller accounts can be banned
-  (PRs 709, 712), no partner ban tried yet; (3) set `UB_KEYRING` before UB-4 (e-mails, appeals); (4) Terminate is
-  untried; (5) if a ban answers that the gate failed, send it again.
+- **User ban (2026-12-27) - OPEN (Davin):** (1) affiliate and reseller accounts can be banned (PRs 709, 712), no
+  partner ban tried yet; (2) set `UB_KEYRING` before UB-4 (e-mails, appeals); (3) Terminate is untried; (4) if a ban
+  answers that the gate failed, send it again.
+- **PRO countdown meter (PR 622) - OPEN (Davin):** merged 2026-12-21 and on by default. Run the checks in the PR
+  ("Before opening the meter to users"), or set `PRO_COUNTDOWN_ENABLED=false` on Vercel until they pass.
 - **Database backups (2026-12-27) - OPEN (Davin):** decide on a backup schedule before launch.
 - **Reseller payments: withholding tax (WHT) - to build later (Davin, 2026-12-24), not in Phase 1:** nothing
   calculates or deducts it; a bonus is paid in full. Needed: per-payment calculation by income type and payee,
