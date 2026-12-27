@@ -40,6 +40,9 @@ jobs:
     name: Smoke Load Test
     runs-on: ubuntu-latest
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.test_type == 'smoke'
+    env:
+      # No localhost fallback: nothing listens there on the runner.
+      BASE_URL: ${{ github.event.inputs.base_url || secrets.STAGING_URL }}
 
     steps:
       - name: Checkout code
@@ -51,18 +54,23 @@ jobs:
       - name: Verify k6 installation
         run: k6 version
 
+      - name: Require a target URL
+        run: |
+          if [ -z "$BASE_URL" ]; then
+            echo "::error::No load-test target. Set the STAGING_URL repository secret, or pass base_url when running the workflow."
+            exit 1
+          fi
+
+      # k6 cannot create the directory for its output files.
+      - name: Create results directory
+        run: mkdir -p results
+
       - name: Run Health Check Load Test
+        id: health
         run: |
           k6 run k6-tests/01-health-check.js \
             --out json=results/health-check.json \
             --summary-export=results/health-check-summary.json
-        env:
-          BASE_URL: ${{ github.event.inputs.base_url || env.DEFAULT_BASE_URL }}
-        continue-on-error: true
-
-      - name: Create results directory
-        run: mkdir -p results
-        if: always()
 
       - name: Upload test results
         if: always()
@@ -80,7 +88,8 @@ jobs:
           echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
           echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| Test | Health Check |" >> $GITHUB_STEP_SUMMARY
-          echo "| Base URL | ${{ github.event.inputs.base_url || env.DEFAULT_BASE_URL }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Result | ${{ steps.health.outcome }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Base URL | ${BASE_URL:-not set} |" >> $GITHUB_STEP_SUMMARY
           echo "| Triggered by | ${{ github.event_name }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Timestamp | $(date -u) |" >> $GITHUB_STEP_SUMMARY
 
