@@ -56,6 +56,11 @@ frontend UI. The recurring failure class is "new UI ships with zero locale wirin
   measured per locale against `en-US` (ADR-099). The Free tier's recorded example (`config/reply/demo/<locale>.json`) is model output
   replayed from a recorded run, not dictionary text: it needs no key, and it is shown to a trader only when approved AND from a live run
   (`components/chat/demo-source.ts`).
+- **The browser's en-GB is generated:** `lib/i18n/generated/en-GB.client.json` leaves out every entry `t()`
+  can answer without (a key that is its own English; a dotted key whose English is the source fallback). Edit
+  texts in `dictionaries/en-GB.json`, then run `node scripts/i18n-build-client-base.js`
+  (`__tests__/lib/i18n/client-base-dictionary.test.ts` fails while the file is stale). Read texts through `t()`,
+  never by indexing `BASE_DICTIONARY`. A new key that matches its fallback does not change the file.
 - **Client Components:** `useLocale()` → `t()`, `formatCurrency()`, `formatDate()`,
   `formatDateTime()`. **Server Components:** `getServerLanguage()`/`getDictionary()`; for USD
   amounts `getServerLocalePreferences()` + `formatCurrencyAmount()` (`lib/country-config.ts`).
