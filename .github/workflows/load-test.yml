@@ -27,10 +27,6 @@ on:
   # push:
   #   branches: [main, staging]
 
-env:
-  # Default to staging URL, can be overridden by workflow_dispatch input
-  DEFAULT_BASE_URL: ${{ secrets.STAGING_URL || 'http://localhost:3000' }}
-
 # Least privilege: read-only by default; a job that needs more declares its own permissions.
 permissions:
   contents: read
@@ -98,6 +94,9 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.test_type == 'full'
     timeout-minutes: 30
+    env:
+      # No localhost fallback: nothing listens there on the runner.
+      BASE_URL: ${{ github.event.inputs.base_url || secrets.STAGING_URL }}
 
     steps:
       - name: Checkout code
@@ -106,50 +105,58 @@ jobs:
       - name: Install k6
         uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
 
+      - name: Require a target URL
+        run: |
+          if [ -z "$BASE_URL" ]; then
+            echo "::error::No load-test target. Set the STAGING_URL repository secret, or pass base_url when running the workflow."
+            exit 1
+          fi
+
+      # k6 cannot create the directory for its output files.
       - name: Create results directory
+        id: results-dir
         run: mkdir -p results
 
       - name: Run Health Check Test
+        id: health
         run: |
           k6 run k6-tests/01-health-check.js \
             --out json=results/01-health-check.json \
             --summary-export=results/01-health-check-summary.json
-        env:
-          BASE_URL: ${{ github.event.inputs.base_url || env.DEFAULT_BASE_URL }}
-        continue-on-error: true
 
       - name: Run Auth Load Test
+        id: auth
+        # Runs after an earlier test fails, but not when the setup steps did.
+        if: ${{ !cancelled() && steps.results-dir.outcome == 'success' }}
         run: |
           k6 run k6-tests/02-auth-load.js \
             --out json=results/02-auth-load.json \
             --summary-export=results/02-auth-load-summary.json
         env:
-          BASE_URL: ${{ github.event.inputs.base_url || env.DEFAULT_BASE_URL }}
           TEST_EMAIL: ${{ secrets.LOAD_TEST_EMAIL }}
           TEST_PASSWORD: ${{ secrets.LOAD_TEST_PASSWORD }}
-        continue-on-error: true
 
       - name: Run Alerts API Load Test
+        id: alerts
+        if: ${{ !cancelled() && steps.results-dir.outcome == 'success' }}
         run: |
           k6 run k6-tests/03-alerts-api-load.js \
             --out json=results/03-alerts-api.json \
             --summary-export=results/03-alerts-api-summary.json
         env:
-          BASE_URL: ${{ github.event.inputs.base_url || env.DEFAULT_BASE_URL }}
           TEST_EMAIL: ${{ secrets.LOAD_TEST_EMAIL }}
           TEST_PASSWORD: ${{ secrets.LOAD_TEST_PASSWORD }}
-        continue-on-error: true
 
       - name: Run Checkout Load Test
+        id: checkout
+        if: ${{ !cancelled() && steps.results-dir.outcome == 'success' }}
         run: |
           k6 run k6-tests/04-checkout-load.js \
             --out json=results/04-checkout.json \
             --summary-export=results/04-checkout-summary.json
         env:
-          BASE_URL: ${{ github.event.inputs.base_url || env.DEFAULT_BASE_URL }}
           TEST_EMAIL: ${{ secrets.LOAD_TEST_EMAIL }}
           TEST_PASSWORD: ${{ secrets.LOAD_TEST_PASSWORD }}
-        continue-on-error: true
 
       - name: Upload test results
         if: always()
@@ -164,13 +171,14 @@ jobs:
         run: |
           echo "## Full Load Test Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Test | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "| Test | Result |" >> $GITHUB_STEP_SUMMARY
           echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Health Check | See artifacts |" >> $GITHUB_STEP_SUMMARY
-          echo "| Auth Load | See artifacts |" >> $GITHUB_STEP_SUMMARY
-          echo "| Alerts API | See artifacts |" >> $GITHUB_STEP_SUMMARY
-          echo "| Checkout | See artifacts |" >> $GITHUB_STEP_SUMMARY
+          echo "| Health Check | ${{ steps.health.outcome }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Auth Load | ${{ steps.auth.outcome }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Alerts API | ${{ steps.alerts.outcome }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Checkout | ${{ steps.checkout.outcome }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Base URL: ${BASE_URL:-not set}" >> $GITHUB_STEP_SUMMARY
           echo "Download the artifacts for detailed results." >> $GITHUB_STEP_SUMMARY
 
   spike-test:
@@ -178,6 +186,9 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.test_type == 'spike'
     timeout-minutes: 15
+    env:
+      # No localhost fallback: nothing listens there on the runner.
+      BASE_URL: ${{ github.event.inputs.base_url || secrets.STAGING_URL }}
 
     steps:
       - name: Checkout code
@@ -186,17 +197,24 @@ jobs:
       - name: Install k6
         uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
 
+      - name: Require a target URL
+        run: |
+          if [ -z "$BASE_URL" ]; then
+            echo "::error::No load-test target. Set the STAGING_URL repository secret, or pass base_url when running the workflow."
+            exit 1
+          fi
+
+      # k6 cannot create the directory for its output files.
       - name: Create results directory
+        id: results-dir
         run: mkdir -p results
 
       - name: Run Spike Test
+        id: spike
         run: |
           k6 run k6-tests/06-spike-test.js \
             --out json=results/06-spike-test.json \
             --summary-export=results/06-spike-test-summary.json
-        env:
-          BASE_URL: ${{ github.event.inputs.base_url || env.DEFAULT_BASE_URL }}
-        continue-on-error: true
 
       - name: Upload test results
         if: always()
@@ -211,6 +229,7 @@ jobs:
         run: |
           echo "## Spike Test Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Test simulated 10x traffic spike to verify system stability." >> $GITHUB_STEP_SUMMARY
+          echo "10x traffic spike test. Result: ${{ steps.spike.outcome }}" >> $GITHUB_STEP_SUMMARY
+          echo "Base URL: ${BASE_URL:-not set}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Download artifacts for detailed performance metrics." >> $GITHUB_STEP_SUMMARY
