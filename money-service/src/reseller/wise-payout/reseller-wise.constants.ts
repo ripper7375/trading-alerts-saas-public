@@ -60,6 +60,17 @@ export const PAYOUT_SOURCE_CURRENCY = 'USD';
 /** Wise may still deliver a bounced transfer, or refund it. Until then its money is unaccounted. */
 export const WISE_BOUNCED_STATE = 'bounced_back';
 
+/**
+ * The states of a Wise batch group whose cancellation matters here. A PATCH may only ask for
+ * `CANCELLED`; the other two are what the group reports while its transfers are being cancelled.
+ * Only `CANCELLED` means nothing of the group can still be paid.
+ */
+export const WISE_GROUP_CANCELLED = 'CANCELLED';
+export const WISE_GROUP_CANCELLING: readonly string[] = [
+  'MARKED_FOR_CANCELLATION',
+  'PROCESSING_CANCEL',
+];
+
 /** A transfer row whose create call Wise refused outright: nothing exists at Wise for it. */
 export const WISE_TRANSFER_REJECTED_STATE = 'rejected';
 
