@@ -12,8 +12,6 @@
  * the callback throws, like a rollback.
  */
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 type Row = Record<string, any>;
 
 export interface WholesaleScenario {
