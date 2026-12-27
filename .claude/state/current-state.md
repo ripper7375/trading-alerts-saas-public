@@ -33,8 +33,9 @@ Full historical details of earlier builds live in
   and on `origin/main`. MCD0–3 and SYN run in `shadow` on the gateway (stored, not shown to users).
   Stage B3 closed 2026-11-26; MCD0 1.1.0 deployed (`12f69ed3`) and M5 switched to `most_recent` (14:40Z) the same day. Terminal B hot standby
   built & dry-rehearsed (2026-11-21); Watchdog recency filter (`d2d78f762cf0`) live on VPS; D4 drift patch
-  (`98543acd7af9`) approved by the Advisor, deployment not yet confirmed.
-- **Security & CI (2026-10-23..11-21):** remediation WS-1..WS-17 built (pending deploy/migrations);
+  (`98543acd7af9`) approved by the Advisor, deployment not yet confirmed. Terminal switch and export-check tools are on `main`
+  (PR 691, 2026-12-26), not reviewed line by line and not run on the VPS from that copy.
+- **Security & CI (2026-10-23..11-21):** remediation WS-1..WS-17 built (code and its migrations are on Production);
   PRs #511–#519 merged & deployed; Dependabot non-prod triage ([PR #520](https://github.com/ripper7375/trading-alerts-saas-public/pull/520))
   cut open alerts 5,498 -> 90; GitHub Ruleset Stage 1 (`27789976`) active on `main`; Node floor
   **24.22.3** (dev PCs upgraded; Brotli guard `e6fd6494` live; launch-day 415 watch open). All four Railway
@@ -65,14 +66,16 @@ Full historical details of earlier builds live in
 - **Chart Zoom (2026-12-01):** the UI ([PR #556](https://github.com/ripper7375/trading-alerts-saas-public/pull/556),
   `43a2caa1`) and the `H1`/`H4` backend ([PR #557](https://github.com/ripper7375/trading-alerts-saas-public/pull/557), `cbee4ab6`) are on `main`; the menu is off in
   Production; Gate G-C passed; Phase D is blocked by `D7`.
-- **PRO countdown meter on `/usage` (2026-12-21):** all three phases (hourly plan check, the countdown, the top-up history, the push) are built and committed on branch `feat/pro-countdown-meter`, not merged and not open to users; see the `pro-countdown-push` entry below for what Davin has to do first.
+- **PRO countdown meter on `/usage` (2026-12-21):** all three phases are merged
+  ([PR #622](https://github.com/ripper7375/trading-alerts-saas-public/pull/622)); its switches default on, and the
+  checks before opening it to users are in [waiting-on](./waiting-on.md).
 - **Chart drawing and sharing (2026-12-25):** mouse drawing and saving the picture are on `main`
   ([PR #662](https://github.com/ripper7375/trading-alerts-saas-public/pull/662)), as are editing a drawing's style and the
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-26):** UB-1, UB-2, UB-3a and UB-3b are merged. Design and orders
-  are private (gitignored folder `davintrade-user-ban/`).
+- **User ban (2026-12-27):** UB-1 to UB-3, the partner money holds and the suspended page are merged; next is
+  UB-3d. Design and orders are private (gitignored folder `davintrade-user-ban/`).
 - **Reseller public page (2026-12-27):** `/reseller` follows the current workflow
   ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)).
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
@@ -81,6 +84,24 @@ Full historical details of earlier builds live in
   archive files — so links never break in a clean checkout (verify with `node scripts/agents/check-operating-docs.mjs`).
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-12-27 user-ban-actions-and-payout-hold -->
+
+> **User ban: the admin console bans and unbans (partner accounts too), money of partners that are not active is held,
+> and a banned account is shown a suspended page; all merged and deployed (2026-12-27).**
+> **Needs from Davin:** see [waiting-on](./waiting-on.md).
+> **Changed & verified:** PRs #697 (`b802df61`, payout hold; a read-only count on Production returned no rows first),
+> #703 (`2129223e`, a cancelled Wise batch releases its commissions; Davin applied
+> `20261227010000_disbursement_release_commission` before the merge), #700 (`1ee66de2`, reseller Wise batch cancel) and
+> #699 (`e581d18a`, ban actions). Every deployment succeeded and no error was logged. Davin banned and unbanned one test
+> FREE account: sign-in refused, then accepted; no gate warning on the case page while banned, so web and services use
+> the same Redis; both events were delivered.
+> **Unconfirmed / found:** no ban e-mail is sent until UB-4. Terminate was not tried; the payout hold has held no one
+> yet. `npx prisma` fails in some worktrees ("Cannot find module"): run `node node_modules/prisma/build/index.js`.
+> **Later the same day:** PRs 709 (`a20fa153`, affiliate accounts can be banned), 710 (`0bc28246`, reseller money is
+> held), 712 (`e14b5ba3`, reseller accounts can be banned) and 714 (`5eb6b1d2`, `/account-suspended` page, also reached
+> by a ban while the app is open) were merged and deployed. Davin then tried a ban against the new page on Production
+> and reported that it works. No partner has been banned.
 
 <!-- session 2026-12-27 bundle-size-and-load-tests -->
 
@@ -95,16 +116,3 @@ Full historical details of earlier builds live in
 > 705, 707); tests 03 and 04 create no alerts or Stripe sessions, on purpose. Before 704 merged, 993 suites / 30,053
 > tests passed locally. After the last merge the public pages answered 200 with no runtime errors.
 > **Unconfirmed / found:** signed-in pages were not opened after 704; there is no load-test target yet.
-
-<!-- session 2026-12-26 user-ban-progress-and-merge-queue -->
-
-> **User ban: foundations, enforcement, the admin sign-in and the read-only admin console (UB-1, UB-2, UB-3a, UB-3b)
-> are on `main`; no real account has been banned (2026-12-26).**
-> **Needs from Davin:** nothing for the merged work; before the first real ban see [waiting-on](./waiting-on.md).
-> **Changed & verified:** PRs #621 and #624 (schema, shared code), #654 and #668 (refusal at every gate; ban, unban and
-> terminate), #679 (`f2d42860`, admin sign-in for the ban routes, which no longer accept the service token) and #688
-> (`e130823d`, case lists and a case page, no action buttons). The merge queue of 2026-12-25 (#681, #679, #682, #683,
-> #684) is merged and deployed; after it `operation-service` answered `/health` 200, and the ban route had answered
-> 401 without credentials.
-> **Unconfirmed / found:** no ban and no admin-session call was made on Production; the console and #683 (global error
-> page) were not opened in a browser there. Actions in the console are the next step.
