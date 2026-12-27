@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "खोलें",
   "admin.resellerPayouts.claims": "दावे",
   "admin.resellerPayouts.final_sweep": "अंतिम भुगतान",
+  "admin.resellerPayouts.held_not_active": "पुनर्विक्रेता खाता सक्रिय नहीं है",
   "admin.resellerPayouts.held_tax_doc": "कर दस्तावेज़ सत्यापित नहीं",
   "admin.resellerPayouts.held_no_recipient": "कोई उपयोग योग्य Wise खाता नहीं",
   "admin.resellerPayouts.held_bank_change": "पिछले 72 घंटों में बैंक विवरण बदले गए",

@@ -32,7 +32,7 @@ import { BAN_CHANGED_EVENT } from './nav-badge';
 const BLOCKED: Record<NonNullable<BanBlock>, string> = {
   ADMIN: 'Administrator accounts cannot be banned.',
   PARTNER:
-    'An affiliate or reseller account cannot be banned yet: a ban does not hold their money.',
+    'A reseller account cannot be banned yet: a ban does not hold their money.',
   BANNED: 'Already banned.',
   TERMINATED: 'Already terminated.',
 };

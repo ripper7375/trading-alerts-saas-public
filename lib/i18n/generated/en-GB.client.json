@@ -1378,6 +1378,7 @@
   "admin.system.job_create_reseller_bonus_payout_batch": "Create Reseller Bonus Payout Batch",
   "admin.system.job_create_reseller_bonus_payout_batch_desc": "Monthly (5th, 02:00 UTC): drafts the Wise batch of last month’s approved View Bonuses. Does nothing while the feature is off or payouts are paused.",
   "admin.resellerPayouts.title": "View Bonus payouts",
+  "admin.resellerPayouts.held_not_active": "Reseller account is not active",
   "admin.resellerPayouts.held_tax_doc": "Tax document not verified",
   "admin.resellerPayouts.held_no_recipient": "No usable Wise bank account",
   "admin.resellerPayouts.held_bank_change": "Bank details changed in the last 72 hours",

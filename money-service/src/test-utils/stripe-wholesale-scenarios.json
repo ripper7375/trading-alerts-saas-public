@@ -27,6 +27,7 @@
       "endDate": "2099-01-01T00:00:00.000Z",
       "retailPriceUsd": "12.00"
     },
+    "profile": { "id": "rs_1", "status": "ACTIVE" },
     "code": {
       "resellerId": "rs_1",
       "contractId": "ct_1",
@@ -147,6 +148,31 @@
           "needsReviewReason": "AMOUNT_MISMATCH",
           "receivedCurrency": "EUR",
           "amountReceivedUsd": null
+        },
+        "codes": [
+          { "id": "c1", "status": "PENDING_PAYMENT" },
+          { "id": "c2", "status": "PENDING_PAYMENT" },
+          { "id": "c3", "status": "PENDING_PAYMENT" }
+        ],
+        "audit": [
+          { "action": "SETTLEMENT_NEEDS_REVIEW", "actorRole": "WEBHOOK" }
+        ]
+      }
+    },
+    {
+      "name": "reseller on hold: the payment is parked for review and unlocks nothing",
+      "initial": {
+        "profile": { "status": "SUSPENDED" },
+        "codes": [{ "id": "c1" }, { "id": "c2" }, { "id": "c3" }]
+      },
+      "event": { "type": "checkout", "session": {} },
+      "expect": {
+        "outcome": "NEEDS_REVIEW",
+        "settlement": {
+          "status": "NEEDS_REVIEW",
+          "needsReviewReason": "RESELLER_NOT_ACTIVE",
+          "verifiedBy": null,
+          "stripePaymentIntentId": "pi_1"
         },
         "codes": [
           { "id": "c1", "status": "PENDING_PAYMENT" },

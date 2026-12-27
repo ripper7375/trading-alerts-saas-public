@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "Ouvrir",
   "admin.resellerPayouts.claims": "Demandes",
   "admin.resellerPayouts.final_sweep": "Paiement final",
+  "admin.resellerPayouts.held_not_active": "Le compte revendeur n'est pas actif",
   "admin.resellerPayouts.held_tax_doc": "Document fiscal non vérifié",
   "admin.resellerPayouts.held_no_recipient": "Aucun compte bancaire Wise utilisable",
   "admin.resellerPayouts.held_bank_change": "Coordonnées bancaires modifiées au cours des 72 dernières heures",

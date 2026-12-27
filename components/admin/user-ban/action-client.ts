@@ -38,7 +38,7 @@ const MESSAGES: Record<string, string> = {
   TARGET_IS_ADMIN: 'An administrator account cannot be banned or terminated.',
   TARGET_ALLOWLISTED: 'This account is on the allow-list.',
   PARTNER_BAN_BLOCKED:
-    'An affiliate or reseller account cannot be banned yet: a ban does not hold their money.',
+    'A reseller account cannot be banned yet: a ban does not hold their money.',
   CONFIRMATION_MISMATCH: 'The typed text does not match.',
   ADMIN_NOT_ALLOWED: 'You are not one of the administrators who may terminate.',
   SECOND_ADMIN_REQUIRED: 'Another administrator must approve this termination.',

@@ -48,6 +48,7 @@ import {
   SLA_WISE_STUCK_HOURS,
   SYSTEM_CRON_ACTOR,
 } from './reseller.constants';
+import { isResellerActive, RESELLER_PROFILE_ACTIVE } from './reseller-hold';
 import { payoutDeadlineForPeriod } from './wise-payout/payout-period';
 import { ResellerPayoutPlannerService } from './wise-payout/reseller-payout-planner.service';
 import {
@@ -190,16 +191,23 @@ export class ResellerCronService {
           });
 
           // A renewal that is due takes over; otherwise the comp plan ends with the contract.
-          const successor = await tx.resellerContract.findFirst({
-            where: {
-              resellerId: contract.resellerId,
-              status: CONTRACT_STATUS.SCHEDULED,
-              startDate: { lte: now },
-              endDate: { gt: now },
-            },
-            orderBy: { startDate: 'asc' },
-            select: { id: true, endDate: true },
+          // A reseller on hold gets no new term: the renewal stays SCHEDULED until reactivation.
+          const profile = await tx.resellerProfile.findUnique({
+            where: { id: contract.resellerId },
+            select: { status: true },
           });
+          const successor = isResellerActive(profile?.status)
+            ? await tx.resellerContract.findFirst({
+                where: {
+                  resellerId: contract.resellerId,
+                  status: CONTRACT_STATUS.SCHEDULED,
+                  startDate: { lte: now },
+                  endDate: { gt: now },
+                },
+                orderBy: { startDate: 'asc' },
+                select: { id: true, endDate: true },
+              })
+            : null;
 
           let renewalActivated = false;
           let compRevoked = false;
@@ -299,11 +307,145 @@ export class ResellerCronService {
     }
 
     await this.serveNoticeForDeletedOwners(now, result);
+    await this.activateWaitingRenewals(now, result);
     logger.info('[reseller-cron] expire-reseller-contracts done', {
       ...result,
       errors: result.errors.length,
     });
     return result;
+  }
+
+  /**
+   * A renewal that fell due while its reseller was on hold is still SCHEDULED, and nothing above
+   * will start it: its predecessor is already finished. Start it once the reseller is ACTIVE again,
+   * unless its own term is over. The comp plan ended with the predecessor, so it is given back.
+   */
+  private async activateWaitingRenewals(
+    now: Date,
+    result: ExpireResellerContractsResult
+  ): Promise<void> {
+    try {
+      const waiting = await this.prisma.resellerContract.findMany({
+        where: {
+          status: CONTRACT_STATUS.SCHEDULED,
+          startDate: { lte: now },
+          endDate: { gt: now },
+          reseller: { status: RESELLER_PROFILE_ACTIVE },
+        },
+        orderBy: { startDate: 'asc' },
+        take: CONTRACT_BATCH,
+        select: {
+          id: true,
+          resellerId: true,
+          endDate: true,
+          renewedFromContractId: true,
+          reseller: { select: { userId: true } },
+        },
+      });
+
+      for (const contract of waiting) {
+        try {
+          if (await this.activateWaitingRenewal(contract, now)) {
+            result.renewalsActivated += 1;
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'unknown';
+          logger.error('[reseller-cron] renewal could not be started', {
+            contractId: contract.id,
+            error: message,
+          });
+          result.errors.push(`${contract.id}: ${message}`);
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'unknown';
+      logger.error('[reseller-cron] waiting-renewal scan failed', {
+        error: message,
+      });
+      result.errors.push(`waiting-renewal scan: ${message}`);
+    }
+  }
+
+  private activateWaitingRenewal(
+    contract: {
+      id: string;
+      resellerId: string;
+      endDate: Date;
+      renewedFromContractId: string | null;
+      reseller: { userId: string };
+    },
+    now: Date
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const profile = await tx.resellerProfile.findUnique({
+        where: { id: contract.resellerId },
+        select: { status: true },
+      });
+      if (!isResellerActive(profile?.status)) return false;
+
+      // only a renewal whose predecessor ran out in the normal way: never after a breach
+      const predecessor = contract.renewedFromContractId
+        ? await tx.resellerContract.findUnique({
+            where: { id: contract.renewedFromContractId },
+            select: { status: true },
+          })
+        : null;
+      if (
+        predecessor?.status !== CONTRACT_STATUS.EXPIRED &&
+        predecessor?.status !== CONTRACT_STATUS.TERMINATED_CONVENIENCE
+      ) {
+        return false;
+      }
+      const running = await tx.resellerContract.count({
+        where: {
+          resellerId: contract.resellerId,
+          status: CONTRACT_STATUS.ACTIVE,
+        },
+      });
+      if (running > 0) return false;
+
+      const moved = await tx.resellerContract.updateMany({
+        where: { id: contract.id, status: CONTRACT_STATUS.SCHEDULED },
+        data: {
+          status: CONTRACT_STATUS.ACTIVE,
+          activatedAt: now,
+          activatedBy: SYSTEM_CRON_ACTOR,
+        },
+      });
+      if (moved.count !== 1) return false;
+
+      const granted = await this.comp.grantInTransaction(
+        tx,
+        {
+          userId: contract.reseller.userId,
+          contractId: contract.id,
+          endDate: contract.endDate,
+        },
+        now
+      );
+      if (granted) {
+        await tx.resellerContract.update({
+          where: { id: contract.id },
+          data: { compProGrantedAt: now },
+        });
+      }
+      await tx.resellerAuditLog.create({
+        data: {
+          resellerId: contract.resellerId,
+          actorId: SYSTEM_CRON_ACTOR,
+          actorRole: 'SYSTEM_CRON',
+          action: RESELLER_AUDIT_ACTION.CONTRACT_RENEWAL_ACTIVATED,
+          entityType: 'ResellerContract',
+          entityId: contract.id,
+          metadata: {
+            replacedContractId: contract.renewedFromContractId,
+            startedLate: true,
+            compGranted: granted,
+          },
+        },
+      });
+      return true;
+    }, RESELLER_TX_OPTIONS);
   }
 
   /**

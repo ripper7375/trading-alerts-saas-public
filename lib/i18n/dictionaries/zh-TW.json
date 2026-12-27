@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "開啟",
   "admin.resellerPayouts.claims": "申請",
   "admin.resellerPayouts.final_sweep": "最終結算",
+  "admin.resellerPayouts.held_not_active": "經銷商帳戶未啟用",
   "admin.resellerPayouts.held_tax_doc": "稅務文件未核實",
   "admin.resellerPayouts.held_no_recipient": "沒有可用的 Wise 帳戶",
   "admin.resellerPayouts.held_bank_change": "銀行資料在過去72小時內變更",

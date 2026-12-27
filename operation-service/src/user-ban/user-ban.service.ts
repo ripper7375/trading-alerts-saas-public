@@ -149,9 +149,9 @@ export class UserBanService {
   ) {}
 
   /**
-   * A ban by an administrator: not gated by `user_ban.mode`, which governs detection only. An
-   * affiliate or reseller is refused until their money can be held (order UB-3, K2; UB-2M removes
-   * the refusal).
+   * A ban by an administrator: not gated by `user_ban.mode`, which governs detection only. A
+   * reseller is refused until their money can be held (order UB-3, K2; UB-2M-b removes the
+   * refusal). An affiliate is not: the ban suspends the profile, which holds their payouts.
    */
   manualBan(input: {
     userId: string;
@@ -708,17 +708,13 @@ export class UserBanService {
     }
   }
 
-  /** Affiliates and resellers have money in flight that a ban does not hold yet (UB-2M). */
+  /** Resellers have money in flight that a ban does not hold yet (UB-2M-b). */
   private async refusePartner(tx: Tx, userId: string): Promise<void> {
-    const affiliate = await tx.affiliateProfile.findUnique({
-      where: { userId },
-      select: { id: true },
-    });
-    if (affiliate || (await this.resellers.read(tx, userId))) {
+    if (await this.resellers.read(tx, userId)) {
       throw refusal(
         409,
         'PARTNER_BAN_BLOCKED',
-        'An affiliate or reseller account cannot be banned yet'
+        'A reseller account cannot be banned yet'
       );
     }
   }

@@ -106,6 +106,9 @@ describe('ResellerAdminService', () => {
       prisma.resellerContract.findUnique.mockResolvedValue(
         (opts.contract === null ? null : contract(opts.contract)) as never
       );
+      prisma.resellerProfile.findUnique.mockResolvedValue({
+        status: 'ACTIVE',
+      } as never);
       prisma.resellerSettlement.updateMany.mockResolvedValue({
         count: opts.confirmed ?? 1,
       });

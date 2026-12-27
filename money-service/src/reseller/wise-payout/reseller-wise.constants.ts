@@ -39,6 +39,7 @@ export const PAYOUT_ITEM_IN_FLIGHT: readonly string[] = [
 
 /** Why a reseller with approved claims is not in this month's batch. Claims stay unlinked. */
 export const PAYOUT_HELD_REASON = {
+  NOT_ACTIVE: 'HELD_NOT_ACTIVE',
   TAX_DOC: 'HELD_TAX_DOC',
   NO_RECIPIENT: 'HELD_NO_RECIPIENT',
   BANK_CHANGE_72H: 'HELD_BANK_CHANGE_72H',

@@ -854,7 +854,7 @@ const actions = (h: Harness): unknown[] =>
 
 const CONFLICT = { status: 409, error: 'CASE_VERSION_CONFLICT' };
 
-describe('UserBanService partner refusal (until UB-2M)', () => {
+describe('UserBanService partner refusal (resellers, until UB-2M-b)', () => {
   const profile = (overrides: Row = {}): Row => ({
     id: 'p1',
     userId: 'u1',
@@ -866,11 +866,10 @@ describe('UserBanService partner refusal (until UB-2M)', () => {
   });
 
   it.each<[string, Parameters<typeof createUserBanDbFake>[0]]>([
-    ['an affiliate', { affiliateProfile: [profile()] }],
     ['a reseller', { resellerProfile: [profile()] }],
     [
-      'an affiliate whose profile is inactive',
-      { affiliateProfile: [profile({ status: 'INACTIVE' })] },
+      'an affiliate who is also a reseller',
+      { affiliateProfile: [profile()], resellerProfile: [profile()] },
     ],
   ])('refuses a manual ban of %s and changes nothing', async (_name, rows) => {
     const h = harness({ user: [userRow()], ...rows });
@@ -887,6 +886,23 @@ describe('UserBanService partner refusal (until UB-2M)', () => {
     expect(h.db.rows('userBanCase')).toHaveLength(0);
     expect(h.redis.keys.size).toBe(0);
   });
+
+  it.each(['ACTIVE', 'INACTIVE'])(
+    'bans an affiliate whose profile is %s and holds it as SUSPENDED',
+    async (status) => {
+      const h = harness({
+        user: [userRow()],
+        affiliateProfile: [profile({ status })],
+      });
+
+      await expect(h.service.manualBan(manualBan)).resolves.toMatchObject({
+        outcome: 'banned',
+      });
+      expect(h.db.rows('affiliateProfile')[0]).toMatchObject({
+        status: 'SUSPENDED',
+      });
+    }
+  );
 
   it.each(['FREE', 'PRO'])(
     'bans a %s account with no profile',
