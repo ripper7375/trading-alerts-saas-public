@@ -6,8 +6,12 @@ import { ArrowRight, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { localizedMetadata } from '@/lib/i18n/server-metadata';
 import { getServerLocaleTools } from '@/lib/i18n/server-translator';
-import { isResellerProgramEnabled } from '@/lib/reseller/config';
+import {
+  isResellerClaimEnabled,
+  isResellerProgramEnabled,
+} from '@/lib/reseller/config';
 import { isResellerAccount } from '@/lib/reseller/membership';
+import { getSampleCodeSettings } from '@/lib/sample-code/config';
 
 export async function generateMetadata(): Promise<Metadata> {
   return localizedMetadata(
@@ -43,12 +47,28 @@ function fill(text: string, values: Record<string, string | number>): string {
   );
 }
 
+/** The trial length of a free sample, or null while there are none to speak of. */
+async function sampleTrialDays(): Promise<number | null> {
+  try {
+    const samples = await getSampleCodeSettings();
+    return samples.effectiveEnabled ? samples.settings.trialDays.value : null;
+  } catch (error) {
+    console.error('[reseller-page] sample settings unreadable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
 /**
  * `/reseller` -- the public introduction to the program. A reseller is sent on to
  * `/reseller/dashboard`. No wholesale price, retail price, margin percentage, bonus rate or example
  * payout appears here (Agreement 8.2, workflow risks M-01/M-02): every commercial figure lives in
  * the partner's Schedule A and in SystemConfig. While the program is off (dark launch, M-04) the
- * page stays readable but offers no Apply or Redeem button, only an invite-only notice.
+ * page stays readable but offers no Apply or Redeem button, only an invite-only notice. Claim on
+ * redeem and free samples each have their own switch: the page describes them only while they are
+ * on. The customer rating step always shows (Davin, 2026-12-27): a creator has to know before
+ * joining that customers rate and review resellers.
  */
 export default async function ResellerProgramPage(): Promise<React.ReactElement> {
   if (await isResellerAccount()) {
@@ -56,6 +76,10 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
   }
 
   const enabled = await isResellerProgramEnabled();
+  const [claimOn, trialDays] = await Promise.all([
+    isResellerClaimEnabled(),
+    enabled ? sampleTrialDays() : null,
+  ]);
   const { t, language } = await getServerLocaleTools();
   const count = (value: number): string =>
     new Intl.NumberFormat(language).format(value);
@@ -66,12 +90,49 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
     customer: t('reseller.landing.actor_customer'),
   };
 
-  const steps: Array<{
+  type Step = {
     flow: Party[];
     lanes: string;
     title: string;
     text: string;
-  }> = [
+  };
+
+  const payWholesale: Step = {
+    flow: ['you', 'davintrade'],
+    lanes: LANES.platform,
+    title: t('reseller.landing.step5_title'),
+    text: t('reseller.landing.step5_text'),
+  };
+
+  // With claim on redeem the customer gets the code before the wholesale payment, and PRO starts
+  // by itself. Without it the code is delivered only once it is unlocked.
+  const delivery: Step[] = claimOn
+    ? [
+        {
+          flow: ['you', 'customer'],
+          lanes: LANES.sale,
+          title: t('reseller.landing.send_title'),
+          text: t('reseller.landing.send_text'),
+        },
+        payWholesale,
+        {
+          flow: ['davintrade', 'customer'],
+          lanes: LANES.all,
+          title: t('reseller.landing.auto_title'),
+          text: t('reseller.landing.auto_text'),
+        },
+      ]
+    : [
+        payWholesale,
+        {
+          flow: ['davintrade', 'you', 'customer'],
+          lanes: LANES.all,
+          title: t('reseller.landing.step6_title'),
+          text: t('reseller.landing.step6_text'),
+        },
+      ];
+
+  const steps: Step[] = [
     {
       flow: ['you', 'davintrade'],
       lanes: LANES.platform,
@@ -96,17 +157,12 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
       title: t('reseller.landing.step4_title'),
       text: t('reseller.landing.step4_text'),
     },
+    ...delivery,
     {
-      flow: ['you', 'davintrade'],
-      lanes: LANES.platform,
-      title: t('reseller.landing.step5_title'),
-      text: t('reseller.landing.step5_text'),
-    },
-    {
-      flow: ['davintrade', 'you', 'customer'],
-      lanes: LANES.all,
-      title: t('reseller.landing.step6_title'),
-      text: t('reseller.landing.step6_text'),
+      flow: ['customer', 'you'],
+      lanes: LANES.sale,
+      title: t('reseller.landing.reviews_title'),
+      text: t('reseller.landing.reviews_text'),
     },
     {
       flow: ['davintrade', 'you'],
@@ -115,6 +171,32 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
       text: t('reseller.landing.step7_text'),
     },
   ];
+
+  const notes: Array<{ title: string; text: string }> = [
+    {
+      title: t('reseller.landing.topup_title'),
+      text: fill(t('reseller.landing.topup_text'), {
+        current: count(10),
+        added: count(30),
+        total: count(40),
+        max: count(365),
+      }),
+    },
+  ];
+  if (claimOn) {
+    notes.push({
+      title: t('reseller.landing.trust_title'),
+      text: t('reseller.landing.trust_text'),
+    });
+  }
+  if (trialDays !== null) {
+    notes.push({
+      title: t('reseller.landing.samples_title'),
+      text: fill(t('reseller.landing.samples_text'), {
+        days: count(trialDays),
+      }),
+    });
+  }
 
   const rules = [
     t('reseller.landing.rule_approval'),
@@ -207,7 +289,11 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
             {t('reseller.landing.how_title')}
           </h2>
           <p className="mt-3 max-w-2xl leading-relaxed text-muted-foreground">
-            {t('reseller.landing.how_intro')}
+            {t(
+              claimOn
+                ? 'reseller.landing.how_intro_claim'
+                : 'reseller.landing.how_intro'
+            )}
           </p>
 
           <div className="relative mt-8">
@@ -273,16 +359,18 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
             </ol>
           </div>
 
-          <div className="mt-8 rounded-xl border border-border bg-card p-5 text-card-foreground">
-            <h3 className="font-bold">{t('reseller.landing.topup_title')}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {fill(t('reseller.landing.topup_text'), {
-                current: count(10),
-                added: count(30),
-                total: count(40),
-                max: count(365),
-              })}
-            </p>
+          <div className="mt-8 space-y-4">
+            {notes.map((note) => (
+              <div
+                key={note.title}
+                className="rounded-xl border border-border bg-card p-5 text-card-foreground"
+              >
+                <h3 className="font-bold">{note.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {note.text}
+                </p>
+              </div>
+            ))}
           </div>
         </section>
 
