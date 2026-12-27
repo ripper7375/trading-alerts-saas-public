@@ -29,6 +29,7 @@ import type { FundableProvider } from '../wise/providers/provider-capabilities';
 
 import { BatchManagerService } from './batch-manager.service';
 import type { PaymentRequest } from './disbursement.types';
+import { hasCommission } from './linked-transaction';
 import { PaymentProvider } from './providers/base-provider';
 import { RetryHandlerService } from './retry-handler.service';
 import { TransactionLoggerService } from './transaction-logger.service';
@@ -38,6 +39,10 @@ type BatchWithTransactions = NonNullable<
   Awaited<ReturnType<BatchManagerService['getBatchById']>>
 >;
 type BatchTransactionRow = BatchWithTransactions['transactions'][number];
+type PayableTransactionRow = BatchTransactionRow & {
+  commissionId: string;
+  commission: NonNullable<BatchTransactionRow['commission']>;
+};
 
 /**
  * Result of batch execution
@@ -96,9 +101,9 @@ export class PaymentOrchestratorService {
     type BatchTransaction = (typeof transactions)[number];
 
     // Filter transactions that are ready for payment
-    const pendingTransactions = transactions.filter(
-      (txn: BatchTransaction) => txn.status === 'PENDING'
-    );
+    const pendingTransactions = transactions
+      .filter((txn: BatchTransaction) => txn.status === 'PENDING')
+      .filter(hasCommission);
 
     if (pendingTransactions.length === 0) {
       await this.batchManager.updateBatchStatus(
@@ -136,7 +141,7 @@ export class PaymentOrchestratorService {
 
     // Build payment requests from transactions
     const paymentRequests: PaymentRequest[] = pendingTransactions.map(
-      (txn: BatchTransaction) => ({
+      (txn) => ({
         // Hard Invariant #2 / design §3.5(a) fix: Commission.affiliateProfileId
         // is always present (required FK); txn.affiliateRiseAccount is absent
         // for any non-Rise transaction and silently produced '' here before.
@@ -235,7 +240,7 @@ export class PaymentOrchestratorService {
   private async executeFundableBatch(
     batchId: string,
     batch: BatchWithTransactions,
-    pendingTransactions: BatchTransactionRow[],
+    pendingTransactions: PayableTransactionRow[],
     provider: PaymentProvider & FundableProvider
   ): Promise<ExecutionResult> {
     const prepared = await provider.prepareBatch({

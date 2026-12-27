@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { createPrismaMock } from '../test-utils/prisma-mock';
+import { WiseBatchGroupService } from '../wise/services/wise-batch-group.service';
 import { WiseTransferStateReducer } from '../wise/services/wise-transfer-state.reducer';
 import { WiseApiClient } from '../wise/wise-api.client';
 import { WiseConfig } from '../wise/wise.config';
@@ -17,12 +18,14 @@ describe('WiseReconciliationService', () => {
   let requestMock: jest.Mock;
   let reduceTransferEventMock: jest.Mock;
   let fetchMock: jest.Mock;
+  let confirmCancellationMock: jest.Mock;
   const originalEnv = process.env;
 
   beforeEach(async () => {
     prismaMock = createPrismaMock();
     requestMock = jest.fn();
     reduceTransferEventMock = jest.fn();
+    confirmCancellationMock = jest.fn();
     fetchMock = jest.fn().mockResolvedValue({ ok: true });
     global.fetch = fetchMock as unknown as typeof fetch;
     process.env = { ...originalEnv };
@@ -39,6 +42,10 @@ describe('WiseReconciliationService', () => {
         {
           provide: WiseTransferStateReducer,
           useValue: { reduceTransferEvent: reduceTransferEventMock },
+        },
+        {
+          provide: WiseBatchGroupService,
+          useValue: { confirmCancellation: confirmCancellationMock },
         },
       ],
     }).compile();
@@ -112,6 +119,32 @@ describe('WiseReconciliationService', () => {
         fundingSlaBreaches: 1,
       });
       expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('unfinished cancellations', () => {
+    it('re-checks each group still being cancelled, and one failure does not stop the rest', async () => {
+      prismaMock.wiseBatchGroup.findMany.mockImplementation(((args: {
+        where: { status: unknown };
+      }) =>
+        Promise.resolve(
+          args.where.status === 'AWAITING_MANUAL_FUNDING'
+            ? []
+            : [{ id: 'wbg-1' }, { id: 'wbg-2' }]
+        )) as never);
+      confirmCancellationMock.mockRejectedValueOnce(new Error('Wise is down'));
+
+      await service.reconcile();
+
+      expect(prismaMock.wiseBatchGroup.findMany).toHaveBeenCalledWith({
+        where: {
+          status: { in: ['MARKED_FOR_CANCELLATION', 'PROCESSING_CANCEL'] },
+        },
+      });
+      expect(confirmCancellationMock.mock.calls).toEqual([
+        [{ id: 'wbg-1' }],
+        [{ id: 'wbg-2' }],
+      ]);
     });
   });
 

@@ -54,6 +54,7 @@ import {
   StepUpGuard,
 } from '../../auth/step-up.guard';
 import { DisbursementSettingsService } from '../../disbursement/disbursement-settings.service';
+import { hasCommission } from '../../disbursement/linked-transaction';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CapabilityUnavailableError } from '../providers/provider-capabilities';
 import { WisePaymentProvider } from '../providers/wise-payment.provider';
@@ -157,7 +158,7 @@ export class WiseBatchesController {
       paymentBatchId,
       batchName: paymentBatch.batchNumber,
       sourceCurrency: paymentBatch.currency,
-      items: pendingTransactions.map((txn) => ({
+      items: pendingTransactions.filter(hasCommission).map((txn) => ({
         commissionId: txn.commissionId,
         affiliateProfileId: txn.commission.affiliateProfileId,
         amount: Number(txn.amount),

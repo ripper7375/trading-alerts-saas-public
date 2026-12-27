@@ -215,10 +215,10 @@ export default async function AffiliatePayoutsPage(): Promise<React.ReactElement
                     {tx.batch.batchNumber}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 font-mono text-sm text-foreground">
-                    {tx.commission.affiliateCode.code}
+                    {tx.commission?.affiliateCode.code}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm font-semibold text-foreground">
-                    {usd(Number(tx.commission.commissionAmount))}
+                    {usd(Number(tx.commission?.commissionAmount ?? 0))}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4">
                     <span
@@ -253,7 +253,7 @@ export default async function AffiliatePayoutsPage(): Promise<React.ReactElement
       )}
 
       {/* Status Guide */}
-      <div className="bg-muted/40 rounded-lg border border-border p-6">
+      <div className="rounded-lg border border-border bg-muted/40 p-6">
         <h3 className="mb-3 font-semibold text-foreground">
           {dt(
             'affiliate.payouts.batch_status_guide',

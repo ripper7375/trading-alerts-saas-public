@@ -10,6 +10,7 @@ import 'server-only';
 import { PrismaClient } from '.prisma/non-market-client';
 import { PaymentProvider } from '../providers/base-provider';
 import type { PaymentRequest } from '@/types/disbursement';
+import { hasCommission } from '../linked-transaction';
 import { TransactionLogger } from './transaction-logger';
 import { RetryHandler } from './retry-handler';
 import { BatchManager } from './batch-manager';
@@ -74,9 +75,9 @@ export class PaymentOrchestrator {
     type BatchTransaction = (typeof transactions)[number];
 
     // Filter transactions that are ready for payment
-    const pendingTransactions = transactions.filter(
-      (txn: BatchTransaction) => txn.status === 'PENDING'
-    );
+    const pendingTransactions = transactions
+      .filter((txn: BatchTransaction) => txn.status === 'PENDING')
+      .filter(hasCommission);
 
     if (pendingTransactions.length === 0) {
       await this.batchManager.updateBatchStatus(
@@ -98,7 +99,7 @@ export class PaymentOrchestrator {
 
     // Build payment requests from transactions
     const paymentRequests: PaymentRequest[] = pendingTransactions.map(
-      (txn: BatchTransaction) => ({
+      (txn) => ({
         affiliateId: txn.affiliateRiseAccount?.affiliateProfileId || '',
         riseId: txn.payeeRiseId || '',
         amount: Number(txn.amount),

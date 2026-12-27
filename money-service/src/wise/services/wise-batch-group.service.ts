@@ -11,11 +11,15 @@
  * no-op") and — same as every other file in this session — it NEVER touches
  * `Commission.status` or `AffiliateProfile.balance`. Those move only when
  * Wise's `transfers#state-change` events reach 4A-W5's reducer.
+ *
+ * Cancelling releases the commissions for a later batch, and only once Wise
+ * reports the group CANCELLED: while Wise may still pay a transfer, its
+ * commission stays locked.
  */
 
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { WiseBatchGroup } from '@prisma/client';
+import type { WiseBatchGroup, WiseBatchGroupStatus } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import type { PayInInstruction } from '../providers/provider-capabilities';
@@ -33,6 +37,37 @@ interface WiseBatchGroupPatchResponse {
   version: number;
   status: string;
   payInDetails?: PayInInstruction[];
+}
+
+/** Local statuses from which a group can no longer be paid or funded. */
+const CANCELLATION_STATUSES: WiseBatchGroupStatus[] = [
+  'MARKED_FOR_CANCELLATION',
+  'PROCESSING_CANCEL',
+  'CANCELLED',
+];
+
+/** Transfer states in which no money has left: the only ones a cancel releases. */
+const UNMOVED_TRANSFER_STATES = [
+  'created',
+  'incoming_payment_waiting',
+  'cancelled',
+];
+
+function hasMoved(transfer: {
+  currentState: string;
+  balanceAppliedAt: Date | null;
+}): boolean {
+  return (
+    transfer.balanceAppliedAt !== null ||
+    !UNMOVED_TRANSFER_STATES.includes(transfer.currentState)
+  );
+}
+
+function notCancellable(message: string): ConflictException {
+  return new ConflictException({
+    error: message,
+    code: 'WISE_BATCH_NOT_CANCELLABLE',
+  });
 }
 
 export interface MarkFundedInput {
@@ -144,9 +179,15 @@ export class WiseBatchGroupService {
       where: { id },
     });
     if (batchGroup.status === 'FUNDED') return batchGroup;
+    if (CANCELLATION_STATUSES.includes(batchGroup.status)) {
+      throw new ConflictException({
+        error: 'A cancelled Wise batch group cannot be marked funded',
+        code: 'WISE_BATCH_CANCELLED',
+      });
+    }
 
     return this.prisma.wiseBatchGroup.update({
-      where: { id },
+      where: { id, status: { notIn: CANCELLATION_STATUSES } },
       data: {
         status: 'FUNDED',
         fundingSource: 'MANUAL_ADMIN',
@@ -160,32 +201,153 @@ export class WiseBatchGroupService {
     });
   }
 
-  /** Only valid before funding (OpenAPI `cancel` description). */
+  /**
+   * Only valid before funding (OpenAPI `cancel` description). Safe to call
+   * again: a cancellation Wise had not finished is re-checked, not re-sent.
+   */
   async cancelBatch(id: string): Promise<WiseBatchGroup> {
     const batchGroup = await this.prisma.wiseBatchGroup.findUniqueOrThrow({
       where: { id },
     });
-    if (
-      batchGroup.status === 'MARKED_FOR_CANCELLATION' ||
-      batchGroup.status === 'CANCELLED'
-    ) {
-      return batchGroup;
+    if (batchGroup.status === 'CANCELLED') return batchGroup;
+    if (CANCELLATION_STATUSES.includes(batchGroup.status)) {
+      return this.confirmCancellation(batchGroup);
+    }
+    if (batchGroup.status === 'FUNDED') {
+      throw notCancellable('A funded Wise batch group cannot be cancelled');
+    }
+    const transfers = await this.prisma.wiseTransfer.findMany({
+      where: { wiseBatchGroupId: id },
+    });
+    if (transfers.some(hasMoved)) {
+      throw notCancellable(
+        'A transfer of this batch is already moving at Wise'
+      );
     }
 
-    await this.wiseApiClient.request(
-      `/v3/profiles/${this.wiseConfig.profileId}/batch-groups/${batchGroup.wiseBatchGroupId}`,
-      {
-        method: 'PATCH',
-        body: {
-          status: 'MARKED_FOR_CANCELLATION',
-          version: batchGroup.wiseVersion,
-        },
-      }
-    );
+    // Wise's version moves as transfers are added: read it, do not guess.
+    let wiseGroup = await this.fetchWiseGroup(batchGroup);
+    if (!(CANCELLATION_STATUSES as string[]).includes(wiseGroup.status)) {
+      wiseGroup = await this.wiseApiClient.request<WiseBatchGroupPatchResponse>(
+        this.wiseGroupPath(batchGroup),
+        {
+          method: 'PATCH',
+          body: { status: 'CANCELLED', version: wiseGroup.version },
+        }
+      );
+    }
+    return this.recordCancellation(batchGroup, wiseGroup);
+  }
 
-    return this.prisma.wiseBatchGroup.update({
-      where: { id },
-      data: { status: 'MARKED_FOR_CANCELLATION', cancelledAt: new Date() },
+  /** Asks Wise how far a cancellation has got; releases once it is done. */
+  async confirmCancellation(
+    batchGroup: WiseBatchGroup
+  ): Promise<WiseBatchGroup> {
+    return this.recordCancellation(
+      batchGroup,
+      await this.fetchWiseGroup(batchGroup)
+    );
+  }
+
+  private wiseGroupPath(batchGroup: WiseBatchGroup): string {
+    return `/v3/profiles/${this.wiseConfig.profileId}/batch-groups/${batchGroup.wiseBatchGroupId}`;
+  }
+
+  private fetchWiseGroup(
+    batchGroup: WiseBatchGroup
+  ): Promise<WiseBatchGroupPatchResponse> {
+    return this.wiseApiClient.request<WiseBatchGroupPatchResponse>(
+      this.wiseGroupPath(batchGroup)
+    );
+  }
+
+  private async recordCancellation(
+    batchGroup: WiseBatchGroup,
+    wiseGroup: WiseBatchGroupPatchResponse
+  ): Promise<WiseBatchGroup> {
+    const data = {
+      wiseVersion: wiseGroup.version,
+      cancelledAt: batchGroup.cancelledAt ?? new Date(),
+    };
+    if (wiseGroup.status !== 'CANCELLED') {
+      return this.prisma.wiseBatchGroup.update({
+        where: { id: batchGroup.id },
+        data: {
+          ...data,
+          status:
+            wiseGroup.status === 'PROCESSING_CANCEL'
+              ? 'PROCESSING_CANCEL'
+              : 'MARKED_FOR_CANCELLATION',
+        },
+      });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      await this.releasePayments(tx, batchGroup);
+      return tx.wiseBatchGroup.update({
+        where: { id: batchGroup.id },
+        data: { ...data, status: 'CANCELLED' },
+      });
+    });
+  }
+
+  /**
+   * Frees the commissions of a group Wise has cancelled. The rows stay, with
+   * their `WiseTransfer`, so a later Wise event still finds them.
+   */
+  private async releasePayments(
+    tx: Prisma.TransactionClient,
+    batchGroup: WiseBatchGroup
+  ): Promise<void> {
+    const transfers = await tx.wiseTransfer.findMany({
+      where: { wiseBatchGroupId: batchGroup.id },
+    });
+    const moved = new Set(
+      transfers.filter(hasMoved).map((t) => t.disbursementTransactionId)
+    );
+    const rows = await tx.disbursementTransaction.findMany({
+      where: {
+        batchId: batchGroup.paymentBatchId,
+        commissionId: { not: null },
+        status: { not: 'COMPLETED' },
+      },
+    });
+    const releasable = rows.filter((row) => !moved.has(row.id));
+
+    for (const row of releasable) {
+      await tx.disbursementTransaction.updateMany({
+        where: { id: row.id, commissionId: row.commissionId },
+        data: {
+          commissionId: null,
+          releasedCommissionId: row.commissionId,
+          status: 'CANCELLED',
+          errorMessage: 'Wise batch cancelled',
+        },
+      });
+    }
+
+    if (releasable.length === rows.length && moved.size === 0) {
+      await tx.paymentBatch.update({
+        where: { id: batchGroup.paymentBatchId },
+        data: {
+          status: 'CANCELLED',
+          failedAt: new Date(),
+          errorMessage: 'Wise batch cancelled',
+        },
+      });
+    }
+
+    await tx.disbursementAuditLog.create({
+      data: {
+        batchId: batchGroup.paymentBatchId,
+        action: 'batch.cancelled_released',
+        status: moved.size === 0 ? 'INFO' : 'WARNING',
+        details: {
+          wiseBatchGroupId: batchGroup.wiseBatchGroupId,
+          commissionIds: releasable.map((row) => row.commissionId),
+          heldBackTransactionIds: [...moved],
+        },
+      },
     });
   }
 }
