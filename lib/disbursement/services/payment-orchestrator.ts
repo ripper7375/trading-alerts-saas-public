@@ -10,10 +10,15 @@ import 'server-only';
 import { PrismaClient } from '.prisma/non-market-client';
 import { PaymentProvider } from '../providers/base-provider';
 import type { PaymentRequest } from '@/types/disbursement';
+import { hasCommission } from '../linked-transaction';
 import { TransactionLogger } from './transaction-logger';
 import { RetryHandler } from './retry-handler';
 import { BatchManager } from './batch-manager';
 import { TransactionService } from './transaction-service';
+import {
+  AFFILIATE_ON_HOLD_REASON,
+  releaseHeldPayments,
+} from '../affiliate-hold';
 
 /**
  * Result of batch execution
@@ -74,11 +79,40 @@ export class PaymentOrchestrator {
     type BatchTransaction = (typeof transactions)[number];
 
     // Filter transactions that are ready for payment
-    const pendingTransactions = transactions.filter(
-      (txn: BatchTransaction) => txn.status === 'PENDING'
-    );
+    const pendingTransactions = transactions
+      .filter((txn: BatchTransaction) => txn.status === 'PENDING')
+      .filter(hasCommission);
 
-    if (pendingTransactions.length === 0) {
+    // Held affiliates are taken out before anything is sent
+    const { payable, heldCount, remainingCount } = await releaseHeldPayments(
+      this.prisma,
+      batchId,
+      pendingTransactions
+    );
+    const heldErrors =
+      heldCount > 0
+        ? [`${heldCount} payment(s) not sent. ${AFFILIATE_ON_HOLD_REASON}`]
+        : [];
+
+    if (heldCount > 0 && remainingCount === 0) {
+      await this.batchManager.updateBatchStatus(
+        batchId,
+        'CANCELLED',
+        AFFILIATE_ON_HOLD_REASON
+      );
+
+      return {
+        success: false,
+        batchId,
+        batchNumber: batch.batchNumber,
+        totalAmount: 0,
+        successCount: 0,
+        failedCount: 0,
+        errors: heldErrors,
+      };
+    }
+
+    if (payable.length === 0) {
       await this.batchManager.updateBatchStatus(
         batchId,
         'COMPLETED',
@@ -92,25 +126,23 @@ export class PaymentOrchestrator {
         totalAmount: 0,
         successCount: 0,
         failedCount: 0,
-        errors: [],
+        errors: heldErrors,
       };
     }
 
     // Build payment requests from transactions
-    const paymentRequests: PaymentRequest[] = pendingTransactions.map(
-      (txn: BatchTransaction) => ({
-        affiliateId: txn.affiliateRiseAccount?.affiliateProfileId || '',
-        riseId: txn.payeeRiseId || '',
-        amount: Number(txn.amount),
-        currency: txn.currency,
-        commissionId: txn.commissionId,
-        metadata: {
-          transactionId: txn.transactionId,
-          internalId: txn.id,
-          batchId: batch.id,
-        },
-      })
-    );
+    const paymentRequests: PaymentRequest[] = payable.map((txn) => ({
+      affiliateId: txn.affiliateRiseAccount?.affiliateProfileId || '',
+      riseId: txn.payeeRiseId || '',
+      amount: Number(txn.amount),
+      currency: txn.currency,
+      commissionId: txn.commissionId,
+      metadata: {
+        transactionId: txn.transactionId,
+        internalId: txn.id,
+        batchId: batch.id,
+      },
+    }));
 
     // Execute via provider
     const result = await this.provider.sendBatchPayment(paymentRequests);
@@ -171,7 +203,7 @@ export class PaymentOrchestrator {
       totalAmount: result.totalAmount,
       successCount,
       failedCount,
-      errors,
+      errors: [...errors, ...heldErrors],
     };
   }
 

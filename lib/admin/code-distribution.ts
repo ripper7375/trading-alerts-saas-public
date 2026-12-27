@@ -181,6 +181,15 @@ export async function reactivateAffiliate(
     throw new Error('Affiliate is not suspended');
   }
 
+  // Reactivating releases held payouts, so the account must be allowed first
+  const owner = await prisma.user.findUnique({
+    where: { id: affiliate.userId },
+    select: { accountStatus: true },
+  });
+  if (owner?.accountStatus !== 'ACTIVE') {
+    throw new Error('The account is not active');
+  }
+
   // Update affiliate status
   const updated = await prisma.affiliateProfile.update({
     where: { id: affiliateId },

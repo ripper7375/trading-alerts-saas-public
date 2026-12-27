@@ -751,7 +751,8 @@ declare module '@prisma/client' {
   export interface DisbursementTransaction {
     id: string;
     batchId: string;
-    commissionId: string;
+    commissionId: string | null;
+    releasedCommissionId: string | null;
     transactionId: string;
     providerTxId: string | null;
     provider: DisbursementProvider;
@@ -769,7 +770,7 @@ declare module '@prisma/client' {
     completedAt: Date | null;
     failedAt: Date | null;
     batch?: PaymentBatch;
-    commission?: Commission;
+    commission?: Commission | null;
     affiliateRiseAccount?: AffiliateRiseAccount | null;
     webhookEvents?: RiseWorksWebhookEvent[];
     auditLogs?: DisbursementAuditLog[];

@@ -17,6 +17,8 @@
  *     dead-man switch. F43 (decided this session, Davin): alerts via Resend
  *     REST called directly (no new dependency), not the `resend` npm
  *     package operation-service uses.
+ *  3. Re-checks batch groups whose cancellation Wise had not finished, which
+ *     releases their commissions once it has.
  *
  * TARGET path follows this order's own File 7/8 (`money-service/src/crons/`),
  * matching this repo's existing convention that cron-triggered services live
@@ -31,6 +33,7 @@ import type { WiseTransfer, WiseBatchGroup, Prisma } from '@prisma/client';
 
 import { logger } from '../common/logger.util';
 import { PrismaService } from '../prisma/prisma.service';
+import { WiseBatchGroupService } from '../wise/services/wise-batch-group.service';
 import { WiseTransferStateReducer } from '../wise/services/wise-transfer-state.reducer';
 import { WiseApiClient } from '../wise/wise-api.client';
 import { WiseConfig } from '../wise/wise.config';
@@ -67,12 +70,14 @@ export class WiseReconciliationService {
     private readonly prisma: PrismaService,
     private readonly wiseApiClient: WiseApiClient,
     private readonly wiseConfig: WiseConfig,
-    private readonly wiseTransferStateReducer: WiseTransferStateReducer
+    private readonly wiseTransferStateReducer: WiseTransferStateReducer,
+    private readonly wiseBatchGroupService: WiseBatchGroupService
   ) {}
 
   async reconcile(): Promise<ReconciliationResult> {
     const transfersChecked = await this.reconcileNonTerminalTransfers();
     const fundingSlaBreaches = await this.checkFundingSla();
+    await this.finishCancellations();
 
     return {
       transfersChecked: transfersChecked.checked,
@@ -157,6 +162,24 @@ export class WiseReconciliationService {
     }
 
     await this.wiseTransferStateReducer.reduceTransferEvent(event);
+  }
+
+  private async finishCancellations(): Promise<void> {
+    const cancelling = await this.prisma.wiseBatchGroup.findMany({
+      where: {
+        status: { in: ['MARKED_FOR_CANCELLATION', 'PROCESSING_CANCEL'] },
+      },
+    });
+    for (const batchGroup of cancelling) {
+      try {
+        await this.wiseBatchGroupService.confirmCancellation(batchGroup);
+      } catch (error) {
+        logger.error('Wise batch cancellation re-check failed', {
+          wiseBatchGroupId: batchGroup.wiseBatchGroupId,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
   }
 
   private async checkFundingSla(): Promise<number> {

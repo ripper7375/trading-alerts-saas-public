@@ -65,6 +65,7 @@ describe('Wise payout engine (composed, Files 1-6)', () => {
       status: 'APPROVED' as const,
       commissionAmount: 100,
       affiliateProfileId: 'aff-1',
+      affiliateProfile: { status: 'ACTIVE' as const },
     },
   };
 

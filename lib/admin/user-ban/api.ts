@@ -17,9 +17,18 @@ export function banJson(body: unknown, status = 200): NextResponse {
   });
 }
 
+/** The field messages of the service's validation arrive as a list. */
+const oneLine = (message: unknown): string | undefined =>
+  Array.isArray(message)
+    ? message.join('; ')
+    : typeof message === 'string'
+      ? message
+      : undefined;
+
 /**
  * A refusal of operation-service carries its code in `error` (order UB-3, deviation D2); a 504 is
- * an unknown outcome and passes through as such.
+ * an unknown outcome and passes through as such. `STEP_UP_UNAVAILABLE` is the one 503 that is a
+ * refusal: nothing was done.
  */
 export function banError(error: unknown, context: string): NextResponse {
   if (error instanceof AuthError) {
@@ -28,10 +37,14 @@ export function banError(error: unknown, context: string): NextResponse {
       error.statusCode
     );
   }
-  if (error instanceof OperationServiceError && error.status < 500) {
+  if (
+    error instanceof OperationServiceError &&
+    (error.status < 500 || error.body.error === 'STEP_UP_UNAVAILABLE')
+  ) {
     return banJson(
       {
-        error: error.body.message ?? error.body.error ?? 'Request refused',
+        error:
+          oneLine(error.body.message) ?? error.body.error ?? 'Request refused',
         code: error.body.error,
       },
       error.status

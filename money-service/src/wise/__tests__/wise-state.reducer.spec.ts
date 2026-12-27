@@ -598,6 +598,62 @@ describe('WiseTransferStateReducer', () => {
       expect(fake.snapshot()).toEqual(before);
     });
 
+    function tablesAfterRelease(): FakeTables {
+      return {
+        ...tablesBeforePayment(),
+        disbursementTransaction: [
+          {
+            id: 'dt-1',
+            commissionId: null,
+            releasedCommissionId: 'comm-1',
+            status: 'CANCELLED',
+            completedAt: null,
+            failedAt: null,
+          },
+        ],
+      };
+    }
+
+    it('never pays a released commission when Wise reports the transfer as sent', async () => {
+      const { fake, reducer } = await setup(tablesAfterRelease());
+
+      await reducer.reduceTransferEvent(
+        stateChangeEvent('outgoing_payment_sent', PAID_AT)
+      );
+
+      expect(fake.row('commission', 'comm-1')).toMatchObject({
+        status: 'APPROVED',
+      });
+      expect(fake.row('affiliateProfile', 'aff-1')).toMatchObject({
+        pendingCommissions: 100,
+        paidCommissions: 0,
+      });
+      // what Wise did is recorded on the history row, and flagged
+      expect(fake.row('disbursementTransaction', 'dt-1')).toMatchObject({
+        status: 'COMPLETED',
+      });
+      expect(fake.row('wiseTransfer', 'wt-1')).toMatchObject({
+        hasActiveIssues: true,
+        balanceAppliedAt: null,
+      });
+    });
+
+    it.each(['incoming_payment_waiting', 'processing', 'cancelled'])(
+      'leaves a released row CANCELLED on a %s event',
+      async (state) => {
+        const { fake, reducer } = await setup(tablesAfterRelease());
+
+        await reducer.reduceTransferEvent(stateChangeEvent(state, PAID_AT));
+
+        expect(fake.row('disbursementTransaction', 'dt-1')).toMatchObject({
+          status: 'CANCELLED',
+        });
+        expect(fake.row('wiseWebhookEvent', 'evt-1')).toMatchObject({
+          processed: true,
+        });
+      }
+    );
+
     it('still skips an older event as stale-order once the retry has succeeded', async () => {
       const { fake, reducer } = await setup(tablesBeforePayment());
       const event = stateChangeEvent('outgoing_payment_sent', PAID_AT);

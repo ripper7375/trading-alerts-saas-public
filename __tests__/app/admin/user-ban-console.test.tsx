@@ -211,10 +211,6 @@ describe('a case', () => {
     expect(screen.getByText(`text: ${HOSTILE}`)).toBeInTheDocument();
     expect(container.querySelector('img, script')).toBeNull();
     expect(screen.queryByTestId('gate-warning')).toBeNull();
-    // no action is offered by the read console
-    expect(
-      screen.queryByRole('button', { name: /unban|terminate/i })
-    ).toBeNull();
   });
 
   it('posts seen once, after the case is loaded and only when it was not seen', async () => {

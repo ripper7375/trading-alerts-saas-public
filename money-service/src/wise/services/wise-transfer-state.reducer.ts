@@ -94,6 +94,17 @@ export class WiseTransferStateReducer {
 
     const mapping = this.stateMapper.mapTransferState(data.current_state);
 
+    // A cancelled batch released this row's commission, which may already be
+    // in another batch: it is never paid from here.
+    const payout = await this.prisma.disbursementTransaction.findUnique({
+      where: { id: wiseTransfer.disbursementTransactionId },
+    });
+    const released = Boolean(payout?.releasedCommissionId);
+    const releasedButMoving =
+      released &&
+      (mapping.disbursementStatus === 'PROCESSING' ||
+        mapping.disbursementStatus === 'COMPLETED');
+
     await this.prisma.$transaction(async (tx) => {
       await tx.wiseTransfer.update({
         where: { id: wiseTransfer.id },
@@ -101,11 +112,17 @@ export class WiseTransferStateReducer {
           previousState: wiseTransfer.currentState,
           currentState: data.current_state,
           lastEventOccurredAt: occurredAt,
-          ...(mapping.setHasActiveIssues ? { hasActiveIssues: true } : {}),
+          ...(mapping.setHasActiveIssues || releasedButMoving
+            ? { hasActiveIssues: true }
+            : {}),
         },
       });
 
-      if (mapping.disbursementStatus) {
+      // A released row stays CANCELLED unless Wise reports the money as sent
+      if (
+        mapping.disbursementStatus &&
+        (!released || mapping.disbursementStatus === 'COMPLETED')
+      ) {
         await tx.disbursementTransaction.update({
           where: { id: wiseTransfer.disbursementTransactionId },
           data: {
@@ -121,7 +138,9 @@ export class WiseTransferStateReducer {
         });
       }
 
-      if (mapping.commissionAction === 'MARK_PAID') {
+      if (released) {
+        // no commission is linked: nothing to pay or revert
+      } else if (mapping.commissionAction === 'MARK_PAID') {
         await this.applyCommissionPaid(tx, wiseTransfer.id, occurredAt);
       } else if (mapping.commissionAction === 'REVERT_IF_PAID') {
         await this.revertCommissionIfPaid(tx, wiseTransfer.id);
@@ -133,6 +152,17 @@ export class WiseTransferStateReducer {
         await this.markProcessed(tx, event.id);
       }
     });
+
+    if (releasedButMoving) {
+      logger.error(
+        'Wise is moving a transfer whose batch was cancelled and released; check it is not paid twice',
+        {
+          wiseTransferId,
+          currentState: data.current_state,
+          releasedCommissionId: payout?.releasedCommissionId,
+        }
+      );
+    }
 
     if (mapping.alert) {
       logger.error('Wise transfer needs admin attention', {
@@ -169,6 +199,10 @@ export class WiseTransferStateReducer {
       data: { status: 'COMPLETED', completedAt: paidAt },
     });
 
+    // the caller skips released rows; this also stops a release that raced it
+    if (!disbursement.commissionId) {
+      throw new Error('Payout row was released while Wise reported it paid');
+    }
     const commission = await tx.commission.update({
       where: { id: disbursement.commissionId },
       data: { status: 'PAID', paidAt },
@@ -219,6 +253,9 @@ export class WiseTransferStateReducer {
       where: { id: transfer.disbursementTransactionId },
     });
 
+    if (!disbursement.commissionId) {
+      throw new Error('A paid payout row must keep its commission');
+    }
     const commission = await tx.commission.update({
       where: { id: disbursement.commissionId },
       data: { status: 'APPROVED', paidAt: null },

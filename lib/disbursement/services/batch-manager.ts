@@ -108,6 +108,7 @@ export class BatchManager {
                 status: true,
                 commissionAmount: true,
                 affiliateProfileId: true,
+                affiliateProfile: { select: { status: true } },
               },
             },
             affiliateRiseAccount: {

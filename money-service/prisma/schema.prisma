@@ -676,8 +676,12 @@ model DisbursementTransaction {
   batchId String
   batch   PaymentBatch @relation(fields: [batchId], references: [id])
 
-  commissionId String     @unique
-  commission   Commission @relation(fields: [commissionId], references: [id])
+  /// NULL once a cancelled payout released the commission: the row stays as
+  /// history (its WiseTransfer too) and the commission can be batched again.
+  commissionId String?     @unique
+  commission   Commission? @relation(fields: [commissionId], references: [id], onDelete: Restrict)
+  /// The commission this row paid for before it was released.
+  releasedCommissionId String?
 
   transactionId String  @unique
   providerTxId  String?
@@ -706,6 +710,7 @@ model DisbursementTransaction {
 
   @@index([batchId])
   @@index([commissionId])
+  @@index([releasedCommissionId])
   @@index([status])
   @@index([providerTxId])
   @@index([createdAt])

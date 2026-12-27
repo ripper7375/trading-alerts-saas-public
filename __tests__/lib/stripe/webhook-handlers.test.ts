@@ -928,6 +928,7 @@ describe('Stripe Webhook Handlers', () => {
           id: 'code-1',
           code: 'AFF10',
           status: 'ACTIVE',
+          affiliateProfile: { status: 'ACTIVE' },
         });
         mockAffiliateCodeUpdateMany.mockResolvedValue({ count: 1 });
 
@@ -954,6 +955,25 @@ describe('Stripe Webhook Handlers', () => {
         // (7-day trial), so no commission is paid at this stage.
         expect(mockCommissionCreate).not.toHaveBeenCalled();
         expect(mockAffiliateProfileUpdate).not.toHaveBeenCalled();
+      });
+
+      it('does not reserve a code whose affiliate is not ACTIVE', async () => {
+        mockAffiliateCodeFindUnique.mockResolvedValue({
+          id: 'code-1',
+          code: 'AFF10',
+          status: 'ACTIVE',
+          affiliateProfile: { status: 'SUSPENDED' },
+        });
+        mockAffiliateCodeUpdateMany.mockResolvedValue({ count: 1 });
+
+        await handleCheckoutCompleted(sessionWithCode);
+
+        expect(mockAffiliateCodeUpdateMany).not.toHaveBeenCalled();
+        expect(mockSubscriptionUpsert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            create: expect.objectContaining({ affiliateCodeId: null }),
+          })
+        );
       });
 
       it('does not reserve an unknown code, and clears affiliateCodeId to null', async () => {
@@ -994,6 +1014,7 @@ describe('Stripe Webhook Handlers', () => {
           id: 'code-1',
           code: 'AFF10',
           status: 'ACTIVE',
+          affiliateProfile: { status: 'ACTIVE' },
         });
         mockAffiliateCodeUpdateMany.mockResolvedValue({ count: 0 });
 

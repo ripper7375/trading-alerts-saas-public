@@ -1,21 +1,25 @@
 'use client';
 
 /**
- * One ban case, read only (design §11.3, order UB-3 section 5.2). Every stored text is rendered as
+ * One ban case (design §11.3, order UB-3 sections 5.2 and 5.3). Every stored text is rendered as
  * text: no HTML, no links made from it.
  *
- * Opening an unseen case posts `seen` once; reading never changes anything by itself.
+ * Opening an unseen case posts `seen` once; reading never changes anything by itself. After an
+ * action the case is loaded again, and actions wait until it is.
  */
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { BanActor, BanCaseDetail } from '@/lib/admin/user-ban/types';
 import { useLocale } from '@/lib/context/locale-context';
 import { formatCurrencyAmount } from '@/lib/country-config';
 
+import { noticeFor, postBan, type ActionNotice } from './action-client';
+import { CaseActions } from './case-actions';
 import { BAN_CHANGED_EVENT } from './nav-badge';
 
 /** The USD figures as they are owed, never converted. */
@@ -63,10 +67,20 @@ function Field({
   );
 }
 
+const NOTICE_TONES: Record<ActionNotice['tone'], string> = {
+  ok: 'border-green-500/50 bg-green-500/10',
+  warning: 'border-amber-500/50 bg-amber-500/10',
+  error: 'border-red-500/50 bg-red-500/10',
+};
+
 function GateWarning({
   gate,
+  disabled,
+  onResync,
 }: {
   gate: BanCaseDetail['gate'];
+  disabled: boolean;
+  onResync: () => void;
 }): React.ReactElement | null {
   if (gate.state === 'match') return null;
   const expected = gate.shouldBeClosed ? 'refused' : 'allowed';
@@ -74,11 +88,21 @@ function GateWarning({
     <div
       role="alert"
       data-testid="gate-warning"
-      className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm"
+      className="space-y-2 rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm"
     >
-      {gate.state === 'mismatch'
-        ? `Redis and the database disagree. The database says this account is ${expected}; the live gate says otherwise. Re-sync is not part of this console yet.`
-        : `The live gate could not be checked (Redis did not answer). The database says this account is ${expected}.`}
+      <p>
+        {gate.state === 'mismatch'
+          ? `Redis and the database disagree. The database says this account is ${expected}; the live gate says otherwise. Re-sync writes the gate again from the database.`
+          : `The live gate could not be checked (Redis did not answer). The database says this account is ${expected}.`}
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={disabled}
+        onClick={onResync}
+      >
+        Re-sync
+      </Button>
     </div>
   );
 }
@@ -92,6 +116,11 @@ export function BanCaseDetailView({
   const [data, setData] = useState<BanCaseDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const marked = useRef<string | null>(null);
+  /** Raised after an action: the case is loaded again, and `loaded` catches up when it is. */
+  const [reload, setReload] = useState(0);
+  const [loaded, setLoaded] = useState(0);
+  const [notice, setNotice] = useState<ActionNotice | null>(null);
+  const [resyncing, setResyncing] = useState(false);
 
   useEffect(() => {
     let stale = false;
@@ -112,6 +141,8 @@ export function BanCaseDetailView({
         const body = (await response.json()) as BanCaseDetail;
         if (stale) return;
         setData(body);
+        setError(null);
+        setLoaded(reload);
         if (body.case.seenAt || marked.current === caseRef) return;
         marked.current = caseRef;
         const seen = await fetch(`/api/admin/user-ban/cases/${caseRef}/seen`, {
@@ -130,7 +161,32 @@ export function BanCaseDetailView({
     return () => {
       stale = true;
     };
-  }, [caseRef]);
+  }, [caseRef, reload]);
+
+  const settled = (next: ActionNotice): void => {
+    setNotice(next);
+    setReload((count) => count + 1);
+    window.dispatchEvent(new Event(BAN_CHANGED_EVENT));
+  };
+
+  const resync = async (): Promise<void> => {
+    setResyncing(true);
+    const reply = await postBan(
+      `/api/admin/user-ban/cases/${caseRef}/resync`,
+      {}
+    );
+    setResyncing(false);
+    if (!reply.ok) {
+      settled({ tone: 'error', text: reply.message });
+    } else if (reply.body.gate === 'failed') {
+      settled({
+        tone: 'warning',
+        text: 'The live gate could not be updated. Try Re-sync again.',
+      });
+    } else {
+      settled(noticeFor(reply.body, 'The live gate was updated.'));
+    }
+  };
 
   const back = (
     <Link href="/admin/user-ban" className="text-sm underline">
@@ -156,6 +212,7 @@ export function BanCaseDetailView({
   const { case: banCase, user, subscription, affiliate, reseller } = data;
   const date = (value: string | null): string =>
     value ? formatDateTime(value) : '—';
+  const stale = loaded !== reload;
 
   return (
     <div className="space-y-4">
@@ -168,7 +225,26 @@ export function BanCaseDetailView({
         </span>
       </div>
 
-      <GateWarning gate={data.gate} />
+      <CaseActions detail={data} disabled={stale} onSettled={settled} />
+      {notice && (
+        <p
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+          data-testid="action-notice"
+          className={`rounded-lg border p-3 text-sm ${NOTICE_TONES[notice.tone]}`}
+        >
+          {notice.text}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
+      <GateWarning
+        gate={data.gate}
+        disabled={stale || resyncing}
+        onResync={() => void resync()}
+      />
       {data.deletionRequest && (
         <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
           Pending account deletion ({data.deletionRequest.status}), requested{' '}
