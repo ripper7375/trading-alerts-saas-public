@@ -42,7 +42,7 @@ export interface BanActionAnswer {
 }
 
 /** Why an account cannot be banned by hand; `null` when it can. */
-export type BanBlock = 'ADMIN' | 'PARTNER' | 'BANNED' | 'TERMINATED' | null;
+export type BanBlock = 'ADMIN' | 'BANNED' | 'TERMINATED' | null;
 
 /** A result of the manual-ban search. */
 export interface BanCandidate {

@@ -37,8 +37,6 @@ const MESSAGES: Record<string, string> = {
   UNDO_WINDOW_CLOSED: 'The time to undo this termination has passed.',
   TARGET_IS_ADMIN: 'An administrator account cannot be banned or terminated.',
   TARGET_ALLOWLISTED: 'This account is on the allow-list.',
-  PARTNER_BAN_BLOCKED:
-    'A reseller account cannot be banned yet: a ban does not hold their money.',
   CONFIRMATION_MISMATCH: 'The typed text does not match.',
   ADMIN_NOT_ALLOWED: 'You are not one of the administrators who may terminate.',
   SECOND_ADMIN_REQUIRED: 'Another administrator must approve this termination.',
