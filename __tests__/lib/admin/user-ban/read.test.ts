@@ -74,6 +74,7 @@ import {
   getBanSummary,
   listBanCases,
   maskEmail,
+  searchBanCandidates,
 } from '@/lib/admin/user-ban/read';
 
 const bannedAt = new Date('2026-12-25T10:04:00.000Z');
@@ -483,5 +484,73 @@ describe('getBanCaseDetail', () => {
         jest.useRealTimers();
       }
     });
+  });
+});
+
+describe('searchBanCandidates', () => {
+  const found = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    email: `${id}@example.com`,
+    name: null,
+    tier: 'FREE',
+    role: 'USER',
+    accountStatus: 'ACTIVE',
+    ...extra,
+  });
+
+  it('matches name or e-mail with an explicit select and a limit', async () => {
+    await expect(searchBanCandidates('ali')).resolves.toEqual([]);
+    const contains = { contains: 'ali', mode: 'insensitive' };
+    expect(mockUserFindMany).toHaveBeenCalledWith({
+      where: { OR: [{ email: contains }, { name: contains }] },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        tier: true,
+        role: true,
+        accountStatus: true,
+      },
+    });
+    expect(mockAffiliateFindMany).not.toHaveBeenCalled();
+  });
+
+  it('says why an account cannot be banned by hand', async () => {
+    mockUserFindMany.mockResolvedValue([
+      found('plain'),
+      found('boss', { role: 'ADMIN' }),
+      found('aff'),
+      found('res'),
+      found('gone', { accountStatus: 'BANNED' }),
+      found('closed', { accountStatus: 'TERMINATED' }),
+    ]);
+    mockAffiliateFindMany.mockResolvedValue([
+      { userId: 'aff' },
+      { userId: 'gone' },
+    ]);
+    mockResellerFindMany.mockResolvedValue([{ userId: 'res' }]);
+
+    const result = await searchBanCandidates('a');
+
+    expect(result.map((user) => [user.id, user.blocked])).toEqual([
+      ['plain', null],
+      ['boss', 'ADMIN'],
+      ['aff', 'PARTNER'],
+      ['res', 'PARTNER'],
+      ['gone', 'BANNED'],
+      ['closed', 'TERMINATED'],
+    ]);
+    // the role stays on the server
+    expect(JSON.stringify(result)).not.toContain('role');
+  });
+
+  it('strips control and bidirectional characters from a name', async () => {
+    mockUserFindMany.mockResolvedValue([
+      found('plain', { name: 'Eve\u202Egnp.exe' }),
+    ]);
+    const [user_] = await searchBanCandidates('eve');
+    expect(user_!.name).toBe('Evegnp.exe');
   });
 });

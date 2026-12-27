@@ -1,4 +1,5 @@
 import { BanCaseQueue } from '@/components/admin/user-ban/case-queue';
+import { ManualBanButton } from '@/components/admin/user-ban/manual-ban';
 import { banListQuerySchema, toBanListQuery } from '@/lib/admin/user-ban/query';
 import { requireAdminPage } from '@/lib/auth/session';
 
@@ -24,12 +25,14 @@ export default async function AdminUserBanPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">User Ban</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Banned accounts and what happened to them. This console only reads;
-          the actions come later.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">User Ban</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Banned accounts and what happened to them. Open a case to act on it.
+          </p>
+        </div>
+        <ManualBanButton />
       </div>
       <BanCaseQueue query={query} />
     </div>
