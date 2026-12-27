@@ -10,6 +10,16 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-26 reseller-reviews-stage2 -->
+
+> **Reseller ratings and reviews, Stage 2 (2026-12-26): merged to `main` (PR 685); the switch is off.**
+> **Needs from Davin:** lawyer check before turning `reseller_reviews_enabled` on.
+> **Changed & verified:** one rating per customer and reseller, public reviews page, moderation queues, portal tab,
+> all behind `reseller_reviews_enabled`. `TZ=UTC` tests, `tsc`, lint, build and a local walk-through passed
+> ([handoff](../../../docs/handoffs/2026-12-26-reseller-ratings.md)). After the merge, the Production migration check
+> listed only the held trendline migration, so `20261227000000_reseller_reviews` is applied.
+> **Unconfirmed / found:** self-review only; the two PostgreSQL specs that failed on `main` are fixed (PR 686).
+
 <!-- session 2026-12-25 operation-service-shutdown -->
 
 > **`operation-service` shutdown crash fixed (2026-12-25): merged to `main` (PR 684, `48ed8371`) and deployed.**
