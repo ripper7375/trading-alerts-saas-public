@@ -39,7 +39,12 @@ jobs:
   smoke-load-test:
     name: Smoke Load Test
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.test_type == 'smoke'
+    # The weekly run is skipped until there is a target to test. To turn it on,
+    # set the STAGING_URL secret and the LOAD_TEST_SCHEDULE_ENABLED variable to
+    # 'true' (a job condition cannot read secrets).
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.test_type == 'smoke') ||
+      (github.event_name != 'workflow_dispatch' && vars.LOAD_TEST_SCHEDULE_ENABLED == 'true')
     env:
       # No localhost fallback: nothing listens there on the runner.
       BASE_URL: ${{ github.event.inputs.base_url || secrets.STAGING_URL }}
