@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "Hakaret",
   "reseller.reviews.reason_off_topic": "Bu bayiyle ilgili değil",
   "reseller.reviews.reason_fake": "Kanıtlanabilir biçimde yanlış",
-  "reseller.reviews.reply_has_contact": "Yanıtlar bağlantı, telefon numarası, e-posta adresi veya sohbet kullanıcı adı içeremez."
+  "reseller.reviews.reply_has_contact": "Yanıtlar bağlantı, telefon numarası, e-posta adresi veya sohbet kullanıcı adı içeremez.",
+  "auth.suspended.title": "Hesap Askıya Alındı",
+  "auth.suspended.body": "Hesabınız askıya alındı. Lütfen yöneticiyle iletişime geçin.",
+  "auth.suspended.appeal": "Bu karara itiraz et"
 }

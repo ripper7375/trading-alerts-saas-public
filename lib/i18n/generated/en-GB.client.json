@@ -1396,5 +1396,7 @@
   "pricing.reseller_find": "Verify an authorised reseller",
   "charts.share.title": "Share chart image",
   "reseller.reviews.heading": "Customer reviews",
-  "reseller.reviews.reason": "Reason"
+  "reseller.reviews.reason": "Reason",
+  "auth.suspended.title": "Account Suspended",
+  "auth.suspended.body": "Your account has been suspended. Please contact the administrator."
 }

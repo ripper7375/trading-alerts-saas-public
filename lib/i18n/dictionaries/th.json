@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "ถ้อยคำรุนแรง",
   "reseller.reviews.reason_off_topic": "ไม่เกี่ยวกับตัวแทนรายนี้",
   "reseller.reviews.reason_fake": "พิสูจน์ได้ว่าเท็จ",
-  "reseller.reviews.reply_has_contact": "คำตอบต้องไม่มีลิงก์ เบอร์โทรศัพท์ อีเมล หรือไอดีแชต"
+  "reseller.reviews.reply_has_contact": "คำตอบต้องไม่มีลิงก์ เบอร์โทรศัพท์ อีเมล หรือไอดีแชต",
+  "auth.suspended.title": "บัญชีถูกระงับ",
+  "auth.suspended.body": "บัญชีของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
+  "auth.suspended.appeal": "ยื่นอุทธรณ์"
 }

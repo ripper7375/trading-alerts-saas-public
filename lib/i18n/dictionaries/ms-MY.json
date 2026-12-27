@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "Penyalahgunaan",
   "reseller.reviews.reason_off_topic": "Bukan tentang penjual semula ini",
   "reseller.reviews.reason_fake": "Terbukti palsu",
-  "reseller.reviews.reply_has_contact": "Balasan tidak boleh mengandungi pautan, nombor telefon, alamat e-mel atau ID sembang."
+  "reseller.reviews.reply_has_contact": "Balasan tidak boleh mengandungi pautan, nombor telefon, alamat e-mel atau ID sembang.",
+  "auth.suspended.title": "Akaun Digantung",
+  "auth.suspended.body": "Akaun anda telah digantung. Sila hubungi pentadbir.",
+  "auth.suspended.appeal": "Rayu Keputusan Ini"
 }

@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "誹謗中傷",
   "reseller.reviews.reason_off_topic": "この販売代理店と無関係",
   "reseller.reviews.reason_fake": "虚偽が証明できる",
-  "reseller.reviews.reply_has_contact": "返信にはリンク、電話番号、メールアドレス、チャットのIDを含めることはできません。"
+  "reseller.reviews.reply_has_contact": "返信にはリンク、電話番号、メールアドレス、チャットのIDを含めることはできません。",
+  "auth.suspended.title": "アカウント停止中",
+  "auth.suspended.body": "このアカウントは停止されています。管理者にお問い合わせください。",
+  "auth.suspended.appeal": "異議を申し立てる"
 }

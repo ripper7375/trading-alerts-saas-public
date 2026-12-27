@@ -2,6 +2,7 @@
 
 import { SessionProvider } from 'next-auth/react';
 import { SWRConfig } from 'swr';
+import { SuspendedAccountWatcher } from '@/components/auth/suspended-account-watcher';
 import ClientProviders from '@/components/providers/client-providers';
 import { planTermsFrom } from '@/lib/billing/plan-terms-text';
 import { PlanTermsProvider } from '@/lib/context/plan-terms-context';
@@ -48,6 +49,7 @@ export function Providers({
     >
       <PlanTermsProvider terms={planTermsFrom(initialPublicConfig)}>
         <SessionProvider>
+          <SuspendedAccountWatcher />
           <ClientProviders
             initialPreferences={initialPreferences}
             initialAppearance={initialAppearance}

@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "Pelecehan",
   "reseller.reviews.reason_off_topic": "Bukan tentang reseller ini",
   "reseller.reviews.reason_fake": "Terbukti palsu",
-  "reseller.reviews.reply_has_contact": "Balasan tidak boleh berisi tautan, nomor telepon, alamat e-mail, atau nama akun chat."
+  "reseller.reviews.reply_has_contact": "Balasan tidak boleh berisi tautan, nomor telepon, alamat e-mail, atau nama akun chat.",
+  "auth.suspended.title": "Akun Ditangguhkan",
+  "auth.suspended.body": "Akun Anda telah ditangguhkan. Silakan hubungi administrator.",
+  "auth.suspended.appeal": "Ajukan Banding"
 }

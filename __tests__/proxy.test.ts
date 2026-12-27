@@ -63,6 +63,14 @@ describe('proxy', () => {
     expect(location).toContain('callbackUrl=%2Fdashboard');
   });
 
+  // A suspended account has no session: gating this page would send its owner back to /login.
+  it('leaves /account-suspended public', async () => {
+    const response = await proxy(makeRequest('/account-suspended'));
+
+    expect(response.headers.get('location')).toBeNull();
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
   it('passes the request through when a valid token is present', async () => {
     (getToken as jest.Mock).mockResolvedValueOnce({
       id: 'user-1',

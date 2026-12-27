@@ -14,10 +14,14 @@ import {
   Timer,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { signIn, getSession, signOut } from 'next-auth/react';
 import { useState, useEffect, useRef, Suspense } from 'react';
 
+import {
+  ACCOUNT_BANNED_CODE,
+  ACCOUNT_SUSPENDED_PATH,
+} from '@/lib/auth/account-suspended';
 import { isAuthBridgeEnabled } from '@/lib/auth/auth-bridge-flag';
 import { navigateAfterLogin } from '@/lib/auth/post-login-navigation';
 import {
@@ -221,6 +225,7 @@ function CooldownCard({
 }
 
 function TwoFactorVerificationContent(): React.JSX.Element {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
   // Forwarded by login-form.tsx when the visitor was sent to sign in from a
@@ -420,6 +425,12 @@ function TwoFactorVerificationContent(): React.JSX.Element {
         });
 
         if (!bridgeResponse.ok) {
+          const refusal = await bridgeResponse.json().catch(() => null);
+          // Banned between the password and the code. `replace`: this step is spent.
+          if (refusal?.error === ACCOUNT_BANNED_CODE) {
+            router.replace(ACCOUNT_SUSPENDED_PATH);
+            return;
+          }
           setError(t('Session expired. Please log in again.'));
           return;
         }
@@ -440,6 +451,10 @@ function TwoFactorVerificationContent(): React.JSX.Element {
       });
 
       if (result?.error) {
+        if (result.error.includes(ACCOUNT_BANNED_CODE)) {
+          router.replace(ACCOUNT_SUSPENDED_PATH);
+          return;
+        }
         setError(t('Session expired. Please log in again.'));
         return;
       }

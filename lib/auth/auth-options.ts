@@ -11,6 +11,8 @@ import LinkedInProvider from 'next-auth/providers/linkedin';
 import TwitterProvider from 'next-auth/providers/twitter';
 
 import { ACCOUNT_DEACTIVATED_CODE } from '@/lib/account/deletion';
+import { ACCOUNT_SUSPENDED_PATH } from '@/lib/auth/account-suspended';
+import { markAccountSuspended } from '@/lib/auth/account-suspended-notice';
 import { paymentDetailsForWrite } from '@/lib/affiliate/payment-details-crypto';
 import {
   LOGIN_ACCOUNT_LIMIT,
@@ -278,10 +280,14 @@ const SIGN_IN_FAILED_CODE = 'SIGN_IN_FAILED';
 /**
  * Refuses a session read by throwing `code`; NextAuth turns the throw into "no session" and
  * clears the cookie. For the two codes that mean "this session ended" (revoked, expired) the
- * notice cookie for the login page is requested first (WS-21). It is best effort and can never
- * change the refusal: it is refused itself where cookies are read-only (a server render).
+ * notice cookie for the login page is requested first (WS-21), and for a suspended account the
+ * notice that takes the browser to /account-suspended. Both are best effort and can never
+ * change the refusal: they are refused themselves where cookies are read-only (a server render).
  */
 async function refuseSession(code: string): Promise<never> {
+  if (code === ACCOUNT_BANNED_CODE) {
+    await markAccountSuspended();
+  }
   if (code === SESSION_REVOKED_CODE || code === SESSION_EXPIRED_CODE) {
     try {
       await markSessionEnded();
@@ -380,6 +386,20 @@ async function completeTwoFactorSignIn(completionToken: string): Promise<User> {
   // WS-20: the one place a proof of the second factor is made. The jwt callback copies it onto the
   // token; a password sign-in, an OAuth sign-in and a refresh never carry it.
   return { ...toAuthUser(user), mfa: true };
+}
+
+/** Whether this OAuth identity is already linked to that account. */
+async function isLinkedTo(account: Account, userId: string): Promise<boolean> {
+  const linked = await prisma.account.findUnique({
+    where: {
+      provider_providerAccountId: {
+        provider: account.provider,
+        providerAccountId: account.providerAccountId,
+      },
+    },
+    select: { userId: true },
+  });
+  return linked?.userId === userId;
 }
 
 /**
@@ -876,17 +896,27 @@ export const authOptions: NextAuthOptions = {
 
           console.log('[SignIn] Existing user found:', !!existingUser);
 
-          // A banned or terminated account (UB-2a) gets no session through OAuth either.
-          if (existingUser && isAccountBarred(existingUser)) {
-            console.warn('[SignIn] Refused a suspended account');
-            return `/login?error=${ACCOUNT_BANNED_CODE}`;
-          }
-
-          // A locked account (confirmed deletion, F21, or an admin suspension) gets no
-          // session through OAuth either. The login form reads the code from the URL.
-          if (existingUser && !existingUser.isActive) {
-            console.warn('[SignIn] Refused a deactivated account');
-            return `/login?error=${ACCOUNT_DEACTIVATED_CODE}`;
+          // A shut account gets no session through OAuth either: banned or terminated (UB-2a),
+          // or locked (a confirmed deletion, F21, or an admin suspension). Only an identity
+          // proven to be that account's is told which: Google verified the address (checked
+          // above), or the identity is already linked. Any other gets the answer of every
+          // unlinked address, so a profile carrying someone else's address learns nothing.
+          if (
+            existingUser &&
+            (isAccountBarred(existingUser) || !existingUser.isActive)
+          ) {
+            const barred = isAccountBarred(existingUser);
+            console.warn(
+              `[SignIn] Refused a ${barred ? 'suspended' : 'deactivated'} account`
+            );
+            const proven =
+              account.provider === 'google' ||
+              (await isLinkedTo(account, existingUser.id));
+            if (!proven) return '/login?error=OAuthAccountNotLinked';
+            // The login form reads the deactivation code from the URL.
+            return barred
+              ? ACCOUNT_SUSPENDED_PATH
+              : `/login?error=${ACCOUNT_DEACTIVATED_CODE}`;
           }
 
           // SECURITY: Prevent account takeover via unverified OAuth

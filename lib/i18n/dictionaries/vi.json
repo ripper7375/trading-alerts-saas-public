@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "Lăng mạ",
   "reseller.reviews.reason_off_topic": "Không liên quan đến đại lý này",
   "reseller.reviews.reason_fake": "Sai sự thật có chứng cứ",
-  "reseller.reviews.reply_has_contact": "Phản hồi không được chứa liên kết, số điện thoại, địa chỉ e-mail hoặc tên tài khoản chat."
+  "reseller.reviews.reply_has_contact": "Phản hồi không được chứa liên kết, số điện thoại, địa chỉ e-mail hoặc tên tài khoản chat.",
+  "auth.suspended.title": "Tài khoản bị đình chỉ",
+  "auth.suspended.body": "Tài khoản của bạn đã bị đình chỉ. Vui lòng liên hệ quản trị viên.",
+  "auth.suspended.appeal": "Khiếu nại quyết định này"
 }

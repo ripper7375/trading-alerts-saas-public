@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "Abuse",
   "reseller.reviews.reason_off_topic": "Not about this reseller",
   "reseller.reviews.reason_fake": "Provably false",
-  "reseller.reviews.reply_has_contact": "Replies cannot contain links, phone numbers, e-mail addresses or chat handles."
+  "reseller.reviews.reply_has_contact": "Replies cannot contain links, phone numbers, e-mail addresses or chat handles.",
+  "auth.suspended.title": "Account Suspended",
+  "auth.suspended.body": "Your account has been suspended. Please contact the administrator.",
+  "auth.suspended.appeal": "Appeal this decision"
 }

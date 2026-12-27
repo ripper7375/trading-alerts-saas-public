@@ -149,40 +149,34 @@ export class UserBanService {
   ) {}
 
   /**
-   * A ban by an administrator: not gated by `user_ban.mode`, which governs detection only. A
-   * reseller is refused until their money can be held (order UB-3, K2; UB-2M-b removes the
-   * refusal). An affiliate is not: the ban suspends the profile, which holds their payouts.
+   * A ban by an administrator: not gated by `user_ban.mode`, which governs detection only. An
+   * affiliate or reseller is banned like anyone: the ban suspends the profile, which holds their
+   * money.
    */
   manualBan(input: {
     userId: string;
     adminId: string;
     reason: string;
   }): Promise<BanResult> {
-    return this.apply(
-      {
-        userId: input.userId,
-        actor: { type: 'ADMIN', id: input.adminId },
-        trigger: 'MANUAL_ADMIN',
-        mode: 'manual',
-        summary: `Manual ban: ${input.reason}`,
-        reason: input.reason,
-      },
-      { refusePartners: true }
-    );
+    return this.apply({
+      userId: input.userId,
+      actor: { type: 'ADMIN', id: input.adminId },
+      trigger: 'MANUAL_ADMIN',
+      mode: 'manual',
+      summary: `Manual ban: ${input.reason}`,
+      reason: input.reason,
+    });
   }
 
   /**
    * The ban itself, for the detection engine (UB-6). It looks at neither `user_ban.mode` nor
-   * `ub:kill` and does not refuse a partner: a `SYSTEM` caller must do all three.
+   * `ub:kill`: a `SYSTEM` caller must check both.
    */
   ban(command: BanCommand): Promise<BanResult> {
-    return this.apply(command, { refusePartners: false });
+    return this.apply(command);
   }
 
-  private async apply(
-    command: BanCommand,
-    options: { refusePartners: boolean }
-  ): Promise<BanResult> {
+  private async apply(command: BanCommand): Promise<BanResult> {
     const { userId } = command;
     const allowlisted = await this.config.allowlistedUserIds();
 
@@ -217,7 +211,6 @@ export class UserBanService {
           caseRef: existing?.ref ?? null,
         };
       }
-      if (options.refusePartners) await this.refusePartner(tx, userId);
 
       const now = new Date();
       const ref = newCaseRef();
@@ -704,17 +697,6 @@ export class UserBanService {
       throw ubRefusal(
         'CASE_VERSION_CONFLICT',
         'This case has changed. Reload it and try again'
-      );
-    }
-  }
-
-  /** Resellers have money in flight that a ban does not hold yet (UB-2M-b). */
-  private async refusePartner(tx: Tx, userId: string): Promise<void> {
-    if (await this.resellers.read(tx, userId)) {
-      throw refusal(
-        409,
-        'PARTNER_BAN_BLOCKED',
-        'A reseller account cannot be banned yet'
       );
     }
   }
