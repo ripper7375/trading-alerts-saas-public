@@ -4,13 +4,12 @@
 
 /**
  * No route handler may reach the dictionaries (`lib/i18n/dictionaries/*.json`), directly or
- * through any module it imports.
+ * through any module it imports, `lib/i18n/get-dictionary.ts` included.
  *
- * Why: `lib/i18n/get-dictionary.ts` holds all 19 dictionaries (6.5 MB of text). The pages share one
- * chunk of it, but Turbopack gave every group of route handlers that reached it its own 7.8 MB
- * copy plus a 7.7 MB source map: four copies, 62 MB of `.next` on 2026-11-23, the +50 MB and
- * +61 MB jumps of build steps 6 and 7 that left the Bundle Size Monitor 4 MB under its limit. A
- * copy also grows by about 0.8 MB with every language that is added, and nothing in the build
+ * Why: the dictionaries are about 10 MB. A route handler that reaches them puts them into the
+ * route handlers' function, which otherwise carries none. When `get-dictionary.ts` still imported
+ * them, Turbopack also gave every group of route handlers that reached it its own 7.8 MB copy
+ * plus a 7.7 MB source map: four copies, 62 MB of `.next` on 2026-11-23. Nothing in the build
  * says that a new route handler caused it. A route handler that needs a few keys reads a small
  * generated file instead: `lib/i18n/intake-refusal-messages.json`
  * (`scripts/i18n/generate-intake-refusal-messages.cjs`) or `lib/i18n/world-gold-messages.json`.
@@ -30,8 +29,10 @@ import * as ts from 'typescript';
 
 const ROOT = resolve(__dirname, '..', '..', '..');
 
-/** What a route handler must not reach: any of the dictionary files. */
+/** What a route handler must not reach: any of the dictionary files... */
 const FORBIDDEN_DIRECTORY = 'lib/i18n/dictionaries/';
+/** ...nor the module that reads them from disk, which no import shows. */
+const FORBIDDEN_LOADER = 'lib/i18n/get-dictionary.ts';
 
 const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json'];
 const IS_CODE = /\.[cm]?[jt]sx?$/;
@@ -186,7 +187,8 @@ function routeHandlers(): string[] {
 const inProject = (file: string): string =>
   relative(ROOT, file).split(sep).join('/');
 const isDictionary = (file: string): boolean =>
-  inProject(file).startsWith(FORBIDDEN_DIRECTORY);
+  inProject(file).startsWith(FORBIDDEN_DIRECTORY) ||
+  inProject(file) === FORBIDDEN_LOADER;
 
 describe('route handlers and the dictionaries', () => {
   it('no route handler reaches lib/i18n/dictionaries, directly or through a module it imports', () => {
@@ -257,6 +259,11 @@ describe('the guard', () => {
       target,
     ]);
     expect(shortestChain(graph, 'app/b/route.ts', forbidden)).toBeUndefined();
+  });
+
+  it('counts get-dictionary.ts, which reads the files from disk, as a dictionary', () => {
+    expect(isDictionary(join(ROOT, 'lib/i18n/get-dictionary.ts'))).toBe(true);
+    expect(isDictionary(join(ROOT, 'lib/i18n/translate.ts'))).toBe(false);
   });
 
   it('survives a cycle', () => {
