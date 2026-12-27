@@ -621,7 +621,9 @@ Comprehensive testing infrastructure with automated test gates. **This workflow 
 **Job 3: build-check**
 
 1. ✅ Production build verification
-2. ✅ Bundle size validation (`.next` without `.next/cache`; fails above 300MB, same ladder as `bundle-monitor.yml`)
+
+Bundle size is not checked here: `bundle-monitor.yml` checks it against `bundle-budget.json`
+(`scripts/ci/bundle-budget.mjs`; run it locally after `npm run build`).
 
 **Job 4: test-summary**
 

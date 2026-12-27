@@ -1,0 +1,7 @@
+{
+  "_readme": "Limits for scripts/ci/bundle-budget.mjs, in MB, set from CI (Linux). Raise one only in the pull request that needs it, and say why there.",
+  "pagesFunctionMB": 32.5,
+  "routeHandlersFunctionMB": 23.5,
+  "browserJsGzipMB": 4.1,
+  "nextFolderMB": 80
+}

@@ -1,14 +1,18 @@
 /**
  * Test 3: Alerts API Load
  *
- * Tests the core Alerts API under sustained load.
- * Simulates typical user behavior: browsing alerts, creating new ones.
+ * Tests the core Alerts API under sustained load, as one signed-in test user:
+ * mostly listing alerts, some filtered lists, and some create requests that the
+ * app must refuse.
+ *
+ * It creates no alerts. The create requests are invalid on purpose (symbol,
+ * timeframe and price), so they pass through sign-in, plan and input checks and
+ * write nothing. If one is accepted, the test aborts.
  *
  * Target: p95 < 500ms, 50 concurrent users, <1% errors
  *
  * Prerequisites:
- *   - Test user exists in database
- *   - User has valid session/token
+ *   A test user (see "Test user" in k6-tests/README.md)
  *
  * @example Run locally:
  *   k6 run k6-tests/03-alerts-api-load.js
@@ -16,22 +20,14 @@
 
 import http from 'k6/http';
 import { check, sleep, group } from 'k6';
-import { Counter, Rate, Trend } from 'k6/metrics';
-import {
-  BASE_URL,
-  TEST_USER,
-  THRESHOLDS,
-  HEADERS,
-  authHeaders,
-  logConfig,
-} from './config.js';
+import exec from 'k6/execution';
+import { Trend } from 'k6/metrics';
+import { jsonOf, signInOrStop, useSession } from './auth.js';
+import { BASE_URL, THRESHOLDS, HEADERS, logConfig } from './config.js';
 
 // Custom metrics
-const alertsFetched = new Counter('alerts_fetched');
-const alertsCreated = new Counter('alerts_created');
-const apiErrors = new Counter('api_errors');
 const getAlertsDuration = new Trend('get_alerts_duration');
-const createAlertDuration = new Trend('create_alert_duration');
+const refusedAlertDuration = new Trend('refused_alert_duration');
 
 export const options = {
   // Staged load test
@@ -41,11 +37,14 @@ export const options = {
     { duration: '30s', target: 0 }, // Ramp down
   ],
 
-  // Performance thresholds
+  // A wrong answer must fail the run, not only be logged.
   thresholds: {
     ...THRESHOLDS.standard,
+    'checks{contract:list}': ['rate>0.99'],
+    'checks{contract:filtered}': ['rate>0.99'],
+    'checks{contract:refusal}': ['rate>0.99'],
     get_alerts_duration: ['p(95)<500'],
-    create_alert_duration: ['p(95)<800'],
+    refused_alert_duration: ['p(95)<800'],
   },
 
   // Tags
@@ -56,136 +55,91 @@ export const options = {
 };
 
 /**
- * Setup - authenticate and get session token
+ * Setup - sign in; every VU shares this session
  */
 export function setup() {
   logConfig();
 
-  // Get CSRF token
-  const csrfRes = http.get(`${BASE_URL}/api/auth/csrf`);
-  let csrfToken = '';
-  try {
-    csrfToken = JSON.parse(csrfRes.body).csrfToken || '';
-  } catch {
-    console.warn('Could not get CSRF token');
-  }
+  const { cookies, user } = signInOrStop();
 
-  // Login to get session
-  const loginRes = http.post(
-    `${BASE_URL}/api/auth/callback/credentials`,
-    {
-      email: TEST_USER.email,
-      password: TEST_USER.password,
-      csrfToken: csrfToken,
-      json: 'true',
-    },
-    {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      redirects: 0,
-    }
-  );
+  console.log(`Signed in (${user.tier}), starting alerts API load test...`);
+  return { startTime: new Date().toISOString(), cookies, tier: user.tier };
+}
 
-  // Extract session cookie
-  const cookies = loginRes.cookies;
-  const sessionCookie = Object.keys(cookies).find(
-    (key) =>
-      key.includes('next-auth.session-token') ||
-      key.includes('__Secure-next-auth.session-token')
-  );
-
-  if (!sessionCookie) {
-    console.warn('No session cookie found. Tests may fail with 401.');
-    console.log('Login response status:', loginRes.status);
-  }
-
-  console.log('Setup complete, starting alerts API load test...');
-  return {
-    startTime: new Date().toISOString(),
-    sessionCookie: sessionCookie,
-    cookies: cookies,
-  };
+/** The alerts of a list response, or null when the response is not a list. */
+function alertsOf(res) {
+  const body = jsonOf(res);
+  return res.status === 200 && body && Array.isArray(body.alerts)
+    ? body.alerts
+    : null;
 }
 
 /**
- * Main test function
+ * How the app refuses the invalid alert: 400 for invalid input. A FREE user is
+ * stopped by the plan check first (403), except behind the operation service,
+ * which validates the input before the plan.
  */
+function isRefusal(res, tier) {
+  const body = jsonOf(res) || {};
+  if (res.status === 400) return body.error === 'Invalid input';
+  return tier === 'FREE' && res.status === 403 && body.code === 'PRO_FEATURE';
+}
+
 export default function (data) {
-  // Build cookie header from session
-  const jar = http.cookieJar();
+  useSession(data.cookies);
 
-  if (data.cookies) {
-    Object.entries(data.cookies).forEach(([name, values]) => {
-      if (values && values.length > 0) {
-        jar.set(BASE_URL, name, values[0].value);
-      }
-    });
-  }
-
-  // Group: GET Alerts (80% of requests)
+  // Group: GET Alerts (every iteration)
   group('GET Alerts', function () {
-    const startTime = new Date();
-
     const res = http.get(`${BASE_URL}/api/alerts`, {
       headers: HEADERS.json,
       tags: { name: 'GET /api/alerts' },
     });
+    getAlertsDuration.add(res.timings.duration);
 
-    const duration = new Date() - startTime;
-    getAlertsDuration.add(duration);
-
-    const success = check(res, {
-      'GET alerts status 200 or 401': (r) =>
-        r.status === 200 || r.status === 401,
-      'GET alerts has body': (r) => r.body && r.body.length > 0,
-      'GET alerts response time < 500ms': (r) => r.timings.duration < 500,
-    });
-
-    if (res.status === 200) {
-      alertsFetched.add(1);
-    } else if (res.status >= 500) {
-      apiErrors.add(1);
-    }
+    check(
+      res,
+      { 'GET alerts returns a list': (r) => alertsOf(r) !== null },
+      { contract: 'list' }
+    );
   });
 
   sleep(2);
 
-  // Group: POST Alert (10% of requests - create randomly)
+  // Group: POST an invalid alert (about 10% of iterations)
   if (Math.random() < 0.1) {
-    group('POST Alert', function () {
-      const startTime = new Date();
+    group('POST Alert (refused)', function () {
+      const res = http.post(
+        `${BASE_URL}/api/alerts`,
+        JSON.stringify({
+          symbol: 'EURUSD',
+          timeframe: 'H1',
+          conditionType: 'price_above',
+          targetValue: -1,
+          name: 'k6 load test (must be refused)',
+        }),
+        {
+          headers: HEADERS.json,
+          tags: { name: 'POST /api/alerts' },
+          responseCallback: http.expectedStatuses(400, 403),
+        }
+      );
 
-      // Create a unique alert for this test run
-      const alertPayload = JSON.stringify({
-        symbol: 'EURUSD',
-        timeframe: 'H1',
-        conditionType: 'price_above',
-        targetValue: 1.1 + Math.random() * 0.1, // Random price
-        name: `Load Test Alert ${Date.now()}`,
-      });
-
-      const res = http.post(`${BASE_URL}/api/alerts`, alertPayload, {
-        headers: HEADERS.json,
-        tags: { name: 'POST /api/alerts' },
-      });
-
-      const duration = new Date() - startTime;
-      createAlertDuration.add(duration);
-
-      const success = check(res, {
-        'POST alert status 201 or 401 or 403': (r) =>
-          [201, 401, 403].includes(r.status),
-        'POST alert response time < 800ms': (r) => r.timings.duration < 800,
-      });
-
-      if (res.status === 201) {
-        alertsCreated.add(1);
-      } else if (res.status >= 500) {
-        apiErrors.add(1);
+      if (res.status === 201 || (jsonOf(res) || {}).alert) {
+        exec.test.abort(
+          'The app accepted an invalid alert and may have stored it'
+        );
       }
+      refusedAlertDuration.add(res.timings.duration);
+
+      check(
+        res,
+        { 'invalid alert is refused': (r) => isRefusal(r, data.tier) },
+        { contract: 'refusal' }
+      );
     });
   }
 
-  // Group: GET Alerts with filter (10% of requests)
+  // Group: GET active alerts (about 10% of iterations)
   if (Math.random() < 0.1) {
     group('GET Alerts (filtered)', function () {
       const res = http.get(`${BASE_URL}/api/alerts?status=active`, {
@@ -193,10 +147,16 @@ export default function (data) {
         tags: { name: 'GET /api/alerts?status=active' },
       });
 
-      check(res, {
-        'GET filtered alerts status 200 or 401': (r) =>
-          r.status === 200 || r.status === 401,
-      });
+      check(
+        res,
+        {
+          'filtered list holds only active alerts': (r) => {
+            const alerts = alertsOf(r);
+            return alerts !== null && alerts.every((a) => a.isActive === true);
+          },
+        },
+        { contract: 'filtered' }
+      );
     });
   }
 
