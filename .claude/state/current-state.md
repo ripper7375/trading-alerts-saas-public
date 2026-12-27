@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-26
+updated_at: 2026-12-27
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -70,14 +70,29 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-26):** UB-1, UB-2, UB-3a and UB-3b are merged. Design and orders
-  are private (gitignored folder `davintrade-user-ban/`).
+- **User ban (2026-12-27):** UB-1 to UB-3 and the affiliate payout hold are merged; partner accounts are still
+  refused. Design and orders are private (gitignored folder `davintrade-user-ban/`).
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
   archive files — so links never break in a clean checkout (verify with `node scripts/agents/check-operating-docs.mjs`).
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-12-27 user-ban-actions-and-payout-hold -->
+
+> **User ban: the admin console bans and unbans, and payouts of an affiliate that is not active are held; merged,
+> deployed and tried on Production (2026-12-27).**
+> **Needs from Davin:** see [waiting-on](./waiting-on.md).
+> **Changed & verified:** PRs #697 (`b802df61`, payout hold; a read-only count on Production returned no rows first),
+> #703 (`2129223e`, a cancelled Wise batch releases its commissions; Davin applied
+> `20261227010000_disbursement_release_commission` before the merge), #700 (`1ee66de2`, reseller Wise batch cancel) and
+> #699 (`e581d18a`, ban actions). Every deployment succeeded and no error was logged. Davin banned and unbanned one test
+> FREE account: sign-in refused, then accepted; no gate warning on the case page while banned, so web and services use
+> the same Redis; both events were delivered.
+> **Unconfirmed / found:** no ban e-mail is sent, and sign-in answers "wrong e-mail or password" (nothing at all after
+> OAuth) until UB-4. Terminate was not tried; the payout hold has held no one yet. `npx prisma` fails in some
+> worktrees ("Cannot find module"): run `node node_modules/prisma/build/index.js`.
 
 <!-- session 2026-12-26 user-ban-progress-and-merge-queue -->
 
@@ -91,13 +106,3 @@ Full historical details of earlier builds live in
 > 401 without credentials.
 > **Unconfirmed / found:** no ban and no admin-session call was made on Production; the console and #683 (global error
 > page) were not opened in a browser there. Actions in the console are the next step.
-
-<!-- session 2026-12-26 reseller-reviews-stage2 -->
-
-> **Reseller ratings and reviews, Stage 2 (2026-12-26): merged to `main` (PR 685); the switch is off.**
-> **Needs from Davin:** lawyer check before turning `reseller_reviews_enabled` on.
-> **Changed & verified:** one rating per customer and reseller, public reviews page, moderation queues, portal tab,
-> all behind `reseller_reviews_enabled`. `TZ=UTC` tests, `tsc`, lint, build and a local walk-through passed
-> ([handoff](../../docs/handoffs/2026-12-26-reseller-ratings.md)). After the merge, the Production migration check
-> listed only the held trendline migration, so `20261227000000_reseller_reviews` is applied.
-> **Unconfirmed / found:** self-review only; the two PostgreSQL specs that failed on `main` are fixed (PR 686).

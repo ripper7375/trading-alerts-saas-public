@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-12-25
+updated_at: 2026-12-27
 tags: [history, index]
 ---
 
@@ -30,6 +30,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-26 reseller-reviews-stage2: reseller ratings and reviews Stage 2, merged (PR 685), switch off                                                                                                    |
 | ad-hoc      | 2026-12-25 operation-service-shutdown: Redis closes after the websocket server on shutdown, merged (PR 684)                                                                                              |
 | ad-hoc      | 2026-12-25 realtime-duplicate-delivery: realtime events arrive once with two `operation-service` instances, merged (PR 680) and deployed                                                                 |
 | ad-hoc      | 2026-12-25 subscription-missing-in-stripe: no dead Stripe actions on the billing page, merged to `main` (PR 677, `23bc9b35`)                                                                             |
