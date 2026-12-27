@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-26
+updated_at: 2026-12-27
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -48,7 +48,8 @@ Full historical details of earlier builds live in
   link fix are pushed, deployed and verified live on Production (2026-12-17, `origin/main` at `11ec21ac`).
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
-  from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
+  from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built. 2026-12-27:
+  the deployed pages function went from 42.5 to 31.0 MB and `bundle-budget.json` caps it (PRs 696, 702, 704, 706).
 - **Charts & Auth hardening (2026-11-28):**
   [PR #542](https://github.com/ripper7375/trading-alerts-saas-public/pull/542) (`8df7591e`) shipped terminal
   news/event vertical lines (`EventVerticalLine`), right margin (12 candles; 36 slots with M5 overlay), TF lock,
@@ -72,12 +73,28 @@ Full historical details of earlier builds live in
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
 - **User ban (2026-12-26):** UB-1, UB-2, UB-3a and UB-3b are merged. Design and orders
   are private (gitignored folder `davintrade-user-ban/`).
+- **Reseller public page (2026-12-27):** `/reseller` follows the current workflow
+  ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)).
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
   archive files — so links never break in a clean checkout (verify with `node scripts/agents/check-operating-docs.mjs`).
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-12-27 bundle-size-and-load-tests -->
+
+> **Deployed bundle cut and capped, load tests can now fail (2026-12-27): PRs 696, 698, 701, 702, 704, 705, 706 and
+> 707 are merged (`8ccdcfed`).**
+> **Needs from Davin:** nothing for the merged work; two optional settings are in [waiting-on](./waiting-on.md).
+> **Changed & verified:** pages function 42.48 -> 31.04 MB: no `davintrade-stack-d-and-e` files in `/dev` traces (702),
+> one copy of each dictionary in the server function (704). The `en-GB` client dictionary is trimmed, home page
+> JavaScript 546 -> 467 KB (696). `bundle-budget.json` and `scripts/ci/bundle-budget.mjs` replace the old size step
+> (706); on `main` the job passed (pages 31.02 MB, API routes 22.24 MB, browser 3.94 MB gzip, `.next` 75.20 MB). k6
+> is installed by an action, a wrong answer fails a test, and the weekly run is skipped until it has a target (698, 701,
+> 705, 707); tests 03 and 04 create no alerts or Stripe sessions, on purpose. Before 704 merged, 993 suites / 30,053
+> tests passed locally. After the last merge the public pages answered 200 with no runtime errors.
+> **Unconfirmed / found:** signed-in pages were not opened after 704; there is no load-test target yet.
 
 <!-- session 2026-12-26 user-ban-progress-and-merge-queue -->
 
@@ -91,13 +108,3 @@ Full historical details of earlier builds live in
 > 401 without credentials.
 > **Unconfirmed / found:** no ban and no admin-session call was made on Production; the console and #683 (global error
 > page) were not opened in a browser there. Actions in the console are the next step.
-
-<!-- session 2026-12-26 reseller-reviews-stage2 -->
-
-> **Reseller ratings and reviews, Stage 2 (2026-12-26): merged to `main` (PR 685); the switch is off.**
-> **Needs from Davin:** lawyer check before turning `reseller_reviews_enabled` on.
-> **Changed & verified:** one rating per customer and reseller, public reviews page, moderation queues, portal tab,
-> all behind `reseller_reviews_enabled`. `TZ=UTC` tests, `tsc`, lint, build and a local walk-through passed
-> ([handoff](../../docs/handoffs/2026-12-26-reseller-ratings.md)). After the merge, the Production migration check
-> listed only the held trendline migration, so `20261227000000_reseller_reviews` is applied.
-> **Unconfirmed / found:** self-review only; the two PostgreSQL specs that failed on `main` are fixed (PR 686).
