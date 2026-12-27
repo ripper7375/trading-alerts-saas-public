@@ -61,6 +61,7 @@ import {
   releaseHeldPayments,
 } from '../../disbursement/affiliate-hold';
 import { DisbursementSettingsService } from '../../disbursement/disbursement-settings.service';
+import { hasCommission } from '../../disbursement/linked-transaction';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CapabilityUnavailableError } from '../providers/provider-capabilities';
 import { WisePaymentProvider } from '../providers/wise-payment.provider';
@@ -152,18 +153,18 @@ export class WiseBatchesController {
       });
     }
 
-    const pendingTransactions =
-      await this.prisma.disbursementTransaction.findMany({
-        where: { batchId: paymentBatchId, status: 'PENDING' },
-        include: {
-          commission: {
-            select: {
-              affiliateProfileId: true,
-              affiliateProfile: { select: { status: true } },
-            },
+    const pendingRows = await this.prisma.disbursementTransaction.findMany({
+      where: { batchId: paymentBatchId, status: 'PENDING' },
+      include: {
+        commission: {
+          select: {
+            affiliateProfileId: true,
+            affiliateProfile: { select: { status: true } },
           },
         },
-      });
+      },
+    });
+    const pendingTransactions = pendingRows.filter(hasCommission);
 
     if (
       (await countDraftedHeldPayments(this.prisma, pendingTransactions)) > 0

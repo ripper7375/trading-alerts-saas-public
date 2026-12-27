@@ -81,7 +81,8 @@ async function loadPayoutDetailsFlags(
     },
   });
   for (const payment of paid) {
-    const affiliateId = payment.commission.affiliateProfileId;
+    const affiliateId = payment.commission?.affiliateProfileId;
+    if (!affiliateId) continue;
     const at = payment.completedAt;
     const latest = flags.lastPaidAt.get(affiliateId);
     if (at && (!latest || at.getTime() > latest.getTime())) {
@@ -200,7 +201,7 @@ export async function GET(
           id: txn.id,
           transactionId: txn.transactionId,
           providerTxId: txn.providerTxId,
-          commissionId: txn.commissionId,
+          commissionId: txn.commissionId ?? txn.releasedCommissionId,
           affiliateProfileId: txn.commission?.affiliateProfileId,
           affiliateRiseId: txn.affiliateRiseAccount?.riseId,
           amount: Number(txn.amount),
