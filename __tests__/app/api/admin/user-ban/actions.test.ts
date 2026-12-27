@@ -1,0 +1,371 @@
+/**
+ * @jest-environment node
+ */
+/**
+ * The User Ban console's action routes (order UB-3, section 5.3). Each calls `requireAdmin()` first
+ * and forwards to operation-service with the admin's own session; refusal codes come back in
+ * `code`; a 504 stays a 504; a gate that was not written is re-synced once.
+ */
+
+import { NextRequest } from 'next/server';
+
+const mockRequireAdmin = jest.fn();
+const mockSearch = jest.fn();
+const mockCall = jest.fn();
+const mockToken = jest.fn();
+
+jest.mock('server-only', () => ({}));
+jest.mock('@/lib/auth/session', () => ({
+  requireAdmin: (...a: unknown[]) => mockRequireAdmin(...a),
+}));
+jest.mock('@/lib/admin/user-ban/read', () => ({
+  searchBanCandidates: (...a: unknown[]) => mockSearch(...a),
+}));
+jest.mock('@/lib/operation-service/client', () => {
+  class OperationServiceError extends Error {
+    constructor(
+      public status: number,
+      public body: Record<string, unknown>
+    ) {
+      super('ops');
+    }
+  }
+  return {
+    OperationServiceError,
+    callOperationServiceWithTokenStatus: (...a: unknown[]) => mockCall(...a),
+    getOperationServiceToken: () => mockToken(),
+  };
+});
+
+import { POST as cancel } from '@/app/api/admin/user-ban/cases/[ref]/cancel-termination/route';
+import { POST as note } from '@/app/api/admin/user-ban/cases/[ref]/note/route';
+import { POST as resync } from '@/app/api/admin/user-ban/cases/[ref]/resync/route';
+import { POST as terminate } from '@/app/api/admin/user-ban/cases/[ref]/terminate/route';
+import { POST as unban } from '@/app/api/admin/user-ban/cases/[ref]/unban/route';
+import { POST as undo } from '@/app/api/admin/user-ban/cases/[ref]/undo-terminate/route';
+import {
+  GET as search,
+  POST as manualBan,
+} from '@/app/api/admin/user-ban/manual-ban/route';
+import { AuthError } from '@/lib/auth/errors';
+import { OperationServiceError } from '@/lib/operation-service/client';
+
+const REF = 'BC-ABC123';
+const STEP_UP = { 'X-UserBan-Step-Up': 'step-up-token' };
+
+const request = (body: unknown, headers: Record<string, string> = {}) =>
+  new NextRequest('http://localhost/x', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+
+const context = (ref = REF) => ({ params: Promise.resolve({ ref }) });
+
+const terminateBody = {
+  expectedVersion: 2,
+  reason: 'repeated abuse',
+  confirmation: `TERMINATE ${REF}`,
+};
+
+/** Every case action with a good request, what it must send on, and a bad request. */
+const ACTIONS = {
+  unban: {
+    call: (ref?: string) =>
+      unban(
+        request({ expectedVersion: 2, note: 'false positive' }),
+        context(ref)
+      ),
+    path: '/internal/user-ban/unban',
+    sent: { caseRef: REF, expectedVersion: 2, note: 'false positive' },
+    stepUp: false,
+    bad: () => unban(request({ note: 'no version' }), context()),
+  },
+  terminate: {
+    call: (ref?: string) =>
+      terminate(request(terminateBody, STEP_UP), context(ref)),
+    path: '/internal/user-ban/terminate',
+    sent: { caseRef: REF, ...terminateBody },
+    stepUp: true,
+    bad: () =>
+      terminate(
+        request({ expectedVersion: 2, reason: 'ab' }, STEP_UP),
+        context()
+      ),
+  },
+  cancel: {
+    call: (ref?: string) =>
+      cancel(request({ expectedVersion: 2 }), context(ref)),
+    path: '/internal/user-ban/cancel-termination-request',
+    sent: { caseRef: REF, expectedVersion: 2 },
+    stepUp: false,
+    bad: () => cancel(request({ expectedVersion: -1 }), context()),
+  },
+  undo: {
+    call: (ref?: string) =>
+      undo(request({ expectedVersion: 2 }, STEP_UP), context(ref)),
+    path: '/internal/user-ban/undo-terminate',
+    sent: { caseRef: REF, expectedVersion: 2 },
+    stepUp: true,
+    bad: () => undo(request('not json', STEP_UP), context()),
+  },
+  resync: {
+    call: (ref?: string) => resync(request({}), context(ref)),
+    path: '/internal/user-ban/resync',
+    sent: { caseRef: REF },
+    stepUp: false,
+    bad: null,
+  },
+  note: {
+    call: (ref?: string) =>
+      note(request({ text: 'called the user' }), context(ref)),
+    path: '/internal/user-ban/note',
+    sent: { caseRef: REF, text: 'called the user' },
+    stepUp: false,
+    bad: () => note(request({ text: '  ' }), context()),
+  },
+};
+
+const banRequest = () =>
+  manualBan(request({ userId: 'user-1', reason: 'scraping' }));
+
+const WRITES: [string, () => Promise<Response>][] = [
+  ...Object.entries(ACTIONS).map(
+    ([name, action]): [string, () => Promise<Response>] => [
+      name,
+      () => action.call(),
+    ]
+  ),
+  ['manual ban', banRequest],
+];
+
+const ALL: [string, () => Promise<Response>][] = [
+  ...WRITES,
+  ['search', () => search(new NextRequest('http://localhost/x?q=alice'))],
+];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockRequireAdmin.mockResolvedValue({ user: { id: 'admin-1' } });
+  mockSearch.mockResolvedValue([]);
+  mockToken.mockResolvedValue('session-token');
+  mockCall.mockReset();
+  mockCall.mockResolvedValue({
+    status: 200,
+    body: { outcome: 'done', caseRef: REF, gate: 'synced' },
+  });
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+describe('every action route', () => {
+  it.each(ALL)('%s refuses without requireAdmin', async (_name, call) => {
+    mockRequireAdmin.mockRejectedValue(
+      new AuthError('No', 'ADMIN_REQUIRED', 403)
+    );
+    const response = await call();
+    expect(response.status).toBe(403);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(mockCall).not.toHaveBeenCalled();
+    expect(mockSearch).not.toHaveBeenCalled();
+  });
+
+  it.each(Object.entries(ACTIONS))(
+    '%s forwards to operation-service with the admin session',
+    async (_name, action) => {
+      const response = await action.call();
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(mockCall).toHaveBeenCalledTimes(1);
+      const [path, token, init] = mockCall.mock.calls[0]!;
+      expect(path).toBe(action.path);
+      expect(token).toBe('session-token');
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(init.body)).toEqual(action.sent);
+      expect(init.headers?.['X-UserBan-Step-Up']).toBe(
+        action.stepUp ? 'step-up-token' : undefined
+      );
+    }
+  );
+
+  it.each(Object.entries(ACTIONS))(
+    '%s refuses a malformed reference without calling',
+    async (_name, action) => {
+      expect((await action.call('../x')).status).toBe(404);
+      expect(mockCall).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(Object.entries(ACTIONS).filter(([, action]) => action.bad))(
+    '%s refuses a bad body without calling',
+    async (_name, action) => {
+      expect((await action.bad!()).status).toBe(400);
+      expect(mockCall).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(WRITES)('%s is 401 without a session token', async (_name, call) => {
+    mockToken.mockResolvedValue(null);
+    expect((await call()).status).toBe(401);
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('step-up', () => {
+  it.each([
+    ['terminate', () => terminate(request(terminateBody), context())],
+    ['undo', () => undo(request({ expectedVersion: 2 }), context())],
+  ] as const)('%s without a token is STEP_UP_REQUIRED', async (_name, call) => {
+    const response = await call();
+    expect(response.status).toBe(401);
+    expect((await response.json()).code).toBe('STEP_UP_REQUIRED');
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('refusals of the service', () => {
+  it.each([
+    [409, 'CASE_VERSION_CONFLICT'],
+    [409, 'SECOND_ADMIN_REQUIRED'],
+    [401, 'STEP_UP_REQUIRED'],
+    [503, 'STEP_UP_UNAVAILABLE'],
+  ])('passes a %i %s on, the code in `code`', async (status, code) => {
+    mockCall.mockRejectedValue(
+      new OperationServiceError(status, { error: code, message: 'No' })
+    );
+    const response = await ACTIONS.terminate.call();
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error: 'No', code });
+  });
+
+  it('passes a partner refusal on from the manual ban', async () => {
+    mockCall.mockRejectedValue(
+      new OperationServiceError(409, {
+        error: 'PARTNER_BAN_BLOCKED',
+        message: 'No',
+      })
+    );
+    const response = await banRequest();
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe('PARTNER_BAN_BLOCKED');
+  });
+
+  it('keeps a 504 a 504 (unknown outcome) and never retries', async () => {
+    mockCall.mockRejectedValue(
+      new OperationServiceError(504, { error: 'Gateway timeout' })
+    );
+    const response = await ACTIONS.unban.call();
+    expect(response.status).toBe(504);
+    expect(mockCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the field messages of a validation refusal as one string', async () => {
+    mockCall.mockRejectedValue(
+      new OperationServiceError(400, {
+        error: 'Bad Request',
+        message: ['one', 'two'] as unknown as string,
+      })
+    );
+    const response = await ACTIONS.note.call();
+    expect((await response.json()).error).toBe('one; two');
+  });
+});
+
+describe('gate: failed', () => {
+  const failed = { outcome: 'unbanned', caseRef: REF, gate: 'failed' };
+
+  it.each([
+    ['unban', () => ACTIONS.unban.call()],
+    ['terminate', () => ACTIONS.terminate.call()],
+    ['undo', () => ACTIONS.undo.call()],
+    ['manual ban', banRequest],
+  ] as const)('%s re-syncs once by itself', async (_name, call) => {
+    mockCall
+      .mockResolvedValueOnce({ status: 200, body: failed })
+      .mockResolvedValueOnce({
+        status: 200,
+        body: { caseRef: REF, gate: 'synced' },
+      });
+
+    const response = await call();
+
+    expect(await response.json()).toEqual({ ...failed, gate: 'synced' });
+    expect(mockCall).toHaveBeenCalledTimes(2);
+    expect(mockCall.mock.calls[1]![0]).toBe('/internal/user-ban/resync');
+    expect(JSON.parse(mockCall.mock.calls[1]![2].body)).toEqual({
+      caseRef: REF,
+    });
+  });
+
+  it('keeps the success and says failed when the re-sync fails too', async () => {
+    mockCall
+      .mockResolvedValueOnce({ status: 200, body: failed })
+      .mockRejectedValueOnce(new OperationServiceError(504, {}));
+
+    const response = await ACTIONS.unban.call();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(failed);
+    expect(mockCall).toHaveBeenCalledTimes(2);
+  });
+
+  it('cannot re-sync a ban that has no case', async () => {
+    const body = { outcome: 'already_banned', caseRef: null, gate: 'failed' };
+    mockCall.mockResolvedValue({ status: 200, body });
+    expect(await (await banRequest()).json()).toEqual(body);
+    expect(mockCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not loop on the resync route', async () => {
+    mockCall.mockResolvedValue({
+      status: 200,
+      body: { caseRef: REF, gate: 'failed' },
+    });
+    await ACTIONS.resync.call();
+    expect(mockCall).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('manual ban', () => {
+  it('forwards the user and the reason', async () => {
+    await banRequest();
+    const [path, token, init] = mockCall.mock.calls[0]!;
+    expect(path).toBe('/internal/user-ban/ban');
+    expect(token).toBe('session-token');
+    expect(JSON.parse(init.body)).toEqual({
+      userId: 'user-1',
+      reason: 'scraping',
+    });
+  });
+
+  it.each([
+    { userId: 'user-1' },
+    { userId: 'user-1', reason: 'ab' },
+    { userId: 'user-1', reason: 'x'.repeat(451) },
+    { userId: '', reason: 'scraping' },
+  ])('refuses %j', async (body) => {
+    expect((await manualBan(request(body))).status).toBe(400);
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+
+  it('searches by the trimmed term, no-store', async () => {
+    mockSearch.mockResolvedValue([{ id: 'user-1' }]);
+    const response = await search(
+      new NextRequest('http://localhost/x?q=%20alice%20')
+    );
+    expect(mockSearch).toHaveBeenCalledWith('alice');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({ users: [{ id: 'user-1' }] });
+  });
+
+  it.each(['', 'q=a', `q=${'x'.repeat(101)}`])(
+    'does not search for "%s"',
+    async (query) => {
+      const response = await search(
+        new NextRequest(`http://localhost/x?${query}`)
+      );
+      expect(response.status).toBe(400);
+      expect(mockSearch).not.toHaveBeenCalled();
+    }
+  );
+});

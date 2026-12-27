@@ -103,36 +103,57 @@ beforeEach(() => {
 });
 
 describe('the route set', () => {
-  it('is the four routes of section 5.2 (actions arrive with UB-3c)', () => {
-    expect(ROUTES).toEqual([
-      `${BASE}/cases/[ref]/route.ts`,
-      `${BASE}/cases/[ref]/seen/route.ts`,
-      `${BASE}/cases/route.ts`,
-      `${BASE}/summary/route.ts`,
-    ]);
+  /** Every route of the console and the methods it has (sections 5.2 and 5.3). */
+  const METHODS: Record<string, string[]> = {
+    'cases/[ref]/cancel-termination': ['POST'],
+    'cases/[ref]/note': ['POST'],
+    'cases/[ref]/resync': ['POST'],
+    'cases/[ref]': ['GET'],
+    'cases/[ref]/seen': ['POST'],
+    'cases/[ref]/terminate': ['POST'],
+    'cases/[ref]/unban': ['POST'],
+    'cases/[ref]/undo-terminate': ['POST'],
+    cases: ['GET'],
+    'manual-ban': ['GET', 'POST'],
+    'step-up': ['POST'],
+    summary: ['GET'],
+  };
+  const nameOf = (file: string) =>
+    file.slice(BASE.length + 1, -'/route.ts'.length);
+
+  it('is the routes of sections 5.2 and 5.3', () => {
+    expect(ROUTES.map(nameOf).sort()).toEqual(Object.keys(METHODS).sort());
   });
 
   it.each(ROUTES)(
     '%s calls requireAdmin() before anything else and answers no-store',
     (file) => {
       const source = code(file);
-      const body = source.slice(source.indexOf('export async function'));
-      expect(body).toMatch(/\{\s*try \{\s*await requireAdmin\(\);/);
+      const handlers = source.split('export async function').slice(1);
+      expect(handlers.length).toBeGreaterThan(0);
+      for (const handler of handlers) {
+        expect(handler).toMatch(
+          /\{\s*try \{\s*(const session = )?await requireAdmin\(\);/
+        );
+      }
       expect(source).not.toMatch(/NextResponse\.json\(/);
       expect(source).not.toMatch(/getServerSession/);
+      // a case is changed by operation-service, never from here (order UB3-2)
       expect(source).not.toMatch(
         /\.(update|updateMany|create|createMany|delete|deleteMany|upsert|\$transaction)\(/
       );
     }
   );
 
-  it('only the seen route has a POST, and it has no GET', () => {
+  it('has no other methods', () => {
     for (const file of ROUTES) {
-      const source = code(file);
-      const isSeen = file.endsWith('/seen/route.ts');
-      expect(/export async function POST\b/.test(source)).toBe(isSeen);
-      expect(/export async function GET\b/.test(source)).toBe(!isSeen);
-      expect(source).not.toMatch(/export async function (PUT|PATCH|DELETE)\b/);
+      const found = [
+        ...code(file).matchAll(/export async function (\w+)\b/g),
+      ].map((match) => match[1]);
+      expect([nameOf(file), found.sort()]).toEqual([
+        nameOf(file),
+        METHODS[nameOf(file)],
+      ]);
     }
   });
 });

@@ -60,6 +60,8 @@ search it with `Grep` instead of bulk-reading.
   `20261222030000` and `20261222040000` are applied to `<PROD_DB>` (Davin, 2026-12-23). Needs: sign off the
   `money-service` change before the merge, and Pre-M4 (Wise Business USD batch groups) before
   `RESELLER_WISE_PAYOUT_ENABLED=true`. See the [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m4.md).
+  Also before it goes on (2026-12-27): try a batch cancel in the Wise sandbox; the fix (claims released only on
+  group `CANCELLED`, Cancel pressed again while Wise works) is tested against Wise's docs, not Wise.
 - **Payout-change notice says "affiliate account" (2026-12-23) - deferred by Davin to the M0 / polish follow-up:** fix
   before `RESELLER_WISE_PAYOUT_ENABLED` goes on (`operation-service` email `payoutDetails.body` and the in-app alert,
   all locales; `lib/email/i18n/` is its byte twin).

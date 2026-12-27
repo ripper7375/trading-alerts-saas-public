@@ -90,6 +90,17 @@ export const PAYOUT_STEP_UP_HEADER = 'X-Payout-Step-Up';
 export const PAYOUT_STEP_UP_ATTEMPT_LIMIT = 5;
 export const PAYOUT_STEP_UP_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 
+/**
+ * The User Ban step-up (order UB-3, UB3-7): a 120-second, one-use token that opens ONE
+ * operation-service call which terminates a banned account or undoes that. The monolith mints it
+ * after a fresh TOTP code, behind the same per-user attempt budget as the payout step-up;
+ * `operation-service/src/user-ban/step-up.guard.ts` verifies it with `NEXTAUTH_SECRET`, checks the
+ * caller is the subject and spends its `jti`. Both stacks have a test that asserts these literals.
+ */
+export const TWO_FACTOR_USER_BAN_STEP_UP = 'user_ban_stepup';
+export const USER_BAN_STEP_UP_AUDIENCE = 'operation-service:user-ban';
+export const USER_BAN_STEP_UP_TTL_SECONDS = 120;
+
 export const twoFactorKeys = {
   attempts: (challengeJti: string): string => `2fa:attempts:${challengeJti}`,
   used: (jti: string): string => `2fa:used:${jti}`,
@@ -190,6 +201,21 @@ export function signPayoutStepUp(input: {
       issuer: TWO_FACTOR_ISSUER,
       subject: input.userId,
       audience: input.audience,
+    }
+  );
+}
+
+/** A User Ban step-up token for one admin; every token has its own `jti`. */
+export function signUserBanStepUp(input: { userId: string }): string {
+  return jwt.sign(
+    { purpose: TWO_FACTOR_USER_BAN_STEP_UP, jti: randomUUID() },
+    getSecret(),
+    {
+      algorithm: 'HS256',
+      expiresIn: USER_BAN_STEP_UP_TTL_SECONDS,
+      issuer: TWO_FACTOR_ISSUER,
+      subject: input.userId,
+      audience: USER_BAN_STEP_UP_AUDIENCE,
     }
   );
 }

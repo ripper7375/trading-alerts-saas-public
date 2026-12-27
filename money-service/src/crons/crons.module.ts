@@ -27,6 +27,7 @@ import { OutboxService } from '../outbox/outbox.service';
 import { ResellerCompService } from '../reseller/reseller-comp.service';
 import { ResellerCronService } from '../reseller/reseller-cron.service';
 import { ProcessedWebhookEventService } from '../webhooks/processed-webhook-event.service';
+import { WiseBatchGroupService } from '../wise/services/wise-batch-group.service';
 import { WiseStateMapper } from '../wise/services/wise-state.mapper';
 import { WiseTransferStateReducer } from '../wise/services/wise-transfer-state.reducer';
 import { WiseApiClient } from '../wise/wise-api.client';
@@ -95,6 +96,7 @@ import { WiseReconciliationService } from './wise-reconciliation.service';
     WiseApiClient,
     WiseStateMapper,
     WiseTransferStateReducer,
+    WiseBatchGroupService,
     WiseReconciliationService,
   ],
 })

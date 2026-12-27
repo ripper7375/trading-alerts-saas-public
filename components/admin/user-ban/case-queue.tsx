@@ -17,6 +17,8 @@ import {
 } from '@/lib/admin/user-ban/types';
 import { useLocale } from '@/lib/context/locale-context';
 
+import { BAN_CHANGED_EVENT } from './nav-badge';
+
 const TAB_LABELS: Record<BanTab, string> = {
   review: 'Needs review',
   active: 'Active bans',
@@ -55,6 +57,14 @@ export function BanCaseQueue({
     search: string;
     list: BanCaseList | null;
   } | null>(null);
+  const [changes, setChanges] = useState(0);
+
+  // A ban made from this page reloads the list.
+  useEffect(() => {
+    const changed = (): void => setChanges((count) => count + 1);
+    window.addEventListener(BAN_CHANGED_EVENT, changed);
+    return () => window.removeEventListener(BAN_CHANGED_EVENT, changed);
+  }, []);
 
   useEffect(() => {
     let stale = false;
@@ -74,7 +84,7 @@ export function BanCaseQueue({
     return () => {
       stale = true;
     };
-  }, [search]);
+  }, [search, changes]);
 
   const loading = answer?.search !== search;
   const list = loading ? null : answer.list;

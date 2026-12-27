@@ -123,7 +123,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         status: t.batch?.status || '',
       },
       commission: {
-        id: t.commission?.id || '',
+        // a released row keeps the id of the commission it was for
+        id: t.commission?.id || t.releasedCommissionId || '',
         commissionAmount: Number(t.commission?.commissionAmount || 0),
         affiliateProfileId: t.commission?.affiliateProfileId || '',
       },

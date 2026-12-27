@@ -4,6 +4,11 @@
  *   DRAFT --prepare--> NEW --complete--> AWAITING_MANUAL_FUNDING --mark-funded--> FUNDED
  *   DRAFT | NEW | AWAITING_MANUAL_FUNDING --cancel--> CANCELLED (claims released)
  *
+ * Wise cancels a batch group in its own time. A batch with a group becomes CANCELLED, and its claims
+ * are released, only once Wise reports the group CANCELLED. Until then the batch keeps its status,
+ * `cancelledAt` holds when the cancellation was requested, every other step is refused, and the
+ * admin presses Cancel again. (A `cancelled` webhook for one transfer still releases that item.)
+ *
  * Funding stays MANUAL (F37, Thailand). Nothing here marks a claim PAID: only Wise's
  * `outgoing_payment_sent` does (ResellerWiseReducer).
  *
@@ -41,6 +46,8 @@ import {
   PAYOUT_BATCH_STATUS,
   PAYOUT_ITEM_STATUS,
   PAYOUT_SOURCE_CURRENCY,
+  WISE_GROUP_CANCELLED,
+  WISE_GROUP_CANCELLING,
   WISE_TRANSFER_REJECTED_STATE,
   WISE_UNMOVED_STATES,
 } from './reseller-wise.constants';
@@ -64,6 +71,7 @@ export interface MarkResellerBatchFundedInput {
 interface WiseBatchGroupResponse {
   id: string;
   version?: number;
+  status?: string;
   payInDetails?: PayInInstruction[];
 }
 
@@ -82,6 +90,23 @@ const itemsWithTransfer = {
 
 function conflict(code: string, error: string): ConflictException {
   return new ConflictException({ error, code });
+}
+
+function cancelPending(): ConflictException {
+  return conflict(
+    'PAYOUT_BATCH_CANCEL_PENDING',
+    'Wise has not finished cancelling this batch. Press Cancel again later to release it.'
+  );
+}
+
+/** Refuses a step on a batch whose cancellation was requested and is not confirmed yet. */
+function assertNotCancelling(batch: {
+  status: string;
+  cancelledAt: Date | null;
+}): void {
+  if (batch.status !== PAYOUT_BATCH_STATUS.CANCELLED && batch.cancelledAt) {
+    throw cancelPending();
+  }
 }
 
 @Injectable()
@@ -164,6 +189,7 @@ export class ResellerWiseBatchService {
         'Only a draft batch can be prepared'
       );
     }
+    assertNotCancelling(batch);
 
     if (!batch.wiseBatchGroupId) {
       const group = await this.wiseApiClient.request<WiseBatchGroupResponse>(
@@ -274,6 +300,7 @@ export class ResellerWiseBatchService {
   /** Finalises the Wise batch group for manual funding. Idempotent once completed. */
   async complete(batchId: string, adminId: string) {
     const batch = await this.load(batchId);
+    assertNotCancelling(batch);
     if (
       batch.status === PAYOUT_BATCH_STATUS.AWAITING_MANUAL_FUNDING ||
       batch.status === PAYOUT_BATCH_STATUS.FUNDED
@@ -337,7 +364,11 @@ export class ResellerWiseBatchService {
         );
       }
       const moved = await tx.resellerPayoutBatch.updateMany({
-        where: { id: batch.id, status: PAYOUT_BATCH_STATUS.NEW },
+        where: {
+          id: batch.id,
+          status: PAYOUT_BATCH_STATUS.NEW,
+          cancelledAt: null,
+        },
         data: {
           status: PAYOUT_BATCH_STATUS.AWAITING_MANUAL_FUNDING,
           wiseVersion: response.version ?? version,
@@ -361,6 +392,7 @@ export class ResellerWiseBatchService {
   /** The admin's statement that the money was sent to Wise. Idempotent. */
   async markFunded(batchId: string, input: MarkResellerBatchFundedInput) {
     const batch = await this.load(batchId);
+    assertNotCancelling(batch);
     if (batch.status === PAYOUT_BATCH_STATUS.FUNDED) {
       return this.detail(batchId);
     }
@@ -375,6 +407,7 @@ export class ResellerWiseBatchService {
         where: {
           id: batch.id,
           status: PAYOUT_BATCH_STATUS.AWAITING_MANUAL_FUNDING,
+          cancelledAt: null,
         },
         data: {
           status: PAYOUT_BATCH_STATUS.FUNDED,
@@ -428,16 +461,10 @@ export class ResellerWiseBatchService {
     }
 
     if (batch.wiseBatchGroupId) {
-      const version = await this.currentVersion(
+      await this.cancelGroupAtWise(
+        batch.id,
         batch.wiseBatchGroupId,
         batch.wiseVersion
-      );
-      await this.wiseApiClient.request(
-        `/v3/profiles/${this.wiseConfig.profileId}/batch-groups/${batch.wiseBatchGroupId}`,
-        {
-          method: 'PATCH',
-          body: { status: 'MARKED_FOR_CANCELLATION', version },
-        }
       );
     }
 
@@ -446,7 +473,7 @@ export class ResellerWiseBatchService {
         where: { id: batch.id, status: { in: OPEN_BATCH_STATUSES } },
         data: {
           status: PAYOUT_BATCH_STATUS.CANCELLED,
-          cancelledAt: new Date(),
+          cancelledAt: batch.cancelledAt ?? new Date(),
         },
       });
       if (moved.count !== 1) {
@@ -469,14 +496,57 @@ export class ResellerWiseBatchService {
     return this.detail(batchId);
   }
 
+  /**
+   * Returns only when Wise reports the group CANCELLED, so the caller may release. Otherwise it
+   * records that the cancellation was requested and throws. The group is read first: a cancellation
+   * already under way (or done) is not asked for again, even if its answer never reached us.
+   */
+  private async cancelGroupAtWise(
+    batchId: string,
+    wiseBatchGroupId: string,
+    storedVersion: number | null
+  ): Promise<void> {
+    let group = await this.readGroup(wiseBatchGroupId);
+    if (
+      group?.status !== WISE_GROUP_CANCELLED &&
+      !WISE_GROUP_CANCELLING.includes(group?.status ?? '')
+    ) {
+      group = await this.wiseApiClient.request<WiseBatchGroupResponse>(
+        `/v3/profiles/${this.wiseConfig.profileId}/batch-groups/${wiseBatchGroupId}`,
+        {
+          method: 'PATCH',
+          body: {
+            status: WISE_GROUP_CANCELLED,
+            version: group?.version ?? storedVersion ?? 0,
+          },
+        }
+      );
+    }
+    if (group?.status === WISE_GROUP_CANCELLED) return;
+
+    await this.prisma.resellerPayoutBatch.updateMany({
+      where: {
+        id: batchId,
+        status: { in: OPEN_BATCH_STATUSES },
+        cancelledAt: null,
+      },
+      data: { cancelledAt: new Date() },
+    });
+    throw cancelPending();
+  }
+
+  private readGroup(wiseBatchGroupId: string): Promise<WiseBatchGroupResponse> {
+    return this.wiseApiClient.request<WiseBatchGroupResponse>(
+      `/v3/profiles/${this.wiseConfig.profileId}/batch-groups/${wiseBatchGroupId}`
+    );
+  }
+
   /** Wise's optimistic-concurrency version moves as transfers are added: read it, do not guess. */
   private async currentVersion(
     wiseBatchGroupId: string,
     stored: number | null
   ): Promise<number> {
-    const group = await this.wiseApiClient.request<WiseBatchGroupResponse>(
-      `/v3/profiles/${this.wiseConfig.profileId}/batch-groups/${wiseBatchGroupId}`
-    );
+    const group = await this.readGroup(wiseBatchGroupId);
     return group?.version ?? stored ?? 0;
   }
 

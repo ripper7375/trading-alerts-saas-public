@@ -119,6 +119,19 @@ export class WebhookEventProcessorService {
       };
     }
 
+    // A released row (its Wise batch was cancelled) pays no commission
+    const { commissionId } = transaction;
+    if (!commissionId) {
+      this.logger.error(
+        `Transaction ${transaction.transactionId} was released from its commission; nothing marked paid`
+      );
+      return {
+        processed: false,
+        eventType: event.event,
+        message: 'Transaction was released from its commission',
+      };
+    }
+
     // Atomically: complete transaction, mark commission PAID, and move the
     // affiliate's balance from pending to paid so dashboards stay accurate.
     const completed = await this.prisma.$transaction(async (tx) => {
@@ -137,7 +150,7 @@ export class WebhookEventProcessorService {
       if (claimed.count === 0) return false;
 
       const commission = await tx.commission.update({
-        where: { id: transaction.commissionId },
+        where: { id: commissionId },
         data: {
           status: 'PAID',
           paidAt: new Date(),

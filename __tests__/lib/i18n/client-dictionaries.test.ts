@@ -9,6 +9,8 @@
 import enGB from '@/lib/i18n/dictionaries/en-GB.json';
 import enUS from '@/lib/i18n/dictionaries/en-US.json';
 import overlay from '@/lib/i18n/overlays/en-US.json';
+import generatedBase from '@/lib/i18n/generated/en-GB.client.json';
+import { translate } from '@/lib/i18n/translate';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n/languages';
 import {
   BASE_DICTIONARY,
@@ -57,14 +59,15 @@ describe('the en-US overlay', () => {
 describe('peekDictionary', () => {
   it('has the base at once', () => {
     expect(peekDictionary('en-GB')).toBe(BASE_DICTIONARY);
-    expect(BASE_DICTIONARY).toBe(enGB);
+    // en-GB less what `t()` does not need: client-base-dictionary.test.ts.
+    expect(BASE_DICTIONARY).toBe(generatedBase);
   });
 
-  it('has en-US at once, equal to the full en-US file', () => {
+  it('has en-US at once: the base with the overlay on it', () => {
     const us = peekDictionary('en-US');
-    expect(us).toEqual(enUS);
+    expect(us).toEqual({ ...generatedBase, ...overlay });
     expect(us?.['Help Centre']).toBe('Help Center');
-    expect(BASE_DICTIONARY['Help Centre']).toBe('Help Centre');
+    expect(translate(BASE_DICTIONARY, 'Help Centre')).toBe('Help Centre');
     // One object, so a provider that asks twice gets the same identity.
     expect(peekDictionary('en-US')).toBe(us);
   });
@@ -118,7 +121,9 @@ describe('loadDictionary', () => {
 
   it('resolves at once for the base and the overlay', async () => {
     await expect(loadDictionary('en-GB')).resolves.toBe(BASE_DICTIONARY);
-    await expect(loadDictionary('en-US')).resolves.toEqual(enUS);
+    await expect(loadDictionary('en-US')).resolves.toBe(
+      peekDictionary('en-US')
+    );
   });
 
   it('preloads several languages', async () => {

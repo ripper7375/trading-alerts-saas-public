@@ -38,10 +38,11 @@ frontend UI. The recurring failure class is "new UI ships with zero locale wirin
   `lib/i18n/intake-refusal-messages.json`, a generated copy of the 10 `intake.refusal.*` keys of the
   dictionaries: after you change one of them run `node scripts/i18n/generate-intake-refusal-messages.cjs`
   (`__tests__/lib/i18n/intake-refusal-messages.test.ts` fails until you do). A route handler must not
-  reach `lib/i18n/get-dictionary.ts` (all 19 dictionaries, 6.5 MB) or any dictionary, directly or through
-  a module it imports: Turbopack gave every group of route handlers that reached it its own 7.8 MB chunk
-  and a 7.7 MB source map (62 MB of `.next`, 2026-11-23), and each copy grows by about 0.8 MB per
-  language added. `__tests__/lib/i18n/route-handlers-and-dictionaries.test.ts` fails and prints the
+  reach `lib/i18n/get-dictionary.ts` or any dictionary, directly or through a module it imports: its
+  function would carry all the dictionaries (about 10 MB). On the server they are read from disk, not
+  imported (2026-12-27: imported, Next.js bundled each one twice); keep it that way, in
+  `get-dictionary.ts` and in `dictionary-loaders.server.ts` (`#dictionary-loaders`, package.json
+  "imports"). `__tests__/lib/i18n/route-handlers-and-dictionaries.test.ts` fails and prints the
   chain of imports when one does; read a small generated file instead (`lib/i18n/world-gold-messages.json`
   is the other example). The AI chat panel's words (`chat.*`, 173 keys: Panel B and, since
   build step 7 part 9, Panel A's thread list as `chat.threads.*`, 28 keys; `components/chat/`) are held to one
@@ -56,6 +57,11 @@ frontend UI. The recurring failure class is "new UI ships with zero locale wirin
   measured per locale against `en-US` (ADR-099). The Free tier's recorded example (`config/reply/demo/<locale>.json`) is model output
   replayed from a recorded run, not dictionary text: it needs no key, and it is shown to a trader only when approved AND from a live run
   (`components/chat/demo-source.ts`).
+- **The browser's en-GB is generated:** `lib/i18n/generated/en-GB.client.json` leaves out every entry `t()`
+  can answer without (a key that is its own English; a dotted key whose English is the source fallback). Edit
+  texts in `dictionaries/en-GB.json`, then run `node scripts/i18n-build-client-base.js`
+  (`__tests__/lib/i18n/client-base-dictionary.test.ts` fails while the file is stale). Read texts through `t()`,
+  never by indexing `BASE_DICTIONARY`. A new key that matches its fallback does not change the file.
 - **Client Components:** `useLocale()` → `t()`, `formatCurrency()`, `formatDate()`,
   `formatDateTime()`. **Server Components:** `getServerLanguage()`/`getDictionary()`; for USD
   amounts `getServerLocalePreferences()` + `formatCurrencyAmount()` (`lib/country-config.ts`).
