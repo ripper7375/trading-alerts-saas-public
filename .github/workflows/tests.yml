@@ -144,43 +144,8 @@ jobs:
         env:
           SKIP_ENV_VALIDATION: true
 
-      - name: Check bundle size
-        run: |
-          # The measured figure is the shipped build output: .next WITHOUT .next/cache and
-          # WITHOUT source maps (*.map).
-          # .next/cache is Turbopack's build cache (written by default since Next.js 16.3, never
-          # read on a fresh CI runner, not part of a deployment) and it moved by about 100 MB with
-          # a Next.js upgrade alone. The pattern is anchored (.next/cache) so a route folder named
-          # "cache" still counts. Source maps are not listed in any .nft.json file trace, so they
-          # are not part of the deployed functions. Keep these thresholds in step with
-          # bundle-monitor.yml.
-          BUNDLE_SIZE=$(du -sm --exclude=.next/cache --exclude='*.map' .next/ | cut -f1)
-          WITH_MAPS_SIZE=$(du -sm --exclude=.next/cache .next/ | cut -f1)
-          CACHE_SIZE=$(du -sm .next/cache 2>/dev/null | cut -f1)
-          echo "📊 Bundle size (without .next/cache and source maps): ${BUNDLE_SIZE}MB"
-          echo "ℹ️ Not counted: source maps $((WITH_MAPS_SIZE - BUNDLE_SIZE))MB, .next/cache ${CACHE_SIZE:-0}MB"
-
-          # Bundle size thresholds (MB, .next without .next/cache and *.map):
-          # - Target: <120MB
-          # - Acceptable: <135MB
-          # - Warning: <145MB
-          # - Critical: <=150MB
-          # - Panic: >150MB (hard fail - requires immediate action)
-
-          if [ $BUNDLE_SIZE -gt 150 ]; then
-            echo "❌ PANIC: Bundle size exceeds 150MB - immediate action required!"
-            exit 1
-          elif [ $BUNDLE_SIZE -ge 145 ]; then
-            echo "🚨 CRITICAL: Bundle size is 145MB or more, nearing the 150MB panic threshold"
-          elif [ $BUNDLE_SIZE -ge 135 ]; then
-            echo "⚠️ WARNING: Bundle size is 135MB or more"
-          elif [ $BUNDLE_SIZE -ge 120 ]; then
-            echo "ℹ️ INFO: Bundle size above 120MB target, within normal limits"
-          else
-            echo "✅ EXCELLENT: Bundle size under 120MB target!"
-          fi
-
-          echo "✅ Bundle size check passed"
+      # Bundle size is checked once, by .github/workflows/bundle-monitor.yml
+      # against bundle-budget.json.
 
   test-summary:
     name: Test Summary

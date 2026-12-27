@@ -61,13 +61,14 @@ related_docs:
   and installs Python 3.11 with `pyyaml==6.0.2 jsonschema==4.25.0` (its sensor specs skip silently without them). It runs on GitHub on every push (green for all three at `1f680cfb`).
   Three image jobs (`operation-service image`, `railway-gateway-image`, `money-service-image`) also build the Dockerfiles and start the containers.
   No `npm run lint` for the gateway: the script matches no files. Report: `docs/handoffs/2026-10-16-nestjs-tier0-tier2-execution.md`.
-- **The bundle checks measure the shipped `.next`, not the build cache or source maps** (2026-11-23,
-  maps 2026-12-27): `.github/workflows/bundle-monitor.yml` and the `build-check` job of
-  `.github/workflows/tests.yml` take `du -sm --exclude=.next/cache --exclude='*.map' .next/`: good under
-  120 MB, acceptable under 135, warning under 145, critical up to 150, panic above 150 (the only status that
-  fails). The thresholds sit in both files; keep them in step. `.next/cache` and the maps (about 102 MB
-  locally, listed in no `.nft.json` trace) are printed, not gated. A route handler or `proxy.ts` must not reach `lib/i18n/dictionaries`: each route group would get
-  its own 7.8 MB copy (62 MB with source maps); the guard is
+- **One bundle budget gate** (2026-12-27): the `Monitor Bundle Size` job of
+  `.github/workflows/bundle-monitor.yml` runs `scripts/ci/bundle-budget.mjs` after the build and fails
+  when a measure passes its limit in `bundle-budget.json`: the files the pages carry, the files the API
+  routes carry (Vercel packs the two into separate functions), browser JavaScript (gzip), and `.next`
+  without cache and source maps. It also fails when a dictionary is bundled into a server chunk, an API
+  route traces one, or a fixture or document folder is traced. Raise a limit only in the PR that needs
+  it, with the reason. It is not a required check unless the ruleset lists it. A route handler or
+  `proxy.ts` must not reach `lib/i18n/dictionaries` or `get-dictionary.ts`; the guard is
   `__tests__/lib/i18n/route-handlers-and-dictionaries.test.ts`. Story: the 2026-11-23 session entry in
   [current-state](../state/current-state.md), [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537)
   and [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536).
