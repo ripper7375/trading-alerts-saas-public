@@ -1,8 +1,13 @@
-# Two-computer update reminder (binding when `main` has new commits)
+# catch-up: the two-computer update (binding when `main` has new commits)
 
 Davin works on two computers. Syncthing mirrors the working files but never `.git`, so git on each
 computer has to be moved separately. Give him the three steps so he does not forget. This applies to
 every agent: Claude Code, Codex, Antigravity. Approved by Davin on 2026-12-26.
+
+**Name (Davin, 2026-12-27):** these three steps are **catch-up**. When Davin says "ทำ catch-up", or an
+agent tells him to "ทำ catch-up", both mean exactly this. **realign** is the other procedure, for the
+cases where catch-up stops. Design, history and how to change the system:
+`davintrade-git-catch-up/git-catch-up-manifest-work-completion.md` (untracked, main checkout only).
 
 ## When to tell him
 
