@@ -224,14 +224,12 @@ export async function searchBanCandidates(q: string): Promise<BanCandidate[]> {
   });
   if (users.length === 0) return [];
 
-  const where = { userId: { in: users.map((user) => user.id) } };
-  const [affiliates, resellers] = await Promise.all([
-    prisma.affiliateProfile.findMany({ where, select: { userId: true } }),
-    prisma.resellerProfile.findMany({ where, select: { userId: true } }),
-  ]);
-  const partners = new Set(
-    [...affiliates, ...resellers].map((row) => row.userId)
-  );
+  // Only a reseller is still refused: a ban holds an affiliate's payouts.
+  const resellers = await prisma.resellerProfile.findMany({
+    where: { userId: { in: users.map((user) => user.id) } },
+    select: { userId: true },
+  });
+  const partners = new Set(resellers.map((row) => row.userId));
   const blocked = (user: (typeof users)[number]): BanBlock => {
     if (user.role === 'ADMIN') return 'ADMIN';
     if (user.accountStatus !== 'ACTIVE') return user.accountStatus;

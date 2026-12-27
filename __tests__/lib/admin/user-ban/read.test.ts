@@ -523,22 +523,28 @@ describe('searchBanCandidates', () => {
       found('boss', { role: 'ADMIN' }),
       found('aff'),
       found('res'),
+      found('both'),
       found('gone', { accountStatus: 'BANNED' }),
       found('closed', { accountStatus: 'TERMINATED' }),
     ]);
     mockAffiliateFindMany.mockResolvedValue([
       { userId: 'aff' },
+      { userId: 'both' },
       { userId: 'gone' },
     ]);
-    mockResellerFindMany.mockResolvedValue([{ userId: 'res' }]);
+    mockResellerFindMany.mockResolvedValue([
+      { userId: 'res' },
+      { userId: 'both' },
+    ]);
 
     const result = await searchBanCandidates('a');
 
     expect(result.map((user) => [user.id, user.blocked])).toEqual([
       ['plain', null],
       ['boss', 'ADMIN'],
-      ['aff', 'PARTNER'],
+      ['aff', null],
       ['res', 'PARTNER'],
+      ['both', 'PARTNER'],
       ['gone', 'BANNED'],
       ['closed', 'TERMINATED'],
     ]);
