@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "فتح",
   "admin.resellerPayouts.claims": "المطالبات",
   "admin.resellerPayouts.final_sweep": "دفعة أخيرة",
+  "admin.resellerPayouts.held_not_active": "حساب الموزّع غير نشط",
   "admin.resellerPayouts.held_tax_doc": "المستند الضريبي غير موثَّق",
   "admin.resellerPayouts.held_no_recipient": "لا يوجد حساب Wise صالح",
   "admin.resellerPayouts.held_bank_change": "تغيّرت البيانات المصرفية خلال آخر 72 ساعة",

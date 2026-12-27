@@ -4,6 +4,7 @@
  *
  * Every gate is checked BEFORE a claim is linked, so a held or rolled-over claim stays
  * `payoutItemId = null` and is picked up again next month with no other work:
+ *   0. the reseller's profile is ACTIVE;
  *   1. tax document VERIFIED or NOT_REQUIRED;
  *   2. an ACTIVE Wise recipient, not inside the 72-hour hold after a change;
  *   3. no earlier transfer still `bounced_back` (its money is neither delivered nor refunded);
@@ -29,6 +30,7 @@ import {
   SYSTEM_CRON_ACTOR,
   TAX_DOC_PAYABLE,
 } from '../reseller.constants';
+import { isResellerActive } from '../reseller-hold';
 
 import { payoutPeriodFor } from './payout-period';
 import {
@@ -142,7 +144,7 @@ export class ResellerPayoutPlannerService {
       if (group.cents <= 0) continue;
       const profile = await db.resellerProfile.findUnique({
         where: { id: resellerId },
-        select: { userId: true, taxDocStatus: true },
+        select: { userId: true, status: true, taxDocStatus: true },
       });
       if (!profile) continue;
 
@@ -156,6 +158,10 @@ export class ResellerPayoutPlannerService {
         });
       };
 
+      if (!isResellerActive(profile.status)) {
+        hold(PAYOUT_HELD_REASON.NOT_ACTIVE);
+        continue;
+      }
       if (
         !(TAX_DOC_PAYABLE as readonly string[]).includes(profile.taxDocStatus)
       ) {
@@ -217,8 +223,8 @@ export class ResellerPayoutPlannerService {
   }
 
   /**
-   * Decision D18: the reseller's contracts are over (EXPIRED / TERMINATED_CONVENIENCE, no ACTIVE or
-   * SCHEDULED renewal) and no claim or reject window can still be open.
+   * Decision D18: the reseller's contracts are over (EXPIRED / TERMINATED_CONVENIENCE, no ACTIVE
+   * contract and no renewal that can still start) and no claim or reject window can still be open.
    */
   async isFinalPayoutDue(
     resellerId: string,
@@ -250,13 +256,18 @@ export class ResellerPayoutPlannerService {
       contracts.some(
         (c) =>
           c.status === CONTRACT_STATUS.ACTIVE ||
-          c.status === CONTRACT_STATUS.SCHEDULED
+          // a renewal whose term lapsed while its reseller was on hold never starts
+          (c.status === CONTRACT_STATUS.SCHEDULED &&
+            c.endDate.getTime() > now.getTime())
       )
     ) {
       return false;
     }
+    // a SCHEDULED renewal left here never ran, so no claim window can come from it
     const monthly = contracts.filter(
-      (c) => c.bonusPayoutTerms === MONTHLY_PAYOUT_TERMS
+      (c) =>
+        c.status !== CONTRACT_STATUS.SCHEDULED &&
+        c.bonusPayoutTerms === MONTHLY_PAYOUT_TERMS
     );
     const ended = monthly.some(
       (c) =>

@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "Buka",
   "admin.resellerPayouts.claims": "Klaim",
   "admin.resellerPayouts.final_sweep": "Pembayaran akhir",
+  "admin.resellerPayouts.held_not_active": "Akun reseller tidak aktif",
   "admin.resellerPayouts.held_tax_doc": "Dokumen pajak belum diverifikasi",
   "admin.resellerPayouts.held_no_recipient": "Tidak ada rekening Wise yang dapat dipakai",
   "admin.resellerPayouts.held_bank_change": "Data bank diubah dalam 72 jam terakhir",

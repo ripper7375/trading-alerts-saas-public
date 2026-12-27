@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "Öffnen",
   "admin.resellerPayouts.claims": "Ansprüche",
   "admin.resellerPayouts.final_sweep": "Abschlusszahlung",
+  "admin.resellerPayouts.held_not_active": "Reseller-Konto ist nicht aktiv",
   "admin.resellerPayouts.held_tax_doc": "Steuerdokument nicht verifiziert",
   "admin.resellerPayouts.held_no_recipient": "Kein nutzbares Wise-Bankkonto",
   "admin.resellerPayouts.held_bank_change": "Bankdaten in den letzten 72 Stunden geändert",

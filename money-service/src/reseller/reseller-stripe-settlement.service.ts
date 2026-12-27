@@ -13,6 +13,8 @@
  * that would start a Stripe retry storm):
  *  - paid + USD + `amount_total` equal to the settlement total, else the settlement goes to
  *    NEEDS_REVIEW (`AMOUNT_MISMATCH`) with the payment ids recorded;
+ *  - a reseller whose profile is not ACTIVE gets nothing unlocked: NEEDS_REVIEW
+ *    (`RESELLER_NOT_ACTIVE`), for an operator to refund in Stripe;
  *  - PENDING_VERIFICATION -> CONFIRMED and PENDING_PAYMENT -> ACTIVE in ONE transaction; a short
  *    unlock rolls the whole transaction back and the settlement goes to NEEDS_REVIEW
  *    (`CODE_COUNT_MISMATCH`) in a second one. The database trigger only allows
@@ -42,6 +44,7 @@ import {
   WEBHOOK_ACTOR_ID,
   WEBHOOK_ACTOR_ROLE,
 } from './reseller.constants';
+import { isResellerActive } from './reseller-hold';
 
 export type WholesaleCheckoutOutcome =
   | 'CONFIRMED'
@@ -153,6 +156,15 @@ export class ResellerStripeSettlementService {
     const received = centsToDecimalString(session.amount_total ?? 0);
 
     return this.prisma.$transaction(async (tx) => {
+      // a checkout opened before the hold can still be paid
+      const profile = await tx.resellerProfile.findUnique({
+        where: { id: settlement.resellerId },
+        select: { status: true },
+      });
+      if (!isResellerActive(profile?.status)) {
+        throw new ReviewNeeded('RESELLER_NOT_ACTIVE');
+      }
+
       const contract = await tx.resellerContract.findUnique({
         where: { id: settlement.contractId },
       });

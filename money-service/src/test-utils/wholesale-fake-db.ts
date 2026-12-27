@@ -1,5 +1,5 @@
 /**
- * An in-memory stand-in for the four reseller tables the Stripe wholesale webhook touches, shared
+ * An in-memory stand-in for the five reseller tables the Stripe wholesale webhook touches, shared
  * by the monolith suite (`__tests__/lib/reseller/stripe-wholesale-parity.test.ts`) and
  * money-service's spec. THIS FILE AND `stripe-wholesale-scenarios.json` EXIST AS BYTE-IDENTICAL
  * COPIES in both trees (`money-service/src/test-utils/`); the parity suite compares their hashes,
@@ -21,6 +21,7 @@ export interface WholesaleScenario {
   initial: {
     settlement?: Row;
     contract?: Row;
+    profile?: Row;
     codes?: Row[];
   };
   event: { type: 'checkout'; session: Row } | { type: 'reversal'; input: Row };
@@ -35,7 +36,13 @@ export interface WholesaleScenario {
 
 export interface WholesaleScenarioFile {
   version: number;
-  base: { settlement: Row; contract: Row; code: Row; session: Row };
+  base: {
+    settlement: Row;
+    contract: Row;
+    profile: Row;
+    code: Row;
+    session: Row;
+  };
   scenarios: WholesaleScenario[];
 }
 
@@ -74,6 +81,7 @@ export interface FakeState {
   settlements: Row[];
   codes: Row[];
   contracts: Row[];
+  profiles: Row[];
   audit: Row[];
 }
 
@@ -96,6 +104,7 @@ export function createWholesaleFakeDb(
         ),
       },
     ],
+    profiles: [{ ...base.profile, ...(scenario.initial.profile ?? {}) }],
     codes: (scenario.initial.codes ?? []).map((code) => ({
       ...base.code,
       ...code,
@@ -174,6 +183,12 @@ export function createWholesaleFakeDb(
         return found ? clone(found) : null;
       },
     },
+    resellerProfile: {
+      findUnique: async ({ where }: { where: Row }) => {
+        const found = live.profiles.find((row) => matches(row, where));
+        return found ? clone(found) : null;
+      },
+    },
     resellerAuditLog: {
       create: async ({ data }: { data: Row }) => {
         live.audit.push(clone(data));
@@ -188,6 +203,7 @@ export function createWholesaleFakeDb(
         live.settlements = snapshot.settlements;
         live.codes = snapshot.codes;
         live.contracts = snapshot.contracts;
+        live.profiles = snapshot.profiles;
         live.audit = snapshot.audit;
         throw error;
       }

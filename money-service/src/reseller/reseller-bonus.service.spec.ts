@@ -191,6 +191,7 @@ describe('ResellerBonusService.decideBonusClaim', () => {
     } as never);
     prisma.resellerProfile.findUnique.mockResolvedValue({
       id: 'res-1',
+      status: 'ACTIVE',
       taxDocStatus: opts.tax ?? 'VERIFIED',
       payoutWalletTrc20: opts.wallet ?? null,
     } as never);

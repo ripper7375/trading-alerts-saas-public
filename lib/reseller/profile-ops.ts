@@ -130,7 +130,7 @@ export async function patchReseller(
   const row = await prisma.$transaction(async (tx) => {
     const current = await tx.resellerProfile.findUnique({
       where: { id },
-      select: { id: true, status: true },
+      select: { id: true, userId: true, status: true },
     });
     if (!current) {
       throw new AdminApiError(404, 'NOT_FOUND', 'Reseller not found');
@@ -164,6 +164,18 @@ export async function patchReseller(
             409,
             'INVALID_STATE',
             'Only a suspended reseller can be reactivated'
+          );
+        }
+        // Reactivating releases held money, so the account behind the profile must be allowed first
+        const owner = await tx.user.findUnique({
+          where: { id: current.userId },
+          select: { accountStatus: true },
+        });
+        if (owner?.accountStatus !== 'ACTIVE') {
+          throw new AdminApiError(
+            409,
+            'ACCOUNT_NOT_ACTIVE',
+            'The account is banned or closed. Unban it before reactivating.'
           );
         }
         data = { status: 'ACTIVE', suspendedAt: null, suspensionReason: null };

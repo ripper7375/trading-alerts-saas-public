@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "開く",
   "admin.resellerPayouts.claims": "申請",
   "admin.resellerPayouts.final_sweep": "最終支払い",
+  "admin.resellerPayouts.held_not_active": "再販業者のアカウントが有効ではありません",
   "admin.resellerPayouts.held_tax_doc": "税務書類が未確認",
   "admin.resellerPayouts.held_no_recipient": "利用できる Wise 口座がありません",
   "admin.resellerPayouts.held_bank_change": "過去72時間以内に銀行情報が変更されました",
