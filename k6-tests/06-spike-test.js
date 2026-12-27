@@ -4,7 +4,12 @@
  * Tests how the system handles sudden traffic spikes.
  * Simulates a scenario where traffic increases 10x suddenly.
  *
- * Target: System doesn't crash, recovers after spike, rate limiting works
+ * All requests are anonymous GETs and write nothing. Each endpoint has one
+ * correct answer: the public ones answer 200, the protected ones refuse with
+ * 401. A 429 (a firewall or rate limit in front of the app) is accepted, but not
+ * for half of the requests or more.
+ *
+ * Target: System doesn't crash, recovers after spike, keeps answering correctly
  *
  * @example Run locally:
  *   k6 run k6-tests/06-spike-test.js
@@ -12,15 +17,53 @@
 
 import http from 'k6/http';
 import { check, sleep, group } from 'k6';
-import { Counter, Rate, Trend } from 'k6/metrics';
+import { Rate } from 'k6/metrics';
 import { BASE_URL, THRESHOLDS, HEADERS, logConfig } from './config.js';
 
 // Custom metrics
-const requestsSuccess = new Counter('requests_success');
-const requestsRateLimited = new Counter('requests_rate_limited');
-const requestsFailed = new Counter('requests_failed');
-const responseTime = new Trend('response_time');
 const successRate = new Rate('success_rate');
+const rateLimited = new Rate('rate_limited');
+
+// Mix of endpoints to test system holistically. The weights add up to 1.
+const ENDPOINTS = [
+  {
+    name: 'health',
+    path: '/api/disbursement/health',
+    weight: 0.4,
+    status: 200,
+    body: (b) => b.status === 'healthy',
+  },
+  {
+    name: 'capabilities',
+    path: '/api/config/capabilities',
+    weight: 0.2,
+    status: 200,
+    body: (b) =>
+      b.schemaVersion === 1 &&
+      !!b.tiers &&
+      Array.isArray(b.tiers.symbols) &&
+      b.tiers.symbols.includes('XAUUSD'),
+  },
+  {
+    name: 'symbols',
+    path: '/api/tier/symbols',
+    weight: 0.2,
+    status: 401,
+    body: (b) => b.error === 'Unauthorized',
+  },
+  {
+    name: 'alerts',
+    path: '/api/alerts',
+    weight: 0.2,
+    status: 401,
+    body: (b) => b.code === 'UNAUTHORIZED',
+  },
+];
+
+const contractThresholds = {};
+ENDPOINTS.forEach((endpoint) => {
+  contractThresholds[`checks{contract:${endpoint.name}}`] = ['rate>0.95'];
+});
 
 export const options = {
   // Spike pattern: normal -> spike -> normal -> ramp down
@@ -33,10 +76,12 @@ export const options = {
     { duration: '10s', target: 0 }, // Ramp down
   ],
 
-  // More lenient thresholds for spike test
+  // More lenient thresholds for spike test. A wrong answer must fail the run.
   thresholds: {
     ...THRESHOLDS.spike,
+    ...contractThresholds,
     success_rate: ['rate>0.80'], // Allow 20% degradation during spike
+    rate_limited: ['rate<0.5'],
   },
 
   // Tags
@@ -46,117 +91,89 @@ export const options = {
   },
 };
 
+/** The answer this endpoint must give. A 429 is allowed wherever it appears. */
+function request(endpoint, tags) {
+  return http.get(`${BASE_URL}${endpoint.path}`, {
+    headers: HEADERS.json,
+    tags: { name: `GET ${endpoint.path}`, ...tags },
+    responseCallback: http.expectedStatuses(endpoint.status, 429),
+    timeout: '10s',
+  });
+}
+
+function isCorrect(endpoint, res) {
+  if (res.status !== endpoint.status) return false;
+  try {
+    return endpoint.body(JSON.parse(res.body));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Setup
  */
 export function setup() {
   logConfig();
 
-  // Verify endpoints are accessible before spike
-  const endpoints = [
-    '/api/disbursement/health',
-    '/api/watchlist',
-    '/api/tier/symbols',
-  ];
-
-  endpoints.forEach((endpoint) => {
-    const res = http.get(`${BASE_URL}${endpoint}`, {
-      headers: HEADERS.json,
-      timeout: '5s',
-    });
-    console.log(`Pre-test ${endpoint}: ${res.status}`);
+  // Show how each endpoint answers before the spike
+  ENDPOINTS.forEach((endpoint) => {
+    const res = request(endpoint, {});
+    console.log(
+      `Pre-test ${endpoint.path}: ${res.status} (expected ${endpoint.status})`
+    );
   });
 
   console.log('Starting spike test...');
-  console.log('WARNING: This test will generate high load. Monitor your system!');
+  console.log(
+    'WARNING: This test will generate high load. Monitor your system!'
+  );
 
-  return {
-    startTime: new Date().toISOString(),
-    phase: 'setup',
-  };
+  return { startTime: new Date().toISOString() };
 }
 
 /**
  * Main test function
  */
 export default function () {
-  // Determine current phase based on iteration timing
-  // This helps in analyzing results by phase
-  const currentVUs = __VU;
-  const isSpike = currentVUs > 50;
-
-  // Mix of endpoints to test system holistically
-  const endpoints = [
-    { path: '/api/disbursement/health', weight: 0.3, name: 'health' },
-    { path: '/api/watchlist', weight: 0.3, name: 'watchlist' },
-    { path: '/api/tier/symbols', weight: 0.2, name: 'symbols' },
-    { path: '/api/alerts', weight: 0.2, name: 'alerts' },
-  ];
-
   // Select endpoint based on weight
   const rand = Math.random();
   let cumWeight = 0;
-  let selectedEndpoint = endpoints[0];
+  const endpoint =
+    ENDPOINTS.find((ep) => {
+      cumWeight += ep.weight;
+      return rand <= cumWeight;
+    }) || ENDPOINTS[0];
 
-  for (const ep of endpoints) {
-    cumWeight += ep.weight;
-    if (rand <= cumWeight) {
-      selectedEndpoint = ep;
-      break;
-    }
-  }
-
-  group(`Request: ${selectedEndpoint.name}`, function () {
-    const startTime = new Date();
-
-    const res = http.get(`${BASE_URL}${selectedEndpoint.path}`, {
-      headers: HEADERS.json,
-      tags: {
-        name: `GET ${selectedEndpoint.path}`,
-        endpoint: selectedEndpoint.name,
-        phase: isSpike ? 'spike' : 'normal',
-      },
-      timeout: '10s',
+  group(`Request: ${endpoint.name}`, function () {
+    const res = request(endpoint, {
+      endpoint: endpoint.name,
+      phase: __VU > 50 ? 'spike' : 'normal',
     });
 
-    const duration = new Date() - startTime;
-    responseTime.add(duration);
+    const limited = res.status === 429;
+    rateLimited.add(limited);
 
-    // Categorize response
-    if (res.status === 200) {
-      requestsSuccess.add(1);
-      successRate.add(true);
-    } else if (res.status === 429) {
-      // Rate limited - this is expected during spike
-      requestsRateLimited.add(1);
-      successRate.add(true); // Rate limiting is correct behavior
-    } else if (res.status === 401) {
-      // Unauthorized - expected for protected endpoints
-      requestsSuccess.add(1);
+    if (limited) {
       successRate.add(true);
     } else {
-      requestsFailed.add(1);
-      successRate.add(false);
+      successRate.add(
+        check(
+          res,
+          { 'answers correctly': (r) => isCorrect(endpoint, r) },
+          { contract: endpoint.name }
+        )
+      );
     }
-
-    // Checks
-    check(res, {
-      'status is 200, 401, or 429': (r) => [200, 401, 429].includes(r.status),
-      'response received': (r) => r.body && r.body.length > 0,
-      'response time < 1000ms': (r) => r.timings.duration < 1000,
-    });
 
     // Log concerning responses
     if (res.status >= 500) {
-      console.log(
-        `Server error: ${selectedEndpoint.path} returned ${res.status}`
-      );
+      console.log(`Server error: ${endpoint.path} returned ${res.status}`);
     }
   });
 
   // Shorter sleep during spike to increase load
-  const sleepTime = Math.random() * 0.5 + 0.5; // 0.5-1 second
-  sleep(sleepTime);
+  sleep(Math.random() * 0.5 + 0.5); // 0.5-1 second
 }
 
 /**

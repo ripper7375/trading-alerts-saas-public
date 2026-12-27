@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-12-25
+updated_at: 2026-12-27
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -56,12 +56,11 @@ search it with `Grep` instead of bulk-reading.
   deduction before transfer, the payee's tax ID, the WHT certificate (50 ทวิ), monthly filing and remittance to
   the Revenue Department, a ledger and reports. Ask the accountant first whether and at what rate it applies.
   The two admin payment screens say so (`WhtNotice`, `app/admin/resellers/_lib/ui.tsx`).
-- **Reseller View Bonus v2 M4 (2026-12-23) - OPEN (Davin):** draft PR from `feat/reseller-view-bonus-m4`, not merged.
-  `20261222030000` and `20261222040000` are applied to `<PROD_DB>` (Davin, 2026-12-23). Needs: sign off the
-  `money-service` change before the merge, and Pre-M4 (Wise Business USD batch groups) before
-  `RESELLER_WISE_PAYOUT_ENABLED=true`. See the [handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m4.md).
-  Also before it goes on (2026-12-27): try a batch cancel in the Wise sandbox; the fix (claims released only on
-  group `CANCELLED`, Cancel pressed again while Wise works) is tested against Wise's docs, not Wise.
+- **Reseller View Bonus v2 M4 (2026-12-23) - OPEN (Davin):** merged
+  ([PR #641](https://github.com/ripper7375/trading-alerts-saas-public/pull/641)). Before `RESELLER_WISE_PAYOUT_ENABLED=true`:
+  Pre-M4 (Wise Business USD batch groups), and try a batch cancel in the Wise sandbox (2026-12-27: the fix, claims
+  released only on group `CANCELLED`, is tested against Wise's docs, not Wise).
+  [Handoff](../../docs/handoffs/2026-12-22-reseller-view-bonus-m4.md).
 - **Payout-change notice says "affiliate account" (2026-12-23) - deferred by Davin to the M0 / polish follow-up:** fix
   before `RESELLER_WISE_PAYOUT_ENABLED` goes on (`operation-service` email `payoutDetails.body` and the in-app alert,
   all locales; `lib/email/i18n/` is its byte twin).
@@ -116,9 +115,11 @@ search it with `Grep` instead of bulk-reading.
 
 - **Admin sign-in finding (2026-11-26) — OPEN (Davin):** read, not tested. Details are only in the gitignored
   `davintrade-pre-launch-security-check-lists/` (note dated 2026-11-26).
-- **Ruleset Stage 2 on `main` (2026-11-21) — OPEN (Davin):** Stage 1 (`27789976`, no delete/force-push)
-  is active. Stage 2 (PR required + checks) is drafted in gitignored
-  `davintrade-security-monitoring-pipeline/rulesets/README.md` and needs Davin's explicit sign-off.
+- **Checks on `main` (2026-12-27) — OPEN (Davin, optional):** ruleset `27789976` requires a PR and `merge-gate`.
+  `Monitor Bundle Size` is not required, so over budget only turns it red; add it to block the merge. A wanted increase
+  goes into `bundle-budget.json` in the same PR.
+- **Load tests (2026-12-27) — OPEN (Davin, when there is a target):** the weekly run is skipped until the
+  `STAGING_URL` secret and the `LOAD_TEST_SCHEDULE_ENABLED=true` variable are set.
 - **Dependabot non-prod triage (2026-11-21) — WATCH OPEN (Davin):** [PR #520](https://github.com/ripper7375/trading-alerts-saas-public/pull/520)
   cleared 5,408 non-prod alerts (90 live remain). 2026-12-23: Davin replaced `DEPENDABOT_TRIAGE_TOKEN` (90-day expiry)
   and run `51325453982` succeeded (`failed=0`, 91 live remain). Open: (1) confirm the daily run (`17 19 * * *` UTC)
@@ -159,11 +160,11 @@ search it with `Grep` instead of bulk-reading.
   other three services (no variable, Railway default `0`, read 2026-11-30). Steps:
   [railway-services-deploy](../../docs/runbooks/railway-services-deploy.md).
 - **Node.js security release of 2026-12-09, floor `22.24.0` / `24.24.0` — OPEN (Davin):** Railway is done (build logs of
-  2026-12-25 pull `24.24.0`). **Open:** dev machines (computer 1 read `24.22.3` on 2026-12-25; computer 2 not read);
+  2026-12-25 pull `24.24.0`). **Open:** dev machines (computer 1 read `24.22.3` on 2026-12-25; computer 2 is on `24.24.0`, read 2026-12-27);
   the Vercel patch (not read); the chat VPS image (restore checklist below); `node_runtime_floors` in
   `security/security-inventory.yaml` still `24.22.3` / `22.23.5` (`security-override` PR).
-- **pnpm CVE-2026-145650 (2026-12-08) — NOT AFFECTED, 2 reads open (Davin):** `pnpm --version` on computer 2; Vercel
-  and Railway install settings. Any move to pnpm 12 must be `>= 12.10.0`. [Details](./history/waiting-on-details-archive-2026-12-15.md).
+- **pnpm CVE-2026-145650 (2026-12-08) — NOT AFFECTED, 1 read open (Davin):** Vercel and Railway install settings
+  (computer 2 runs `10.34.9`, read 2026-12-27). Any move to pnpm 12 must be `>= 12.10.0`. [Details](./history/waiting-on-details-archive-2026-12-15.md).
 - **Railway Config as Code cutoff 2027-01-01 — nothing has to move (Davin: optional):** after the first deploy past
   the cutoff, check the build log shows the Dockerfile and the worker still checks alerts. [Details](./history/waiting-on-details-archive-2026-12-15.md).
 - **Credential clean-up leftovers (2026-10-31) — OPEN (Davin):**

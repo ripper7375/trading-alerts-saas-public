@@ -48,7 +48,8 @@ Full historical details of earlier builds live in
   link fix are pushed, deployed and verified live on Production (2026-12-17, `origin/main` at `11ec21ac`).
 - **Bundle & Billing/DB Wave 2:** [PR #537](https://github.com/ripper7375/trading-alerts-saas-public/pull/537) +
   [PR #536](https://github.com/ripper7375/trading-alerts-saas-public/pull/536) cut measured `.next`
-  from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built.
+  from 546 MB to 179 MB; Manage Subscription S1–S4 & DB Wave 2 (Units R, U, P-operation, F4) built. 2026-12-27:
+  the deployed pages function went from 42.5 to 31.0 MB and `bundle-budget.json` caps it (PRs 696, 702, 704, 706).
 - **Charts & Auth hardening (2026-11-28):**
   [PR #542](https://github.com/ripper7375/trading-alerts-saas-public/pull/542) (`8df7591e`) shipped terminal
   news/event vertical lines (`EventVerticalLine`), right margin (12 candles; 36 slots with M5 overlay), TF lock,
@@ -72,6 +73,8 @@ Full historical details of earlier builds live in
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
 - **User ban (2026-12-27):** UB-1 to UB-3 and the affiliate payout hold are merged; partner accounts are still
   refused. Design and orders are private (gitignored folder `davintrade-user-ban/`).
+- **Reseller public page (2026-12-27):** `/reseller` follows the current workflow
+  ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)).
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
   untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
@@ -94,15 +97,16 @@ Full historical details of earlier builds live in
 > OAuth) until UB-4. Terminate was not tried; the payout hold has held no one yet. `npx prisma` fails in some
 > worktrees ("Cannot find module"): run `node node_modules/prisma/build/index.js`.
 
-<!-- session 2026-12-26 user-ban-progress-and-merge-queue -->
+<!-- session 2026-12-27 bundle-size-and-load-tests -->
 
-> **User ban: foundations, enforcement, the admin sign-in and the read-only admin console (UB-1, UB-2, UB-3a, UB-3b)
-> are on `main`; no real account has been banned (2026-12-26).**
-> **Needs from Davin:** nothing for the merged work; before the first real ban see [waiting-on](./waiting-on.md).
-> **Changed & verified:** PRs #621 and #624 (schema, shared code), #654 and #668 (refusal at every gate; ban, unban and
-> terminate), #679 (`f2d42860`, admin sign-in for the ban routes, which no longer accept the service token) and #688
-> (`e130823d`, case lists and a case page, no action buttons). The merge queue of 2026-12-25 (#681, #679, #682, #683,
-> #684) is merged and deployed; after it `operation-service` answered `/health` 200, and the ban route had answered
-> 401 without credentials.
-> **Unconfirmed / found:** no ban and no admin-session call was made on Production; the console and #683 (global error
-> page) were not opened in a browser there. Actions in the console are the next step.
+> **Deployed bundle cut and capped, load tests can now fail (2026-12-27): PRs 696, 698, 701, 702, 704, 705, 706 and
+> 707 are merged (`8ccdcfed`).**
+> **Needs from Davin:** nothing for the merged work; two optional settings are in [waiting-on](./waiting-on.md).
+> **Changed & verified:** pages function 42.48 -> 31.04 MB: no `davintrade-stack-d-and-e` files in `/dev` traces (702),
+> one copy of each dictionary in the server function (704). The `en-GB` client dictionary is trimmed, home page
+> JavaScript 546 -> 467 KB (696). `bundle-budget.json` and `scripts/ci/bundle-budget.mjs` replace the old size step
+> (706); on `main` the job passed (pages 31.02 MB, API routes 22.24 MB, browser 3.94 MB gzip, `.next` 75.20 MB). k6
+> is installed by an action, a wrong answer fails a test, and the weekly run is skipped until it has a target (698, 701,
+> 705, 707); tests 03 and 04 create no alerts or Stripe sessions, on purpose. Before 704 merged, 993 suites / 30,053
+> tests passed locally. After the last merge the public pages answered 200 with no runtime errors.
+> **Unconfirmed / found:** signed-in pages were not opened after 704; there is no load-test target yet.

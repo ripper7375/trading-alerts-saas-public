@@ -10,6 +10,19 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-26 user-ban-progress-and-merge-queue -->
+
+> **User ban: foundations, enforcement, the admin sign-in and the read-only admin console (UB-1, UB-2, UB-3a, UB-3b)
+> are on `main`; no real account has been banned (2026-12-26).**
+> **Needs from Davin:** nothing for the merged work; before the first real ban see [waiting-on](../waiting-on.md).
+> **Changed & verified:** PRs #621 and #624 (schema, shared code), #654 and #668 (refusal at every gate; ban, unban and
+> terminate), #679 (`f2d42860`, admin sign-in for the ban routes, which no longer accept the service token) and #688
+> (`e130823d`, case lists and a case page, no action buttons). The merge queue of 2026-12-25 (#681, #679, #682, #683,
+> #684) is merged and deployed; after it `operation-service` answered `/health` 200, and the ban route had answered
+> 401 without credentials.
+> **Unconfirmed / found:** no ban and no admin-session call was made on Production; the console and #683 (global error
+> page) were not opened in a browser there. Actions in the console are the next step.
+
 <!-- session 2026-12-26 reseller-reviews-stage2 -->
 
 > **Reseller ratings and reviews, Stage 2 (2026-12-26): merged to `main` (PR 685); the switch is off.**
