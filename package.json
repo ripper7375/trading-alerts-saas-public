@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "description": "Trading Alerts SaaS V7 - Real-time trading alerts with fractal analysis",
   "private": true,
+  "imports": {
+    "#dictionary-loaders": {
+      "browser": "./lib/i18n/dictionary-loaders.browser.ts",
+      "default": "./lib/i18n/dictionary-loaders.server.ts"
+    }
+  },
   "scripts": {
     "dev": "next dev",
     "prebuild": "rimraf .next tsconfig.tsbuildinfo node_modules/.prisma && npm run prisma:generate:market-data && npm run prisma:generate:non-market-data && pnpm --filter @trading-alerts/types run build",

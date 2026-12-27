@@ -21,6 +21,7 @@ import type {
   RiseWorksKycStatus,
 } from '@/types/disbursement';
 import { getDisbursementSettings } from '../settings';
+import { PAYABLE_AFFILIATE } from '../affiliate-hold';
 
 /**
  * Commission aggregator for disbursement processing
@@ -51,6 +52,7 @@ export class CommissionAggregator {
         status: 'APPROVED',
         // Only include commissions not already linked to a disbursement
         disbursementTransaction: null,
+        ...PAYABLE_AFFILIATE,
       },
       orderBy: {
         createdAt: 'asc',
@@ -90,6 +92,7 @@ export class CommissionAggregator {
       where: {
         status: 'APPROVED',
         disbursementTransaction: null,
+        ...PAYABLE_AFFILIATE,
       },
       include: {
         affiliateProfile: true,

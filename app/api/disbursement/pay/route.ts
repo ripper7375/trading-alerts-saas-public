@@ -15,6 +15,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth/auth-options';
 import { prisma } from '@/lib/db/prisma';
+import {
+  AFFILIATE_ON_HOLD_CODE,
+  AFFILIATE_ON_HOLD_REASON,
+  isAffiliatePayable,
+} from '@/lib/disbursement/affiliate-hold';
 import { PaymentOrchestrator } from '@/lib/disbursement/services/payment-orchestrator';
 import { CommissionAggregator } from '@/lib/disbursement/services/commission-aggregator';
 import { BatchManager } from '@/lib/disbursement/services/batch-manager';
@@ -92,6 +97,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json(
         { error: 'Affiliate not found' },
         { status: 404 }
+      );
+    }
+
+    // Said plainly here; selection below would only report nothing to pay
+    if (!isAffiliatePayable(affiliate.status)) {
+      return NextResponse.json(
+        { error: AFFILIATE_ON_HOLD_REASON, code: AFFILIATE_ON_HOLD_CODE },
+        { status: 409 }
       );
     }
 

@@ -34,6 +34,7 @@ interface RouteParams {
  * @returns 401 - Unauthorized
  * @returns 403 - Forbidden (not admin)
  * @returns 404 - Affiliate not found
+ * @returns 409 - The owning account is not active
  * @returns 500 - Server error
  */
 export async function POST(
@@ -79,6 +80,10 @@ export async function POST(
 
       if (error.message.includes('not suspended')) {
         return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+
+      if (error.message.includes('account is not active')) {
+        return NextResponse.json({ error: error.message }, { status: 409 });
       }
     }
 

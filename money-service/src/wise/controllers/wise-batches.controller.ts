@@ -36,6 +36,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   NotFoundException,
@@ -53,6 +54,12 @@ import {
   RequireStepUp,
   StepUpGuard,
 } from '../../auth/step-up.guard';
+import {
+  AFFILIATE_ON_HOLD_CODE,
+  AFFILIATE_ON_HOLD_REASON,
+  countDraftedHeldPayments,
+  releaseHeldPayments,
+} from '../../disbursement/affiliate-hold';
 import { DisbursementSettingsService } from '../../disbursement/disbursement-settings.service';
 import { hasCommission } from '../../disbursement/linked-transaction';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -146,19 +153,38 @@ export class WiseBatchesController {
       });
     }
 
-    const pendingTransactions =
-      await this.prisma.disbursementTransaction.findMany({
-        where: { batchId: paymentBatchId, status: 'PENDING' },
-        include: {
-          commission: { select: { affiliateProfileId: true } },
+    const pendingRows = await this.prisma.disbursementTransaction.findMany({
+      where: { batchId: paymentBatchId, status: 'PENDING' },
+      include: {
+        commission: {
+          select: {
+            affiliateProfileId: true,
+            affiliateProfile: { select: { status: true } },
+          },
         },
-      });
+      },
+    });
+    const pendingTransactions = pendingRows.filter(hasCommission);
+
+    if (
+      (await countDraftedHeldPayments(this.prisma, pendingTransactions)) > 0
+    ) {
+      throw this.affiliateOnHold();
+    }
+    const { payable, heldCount } = await releaseHeldPayments(
+      this.prisma,
+      paymentBatchId,
+      pendingTransactions
+    );
+    if (heldCount > 0 && payable.length === 0) {
+      throw this.affiliateOnHold();
+    }
 
     const prepared = await this.wisePaymentProvider.prepareBatch({
       paymentBatchId,
       batchName: paymentBatch.batchNumber,
       sourceCurrency: paymentBatch.currency,
-      items: pendingTransactions.filter(hasCommission).map((txn) => ({
+      items: payable.map((txn) => ({
         commissionId: txn.commissionId,
         affiliateProfileId: txn.commission.affiliateProfileId,
         amount: Number(txn.amount),
@@ -187,6 +213,7 @@ export class WiseBatchesController {
   async complete(@Param('batchId') batchId: string) {
     await this.settings.assertPayoutsNotPaused();
     const batchGroup = await this.findByIdOrThrow(batchId);
+    await this.assertNoHeldAffiliate(batchGroup.id);
     await this.wisePaymentProvider.completeBatch(batchGroup.wiseBatchGroupId);
     const updated = await this.findByIdOrThrow(batchId);
     return this.toDetailDto(updated);
@@ -198,6 +225,7 @@ export class WiseBatchesController {
   async fund(@Param('batchId') batchId: string) {
     await this.settings.assertPayoutsNotPaused();
     const batchGroup = await this.findByIdOrThrow(batchId);
+    await this.assertNoHeldAffiliate(batchGroup.id);
     try {
       await this.wisePaymentProvider.fundBatchFromBalance(
         batchGroup.wiseBatchGroupId
@@ -238,6 +266,28 @@ export class WiseBatchesController {
     await this.findByIdOrThrow(batchId);
     const updated = await this.wiseBatchGroupService.cancelBatch(batchId);
     return this.toDetailDto(updated);
+  }
+
+  private affiliateOnHold(): ConflictException {
+    return new ConflictException({
+      error: AFFILIATE_ON_HOLD_REASON,
+      code: AFFILIATE_ON_HOLD_CODE,
+    });
+  }
+
+  /** A drafted transfer for an affiliate put on hold since must not go out. */
+  private async assertNoHeldAffiliate(groupId: string): Promise<void> {
+    const transfers = await this.prisma.wiseTransfer.findMany({
+      where: { wiseBatchGroupId: groupId },
+      select: { disbursementTransactionId: true },
+    });
+    const held = await this.prisma.disbursementTransaction.count({
+      where: {
+        id: { in: transfers.map((t) => t.disbursementTransactionId) },
+        commission: { affiliateProfile: { status: { not: 'ACTIVE' } } },
+      },
+    });
+    if (held > 0) throw this.affiliateOnHold();
   }
 
   private async findByIdOrThrow(batchId: string) {

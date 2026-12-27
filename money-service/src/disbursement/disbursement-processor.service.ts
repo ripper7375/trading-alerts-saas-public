@@ -18,6 +18,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { WisePaymentProvider } from '../wise/providers/wise-payment.provider';
 
+import { PAYABLE_AFFILIATE } from './affiliate-hold';
 import { BatchManagerService } from './batch-manager.service';
 import { CommissionAggregatorService } from './commission-aggregator.service';
 import { getDefaultProvider } from './disbursement.constants';
@@ -89,6 +90,7 @@ export class DisbursementProcessorService {
       where: {
         status: 'PENDING',
         earnedAt: { lte: maturityDate },
+        ...PAYABLE_AFFILIATE,
       },
       data: {
         status: 'APPROVED',

@@ -27,6 +27,7 @@ import type {
   PayableAffiliate,
   RiseWorksKycStatus,
 } from './disbursement.types';
+import { PAYABLE_AFFILIATE } from './affiliate-hold';
 import { payoutHoldCutoff } from './payout-details-hold';
 
 /**
@@ -62,6 +63,7 @@ export class CommissionAggregatorService {
         status: 'APPROVED',
         // Only include commissions not already linked to a disbursement
         disbursementTransaction: null,
+        ...PAYABLE_AFFILIATE,
       },
       orderBy: {
         createdAt: 'asc',
@@ -101,6 +103,7 @@ export class CommissionAggregatorService {
       where: {
         status: 'APPROVED',
         disbursementTransaction: null,
+        ...PAYABLE_AFFILIATE,
       },
       include: {
         affiliateProfile: true,
@@ -206,6 +209,7 @@ export class CommissionAggregatorService {
         status: 'APPROVED',
         disbursementTransaction: null,
         affiliateProfileId: { in: eligibleAffiliateIds },
+        ...PAYABLE_AFFILIATE,
       },
       orderBy: { createdAt: 'asc' },
     });
