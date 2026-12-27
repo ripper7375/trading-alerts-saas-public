@@ -25,6 +25,9 @@ Read only the section matching your task. Full incident details and long command
 - **Thousands of phantom `M` entries:** caused by stale cached sizes (CRLF vs LF). With nothing staged, run
   `git read-tree HEAD` then `git update-index --refresh` (never set `GIT_OPTIONAL_LOCKS=0`). To sync a dirty
   checkout to `origin/main` without `stash`, back up hashes/diff, restore equal files, then `git reset --keep origin/main`.
+- **`git check-ignore <folder>/` lies here (2026-12-27, git 2.56.1.windows.1):** with the CRLF `.gitignore`, a path
+  ending in `/` matches a blank line, so every folder looks ignored (`-v` shows an empty pattern). Ask about a file
+  inside the folder (`<folder>/probe`) instead.
 - **Avoid `scratch/` TS errors:** `tsconfig.json` includes `**/*.ts`; broken `.ts` files in `scratch/` fail `pre-push`.
 - **pnpm 10 vs 12:** repo requires `pnpm@10` (`npx -y pnpm@10 ...`); global pnpm 12.15 strips `overrides:` and can hang on engine locks.
 - **Shell quoting & tools:** Bash heredocs/inline `-e` collapse `\\` and expand backticks; write scripts to a file first.
