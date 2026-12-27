@@ -71,8 +71,8 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-27):** UB-1 to UB-3 and the affiliate payout hold are merged; reseller accounts are still
-  refused. Design and orders are private (gitignored folder `davintrade-user-ban/`).
+- **User ban (2026-12-27):** UB-1 to UB-3, the partner money holds and the suspended page are merged; next is
+  UB-3d. Design and orders are private (gitignored folder `davintrade-user-ban/`).
 - **Reseller public page (2026-12-27):** `/reseller` follows the current workflow
   ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)).
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
@@ -84,8 +84,8 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-27 user-ban-actions-and-payout-hold -->
 
-> **User ban: the admin console bans and unbans, and payouts of an affiliate that is not active are held; merged,
-> deployed and tried on Production (2026-12-27).**
+> **User ban: the admin console bans and unbans (partner accounts too), money of partners that are not active is held,
+> and a banned account is shown a suspended page; all merged and deployed (2026-12-27).**
 > **Needs from Davin:** see [waiting-on](./waiting-on.md).
 > **Changed & verified:** PRs #697 (`b802df61`, payout hold; a read-only count on Production returned no rows first),
 > #703 (`2129223e`, a cancelled Wise batch releases its commissions; Davin applied
@@ -93,11 +93,12 @@ Full historical details of earlier builds live in
 > #699 (`e581d18a`, ban actions). Every deployment succeeded and no error was logged. Davin banned and unbanned one test
 > FREE account: sign-in refused, then accepted; no gate warning on the case page while banned, so web and services use
 > the same Redis; both events were delivered.
-> **Unconfirmed / found:** no ban e-mail is sent, and sign-in answers "wrong e-mail or password" (nothing at all after
-> OAuth) until UB-4. Terminate was not tried; the payout hold has held no one yet. `npx prisma` fails in some
-> worktrees ("Cannot find module"): run `node node_modules/prisma/build/index.js`.
-> **Later the same day:** PR 709 (`a20fa153`, affiliate accounts can be banned) and PR 710 (`0bc28246`, reseller
-> money is held) were merged and deployed; no partner account has been banned.
+> **Unconfirmed / found:** no ban e-mail is sent until UB-4. Terminate was not tried; the payout hold has held no one
+> yet. `npx prisma` fails in some worktrees ("Cannot find module"): run `node node_modules/prisma/build/index.js`.
+> **Later the same day:** PRs 709 (`a20fa153`, affiliate accounts can be banned), 710 (`0bc28246`, reseller money is
+> held), 712 (`e14b5ba3`, reseller accounts can be banned) and 714 (`5eb6b1d2`, `/account-suspended` page, also reached
+> by a ban while the app is open) were merged and deployed. No partner has been banned; the new page was opened on
+> Production, but no real ban has been tried against it.
 
 <!-- session 2026-12-27 bundle-size-and-load-tests -->
 

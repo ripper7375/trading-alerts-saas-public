@@ -46,9 +46,9 @@ search it with `Grep` instead of bulk-reading.
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set on Vercel, setting them together;
   (3) turn on `sample_code_link_check_enabled` alone, review what it records, then decide on
   `sample_code_link_check_enforce`.
-- **User ban (2026-12-27) - OPEN (Davin):** (1) affiliate accounts can be banned (PR 709) and reseller money is
-  held (PR 710), both deployed; no partner ban tried yet; (2) reseller accounts are still refused until the change
-  that lifts it is merged; (3) set `UB_KEYRING` before UB-4 (sign-in wording, e-mails, appeals); (4) Terminate is
+- **User ban (2026-12-27) - OPEN (Davin):** (1) with a test account, ban and sign in, then ban while signed in: both
+  should show the suspended page (PR 714); lift the ban afterwards; (2) affiliate and reseller accounts can be banned
+  (PRs 709, 712), no partner ban tried yet; (3) set `UB_KEYRING` before UB-4 (e-mails, appeals); (4) Terminate is
   untried; (5) if a ban answers that the gate failed, send it again.
 - **Database backups (2026-12-27) - OPEN (Davin):** decide on a backup schedule before launch.
 - **Reseller payments: withholding tax (WHT) - to build later (Davin, 2026-12-24), not in Phase 1:** nothing
