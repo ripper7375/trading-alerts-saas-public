@@ -22,8 +22,11 @@ export const options = {
   vus: 10, // 10 virtual users
   duration: '30s', // 30 second test
 
-  // Performance thresholds
-  thresholds: THRESHOLDS.health,
+  // Performance thresholds. A wrong answer must fail the run, not only be logged.
+  thresholds: {
+    ...THRESHOLDS.health,
+    'checks{kind:contract}': ['rate>0.99'],
+  },
 
   // Tags for result filtering
   tags: {
@@ -64,31 +67,31 @@ export default function () {
     tags: { name: 'GET /api/disbursement/health' },
   });
 
-  // Verify response
-  const checkResults = check(res, {
-    'status is 200': (r) => r.status === 200,
+  // Verify response. An anonymous caller gets only { status } from this route.
+  const isHealthy = check(
+    res,
+    {
+      'status is 200': (r) => r.status === 200,
+      'body says healthy': (r) => {
+        try {
+          return JSON.parse(r.body).status === 'healthy';
+        } catch {
+          return false;
+        }
+      },
+    },
+    { kind: 'contract' }
+  );
+
+  // Latency is judged by the http_req_duration thresholds above
+  check(res, {
     'response time < 200ms': (r) => r.timings.duration < 200,
-    'has healthy field': (r) => {
-      try {
-        const body = JSON.parse(r.body);
-        return body.healthy !== undefined;
-      } catch {
-        return false;
-      }
-    },
-    'has timestamp': (r) => {
-      try {
-        const body = JSON.parse(r.body);
-        return body.timestamp !== undefined;
-      } catch {
-        return false;
-      }
-    },
   });
 
   // Log failures for debugging
-  if (!checkResults) {
-    console.log(`Check failed: status=${res.status}, body=${res.body}`);
+  if (!isHealthy) {
+    const body = String(res.body).slice(0, 200);
+    console.log(`Check failed: status=${res.status}, body=${body}`);
   }
 
   // Wait between requests (simulates real user behavior)
