@@ -106,7 +106,7 @@ function fullAccount(): Harness {
 
 const manualBan = { userId: 'u1', adminId: 'admin1', reason: 'SQL probing' };
 
-/** `manualBan` refuses a partner (order UB-3, K2), so the cascade is exercised through `ban`. */
+/** The cascade is exercised through `ban`, the entry that takes the whole command. */
 const banCommand = {
   userId: 'u1',
   actor: { type: 'ADMIN' as const, id: 'admin1' },
@@ -854,7 +854,7 @@ const actions = (h: Harness): unknown[] =>
 
 const CONFLICT = { status: 409, error: 'CASE_VERSION_CONFLICT' };
 
-describe('UserBanService partner refusal (resellers, until UB-2M-b)', () => {
+describe('UserBanService manual ban of a partner', () => {
   const profile = (overrides: Row = {}): Row => ({
     id: 'p1',
     userId: 'u1',
@@ -866,43 +866,32 @@ describe('UserBanService partner refusal (resellers, until UB-2M-b)', () => {
   });
 
   it.each<[string, Parameters<typeof createUserBanDbFake>[0]]>([
+    ['an affiliate', { affiliateProfile: [profile()] }],
+    [
+      'an affiliate whose profile is inactive',
+      { affiliateProfile: [profile({ status: 'INACTIVE' })] },
+    ],
     ['a reseller', { resellerProfile: [profile()] }],
     [
       'an affiliate who is also a reseller',
       { affiliateProfile: [profile()], resellerProfile: [profile()] },
     ],
-  ])('refuses a manual ban of %s and changes nothing', async (_name, rows) => {
+  ])('bans %s and holds every profile as SUSPENDED', async (_name, rows) => {
     const h = harness({ user: [userRow()], ...rows });
 
-    await expect(refusal(h.service.manualBan(manualBan))).resolves.toEqual({
-      status: 409,
-      error: 'PARTNER_BAN_BLOCKED',
+    await expect(h.service.manualBan(manualBan)).resolves.toMatchObject({
+      outcome: 'banned',
     });
-
-    expect(h.db.rows('user')[0]).toMatchObject({
-      accountStatus: 'ACTIVE',
-      sessionVersion: 3,
-    });
-    expect(h.db.rows('userBanCase')).toHaveLength(0);
-    expect(h.redis.keys.size).toBe(0);
-  });
-
-  it.each(['ACTIVE', 'INACTIVE'])(
-    'bans an affiliate whose profile is %s and holds it as SUSPENDED',
-    async (status) => {
-      const h = harness({
-        user: [userRow()],
-        affiliateProfile: [profile({ status })],
-      });
-
-      await expect(h.service.manualBan(manualBan)).resolves.toMatchObject({
-        outcome: 'banned',
-      });
-      expect(h.db.rows('affiliateProfile')[0]).toMatchObject({
-        status: 'SUSPENDED',
-      });
+    expect(h.db.rows('user')[0]).toMatchObject({ accountStatus: 'BANNED' });
+    const profiles = [
+      ...h.db.rows('affiliateProfile'),
+      ...h.db.rows('resellerProfile'),
+    ];
+    expect(profiles.length).toBeGreaterThan(0);
+    for (const row of profiles) {
+      expect(row).toMatchObject({ status: 'SUSPENDED' });
     }
-  );
+  });
 
   it.each(['FREE', 'PRO'])(
     'bans a %s account with no profile',

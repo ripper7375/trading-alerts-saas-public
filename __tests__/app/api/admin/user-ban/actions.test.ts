@@ -238,16 +238,16 @@ describe('refusals of the service', () => {
     expect(await response.json()).toEqual({ error: 'No', code });
   });
 
-  it('passes a partner refusal on from the manual ban', async () => {
+  it('passes a refusal on from the manual ban', async () => {
     mockCall.mockRejectedValue(
       new OperationServiceError(409, {
-        error: 'PARTNER_BAN_BLOCKED',
+        error: 'TARGET_ALLOWLISTED',
         message: 'No',
       })
     );
     const response = await banRequest();
     expect(response.status).toBe(409);
-    expect((await response.json()).code).toBe('PARTNER_BAN_BLOCKED');
+    expect((await response.json()).code).toBe('TARGET_ALLOWLISTED');
   });
 
   it('keeps a 504 a 504 (unknown outcome) and never retries', async () => {

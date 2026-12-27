@@ -474,7 +474,6 @@ describe('manual ban', () => {
   const users = [
     candidate('u-free', 'free@example.com'),
     candidate('u-admin', 'boss@example.com', 'ADMIN'),
-    candidate('u-partner', 'partner@example.com', 'PARTNER'),
     candidate('u-banned', 'gone@example.com', 'BANNED'),
     candidate('u-closed', 'closed@example.com', 'TERMINATED'),
   ];
@@ -500,7 +499,7 @@ describe('manual ban', () => {
     });
   });
 
-  it('disables admins, partners and barred accounts, each with the reason', async () => {
+  it('disables admins and barred accounts, each with the reason', async () => {
     const { dialog } = await search();
 
     expect(mockFetch.mock.calls[0]![0]).toBe(
@@ -509,7 +508,6 @@ describe('manual ban', () => {
     expect(dialog.getByRole('radio', { name: /free@example/ })).toBeEnabled();
     for (const [email, reason] of [
       ['boss@example.com', /administrator/i],
-      ['partner@example.com', /A reseller account cannot be banned yet/],
       ['gone@example.com', /already banned/i],
       ['closed@example.com', /terminated/i],
     ] as const) {
@@ -540,11 +538,6 @@ describe('manual ban', () => {
   });
 
   it.each([
-    [
-      409,
-      { code: 'PARTNER_BAN_BLOCKED' },
-      /^A reseller account cannot be banned yet/,
-    ],
     [409, { code: 'TARGET_ALLOWLISTED' }, /allow-list/i],
     [504, {}, /not known whether/i],
   ])(

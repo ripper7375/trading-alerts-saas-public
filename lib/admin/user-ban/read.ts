@@ -224,16 +224,9 @@ export async function searchBanCandidates(q: string): Promise<BanCandidate[]> {
   });
   if (users.length === 0) return [];
 
-  // Only a reseller is still refused: a ban holds an affiliate's payouts.
-  const resellers = await prisma.resellerProfile.findMany({
-    where: { userId: { in: users.map((user) => user.id) } },
-    select: { userId: true },
-  });
-  const partners = new Set(resellers.map((row) => row.userId));
   const blocked = (user: (typeof users)[number]): BanBlock => {
     if (user.role === 'ADMIN') return 'ADMIN';
-    if (user.accountStatus !== 'ACTIVE') return user.accountStatus;
-    return partners.has(user.id) ? 'PARTNER' : null;
+    return user.accountStatus === 'ACTIVE' ? null : user.accountStatus;
   };
 
   return users.map((user) => ({

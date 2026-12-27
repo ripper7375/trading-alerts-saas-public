@@ -521,20 +521,8 @@ describe('searchBanCandidates', () => {
     mockUserFindMany.mockResolvedValue([
       found('plain'),
       found('boss', { role: 'ADMIN' }),
-      found('aff'),
-      found('res'),
-      found('both'),
       found('gone', { accountStatus: 'BANNED' }),
       found('closed', { accountStatus: 'TERMINATED' }),
-    ]);
-    mockAffiliateFindMany.mockResolvedValue([
-      { userId: 'aff' },
-      { userId: 'both' },
-      { userId: 'gone' },
-    ]);
-    mockResellerFindMany.mockResolvedValue([
-      { userId: 'res' },
-      { userId: 'both' },
     ]);
 
     const result = await searchBanCandidates('a');
@@ -542,12 +530,12 @@ describe('searchBanCandidates', () => {
     expect(result.map((user) => [user.id, user.blocked])).toEqual([
       ['plain', null],
       ['boss', 'ADMIN'],
-      ['aff', null],
-      ['res', 'PARTNER'],
-      ['both', 'PARTNER'],
       ['gone', 'BANNED'],
       ['closed', 'TERMINATED'],
     ]);
+    // a partner is banned like anyone, so no profile is read
+    expect(mockAffiliateFindMany).not.toHaveBeenCalled();
+    expect(mockResellerFindMany).not.toHaveBeenCalled();
     // the role stays on the server
     expect(JSON.stringify(result)).not.toContain('role');
   });
