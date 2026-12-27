@@ -55,13 +55,13 @@ delivered the files.
 Computer 1:
 
 ```powershell
-& 'D:\SaaS Project\trading-alerts-saas-public\sync-folder\step1-point-to-main.ps1' -Repo 'D:\SaaS Project\trading-alerts-saas-public'
+& 'D:\SaaS Project\trading-alerts-saas-public\davintrade-git-catch-up\catch-up-step3.ps1' -Repo 'D:\SaaS Project\trading-alerts-saas-public'
 ```
 
 Computer 2:
 
 ```powershell
-& 'D:\SaaS\sync-folder\step1-point-to-main.ps1' -Repo 'D:\SaaS'
+& 'D:\SaaS\davintrade-git-catch-up\catch-up-step3.ps1' -Repo 'D:\SaaS'
 ```
 
 Expected: `DONE. ... now on: main @ <the same commit>`, with `modified` and `missing` equal to the
