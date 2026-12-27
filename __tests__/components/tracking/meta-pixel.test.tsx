@@ -318,6 +318,7 @@ describe('PageView', () => {
     '/th/reset-password',
     '/forgot-password',
     '/verify-2fa',
+    '/account-suspended',
     '/settings/account',
     '/api/trial/no-card/line/callback?code=c&state=s',
     '/api/reseller/integrations/youtube/callback?code=c&state=s',

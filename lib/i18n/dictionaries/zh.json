@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "辱骂",
   "reseller.reviews.reason_off_topic": "与该经销商无关",
   "reseller.reviews.reason_fake": "可证实虚假",
-  "reseller.reviews.reply_has_contact": "回复中不能包含链接、电话号码、电子邮箱或聊天账号。"
+  "reseller.reviews.reply_has_contact": "回复中不能包含链接、电话号码、电子邮箱或聊天账号。",
+  "auth.suspended.title": "账户已被停用",
+  "auth.suspended.body": "您的账户已被停用，请联系管理员。",
+  "auth.suspended.appeal": "对此决定提出申诉"
 }

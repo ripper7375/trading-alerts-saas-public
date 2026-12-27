@@ -149,3 +149,35 @@ describe('POST /api/user/account/deletion-cancel', () => {
     expect(mockTransaction).toHaveBeenCalledTimes(1);
   });
 });
+
+// The refresh clears both cookies, so it must say why before the browser forgets who it was.
+describe('the notice after a refused refresh', () => {
+  const noticeWrites = () =>
+    mockCookieStore.set.mock.calls.filter(
+      ([name]) => name === 'dt-account-suspended'
+    );
+
+  it('is left for a banned account', async () => {
+    serviceAnswers(403, {
+      error: 'ACCOUNT_BANNED',
+      message: 'ACCOUNT_BANNED',
+    });
+
+    await tokenRefresh(request({}));
+
+    expect(noticeWrites()).toEqual([
+      ['dt-account-suspended', '1', expect.objectContaining({ maxAge: 600 })],
+    ]);
+  });
+
+  it('is not left for another refusal', async () => {
+    serviceAnswers(403, {
+      error: 'ACCOUNT_DEACTIVATED',
+      message: 'This account is deactivated',
+    });
+
+    await tokenRefresh(request({}));
+
+    expect(noticeWrites()).toEqual([]);
+  });
+});

@@ -5,6 +5,7 @@ import {
   createOperationApi,
   unwrapOperationApi,
 } from '@/lib/api/generated/operation-api/client';
+import { markAccountSuspended } from '@/lib/auth/account-suspended-notice';
 import { recordSessionCountry } from '@/lib/auth/session-tracker';
 import { ACCOUNT_BANNED_CODE } from '@/lib/auth/user-active';
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
@@ -81,6 +82,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       if (error.status === 401 || error.status === 403) {
         cookieStore.delete(SESSION_COOKIE_NAME);
         cookieStore.delete(REFRESH_COOKIE_NAME);
+      }
+      // The cookies that said who this was are gone: leave the reason for the watcher.
+      if (error.body.error === ACCOUNT_BANNED_CODE) {
+        await markAccountSuspended();
       }
 
       return NextResponse.json(

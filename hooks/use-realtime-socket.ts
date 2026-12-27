@@ -4,6 +4,8 @@ import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 
+import { requestSuspensionCheck } from '@/lib/auth/account-suspended';
+
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -109,9 +111,11 @@ export function useRealtimeSocket(
         socketRef.current = socket;
 
         socket.on('connect', () => setIsConnected(true));
-        socket.on('disconnect', () => {
+        socket.on('disconnect', (reason: string) => {
           setIsConnected(false);
           setIsAuthenticated(false);
+          // The server closed it, as it does at once to a suspended account's sockets.
+          if (reason === 'io server disconnect') requestSuspensionCheck();
         });
         socket.on('authenticated', () => setIsAuthenticated(true));
         socket.on('connect_error', (error: Error) => {

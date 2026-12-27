@@ -6217,5 +6217,8 @@
   "reseller.reviews.reason_abuse": "بدزبانی",
   "reseller.reviews.reason_off_topic": "اس ری سیلر سے متعلق نہیں",
   "reseller.reviews.reason_fake": "ثابت شدہ جھوٹ",
-  "reseller.reviews.reply_has_contact": "جوابات میں لنکس، فون نمبر، ای میل پتے یا چیٹ آئی ڈی شامل نہیں ہو سکتے۔"
+  "reseller.reviews.reply_has_contact": "جوابات میں لنکس، فون نمبر، ای میل پتے یا چیٹ آئی ڈی شامل نہیں ہو سکتے۔",
+  "auth.suspended.title": "اکاؤنٹ معطل ہے",
+  "auth.suspended.body": "آپ کا اکاؤنٹ معطل کر دیا گیا ہے۔ براہِ کرم منتظم سے رابطہ کریں۔",
+  "auth.suspended.appeal": "اس فیصلے کے خلاف اپیل کریں"
 }

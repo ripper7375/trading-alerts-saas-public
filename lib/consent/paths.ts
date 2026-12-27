@@ -4,7 +4,7 @@
  */
 import { isSupportedCountryPrefix } from '@/lib/i18n/locale-resolver';
 
-function withoutCountryPrefix(pathname: string): string {
+export function withoutCountryPrefix(pathname: string): string {
   const segments = pathname.split('/').filter(Boolean);
   if (isSupportedCountryPrefix(segments[0]?.toLowerCase())) segments.shift();
   return `/${segments.join('/')}`;
@@ -27,6 +27,8 @@ const PIXEL_FREE_ROOTS = [
   '/reset-password',
   '/forgot-password',
   '/verify-2fa',
+  // Carries nothing in its address, but being there says the visitor's account is suspended.
+  '/account-suspended',
   '/settings/account',
   // WP-B1b: LINE returns here with `code` and `state` in the URL.
   '/api/trial',
