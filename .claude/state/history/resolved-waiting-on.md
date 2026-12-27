@@ -690,3 +690,18 @@ Moved from `waiting-on.md`, verbatim:
   `lib/` and the service sources did not find in use (`http2` server, SNI contexts, mTLS, custom `https.Agent`,
   Permission Model); the bundled `llhttp`, `openssl`, `undici` and `zstd` updates were the reason to take it.
   Parts still open: [waiting-on](../waiting-on.md).
+
+## Resolved 2026-12-27: M4 merge, and the PR-and-check rule on `main`
+
+Moved from `waiting-on.md`, verbatim (M4 was merged as PR 641; the ruleset read on 2026-12-27 has the
+`pull_request` and `required_status_checks` rules). What is still open is in [waiting-on](../waiting-on.md).
+
+- **Reseller View Bonus v2 M4 (2026-12-23) - OPEN (Davin):** draft PR from `feat/reseller-view-bonus-m4`, not merged.
+  `20261222030000` and `20261222040000` are applied to `<PROD_DB>` (Davin, 2026-12-23). Needs: sign off the
+  `money-service` change before the merge, and Pre-M4 (Wise Business USD batch groups) before
+  `RESELLER_WISE_PAYOUT_ENABLED=true`. See the [handoff](../../../docs/handoffs/2026-12-22-reseller-view-bonus-m4.md).
+  Also before it goes on (2026-12-27): try a batch cancel in the Wise sandbox; the fix (claims released only on
+  group `CANCELLED`, Cancel pressed again while Wise works) is tested against Wise's docs, not Wise.
+- **Ruleset Stage 2 on `main` (2026-11-21) — OPEN (Davin):** Stage 1 (`27789976`, no delete/force-push)
+  is active. Stage 2 (PR required + checks) is drafted in gitignored
+  `davintrade-security-monitoring-pipeline/rulesets/README.md` and needs Davin's explicit sign-off.
