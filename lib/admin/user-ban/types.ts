@@ -20,6 +20,39 @@ export const CASE_REF_PATTERN = /^BC-[0-9A-HJKMNP-TV-Z]{6}$/;
 
 export const BAN_PAGE_SIZE = 25;
 
+/** The header the step-up token travels in (order UB3-7), here and to operation-service. */
+export const USER_BAN_STEP_UP_HEADER = 'X-UserBan-Step-Up';
+
+/** The limits operation-service holds the free text to (`dto/user-ban.dto.ts`). */
+export const BAN_TEXT_MIN = 3;
+export const BAN_REASON_MAX = 450;
+export const BAN_NOTE_MAX = 1_000;
+
+export const BAN_SEARCH_MIN = 2;
+export const BAN_SEARCH_LIMIT = 20;
+
+/** `failed`: the database is committed but the live gate was not written. */
+export type BanGateResult = 'synced' | 'failed';
+
+/** What an action of operation-service answers. */
+export interface BanActionAnswer {
+  outcome?: string;
+  caseRef?: string | null;
+  gate?: BanGateResult;
+}
+
+/** Why an account cannot be banned by hand; `null` when it can. */
+export type BanBlock = 'ADMIN' | 'PARTNER' | 'BANNED' | 'TERMINATED' | null;
+
+/** A result of the manual-ban search. */
+export interface BanCandidate {
+  id: string;
+  email: string;
+  name: string | null;
+  tier: string;
+  blocked: BanBlock;
+}
+
 export interface BanListQuery {
   tab: BanTab;
   q?: string;

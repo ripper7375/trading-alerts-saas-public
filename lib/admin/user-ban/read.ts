@@ -19,8 +19,11 @@ import { providerOf } from '@/lib/stripe/subscription-actions';
 
 import {
   BAN_PAGE_SIZE,
+  BAN_SEARCH_LIMIT,
   type BanAccountType,
   type BanActor,
+  type BanBlock,
+  type BanCandidate,
   type BanCaseDetail,
   type BanCaseList,
   type BanGate,
@@ -197,6 +200,51 @@ export async function listBanCases(query: BanListQuery): Promise<BanCaseList> {
     pageSize: BAN_PAGE_SIZE,
     totalPages: Math.max(1, Math.ceil(total / BAN_PAGE_SIZE)),
   };
+}
+
+/**
+ * Accounts for the manual-ban dialog, by name or e-mail. The ones operation-service would refuse,
+ * or that are already barred, say why. The e-mail is not masked: the admin has to be sure which
+ * account is banned.
+ */
+export async function searchBanCandidates(q: string): Promise<BanCandidate[]> {
+  const contains = { contains: q, mode: 'insensitive' as const };
+  const users = await prisma.user.findMany({
+    where: { OR: [{ email: contains }, { name: contains }] },
+    orderBy: { createdAt: 'desc' },
+    take: BAN_SEARCH_LIMIT,
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      tier: true,
+      role: true,
+      accountStatus: true,
+    },
+  });
+  if (users.length === 0) return [];
+
+  const where = { userId: { in: users.map((user) => user.id) } };
+  const [affiliates, resellers] = await Promise.all([
+    prisma.affiliateProfile.findMany({ where, select: { userId: true } }),
+    prisma.resellerProfile.findMany({ where, select: { userId: true } }),
+  ]);
+  const partners = new Set(
+    [...affiliates, ...resellers].map((row) => row.userId)
+  );
+  const blocked = (user: (typeof users)[number]): BanBlock => {
+    if (user.role === 'ADMIN') return 'ADMIN';
+    if (user.accountStatus !== 'ACTIVE') return user.accountStatus;
+    return partners.has(user.id) ? 'PARTNER' : null;
+  };
+
+  return users.map((user) => ({
+    id: user.id,
+    email: clean(user.email),
+    name: cleanOrNull(user.name),
+    tier: user.tier,
+    blocked: blocked(user),
+  }));
 }
 
 /** Redis must hold `ub:ban:{userId}` exactly when the account is barred (order UB3-4). */
