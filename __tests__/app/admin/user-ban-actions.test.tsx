@@ -509,7 +509,7 @@ describe('manual ban', () => {
     expect(dialog.getByRole('radio', { name: /free@example/ })).toBeEnabled();
     for (const [email, reason] of [
       ['boss@example.com', /administrator/i],
-      ['partner@example.com', /affiliate or reseller/i],
+      ['partner@example.com', /A reseller account cannot be banned yet/],
       ['gone@example.com', /already banned/i],
       ['closed@example.com', /terminated/i],
     ] as const) {
@@ -540,7 +540,11 @@ describe('manual ban', () => {
   });
 
   it.each([
-    [409, { code: 'PARTNER_BAN_BLOCKED' }, /affiliate or reseller/i],
+    [
+      409,
+      { code: 'PARTNER_BAN_BLOCKED' },
+      /^A reseller account cannot be banned yet/,
+    ],
     [409, { code: 'TARGET_ALLOWLISTED' }, /allow-list/i],
     [504, {}, /not known whether/i],
   ])(
