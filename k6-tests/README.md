@@ -84,6 +84,9 @@ Tests 02 to 04 need an account on the target that:
 - is preferably PRO, the tier that may create alerts (FREE also passes);
 - receives mail somewhere harmless (the sign-in alerts).
 
+The default password in `config.js` is public. Give the account your own, in
+`TEST_PASSWORD` or the `LOAD_TEST_PASSWORD` secret.
+
 The target must have `TURNSTILE_SECRET_KEY` unset. With it set, the scripted
 sign-in is refused and tests 02 to 04 stop before any load.
 
