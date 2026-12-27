@@ -245,6 +245,12 @@ const nextConfig = {
     ],
   },
 
+  // The /dev previews read the engine fixtures from disk and answer 404 in a production
+  // build, so those fixtures (3.6 MB) do not go into the deployment.
+  outputFileTracingExcludes: {
+    '/dev/**': ['./davintrade-stack-d-and-e/**'],
+  },
+
   // Exclude test and prisma packages from the bundle
   serverExternalPackages: [
     '@playwright/test',
