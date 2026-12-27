@@ -41,6 +41,7 @@ import {
   type RefundReason,
   SETTLEMENT_STATUS,
 } from './reseller.constants';
+import { isResellerActive, resellerOnHold } from './reseller-hold';
 import { isValidTronAddress } from './tron-address';
 
 /** Whole cents of a Prisma Decimal / number / numeric string (exact for 2-decimal amounts). */
@@ -110,6 +111,17 @@ export class ResellerAdminService {
           error: 'Only a settlement waiting for verification can be confirmed',
           code: 'SETTLEMENT_NOT_PENDING',
         });
+      }
+
+      // Unlocking would hand a reseller on hold new codes to sell: the settlement stays waiting.
+      const profile = await tx.resellerProfile.findUnique({
+        where: { id: settlement.resellerId },
+        select: { status: true },
+      });
+      if (!isResellerActive(profile?.status)) {
+        throw resellerOnHold(
+          'The reseller account is not active; the settlement is not confirmed'
+        );
       }
 
       const contract = await tx.resellerContract.findUnique({

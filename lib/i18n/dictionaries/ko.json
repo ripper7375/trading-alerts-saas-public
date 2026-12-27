@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "열기",
   "admin.resellerPayouts.claims": "청구",
   "admin.resellerPayouts.final_sweep": "최종 지급",
+  "admin.resellerPayouts.held_not_active": "리셀러 계정이 활성 상태가 아닙니다",
   "admin.resellerPayouts.held_tax_doc": "세무 서류 미확인",
   "admin.resellerPayouts.held_no_recipient": "사용 가능한 Wise 계좌 없음",
   "admin.resellerPayouts.held_bank_change": "최근 72시간 내 은행 정보 변경",

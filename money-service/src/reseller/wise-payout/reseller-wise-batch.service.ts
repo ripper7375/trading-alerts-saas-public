@@ -40,6 +40,11 @@ import {
   RESELLER_TX_OPTIONS,
   TAX_DOC_PAYABLE,
 } from '../reseller.constants';
+import {
+  countHeldResellers,
+  isResellerActive,
+  resellerOnHold,
+} from '../reseller-hold';
 
 import {
   PAYOUT_AUDIT_ACTION,
@@ -253,8 +258,11 @@ export class ResellerWiseBatchService {
     // the gates of the cron, again: days may have passed since the batch was built
     const profile = await this.prisma.resellerProfile.findUnique({
       where: { id: item.resellerId },
-      select: { taxDocStatus: true },
+      select: { status: true, taxDocStatus: true },
     });
+    if (profile && !isResellerActive(profile.status)) {
+      throw new Error('The reseller account is not active');
+    }
     if (
       !profile ||
       !(TAX_DOC_PAYABLE as readonly string[]).includes(profile.taxDocStatus)
@@ -338,6 +346,11 @@ export class ResellerWiseBatchService {
         'No transfer has been drafted; prepare the batch or cancel it'
       );
     }
+    // a drafted transfer cannot be taken out of its batch group, so the whole batch waits
+    await this.assertNoHeldReseller(
+      drafted,
+      'A reseller in this batch is not active; cancel the batch'
+    );
     const notDrafted = pending.filter((i) => !drafted.includes(i));
 
     const version = await this.currentVersion(
@@ -402,6 +415,10 @@ export class ResellerWiseBatchService {
         'Only a completed batch waiting for funding can be marked funded'
       );
     }
+    await this.assertNoHeldReseller(
+      batch.items.filter((i) => i.status === PAYOUT_ITEM_STATUS.PENDING),
+      'A reseller in this batch is not active. Do not send the money; cancel the batch'
+    );
     await this.prisma.$transaction(async (tx) => {
       const moved = await tx.resellerPayoutBatch.updateMany({
         where: {
@@ -548,6 +565,17 @@ export class ResellerWiseBatchService {
   ): Promise<number> {
     const group = await this.readGroup(wiseBatchGroupId);
     return group?.version ?? stored ?? 0;
+  }
+
+  private async assertNoHeldReseller(
+    items: { resellerId: string }[],
+    message: string
+  ): Promise<void> {
+    const held = await countHeldResellers(
+      this.prisma,
+      items.map((i) => i.resellerId)
+    );
+    if (held > 0) throw resellerOnHold(message);
   }
 
   /** The item is over and its claims are free for a later batch (they stay APPROVED). */

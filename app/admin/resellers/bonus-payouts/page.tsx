@@ -81,6 +81,10 @@ type Step = 'prepare' | 'complete' | 'mark-funded' | 'cancel';
 const BASE = '/api/admin/resellers/payout-batches';
 
 const HELD_REASONS: Record<string, readonly [string, string]> = {
+  HELD_NOT_ACTIVE: [
+    'admin.resellerPayouts.held_not_active',
+    'Reseller account is not active',
+  ],
   HELD_TAX_DOC: [
     'admin.resellerPayouts.held_tax_doc',
     'Tax document not verified',

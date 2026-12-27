@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "کھولیں",
   "admin.resellerPayouts.claims": "دعوے",
   "admin.resellerPayouts.final_sweep": "آخری ادائیگی",
+  "admin.resellerPayouts.held_not_active": "ری سیلر اکاؤنٹ فعال نہیں ہے",
   "admin.resellerPayouts.held_tax_doc": "ٹیکس دستاویز کی تصدیق نہیں ہوئی",
   "admin.resellerPayouts.held_no_recipient": "کوئی قابلِ استعمال Wise اکاؤنٹ نہیں",
   "admin.resellerPayouts.held_bank_change": "پچھلے 72 گھنٹوں میں بینک تفصیلات بدلی گئیں",

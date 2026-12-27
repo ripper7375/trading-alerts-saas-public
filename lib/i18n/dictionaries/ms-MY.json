@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "Buka",
   "admin.resellerPayouts.claims": "Tuntutan",
   "admin.resellerPayouts.final_sweep": "Pembayaran akhir",
+  "admin.resellerPayouts.held_not_active": "Akaun penjual semula tidak aktif",
   "admin.resellerPayouts.held_tax_doc": "Dokumen cukai belum disahkan",
   "admin.resellerPayouts.held_no_recipient": "Tiada akaun Wise yang boleh digunakan",
   "admin.resellerPayouts.held_bank_change": "Butiran bank diubah dalam 72 jam lepas",

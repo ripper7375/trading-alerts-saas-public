@@ -52,6 +52,7 @@ import {
   TAX_DOC_PAYABLE,
   USDT_TRC20_METHOD,
 } from './reseller.constants';
+import { isResellerActive, resellerOnHold } from './reseller-hold';
 import { WISE_BOUNCED_STATE } from './wise-payout/reseller-wise.constants';
 
 export type BonusDecisionAction = 'UNDER_REVIEW' | 'APPROVE' | 'PAY' | 'REJECT';
@@ -325,10 +326,22 @@ export class ResellerBonusService {
         }
         const profile = await tx.resellerProfile.findUnique({
           where: { id: claim.resellerId },
-          select: { id: true, taxDocStatus: true, payoutWalletTrc20: true },
+          select: {
+            id: true,
+            status: true,
+            taxDocStatus: true,
+            payoutWalletTrc20: true,
+          },
         });
         if (!profile) {
           throw new NotFoundException({ error: 'Reseller not found' });
+        }
+
+        // Only paying is held: approving or rejecting moves no money.
+        if (input.action === 'PAY' && !isResellerActive(profile.status)) {
+          throw resellerOnHold(
+            'The reseller account is not active; the bonus payment is on hold'
+          );
         }
 
         if (

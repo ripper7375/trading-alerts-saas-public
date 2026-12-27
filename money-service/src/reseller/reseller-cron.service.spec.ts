@@ -49,6 +49,11 @@ describe('ResellerCronService.expireResellerContracts', () => {
     }).compile();
     service = moduleRef.get(ResellerCronService);
 
+    // no waiting renewal unless a test says otherwise
+    prisma.resellerContract.findMany.mockResolvedValue([] as never);
+    prisma.resellerProfile.findUnique.mockResolvedValue({
+      status: 'ACTIVE',
+    } as never);
     prisma.resellerContract.updateMany.mockResolvedValue({ count: 1 });
     prisma.resellerContract.update.mockResolvedValue({} as never);
     prisma.resellerCode.updateMany.mockResolvedValue({ count: 2 });

@@ -86,6 +86,7 @@ export type WholesaleDb = Pick<
   | 'resellerSettlement'
   | 'resellerCode'
   | 'resellerContract'
+  | 'resellerProfile'
   | 'resellerAuditLog'
 > & {
   $transaction: <T>(
@@ -209,6 +210,15 @@ async function confirmAndUnlock(
   const received = centsToDecimalString(session.amount_total ?? 0);
 
   return db.$transaction(async (tx) => {
+    // a checkout opened before the hold can still be paid
+    const profile = await tx.resellerProfile.findUnique({
+      where: { id: settlement.resellerId },
+      select: { status: true },
+    });
+    if (profile?.status !== 'ACTIVE') {
+      throw new ReviewNeeded('RESELLER_NOT_ACTIVE');
+    }
+
     const contract = await tx.resellerContract.findUnique({
       where: { id: settlement.contractId },
     });

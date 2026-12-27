@@ -6050,6 +6050,7 @@
   "admin.resellerPayouts.open": "เปิด",
   "admin.resellerPayouts.claims": "รายการเคลม",
   "admin.resellerPayouts.final_sweep": "จ่ายงวดสุดท้าย",
+  "admin.resellerPayouts.held_not_active": "บัญชีตัวแทนจำหน่ายไม่อยู่ในสถานะใช้งาน",
   "admin.resellerPayouts.held_tax_doc": "เอกสารภาษียังไม่ได้รับการยืนยัน",
   "admin.resellerPayouts.held_no_recipient": "ไม่มีบัญชี Wise ที่ใช้ได้",
   "admin.resellerPayouts.held_bank_change": "เปลี่ยนข้อมูลธนาคารภายใน 72 ชั่วโมงที่ผ่านมา",
