@@ -27,6 +27,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { isFundable } from '../wise/providers/provider-capabilities';
 import type { FundableProvider } from '../wise/providers/provider-capabilities';
 
+import {
+  AFFILIATE_ON_HOLD_REASON,
+  countDraftedHeldPayments,
+  releaseHeldPayments,
+} from './affiliate-hold';
 import { BatchManagerService } from './batch-manager.service';
 import type { PaymentRequest } from './disbursement.types';
 import { PaymentProvider } from './providers/base-provider';
@@ -89,9 +94,6 @@ export class PaymentOrchestratorService {
       );
     }
 
-    // Update batch status to PROCESSING
-    await this.batchManager.updateBatchStatus(batchId, 'PROCESSING');
-
     const transactions = batch.transactions ?? [];
     type BatchTransaction = (typeof transactions)[number];
 
@@ -100,7 +102,47 @@ export class PaymentOrchestratorService {
       (txn: BatchTransaction) => txn.status === 'PENDING'
     );
 
-    if (pendingTransactions.length === 0) {
+    if (
+      (await countDraftedHeldPayments(this.prisma, pendingTransactions)) > 0
+    ) {
+      throw new Error(
+        `Cannot execute batch: a Wise transfer is already drafted for an affiliate on hold. ${AFFILIATE_ON_HOLD_REASON}`
+      );
+    }
+
+    // Update batch status to PROCESSING
+    await this.batchManager.updateBatchStatus(batchId, 'PROCESSING');
+
+    // Held affiliates are taken out before anything is sent
+    const { payable, heldCount, remainingCount } = await releaseHeldPayments(
+      this.prisma,
+      batchId,
+      pendingTransactions
+    );
+    const heldErrors =
+      heldCount > 0
+        ? [`${heldCount} payment(s) not sent. ${AFFILIATE_ON_HOLD_REASON}`]
+        : [];
+
+    if (heldCount > 0 && remainingCount === 0) {
+      await this.batchManager.updateBatchStatus(
+        batchId,
+        'CANCELLED',
+        AFFILIATE_ON_HOLD_REASON
+      );
+
+      return {
+        success: false,
+        batchId,
+        batchNumber: batch.batchNumber,
+        totalAmount: 0,
+        successCount: 0,
+        failedCount: 0,
+        errors: heldErrors,
+      };
+    }
+
+    if (payable.length === 0) {
       await this.batchManager.updateBatchStatus(
         batchId,
         'COMPLETED',
@@ -114,7 +156,7 @@ export class PaymentOrchestratorService {
         totalAmount: 0,
         successCount: 0,
         failedCount: 0,
-        errors: [],
+        errors: heldErrors,
       };
     }
 
@@ -126,16 +168,17 @@ export class PaymentOrchestratorService {
     // existing logic below, unmodified (Hard Invariant #4 — the parity
     // oracle for this session's only genuinely risky edit).
     if (isFundable(provider)) {
-      return this.executeFundableBatch(
+      const drafted = await this.executeFundableBatch(
         batchId,
         batch,
-        pendingTransactions,
+        payable,
         provider
       );
+      return { ...drafted, errors: [...drafted.errors, ...heldErrors] };
     }
 
     // Build payment requests from transactions
-    const paymentRequests: PaymentRequest[] = pendingTransactions.map(
+    const paymentRequests: PaymentRequest[] = payable.map(
       (txn: BatchTransaction) => ({
         // Hard Invariant #2 / design §3.5(a) fix: Commission.affiliateProfileId
         // is always present (required FK); txn.affiliateRiseAccount is absent
@@ -214,7 +257,7 @@ export class PaymentOrchestratorService {
       totalAmount: result.totalAmount,
       successCount,
       failedCount,
-      errors,
+      errors: [...errors, ...heldErrors],
     };
   }
 

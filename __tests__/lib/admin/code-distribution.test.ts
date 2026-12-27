@@ -222,6 +222,9 @@ describe('Admin Code Distribution', () => {
       prismaMock.affiliateProfile.findUnique.mockResolvedValue(
         mockAffiliate as never
       );
+      prismaMock.user.findUnique.mockResolvedValue({
+        accountStatus: 'ACTIVE',
+      } as never);
       prismaMock.affiliateProfile.update.mockResolvedValue({
         ...mockAffiliate,
         status: 'ACTIVE',
@@ -241,6 +244,26 @@ describe('Admin Code Distribution', () => {
         },
       });
     });
+
+    it.each(['BANNED', 'TERMINATED'])(
+      'should refuse while the owning account is %s',
+      async (accountStatus) => {
+        prismaMock.affiliateProfile.findUnique.mockResolvedValue(
+          testFactories.createAffiliateProfile({
+            id: 'aff-1',
+            status: 'SUSPENDED',
+          }) as never
+        );
+        prismaMock.user.findUnique.mockResolvedValue({
+          accountStatus,
+        } as never);
+
+        await expect(reactivateAffiliate('aff-1')).rejects.toThrow(
+          'The account is not active'
+        );
+        expect(prismaMock.affiliateProfile.update).not.toHaveBeenCalled();
+      }
+    );
 
     it('should throw if affiliate not suspended', async () => {
       const mockAffiliate = testFactories.createAffiliateProfile({
