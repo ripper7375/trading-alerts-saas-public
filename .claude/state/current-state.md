@@ -71,7 +71,7 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-27):** UB-1 to UB-3 and the affiliate payout hold are merged; partner accounts are still
+- **User ban (2026-12-27):** UB-1 to UB-3 and the affiliate payout hold are merged; reseller accounts are still
   refused. Design and orders are private (gitignored folder `davintrade-user-ban/`).
 - **Reseller public page (2026-12-27):** `/reseller` follows the current workflow
   ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)).
@@ -96,6 +96,8 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** no ban e-mail is sent, and sign-in answers "wrong e-mail or password" (nothing at all after
 > OAuth) until UB-4. Terminate was not tried; the payout hold has held no one yet. `npx prisma` fails in some
 > worktrees ("Cannot find module"): run `node node_modules/prisma/build/index.js`.
+> **Later the same day:** PR 709 (`a20fa153`, affiliate accounts can be banned) and PR 710 (`0bc28246`, reseller
+> money is held) were merged and deployed; no partner account has been banned.
 
 <!-- session 2026-12-27 bundle-size-and-load-tests -->
 
