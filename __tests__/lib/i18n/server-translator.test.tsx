@@ -16,6 +16,7 @@ import {
 } from '@/lib/i18n/server-translator';
 import {
   createTranslator,
+  type Translate,
   translate,
   type TranslationDictionary,
 } from '@/lib/i18n/translate';
@@ -89,16 +90,28 @@ describe('translate', () => {
 });
 
 describe('the server and the client answer alike', () => {
-  const KEYS = [
+  // The browser's en-GB leaves out what `t()` can answer without an entry
+  // (scripts/i18n-build-client-base.js), so each key is asked for as the
+  // source asks for it: a text that is its own key with no other fallback, a
+  // dotted key with its English.
+  const TEXT_KEYS = [
     'Help Centre',
     'Features',
     'Pricing',
     'Sign In',
-    '  Sign In ',
     'Dashboard',
-    'a key that is in no dictionary',
-    'nav.not_a_real_key',
-    '',
+  ];
+  const DOTTED_KEY = 'checkout.select_provider_title';
+  const DOTTED_ENGLISH = getDictionary('en-GB')[DOTTED_KEY];
+  const MISSES = ['a key that is in no dictionary', 'nav.not_a_real_key', ''];
+
+  const ask = (t: Translate): string[] => [
+    ...TEXT_KEYS.map((key) => t(key)),
+    // Surrounding space is not part of the answer: HTML collapses it.
+    t('  Sign In ').trim(),
+    t(DOTTED_KEY, DOTTED_ENGLISH),
+    ...MISSES.map((key) => t(key, 'fallback')),
+    t('another miss'),
   ];
 
   beforeAll(() => preloadDictionaries(['de', 'th']));
@@ -111,12 +124,7 @@ describe('the server and the client answer alike', () => {
       const clientAnswers: string[] = [];
       function Probe(): React.ReactElement {
         const { t } = useLocale();
-        clientAnswers.splice(
-          0,
-          clientAnswers.length,
-          ...KEYS.map((key) => t(key, 'fallback')),
-          t('another miss')
-        );
+        clientAnswers.splice(0, clientAnswers.length, ...ask(t));
         return <i data-testid="done" />;
       }
       render(
@@ -130,11 +138,7 @@ describe('the server and the client answer alike', () => {
       expect(screen.getByTestId('done')).toBeInTheDocument();
 
       const serverT = createTranslator(getDictionary(language));
-      const serverAnswers = [
-        ...KEYS.map((key) => serverT(key, 'fallback')),
-        serverT('another miss'),
-      ];
-      expect(clientAnswers).toEqual(serverAnswers);
+      expect(clientAnswers).toEqual(ask(serverT));
     }
   );
 });
