@@ -27,16 +27,30 @@ jest.mock('@/lib/i18n/server-translator', () => ({
 }));
 jest.mock('@/lib/reseller/config', () => ({
   isResellerProgramEnabled: jest.fn(),
+  isResellerClaimEnabled: jest.fn(),
+}));
+jest.mock('@/lib/sample-code/config', () => ({
+  getSampleCodeSettings: jest.fn(),
 }));
 
 import ResellerProgramPage from '@/app/(marketing)/reseller/page';
 import { getSession } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
-import { isResellerProgramEnabled } from '@/lib/reseller/config';
+import {
+  isResellerClaimEnabled,
+  isResellerProgramEnabled,
+} from '@/lib/reseller/config';
+import { getSampleCodeSettings } from '@/lib/sample-code/config';
 
 const session = getSession as jest.Mock;
 const profile = prisma.resellerProfile.findUnique as jest.Mock;
 const programEnabled = isResellerProgramEnabled as jest.Mock;
+const claimEnabled = isResellerClaimEnabled as jest.Mock;
+const sampleSettings = getSampleCodeSettings as jest.Mock;
+
+function samples(effectiveEnabled: boolean): unknown {
+  return { effectiveEnabled, settings: { trialDays: { value: 7 } } };
+}
 
 /** Every `href` and text child in the rendered element tree, to see which links the page offers. */
 function collect(node: unknown, hrefs: string[], texts: string[]): void {
@@ -62,6 +76,8 @@ describe('/reseller', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     programEnabled.mockResolvedValue(true);
+    claimEnabled.mockResolvedValue(false);
+    sampleSettings.mockResolvedValue(samples(false));
   });
 
   it('shows the introduction to a signed-out visitor without a database read', async () => {
@@ -134,6 +150,86 @@ describe('/reseller', () => {
           'reseller.landing.unavailable_text',
         ])
       );
+    });
+  });
+
+  describe('parts of the program that have their own switch', () => {
+    async function texts(): Promise<string[]> {
+      session.mockResolvedValue(null);
+      const found: string[] = [];
+      collect(await ResellerProgramPage(), [], found);
+      return found;
+    }
+
+    const CLAIM = [
+      'reseller.landing.how_intro_claim',
+      'reseller.landing.send_title',
+      'reseller.landing.send_text',
+      'reseller.landing.auto_title',
+      'reseller.landing.auto_text',
+      'reseller.landing.trust_title',
+      'reseller.landing.trust_text',
+    ];
+    const OPTIONAL = [...CLAIM, 'reseller.landing.samples_title'];
+
+    it('describes none of them while they are off', async () => {
+      const found = await texts();
+
+      for (const key of OPTIONAL) expect(found).not.toContain(key);
+      expect(found).toContain('reseller.landing.step6_text');
+    });
+
+    it('describes claim on redeem in place of the unlock-then-send step', async () => {
+      claimEnabled.mockResolvedValue(true);
+
+      const found = await texts();
+
+      expect(found).toEqual(expect.arrayContaining(CLAIM));
+      expect(found).not.toContain('reseller.landing.how_intro');
+      expect(found).not.toContain('reseller.landing.step6_text');
+      // the code goes to the customer before the wholesale payment
+      expect(found.indexOf('reseller.landing.send_title')).toBeLessThan(
+        found.indexOf('reseller.landing.step5_title')
+      );
+    });
+
+    // A reseller is told before joining that customers rate them, whatever the switches say.
+    it.each([false, true])(
+      'has the customer rating step between activation and the View Bonus (claim %s)',
+      async (claim) => {
+        claimEnabled.mockResolvedValue(claim);
+        programEnabled.mockResolvedValue(claim);
+
+        const found = await texts();
+        const activation = claim
+          ? 'reseller.landing.auto_title'
+          : 'reseller.landing.step6_title';
+        const rating = found.indexOf('reseller.landing.reviews_title');
+
+        expect(rating).toBeGreaterThan(found.indexOf(activation));
+        expect(rating).toBeLessThan(
+          found.indexOf('reseller.landing.step7_title')
+        );
+      }
+    );
+
+    it('describes free samples while the sample program is on', async () => {
+      sampleSettings.mockResolvedValue(samples(true));
+
+      expect(await texts()).toContain('reseller.landing.samples_title');
+    });
+
+    it('says nothing of free samples while the reseller program is off', async () => {
+      programEnabled.mockResolvedValue(false);
+      sampleSettings.mockResolvedValue(samples(true));
+
+      expect(await texts()).not.toContain('reseller.landing.samples_title');
+    });
+
+    it('still renders when the sample settings cannot be read', async () => {
+      sampleSettings.mockRejectedValue(new Error('database down'));
+
+      expect(await texts()).not.toContain('reseller.landing.samples_title');
     });
   });
 });
