@@ -18,6 +18,17 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/admin/business-intelligence/regional',
 }));
 
+// The first load of a chart pulls in recharts. Jest pays that once per file, and
+// on a busy machine it can outlast a test's 30 s, so it is paid here instead.
+// The components still show their placeholder first: `next/dynamic` resolves
+// asynchronously even when the module is already loaded.
+beforeAll(async () => {
+  await Promise.all([
+    import('@/components/admin/analytics/donut-market-share'),
+    import('@/components/admin/analytics/historical-trend-chart'),
+  ]);
+}, 120_000);
+
 // recharts warns that jsdom gives its ResponsiveContainer no size; not the point here.
 beforeEach(() => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
