@@ -199,7 +199,7 @@ import { getServerLanguage } from '@/lib/i18n/server-locale';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 
 const language = await getServerLanguage(); // resolves cookie + middleware header, same precedence as the client
-const dict = getDictionary(language); // plain Record<string, string>, eager-loaded, all 13 locales
+const dict = getDictionary(language); // plain Record<string, string>, read from disk on first use; server only
 const label = dict['some.key'] ?? 'Fallback Text'; // no t()-style fuzzy fallback here — do the ?? yourself
 ```
 
