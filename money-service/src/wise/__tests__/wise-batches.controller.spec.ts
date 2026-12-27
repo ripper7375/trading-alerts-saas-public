@@ -49,6 +49,7 @@ describe('WiseBatchesController', () => {
 
   beforeEach(async () => {
     prismaMock = createPrismaMock();
+    prismaMock.wiseTransfer.findMany.mockResolvedValue([]);
     settingRows = [];
     wisePaymentProviderMock = {
       prepareBatch: jest.fn(),

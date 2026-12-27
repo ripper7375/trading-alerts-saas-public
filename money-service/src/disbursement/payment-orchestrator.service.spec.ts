@@ -70,6 +70,7 @@ describe('PaymentOrchestratorService', () => {
       status: 'APPROVED' as const,
       commissionAmount: 100,
       affiliateProfileId: 'aff-1',
+      affiliateProfile: { status: 'ACTIVE' as const },
     },
   };
 

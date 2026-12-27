@@ -136,6 +136,7 @@ describe('CommissionAggregator', () => {
           affiliateProfileId: 'aff-123',
           status: 'APPROVED',
           disbursementTransaction: null,
+          affiliateProfile: { status: 'ACTIVE' },
         },
         orderBy: {
           createdAt: 'asc',

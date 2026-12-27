@@ -1252,6 +1252,7 @@ async function reserveAffiliateCode(
   try {
     const affiliateCode = await prisma.affiliateCode.findUnique({
       where: { code },
+      include: { affiliateProfile: { select: { status: true } } },
     });
 
     if (!affiliateCode) {
@@ -1262,6 +1263,14 @@ async function reserveAffiliateCode(
     if (affiliateCode.status !== 'ACTIVE') {
       console.log(
         `[Webhook] Affiliate code ${code} is not active, skipping attribution`
+      );
+      return null;
+    }
+
+    // Same rule as money-service: a held affiliate takes no new attribution
+    if (affiliateCode.affiliateProfile?.status !== 'ACTIVE') {
+      console.log(
+        `[Webhook] Affiliate of code ${code} is not active, skipping attribution`
       );
       return null;
     }

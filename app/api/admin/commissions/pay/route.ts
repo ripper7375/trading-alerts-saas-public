@@ -13,6 +13,11 @@ import { Prisma } from '.prisma/non-market-client';
 import { requireAdmin } from '@/lib/auth/session';
 import { AuthError } from '@/lib/auth/errors';
 import { prisma } from '@/lib/db/prisma';
+import {
+  AFFILIATE_ON_HOLD_CODE,
+  AFFILIATE_ON_HOLD_REASON,
+  isAffiliatePayable,
+} from '@/lib/disbursement/affiliate-hold';
 import { getDisbursementSettings } from '@/lib/disbursement/settings';
 import { boundedArray } from '@/lib/validations/bounded';
 
@@ -52,6 +57,7 @@ const paySchema = z.object({
  * @returns 401 - Unauthorized
  * @returns 403 - Forbidden (not admin)
  * @returns 404 - Affiliate not found
+ * @returns 409 - The affiliate profile is not ACTIVE; the payout is on hold
  * @returns 500 - Server error
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -82,6 +88,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json(
         { error: 'Affiliate not found' },
         { status: 404 }
+      );
+    }
+
+    // This route pays PENDING commissions, which the approval gate never sees
+    if (!isAffiliatePayable(affiliate.status)) {
+      return NextResponse.json(
+        { error: AFFILIATE_ON_HOLD_REASON, code: AFFILIATE_ON_HOLD_CODE },
+        { status: 409 }
       );
     }
 

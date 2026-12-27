@@ -14,6 +14,7 @@ import { PaymentOrchestrator } from '../services/payment-orchestrator';
 import { createPaymentProvider } from '../providers/provider-factory';
 import { TransactionLogger } from '../services/transaction-logger';
 import { getDefaultProvider } from '../constants';
+import { PAYABLE_AFFILIATE } from '../affiliate-hold';
 
 export interface AutoDisbursementResult {
   success: boolean;
@@ -81,6 +82,7 @@ export class DisbursementProcessor {
       where: {
         status: 'PENDING',
         earnedAt: { lte: maturityDate },
+        ...PAYABLE_AFFILIATE,
       },
       data: {
         status: 'APPROVED',
