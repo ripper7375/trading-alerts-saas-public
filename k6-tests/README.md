@@ -55,14 +55,14 @@ BASE_URL=https://staging.example.com npm run test:load:health
 
 ## Test Suite
 
-| Test | File | Description | Target |
-|------|------|-------------|--------|
-| Health Check | `01-health-check.js` | Baseline connectivity test | p95 < 200ms |
-| Auth Load | `02-auth-load.js` | Login flow under load | p95 < 500ms, 50 users |
-| Alerts API | `03-alerts-api-load.js` | Core API endpoints | p95 < 500ms, 50 users |
-| Checkout | `04-checkout-load.js` | Stripe checkout flow | p95 < 2s, 10 users |
-| WebSocket | `05-websocket-load.js` | Real-time connections | 100 connections |
-| Spike Test | `06-spike-test.js` | Traffic spike simulation | 10x traffic survival |
+| Test         | File                    | Description                | Target                |
+| ------------ | ----------------------- | -------------------------- | --------------------- |
+| Health Check | `01-health-check.js`    | Baseline connectivity test | p95 < 200ms           |
+| Auth Load    | `02-auth-load.js`       | Login flow under load      | p95 < 500ms, 50 users |
+| Alerts API   | `03-alerts-api-load.js` | Core API endpoints         | p95 < 500ms, 50 users |
+| Checkout     | `04-checkout-load.js`   | Stripe checkout flow       | p95 < 2s, 10 users    |
+| WebSocket    | `05-websocket-load.js`  | Real-time connections      | 100 connections       |
+| Spike Test   | `06-spike-test.js`      | Traffic spike simulation   | 10x traffic survival  |
 
 ## Configuration
 
@@ -97,6 +97,7 @@ http_req_failed................: 0.00%   ✓ 0     ✗ 2000
 ```
 
 **Good indicators:**
+
 - ✅ p95 < target threshold
 - ✅ 0% failed requests
 - ✅ 100% checks passed
@@ -110,6 +111,7 @@ http_req_failed................: 3.50%
 ```
 
 **Issues to investigate:**
+
 - ❌ p95 > 1000ms
 - ❌ Error rate > 1%
 - ❌ Checks failing
@@ -118,18 +120,20 @@ http_req_failed................: 3.50%
 
 Load tests run automatically via GitHub Actions:
 
-- **Weekly:** Smoke test runs every Sunday
-- **Manual:** Trigger full suite or spike test via workflow_dispatch
+- **Weekly:** Smoke test runs every Sunday, only when the repository variable
+  `LOAD_TEST_SCHEDULE_ENABLED` is `true`. Otherwise the run is skipped.
+- **Manual:** Trigger smoke, full or spike tests via workflow_dispatch. The smoke
+  job fails unless `base_url` is given or `STAGING_URL` is set.
 
 See `.github/workflows/load-test.yml` for configuration.
 
 ### Required Secrets
 
-| Secret | Description |
-|--------|-------------|
-| `STAGING_URL` | Staging environment URL |
-| `LOAD_TEST_EMAIL` | Test user email |
-| `LOAD_TEST_PASSWORD` | Test user password |
+| Secret               | Description             |
+| -------------------- | ----------------------- |
+| `STAGING_URL`        | Staging environment URL |
+| `LOAD_TEST_EMAIL`    | Test user email         |
+| `LOAD_TEST_PASSWORD` | Test user password      |
 
 ## Performance Baseline
 
@@ -172,7 +176,7 @@ Increase timeout in the test file:
 
 ```javascript
 const res = http.get(url, {
-  timeout: '30s',  // Increase from default
+  timeout: '30s', // Increase from default
 });
 ```
 
