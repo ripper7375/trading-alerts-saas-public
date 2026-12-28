@@ -34,6 +34,54 @@ export const BAN_SEARCH_LIMIT = 20;
 /** `failed`: the database is committed but the live gate was not written. */
 export type BanGateResult = 'synced' | 'failed';
 
+/** Where a setting's value in force comes from. `invalid`: the stored row is ignored. */
+export type BanSettingSource = 'default' | 'stored' | 'invalid';
+
+export interface BanSetting<T> {
+  value: T;
+  source: BanSettingSource;
+}
+
+/** A user-id entry of the allow-list, with the account it names. */
+export interface BanAllowlistEntry {
+  userId: string;
+  /** `null` when no account has this id. */
+  email: string | null;
+  reason: string;
+  expiresAt: string;
+  expired: boolean;
+}
+
+export interface BanAdmin {
+  id: string;
+  email: string;
+  name: string | null;
+  twoFactorEnabled: boolean;
+}
+
+/** `GET settings` (order UB-3, section 5.4). */
+export interface BanSettings {
+  /** Read only: it governs detection (UB-6). */
+  mode: BanSetting<string>;
+  requiredApprovals: BanSetting<number>;
+  allowedAdminIds: BanSetting<string[]>;
+  undoHours: BanSetting<number>;
+  allowlist: {
+    entries: BanAllowlistEntry[];
+    /** Device and network entries: kept as they are. */
+    otherEntries: number;
+    source: BanSettingSource;
+  };
+  /** The active administrators. */
+  admins: BanAdmin[];
+  currentAdminId: string;
+  /** The newest change of an editable row, named by a save; `null` while there is none. */
+  version: string | null;
+}
+
+/** `unknown`: Redis did not answer. */
+export type KillSwitchState = 'on' | 'off' | 'unknown';
+
 /** What an action of operation-service answers. */
 export interface BanActionAnswer {
   outcome?: string;

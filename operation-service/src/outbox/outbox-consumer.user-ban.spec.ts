@@ -1,6 +1,7 @@
 /**
- * UB-2b: the three user-ban outbox events repeat the gate sync (delivery is at least once), no
- * e-mail goes out for them (UB-4), and reminders are not sent to a banned account.
+ * UB-2b: the three user-ban outbox events repeat the gate sync (delivery is at least once), nothing
+ * goes to the banned person (UB-4), and reminders are not sent to a banned account. A ban also
+ * alerts the administrators: outbox-consumer.ban-alerts.spec.ts.
  */
 
 import type { BanGateService } from '../user-ban/ban-gate.service';
@@ -46,7 +47,7 @@ const event = (
 });
 
 describe('OutboxConsumerService and user-ban events', () => {
-  it.each(['USER_BANNED', 'USER_UNBANNED', 'USER_TERMINATED'])(
+  it.each(['USER_UNBANNED', 'USER_TERMINATED'])(
     '%s syncs the gate and sends nothing',
     async (eventType) => {
       const h = harness();

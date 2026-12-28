@@ -40,6 +40,14 @@ const MESSAGES: Record<string, string> = {
   CONFIRMATION_MISMATCH: 'The typed text does not match.',
   ADMIN_NOT_ALLOWED: 'You are not one of the administrators who may terminate.',
   SECOND_ADMIN_REQUIRED: 'Another administrator must approve this termination.',
+  ADMIN_LIST_WITHOUT_SELF: 'The list of administrators must include you.',
+  ADMIN_LIST_NOT_ADMIN:
+    'Only active administrator accounts can be on the list. Nothing was saved.',
+  ALLOWLIST_EXPIRY:
+    'Each allow-list entry must end in the future and within 30 days.',
+  SETTINGS_STALE:
+    'The settings have changed since they were loaded. Check them again before you save.',
+  KILL_SWITCH_UNAVAILABLE: 'Redis is not answering. Nothing was changed.',
 };
 
 export type BanReply =
@@ -49,11 +57,12 @@ export type BanReply =
 export async function postBan(
   url: string,
   body: object,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  method: 'POST' | 'PUT' = 'POST'
 ): Promise<BanReply> {
   try {
     const response = await fetch(url, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
     });

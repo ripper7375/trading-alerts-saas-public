@@ -154,7 +154,7 @@ describe('the queue', () => {
     expect(mockFetch.mock.calls.every(([, init]) => !init?.method)).toBe(true);
   });
 
-  it('sends the search and type, and links the three tabs', async () => {
+  it('sends the search and type, and links the case tabs and Settings', async () => {
     mockFetch.mockImplementation(() => respond(list([])));
     render(
       <BanCaseQueue query={{ tab: 'active', q: 'bob', type: 'PRO', page: 2 }} />
@@ -173,6 +173,7 @@ describe('the queue', () => {
       '/admin/user-ban?tab=review',
       '/admin/user-ban?tab=active',
       '/admin/user-ban?tab=terminated',
+      '/admin/user-ban?tab=settings',
     ]);
   });
 

@@ -13,17 +13,11 @@ import {
   BAN_ACCOUNT_TYPES,
   type BanCaseList,
   type BanListQuery,
-  type BanTab,
 } from '@/lib/admin/user-ban/types';
 import { useLocale } from '@/lib/context/locale-context';
 
 import { BAN_CHANGED_EVENT } from './nav-badge';
-
-const TAB_LABELS: Record<BanTab, string> = {
-  review: 'Needs review',
-  active: 'Active bans',
-  terminated: 'Terminated',
-};
+import { BanTabs } from './tabs';
 
 function age(bannedAt: string): string {
   const minutes = Math.max(
@@ -91,22 +85,7 @@ export function BanCaseQueue({
 
   return (
     <div className="space-y-4">
-      <nav aria-label="Case lists" className="flex flex-wrap gap-2">
-        {(Object.keys(TAB_LABELS) as BanTab[]).map((tab) => (
-          <Link
-            key={tab}
-            href={`/admin/user-ban?tab=${tab}`}
-            aria-current={tab === query.tab ? 'page' : undefined}
-            className={
-              tab === query.tab
-                ? 'rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-foreground'
-                : 'rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent'
-            }
-          >
-            {TAB_LABELS[tab]}
-          </Link>
-        ))}
-      </nav>
+      <BanTabs current={query.tab} />
 
       <form
         key={search}

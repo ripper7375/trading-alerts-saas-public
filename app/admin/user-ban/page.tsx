@@ -1,5 +1,7 @@
 import { BanCaseQueue } from '@/components/admin/user-ban/case-queue';
 import { ManualBanButton } from '@/components/admin/user-ban/manual-ban';
+import { BanSettingsPanel } from '@/components/admin/user-ban/settings-panel';
+import { BanTabs } from '@/components/admin/user-ban/tabs';
 import { banListQuerySchema, toBanListQuery } from '@/lib/admin/user-ban/query';
 import { requireAdminPage } from '@/lib/auth/session';
 
@@ -7,17 +9,19 @@ interface AdminUserBanPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** User Ban: the case lists (design §11). English only, like the other admin pages. */
+/**
+ * User Ban: the case lists and Settings (design §11). English only, like the other admin pages.
+ */
 export default async function AdminUserBanPage({
   searchParams,
 }: AdminUserBanPageProps): Promise<React.ReactElement> {
   await requireAdminPage();
 
+  const params = await searchParams;
+  const settings = params['tab'] === 'settings';
   const parsed = banListQuerySchema.safeParse(
     // An empty field of the search form is no filter.
-    Object.fromEntries(
-      Object.entries(await searchParams).filter(([, value]) => value)
-    )
+    Object.fromEntries(Object.entries(params).filter(([, value]) => value))
   );
   const query = toBanListQuery(
     parsed.success ? parsed.data : banListQuerySchema.parse({})
@@ -34,7 +38,14 @@ export default async function AdminUserBanPage({
         </div>
         <ManualBanButton />
       </div>
-      <BanCaseQueue query={query} />
+      {settings ? (
+        <div className="space-y-4">
+          <BanTabs current="settings" />
+          <BanSettingsPanel />
+        </div>
+      ) : (
+        <BanCaseQueue query={query} />
+      )}
     </div>
   );
 }
