@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowRight, Check } from 'lucide-react';
 
+import { ResellerHero } from '@/components/reseller/reseller-hero';
 import { Button } from '@/components/ui/button';
 import { localizedMetadata } from '@/lib/i18n/server-metadata';
 import { getServerLocaleTools } from '@/lib/i18n/server-translator';
@@ -62,9 +63,10 @@ async function sampleTrialDays(): Promise<number | null> {
 
 /**
  * `/reseller` -- the public introduction to the program. A reseller is sent on to
- * `/reseller/dashboard`. No wholesale price, retail price, margin percentage, bonus rate or example
- * payout appears here (Agreement 8.2, workflow risks M-01/M-02): every commercial figure lives in
- * the partner's Schedule A and in SystemConfig. While the program is off (dark launch, M-04) the
+ * `/reseller/dashboard`. No wholesale price, retail price, bonus rate or example payout appears
+ * here (Agreement 8.2, workflow risks M-01/M-02): those live in the partner's Schedule A and in
+ * SystemConfig. The one exception is the gross-margin range on the hero's margin sign, which Davin
+ * put back (2026-12-28). While the program is off (dark launch, M-04) the
  * page stays readable but offers no Apply or Redeem button, only an invite-only notice. Claim on
  * redeem and free samples each have their own switch: the page describes them only while they are
  * on. The customer rating step always shows (Davin, 2026-12-27): a creator has to know before
@@ -262,13 +264,27 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
   return (
     <div className="bg-background text-foreground">
       <div className="container mx-auto max-w-5xl px-4 md:px-6">
-        <section className="space-y-6 py-14 md:py-20">
-          <h1 className="max-w-3xl text-balance text-3xl font-extrabold tracking-tight sm:text-5xl">
-            {t('reseller.landing.title')}
-          </h1>
-          <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            {t('reseller.landing.lead')}
-          </p>
+        <ResellerHero
+          text={{
+            title: t('reseller.landing.hero_title'),
+            subtitle: t('reseller.landing.hero_subtitle'),
+            subtitleHighlight: t('reseller.landing.hero_subtitle_highlight'),
+            stepsTitle: t('reseller.landing.hero_steps_title'),
+            imageAlt: t('reseller.landing.hero_image_alt'),
+            codes: t('reseller.landing.hero_step_codes'),
+            guidance: t('reseller.landing.hero_step_guidance'),
+            sell: t('reseller.landing.hero_step_sell'),
+            margin: t('reseller.landing.hero_step_margin'),
+            marginHighlight: t('reseller.landing.hero_step_margin_highlight'),
+            marginRange: t('reseller.landing.hero_step_margin_range'),
+            redeem: t('reseller.landing.hero_step_redeem'),
+            reviews: t('reseller.landing.hero_step_reviews'),
+            bonus: t('reseller.landing.hero_step_bonus'),
+            bonusHighlight: t('reseller.landing.hero_step_bonus_highlight'),
+          }}
+        />
+
+        <section className="space-y-6 py-10">
           {contact}
           <p className="text-sm">
             <Link
