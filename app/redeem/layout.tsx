@@ -1,3 +1,4 @@
+import { MarketingNavbar } from '@/components/marketing/marketing-navbar';
 import { getServerAppearance } from '@/lib/appearance/server-appearance';
 
 interface RedeemLayoutProps {
@@ -7,7 +8,8 @@ interface RedeemLayoutProps {
 /**
  * `/redeem` layout (Reseller M2): the reseller pass page. Public shell (a
  * logged-out visitor sees the sign-in prompt), with the user's saved appearance
- * applied on the server.
+ * applied on the server. The route is outside `(marketing)`, so it renders the
+ * site header itself.
  */
 export default async function RedeemLayout({
   children,
@@ -25,6 +27,7 @@ export default async function RedeemLayout({
         } as React.CSSProperties
       }
     >
+      <MarketingNavbar />
       {children}
     </div>
   );

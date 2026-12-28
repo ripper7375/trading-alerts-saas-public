@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -85,6 +85,17 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-29 redeem-page-header -->
+
+> **`/redeem` has the site header again (2026-12-29), branch `fix/redeem-page-header`,
+> [PR #720](https://github.com/ripper7375/trading-alerts-saas-public/pull/720).**
+> **Needs from Davin:** merge of PR #720, which goes through merge-preflight.
+> **Changed & verified:** `/redeem` is outside `app/(marketing)`, so it had no header; `app/redeem/layout.tsx` now
+> renders `MarketingNavbar`, and `__tests__/app/redeem-layout.test.tsx` holds it. Redeem tests 85 pass; type-check,
+> ESLint and Prettier are clean; local dev server, signed out, showed the header at 1440 px and 375 px.
+> **Unconfirmed / found:** the signed-in view was not opened. The header shows "Log In" to signed-in visitors too, as on
+> `/pricing` and `/reseller`.
+
 <!-- session 2026-12-28 typescript-side-by-side -->
 
 > **TypeScript 7.1 runs the root type-check, tools keep the 6.0 API (2026-12-28, step 3 of the upgrade), branch
@@ -98,21 +109,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** `next build` still type-checks with 6.0, because Next picks `tsc6` from the
 > `typescript` package. The three services stay on `~6.0.3`. A full move to 7.1 waits for typescript-eslint,
 > ts-jest, Nest CLI, ts-node, openapi-typescript and the tests that import `typescript`. CI has not run on the branch.
-
-<!-- session 2026-12-27 user-ban-actions-and-payout-hold -->
-
-> **User ban: the admin console bans and unbans (partner accounts too), money of partners that are not active is held,
-> and a banned account is shown a suspended page; all merged and deployed (2026-12-27).**
-> **Needs from Davin:** see [waiting-on](./waiting-on.md).
-> **Changed & verified:** PRs #697 (`b802df61`, payout hold; a read-only count on Production returned no rows first),
-> #703 (`2129223e`, a cancelled Wise batch releases its commissions; Davin applied
-> `20261227010000_disbursement_release_commission` before the merge), #700 (`1ee66de2`, reseller Wise batch cancel) and
-> #699 (`e581d18a`, ban actions). Every deployment succeeded and no error was logged. Davin banned and unbanned one test
-> FREE account: sign-in refused, then accepted; no gate warning on the case page while banned, so web and services use
-> the same Redis; both events were delivered.
-> **Unconfirmed / found:** no ban e-mail is sent until UB-4. Terminate was not tried; the payout hold has held no one
-> yet. `npx prisma` fails in some worktrees ("Cannot find module"): run `node node_modules/prisma/build/index.js`.
-> **Later the same day:** PRs 709 (`a20fa153`, affiliate accounts can be banned), 710 (`0bc28246`, reseller money is
-> held), 712 (`e14b5ba3`, reseller accounts can be banned) and 714 (`5eb6b1d2`, `/account-suspended` page, also reached
-> by a ban while the app is open) were merged and deployed. Davin then tried a ban against the new page on Production
-> and reported that it works. No partner has been banned.
