@@ -8,12 +8,19 @@
 
 import jwt from 'jsonwebtoken';
 
+const mockSet = jest.fn();
 jest.mock('server-only', () => ({}));
+jest.mock('@/lib/redis/client', () => ({
+  __esModule: true,
+  getRedisClient: () => ({ set: mockSet }),
+}));
 
 import { USER_BAN_STEP_UP_HEADER } from '@/lib/admin/user-ban/types';
 import {
   USER_BAN_STEP_UP_AUDIENCE,
   USER_BAN_STEP_UP_TTL_SECONDS,
+  TwoFactorUnavailableError,
+  consumeUserBanStepUp,
   signUserBanStepUp,
 } from '@/lib/auth/two-factor-token';
 
@@ -54,5 +61,54 @@ describe('signUserBanStepUp', () => {
   it('refuses to mint without the secret', () => {
     delete process.env['NEXTAUTH_SECRET'];
     expect(() => signUserBanStepUp({ userId: 'admin-1' })).toThrow();
+  });
+});
+
+describe('consumeUserBanStepUp', () => {
+  beforeEach(() => {
+    mockSet.mockReset().mockResolvedValue('OK');
+  });
+
+  it('spends the token on the key the service spends it on', async () => {
+    const token = signUserBanStepUp({ userId: 'admin-1' });
+
+    await expect(
+      consumeUserBanStepUp({ token, userId: 'admin-1' })
+    ).resolves.toBe(true);
+
+    expect(mockSet).toHaveBeenCalledWith(
+      `userban-stepup:used:${claims(token).jti}`,
+      '1',
+      'EX',
+      300,
+      'NX'
+    );
+  });
+
+  it('is false for a token used before', async () => {
+    mockSet.mockResolvedValue(null);
+    const token = signUserBanStepUp({ userId: 'admin-1' });
+
+    await expect(
+      consumeUserBanStepUp({ token, userId: 'admin-1' })
+    ).resolves.toBe(false);
+  });
+
+  it('is false, and spends nothing, for another admin', async () => {
+    const token = signUserBanStepUp({ userId: 'admin-1' });
+
+    await expect(
+      consumeUserBanStepUp({ token, userId: 'admin-2' })
+    ).resolves.toBe(false);
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+
+  it('throws when Redis cannot answer: the call must not go ahead', async () => {
+    mockSet.mockRejectedValue(new Error('redis down'));
+    const token = signUserBanStepUp({ userId: 'admin-1' });
+
+    await expect(
+      consumeUserBanStepUp({ token, userId: 'admin-1' })
+    ).rejects.toBeInstanceOf(TwoFactorUnavailableError);
   });
 });

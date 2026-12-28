@@ -103,7 +103,7 @@ beforeEach(() => {
 });
 
 describe('the route set', () => {
-  /** Every route of the console and the methods it has (sections 5.2 and 5.3). */
+  /** Every route of the console and the methods it has (sections 5.2 to 5.4). */
   const METHODS: Record<string, string[]> = {
     'cases/[ref]/cancel-termination': ['POST'],
     'cases/[ref]/note': ['POST'],
@@ -114,14 +114,16 @@ describe('the route set', () => {
     'cases/[ref]/unban': ['POST'],
     'cases/[ref]/undo-terminate': ['POST'],
     cases: ['GET'],
+    'kill-switch': ['GET', 'POST'],
     'manual-ban': ['GET', 'POST'],
+    settings: ['GET', 'PUT'],
     'step-up': ['POST'],
     summary: ['GET'],
   };
   const nameOf = (file: string) =>
     file.slice(BASE.length + 1, -'/route.ts'.length);
 
-  it('is the routes of sections 5.2 and 5.3', () => {
+  it('is the routes of sections 5.2 to 5.4', () => {
     expect(ROUTES.map(nameOf).sort()).toEqual(Object.keys(METHODS).sort());
   });
 

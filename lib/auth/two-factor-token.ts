@@ -100,6 +100,13 @@ export const PAYOUT_STEP_UP_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 export const TWO_FACTOR_USER_BAN_STEP_UP = 'user_ban_stepup';
 export const USER_BAN_STEP_UP_AUDIENCE = 'operation-service:user-ban';
 export const USER_BAN_STEP_UP_TTL_SECONDS = 120;
+/** How long a spent token stays marked, under the key operation-service uses too. */
+export const USER_BAN_STEP_UP_USED_TTL_SECONDS = 300;
+export const userBanStepUpKeys = {
+  used: (jti: string): string => `userban-stepup:used:${jti}`,
+} as const;
+/** The clock difference allowed, as the guard of operation-service allows it. */
+const USER_BAN_STEP_UP_CLOCK_TOLERANCE_SECONDS = 10;
 
 export const twoFactorKeys = {
   attempts: (challengeJti: string): string => `2fa:attempts:${challengeJti}`,
@@ -217,6 +224,48 @@ export function signUserBanStepUp(input: { userId: string }): string {
       subject: input.userId,
       audience: USER_BAN_STEP_UP_AUDIENCE,
     }
+  );
+}
+
+/**
+ * For the changes the monolith makes itself (the User Ban settings and kill switch): checks a User
+ * Ban step-up token as `operation-service/src/user-ban/step-up.guard.ts` does, and spends it on the
+ * same key, so one token opens one thing in either stack. False for any token that is not this
+ * admin's, alive and unused; `TwoFactorUnavailableError` when Redis cannot answer.
+ */
+export async function consumeUserBanStepUp(input: {
+  token: string;
+  userId: string;
+}): Promise<boolean> {
+  const secret = getSecret();
+  let decoded: string | jwt.JwtPayload;
+  try {
+    decoded = jwt.verify(input.token, secret, {
+      algorithms: ['HS256'],
+      issuer: TWO_FACTOR_ISSUER,
+      audience: USER_BAN_STEP_UP_AUDIENCE,
+      clockTolerance: USER_BAN_STEP_UP_CLOCK_TOLERANCE_SECONDS,
+    });
+  } catch {
+    return false;
+  }
+  if (typeof decoded === 'string') return false;
+
+  const { sub, jti, exp, iat } = decoded;
+  if (
+    decoded['purpose'] !== TWO_FACTOR_USER_BAN_STEP_UP ||
+    sub !== input.userId ||
+    typeof jti !== 'string' ||
+    jti === '' ||
+    typeof exp !== 'number' ||
+    typeof iat !== 'number' ||
+    exp - iat > USER_BAN_STEP_UP_TTL_SECONDS
+  ) {
+    return false;
+  }
+  return consumeOnce(
+    userBanStepUpKeys.used(jti),
+    USER_BAN_STEP_UP_USED_TTL_SECONDS
   );
 }
 

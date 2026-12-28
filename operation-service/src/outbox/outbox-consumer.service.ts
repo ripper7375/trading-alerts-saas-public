@@ -179,7 +179,8 @@ const CLAIM_NOTICES: Partial<
 
 /**
  * User ban (UB-2b), written by this service's own ban transaction. Each repeats the gate write,
- * which reads the account's state and so is safe to run again. No e-mail (UB-4).
+ * which reads the account's state and so is safe to run again. Nothing goes to the banned person
+ * (UB-4); a ban also alerts the other administrators (order UB-3, section 5.4).
  */
 const USER_BAN_EVENT_TYPES = new Set([
   'USER_BANNED',
@@ -437,6 +438,11 @@ const ORDER_REFERENCE = /^DT[2-9A-HJKMNP-Z]{10}$/;
 
 /** money-service's publisher aborts a delivery after 15 s. */
 const SUBSCRIBE_REPORT_BUDGET_MS = 8_000;
+/** The same limit: what is still unsent of a ban alert after this goes on in the background. */
+const BAN_ALERT_BUDGET_MS = 8_000;
+
+/** A case reference, as `UserBanService` makes them. It is put into a link and an e-mail. */
+const BAN_CASE_REF = /^BC-[0-9A-HJKMNP-TV-Z]{6}$/;
 
 /** Waits for `work`, which must not reject, for at most `ms`; it then runs on. */
 async function withinBudget(work: Promise<void>, ms: number): Promise<void> {
@@ -530,6 +536,10 @@ export class OutboxConsumerService {
     if (USER_BAN_EVENT_TYPES.has(event.eventType)) {
       // A failure throws: the publisher gets a 5xx and delivers again.
       await this.banGate?.sync(event.aggregateId);
+      // The gate first: the alert is only news, and no failure of it fails the delivery.
+      if (event.eventType === 'USER_BANNED') {
+        await withinBudget(this.alertAdminsOfBan(event), BAN_ALERT_BUDGET_MS);
+      }
       return { status: 'processed' };
     }
 
@@ -739,6 +749,111 @@ export class OutboxConsumerService {
       );
     }
     return { status: 'processed' };
+  }
+
+  /**
+   * Each administrator but the one who acted hears of a ban: a notification and a plain English
+   * e-mail with the case and its link, nothing about the person (order UB-3, K8 and UB3-12). Once
+   * per case. Never rejects.
+   */
+  private async alertAdminsOfBan(event: OutboxEventDto): Promise<void> {
+    const caseRef = event.payload['caseRef'];
+    if (typeof caseRef !== 'string' || !BAN_CASE_REF.test(caseRef)) {
+      console.warn('[Outbox] Ban event has no usable caseRef, no alert', {
+        outboxEventId: event.id,
+      });
+      return;
+    }
+
+    const claim = await this.claim(event.id);
+    // Alerted already, or another delivery of this event is doing it now.
+    if (claim === 'done' || claim === 'in-flight') return;
+
+    let complete = false;
+    try {
+      const banCase = await this.prisma.userBanCase.findUnique({
+        where: { ref: caseRef },
+        select: { bannedBy: true },
+      });
+      if (!banCase) {
+        console.warn('[Outbox] Ban event names no case, no alert', {
+          outboxEventId: event.id,
+        });
+        return;
+      }
+      // `bannedBy` is empty for a ban no administrator made: then all are told.
+      const admins = await this.prisma.user.findMany({
+        where: {
+          role: 'ADMIN',
+          isActive: true,
+          deletedAt: null,
+          ...(banCase.bannedBy ? { id: { not: banCase.bannedBy } } : {}),
+        },
+        select: { id: true, email: true },
+      });
+      for (const admin of admins) {
+        await this.alertAdminOfBan(event.id, caseRef, admin);
+      }
+      complete = true;
+    } catch (error) {
+      console.warn('[Outbox] Could not alert the administrators of a ban', {
+        outboxEventId: event.id,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    } finally {
+      if (claim === 'claimed') {
+        await (complete ? this.markDone(event.id) : this.release(event.id));
+      }
+    }
+  }
+
+  /** The notification decides whether this administrator was told of the case before. */
+  private async alertAdminOfBan(
+    outboxEventId: string,
+    caseRef: string,
+    admin: { id: string; email: string }
+  ): Promise<void> {
+    const link = `/admin/user-ban/${caseRef}`;
+    const warn = (what: string, error: unknown): void => {
+      console.warn(`[Outbox] Could not ${what}`, {
+        outboxEventId,
+        adminId: admin.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    };
+
+    try {
+      const told = await this.prisma.notification.findFirst({
+        where: { userId: admin.id, type: 'SYSTEM', link },
+        select: { id: true },
+      });
+      if (told) return;
+      await this.prisma.notification.create({
+        data: {
+          userId: admin.id,
+          type: 'SYSTEM',
+          priority: 'HIGH',
+          title: 'Account banned',
+          body: `Case ${caseRef} was opened. Open it to review.`,
+          link,
+        },
+      });
+    } catch (error) {
+      warn('write the ban notification', error);
+    }
+
+    try {
+      const base = (process.env['NEXTAUTH_URL'] ?? '').replace(/\/+$/, '');
+      const result = await sendEmail(
+        admin.email,
+        `Account banned: case ${caseRef}`,
+        `<p>An account was banned. The case is <strong>${caseRef}</strong>.</p>` +
+          `<p><a href="${base}${link}">Review it</a></p>`
+      );
+      if (!result.success) warn('send the ban e-mail', result.error);
+    } catch (error) {
+      warn('send the ban e-mail', error);
+    }
   }
 
   /**
