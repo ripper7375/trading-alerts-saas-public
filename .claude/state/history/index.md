@@ -30,6 +30,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-27 bundle-size-and-load-tests: deployed bundle cut and capped, load tests can fail (PRs 696 to 707), merged                                                                                      |
 | ad-hoc      | 2026-12-26 user-ban-progress-and-merge-queue: user ban to the read-only admin console (UB-1 to UB-3b), merged                                                                                            |
 | ad-hoc      | 2026-12-26 reseller-reviews-stage2: reseller ratings and reviews, merged (PR 685), switch off                                                                                                            |
 | ad-hoc      | 2026-12-25 operation-service-shutdown: Redis closes after the websocket server on shutdown, merged (PR 684)                                                                                              |
