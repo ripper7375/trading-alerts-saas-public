@@ -4,8 +4,9 @@
  * The public `/reseller` page (PR #614) is aligned with the shipped Reseller Program (M6a-M6d).
  * These checks run on the real dictionaries, in all 20 locales, because the page itself is tested
  * with an identity translator:
- *  - M-01/M-02: no margin percentage, bonus rate, dollar figure or example payout is advertised;
- *    commercial terms are pointed at Schedule A.
+ *  - M-01/M-02: no bonus rate, dollar figure or example payout is advertised, and no percentage
+ *    but the gross-margin range on the hero (Davin, 2026-12-28); commercial terms are pointed at
+ *    Schedule A.
  *  - M-03: the payment rails are USDT/TRC-20, Wise and Skrill (never Wise only), the daily
  *    09:00 -> 10:00 ICT cutoff and the code top-up stacking are stated.
  */
@@ -14,6 +15,9 @@ import path from 'node:path';
 
 const DIR = path.join(process.cwd(), 'lib', 'i18n', 'dictionaries');
 const PREFIX = 'reseller.landing.';
+
+/** The one percentage the page advertises: Davin put it on the hero's margin sign. */
+const MARGIN_RANGE = 'hero_step_margin_range';
 
 const dictionaries = fs
   .readdirSync(DIR)
@@ -52,12 +56,12 @@ describe('reseller.landing.* copy (all locales)', () => {
   describe.each(dictionaries)('$locale', ({ entries }) => {
     const copy = landing(entries);
 
-    it('advertises no margin percentage, bonus rate, dollar figure or example payout', () => {
+    it('advertises no percentage but the margin range, and no rate or payout figure', () => {
       expect(copy['example']).toBeUndefined();
       for (const [key, value] of Object.entries(copy)) {
         expect({ key, hasPercent: /\d\s*%|%\s*\d/.test(value) }).toEqual({
           key,
-          hasPercent: false,
+          hasPercent: key === MARGIN_RANGE,
         });
         expect({
           key,
@@ -74,6 +78,18 @@ describe('reseller.landing.* copy (all locales)', () => {
           hasRate: false,
         });
       }
+    });
+
+    it('keeps the accent slot in the hero sentences', () => {
+      for (const key of [
+        'hero_subtitle',
+        'hero_step_margin',
+        'hero_step_bonus',
+      ]) {
+        expect(copy[key]).toContain('{highlight}');
+      }
+      expect(copy[MARGIN_RANGE]).toMatch(/40/);
+      expect(copy[MARGIN_RANGE]).toMatch(/60/);
     });
 
     it('names USDT (TRC-20), Wise and Skrill, not Wise alone, for payment and bonus', () => {
