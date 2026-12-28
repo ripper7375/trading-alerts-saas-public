@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -85,6 +85,20 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-28 typescript-side-by-side -->
+
+> **TypeScript 7.1 runs the root type-check, tools keep the 6.0 API (2026-12-28, step 3 of the upgrade), branch
+> `chore/ts-upgrade-step3`.**
+> **Needs from Davin:** merge of PR #718, which goes through merge-preflight.
+> **Changed & verified:** root `package.json` has `typescript` = `npm:@typescript/typescript6@6.0.2` and
+> `@typescript/native` = `npm:typescript@7.1.2`, plus the lockfile. `tsc` is 7.1.2, `tsc6` and
+> `require('typescript')` are 6.0.3. Against a fresh 6.0 baseline on `109fee66`: the same 1,592 project files,
+> type-check 0 errors (37 s to 4 s) and a planted error is caught; lint and build pass; 30,270 tests pass, 104 skipped
+> (three shards, `TZ=UTC`, no coverage). Steps 1 and 2 (PRs #608, #609) were merged on 2026-12-19.
+> **Unconfirmed / found:** `next build` still type-checks with 6.0, because Next picks `tsc6` from the
+> `typescript` package. The three services stay on `~6.0.3`. A full move to 7.1 waits for typescript-eslint,
+> ts-jest, Nest CLI, ts-node, openapi-typescript and the tests that import `typescript`. CI has not run on the branch.
+
 <!-- session 2026-12-27 user-ban-actions-and-payout-hold -->
 
 > **User ban: the admin console bans and unbans (partner accounts too), money of partners that are not active is held,
@@ -102,17 +116,3 @@ Full historical details of earlier builds live in
 > held), 712 (`e14b5ba3`, reseller accounts can be banned) and 714 (`5eb6b1d2`, `/account-suspended` page, also reached
 > by a ban while the app is open) were merged and deployed. Davin then tried a ban against the new page on Production
 > and reported that it works. No partner has been banned.
-
-<!-- session 2026-12-27 bundle-size-and-load-tests -->
-
-> **Deployed bundle cut and capped, load tests can now fail (2026-12-27): PRs 696, 698, 701, 702, 704, 705, 706 and
-> 707 are merged (`8ccdcfed`).**
-> **Needs from Davin:** nothing for the merged work; two optional settings are in [waiting-on](./waiting-on.md).
-> **Changed & verified:** pages function 42.48 -> 31.04 MB: no `davintrade-stack-d-and-e` files in `/dev` traces (702),
-> one copy of each dictionary in the server function (704). The `en-GB` client dictionary is trimmed, home page
-> JavaScript 546 -> 467 KB (696). `bundle-budget.json` and `scripts/ci/bundle-budget.mjs` replace the old size step
-> (706); on `main` the job passed (pages 31.02 MB, API routes 22.24 MB, browser 3.94 MB gzip, `.next` 75.20 MB). k6
-> is installed by an action, a wrong answer fails a test, and the weekly run is skipped until it has a target (698, 701,
-> 705, 707); tests 03 and 04 create no alerts or Stripe sessions, on purpose. Before 704 merged, 993 suites / 30,053
-> tests passed locally. After the last merge the public pages answered 200 with no runtime errors.
-> **Unconfirmed / found:** signed-in pages were not opened after 704; there is no load-test target yet.

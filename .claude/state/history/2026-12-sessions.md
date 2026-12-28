@@ -10,6 +10,20 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-27 bundle-size-and-load-tests -->
+
+> **Deployed bundle cut and capped, load tests can now fail (2026-12-27): PRs 696, 698, 701, 702, 704, 705, 706 and
+> 707 are merged (`8ccdcfed`).**
+> **Needs from Davin:** nothing for the merged work; two optional settings are in [waiting-on](../waiting-on.md).
+> **Changed & verified:** pages function 42.48 -> 31.04 MB: no `davintrade-stack-d-and-e` files in `/dev` traces (702),
+> one copy of each dictionary in the server function (704). The `en-GB` client dictionary is trimmed, home page
+> JavaScript 546 -> 467 KB (696). `bundle-budget.json` and `scripts/ci/bundle-budget.mjs` replace the old size step
+> (706); on `main` the job passed (pages 31.02 MB, API routes 22.24 MB, browser 3.94 MB gzip, `.next` 75.20 MB). k6
+> is installed by an action, a wrong answer fails a test, and the weekly run is skipped until it has a target (698, 701,
+> 705, 707); tests 03 and 04 create no alerts or Stripe sessions, on purpose. Before 704 merged, 993 suites / 30,053
+> tests passed locally. After the last merge the public pages answered 200 with no runtime errors.
+> **Unconfirmed / found:** signed-in pages were not opened after 704; there is no load-test target yet.
+
 <!-- session 2026-12-26 user-ban-progress-and-merge-queue -->
 
 > **User ban: foundations, enforcement, the admin sign-in and the read-only admin console (UB-1, UB-2, UB-3a, UB-3b)
