@@ -10,6 +10,24 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-27 user-ban-actions-and-payout-hold -->
+
+> **User ban: the admin console bans and unbans (partner accounts too), money of partners that are not active is held,
+> and a banned account is shown a suspended page; all merged and deployed (2026-12-27).**
+> **Needs from Davin:** see [waiting-on](../waiting-on.md).
+> **Changed & verified:** PRs #697 (`b802df61`, payout hold; a read-only count on Production returned no rows first),
+> #703 (`2129223e`, a cancelled Wise batch releases its commissions; Davin applied
+> `20261227010000_disbursement_release_commission` before the merge), #700 (`1ee66de2`, reseller Wise batch cancel) and
+> #699 (`e581d18a`, ban actions). Every deployment succeeded and no error was logged. Davin banned and unbanned one test
+> FREE account: sign-in refused, then accepted; no gate warning on the case page while banned, so web and services use
+> the same Redis; both events were delivered.
+> **Unconfirmed / found:** no ban e-mail is sent until UB-4. Terminate was not tried; the payout hold has held no one
+> yet. `npx prisma` fails in some worktrees ("Cannot find module"): run `node node_modules/prisma/build/index.js`.
+> **Later the same day:** PRs 709 (`a20fa153`, affiliate accounts can be banned), 710 (`0bc28246`, reseller money is
+> held), 712 (`e14b5ba3`, reseller accounts can be banned) and 714 (`5eb6b1d2`, `/account-suspended` page, also reached
+> by a ban while the app is open) were merged and deployed. Davin then tried a ban against the new page on Production
+> and reported that it works. No partner has been banned.
+
 <!-- session 2026-12-27 bundle-size-and-load-tests -->
 
 > **Deployed bundle cut and capped, load tests can now fail (2026-12-27): PRs 696, 698, 701, 702, 704, 705, 706 and
