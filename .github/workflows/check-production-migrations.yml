@@ -1,8 +1,8 @@
 name: Check Production Migration Status
 
 # Detects schema drift between prisma/migrations/ and the real production
-# database. Read-only: runs `prisma migrate status`, which only queries the
-# database (never applies anything). Deliberately does NOT auto-apply
+# database. Read-only: scripts/ci/migration-drift.mjs only reads
+# _prisma_migrations (never applies anything). Deliberately does NOT auto-apply
 # migrations and does NOT gate the deploy workflow - see CLAUDE.md's
 # 2026-09-01 OAuth ad-hoc session for why blind auto-deploy was rejected
 # (an unrelated pending migration sitting ahead of the one that mattered has
@@ -11,6 +11,14 @@ name: Check Production Migration Status
 # instead of sitting unnoticed for days - the actual `migrate deploy` stays
 # a deliberate, human-run step, same as every other production database
 # change in this repo's history.
+#
+# CREDENTIAL: a repository secret is readable by any workflow on any branch, so
+# this repository stores no connection string that can write to production.
+# PRODUCTION_MIGRATIONS_RO_URL is the merge_gate_ro role, created by
+# scripts/ci/setup-merge-gate-role.ps1. That role cannot run
+# `prisma migrate status`; do not swap the admin URL back in to get it.
+#
+# No dependency install: the script uses only Node built-ins and psql.
 
 on:
   push:
@@ -26,61 +34,33 @@ jobs:
     name: Verify production database matches migration history
     runs-on: ubuntu-latest
 
-    env:
-      # Install-time placeholder, NOT the production URL. `pnpm install` runs
-      # the postinstall hook, which runs `prisma generate`; that loads
-      # prisma.config.ts, which needs a DIRECT_URL (or its own identical
-      # fallback) to resolve but never connects. Keeping the real URL out of
-      # the job-level env means no dependency install script can read it:
-      # only the two steps below that need it are given the secret.
-      DIRECT_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
-
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
-          version: 10.34.9
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24.x
-          cache: 'pnpm'
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Prisma prints `Datasource "db": ... at "<host>:<port>"` on every run,
-      # pass or fail. GitHub masks the whole secret URI but not the parsed host
-      # and port, and this repository's Actions logs are public, so register
-      # both as masks before anything prints them. The bare port is not masked
-      # on its own: that would also garble unrelated numbers in the log.
-      - name: Mask the database address in the log
-        env:
-          # A direct (non-pooled) connection to the REAL production database -
-          # deliberately a distinct secret name from any existing DATABASE_URL
-          # secret in this repo, whose target isn't confirmed to be production
-          # specifically. Set this in GitHub: Settings -> Secrets and variables
-          # -> Actions -> New repository secret. Get the value from Railway's
-          # "trading-alerts" project (not "postgre for staging" or any other
-          # project) -> Postgres service -> Variables -> DATABASE_PUBLIC_URL.
-          DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
-        run: |
-          HOSTPORT=$(node -e "console.log(new URL(process.env.DIRECT_URL).host)")
-          HOST=$(node -e "console.log(new URL(process.env.DIRECT_URL).hostname)")
-          echo "::add-mask::$HOSTPORT"
-          echo "::add-mask::$HOST"
+      - name: Test the drift check
+        run: node --test scripts/ci/migration-drift.test.mjs
 
       - name: Check migration status against production
         id: migrate-status
         env:
-          DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
-        run: pnpm exec prisma migrate status --schema=prisma/non-market-data/schema.prisma
+          MIGRATIONS_DB_URL: ${{ secrets.PRODUCTION_MIGRATIONS_RO_URL }}
+        run: |
+          # Public logs: mask the database address before anything can print it.
+          if [ -n "$MIGRATIONS_DB_URL" ]; then
+            echo "::add-mask::$(node -e 'console.log(new URL(process.env.MIGRATIONS_DB_URL.trim()).host)')"
+            echo "::add-mask::$(node -e 'console.log(new URL(process.env.MIGRATIONS_DB_URL.trim()).hostname)')"
+          fi
+          node scripts/ci/migration-drift.mjs
 
       - name: Explain failure
         if: failure() && steps.migrate-status.outcome == 'failure'
         run: |
-          echo "::error title=Production migration drift::One or more migrations in prisma/migrations/ have not been applied to production (see the 'Check migration status against production' step above for the exact list). This does NOT mean the deploy failed or was blocked - it's a heads-up only. Review each pending migration, then apply with: prisma migrate deploy --schema=prisma/non-market-data/schema.prisma (using production's real DIRECT_URL, pulled fresh - never reuse a stale local copy)."
+          echo "::error title=Production migration check failed::See the 'Check migration status against production' step above: it lists the migrations that differ, or says why production could not be read. This does NOT mean the deploy failed or was blocked - it's a heads-up only. Review each pending migration, then apply with: prisma migrate deploy --schema=prisma/non-market-data/schema.prisma (using production's real DIRECT_URL, pulled fresh - never reuse a stale local copy)."
