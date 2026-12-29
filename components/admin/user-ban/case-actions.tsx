@@ -25,7 +25,14 @@ import {
 } from './action-client';
 import { ActionDialog, CodeField, TextField } from './action-dialog';
 
-type DialogName = 'unban' | 'terminate' | 'undo' | 'note' | 'pause' | 'resume';
+type DialogName =
+  | 'unban'
+  | 'keep'
+  | 'terminate'
+  | 'undo'
+  | 'note'
+  | 'pause'
+  | 'resume';
 
 interface DialogProps {
   detail: BanCaseDetail;
@@ -114,6 +121,43 @@ function UnbanDialog(props: DialogProps): React.ReactElement {
         label="Reason"
         value={reason}
         onChange={setReason}
+        maxLength={BAN_NOTE_MAX}
+      />
+    </ActionDialog>
+  );
+}
+
+/** The appeal was read and the ban stays (order UB-4, K4). */
+function KeepSuspendedDialog(props: DialogProps): React.ReactElement {
+  const { detail, url, onClose } = props;
+  const [note, setNote] = useState('');
+  const { busy, error, submit } = useSubmit(props);
+  const text = note.trim();
+
+  return (
+    <ActionDialog
+      title={`Keep ${detail.case.ref} suspended`}
+      description="The appeal is marked as answered and the account stays banned. A case takes one appeal, so the person cannot send another. The note goes into the audit trail."
+      submitLabel="Keep suspended"
+      ready
+      busy={busy}
+      error={error}
+      onClose={onClose}
+      onSubmit={() =>
+        void submit(
+          `${url}/keep-suspended`,
+          {
+            expectedVersion: detail.case.version,
+            ...(text ? { note: text } : {}),
+          },
+          'Done.'
+        )
+      }
+    >
+      <TextField
+        label="Note (optional)"
+        value={note}
+        onChange={setNote}
         maxLength={BAN_NOTE_MAX}
       />
     </ActionDialog>
@@ -369,6 +413,7 @@ const ResumeDialog = (props: DialogProps): React.ReactElement => (
 const DIALOGS: Record<DialogName, (props: DialogProps) => React.ReactElement> =
   {
     unban: UnbanDialog,
+    keep: KeepSuspendedDialog,
     terminate: TerminateDialog,
     undo: UndoDialog,
     note: NoteDialog,
@@ -430,6 +475,10 @@ export function CaseActions({
   return (
     <div className="flex flex-wrap gap-2">
       {open && user && button('unban', 'Unban')}
+      {open &&
+        user?.accountStatus === 'BANNED' &&
+        detail.appeal?.status === 'PENDING' &&
+        button('keep', 'Keep suspended')}
       {open &&
         user?.accountStatus === 'BANNED' &&
         button(

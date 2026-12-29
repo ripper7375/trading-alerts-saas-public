@@ -32,7 +32,8 @@ const MESSAGES: Record<string, string> = {
   USER_NOT_FOUND: 'No such user.',
   ACCOUNT_TERMINATED:
     'A terminated account is restored by undoing the termination.',
-  NOT_BANNED: 'Only a banned account can be terminated.',
+  NOT_BANNED: 'This account is not banned, so nothing was changed.',
+  NO_WAITING_APPEAL: 'No appeal is waiting on this case.',
   NOT_TERMINATED: 'This case is not terminated.',
   UNDO_WINDOW_CLOSED: 'The time to undo this termination has passed.',
   TARGET_IS_ADMIN: 'An administrator account cannot be banned or terminated.',
@@ -123,6 +124,8 @@ export interface ActionNotice {
 
 const OUTCOMES: Record<string, string> = {
   unbanned: 'Unbanned. Sign-in may take up to 30 seconds.',
+  kept: 'The appeal is answered. The account stays banned.',
+  already_kept: 'This appeal was already answered.',
   already_active: 'This account was already unbanned.',
   terminated: 'Terminated. It can be undone until the time shown under Case.',
   already_terminated: 'This account was already terminated.',

@@ -40,6 +40,7 @@ jest.mock('@/lib/operation-service/client', () => {
 import { POST as billingPause } from '@/app/api/admin/user-ban/cases/[ref]/billing-pause/route';
 import { POST as billingResume } from '@/app/api/admin/user-ban/cases/[ref]/billing-resume/route';
 import { POST as cancel } from '@/app/api/admin/user-ban/cases/[ref]/cancel-termination/route';
+import { POST as keepSuspended } from '@/app/api/admin/user-ban/cases/[ref]/keep-suspended/route';
 import { POST as note } from '@/app/api/admin/user-ban/cases/[ref]/note/route';
 import { POST as resync } from '@/app/api/admin/user-ban/cases/[ref]/resync/route';
 import { POST as terminate } from '@/app/api/admin/user-ban/cases/[ref]/terminate/route';
@@ -99,6 +100,17 @@ const ACTIONS = {
     sent: { caseRef: REF, expectedVersion: 2, note: 'false positive' },
     stepUp: false,
     bad: () => unban(request({ note: 'no version' }), context()),
+  },
+  'keep-suspended': {
+    call: (ref?: string) =>
+      keepSuspended(
+        request({ expectedVersion: 2, note: 'still abusive' }),
+        context(ref)
+      ),
+    path: '/internal/user-ban/keep-suspended',
+    sent: { caseRef: REF, expectedVersion: 2, note: 'still abusive' },
+    stepUp: false,
+    bad: () => keepSuspended(request({ note: 'no version' }), context()),
   },
   terminate: {
     call: (ref?: string) =>

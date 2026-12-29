@@ -4,8 +4,11 @@
  * No imports from the server: the console's client components use this file too.
  */
 
-/** `review`: open and undecided. `active`: every banned account. `terminated`: closed for good. */
-export const BAN_TABS = ['review', 'active', 'terminated'] as const;
+/**
+ * `review`: open and undecided. `appeals`: an appeal is waiting for an answer. `active`: every
+ * banned account. `terminated`: closed for good.
+ */
+export const BAN_TABS = ['review', 'appeals', 'active', 'terminated'] as const;
 export type BanTab = (typeof BAN_TABS)[number];
 
 export const BAN_ACCOUNT_TYPES = [
@@ -115,11 +118,11 @@ export interface BanListQuery {
 }
 
 export interface BanSummary {
-  /** Open cases no admin has opened yet. */
+  /** Open cases no admin has opened yet; an appealed case is counted by its appeal instead. */
   unseen: number;
   active: number;
   terminated: number;
-  /** Appeals arrive with UB-4. */
+  /** Appeals nobody has answered yet. */
   appealsPending: number;
 }
 
@@ -134,6 +137,8 @@ export interface BanCaseRow {
   seen: boolean;
   terminationRequested: boolean;
   undoUntil: string | null;
+  /** When the waiting appeal was sent. Appeals tab only. */
+  appealSubmittedAt?: string;
 }
 
 export interface BanCaseList {
@@ -142,6 +147,8 @@ export interface BanCaseList {
   page: number;
   pageSize: number;
   totalPages: number;
+  /** Hours within which an appeal should be answered. Appeals tab only. */
+  appealTargetHours?: number;
 }
 
 /** Who did something: the system, or an account that may since be gone. */
@@ -160,6 +167,20 @@ export interface BanGate {
   state: BanGateState;
   /** What the database says: should the account be refused? */
   shouldBeClosed: boolean;
+}
+
+/** What the suspended person wrote (order UB-4). Hostile by construction. */
+export interface BanAppeal {
+  /** `PENDING`: nobody has answered it. `REVIEWED`: answered. */
+  status: string;
+  message: string;
+  /** The one note that may follow within a day. */
+  addendum: string | null;
+  /** The language the person used, such as `th` or `pt-BR`. */
+  locale: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+  reviewedBy: BanActor | null;
 }
 
 export interface BanCaseDetail {
@@ -233,6 +254,8 @@ export interface BanCaseDetail {
     confirmedAt: string | null;
     expiresAt: string;
   } | null;
+  /** The case's one appeal, if the person sent one. */
+  appeal: BanAppeal | null;
   /** Detection signals. Empty until the detection engine exists (UB-6). */
   evidence: {
     id: string;

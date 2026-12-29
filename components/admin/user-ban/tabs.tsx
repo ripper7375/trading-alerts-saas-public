@@ -6,6 +6,7 @@ import { BAN_TABS, type BanTab } from '@/lib/admin/user-ban/types';
 
 const TAB_LABELS: Record<BanTab | 'settings', string> = {
   review: 'Needs review',
+  appeals: 'Appeals',
   active: 'Active bans',
   terminated: 'Terminated',
   settings: 'Settings',

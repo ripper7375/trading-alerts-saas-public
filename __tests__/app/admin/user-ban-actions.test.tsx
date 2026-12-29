@@ -45,6 +45,7 @@ function detail(
     gate?: BanCaseDetail['gate'];
     billing?: BanCaseDetail['billing'];
     terminateBilling?: BanCaseDetail['terminateBilling'];
+    appeal?: BanCaseDetail['appeal'];
   } = {}
 ): BanCaseDetail {
   return {
@@ -88,6 +89,7 @@ function detail(
     affiliate: null,
     reseller: null,
     deletionRequest: null,
+    appeal: overrides.appeal ?? null,
     evidence: [],
     audit: [],
     gate: overrides.gate ?? { state: 'match', shouldBeClosed: true },
@@ -191,6 +193,108 @@ describe('which actions a case offers', () => {
   ])('%s: a note only', async (_name, banCase, accountStatus) => {
     current = detail({ case: banCase, accountStatus });
     expect(await offered()).toEqual(['Add note']);
+  });
+});
+
+const appealOf = (status: string): BanCaseDetail['appeal'] => ({
+  status,
+  message: 'I did nothing wrong. Please look again.',
+  addendum: null,
+  locale: 'en',
+  submittedAt: '2026-12-27T01:00:00.000Z',
+  reviewedAt: null,
+  reviewedBy: null,
+});
+
+describe('keep suspended', () => {
+  const URL = `${CASE_URL}/keep-suspended`;
+
+  beforeEach(() => {
+    current = detail({
+      case: { status: 'APPEALED' },
+      appeal: appealOf('PENDING'),
+    });
+  });
+
+  it('is offered only while an appeal waits on a banned account', async () => {
+    const offered = async (next: BanCaseDetail) => {
+      current = next;
+      const view = render(<BanCaseDetailView caseRef={REF} />);
+      await screen.findByText('alice@example.com');
+      const found = screen.queryByRole('button', { name: 'Keep suspended' });
+      view.unmount();
+      return found !== null;
+    };
+    const appealed = { case: { status: 'APPEALED' } };
+
+    expect(
+      await offered(detail({ ...appealed, appeal: appealOf('PENDING') }))
+    ).toBe(true);
+    expect(
+      await offered(detail({ ...appealed, appeal: appealOf('REVIEWED') }))
+    ).toBe(false);
+    expect(await offered(detail())).toBe(false);
+    expect(
+      await offered(
+        detail({
+          case: { status: 'UNBANNED' },
+          accountStatus: 'ACTIVE',
+          appeal: appealOf('PENDING'),
+        })
+      )
+    ).toBe(false);
+  });
+
+  it('sends the version without a note, says what happened and reloads', async () => {
+    posts[URL] = () => respond({ outcome: 'kept', caseRef: REF });
+    const { user, dialog } = await open('Keep suspended');
+
+    await user.click(dialog.getByRole('button', { name: 'Keep suspended' }));
+
+    expect(await notice()).toHaveTextContent(
+      'The appeal is answered. The account stays banned.'
+    );
+    expect(written(URL)).toHaveLength(1);
+    expect(sentBody(URL)).toEqual({ expectedVersion: 3 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(loads()).toBe(2));
+  });
+
+  it('sends a trimmed note when one is written', async () => {
+    posts[URL] = () => respond({ outcome: 'kept', caseRef: REF });
+    const { user, dialog } = await open('Keep suspended');
+
+    await user.type(dialog.getByLabelText('Note (optional)'), '  repeat  ');
+    await user.click(dialog.getByRole('button', { name: 'Keep suspended' }));
+
+    await notice();
+    expect(sentBody(URL)).toEqual({ expectedVersion: 3, note: 'repeat' });
+  });
+
+  it('says when the appeal was already answered', async () => {
+    posts[URL] = () => respond({ outcome: 'already_kept', caseRef: REF });
+    const { user, dialog } = await open('Keep suspended');
+
+    await user.click(dialog.getByRole('button', { name: 'Keep suspended' }));
+
+    expect(await notice()).toHaveTextContent(
+      'This appeal was already answered.'
+    );
+  });
+
+  it.each([
+    ['NO_WAITING_APPEAL', 'No appeal is waiting on this case.'],
+    ['NOT_BANNED', 'This account is not banned, so nothing was changed.'],
+    ['CASE_VERSION_CONFLICT', 'This case has changed since it was loaded.'],
+  ])('words the refusal %s and reloads', async (code, text) => {
+    posts[URL] = () => respond({ code, error: 'refused' }, 409);
+    const { user, dialog } = await open('Keep suspended');
+
+    await user.click(dialog.getByRole('button', { name: 'Keep suspended' }));
+
+    expect(await notice()).toHaveTextContent(text);
+    expect(written(URL)).toHaveLength(1);
+    await waitFor(() => expect(loads()).toBe(2));
   });
 });
 

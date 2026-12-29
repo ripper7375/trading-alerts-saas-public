@@ -27,6 +27,7 @@ import {
   type BanCandidate,
   type BanCaseDetail,
   type BanCaseList,
+  type BanCaseRow,
   type BanGate,
   type BanListQuery,
   type BanSummary,
@@ -42,6 +43,8 @@ const OPEN_STATUSES = ['OPEN', 'APPEALED'] as const;
 
 const TAB_STATUSES: Record<BanTab, Prisma.UserBanCaseWhereInput> = {
   review: { status: { in: ['OPEN'] } },
+  // Also narrowed to the cases with a waiting appeal: a kept one stays `APPEALED`.
+  appeals: { status: { in: ['APPEALED'] } },
   active: { status: { in: [...OPEN_STATUSES] } },
   terminated: { status: { in: ['TERMINATED'] } },
 };
@@ -68,14 +71,16 @@ export function maskEmail(email: string | null | undefined): string {
 }
 
 export async function getBanSummary(): Promise<BanSummary> {
-  const [unseen, active, terminated] = await Promise.all([
+  const [unseen, active, terminated, appealsPending] = await Promise.all([
+    // Open cases only: the badge adds the waiting appeals, so no case counts twice.
     prisma.userBanCase.count({
-      where: { ...TAB_STATUSES.active, adminSeenAt: null },
+      where: { ...TAB_STATUSES.review, adminSeenAt: null },
     }),
     prisma.userBanCase.count({ where: TAB_STATUSES.active }),
     prisma.userBanCase.count({ where: TAB_STATUSES.terminated }),
+    prisma.userBanAppeal.count({ where: { status: 'PENDING' } }),
   ]);
-  return { unseen, active, terminated, appealsPending: 0 };
+  return { unseen, active, terminated, appealsPending };
 }
 
 /** Of these accounts, the ones of one type. */
@@ -133,29 +138,23 @@ async function listWhere(
   };
 }
 
-export async function listBanCases(query: BanListQuery): Promise<BanCaseList> {
-  const where = await listWhere(query);
-  const [total, rows] = await Promise.all([
-    prisma.userBanCase.count({ where }),
-    prisma.userBanCase.findMany({
-      where,
-      orderBy: { bannedAt: 'desc' },
-      skip: (query.page - 1) * BAN_PAGE_SIZE,
-      take: BAN_PAGE_SIZE,
-      select: {
-        ref: true,
-        userId: true,
-        status: true,
-        summary: true,
-        riskScore: true,
-        bannedAt: true,
-        adminSeenAt: true,
-        undoUntil: true,
-        terminationRequestedBy: true,
-      },
-    }),
-  ]);
+const ROW_SELECT = {
+  id: true,
+  ref: true,
+  userId: true,
+  status: true,
+  summary: true,
+  riskScore: true,
+  bannedAt: true,
+  adminSeenAt: true,
+  undoUntil: true,
+  terminationRequestedBy: true,
+} satisfies Prisma.UserBanCaseSelect;
 
+type CaseRecord = Prisma.UserBanCaseGetPayload<{ select: typeof ROW_SELECT }>;
+
+/** The table's rows, each with its user's masked address and account types. */
+async function toRows(rows: CaseRecord[]): Promise<BanCaseRow[]> {
   const ids = [...new Set(rows.map((row) => row.userId))];
   const [users, affiliates, resellers] = ids.length
     ? await Promise.all([
@@ -177,30 +176,104 @@ export async function listBanCases(query: BanListQuery): Promise<BanCaseList> {
   const isAffiliate = new Set(affiliates.map((row) => row.userId));
   const isReseller = new Set(resellers.map((row) => row.userId));
 
-  return {
-    cases: rows.map((row) => {
-      const user = userById.get(row.userId);
-      const types: BanAccountType[] = user ? [user.tier] : [];
-      if (isAffiliate.has(row.userId)) types.push('AFFILIATE');
-      if (isReseller.has(row.userId)) types.push('RESELLER');
-      return {
-        ref: row.ref,
-        status: row.status,
-        maskedEmail: maskEmail(user?.email),
-        types,
-        bannedAt: row.bannedAt.toISOString(),
-        summary: clean(row.summary),
-        score: row.riskScore,
-        seen: row.adminSeenAt !== null,
-        terminationRequested: row.terminationRequestedBy !== null,
-        undoUntil: iso(row.undoUntil),
-      };
+  return rows.map((row) => {
+    const user = userById.get(row.userId);
+    const types: BanAccountType[] = user ? [user.tier] : [];
+    if (isAffiliate.has(row.userId)) types.push('AFFILIATE');
+    if (isReseller.has(row.userId)) types.push('RESELLER');
+    return {
+      ref: row.ref,
+      status: row.status,
+      maskedEmail: maskEmail(user?.email),
+      types,
+      bannedAt: row.bannedAt.toISOString(),
+      summary: clean(row.summary),
+      score: row.riskScore,
+      seen: row.adminSeenAt !== null,
+      terminationRequested: row.terminationRequestedBy !== null,
+      undoUntil: iso(row.undoUntil),
+    };
+  });
+}
+
+const pageOf = (
+  query: BanListQuery,
+  total: number,
+  cases: BanCaseRow[]
+): BanCaseList => ({
+  cases,
+  total,
+  page: query.page,
+  pageSize: BAN_PAGE_SIZE,
+  totalPages: Math.max(1, Math.ceil(total / BAN_PAGE_SIZE)),
+});
+
+/** The review target of an appeal; read here only to mark the ones that waited too long. */
+const APPEAL_TARGET = 'user_ban.sla.appeal_hours';
+
+/**
+ * The Appeals tab: the cases with a waiting appeal, the longest wait first (order UB4-6). An appeal
+ * has no relation to its case, so the order comes from the appeals and is applied here.
+ */
+async function listAppealCases(query: BanListQuery): Promise<BanCaseList> {
+  const [appeals, target] = await Promise.all([
+    prisma.userBanAppeal.findMany({
+      where: { status: 'PENDING' },
+      orderBy: { submittedAt: 'asc' },
+      select: { caseId: true, submittedAt: true },
     }),
-    total,
-    page: query.page,
-    pageSize: BAN_PAGE_SIZE,
-    totalPages: Math.max(1, Math.ceil(total / BAN_PAGE_SIZE)),
+    prisma.systemConfig.findUnique({
+      where: { key: APPEAL_TARGET },
+      select: { value: true },
+    }),
+  ]);
+  const found = await prisma.userBanCase.findMany({
+    where: {
+      ...(await listWhere(query)),
+      id: { in: appeals.map((appeal) => appeal.caseId) },
+    },
+    select: ROW_SELECT,
+  });
+
+  const byId = new Map(found.map((row) => [row.id, row]));
+  const waiting = appeals.flatMap((appeal) => {
+    const row = byId.get(appeal.caseId);
+    return row ? [{ row, submittedAt: appeal.submittedAt }] : [];
+  });
+  const start = (query.page - 1) * BAN_PAGE_SIZE;
+  const shown = waiting.slice(start, start + BAN_PAGE_SIZE);
+  const rows = await toRows(shown.map((entry) => entry.row));
+
+  return {
+    ...pageOf(
+      query,
+      waiting.length,
+      rows.map((row, index) => ({
+        ...row,
+        appealSubmittedAt: shown[index]!.submittedAt.toISOString(),
+      }))
+    ),
+    appealTargetHours: Number(
+      resolveUbConfig(APPEAL_TARGET, target?.value).value
+    ),
   };
+}
+
+export async function listBanCases(query: BanListQuery): Promise<BanCaseList> {
+  if (query.tab === 'appeals') return listAppealCases(query);
+
+  const where = await listWhere(query);
+  const [total, rows] = await Promise.all([
+    prisma.userBanCase.count({ where }),
+    prisma.userBanCase.findMany({
+      where,
+      orderBy: { bannedAt: 'desc' },
+      skip: (query.page - 1) * BAN_PAGE_SIZE,
+      take: BAN_PAGE_SIZE,
+      select: ROW_SELECT,
+    }),
+  ]);
+  return pageOf(query, total, await toRows(rows));
 }
 
 /**
@@ -378,6 +451,7 @@ export async function getBanCaseDetail(
     evidence,
     audit,
     billingSwitch,
+    appeal,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
@@ -457,6 +531,18 @@ export async function getBanCaseDetail(
       where: { key: BILLING_ON_TERMINATE },
       select: { value: true },
     }),
+    prisma.userBanAppeal.findUnique({
+      where: { caseId: banCase.id },
+      select: {
+        status: true,
+        message: true,
+        addendum: true,
+        locale: true,
+        submittedAt: true,
+        reviewedAt: true,
+        reviewedBy: true,
+      },
+    }),
   ]);
 
   const [commissions, actors, gate] = await Promise.all([
@@ -474,6 +560,7 @@ export async function getBanCaseDetail(
       banCase.bannedBy,
       banCase.resolvedBy,
       banCase.terminationRequestedBy,
+      appeal?.reviewedBy ?? null,
       ...audit.map((row) => (row.actorType === 'ADMIN' ? row.actorId : null)),
     ]),
     readGate(userId, user !== null && isAccountBarred(user)),
@@ -551,6 +638,15 @@ export async function getBanCaseDetail(
       requestedAt: deletionRequest.createdAt.toISOString(),
       confirmedAt: iso(deletionRequest.confirmedAt),
       expiresAt: deletionRequest.expiresAt.toISOString(),
+    },
+    appeal: appeal && {
+      status: appeal.status,
+      message: clean(appeal.message),
+      addendum: cleanOrNull(appeal.addendum),
+      locale: cleanOrNull(appeal.locale),
+      submittedAt: appeal.submittedAt.toISOString(),
+      reviewedAt: iso(appeal.reviewedAt),
+      reviewedBy: actor(appeal.reviewedBy),
     },
     evidence: evidence.map((signal) => ({
       id: signal.id,

@@ -60,7 +60,7 @@ export function UserBanNavBadge(): React.ReactElement {
           className="pointer-events-none absolute right-1 top-1 rounded-full bg-red-600 px-1.5 text-xs font-bold text-white sm:right-3 sm:top-1/2 sm:-translate-y-1/2"
         >
           {count > 99 ? '99+' : count}
-          <span className="sr-only"> unseen ban cases</span>
+          <span className="sr-only"> unseen ban cases and waiting appeals</span>
         </span>
       )}
       <ToastContainer toasts={toasts} onDismiss={removeToast} />

@@ -21,6 +21,10 @@ const mockDeletionFindFirst = jest.fn();
 const mockSignalFindMany = jest.fn();
 const mockAuditFindMany = jest.fn();
 const mockRedisExists = jest.fn();
+const mockAppealFindMany = jest.fn();
+const mockAppealFindUnique = jest.fn();
+const mockAppealCount = jest.fn();
+const mockConfigFindUnique = jest.fn();
 
 jest.mock('server-only', () => ({}));
 
@@ -60,7 +64,12 @@ jest.mock('@/lib/db/prisma', () => ({
       findMany: (...a: unknown[]) => mockAuditFindMany(...a),
     },
     systemConfig: {
-      findUnique: async () => null,
+      findUnique: (...a: unknown[]) => mockConfigFindUnique(...a),
+    },
+    userBanAppeal: {
+      findMany: (...a: unknown[]) => mockAppealFindMany(...a),
+      findUnique: (...a: unknown[]) => mockAppealFindUnique(...a),
+      count: (...a: unknown[]) => mockAppealCount(...a),
     },
   },
 }));
@@ -138,6 +147,10 @@ beforeEach(() => {
   mockSignalFindMany.mockResolvedValue([]);
   mockAuditFindMany.mockResolvedValue([]);
   mockRedisExists.mockResolvedValue(1);
+  mockAppealFindMany.mockResolvedValue([]);
+  mockAppealFindUnique.mockResolvedValue(null);
+  mockAppealCount.mockResolvedValue(0);
+  mockConfigFindUnique.mockResolvedValue(null);
 });
 
 describe('maskEmail', () => {
@@ -149,25 +162,29 @@ describe('maskEmail', () => {
 });
 
 describe('getBanSummary', () => {
-  it('counts unseen open cases, active bans and terminated cases', async () => {
+  it('counts unseen open cases, active bans, terminated cases and waiting appeals', async () => {
     mockCaseCount
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(5)
       .mockResolvedValueOnce(1);
+    mockAppealCount.mockResolvedValue(3);
 
     await expect(getBanSummary()).resolves.toEqual({
       unseen: 2,
       active: 5,
       terminated: 1,
-      appealsPending: 0,
+      appealsPending: 3,
     });
+    // An appealed case is counted by its waiting appeal only, never as unseen too.
     expect(mockCaseCount.mock.calls.map((c) => c[0])).toEqual([
-      {
-        where: { status: { in: ['OPEN', 'APPEALED'] }, adminSeenAt: null },
-      },
+      { where: { status: { in: ['OPEN'] }, adminSeenAt: null } },
       { where: { status: { in: ['OPEN', 'APPEALED'] } } },
       { where: { status: { in: ['TERMINATED'] } } },
     ]);
+    // A kept case stays APPEALED, so appeals are counted by their own status.
+    expect(mockAppealCount).toHaveBeenCalledWith({
+      where: { status: 'PENDING' },
+    });
   });
 });
 
@@ -306,6 +323,155 @@ describe('listBanCases', () => {
       });
     }
   );
+});
+
+describe('the Appeals tab', () => {
+  const sent = (hour: number) => new Date(Date.UTC(2026, 11, 26, hour));
+  /** `count` waiting appeals, the oldest first, and their cases in another order. */
+  function waiting(count: number) {
+    const ids = Array.from({ length: count }, (_, i) => i + 1);
+    mockAppealFindMany.mockResolvedValue(
+      ids.map((i) => ({ caseId: `case-${i}`, submittedAt: sent(i % 24) }))
+    );
+    mockCaseFindMany.mockResolvedValue(
+      [...ids]
+        .reverse()
+        .map((i) =>
+          caseRow({ id: `case-${i}`, ref: `BC-${i}`, status: 'APPEALED' })
+        )
+    );
+  }
+
+  it('lists the cases of waiting appeals, the oldest appeal first', async () => {
+    waiting(2);
+
+    const result = await listBanCases({ tab: 'appeals', page: 1 });
+
+    expect(mockAppealFindMany).toHaveBeenCalledWith({
+      where: { status: 'PENDING' },
+      orderBy: { submittedAt: 'asc' },
+      select: { caseId: true, submittedAt: true },
+    });
+    expect(mockCaseFindMany.mock.calls[0]![0]).toMatchObject({
+      where: {
+        status: { in: ['APPEALED'] },
+        id: { in: ['case-1', 'case-2'] },
+      },
+    });
+    expect(result.cases.map((row) => [row.ref, row.appealSubmittedAt])).toEqual(
+      [
+        ['BC-1', sent(1).toISOString()],
+        ['BC-2', sent(2).toISOString()],
+      ]
+    );
+    expect(result).toMatchObject({ total: 2, totalPages: 1 });
+  });
+
+  it('pages in the order of the appeals', async () => {
+    waiting(27);
+
+    const result = await listBanCases({ tab: 'appeals', page: 2 });
+
+    expect(result.cases.map((row) => row.ref)).toEqual(['BC-26', 'BC-27']);
+    expect(result).toMatchObject({ total: 27, page: 2, totalPages: 2 });
+  });
+
+  it('keeps the search and type filters', async () => {
+    mockAppealFindMany.mockResolvedValue([
+      { caseId: 'case-1', submittedAt: sent(1) },
+    ]);
+    mockCaseFindMany.mockResolvedValueOnce([{ userId: 'user-1' }]);
+    mockAffiliateFindMany.mockResolvedValueOnce([{ userId: 'user-1' }]);
+
+    await listBanCases({ tab: 'appeals', type: 'AFFILIATE', page: 1 });
+
+    expect(mockCaseFindMany.mock.calls[1]![0]).toMatchObject({
+      where: {
+        status: { in: ['APPEALED'] },
+        userId: { in: ['user-1'] },
+        id: { in: ['case-1'] },
+      },
+    });
+  });
+
+  it.each([
+    [null, 72],
+    [{ value: '24' }, 24],
+    [{ value: 'soon' }, 72],
+  ])('gives the review target of the setting %j', async (row, hours) => {
+    mockConfigFindUnique.mockResolvedValue(row);
+
+    const result = await listBanCases({ tab: 'appeals', page: 1 });
+
+    expect(result.appealTargetHours).toBe(hours);
+    expect(mockConfigFindUnique).toHaveBeenCalledWith({
+      where: { key: 'user_ban.sla.appeal_hours' },
+      select: { value: true },
+    });
+  });
+
+  it('reads no appeal text for the list', async () => {
+    waiting(1);
+    await listBanCases({ tab: 'appeals', page: 1 });
+    expect(mockAppealFindMany.mock.calls[0]![0].select).not.toHaveProperty(
+      'message'
+    );
+  });
+});
+
+describe('the appeal of a case', () => {
+  const appeal = {
+    status: 'PENDING',
+    message: 'I did nothing wrong. Please look again.',
+    addendum: null,
+    locale: 'th',
+    submittedAt: new Date('2026-12-27T01:00:00.000Z'),
+    reviewedAt: null,
+    reviewedBy: null,
+  };
+
+  it('is null while none was sent', async () => {
+    const detail = await getBanCaseDetail('BC-ABC123');
+    expect(detail?.appeal).toBeNull();
+    expect(mockAppealFindUnique.mock.calls[0]![0]).toMatchObject({
+      where: { caseId: 'case-1' },
+    });
+  });
+
+  it('is given with its language and time', async () => {
+    mockAppealFindUnique.mockResolvedValue(appeal);
+
+    const detail = await getBanCaseDetail('BC-ABC123');
+
+    expect(detail?.appeal).toEqual({
+      ...appeal,
+      submittedAt: '2026-12-27T01:00:00.000Z',
+    });
+  });
+
+  it('names who answered it, and is cleaned like other stored text', async () => {
+    mockAppealFindUnique.mockResolvedValue({
+      ...appeal,
+      status: 'REVIEWED',
+      message: 'a\u202Eb\u0007c\nd',
+      addendum: 'e\u2066f',
+      reviewedAt: new Date('2026-12-28T01:00:00.000Z'),
+      reviewedBy: 'admin-2',
+    });
+    mockUserFindMany.mockResolvedValue([
+      { id: 'admin-2', name: 'Bea', email: 'bea@example.com' },
+    ]);
+
+    const detail = await getBanCaseDetail('BC-ABC123');
+
+    expect(detail?.appeal).toMatchObject({
+      status: 'REVIEWED',
+      message: 'abc\nd',
+      addendum: 'ef',
+      reviewedAt: '2026-12-28T01:00:00.000Z',
+      reviewedBy: { id: 'admin-2', name: 'Bea', email: 'bea@example.com' },
+    });
+  });
 });
 
 describe('getBanCaseDetail', () => {
