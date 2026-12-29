@@ -69,16 +69,23 @@ describe('account-suspended page', () => {
     ).toHaveAttribute('href', 'mailto:support@davintrade.app');
   });
 
-  // Until the appeal flow exists (UB-4), an appeal is a mail to support.
-  it('offers an appeal: a mail to support with a fixed subject and nothing about the person', () => {
-    renderPage();
+  // UB-4: without an appeal ticket, an appeal starts by signing in again (the states of a ticket
+  // are in __tests__/components/auth/appeal-panel.test.tsx).
+  it('offers an appeal to a visitor who has no ticket: sign in again', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({ appeal: null }),
+    })) as unknown as typeof fetch;
+    try {
+      renderPage();
 
-    expect(
-      screen.getByRole('link', { name: 'Appeal this decision' })
-    ).toHaveAttribute(
-      'href',
-      'mailto:support@davintrade.app?subject=Account%20suspension%20appeal'
-    );
+      expect(
+        await screen.findByRole('link', { name: 'Appeal this decision' })
+      ).toHaveAttribute('href', '/login');
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 
   it('leads back to sign-in', () => {

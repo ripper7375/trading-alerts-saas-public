@@ -5,11 +5,10 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 
 import { Button } from '@/components/ui/button';
-import {
-  ACCOUNT_APPEAL_HREF,
-  SUSPENDED_SEEN_KEY,
-} from '@/lib/auth/account-suspended';
+import { SUSPENDED_SEEN_KEY } from '@/lib/auth/account-suspended';
 import { useLocale } from '@/lib/context/locale-context';
+
+import { AppealPanel } from './appeal-panel';
 
 const SUPPORT_EMAIL = 'support@davintrade.app';
 
@@ -30,23 +29,7 @@ export function AccountSuspendedCard(): React.JSX.Element {
         <ShieldAlert className="h-7 w-7" />
       </div>
 
-      <div className="space-y-2">
-        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-          {t('auth.suspended.title', 'Account Suspended')}
-        </h1>
-        <p className="text-xs text-slate-600 dark:text-slate-300">
-          {t(
-            'auth.suspended.body',
-            'Your account has been suspended. Please contact the administrator.'
-          )}
-        </p>
-      </div>
-
-      <Button asChild className="w-full" size="lg">
-        <a href={ACCOUNT_APPEAL_HREF}>
-          {t('auth.suspended.appeal', 'Appeal this decision')}
-        </a>
-      </Button>
+      <AppealPanel />
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-[#06080e]">
         <p className="text-[11px] text-slate-500 dark:text-slate-400">

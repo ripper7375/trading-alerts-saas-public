@@ -11,11 +11,37 @@ export const ACCOUNT_BANNED_CODE = 'ACCOUNT_BANNED';
 export const ACCOUNT_SUSPENDED_PATH = '/account-suspended';
 
 /**
- * Where "Appeal this decision" goes. Until the appeal flow exists (UB-4): a mail to support with a
- * fixed subject and nothing about the person. UB-4 repoints this one line.
+ * Where "Appeal this decision" goes when this browser holds no appeal ticket: signing in again is
+ * the proof that gets one (lib/auth/appeal-ticket.ts).
  */
-export const ACCOUNT_APPEAL_HREF =
+export const ACCOUNT_APPEAL_HREF = '/login';
+
+/**
+ * Where it goes while appeals cannot be taken here: a mail to support with a fixed subject and
+ * nothing about the person.
+ */
+export const ACCOUNT_APPEAL_MAIL_HREF =
   'mailto:support@davintrade.app?subject=Account%20suspension%20appeal';
+
+// ── The appeal (UB-4) ───────────────────────────────────────────────────────────────────────────
+
+export const APPEAL_STATUS_PATH = '/api/account/ban/status';
+export const APPEAL_SEND_PATH = '/api/account/ban/appeal';
+/** operation-service measures these after removing control characters (order UB-4, UB4-7). */
+export const APPEAL_MIN_LENGTH = 20;
+export const APPEAL_MAX_LENGTH = 2000;
+
+/** What a person may know about their own case: no rule, no evidence. */
+export interface AppealStatus {
+  ref: string;
+  bannedAt: string;
+  /** `kept`: the appeal was read and the suspension stays. `closed`: the account is terminated. */
+  state: 'none' | 'under_review' | 'kept' | 'restored' | 'closed';
+  appealAllowed: boolean;
+  addendumAllowed: boolean;
+  /** The account has two-factor: sending needs a current authenticator code. */
+  codeRequired: boolean;
+}
 
 // ── A ban that happens while the app is in use ──────────────────────────────────────────────────
 // `SuspendedAccountWatcher` asks SUSPENSION_STATUS_PATH and leaves for the page.
