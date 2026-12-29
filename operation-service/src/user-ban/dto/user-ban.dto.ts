@@ -26,7 +26,7 @@ const UNSAFE_CHARACTERS =
   // eslint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
-const CleanText = (): PropertyDecorator =>
+export const CleanText = (): PropertyDecorator =>
   Transform(({ value }: { value: unknown }) =>
     typeof value === 'string'
       ? value.replace(/\r\n?/g, '\n').replace(UNSAFE_CHARACTERS, '').trim()
@@ -64,6 +64,9 @@ export class UnbanDto extends CaseActionDto {
   @MaxLength(1000)
   note?: string;
 }
+
+/** The appeal is answered and the suspension stays. */
+export class KeepSuspendedDto extends UnbanDto {}
 
 /** Pause or resume billing: the reason is kept in the audit trail. */
 export class BillingActionDto extends CaseActionDto {

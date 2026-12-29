@@ -1370,3 +1370,168 @@ describe('UserBanService and billing (order UB-3e)', () => {
     expect(h.stripe.calls).toEqual([]);
   });
 });
+
+describe('UserBanService and appeals (order UB-4)', () => {
+  const act = (ref: string, expectedVersion = 0) => ({
+    caseRef: ref,
+    adminId: 'admin2',
+    expectedVersion,
+  });
+  const terminate = (ref: string) => ({
+    ...act(ref),
+    reason: 'repeated attacks',
+    confirmation: `TERMINATE ${ref}`,
+    stepUpToken: 'step-up-proof',
+  });
+  const undo = (ref: string) => ({
+    ...act(ref, 1),
+    stepUpToken: 'another-proof',
+  });
+
+  const appealRow = (h: Harness): Row => h.db.rows('userBanAppeal')[0] as Row;
+  const caseRow = (h: Harness): Row => h.db.rows('userBanCase')[0] as Row;
+
+  /** A banned account whose appeal is waiting, as `AppealService.submit` leaves it. */
+  async function appealedAccount(
+    appeal: Row = {}
+  ): Promise<{ h: Harness; ref: string }> {
+    const h = fullAccount();
+    const ref = await banned(h);
+    Object.assign(caseRow(h), { status: 'APPEALED' });
+    h.db.rows('userBanAppeal').push({
+      id: 'appeal-1',
+      caseId: caseRow(h)['id'],
+      userId: 'u1',
+      message: 'Please look at this again.',
+      status: 'PENDING',
+      submittedAt: new Date(),
+      reviewedAt: null,
+      reviewedBy: null,
+      ...appeal,
+    });
+    return { h, ref };
+  }
+
+  it('unban answers a waiting appeal', async () => {
+    const { h, ref } = await appealedAccount();
+
+    await h.service.unban(act(ref));
+
+    expect(appealRow(h)).toMatchObject({
+      status: 'REVIEWED',
+      reviewedBy: 'admin2',
+      reviewedAt: expect.any(Date),
+    });
+  });
+
+  it('terminate answers it, and undo gives it back', async () => {
+    const { h, ref } = await appealedAccount();
+
+    await h.service.terminate(terminate(ref));
+    expect(appealRow(h)).toMatchObject({
+      status: 'REVIEWED',
+      reviewedBy: 'admin2',
+    });
+
+    await h.service.undoTerminate(undo(ref));
+    expect(appealRow(h)).toMatchObject({
+      status: 'PENDING',
+      reviewedBy: null,
+      reviewedAt: null,
+    });
+    expect(caseRow(h)['status']).toBe('APPEALED');
+  });
+
+  it('undo leaves an appeal that was already answered, and the case appealed', async () => {
+    const reviewedAt = new Date('2026-12-02T00:00:00.000Z');
+    const { h, ref } = await appealedAccount({
+      status: 'REVIEWED',
+      reviewedAt,
+      reviewedBy: 'admin1',
+    });
+
+    await h.service.terminate(terminate(ref));
+    await h.service.undoTerminate(undo(ref));
+
+    expect(appealRow(h)).toMatchObject({
+      status: 'REVIEWED',
+      reviewedBy: 'admin1',
+      reviewedAt,
+    });
+    expect(caseRow(h)['status']).toBe('APPEALED');
+  });
+
+  describe('keepSuspended', () => {
+    const events = (h: Harness): Row[] =>
+      h.db
+        .rows('outboxEvent')
+        .filter((event) => event['eventType'] === 'USER_APPEAL_KEPT');
+
+    it('answers the appeal and leaves the account banned', async () => {
+      const { h, ref } = await appealedAccount();
+
+      const result = await h.service.keepSuspended({
+        ...act(ref),
+        note: 'the evidence holds',
+      });
+
+      expect(result).toEqual({ outcome: 'kept', caseRef: ref });
+      expect(h.db.rows('user')[0]).toMatchObject({ accountStatus: 'BANNED' });
+      expect(appealRow(h)).toMatchObject({
+        status: 'REVIEWED',
+        reviewedBy: 'admin2',
+      });
+      expect(caseRow(h)).toMatchObject({ status: 'APPEALED', version: 1 });
+      expect(h.db.rows('userBanAuditLog').at(-1)).toMatchObject({
+        actorType: 'ADMIN',
+        actorId: 'admin2',
+        action: 'APPEAL_KEPT',
+        detail: { note: 'the evidence holds' },
+      });
+      expect(events(h)).toEqual([
+        expect.objectContaining({
+          aggregateId: 'u1',
+          payload: { caseId: caseRow(h)['id'], caseRef: ref },
+        }),
+      ]);
+    });
+
+    it('is done once: a repeat is no conflict and tells nobody again', async () => {
+      const { h, ref } = await appealedAccount();
+      await h.service.keepSuspended(act(ref));
+
+      await expect(h.service.keepSuspended(act(ref))).resolves.toEqual({
+        outcome: 'already_kept',
+        caseRef: ref,
+      });
+      expect(events(h)).toHaveLength(1);
+    });
+
+    it('refuses a case that moved on since it was read', async () => {
+      const { h, ref } = await appealedAccount();
+
+      await expect(
+        refusal(h.service.keepSuspended(act(ref, 7)))
+      ).resolves.toEqual({ status: 409, error: 'CASE_VERSION_CONFLICT' });
+      expect(appealRow(h)['status']).toBe('PENDING');
+    });
+
+    it('refuses a case with no appeal', async () => {
+      const h = fullAccount();
+      const ref = await banned(h);
+
+      await expect(refusal(h.service.keepSuspended(act(ref)))).resolves.toEqual(
+        { status: 409, error: 'NO_WAITING_APPEAL' }
+      );
+    });
+
+    it('refuses an account that is no longer banned', async () => {
+      const { h, ref } = await appealedAccount();
+      await h.service.unban(act(ref));
+
+      await expect(
+        refusal(h.service.keepSuspended(act(ref, 1)))
+      ).resolves.toEqual({ status: 409, error: 'NOT_BANNED' });
+    });
+  });
+});

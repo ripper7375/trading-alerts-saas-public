@@ -27,6 +27,7 @@ import {
   BillingActionDto,
   CaseActionDto,
   CaseRefDto,
+  KeepSuspendedDto,
   ManualBanDto,
   NoteDto,
   TerminateDto,
@@ -53,6 +54,15 @@ export class UserBanController {
   @HttpCode(200)
   unban(@Req() request: AuthenticatedRequest, @Body() dto: UnbanDto) {
     return this.userBan.unban({ ...dto, adminId: request.user.id });
+  }
+
+  @Post('keep-suspended')
+  @HttpCode(200)
+  keepSuspended(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: KeepSuspendedDto
+  ) {
+    return this.userBan.keepSuspended({ ...dto, adminId: request.user.id });
   }
 
   @Post('terminate')

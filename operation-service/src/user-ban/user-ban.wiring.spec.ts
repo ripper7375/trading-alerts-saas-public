@@ -17,6 +17,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisModule } from '../redis/redis.module';
 import { RedisService } from '../redis/redis.service';
 
+import { AppealController } from './appeal.controller';
+import { AppealService } from './appeal.service';
 import { BanGateService } from './ban-gate.service';
 import { BarredAccountsService } from './barred-accounts.service';
 import { UserBanController } from './user-ban.controller';
@@ -67,11 +69,13 @@ describe('user-ban wiring', () => {
     await moduleRef.close();
   });
 
-  it('registers the service and the internal controller', async () => {
+  it('registers the services and both controllers', async () => {
     const moduleRef = await compile(UserBanModule);
 
     expect(moduleRef.get(UserBanService)).toBeInstanceOf(UserBanService);
     expect(moduleRef.get(UserBanController)).toBeInstanceOf(UserBanController);
+    expect(moduleRef.get(AppealService)).toBeInstanceOf(AppealService);
+    expect(moduleRef.get(AppealController)).toBeInstanceOf(AppealController);
     await moduleRef.close();
   });
 });

@@ -123,6 +123,13 @@ const ROUTES = [
     asAdmin: true,
   },
   {
+    route: 'keep-suspended',
+    method: 'keepSuspended',
+    body: { ...versioned, note: 'the evidence holds' },
+    stepUp: false,
+    asAdmin: true,
+  },
+  {
     route: 'resync',
     method: 'resync',
     body: { caseRef: REF },
@@ -309,6 +316,16 @@ describe('UserBanController (admin routes)', () => {
     }
   );
 
+  it('is not opened by the appeal ticket of a suspended person', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/internal/user-ban/unban')
+      .set('x-ban-appeal-ticket', 'whatever-it-holds')
+      .send(bodyOf('unban'));
+
+    expect(response.status).toBe(401);
+    noServiceCall();
+  });
+
   describe.each(['terminate', 'undo-terminate'])('%s step-up', (route) => {
     it('is refused without a proof, and with another admin’s', async () => {
       for (const proof of [null, await stepUpProof('admin-2')]) {
@@ -388,6 +405,7 @@ describe('UserBanController (admin routes)', () => {
     ['unban', 'note'],
     ['terminate', 'reason'],
     ['note', 'text'],
+    ['keep-suspended', 'note'],
   ])(
     '%s strips control and bidirectional characters from %s',
     async (route, field) => {

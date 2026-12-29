@@ -180,7 +180,8 @@ const CLAIM_NOTICES: Partial<
 /**
  * User ban (UB-2b), written by this service's own ban transaction. Each repeats the gate write,
  * which reads the account's state and so is safe to run again. Nothing goes to the banned person
- * (UB-4); a ban also alerts the other administrators (order UB-3, section 5.4).
+ * yet (order UB-4, section 5.4); a ban also alerts the other administrators (order UB-3, section
+ * 5.4).
  */
 const USER_BAN_EVENT_TYPES = new Set([
   'USER_BANNED',
@@ -444,6 +445,44 @@ const BAN_ALERT_BUDGET_MS = 8_000;
 /** A case reference, as `UserBanService` makes them. It is put into a link and an e-mail. */
 const BAN_CASE_REF = /^BC-[0-9A-HJKMNP-TV-Z]{6}$/;
 
+/** What an administrator is told about a case. Nothing about the person, and none of their words. */
+interface CaseAlert {
+  /** Named in the warnings. */
+  kind: 'ban' | 'appeal';
+  /** Added to the case's address: one notification per administrator and address. */
+  query: '' | '?appeal=1';
+  title: string;
+  body: (caseRef: string) => string;
+  subject: (caseRef: string) => string;
+  /** The first paragraph of the e-mail. */
+  lead: (caseRef: string) => string;
+  /** An administrator needs no word of their own ban; an appeal is news to every one of them. */
+  skipBannedBy: boolean;
+}
+
+const BAN_ALERT: CaseAlert = {
+  kind: 'ban',
+  query: '',
+  title: 'Account banned',
+  body: (caseRef) => `Case ${caseRef} was opened. Open it to review.`,
+  subject: (caseRef) => `Account banned: case ${caseRef}`,
+  lead: (caseRef) =>
+    `An account was banned. The case is <strong>${caseRef}</strong>.`,
+  skipBannedBy: true,
+};
+
+const APPEAL_ALERT: CaseAlert = {
+  kind: 'appeal',
+  query: '?appeal=1',
+  title: 'Appeal received',
+  body: (caseRef) =>
+    `An appeal arrived for case ${caseRef}. Open it to answer.`,
+  subject: (caseRef) => `Appeal received: case ${caseRef}`,
+  lead: (caseRef) =>
+    `An appeal arrived. The case is <strong>${caseRef}</strong>.`,
+  skipBannedBy: false,
+};
+
 /** Waits for `work`, which must not reject, for at most `ms`; it then runs on. */
 async function withinBudget(work: Promise<void>, ms: number): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
@@ -538,8 +577,24 @@ export class OutboxConsumerService {
       await this.banGate?.sync(event.aggregateId);
       // The gate first: the alert is only news, and no failure of it fails the delivery.
       if (event.eventType === 'USER_BANNED') {
-        await withinBudget(this.alertAdminsOfBan(event), BAN_ALERT_BUDGET_MS);
+        await withinBudget(
+          this.alertAdmins(event, BAN_ALERT),
+          BAN_ALERT_BUDGET_MS
+        );
       }
+      return { status: 'processed' };
+    }
+
+    // An appeal changes nothing about who may sign in, so the gate is left alone.
+    if (event.eventType === 'USER_APPEAL_SUBMITTED') {
+      await withinBudget(
+        this.alertAdmins(event, APPEAL_ALERT),
+        BAN_ALERT_BUDGET_MS
+      );
+      return { status: 'processed' };
+    }
+    // Its only reader will be the e-mail to the person (order UB-4, section 5.4).
+    if (event.eventType === 'USER_APPEAL_KEPT') {
       return { status: 'processed' };
     }
 
@@ -752,16 +807,22 @@ export class OutboxConsumerService {
   }
 
   /**
-   * Each administrator but the one who acted hears of a ban: a notification and a plain English
-   * e-mail with the case and its link, nothing about the person (order UB-3, K8 and UB3-12). Once
-   * per case. Never rejects.
+   * The administrators hear of a case: a notification and a plain English e-mail with the case
+   * and its link, nothing about the person (order UB-3, K8 and UB3-12; order UB-4). A ban is not
+   * told to the one who made it. Once per case and kind. Never rejects.
    */
-  private async alertAdminsOfBan(event: OutboxEventDto): Promise<void> {
+  private async alertAdmins(
+    event: OutboxEventDto,
+    alert: CaseAlert
+  ): Promise<void> {
     const caseRef = event.payload['caseRef'];
     if (typeof caseRef !== 'string' || !BAN_CASE_REF.test(caseRef)) {
-      console.warn('[Outbox] Ban event has no usable caseRef, no alert', {
-        outboxEventId: event.id,
-      });
+      console.warn(
+        `[Outbox] Event has no usable caseRef, no ${alert.kind} alert`,
+        {
+          outboxEventId: event.id,
+        }
+      );
       return;
     }
 
@@ -776,30 +837,34 @@ export class OutboxConsumerService {
         select: { bannedBy: true },
       });
       if (!banCase) {
-        console.warn('[Outbox] Ban event names no case, no alert', {
+        console.warn(`[Outbox] Event names no case, no ${alert.kind} alert`, {
           outboxEventId: event.id,
         });
         return;
       }
       // `bannedBy` is empty for a ban no administrator made: then all are told.
+      const skipped = alert.skipBannedBy ? banCase.bannedBy : null;
       const admins = await this.prisma.user.findMany({
         where: {
           role: 'ADMIN',
           isActive: true,
           deletedAt: null,
-          ...(banCase.bannedBy ? { id: { not: banCase.bannedBy } } : {}),
+          ...(skipped ? { id: { not: skipped } } : {}),
         },
         select: { id: true, email: true },
       });
       for (const admin of admins) {
-        await this.alertAdminOfBan(event.id, caseRef, admin);
+        await this.alertAdmin(event.id, caseRef, admin, alert);
       }
       complete = true;
     } catch (error) {
-      console.warn('[Outbox] Could not alert the administrators of a ban', {
-        outboxEventId: event.id,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      });
+      console.warn(
+        `[Outbox] Could not alert the administrators of the ${alert.kind}`,
+        {
+          outboxEventId: event.id,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        }
+      );
     } finally {
       if (claim === 'claimed') {
         await (complete ? this.markDone(event.id) : this.release(event.id));
@@ -807,13 +872,14 @@ export class OutboxConsumerService {
     }
   }
 
-  /** The notification decides whether this administrator was told of the case before. */
-  private async alertAdminOfBan(
+  /** The notification decides whether this administrator was told of it before. */
+  private async alertAdmin(
     outboxEventId: string,
     caseRef: string,
-    admin: { id: string; email: string }
+    admin: { id: string; email: string },
+    alert: CaseAlert
   ): Promise<void> {
-    const link = `/admin/user-ban/${caseRef}`;
+    const link = `/admin/user-ban/${caseRef}${alert.query}`;
     const warn = (what: string, error: unknown): void => {
       console.warn(`[Outbox] Could not ${what}`, {
         outboxEventId,
@@ -833,26 +899,26 @@ export class OutboxConsumerService {
           userId: admin.id,
           type: 'SYSTEM',
           priority: 'HIGH',
-          title: 'Account banned',
-          body: `Case ${caseRef} was opened. Open it to review.`,
+          title: alert.title,
+          body: alert.body(caseRef),
           link,
         },
       });
     } catch (error) {
-      warn('write the ban notification', error);
+      warn(`write the ${alert.kind} notification`, error);
     }
 
     try {
       const base = (process.env['NEXTAUTH_URL'] ?? '').replace(/\/+$/, '');
       const result = await sendEmail(
         admin.email,
-        `Account banned: case ${caseRef}`,
-        `<p>An account was banned. The case is <strong>${caseRef}</strong>.</p>` +
+        alert.subject(caseRef),
+        `<p>${alert.lead(caseRef)}</p>` +
           `<p><a href="${base}${link}">Review it</a></p>`
       );
-      if (!result.success) warn('send the ban e-mail', result.error);
+      if (!result.success) warn(`send the ${alert.kind} e-mail`, result.error);
     } catch (error) {
-      warn('send the ban e-mail', error);
+      warn(`send the ${alert.kind} e-mail`, error);
     }
   }
 
