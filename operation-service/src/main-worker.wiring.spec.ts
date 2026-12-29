@@ -40,4 +40,11 @@ describe('main-worker.ts wiring', () => {
     const mainSource = readFileSync(join(__dirname, 'main.ts'), 'utf8');
     expect(mainSource).not.toMatch(/BanBillingScheduler/);
   });
+
+  it('starts the user-ban closure notices (UB-4d) here, and only here', () => {
+    expect(source).toMatch(/app\.get\(BanNoticeScheduler\)/);
+    expect(source).toMatch(/noticeScheduler\.enable\(\)/);
+    const mainSource = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+    expect(mainSource).not.toMatch(/BanNoticeScheduler/);
+  });
 });

@@ -328,4 +328,29 @@ export const ko: EmailMessages = {
   'adminQueue.body':
     '확인할 결제: **{pendingPayments}**. 활성화를 기다리는 구매자: **{waitingBuyers}**.',
   'adminQueue.open': '활성화 대기열 열기',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': '계정이 정지되었습니다 - DavinTrade',
+  'suspension.heading': '계정이 정지되었습니다',
+  'suspension.body':
+    '이용 약관을 위반하거나 서비스를 위험에 빠뜨릴 수 있는 활동이 확인되어 이 계정을 정지했습니다.',
+  'suspension.review':
+    '재검토를 요청할 수 있습니다. 아래 페이지에서 로그인해 주세요.',
+  'caseMail.signIn': '로그인',
+  'caseMail.reference': '참조 코드: {ref}',
+  'appealReceived.subject': '이의 제기를 접수했습니다 - DavinTrade',
+  'appealReceived.heading': '이의 제기를 접수했습니다',
+  'appealReceived.body':
+    '담당자가 검토합니다. 3일 이내에 처리하는 것을 목표로 합니다.',
+  'appealKept.subject': '이의 제기를 검토했습니다 - DavinTrade',
+  'appealKept.heading': '이의 제기를 검토했습니다',
+  'appealKept.body':
+    '정지는 유지됩니다. 궁금한 점이 있으면 {ref}를 함께 적어 {email}(으)로 문의해 주세요.',
+  'accessRestored.subject': '이용 권한이 복구되었습니다 - DavinTrade',
+  'accessRestored.heading': '이용 권한이 복구되었습니다',
+  'accessRestored.body':
+    '계정을 검토하여 이용 권한을 복구했습니다. 다시 로그인해 주세요.',
+  'accountClosed.subject': '계정이 폐쇄되었습니다 - DavinTrade',
+  'accountClosed.heading': '계정이 폐쇄되었습니다',
+  'accountClosed.body':
+    '검토 후 이 계정을 영구적으로 폐쇄했습니다. 착오라고 생각하시면 {ref}를 함께 적어 {email}(으)로 문의해 주세요.',
 };

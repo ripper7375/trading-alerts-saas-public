@@ -13,6 +13,8 @@ import { BanBillingScheduler } from './ban-billing.scheduler';
 import { BanBillingService } from './ban-billing.service';
 import { BanBillingStripe } from './ban-billing.stripe';
 import { BanBillingWorker } from './ban-billing.worker';
+import { BanNoticeScheduler } from './ban-notice.scheduler';
+import { BanNoticeWorker } from './ban-notice.worker';
 import { ResellerProfileStore } from './reseller-profile.store';
 import { UserBanConfigService } from './user-ban-config.service';
 import { UserBanGateModule } from './user-ban-gate.module';
@@ -33,8 +35,10 @@ import { UserBanService } from './user-ban.service';
     BanBillingWorker,
     // Enabled only by main-worker.ts. Its own instance of the Unit 2.9 lock.
     BanBillingScheduler,
+    BanNoticeWorker,
+    BanNoticeScheduler,
     CronLockService,
   ],
-  exports: [UserBanService, BanBillingScheduler],
+  exports: [UserBanService, BanBillingScheduler, BanNoticeScheduler],
 })
 export class UserBanModule {}

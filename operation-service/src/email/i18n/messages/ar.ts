@@ -334,4 +334,28 @@ export const ar: EmailMessages = {
   'adminQueue.body':
     'دفعات بحاجة إلى التحقق: **{pendingPayments}**. مشترون بانتظار التفعيل: **{waitingBuyers}**.',
   'adminQueue.open': 'فتح قائمة التفعيل',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'تم إيقاف حسابك - DavinTrade',
+  'suspension.heading': 'تم إيقاف حسابك',
+  'suspension.body':
+    'أوقفنا هذا الحساب بسبب نشاط قد يخالف شروطنا أو يعرّض الخدمة للخطر.',
+  'suspension.review': 'يمكنك طلب إعادة النظر: سجّل الدخول من الصفحة أدناه.',
+  'caseMail.signIn': 'تسجيل الدخول',
+  'caseMail.reference': 'الرقم المرجعي: {ref}',
+  'appealReceived.subject': 'تلقّينا اعتراضك - DavinTrade',
+  'appealReceived.heading': 'تلقّينا اعتراضك',
+  'appealReceived.body':
+    'سيراجعه أحد أعضاء فريقنا. نسعى إلى إنجاز ذلك خلال 3 أيام.',
+  'appealKept.subject': 'راجعنا اعتراضك - DavinTrade',
+  'appealKept.heading': 'راجعنا اعتراضك',
+  'appealKept.body':
+    'يظل الإيقاف ساريًا. إذا كانت لديك أسئلة، فراسلنا على {email} واذكر {ref}.',
+  'accessRestored.subject': 'تمت استعادة وصولك - DavinTrade',
+  'accessRestored.heading': 'تمت استعادة وصولك',
+  'accessRestored.body':
+    'راجعنا حسابك واستعدنا الوصول إليه. يرجى تسجيل الدخول مرة أخرى.',
+  'accountClosed.subject': 'تم إغلاق حسابك - DavinTrade',
+  'accountClosed.heading': 'تم إغلاق حسابك',
+  'accountClosed.body':
+    'بعد المراجعة، أغلقنا هذا الحساب نهائيًا. إذا كنت تعتقد أن هناك خطأ، فراسلنا على {email} واذكر {ref}.',
 };

@@ -347,4 +347,29 @@ export const tr: EmailMessages = {
   'adminQueue.body':
     'Doğrulanacak ödemeler: **{pendingPayments}**. Etkinleştirme bekleyen alıcılar: **{waitingBuyers}**.',
   'adminQueue.open': 'Etkinleştirme kuyruğunu aç',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'Hesabınız askıya alındı - DavinTrade',
+  'suspension.heading': 'Hesabınız askıya alındı',
+  'suspension.body':
+    'Bu hesabı, koşullarımızı ihlal edebilecek veya hizmeti riske atabilecek bir etkinlik nedeniyle askıya aldık.',
+  'suspension.review':
+    'İnceleme talep edebilirsiniz: aşağıdaki sayfada giriş yapın.',
+  'caseMail.signIn': 'Giriş yap',
+  'caseMail.reference': 'Referans numarası: {ref}',
+  'appealReceived.subject': 'İtirazınızı aldık - DavinTrade',
+  'appealReceived.heading': 'İtirazınızı aldık',
+  'appealReceived.body':
+    'Bir kişi inceleyecek. Bunu 3 gün içinde yapmayı hedefliyoruz.',
+  'appealKept.subject': 'İtirazınızı inceledik - DavinTrade',
+  'appealKept.heading': 'İtirazınızı inceledik',
+  'appealKept.body':
+    'Askıya alma devam ediyor. Sorularınız için {email} adresine yazın ve {ref} numarasını belirtin.',
+  'accessRestored.subject': 'Erişiminiz yeniden açıldı - DavinTrade',
+  'accessRestored.heading': 'Erişiminiz yeniden açıldı',
+  'accessRestored.body':
+    'Hesabınızı inceledik ve erişiminizi yeniden açtık. Lütfen tekrar giriş yapın.',
+  'accountClosed.subject': 'Hesabınız kapatıldı - DavinTrade',
+  'accountClosed.heading': 'Hesabınız kapatıldı',
+  'accountClosed.body':
+    'İncelemenin ardından bu hesabı kalıcı olarak kapattık. Bunun bir hata olduğunu düşünüyorsanız {email} adresine yazın ve {ref} numarasını belirtin.',
 };

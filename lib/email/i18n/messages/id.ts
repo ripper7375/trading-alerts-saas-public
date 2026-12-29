@@ -343,4 +343,29 @@ export const id: EmailMessages = {
   'adminQueue.body':
     'Pembayaran yang perlu diverifikasi: **{pendingPayments}**. Pembeli yang menunggu aktivasi: **{waitingBuyers}**.',
   'adminQueue.open': 'Buka antrean aktivasi',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'Akun Anda ditangguhkan - DavinTrade',
+  'suspension.heading': 'Akun Anda ditangguhkan',
+  'suspension.body':
+    'Kami menangguhkan akun ini karena aktivitas yang mungkin melanggar ketentuan kami atau membahayakan layanan.',
+  'suspension.review':
+    'Anda dapat meminta peninjauan: masuk di halaman di bawah ini.',
+  'caseMail.signIn': 'Masuk',
+  'caseMail.reference': 'Nomor referensi: {ref}',
+  'appealReceived.subject': 'Kami telah menerima banding Anda - DavinTrade',
+  'appealReceived.heading': 'Kami telah menerima banding Anda',
+  'appealReceived.body':
+    'Seseorang akan meninjaunya. Kami menargetkan selesai dalam 3 hari.',
+  'appealKept.subject': 'Kami telah meninjau banding Anda - DavinTrade',
+  'appealKept.heading': 'Kami telah meninjau banding Anda',
+  'appealKept.body':
+    'Penangguhan tetap berlaku. Jika ada pertanyaan, tulis ke {email} dan cantumkan {ref}.',
+  'accessRestored.subject': 'Akses Anda telah dipulihkan - DavinTrade',
+  'accessRestored.heading': 'Akses Anda telah dipulihkan',
+  'accessRestored.body':
+    'Kami telah meninjau akun Anda dan memulihkan akses. Silakan masuk kembali.',
+  'accountClosed.subject': 'Akun Anda telah ditutup - DavinTrade',
+  'accountClosed.heading': 'Akun Anda telah ditutup',
+  'accountClosed.body':
+    'Setelah ditinjau, kami menutup akun ini secara permanen. Jika menurut Anda ini keliru, tulis ke {email} dan cantumkan {ref}.',
 };

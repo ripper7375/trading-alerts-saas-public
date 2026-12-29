@@ -18,7 +18,12 @@
 import { Resend } from 'resend';
 
 import {
+  buildAccountClosedEmail,
   buildAccountDeletionEmail,
+  buildAccountRestoredEmail,
+  buildAccountSuspendedEmail,
+  buildAppealKeptEmail,
+  buildAppealReceivedEmail,
   buildNewDeviceLoginEmail,
   buildPasswordChangedEmail,
   buildPasswordResetEmail,
@@ -345,6 +350,35 @@ export async function sendSampleTrialEndingReminderEmail(
     })
   );
 }
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// ACCOUNT SUSPENSION EMAILS (localized, UB-4d)
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+type CaseEmailBuilder = typeof buildAccountSuspendedEmail;
+
+/** One sender per e-mail: the person's name and the case reference, nothing else of the case. */
+function caseEmailSender(build: CaseEmailBuilder) {
+  return async (
+    to: string,
+    name: string,
+    caseRef: string,
+    locale?: EmailLocale
+  ): Promise<{ success: boolean; error?: string }> =>
+    sendBuilt(to, build(await localeFor(to, locale), { name, caseRef }));
+}
+
+export const sendAccountSuspendedEmail = caseEmailSender(
+  buildAccountSuspendedEmail
+);
+export const sendAppealReceivedEmail = caseEmailSender(
+  buildAppealReceivedEmail
+);
+export const sendAppealKeptEmail = caseEmailSender(buildAppealKeptEmail);
+export const sendAccountRestoredEmail = caseEmailSender(
+  buildAccountRestoredEmail
+);
+export const sendAccountClosedEmail = caseEmailSender(buildAccountClosedEmail);
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SECURITY ALERT EMAILS (localized)

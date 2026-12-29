@@ -343,4 +343,28 @@ export const th: EmailMessages = {
   'adminQueue.body':
     'การชำระเงินที่ต้องตรวจ: **{pendingPayments}** ผู้ซื้อที่รอเปิดใช้งาน: **{waitingBuyers}**',
   'adminQueue.open': 'เปิดคิวการเปิดใช้งาน',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'บัญชีของคุณถูกระงับ - DavinTrade',
+  'suspension.heading': 'บัญชีของคุณถูกระงับ',
+  'suspension.body':
+    'เราระงับบัญชีนี้เนื่องจากพบกิจกรรมที่อาจละเมิดข้อกำหนดของเราหรือทำให้บริการมีความเสี่ยง',
+  'suspension.review': 'คุณขอให้พิจารณาใหม่ได้ โดยเข้าสู่ระบบที่หน้าด้านล่าง',
+  'caseMail.signIn': 'เข้าสู่ระบบ',
+  'caseMail.reference': 'หมายเลขอ้างอิง: {ref}',
+  'appealReceived.subject': 'เราได้รับคำอุทธรณ์ของคุณแล้ว - DavinTrade',
+  'appealReceived.heading': 'เราได้รับคำอุทธรณ์ของคุณแล้ว',
+  'appealReceived.body':
+    'เจ้าหน้าที่จะตรวจสอบคำอุทธรณ์ของคุณ เราตั้งเป้าดำเนินการภายใน 3 วัน',
+  'appealKept.subject': 'เราพิจารณาคำอุทธรณ์ของคุณแล้ว - DavinTrade',
+  'appealKept.heading': 'เราพิจารณาคำอุทธรณ์ของคุณแล้ว',
+  'appealKept.body':
+    'การระงับยังคงมีผล หากมีคำถาม โปรดเขียนถึง {email} และระบุ {ref}',
+  'accessRestored.subject': 'คืนสิทธิ์การใช้งานของคุณแล้ว - DavinTrade',
+  'accessRestored.heading': 'คืนสิทธิ์การใช้งานของคุณแล้ว',
+  'accessRestored.body':
+    'เราตรวจสอบบัญชีของคุณแล้วและคืนสิทธิ์การใช้งาน โปรดเข้าสู่ระบบอีกครั้ง',
+  'accountClosed.subject': 'บัญชีของคุณถูกปิดแล้ว - DavinTrade',
+  'accountClosed.heading': 'บัญชีของคุณถูกปิดแล้ว',
+  'accountClosed.body':
+    'หลังการตรวจสอบ เราได้ปิดบัญชีนี้ถาวร หากคุณคิดว่าเป็นความผิดพลาด โปรดเขียนถึง {email} และระบุ {ref}',
 };

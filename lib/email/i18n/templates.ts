@@ -1562,3 +1562,139 @@ export function buildSampleTrialEndingNotice(
     link: REDEEM_PAGE_PATH,
   };
 }
+
+// ─── Account suspension (UB-4d) ─────────────────────────────────────────────
+
+/**
+ * The five e-mails a person gets about their suspension (order UB-4, section 5.4). Beyond the
+ * neutral sentence none says why, none carries a note or a token: signing in is the proof, so the
+ * way back is the plain sign-in page.
+ */
+function caseEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    subject: EmailMessageKey;
+    heading: EmailMessageKey;
+    /** The paragraphs below the greeting, already-safe HTML. */
+    body: (
+      ctx: EmailContext,
+      parts: { signIn: string; support: ReturnType<typeof raw> }
+    ) => string[];
+  }
+): BuiltEmail {
+  const ctx = createContext(locale);
+  const name = displayName(ctx, input.name);
+  const url = appUrl(BANNER_URL_FALLBACK).replace(/\/+$/, '');
+  const paragraphs = input.body(ctx, {
+    signIn: card.button(`${url}/login`, ctx.h('caseMail.signIn'), '#2563eb'),
+    support: raw(
+      textLink(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL, 'color: #2563eb;')
+    ),
+  });
+
+  const inner = card.wrap(
+    ctx,
+    `${card.h1(ctx.h(input.heading))}
+        ${card.p(ctx.h('common.greeting', { name }))}
+        ${paragraphs.join('\n        ')}`
+  );
+
+  return finish(
+    ctx.p(input.subject),
+    documentShell(ctx, ctx.p(input.heading), card.bodyStyle, inner)
+  );
+}
+
+interface CaseEmailInput {
+  name: string | null | undefined;
+  /** `BC-XXXXXX`, the reference the person can quote. */
+  caseRef: string;
+}
+
+/** `USER_BANNED`: the account is suspended; signing in opens the appeal. */
+export function buildAccountSuspendedEmail(
+  locale: EmailLocale,
+  input: CaseEmailInput
+): BuiltEmail {
+  return caseEmail(locale, {
+    name: input.name,
+    subject: 'suspension.subject',
+    heading: 'suspension.heading',
+    body: (ctx, { signIn }) => [
+      card.p(ctx.h('suspension.body')),
+      card.p(ctx.h('suspension.review')),
+      signIn,
+      card.small(ctx.h('caseMail.reference', { ref: input.caseRef })),
+    ],
+  });
+}
+
+/** `USER_APPEAL_SUBMITTED`: the appeal arrived and a person will read it. */
+export function buildAppealReceivedEmail(
+  locale: EmailLocale,
+  input: CaseEmailInput
+): BuiltEmail {
+  return caseEmail(locale, {
+    name: input.name,
+    subject: 'appealReceived.subject',
+    heading: 'appealReceived.heading',
+    body: (ctx) => [
+      card.p(ctx.h('appealReceived.body')),
+      card.small(ctx.h('caseMail.reference', { ref: input.caseRef })),
+    ],
+  });
+}
+
+/** `USER_APPEAL_KEPT`: the appeal was read and the suspension stays. */
+export function buildAppealKeptEmail(
+  locale: EmailLocale,
+  input: CaseEmailInput
+): BuiltEmail {
+  return caseEmail(locale, {
+    name: input.name,
+    subject: 'appealKept.subject',
+    heading: 'appealKept.heading',
+    body: (ctx, { support }) => [
+      card.p(
+        ctx.h('appealKept.body', { email: support, ref: input.caseRef }),
+        '0'
+      ),
+    ],
+  });
+}
+
+/** `USER_UNBANNED`: access is back. */
+export function buildAccountRestoredEmail(
+  locale: EmailLocale,
+  input: CaseEmailInput
+): BuiltEmail {
+  return caseEmail(locale, {
+    name: input.name,
+    subject: 'accessRestored.subject',
+    heading: 'accessRestored.heading',
+    body: (ctx, { signIn }) => [
+      card.p(ctx.h('accessRestored.body')),
+      signIn,
+      card.small(ctx.h('caseMail.reference', { ref: input.caseRef })),
+    ],
+  });
+}
+
+/** `USER_CLOSURE_NOTICE`: the account is closed for good (the 24-hour undo window is over). */
+export function buildAccountClosedEmail(
+  locale: EmailLocale,
+  input: CaseEmailInput
+): BuiltEmail {
+  return caseEmail(locale, {
+    name: input.name,
+    subject: 'accountClosed.subject',
+    heading: 'accountClosed.heading',
+    body: (ctx, { support }) => [
+      card.p(
+        ctx.h('accountClosed.body', { email: support, ref: input.caseRef }),
+        '0'
+      ),
+    ],
+  });
+}

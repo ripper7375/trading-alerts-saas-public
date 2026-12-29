@@ -26,6 +26,13 @@ function isOperator(value: unknown): value is Record<string, unknown> {
   );
 }
 
+const RANGES: Record<string, (value: number, bound: number) => boolean> = {
+  lt: (value, bound) => value < bound,
+  lte: (value, bound) => value <= bound,
+  gt: (value, bound) => value > bound,
+  gte: (value, bound) => value >= bound,
+};
+
 function matches(row: Row, where: Where = {}): boolean {
   return Object.entries(where).every(([key, condition]) => {
     const value = row[key] ?? null;
@@ -38,8 +45,12 @@ function matches(row: Row, where: Where = {}): boolean {
       return (condition['in'] as unknown[]).includes(value);
     }
     if ('not' in condition) return value !== condition['not'];
-    if ('lte' in condition) {
-      return value !== null && Number(value) <= Number(condition['lte']);
+    const bounds = Object.keys(condition);
+    if (bounds.length > 0 && bounds.every((op) => op in RANGES)) {
+      return (
+        value !== null &&
+        bounds.every((op) => RANGES[op]!(Number(value), Number(condition[op])))
+      );
     }
     if ('path' in condition) {
       const found = (condition['path'] as string[]).reduce<unknown>(

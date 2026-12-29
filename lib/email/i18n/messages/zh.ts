@@ -303,4 +303,25 @@ export const zh: EmailMessages = {
   'adminQueue.body':
     '待核对的付款：**{pendingPayments}**。等待激活的买家：**{waitingBuyers}**。',
   'adminQueue.open': '打开激活队列',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': '您的账户已被停用 - DavinTrade',
+  'suspension.heading': '您的账户已被停用',
+  'suspension.body':
+    '由于发现可能违反我们的条款或危及服务安全的活动，我们停用了此账户。',
+  'suspension.review': '您可以申请复核：请在下方页面登录。',
+  'caseMail.signIn': '登录',
+  'caseMail.reference': '参考号：{ref}',
+  'appealReceived.subject': '我们已收到您的申诉 - DavinTrade',
+  'appealReceived.heading': '我们已收到您的申诉',
+  'appealReceived.body': '将由专人审核。我们力争在 3 天内完成。',
+  'appealKept.subject': '我们已审核您的申诉 - DavinTrade',
+  'appealKept.heading': '我们已审核您的申诉',
+  'appealKept.body': '账户仍保持停用。如有疑问，请联系 {email} 并注明 {ref}。',
+  'accessRestored.subject': '您的访问权限已恢复 - DavinTrade',
+  'accessRestored.heading': '您的访问权限已恢复',
+  'accessRestored.body': '我们复核了您的账户，并已恢复访问权限。请重新登录。',
+  'accountClosed.subject': '您的账户已关闭 - DavinTrade',
+  'accountClosed.heading': '您的账户已关闭',
+  'accountClosed.body':
+    '经复核，我们已永久关闭此账户。如果您认为有误，请发送邮件至 {email} 并注明 {ref}。',
 };

@@ -59,7 +59,11 @@ function harness(options: { existing?: Row[]; found?: boolean } = {}) {
         options.found === false ? null : { bannedBy: 'admin-a' }
       ),
     },
-    user: { findMany: jest.fn(async () => admins) },
+    // No such person, so no e-mail to them: outbox-consumer.case-emails.spec.ts covers those.
+    user: {
+      findMany: jest.fn(async () => admins),
+      findUnique: jest.fn(async () => null),
+    },
     notification: {
       findFirst: jest.fn(
         async ({ where }: { where: { userId: string; link: string } }) =>

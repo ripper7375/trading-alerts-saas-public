@@ -49,6 +49,11 @@ import {
   sendTrialEndingReminderEmail,
 } from '../email/subscription-email.util';
 import {
+  sendAccountClosedEmail,
+  sendAccountRestoredEmail,
+  sendAccountSuspendedEmail,
+  sendAppealKeptEmail,
+  sendAppealReceivedEmail,
   sendEmail,
   sendPayoutDetailsChangedEmail,
   sendSampleTrialEndingReminderEmail,
@@ -179,15 +184,65 @@ const CLAIM_NOTICES: Partial<
 
 /**
  * User ban (UB-2b), written by this service's own ban transaction. Each repeats the gate write,
- * which reads the account's state and so is safe to run again. Nothing goes to the banned person
- * yet (order UB-4, section 5.4); a ban also alerts the other administrators (order UB-3, section
- * 5.4).
+ * which reads the account's state and so is safe to run again. A ban also alerts the other
+ * administrators (order UB-3, section 5.4), and the person is e-mailed (PERSON_EMAILS).
  */
 const USER_BAN_EVENT_TYPES = new Set([
   'USER_BANNED',
   'USER_UNBANNED',
   'USER_TERMINATED',
 ]);
+
+/**
+ * The e-mails to the person about their own suspension (order UB-4, section 5.4). Each goes only
+ * while the account is still in the state the text describes: an event delivered late, after the
+ * case moved on, must not say what is no longer true. A "closed" e-mail has its own event, written
+ * by `BanNoticeWorker` once the undo window is over, so USER_TERMINATED mails nobody.
+ */
+interface PersonEmail {
+  send: (
+    email: string,
+    name: string,
+    caseRef: string
+  ) => Promise<EmailSendResult>;
+  /** The account states the text is true of; undefined means any. */
+  accountStatus?: 'ACTIVE' | 'BANNED' | 'TERMINATED';
+  /** Only while the case is OPEN or APPEALED. */
+  caseStillOpen?: boolean;
+}
+
+const PERSON_EMAILS: Partial<Record<string, PersonEmail>> = {
+  USER_BANNED: {
+    send: sendAccountSuspendedEmail,
+    accountStatus: 'BANNED',
+    caseStillOpen: true,
+  },
+  USER_APPEAL_SUBMITTED: { send: sendAppealReceivedEmail },
+  USER_APPEAL_KEPT: { send: sendAppealKeptEmail, accountStatus: 'BANNED' },
+  USER_UNBANNED: { send: sendAccountRestoredEmail, accountStatus: 'ACTIVE' },
+  USER_CLOSURE_NOTICE: {
+    send: sendAccountClosedEmail,
+    accountStatus: 'TERMINATED',
+  },
+};
+
+const OPEN_CASE_STATUSES = new Set(['OPEN', 'APPEALED']);
+
+/**
+ * A mailbox that is the person's own: verified, not deleted, and not the address sign-in invents
+ * for an X account that gave none (`lib/auth/auth-options.ts`).
+ */
+function canBeMailed(user: {
+  email: string;
+  emailVerified: Date | null;
+  deletedAt: Date | null;
+}): boolean {
+  return (
+    user.emailVerified !== null &&
+    user.deletedAt === null &&
+    !user.email.toLowerCase().endsWith('.placeholder')
+  );
+}
 
 /**
  * The two events that can change a Reseller-code plan's end date (PRO
@@ -582,6 +637,7 @@ export class OutboxConsumerService {
           BAN_ALERT_BUDGET_MS
         );
       }
+      await this.emailThePerson(event);
       return { status: 'processed' };
     }
 
@@ -591,10 +647,15 @@ export class OutboxConsumerService {
         this.alertAdmins(event, APPEAL_ALERT),
         BAN_ALERT_BUDGET_MS
       );
+      await this.emailThePerson(event);
       return { status: 'processed' };
     }
-    // Its only reader will be the e-mail to the person (order UB-4, section 5.4).
-    if (event.eventType === 'USER_APPEAL_KEPT') {
+    // Nothing but the e-mail: the account does not change.
+    if (
+      event.eventType === 'USER_APPEAL_KEPT' ||
+      event.eventType === 'USER_CLOSURE_NOTICE'
+    ) {
+      await this.emailThePerson(event);
       return { status: 'processed' };
     }
 
@@ -804,6 +865,65 @@ export class OutboxConsumerService {
       );
     }
     return { status: 'processed' };
+  }
+
+  /**
+   * The person's e-mail for a suspension event (PERSON_EMAILS), in their saved language. Sent once
+   * per event under its own claim, so a retry that only repeats the e-mail does not repeat the
+   * administrators' alert. A send that fails rejects, and the publisher delivers again.
+   */
+  private async emailThePerson(event: OutboxEventDto): Promise<void> {
+    const mail = PERSON_EMAILS[event.eventType];
+    if (!mail) return;
+    const caseRef = event.payload['caseRef'];
+    if (typeof caseRef !== 'string' || !BAN_CASE_REF.test(caseRef)) {
+      console.warn('[Outbox] Event has no usable caseRef, no e-mail', {
+        outboxEventId: event.id,
+        eventType: event.eventType,
+      });
+      return;
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: event.aggregateId },
+      select: {
+        email: true,
+        name: true,
+        emailVerified: true,
+        deletedAt: true,
+        accountStatus: true,
+      },
+    });
+    if (!user || !canBeMailed(user)) return;
+    if (mail.accountStatus && user.accountStatus !== mail.accountStatus) return;
+    if (mail.caseStillOpen) {
+      const banCase = await this.prisma.userBanCase.findUnique({
+        where: { ref: caseRef },
+        select: { status: true },
+      });
+      if (!banCase || !OPEN_CASE_STATUSES.has(banCase.status)) return;
+    }
+
+    const delivery = `${event.id}:person`;
+    const claim = await this.claim(delivery);
+    if (claim === 'done') return;
+    if (claim === 'in-flight') {
+      throw new ServiceUnavailableException(
+        'Outbox event is already being delivered'
+      );
+    }
+    try {
+      const result = await mail.send(user.email, user.name ?? 'User', caseRef);
+      if (!result.success) {
+        throw new InternalServerErrorException(
+          result.error ?? 'Email send failed'
+        );
+      }
+    } catch (error) {
+      if (claim === 'claimed') await this.release(delivery);
+      throw error;
+    }
+    if (claim === 'claimed') await this.markDone(delivery);
   }
 
   /**

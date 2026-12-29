@@ -354,4 +354,28 @@ export const ptBR: EmailMessages = {
   'adminQueue.body':
     'Pagamentos a verificar: **{pendingPayments}**. Compradores aguardando ativação: **{waitingBuyers}**.',
   'adminQueue.open': 'Abrir a fila de ativação',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'Sua conta está suspensa - DavinTrade',
+  'suspension.heading': 'Sua conta está suspensa',
+  'suspension.body':
+    'Suspendemos esta conta devido a atividades que podem violar nossos termos ou colocar o serviço em risco.',
+  'suspension.review': 'Você pode pedir uma revisão: entre na página abaixo.',
+  'caseMail.signIn': 'Entrar',
+  'caseMail.reference': 'Número de referência: {ref}',
+  'appealReceived.subject': 'Recebemos sua contestação - DavinTrade',
+  'appealReceived.heading': 'Recebemos sua contestação',
+  'appealReceived.body':
+    'Uma pessoa vai analisá-la. Nosso objetivo é fazer isso em até 3 dias.',
+  'appealKept.subject': 'Analisamos sua contestação - DavinTrade',
+  'appealKept.heading': 'Analisamos sua contestação',
+  'appealKept.body':
+    'A suspensão continua. Se tiver dúvidas, escreva para {email} e informe {ref}.',
+  'accessRestored.subject': 'Seu acesso foi restabelecido - DavinTrade',
+  'accessRestored.heading': 'Seu acesso foi restabelecido',
+  'accessRestored.body':
+    'Analisamos sua conta e restabelecemos o acesso. Entre novamente.',
+  'accountClosed.subject': 'Sua conta foi encerrada - DavinTrade',
+  'accountClosed.heading': 'Sua conta foi encerrada',
+  'accountClosed.body':
+    'Após análise, encerramos esta conta permanentemente. Se você acredita que é um engano, escreva para {email} e informe {ref}.',
 };
