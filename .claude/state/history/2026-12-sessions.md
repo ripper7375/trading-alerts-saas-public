@@ -10,6 +10,21 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-28 typescript-side-by-side -->
+
+> **TypeScript 7.1 runs the root type-check, tools keep the 6.0 API (2026-12-28, step 3 of the upgrade), branch
+> `chore/ts-upgrade-step3`.**
+> **Needs from Davin:** merge of PR #718, which goes through merge-preflight.
+> **Changed & verified:** root `package.json` has `typescript` = `npm:@typescript/typescript6@6.0.2` and
+> `@typescript/native` = `npm:typescript@7.1.2`, plus the lockfile. `tsc` is 7.1.2, `tsc6` and
+> `require('typescript')` are 6.0.3. Against a fresh 6.0 baseline on `109fee66`: the same 1,592 project files,
+> type-check 0 errors (37 s to 4 s) and a planted error is caught; lint and build pass; 30,270 tests pass, 104 skipped
+> (three shards, `TZ=UTC`, no coverage). Steps 1 and 2 (PRs #608, #609) were merged on 2026-12-19.
+> **Unconfirmed / found:** `next build` still type-checks with 6.0, because Next picks `tsc6` from the
+> `typescript` package. The three services stay on `~6.0.3`. A full move to 7.1 waits for typescript-eslint,
+> ts-jest, Nest CLI, ts-node, openapi-typescript and the tests that import `typescript`. CI has not run on the branch.
+> **Update 2026-12-29:** PR #718 is merged (`dd8b7b2e`) and CI's `Tests` run on that commit succeeded.
+
 <!-- session 2026-12-27 user-ban-actions-and-payout-hold -->
 
 > **User ban: the admin console bans and unbans (partner accounts too), money of partners that are not active is held,
