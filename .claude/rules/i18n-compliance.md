@@ -21,17 +21,17 @@ tags: [frontend, i18n, locale, currency, testing]
 frontend UI. The recurring failure class is "new UI ships with zero locale wiring".
 
 - **Compulsory pages** (public marketing, auth, FREE/PRO user pages): any new text needs a key in
-  **all 19 dictionaries** (`lib/i18n/dictionaries/*.json`; the list is `lib/i18n/languages.ts`:
+  **all 20 dictionaries** (`lib/i18n/dictionaries/*.json`; the list is `lib/i18n/languages.ts`:
   `en-US`, `en-GB`, `es`, `de`, `pt`, `pt-BR`, `it`, `ja`, `ar`, `fr`, `ko`, `zh`, `zh-TW`, `ur`,
-  `hi`, `vi`, `id`, `th`, `tr`), with a **real translation in the 17 that are not English**, or
-  `__tests__/lib/i18n/compulsory-translation-coverage.test.ts` fails (that test counts the 17
-  non-English files; `en-GB` and `en-US` carry the English). They are 17 languages in 19 locales:
+  `hi`, `vi`, `id`, `th`, `tr`, `ms-MY`), with a **real translation in the 18 that are not English**, or
+  `__tests__/lib/i18n/compulsory-translation-coverage.test.ts` fails (that test counts the 18
+  non-English files; `en-GB` and `en-US` carry the English). They are 18 languages in 20 locales:
   English and Portuguese appear twice, and `zh` and `zh-TW` are two scripts. Affiliate pages are
   encouraged, admin pages are not required. Coverage script: `scripts/i18n-translation-coverage.js`.
   **Trap:** the scan follows every local import of a compulsory page, server modules included, and counts any
   string literal that equals a dictionary key (`"Just now"` in `lib/auth/session-tracker.ts` failed six
   languages once `auth-options.ts` imported it, 2026-10-24). A server module with English display strings must
-  stay out of that import graph, or the key needs its 17 translations.
+  stay out of that import graph, or the key needs its 18 translations.
   The intake path's fixed texts (`intake.*`, 28 keys) are held to one English registry,
   `lib/intake/text.ts`, by `__tests__/lib/intake/text.test.ts`; the replies to refusals also wait
   for counsel and a native read (ADR-098 D14). The route handlers serve those replies from
@@ -48,7 +48,7 @@ frontend UI. The recurring failure class is "new UI ships with zero locale wirin
   build step 7 part 9, Panel A's thread list as `chat.threads.*`, 28 keys; `components/chat/`) are held to one
   English registry, `components/chat/text.ts`, by
   `__tests__/components/chat/translation-coverage.test.ts` (every dictionary has every key, a real
-  translation in the 17, the same `{placeholders}`, no hard-coded English in `components/chat/*.tsx`);
+  translation in every non-English one, the same `{placeholders}`, no hard-coded English in `components/chat/*.tsx`);
   they are drafts no native reader has seen. A model's words, prices, level names, sensor ids and state
   codes are never keys: they arrive in the reply and stay as they are.
   **The reply path's 19 locales are counted from `SUPPORTED_LANGUAGES`, not copied** (`lib/reply/eval/languages.ts`, the wording
