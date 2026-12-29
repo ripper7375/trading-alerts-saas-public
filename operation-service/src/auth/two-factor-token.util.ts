@@ -66,6 +66,14 @@ export const BACKUP_CODES_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 export const PASSWORD_CHANGE_ATTEMPT_LIMIT = 5;
 export const PASSWORD_CHANGE_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 
+/**
+ * The authenticator codes ONE suspended user gets with an appeal before every further one is
+ * refused until the window ends (order UB-4). Its own counter: the account cannot sign in, so it
+ * shares nothing with the sign-in budget. Only a right code gives it back.
+ */
+export const APPEAL_CODE_ATTEMPT_LIMIT = 5;
+export const APPEAL_CODE_ATTEMPT_WINDOW_SECONDS = 15 * 60;
+
 export const twoFactorKeys = {
   attempts: (challengeJti: string): string => `2fa:attempts:${challengeJti}`,
   used: (jti: string): string => `2fa:used:${jti}`,
@@ -76,6 +84,7 @@ export const twoFactorKeys = {
     `2fa:backup-codes:fail:${userId}`,
   passwordChangeAttempts: (userId: string): string =>
     `password-change:fail:${userId}`,
+  appealCodeAttempts: (userId: string): string => `ub:rl:appeal-code:${userId}`,
 } as const;
 
 export type TwoFactorPurpose =
@@ -311,6 +320,32 @@ export function clearDisableTwoFactorAttempts(
 ): Promise<void> {
   return withRedis(async () => {
     await redis.del(twoFactorKeys.disableAttempts(userId));
+  });
+}
+
+/**
+ * Counts one code attempt with an appeal and says whether the budget is used up; a right code
+ * gives it back with `clearAppealCodeAttempts`. Fails CLOSED when Redis is down.
+ */
+export function reserveAppealCodeAttempt(
+  redis: TwoFactorRedis,
+  userId: string
+): Promise<AttemptVerdict> {
+  return reserveWindowedAttempt(
+    redis,
+    twoFactorKeys.appealCodeAttempts(userId),
+    APPEAL_CODE_ATTEMPT_LIMIT,
+    APPEAL_CODE_ATTEMPT_WINDOW_SECONDS
+  );
+}
+
+/** Forgets the wrong appeal codes of a user. Not best-effort: a Redis failure throws. */
+export function clearAppealCodeAttempts(
+  redis: TwoFactorRedis,
+  userId: string
+): Promise<void> {
+  return withRedis(async () => {
+    await redis.del(twoFactorKeys.appealCodeAttempts(userId));
   });
 }
 

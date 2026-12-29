@@ -82,6 +82,7 @@ export const FAKE_TABLES = [
   'resellerProfile',
   'userBanCase',
   'userBanAuditLog',
+  'userBanAppeal',
   'securitySignal',
   'outboxEvent',
   'accountDeletionRequest',
@@ -92,8 +93,13 @@ export const FAKE_TABLES = [
 export type FakeTable = (typeof FAKE_TABLES)[number];
 
 /** The column defaults of `schema.prisma` that the service reads back. */
-const SCHEMA_DEFAULTS: Partial<Record<FakeTable, Row>> = {
-  userBanCase: { version: 0 },
+const SCHEMA_DEFAULTS: Partial<Record<FakeTable, () => Row>> = {
+  userBanCase: () => ({ version: 0 }),
+  userBanAppeal: () => ({
+    status: 'PENDING',
+    addendum: null,
+    submittedAt: new Date(),
+  }),
 };
 
 interface Args {
@@ -181,7 +187,7 @@ export function createUserBanDbFake(
         const row: Row = {
           id: `${table}-${nextId++}`,
           createdAt: new Date(),
-          ...SCHEMA_DEFAULTS[table],
+          ...SCHEMA_DEFAULTS[table]?.(),
         };
         apply(row, args.data ?? {});
         state[table].push(row);
@@ -280,6 +286,10 @@ export interface FakeRedisClient {
   del: (...keys: string[]) => Promise<number>;
   exists: (...keys: string[]) => Promise<number>;
   publish: (channel: string, message: string) => Promise<number>;
+  /** The three commands of an attempt counter. `ttl` is -1 until `expire` was called. */
+  incr: (key: string) => Promise<number>;
+  ttl: (key: string) => Promise<number>;
+  expire: (key: string, seconds: number) => Promise<number>;
 }
 
 export function createFakeRedis(): {
@@ -288,6 +298,7 @@ export function createFakeRedis(): {
 } {
   const keys = new Map<string, string>();
   const published: { channel: string; message: unknown }[] = [];
+  const expiries = new Map<string, number>();
   const client: FakeRedisClient = {
     status: 'ready',
     keys,
@@ -297,7 +308,21 @@ export function createFakeRedis(): {
       keys.set(key, value);
       return 'OK';
     },
-    del: async (...names) => names.filter((name) => keys.delete(name)).length,
+    del: async (...names) =>
+      names.filter((name) => {
+        expiries.delete(name);
+        return keys.delete(name);
+      }).length,
+    incr: async (key) => {
+      const next = Number(keys.get(key) ?? 0) + 1;
+      keys.set(key, String(next));
+      return next;
+    },
+    ttl: async (key) => expiries.get(key) ?? -1,
+    expire: async (key, seconds) => {
+      expiries.set(key, seconds);
+      return 1;
+    },
     exists: async (...names) => names.filter((name) => keys.has(name)).length,
     publish: async (channel, message) => {
       published.push({ channel, message: JSON.parse(message) });

@@ -1,9 +1,14 @@
-/** The ban service and its internal endpoints (design v1.2 §7.3: ban writes live here only). */
+/**
+ * The ban service, the appeals and their endpoints (design v1.2 §7.3: ban writes live here only).
+ */
 
 import { Module } from '@nestjs/common';
 
 import { CronLockService } from '../alert-engine/cron-lock.service';
 
+import { AppealTicketGuard } from './appeal-ticket.guard';
+import { AppealController } from './appeal.controller';
+import { AppealService } from './appeal.service';
 import { BanBillingScheduler } from './ban-billing.scheduler';
 import { BanBillingService } from './ban-billing.service';
 import { BanBillingStripe } from './ban-billing.stripe';
@@ -16,9 +21,11 @@ import { UserBanService } from './user-ban.service';
 
 @Module({
   imports: [UserBanGateModule],
-  controllers: [UserBanController],
+  controllers: [UserBanController, AppealController],
   providers: [
     UserBanService,
+    AppealService,
+    AppealTicketGuard,
     UserBanConfigService,
     ResellerProfileStore,
     BanBillingService,

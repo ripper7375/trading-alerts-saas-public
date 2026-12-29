@@ -22,6 +22,7 @@ import { clearUserActiveCache } from '../auth/user-active.util';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { RedisService } from '../redis/redis.service';
 
+import { AppealService } from './appeal.service';
 import type { BanBillingService } from './ban-billing.service';
 import { BanGateService } from './ban-gate.service';
 import { ResellerProfileStore } from './reseller-profile.store';
@@ -42,6 +43,7 @@ const run = randomBytes(4).toString('hex');
 (enabled ? describe : describe.skip)('UserBanService on PostgreSQL', () => {
   let prisma: PrismaClient;
   let service: UserBanService;
+  let appeals: AppealService;
   let redis: ReturnType<typeof createFakeRedis>['client'];
   let seeded = 0;
 
@@ -61,6 +63,8 @@ const run = randomBytes(4).toString('hex');
       // These cases have no Stripe subscription: ban-billing.service.spec.ts covers billing.
       { reconcile: async () => 'none' } as unknown as BanBillingService
     );
+    // No seeded account has two-factor, so no code is counted in Redis.
+    appeals = new AppealService(db, fake.service as unknown as RedisService);
   });
 
   afterAll(async () => {
@@ -442,5 +446,113 @@ const run = randomBytes(4).toString('hex');
         where: { key: 'user_ban.allowlist' },
       });
     }
+  });
+
+  /** A banned account and what its appeal ticket would name. */
+  async function bannedSubject() {
+    const userId = await seed();
+    const { caseRef } = await ban(userId);
+    const { id: caseId } = await prisma.userBanCase.findUniqueOrThrow({
+      where: { ref: caseRef as string },
+      select: { id: true },
+    });
+    return { userId, caseId, caseRef: caseRef as string };
+  }
+
+  const caseAndAppeal = async (caseId: string) => ({
+    banCase: await prisma.userBanCase.findUniqueOrThrow({
+      where: { id: caseId },
+      select: { status: true, version: true },
+    }),
+    appeal: await prisma.userBanAppeal.findUnique({
+      where: { caseId },
+      select: { status: true },
+    }),
+  });
+
+  const message = 'I believe this was a mistake, please look again.';
+
+  it('files one appeal when two arrive at once', async () => {
+    const { userId, caseId } = await bannedSubject();
+
+    const results = await Promise.allSettled([
+      appeals.submit({ userId, caseId }, { message }),
+      appeals.submit({ userId, caseId }, { message }),
+    ]);
+
+    expect(results.filter((one) => one.status === 'fulfilled')).toHaveLength(1);
+    await expect(
+      prisma.userBanAppeal.count({ where: { caseId } })
+    ).resolves.toBe(1);
+    await expect(
+      prisma.outboxEvent.count({
+        where: { aggregateId: userId, eventType: 'USER_APPEAL_SUBMITTED' },
+      })
+    ).resolves.toBe(1);
+  });
+
+  it('never leaves a waiting appeal on an account an unban reached first or last', async () => {
+    const { userId, caseId, caseRef } = await bannedSubject();
+
+    const [appeal, unban] = await Promise.allSettled([
+      appeals.submit({ userId, caseId }, { message }),
+      service.unban({ caseRef, adminId: 'a', expectedVersion: 0 }),
+    ]);
+    const after = await caseAndAppeal(caseId);
+
+    if (unban.status === 'fulfilled') {
+      // The unban went first: the appeal was refused.
+      expect(appeal.status).toBe('rejected');
+      expect(after).toEqual({
+        banCase: { status: 'UNBANNED', version: 1 },
+        appeal: null,
+      });
+    } else {
+      // The appeal went first: the unban was made against an old page.
+      expect(appeal.status).toBe('fulfilled');
+      expect(after).toEqual({
+        banCase: { status: 'APPEALED', version: 1 },
+        appeal: { status: 'PENDING' },
+      });
+    }
+  });
+
+  it('keeps, terminates and undoes on the real columns and constraints', async () => {
+    const { userId, caseId, caseRef } = await bannedSubject();
+    await appeals.submit({ userId, caseId }, { message, locale: 'th' });
+
+    await service.keepSuspended({
+      caseRef,
+      adminId: 'a',
+      expectedVersion: 1,
+      note: 'pg spec',
+    });
+    await expect(caseAndAppeal(caseId)).resolves.toEqual({
+      banCase: { status: 'APPEALED', version: 2 },
+      appeal: { status: 'REVIEWED' },
+    });
+
+    await service.terminate({
+      caseRef,
+      adminId: 'a',
+      expectedVersion: 2,
+      reason: 'pg spec',
+      confirmation: `TERMINATE ${caseRef}`,
+      stepUpToken: 'checked-by-the-guard',
+    });
+    await service.undoTerminate({
+      caseRef,
+      adminId: 'a',
+      expectedVersion: 3,
+      stepUpToken: 'checked-by-the-guard',
+    });
+
+    await expect(caseAndAppeal(caseId)).resolves.toEqual({
+      banCase: { status: 'APPEALED', version: 4 },
+      appeal: { status: 'REVIEWED' },
+    });
+    await expect(appeals.status({ userId, caseId })).resolves.toMatchObject({
+      state: 'kept',
+    });
   });
 });

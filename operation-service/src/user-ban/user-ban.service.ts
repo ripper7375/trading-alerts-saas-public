@@ -1,6 +1,6 @@
 /**
  * The only implementation of ban, unban, terminate and its 24-hour undo (design v1.2 §9.2, §9.4,
- * §9.5, §9.6; orders UB-2b and UB-3).
+ * §9.5, §9.6; orders UB-2b and UB-3), and of the administrator's answers to an appeal (UB-4).
  *
  * Each action is one database transaction that locks the user row first: the state of the account,
  * the revoked sessions, the case, the cascade, the outbox event and the audit row commit together
@@ -91,6 +91,8 @@ interface PriorStatuses {
     affiliate: string | null;
     /** The account-deletion requests terminate cancelled, as they were. */
     deletionRequests?: { id: string; status: string }[];
+    /** An appeal was waiting; the undo gives it back. */
+    appealPending?: boolean;
   };
   /** What the ban system has done, or has to do, in Stripe. */
   billing?: BillingState;
@@ -146,6 +148,7 @@ const asDate = (value: string | null): Date | null =>
 
 /** The admins' own audit entries: the actions that put no event in the outbox. */
 type AdminAuditAction =
+  | 'APPEAL_KEPT'
   | 'TERMINATION_REQUESTED'
   | 'TERMINATION_REQUEST_CANCELLED'
   | 'NOTE';
@@ -342,6 +345,7 @@ export class UserBanService {
         where: { id: userId },
         data: { accountStatus: 'ACTIVE' },
       });
+      await this.answerAppeal(tx, banCase.id, adminId, now);
       await this.restoreProfiles(tx, userId, caseRef, prior);
       await tx.userBanCase.update({
         where: { ref: caseRef },
@@ -383,6 +387,57 @@ export class UserBanService {
       gate,
       ...(outcome === 'unbanned' ? await this.applyBilling(caseRef) : {}),
     };
+  }
+
+  /**
+   * The administrator read the appeal and the suspension stays (order UB-4, K4). The account and
+   * the case keep their state; only the appeal is answered. A repeat changes and tells nothing.
+   */
+  async keepSuspended(input: {
+    caseRef: string;
+    adminId: string;
+    expectedVersion: number;
+    note?: string;
+  }): Promise<{ outcome: 'kept' | 'already_kept'; caseRef: string }> {
+    const { caseRef, adminId } = input;
+    const userId = await this.userOfCase(caseRef);
+
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const { user, banCase } = await this.lockCase(tx, userId, caseRef);
+      const appeal = await tx.userBanAppeal.findUnique({
+        where: { caseId: banCase.id },
+        select: { status: true },
+      });
+      const open =
+        user.accountStatus === 'BANNED' && OPEN_CASE.includes(banCase.status);
+      if (open && appeal?.status === 'REVIEWED') return 'already_kept' as const;
+      this.requireVersion(banCase.version, input.expectedVersion);
+      if (!open) {
+        throw refusal(409, 'NOT_BANNED', 'This account is no longer suspended');
+      }
+      if (!appeal) {
+        throw refusal(409, 'NO_WAITING_APPEAL', 'No appeal is waiting');
+      }
+
+      await this.answerAppeal(tx, banCase.id, adminId, new Date());
+      await tx.userBanCase.update({
+        where: { ref: caseRef },
+        data: { version: { increment: 1 } },
+      });
+      await this.record(tx, {
+        userId,
+        caseId: banCase.id,
+        caseRef,
+        event: 'USER_APPEAL_KEPT',
+        actorType: 'ADMIN',
+        actorId: adminId,
+        action: 'APPEAL_KEPT',
+        detail: { note: input.note ?? null },
+      });
+      return 'kept' as const;
+    });
+
+    return { outcome, caseRef };
   }
 
   /**
@@ -508,6 +563,12 @@ export class UserBanService {
       const renews =
         !!subscription?.stripeSubscriptionId &&
         subscription.status !== 'CANCELED';
+      const appealPending = await this.answerAppeal(
+        tx,
+        banCase.id,
+        adminId,
+        now
+      );
       // A reseller profile stays SUSPENDED: the contract has its own termination and notice.
       const priorStatuses: PriorStatuses = {
         ...recorded,
@@ -516,6 +577,7 @@ export class UserBanService {
           isActive: user.isActive,
           affiliate: affiliate?.status ?? null,
           deletionRequests,
+          appealPending,
         },
       };
       await tx.userBanCase.update({
@@ -654,6 +716,17 @@ export class UserBanService {
           },
         });
       }
+      if (was?.appealPending) {
+        await tx.userBanAppeal.updateMany({
+          where: { caseId: banCase.id },
+          data: { status: 'PENDING', reviewedAt: null, reviewedBy: null },
+        });
+      }
+      // An appealed case does not go back to "Needs review", answered or not.
+      const appeal = await tx.userBanAppeal.findUnique({
+        where: { caseId: banCase.id },
+        select: { id: true },
+      });
       const recorded = banCase.priorStatuses as unknown as PriorStatuses;
       await tx.userBanCase.update({
         where: { ref: caseRef },
@@ -664,7 +737,7 @@ export class UserBanService {
               billing: markPending(recorded.billing),
             } as unknown as Prisma.InputJsonObject,
           }),
-          status: 'OPEN',
+          status: appeal ? 'APPEALED' : 'OPEN',
           resolution: null,
           resolvedAt: null,
           resolvedBy: null,
@@ -752,6 +825,20 @@ export class UserBanService {
     ]);
     clearTimeout(timer);
     return outcome === 'none' ? {} : { billing: outcome };
+  }
+
+  /** Marks a waiting appeal as answered. True when one was waiting. */
+  private async answerAppeal(
+    tx: Tx,
+    caseId: string,
+    adminId: string,
+    now: Date
+  ): Promise<boolean> {
+    const { count } = await tx.userBanAppeal.updateMany({
+      where: { caseId, status: 'PENDING' },
+      data: { status: 'REVIEWED', reviewedAt: now, reviewedBy: adminId },
+    });
+    return count > 0;
   }
 
   private requireVersion(actual: number, expected: number): void {
@@ -972,10 +1059,14 @@ export class UserBanService {
       userId: string;
       caseId: string;
       caseRef: string;
-      event: 'USER_BANNED' | 'USER_UNBANNED' | 'USER_TERMINATED';
+      event:
+        | 'USER_BANNED'
+        | 'USER_UNBANNED'
+        | 'USER_TERMINATED'
+        | 'USER_APPEAL_KEPT';
       actorType: 'ADMIN' | 'SYSTEM';
       actorId: string | null;
-      action: 'BAN_APPLIED' | 'UNBAN' | 'TERMINATE';
+      action: 'BAN_APPLIED' | 'UNBAN' | 'TERMINATE' | 'APPEAL_KEPT';
       detail: Prisma.InputJsonObject;
     }
   ): Promise<void> {
