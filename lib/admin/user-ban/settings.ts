@@ -28,6 +28,8 @@ const KEYS = {
   allowedAdminIds: 'user_ban.terminate.allowed_admin_ids',
   undoHours: 'user_ban.terminate.undo_hours',
   allowlist: 'user_ban.allowlist',
+  renewalAlertHours: 'user_ban.money.renewal_alert_hours',
+  billingOnTerminate: 'user_ban.money.billing_on_terminate',
 } as const;
 
 /** Shown, never written here: it governs detection, which arrives with UB-6. */
@@ -51,6 +53,8 @@ export interface BanSettingsChange {
   undoHours?: number;
   /** The whole list of user entries; entries of the other kinds are kept as they are. */
   allowlist?: Array<{ userId: string; reason: string; expiresAt: string }>;
+  renewalAlertHours?: number;
+  billingOnTerminate?: 'cancel_after_undo_window' | 'flag_only';
   reason: string;
   /** The `version` that was read: `null` while no row is stored. */
   expectedVersion: string | null;
@@ -120,6 +124,8 @@ export async function readBanSettings(
     requiredApprovals: setting<number>(KEYS.requiredApprovals),
     allowedAdminIds: setting<string[]>(KEYS.allowedAdminIds),
     undoHours: setting<number>(KEYS.undoHours),
+    renewalAlertHours: setting<number>(KEYS.renewalAlertHours),
+    billingOnTerminate: setting<string>(KEYS.billingOnTerminate),
     allowlist: {
       source: list.source,
       otherEntries: list.value.length - userEntries.length,
@@ -229,6 +235,12 @@ export async function prepareBanSettings(
       );
     }
     add('allowlist', entries);
+  }
+  if (change.renewalAlertHours !== undefined) {
+    add('renewalAlertHours', change.renewalAlertHours);
+  }
+  if (change.billingOnTerminate !== undefined) {
+    add('billingOnTerminate', change.billingOnTerminate);
   }
 
   return {

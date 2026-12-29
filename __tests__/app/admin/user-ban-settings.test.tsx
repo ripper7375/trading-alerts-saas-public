@@ -50,6 +50,11 @@ function settings(overrides: Partial<BanSettings> = {}): BanSettings {
     requiredApprovals: { value: 1, source: 'default' },
     allowedAdminIds: { value: [], source: 'default' },
     undoHours: { value: 24, source: 'default' },
+    renewalAlertHours: { value: 72, source: 'default' },
+    billingOnTerminate: {
+      value: 'cancel_after_undo_window',
+      source: 'default',
+    },
     allowlist: { entries: [], otherEntries: 0, source: 'default' },
     admins: [
       {
@@ -398,5 +403,27 @@ describe('the page', () => {
     expect(
       mockFetch.mock.calls.filter(([url]) => String(url).includes('/cases'))
     ).toEqual([]);
+  });
+});
+
+describe('billing settings (order UB-3e)', () => {
+  it('changes the renewal alert and switches the automatic cancel off', async () => {
+    const user = await open();
+
+    const hours = screen.getByLabelText('Alert before a renewal (hours)');
+    await user.clear(hours);
+    await user.type(hours, '48');
+    await user.selectOptions(
+      screen.getByLabelText('Subscription of a terminated account'),
+      'flag_only'
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await confirm(user, 'Save settings', 'cancel by hand for now');
+
+    await screen.findByText('Settings saved.');
+    expect(JSON.parse(sent(SETTINGS_URL)[0]![1].body as string)).toMatchObject({
+      renewalAlertHours: 48,
+      billingOnTerminate: 'flag_only',
+    });
   });
 });

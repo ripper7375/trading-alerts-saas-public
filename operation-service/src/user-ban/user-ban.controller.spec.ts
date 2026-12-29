@@ -16,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 
 import { UserBanController } from './user-ban.controller';
+import { BanBillingService } from './ban-billing.service';
 import { UserBanService } from './user-ban.service';
 
 const SECRET = 'test-nextauth-secret-value-not-real';
@@ -142,6 +143,20 @@ const ROUTES = [
     stepUp: false,
     asAdmin: true,
   },
+  {
+    route: 'billing-pause',
+    method: 'pause',
+    body: { ...versioned, reason: 'renewal is close' },
+    stepUp: false,
+    asAdmin: true,
+  },
+  {
+    route: 'billing-resume',
+    method: 'resume',
+    body: { ...versioned, reason: 'agreed with the customer' },
+    stepUp: false,
+    asAdmin: true,
+  },
 ] as const;
 
 const bodyOf = (route: string): Record<string, unknown> => ({
@@ -204,6 +219,7 @@ describe('UserBanController (admin routes)', () => {
       controllers: [UserBanController],
       providers: [
         { provide: UserBanService, useValue: service },
+        { provide: BanBillingService, useValue: service },
         { provide: PrismaService, useValue: prisma },
         {
           provide: RedisService,

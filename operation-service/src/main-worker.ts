@@ -9,6 +9,7 @@ import { AlertCronScheduler } from './alert-engine/alert-cron.scheduler';
 import { AlertWorkerService } from './alert-engine/alert-worker.service';
 import { AppModule } from './app.module';
 import { PinoLoggerService } from './common/logging/logging.service';
+import { BanBillingScheduler } from './user-ban/ban-billing.scheduler';
 
 /**
  * Alert worker entrypoint — long-running process, separate from main.ts's
@@ -39,11 +40,14 @@ async function bootstrap(): Promise<void> {
   const worker = app.get(AlertWorkerService);
   const scheduler = app.get(AlertCronScheduler);
   const deletionScheduler = app.get(AccountDeletionScheduler);
+  const billingScheduler = app.get(BanBillingScheduler);
 
   await worker.start();
   scheduler.enable();
   // F21: the 24 h half of account deletion runs here, never in the HTTP process.
   deletionScheduler.enable();
+  // UB-3e: billing of banned and terminated accounts, also here only.
+  billingScheduler.enable();
 
   console.warn('[alert-worker] running');
 }

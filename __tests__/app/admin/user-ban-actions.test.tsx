@@ -43,6 +43,8 @@ function detail(
     accountStatus?: string;
     subscription?: BanCaseDetail['subscription'];
     gate?: BanCaseDetail['gate'];
+    billing?: BanCaseDetail['billing'];
+    terminateBilling?: BanCaseDetail['terminateBilling'];
   } = {}
 ): BanCaseDetail {
   return {
@@ -81,6 +83,8 @@ function detail(
     },
     subscription:
       overrides.subscription === undefined ? null : overrides.subscription,
+    billing: overrides.billing ?? null,
+    terminateBilling: overrides.terminateBilling ?? 'none',
     affiliate: null,
     reseller: null,
     deletionRequest: null,
@@ -281,7 +285,7 @@ describe('terminate', () => {
       /affiliate profile becomes inactive/i,
       /reseller profile stays suspended/i,
       /pending account deletion is cancelled/i,
-      /billing is not changed/i,
+      /nothing renews in Stripe/i,
       /can still sign up again/i,
     ]) {
       expect(dialog.getByText(text)).toBeInTheDocument();
@@ -318,8 +322,39 @@ describe('terminate', () => {
     });
   });
 
-  it('with a live Stripe subscription also needs the billing tick', async () => {
-    current = detail({ subscription: liveStripe });
+  it('says the subscription is stopped and then cancelled, with no tick', async () => {
+    current = detail({
+      subscription: liveStripe,
+      terminateBilling: 'automatic',
+    });
+    const { dialog } = await open('Terminate…');
+
+    expect(
+      dialog.getByText(/stops renewing now and is cancelled/i)
+    ).toBeInTheDocument();
+    expect(dialog.getByText(/no refund/i)).toBeInTheDocument();
+    expect(dialog.queryByRole('checkbox')).toBeNull();
+    expect(dialog.queryByText(/within 24 hours/i)).toBeNull();
+  });
+
+  it('warns when the period ends inside the undo window', async () => {
+    current = detail({
+      subscription: {
+        ...liveStripe!,
+        renewsAt: new Date(Date.now() + 3_600_000).toISOString(),
+      },
+      terminateBilling: 'automatic',
+    });
+    const { dialog } = await open('Terminate…');
+
+    expect(dialog.getByText(/within 24 hours/i)).toBeInTheDocument();
+  });
+
+  it('a subscription that needs a person also needs the billing tick', async () => {
+    current = detail({
+      subscription: liveStripe,
+      terminateBilling: 'by_hand',
+    });
     const { user, dialog } = await open('Terminate…');
     await fill(user, dialog);
 
@@ -335,6 +370,7 @@ describe('terminate', () => {
   it('a cancelled subscription needs no tick', async () => {
     current = detail({
       subscription: { ...liveStripe!, status: 'CANCELED' },
+      terminateBilling: 'none',
     });
     const { dialog } = await open('Terminate…');
     expect(dialog.queryByRole('checkbox')).toBeNull();
@@ -579,5 +615,148 @@ describe('manual ban', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('billing of a banned account (order UB-3e)', () => {
+  const paused = {
+    paused: true,
+    status: 'synced' as const,
+    note: null,
+    failing: false,
+  };
+
+  async function buttons() {
+    render(<BanCaseDetailView caseRef={REF} />);
+    await screen.findByText('alice@example.com');
+    return screen.queryAllByRole('button').map((button) => button.textContent);
+  }
+
+  it('offers Pause billing for a live Stripe subscription', async () => {
+    current = detail({ subscription: liveStripe });
+    expect(await buttons()).toEqual([
+      'Unban',
+      'Terminate…',
+      'Pause billing',
+      'Add note',
+    ]);
+  });
+
+  it('offers Resume billing while the case holds a pause', async () => {
+    current = detail({ subscription: liveStripe, billing: paused });
+    expect(await buttons()).toContain('Resume billing');
+    expect(screen.getByText(/paused by this case/i)).toBeInTheDocument();
+  });
+
+  it('pauses with a reason and the version', async () => {
+    current = detail({ subscription: liveStripe });
+    posts[`${CASE_URL}/billing-pause`] = () =>
+      respond({ outcome: 'paused', caseRef: REF });
+    const { user, dialog } = await open('Pause billing');
+
+    expect(dialog.getByText(/drafts/i)).toBeInTheDocument();
+    const submit = dialog.getByRole('button', { name: 'Pause billing' });
+    expect(submit).toBeDisabled();
+    await user.type(dialog.getByLabelText('Reason'), 'renewal is close');
+    await user.click(submit);
+
+    expect(await notice()).toHaveTextContent(/billing paused/i);
+    expect(sentBody(`${CASE_URL}/billing-pause`)).toEqual({
+      expectedVersion: 3,
+      reason: 'renewal is close',
+    });
+  });
+
+  it('says in words why Stripe must be changed by hand', async () => {
+    current = detail({ subscription: liveStripe });
+    posts[`${CASE_URL}/billing-pause`] = () =>
+      respond(
+        {
+          code: 'BILLING_BY_HAND',
+          error: 'Change this subscription in the Stripe Dashboard (SCHEDULE)',
+        },
+        409
+      );
+    const { user, dialog } = await open('Pause billing');
+    await user.type(dialog.getByLabelText('Reason'), 'renewal is close');
+    await user.click(dialog.getByRole('button', { name: 'Pause billing' }));
+
+    expect(await notice()).toHaveTextContent(/stripe dashboard \(schedule\)/i);
+  });
+
+  it.each([
+    ['pending', /not yet changed in stripe/i],
+    ['by_hand', /by hand in the stripe dashboard/i],
+  ])('warns after an unban when billing is %s', async (billing, words) => {
+    posts[`${CASE_URL}/unban`] = () =>
+      respond({
+        outcome: 'unbanned',
+        caseRef: REF,
+        gate: 'synced',
+        billing,
+      });
+    const { user, dialog } = await open('Unban');
+    await user.type(dialog.getByLabelText('Reason'), 'false positive');
+    await user.click(dialog.getByRole('button', { name: 'Unban account' }));
+
+    expect(await notice()).toHaveTextContent(words);
+  });
+
+  it.each([
+    [
+      { status: 'scheduled' as const, note: null, failing: false },
+      /renewal is stopped/i,
+    ],
+    [
+      { status: 'pending' as const, note: 'STRIPE_ERROR', failing: true },
+      /stripe has not taken the change/i,
+    ],
+    [
+      { status: 'by_hand' as const, note: 'SCHEDULE', failing: false },
+      /has a schedule/i,
+    ],
+  ])('shows the billing state %o', async (state, words) => {
+    current = detail({
+      subscription: liveStripe,
+      billing: { paused: false, ...state },
+    });
+    render(<BanCaseDetailView caseRef={REF} />);
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+});
+
+describe('billing when Stripe does not answer', () => {
+  it('says so instead of an unknown outcome', async () => {
+    current = detail({ subscription: liveStripe });
+    posts[`${CASE_URL}/billing-pause`] = () =>
+      respond({ code: 'BILLING_UNAVAILABLE', error: 'x' }, 502);
+    const { user, dialog } = await open('Pause billing');
+    await user.type(dialog.getByLabelText('Reason'), 'renewal is close');
+    await user.click(dialog.getByRole('button', { name: 'Pause billing' }));
+
+    expect(await notice()).toHaveTextContent(/stripe did not answer/i);
+  });
+});
+
+describe('an invoice Stripe is still retrying (order UB-3e)', () => {
+  it.each(['PAST_DUE', 'UNPAID'])(
+    'is warned about on a %s subscription',
+    async (status) => {
+      current = detail({ subscription: { ...liveStripe!, status } });
+      render(<BanCaseDetailView caseRef={REF} />);
+
+      expect(
+        await screen.findByText(/retrying an unpaid invoice/i)
+      ).toBeInTheDocument();
+    }
+  );
+
+  it('is not mentioned for a paid-up subscription', async () => {
+    current = detail({ subscription: liveStripe });
+    render(<BanCaseDetailView caseRef={REF} />);
+    await screen.findByText('alice@example.com');
+
+    expect(screen.queryByText(/unpaid invoice/i)).toBeNull();
   });
 });

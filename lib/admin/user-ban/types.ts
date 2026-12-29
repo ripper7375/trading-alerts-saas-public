@@ -66,6 +66,10 @@ export interface BanSettings {
   requiredApprovals: BanSetting<number>;
   allowedAdminIds: BanSetting<string[]>;
   undoHours: BanSetting<number>;
+  /** Hours before a renewal at which admins hear of an undecided case. */
+  renewalAlertHours: BanSetting<number>;
+  /** `cancel_after_undo_window`, or anything else to leave billing to a person. */
+  billingOnTerminate: BanSetting<string>;
   allowlist: {
     entries: BanAllowlistEntry[];
     /** Device and network entries: kept as they are. */
@@ -84,6 +88,8 @@ export type KillSwitchState = 'on' | 'off' | 'unknown';
 
 /** What an action of operation-service answers. */
 export interface BanActionAnswer {
+  /** After terminate, undo or unban: what Stripe still has to do (order UB-3e). */
+  billing?: 'pending' | 'scheduled' | 'synced' | 'by_hand';
   outcome?: string;
   caseRef?: string | null;
   gate?: BanGateResult;
@@ -189,6 +195,17 @@ export interface BanCaseDetail {
     isActive: boolean;
     createdAt: string;
   } | null;
+  /** What the ban system holds for billing; null while it never touched it (order UB-3e). */
+  billing: {
+    /** The case wants collection paused. */
+    paused: boolean;
+    status: 'pending' | 'scheduled' | 'synced' | 'by_hand';
+    note: string | null;
+    /** The last attempt failed; the worker retries. */
+    failing: boolean;
+  } | null;
+  /** What a terminate can do about the subscription: by itself, only by hand, or nothing. */
+  terminateBilling: 'automatic' | 'by_hand' | 'none';
   subscription: {
     status: string;
     planType: string | null;

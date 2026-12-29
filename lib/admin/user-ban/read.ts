@@ -11,6 +11,7 @@
 import 'server-only';
 
 import type { Prisma } from '.prisma/non-market-client';
+import { resolveUbConfig } from '@trading-alerts/types/user-ban';
 
 import { BAN_KEY_PREFIX, isAccountBarred } from '@/lib/auth/user-active';
 import { prisma } from '@/lib/db/prisma';
@@ -296,6 +297,44 @@ async function readActors(
   );
 }
 
+/** Switches the automatic stop and cancel; read here only to word the terminate dialog. */
+const BILLING_ON_TERMINATE = 'user_ban.money.billing_on_terminate';
+
+/** The billing record operation-service keeps on the case (order UB-3e). */
+function billingView(priorStatuses: unknown): BanCaseDetail['billing'] {
+  const billing = (priorStatuses as { billing?: unknown } | null)?.billing as
+    | {
+        pauseWanted?: boolean;
+        status: NonNullable<BanCaseDetail['billing']>['status'];
+        note: string | null;
+        failures: number;
+      }
+    | undefined;
+  if (!billing) return null;
+  return {
+    paused: billing.pauseWanted === true,
+    status: billing.status,
+    note: billing.note,
+    failing: billing.failures > 0,
+  };
+}
+
+function terminateBilling(
+  subscription: {
+    status: string;
+    stripeSubscriptionId: string | null;
+    stripeScheduleId: string | null;
+  } | null,
+  setting: string | undefined
+): BanCaseDetail['terminateBilling'] {
+  if (!subscription?.stripeSubscriptionId) return 'none';
+  if (subscription.status === 'CANCELED') return 'none';
+  const { value } = resolveUbConfig(BILLING_ON_TERMINATE, setting);
+  return value === 'cancel_after_undo_window' && !subscription.stripeScheduleId
+    ? 'automatic'
+    : 'by_hand';
+}
+
 export async function getBanCaseDetail(
   ref: string
 ): Promise<BanCaseDetail | null> {
@@ -324,6 +363,7 @@ export async function getBanCaseDetail(
       terminationRequestedBy: true,
       terminationRequestedAt: true,
       version: true,
+      priorStatuses: true,
     },
   });
   if (!banCase) return null;
@@ -337,6 +377,7 @@ export async function getBanCaseDetail(
     deletionRequest,
     evidence,
     audit,
+    billingSwitch,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
@@ -362,6 +403,7 @@ export async function getBanCaseDetail(
         stripeCurrentPeriodEnd: true,
         expiresAt: true,
         cancelAtPeriodEnd: true,
+        stripeScheduleId: true,
       },
     }),
     prisma.affiliateProfile.findUnique({
@@ -410,6 +452,10 @@ export async function getBanCaseDetail(
         action: true,
         detail: true,
       },
+    }),
+    prisma.systemConfig.findUnique({
+      where: { key: BILLING_ON_TERMINATE },
+      select: { value: true },
     }),
   ]);
 
@@ -475,6 +521,8 @@ export async function getBanCaseDetail(
       isActive: user.isActive,
       createdAt: user.createdAt.toISOString(),
     },
+    billing: billingView(banCase.priorStatuses),
+    terminateBilling: terminateBilling(subscription, billingSwitch?.value),
     subscription: subscription && {
       status: subscription.status,
       planType: subscription.planType,

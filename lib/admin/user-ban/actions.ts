@@ -34,7 +34,9 @@ export type BanServiceAction =
   | 'cancel-termination-request'
   | 'undo-terminate'
   | 'resync'
-  | 'note';
+  | 'note'
+  | 'billing-pause'
+  | 'billing-resume';
 
 /** The version of the case the admin was looking at (UB3-3). */
 export const expectedVersionSchema = z.number().int().min(0);

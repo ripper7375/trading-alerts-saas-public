@@ -37,6 +37,8 @@ jest.mock('@/lib/operation-service/client', () => {
   };
 });
 
+import { POST as billingPause } from '@/app/api/admin/user-ban/cases/[ref]/billing-pause/route';
+import { POST as billingResume } from '@/app/api/admin/user-ban/cases/[ref]/billing-resume/route';
 import { POST as cancel } from '@/app/api/admin/user-ban/cases/[ref]/cancel-termination/route';
 import { POST as note } from '@/app/api/admin/user-ban/cases/[ref]/note/route';
 import { POST as resync } from '@/app/api/admin/user-ban/cases/[ref]/resync/route';
@@ -69,7 +71,24 @@ const terminateBody = {
 };
 
 /** Every case action with a good request, what it must send on, and a bad request. */
+const billingBody = { expectedVersion: 2, reason: 'renewal is close' };
+
 const ACTIONS = {
+  'billing-pause': {
+    call: (ref?: string) => billingPause(request(billingBody), context(ref)),
+    path: '/internal/user-ban/billing-pause',
+    sent: { caseRef: REF, ...billingBody },
+    stepUp: false,
+    bad: () => billingPause(request({ expectedVersion: 2 }), context()),
+  },
+  'billing-resume': {
+    call: (ref?: string) => billingResume(request(billingBody), context(ref)),
+    path: '/internal/user-ban/billing-resume',
+    sent: { caseRef: REF, ...billingBody },
+    stepUp: false,
+    bad: () =>
+      billingResume(request({ expectedVersion: 2, reason: 'ab' }), context()),
+  },
   unban: {
     call: (ref?: string) =>
       unban(
@@ -368,4 +387,27 @@ describe('manual ban', () => {
       expect(mockSearch).not.toHaveBeenCalled();
     }
   );
+});
+
+describe('a Stripe that does not answer (order UB-3e)', () => {
+  it('passes the billing refusal through, so it is not read as unknown', async () => {
+    mockRequireAdmin.mockResolvedValue({ user: { id: 'admin-1' } });
+    mockToken.mockResolvedValue('session-token');
+    mockCall.mockRejectedValue(
+      new OperationServiceError(502, {
+        error: 'BILLING_UNAVAILABLE',
+        message: 'Stripe did not answer. Nothing was changed on the case',
+      })
+    );
+
+    const response = await billingPause(
+      request({ expectedVersion: 2, reason: 'renewal is close' }),
+      context()
+    );
+
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toMatchObject({
+      code: 'BILLING_UNAVAILABLE',
+    });
+  });
 });

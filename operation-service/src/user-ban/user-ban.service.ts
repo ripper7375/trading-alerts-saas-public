@@ -12,9 +12,10 @@
  * An action on a case names the version the caller read (`CASE_VERSION_CONFLICT` when it moved on);
  * a call whose target state already holds succeeds whatever its version, so a retry is no conflict.
  *
- * No Stripe call is made here (order UB2-7): billing is flagged by the case's snapshot and left
- * alone. The affiliate and reseller cascade is record-first (UB2-8): it sets the profile status and
- * remembers what it was, so an unban restores only what this case set.
+ * No Stripe call is made here: a ban leaves billing alone, and terminate, its undo and an unban
+ * only record what billing has to become and then ask `BanBillingService` for it, after the commit
+ * (order UB-3e). The affiliate and reseller cascade is record-first (UB2-8): it sets the profile
+ * status and remembers what it was, so an unban restores only what this case set.
  */
 
 import { randomInt } from 'crypto';
@@ -30,6 +31,12 @@ import { DELETION_STATUS } from '../account-deletion/account-deletion.constants'
 import { revokeAllUserAccess } from '../account-deletion/revoke-user-access';
 import { PrismaService } from '../prisma/prisma.service';
 
+import { BanBillingService, type BillingOutcome } from './ban-billing.service';
+import {
+  billingForTerminate,
+  markPending,
+  type BillingState,
+} from './ban-billing.state';
 import { BanGateService } from './ban-gate.service';
 import { ResellerProfileStore } from './reseller-profile.store';
 import { UserBanConfigService } from './user-ban-config.service';
@@ -63,6 +70,8 @@ export interface CaseResult<Outcome extends string> {
   outcome: Outcome;
   caseRef: string;
   gate: GateResult;
+  /** Present when the case has something to do with a subscription. */
+  billing?: Exclude<BillingOutcome, 'none'>;
 }
 
 interface ProfileBefore {
@@ -83,6 +92,8 @@ interface PriorStatuses {
     /** The account-deletion requests terminate cancelled, as they were. */
     deletionRequests?: { id: string; status: string }[];
   };
+  /** What the ban system has done, or has to do, in Stripe. */
+  billing?: BillingState;
 }
 
 type Tx = Prisma.TransactionClient;
@@ -90,6 +101,8 @@ type Tx = Prisma.TransactionClient;
 const OPEN_CASE: readonly string[] = ['OPEN', 'APPEALED'];
 const PROBATION_DAYS = 30;
 const DAY_MS = 86_400_000;
+/** The console gives a write 15 s. What Stripe has not done by then the worker finishes. */
+const BILLING_BUDGET_MS = 8_000;
 /** Crockford base32: no I, L, O or U, so a reference read aloud stays unambiguous. */
 const REF_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -145,7 +158,8 @@ export class UserBanService {
     private readonly prisma: PrismaService,
     private readonly config: UserBanConfigService,
     private readonly gate: BanGateService,
-    private readonly resellers: ResellerProfileStore
+    private readonly resellers: ResellerProfileStore,
+    private readonly billing: BanBillingService
   ) {}
 
   /**
@@ -323,16 +337,12 @@ export class UserBanService {
       }
 
       const now = new Date();
+      const prior = banCase.priorStatuses as unknown as PriorStatuses;
       await tx.user.update({
         where: { id: userId },
         data: { accountStatus: 'ACTIVE' },
       });
-      await this.restoreProfiles(
-        tx,
-        userId,
-        caseRef,
-        banCase.priorStatuses as unknown as PriorStatuses
-      );
+      await this.restoreProfiles(tx, userId, caseRef, prior);
       await tx.userBanCase.update({
         where: { ref: caseRef },
         data: {
@@ -345,6 +355,12 @@ export class UserBanService {
           terminationRequestedBy: null,
           terminationRequestedAt: null,
           version: { increment: 1 },
+          ...(prior.billing && {
+            priorStatuses: {
+              ...prior,
+              billing: { ...markPending(prior.billing), pauseWanted: false },
+            } as unknown as Prisma.InputJsonObject,
+          }),
         },
       });
       await this.record(tx, {
@@ -360,7 +376,13 @@ export class UserBanService {
       return 'unbanned' as const;
     });
 
-    return { outcome, caseRef, gate: await this.syncGate(userId) };
+    const gate = await this.syncGate(userId);
+    return {
+      outcome,
+      caseRef,
+      gate,
+      ...(outcome === 'unbanned' ? await this.applyBilling(caseRef) : {}),
+    };
   }
 
   /**
@@ -477,9 +499,19 @@ export class UserBanService {
           data: { status: 'INACTIVE' },
         });
       }
+      const subscription = await tx.subscription.findUnique({
+        where: { userId },
+        select: { status: true, stripeSubscriptionId: true },
+      });
+      const recorded = banCase.priorStatuses as unknown as PriorStatuses;
+      const billing = billingForTerminate(recorded.billing, subscription);
+      const renews =
+        !!subscription?.stripeSubscriptionId &&
+        subscription.status !== 'CANCELED';
       // A reseller profile stays SUSPENDED: the contract has its own termination and notice.
       const priorStatuses: PriorStatuses = {
-        ...(banCase.priorStatuses as unknown as PriorStatuses),
+        ...recorded,
+        ...(billing && { billing }),
         terminate: {
           isActive: user.isActive,
           affiliate: affiliate?.status ?? null,
@@ -517,14 +549,20 @@ export class UserBanService {
         detail: {
           reason,
           stepUp: true,
-          billing: 'not_changed',
+          billing: renews ? 'stop_renewal' : 'none',
           ...(requestedBy ? { requestedBy } : {}),
         },
       });
       return 'terminated' as const;
     });
 
-    return { outcome, caseRef, gate: await this.syncGate(userId) };
+    const gate = await this.syncGate(userId);
+    return {
+      outcome,
+      caseRef,
+      gate,
+      ...(outcome === 'terminated' ? await this.applyBilling(caseRef) : {}),
+    };
   }
 
   /** Withdraw a request for termination that nobody has approved. Any admin may. */
@@ -616,9 +654,16 @@ export class UserBanService {
           },
         });
       }
+      const recorded = banCase.priorStatuses as unknown as PriorStatuses;
       await tx.userBanCase.update({
         where: { ref: caseRef },
         data: {
+          ...(recorded.billing && {
+            priorStatuses: {
+              ...recorded,
+              billing: markPending(recorded.billing),
+            } as unknown as Prisma.InputJsonObject,
+          }),
           status: 'OPEN',
           resolution: null,
           resolvedAt: null,
@@ -641,10 +686,12 @@ export class UserBanService {
       });
     });
 
+    const gate = await this.syncGate(userId);
     return {
       outcome: 'restored_to_banned',
       caseRef,
-      gate: await this.syncGate(userId),
+      gate,
+      ...(await this.applyBilling(caseRef)),
     };
   }
 
@@ -690,6 +737,21 @@ export class UserBanService {
       detail: { text },
     });
     return { caseRef };
+  }
+
+  /** After the commit: a case action never fails or waits long because Stripe does. */
+  private async applyBilling(
+    caseRef: string
+  ): Promise<{ billing?: Exclude<BillingOutcome, 'none'> }> {
+    let timer: NodeJS.Timeout | undefined;
+    const outcome = await Promise.race([
+      this.billing.reconcile(caseRef),
+      new Promise<BillingOutcome>((resolve) => {
+        timer = setTimeout(() => resolve('pending'), BILLING_BUDGET_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    return outcome === 'none' ? {} : { billing: outcome };
   }
 
   private requireVersion(actual: number, expected: number): void {

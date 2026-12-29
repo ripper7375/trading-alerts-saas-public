@@ -22,7 +22,7 @@ import { BillingCancellation, BillingCanceller } from './billing-canceller';
  *
  * @module account-deletion/stripe-billing-canceller
  */
-const STRIPE_API_VERSION = '2024-11-20.acacia';
+export const STRIPE_API_VERSION = '2024-11-20.acacia';
 
 @Injectable()
 export class StripeBillingCanceller extends BillingCanceller {

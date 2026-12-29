@@ -22,7 +22,9 @@ import {
   type AuthenticatedRequest,
 } from '../auth/jwt-auth.guard';
 
+import { BanBillingService } from './ban-billing.service';
 import {
+  BillingActionDto,
   CaseActionDto,
   CaseRefDto,
   ManualBanDto,
@@ -36,7 +38,10 @@ import { UserBanService } from './user-ban.service';
 @UseGuards(JwtAuthGuard, AdminGuard)
 @Controller('internal/user-ban')
 export class UserBanController {
-  constructor(private readonly userBan: UserBanService) {}
+  constructor(
+    private readonly userBan: UserBanService,
+    private readonly billing: BanBillingService
+  ) {}
 
   @Post('ban')
   @HttpCode(200)
@@ -90,6 +95,24 @@ export class UserBanController {
       adminId: request.user.id,
       stepUpToken,
     });
+  }
+
+  @Post('billing-pause')
+  @HttpCode(200)
+  pauseBilling(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: BillingActionDto
+  ) {
+    return this.billing.pause({ ...dto, adminId: request.user.id });
+  }
+
+  @Post('billing-resume')
+  @HttpCode(200)
+  resumeBilling(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: BillingActionDto
+  ) {
+    return this.billing.resume({ ...dto, adminId: request.user.id });
   }
 
   @Post('resync')
