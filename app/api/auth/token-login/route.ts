@@ -5,6 +5,7 @@ import {
   createOperationApi,
   unwrapOperationApi,
 } from '@/lib/api/generated/operation-api/client';
+import { clearAppealTicket, issueAppealTicket } from '@/lib/auth/appeal-ticket';
 import {
   LOGIN_IP_LIMIT,
   LOGIN_WINDOW_SECONDS,
@@ -14,8 +15,13 @@ import {
   throttleKeys,
 } from '@/lib/auth/auth-throttle';
 import { recordSessionCountry } from '@/lib/auth/session-tracker';
+import {
+  TWO_FACTOR_VERIFIED,
+  verifyTwoFactorToken,
+} from '@/lib/auth/two-factor-token';
 import { ACCOUNT_BANNED_CODE } from '@/lib/auth/user-active';
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
+import { prisma } from '@/lib/db/prisma';
 import {
   forwardedRequestContext,
   OperationServiceError,
@@ -47,6 +53,29 @@ interface TwoFactorRequiredBody {
 
 // The second step of a 2FA sign-in: the 2FA limits cover it, not these.
 const TWO_FACTOR_VERIFIED_SENTINEL = '__2fa_verified__';
+
+/**
+ * Whose account operation-service refused as suspended. It says so only after the password, or the
+ * 2FA completion sent as the password, was right. Null when that cannot be read: the refusal
+ * stands either way.
+ */
+async function provenUserId(
+  email: string,
+  password: string
+): Promise<string | null> {
+  try {
+    if (email === TWO_FACTOR_VERIFIED_SENTINEL) {
+      return verifyTwoFactorToken(password, TWO_FACTOR_VERIFIED).userId;
+    }
+    const user = await prisma.user.findUnique({
+      where: { email: email.toLowerCase().trim() },
+      select: { id: true },
+    });
+    return user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 // Additive parallel path to app/api/auth/[...nextauth]/route.ts (bridge-
 // first, F6) — calls operation-service's /auth/login (F24: issues a
@@ -150,6 +179,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       tokenCookieOptions(REFRESH_COOKIE_MAX_AGE)
     );
 
+    // UB-4: a session ends any appeal ticket this browser still holds.
+    await clearAppealTicket();
+
     // operation-service wrote the device row; only this request carries the country.
     await recordSessionCountry(accessToken, request.headers);
 
@@ -159,6 +191,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // A 401 is a wrong password and keeps its count; a locked account (429), an unverified or
       // deactivated one (403) or a server error is not a failed guess by this address.
       if (ipKey && error.status !== 401) await release([ipKey]);
+      if (error.body.error === ACCOUNT_BANNED_CODE) {
+        // The person proved the account is theirs: a ticket to appeal (UB-4).
+        const userId = await provenUserId(email, password);
+        if (userId) await issueAppealTicket(userId);
+      }
       return NextResponse.json(
         {
           error: error.body.error,

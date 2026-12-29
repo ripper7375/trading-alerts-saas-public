@@ -13,6 +13,7 @@ import TwitterProvider from 'next-auth/providers/twitter';
 import { ACCOUNT_DEACTIVATED_CODE } from '@/lib/account/deletion';
 import { ACCOUNT_SUSPENDED_PATH } from '@/lib/auth/account-suspended';
 import { markAccountSuspended } from '@/lib/auth/account-suspended-notice';
+import { clearAppealTicket, issueAppealTicket } from '@/lib/auth/appeal-ticket';
 import { paymentDetailsForWrite } from '@/lib/affiliate/payment-details-crypto';
 import {
   LOGIN_ACCOUNT_LIMIT,
@@ -371,6 +372,8 @@ async function completeTwoFactorSignIn(completionToken: string): Promise<User> {
 
   // The account can be banned or locked, or lose its 2FA, between the code and this call.
   if (isAccountBarred(user)) {
+    // The code proved the account is theirs: a ticket to appeal (UB-4).
+    await issueAppealTicket(user.id);
     throw new Error(ACCOUNT_BANNED_CODE);
   }
   if (!user.isActive) {
@@ -723,6 +726,8 @@ export const authOptions: NextAuthOptions = {
         // Banned or terminated (UB-2a). After the password check, like the deactivation below, and
         // before the 2FA step. A terminated account is also inactive, so this comes first.
         if (isAccountBarred(user)) {
+          // The password proved the account is theirs: a ticket to appeal (UB-4).
+          await issueAppealTicket(user.id);
           throw new Error(ACCOUNT_BANNED_CODE);
         }
 
@@ -913,10 +918,13 @@ export const authOptions: NextAuthOptions = {
               account.provider === 'google' ||
               (await isLinkedTo(account, existingUser.id));
             if (!proven) return '/login?error=OAuthAccountNotLinked';
+            // The identity is this account's: a suspended one gets a ticket to appeal (UB-4).
+            if (barred) {
+              await issueAppealTicket(existingUser.id);
+              return ACCOUNT_SUSPENDED_PATH;
+            }
             // The login form reads the deactivation code from the URL.
-            return barred
-              ? ACCOUNT_SUSPENDED_PATH
-              : `/login?error=${ACCOUNT_DEACTIVATED_CODE}`;
+            return `/login?error=${ACCOUNT_DEACTIVATED_CODE}`;
           }
 
           // SECURITY: Prevent account takeover via unverified OAuth
@@ -1140,6 +1148,9 @@ export const authOptions: NextAuthOptions = {
           throw new Error(SIGN_IN_FAILED_CODE);
         }
         token.sid = deviceId;
+
+        // UB-4: a session ends any appeal ticket this browser still holds.
+        await clearAppealTicket();
 
         // WS-21 (D-23): the SERVER raises the new-device alert: the login context and the language
         // of this request are read now, the history row, the alert and the e-mail follow in
