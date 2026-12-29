@@ -10,6 +10,18 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-29 redeem-page-header -->
+
+> **`/redeem` has the site header again (2026-12-29), branch `fix/redeem-page-header`,
+> [PR #720](https://github.com/ripper7375/trading-alerts-saas-public/pull/720).**
+> **Needs from Davin:** merge of PR #720, which goes through merge-preflight.
+> **Changed & verified:** `/redeem` is outside `app/(marketing)`, so it had no header; `app/redeem/layout.tsx` now
+> renders `MarketingNavbar`, and `__tests__/app/redeem-layout.test.tsx` holds it. Redeem tests 85 pass; type-check,
+> ESLint and Prettier are clean; local dev server, signed out, showed the header at 1440 px and 375 px.
+> **Unconfirmed / found:** the signed-in view was not opened. The header shows "Log In" to signed-in visitors too, as on
+> `/pricing` and `/reseller`.
+> **Update 2026-12-29:** PR #720 is merged (`39676392`); every deployment status of that commit is success.
+
 <!-- session 2026-12-28 typescript-side-by-side -->
 
 > **TypeScript 7.1 runs the root type-check, tools keep the 6.0 API (2026-12-28, step 3 of the upgrade), branch

@@ -74,8 +74,10 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-28):** UB-1 to UB-3d, the partner money holds and the suspended page are merged and deployed;
-  next is UB-4. Design and orders are private (gitignored folder `davintrade-user-ban/`).
+- **User ban (2026-12-29):** UB-1 to UB-3e, the partner money holds, the suspended page and the appeal units UB-4a
+  (service) and UB-4b (admin panel) are merged and deployed. Users cannot send an appeal yet: next is UB-4c (user side,
+  turns appeals on), then UB-4d (e-mails), then free-sample enforcement (T2). Design and orders are private (gitignored
+  folder `davintrade-user-ban/`).
 - **Reseller public page (2026-12-28):** `/reseller` follows the current workflow
   ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)) and has a new hero
   ([PR #717](https://github.com/ripper7375/trading-alerts-saas-public/pull/717)); `/redeem` has the site header
@@ -87,6 +89,17 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-29 user-ban-ub3e-to-ub4b -->
+
+> **User ban: Stripe actions and the first two appeal units are in Production (2026-12-29).**
+> **Needs from Davin:** `UB_KEYRING` on Vercel before the UB-4c merge; the open items in [waiting-on](./waiting-on.md).
+> **Changed & verified:** PRs #721 (`e34365d7`), #723 (`b3de8653`) and #724 (`8fd7fb1e`) are merged; the deployment
+> statuses of each merge commit are success, and `/`, `/login` and `/account-suspended` answered 200. Railway variable
+> names (no values): `operation-service` has `UB_KEYRING`; `operation-service-worker` has `RESEND_API_KEY`,
+> `RESEND_FROM_EMAIL` and `NEXTAUTH_URL`. No migration or grant in the three.
+> **Unconfirmed / found:** no appeal, Terminate or live-key Stripe action was run in Production; Vercel variables were
+> not read. `i18n-compliance.md` now counts 20 dictionaries, as the code does.
+
 <!-- session 2026-12-29 state-gap-closure -->
 
 > **State files reconciled with `main` and Production (2026-12-29), branch `docs/state-gaps-2026-12-29`.**
@@ -96,15 +109,3 @@ Full historical details of earlier builds live in
 > check, Railway deployment and variable names (no values), CI runs. Local clean-up: two merged branches and the
 > `D:/wt1` worktree with its branch were removed (an empty locked folder `D:\wt1` remains).
 > **Unconfirmed / found:** `<MARKETING_DB>`, Vercel variables and third-party dashboards were not read.
-
-<!-- session 2026-12-29 redeem-page-header -->
-
-> **`/redeem` has the site header again (2026-12-29), branch `fix/redeem-page-header`,
-> [PR #720](https://github.com/ripper7375/trading-alerts-saas-public/pull/720).**
-> **Needs from Davin:** merge of PR #720, which goes through merge-preflight.
-> **Changed & verified:** `/redeem` is outside `app/(marketing)`, so it had no header; `app/redeem/layout.tsx` now
-> renders `MarketingNavbar`, and `__tests__/app/redeem-layout.test.tsx` holds it. Redeem tests 85 pass; type-check,
-> ESLint and Prettier are clean; local dev server, signed out, showed the header at 1440 px and 375 px.
-> **Unconfirmed / found:** the signed-in view was not opened. The header shows "Log In" to signed-in visitors too, as on
-> `/pricing` and `/reseller`.
-> **Update 2026-12-29:** PR #720 is merged (`39676392`); every deployment status of that commit is success.
