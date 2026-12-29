@@ -19,6 +19,7 @@ import { useLocale } from '@/lib/context/locale-context';
 import { formatCurrencyAmount } from '@/lib/country-config';
 
 import { noticeFor, postBan, type ActionNotice } from './action-client';
+import { age } from './age';
 import { CaseActions } from './case-actions';
 import { BAN_CHANGED_EVENT } from './nav-badge';
 
@@ -143,6 +144,38 @@ function BillingState({
         </p>
       )}
     </>
+  );
+}
+
+const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language' });
+
+/** `Thai (th)`; the code alone when it names no language. */
+function languageName(locale: string | null): string {
+  if (!locale) return '—';
+  try {
+    const name = LANGUAGE_NAMES.of(locale);
+    return name && name !== locale ? `${name} (${locale})` : locale;
+  } catch {
+    return locale;
+  }
+}
+
+/** The person's own words: text only, never markup and never a link (design §11.6). */
+function AppealText({
+  testId,
+  children,
+}: {
+  testId: string;
+  children: string;
+}): React.ReactElement {
+  return (
+    <p
+      data-testid={testId}
+      dir="auto"
+      className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border p-3"
+    >
+      {children}
+    </p>
   );
 }
 
@@ -289,6 +322,29 @@ export function BanCaseDetailView({
           Pending account deletion ({data.deletionRequest.status}), requested{' '}
           {date(data.deletionRequest.requestedAt)}.
         </div>
+      )}
+
+      {data.appeal && (
+        <Section title="Appeal">
+          <Field label="Status">
+            {data.appeal.status === 'PENDING'
+              ? 'Waiting for an answer'
+              : `Answered by ${who(data.appeal.reviewedBy)}, ${date(data.appeal.reviewedAt)}`}
+          </Field>
+          <Field label="Sent">
+            {`${date(data.appeal.submittedAt)} (${age(data.appeal.submittedAt)} ago)`}
+          </Field>
+          <Field label="Language">{languageName(data.appeal.locale)}</Field>
+          <AppealText testId="appeal-message">{data.appeal.message}</AppealText>
+          {data.appeal.addendum && (
+            <>
+              <p className="pt-2 text-muted-foreground">Added later:</p>
+              <AppealText testId="appeal-addendum">
+                {data.appeal.addendum}
+              </AppealText>
+            </>
+          )}
+        </Section>
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">

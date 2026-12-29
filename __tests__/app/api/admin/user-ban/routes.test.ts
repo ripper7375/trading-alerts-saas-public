@@ -108,6 +108,7 @@ describe('the route set', () => {
     'cases/[ref]/billing-pause': ['POST'],
     'cases/[ref]/billing-resume': ['POST'],
     'cases/[ref]/cancel-termination': ['POST'],
+    'cases/[ref]/keep-suspended': ['POST'],
     'cases/[ref]/note': ['POST'],
     'cases/[ref]/resync': ['POST'],
     'cases/[ref]': ['GET'],

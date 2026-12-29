@@ -16,17 +16,39 @@ import {
 } from '@/lib/admin/user-ban/types';
 import { useLocale } from '@/lib/context/locale-context';
 
+import { age } from './age';
 import { BAN_CHANGED_EVENT } from './nav-badge';
 import { BanTabs } from './tabs';
 
-function age(bannedAt: string): string {
-  const minutes = Math.max(
-    0,
-    Math.floor((Date.now() - new Date(bannedAt).getTime()) / 60_000)
+/** A case open this long is marked (design §10.4). It is never closed by itself. */
+const LONG_OPEN_MS = 14 * 24 * 3_600_000;
+
+const olderThan = (since: string, ms: number): boolean =>
+  Date.now() - new Date(since).getTime() > ms;
+
+/** How long the appeal has waited, and whether that is past the target or the case is old. */
+function AppealWait({
+  submittedAt,
+  bannedAt,
+  targetHours,
+}: {
+  submittedAt: string;
+  bannedAt: string;
+  targetHours: number;
+}): React.ReactElement {
+  return (
+    <>
+      <p>Waiting {age(submittedAt)}</p>
+      {olderThan(submittedAt, targetHours * 3_600_000) && (
+        <p className="text-amber-700 dark:text-amber-300">
+          Past the {targetHours} h target
+        </p>
+      )}
+      {olderThan(bannedAt, LONG_OPEN_MS) && (
+        <p className="font-semibold text-red-600">Open more than 14 days</p>
+      )}
+    </>
   );
-  if (minutes < 60) return `${minutes} m`;
-  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h`;
-  return `${Math.floor(minutes / (24 * 60))} d`;
 }
 
 /** The same string for the page's address and the API call. */
@@ -144,6 +166,9 @@ export function BanCaseQueue({
                   <th className="pb-2 pr-4">Banned</th>
                   <th className="pb-2 pr-4">Why</th>
                   <th className="pb-2 pr-4">Score</th>
+                  {query.tab === 'appeals' && (
+                    <th className="pb-2 pr-4">Appeal</th>
+                  )}
                   <th className="pb-2">Age</th>
                 </tr>
               </thead>
@@ -190,6 +215,17 @@ export function BanCaseQueue({
                         )}
                     </td>
                     <td className="py-2 pr-4">{row.score}</td>
+                    {query.tab === 'appeals' && (
+                      <td className="whitespace-nowrap py-2 pr-4">
+                        {row.appealSubmittedAt && (
+                          <AppealWait
+                            submittedAt={row.appealSubmittedAt}
+                            bannedAt={row.bannedAt}
+                            targetHours={list.appealTargetHours ?? 72}
+                          />
+                        )}
+                      </td>
+                    )}
                     <td className="whitespace-nowrap py-2">
                       {age(row.bannedAt)}
                     </td>

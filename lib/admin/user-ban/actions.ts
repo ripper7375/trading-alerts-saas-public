@@ -30,6 +30,7 @@ const SERVICE = '/internal/user-ban';
 export type BanServiceAction =
   | 'ban'
   | 'unban'
+  | 'keep-suspended'
   | 'terminate'
   | 'cancel-termination-request'
   | 'undo-terminate'

@@ -171,10 +171,69 @@ describe('the queue', () => {
         .map((a) => a.getAttribute('href'))
     ).toEqual([
       '/admin/user-ban?tab=review',
+      '/admin/user-ban?tab=appeals',
       '/admin/user-ban?tab=active',
       '/admin/user-ban?tab=terminated',
       '/admin/user-ban?tab=settings',
     ]);
+  });
+
+  describe('the Appeals tab', () => {
+    const ago = (hours: number) =>
+      new Date(Date.now() - hours * 3_600_000 - 60_000).toISOString();
+
+    const appealRow = (
+      ref: string,
+      appealHoursAgo: number,
+      openDays: number
+    ): BanCaseRow => ({
+      ...row,
+      ref,
+      status: 'APPEALED',
+      seen: true,
+      bannedAt: ago(openDays * 24),
+      appealSubmittedAt: ago(appealHoursAgo),
+    });
+
+    const rowOf = async (ref: string) =>
+      within((await screen.findByRole('link', { name: ref })).closest('tr')!);
+
+    async function show(...rows: BanCaseRow[]) {
+      mockFetch.mockImplementation(() =>
+        respond({ ...list(rows), appealTargetHours: 72 })
+      );
+      render(<BanCaseQueue query={{ tab: 'appeals', page: 1 }} />);
+      await screen.findByRole('link', { name: rows[0]!.ref });
+    }
+
+    it('shows how long each appeal has waited against the target', async () => {
+      await show(appealRow('BC-LATE00', 80, 4), appealRow('BC-NEW000', 5, 1));
+
+      expect(mockFetch.mock.calls[0]![0]).toBe(
+        '/api/admin/user-ban/cases?tab=appeals&page=1'
+      );
+      const late = await rowOf('BC-LATE00');
+      expect(late.getByText('Waiting 3 d')).toBeInTheDocument();
+      expect(late.getByText('Past the 72 h target')).toBeInTheDocument();
+      const recent = await rowOf('BC-NEW000');
+      expect(recent.getByText('Waiting 5 h')).toBeInTheDocument();
+      expect(recent.queryByText(/target/)).toBeNull();
+    });
+
+    it('marks a case that has been open for more than 14 days', async () => {
+      await show(appealRow('BC-OLD000', 5, 15), appealRow('BC-NEW000', 5, 13));
+
+      const mark = 'Open more than 14 days';
+      expect((await rowOf('BC-OLD000')).getByText(mark)).toBeInTheDocument();
+      expect((await rowOf('BC-NEW000')).queryByText(mark)).toBeNull();
+    });
+  });
+
+  it('has no appeal column in the other lists', async () => {
+    mockFetch.mockImplementation(() => respond(list([row])));
+    render(<BanCaseQueue query={{ tab: 'review', page: 1 }} />);
+    await screen.findByRole('link', { name: 'BC-ABC123' });
+    expect(screen.queryByRole('columnheader', { name: 'Appeal' })).toBeNull();
   });
 
   it('says when the list could not be loaded', async () => {
@@ -212,6 +271,65 @@ describe('a case', () => {
     expect(screen.getByText(`text: ${HOSTILE}`)).toBeInTheDocument();
     expect(container.querySelector('img, script')).toBeNull();
     expect(screen.queryByTestId('gate-warning')).toBeNull();
+  });
+
+  const appeal = {
+    status: 'PENDING',
+    message: `${HOSTILE}\nsee https://evil.example/login`,
+    addendum: '[click](javascript:alert(3)) <a href="/x">here</a>',
+    locale: 'th',
+    submittedAt: new Date(Date.now() - 5 * 3_600_000 - 60_000).toISOString(),
+    reviewedAt: null,
+    reviewedBy: null,
+  };
+
+  it('shows the appeal and the addendum as inert text, with language and age', async () => {
+    serve(detail({ appeal }));
+    render(<BanCaseDetailView caseRef="BC-ABC123" />);
+
+    const message = await screen.findByTestId('appeal-message');
+    expect(message.textContent).toBe(appeal.message);
+    const addendum = screen.getByTestId('appeal-addendum');
+    expect(addendum.textContent).toBe(appeal.addendum);
+    for (const block of [message, addendum]) {
+      expect(block.querySelector('*')).toBeNull();
+      expect(block).toHaveClass('whitespace-pre-wrap', 'overflow-auto');
+      expect(block.className).toMatch(/\bmax-h-/);
+    }
+    expect(screen.queryByRole('link', { name: /evil|here|click/i })).toBeNull();
+    expect(screen.getByText('Thai (th)')).toBeInTheDocument();
+    expect(
+      screen.getByText(`@${appeal.submittedAt} (5 h ago)`)
+    ).toBeInTheDocument();
+    expect(screen.getByText('Waiting for an answer')).toBeInTheDocument();
+  });
+
+  it('says who answered an appeal', async () => {
+    serve(
+      detail({
+        appeal: {
+          ...appeal,
+          status: 'REVIEWED',
+          addendum: null,
+          locale: null,
+          reviewedAt: '2026-12-28T01:00:00.000Z',
+          reviewedBy: { id: 'admin-2', name: 'Bea', email: null },
+        },
+      })
+    );
+    render(<BanCaseDetailView caseRef="BC-ABC123" />);
+
+    expect(
+      await screen.findByText('Answered by Bea, @2026-12-28T01:00:00.000Z')
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('appeal-addendum')).toBeNull();
+  });
+
+  it('has no appeal section without an appeal', async () => {
+    serve(detail({ appeal: null }));
+    render(<BanCaseDetailView caseRef="BC-ABC123" />);
+    await screen.findByText('alice@example.com');
+    expect(screen.queryByTestId('appeal-message')).toBeNull();
   });
 
   it('posts seen once, after the case is loaded and only when it was not seen', async () => {
@@ -277,6 +395,18 @@ describe('the nav badge', () => {
       await jest.advanceTimersByTimeAsync(ms);
     });
   };
+
+  it('adds the waiting appeals to the unseen cases', async () => {
+    mockFetch.mockImplementation(() =>
+      respond({ ...summary(2), appealsPending: 3 })
+    );
+    render(<UserBanNavBadge />);
+    await tick(0);
+
+    const badge = screen.getByTestId('user-ban-badge');
+    expect(badge).toHaveTextContent('5');
+    expect(badge).toHaveTextContent('unseen ban cases and waiting appeals');
+  });
 
   it('polls every 30 s, shows the unseen count and toasts only when it rises', async () => {
     let unseen = 1;
