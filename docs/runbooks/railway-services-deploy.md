@@ -77,7 +77,7 @@ paste what the dashboard shows.
    to production first and confirms `prisma migrate status` is clean, using `prisma.production.config.ts`
    (see [database-traps](../../.claude/architecture/database-traps.md); the agent never applies production
    migrations). The read-only CI job _Check Production Migration Status_ (`.github/workflows/check-production-migrations.yml`,
-   via `PRODUCTION_DIRECT_URL`) checks this on every `main` push: as of 2026-11-28 it confirms `41/42` applied and
+   via the read-only `PRODUCTION_MIGRATIONS_RO_URL`) checks this on every `main` push: as of 2026-11-28 it confirms `41/42` applied and
    intentionally fails **only** (`24/25` checks green) on the unapplied Stack D migration
    `20261114000000_add_trendline_context_tables` (gated behind `TRENDLINE_CONTEXT_ENABLED` and Advisor defects
    `F1`–`F5`; see [waiting-on.md](../../.claude/state/waiting-on.md)).

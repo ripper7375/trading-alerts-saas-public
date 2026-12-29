@@ -1,5 +1,6 @@
--- Read-only role for .github/workflows/merge-gate.yml. It can see which
--- migrations are applied and nothing else.
+-- Read-only role for .github/workflows/merge-gate.yml and
+-- check-production-migrations.yml. It can see which migrations are applied and
+-- nothing else.
 --
 -- Run by scripts/ci/setup-merge-gate-role.ps1, which supplies :role_password.
 -- Idempotent: running it again sets a new password and the same grants.

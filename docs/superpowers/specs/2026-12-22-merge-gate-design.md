@@ -76,7 +76,8 @@ events, cron registration, feature flags, third-party dashboards. Part 3 covers 
   using Davin's account merge a red PR. Effect: direct pushes to `main` stop, including
   documentation; everything goes through a PR. In an emergency Davin disables the rule himself.
 - Secret: a new read-only database role that can only `SELECT` from `_prisma_migrations`
-  (Davin creates it). Fallback: the existing `PRODUCTION_DIRECT_URL`.
+  (Davin creates it). Fallback: the existing `PRODUCTION_DIRECT_URL`. (Fallback removed 2026-12-29:
+  a repository secret is readable by any pushed workflow, so no admin URL is stored in GitHub.)
 
 ### 3. Agent protocol: `.claude/protocols/merge-preflight.md`
 

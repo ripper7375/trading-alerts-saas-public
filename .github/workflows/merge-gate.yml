@@ -52,9 +52,9 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # A role that can only read _prisma_migrations. The fallback is the
-          # secret check-production-migrations.yml already uses.
-          MERGE_GATE_DB_URL: ${{ secrets.PRODUCTION_MIGRATIONS_RO_URL || secrets.PRODUCTION_DIRECT_URL }}
+          # A role that can only read _prisma_migrations. No fallback to a
+          # stronger credential: a pull request's own workflow can read it.
+          MERGE_GATE_DB_URL: ${{ secrets.PRODUCTION_MIGRATIONS_RO_URL }}
         run: |
           # Public logs: mask the database address before anything can print it.
           if [ -n "$MERGE_GATE_DB_URL" ]; then

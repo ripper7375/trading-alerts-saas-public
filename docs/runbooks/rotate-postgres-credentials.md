@@ -28,8 +28,7 @@ Rotating `core_app` or `money_svc` is a **different and harder** operation: thos
 userlist, so the userlist must be regenerated in the same change or pgbouncer stops
 authenticating and every service behind it fails.
 
-The GitHub Actions secret `PRODUCTION_DIRECT_URL` is a **fourth, easy-to-forget copy** of the
-`postgres` connection string. Rotating the first row also means updating it (§6.5).
+GitHub Actions holds **no copy** of the `postgres` connection string, and must not get one (§6.5).
 
 ---
 
@@ -198,30 +197,18 @@ DIRECT_URL   = postgresql://postgres:<new>@<PROD_DB>/railway
 
 ---
 
-## 6.5. GitHub Actions secret `PRODUCTION_DIRECT_URL`
+## 6.5. GitHub Actions: nothing to update
 
-The workflow _Check Production Migration Status_ (`.github/workflows/check-production-migrations.yml`)
-reads production through the repository secret `PRODUCTION_DIRECT_URL`. It is a **copy** of the
-connection string, so it goes stale the moment the password changes. This step was missing from the
-runbook after the 2026-09-09 rotation: the secret kept its 2026-09-01 value and the workflow failed with
-`P1000` (authentication failed) for 52 days, until it was reset on 2026-10-31. Nobody saw migration
-drift in that time.
+The workflows _Check Production Migration Status_ and _merge-gate_ read production through
+`PRODUCTION_MIGRATIONS_RO_URL`, the `merge_gate_ro` role. It has its own password, so rotating
+`postgres` does not affect it.
 
-Set it from the same new URL as Vercel (§6), in a terminal on your own machine:
-
-```bash
-gh secret set PRODUCTION_DIRECT_URL --repo ripper7375/trading-alerts-saas-public
-```
-
-- `gh` prompts for the value and does not echo it. Paste the **public** `DATABASE_PUBLIC_URL` from
-  Railway → `trading-alerts` → `Postgres` → Variables. Never use `--body` (the value would land in your
-  shell history) and never paste the value into a chat or a commit.
-- `gh secret list --repo ripper7375/trading-alerts-saas-public` should show a new _updated_ time for
-  `PRODUCTION_DIRECT_URL`. A secret's value can never be read back.
-- The workflow masks the database `host:port` and hostname in its log, because the Actions logs of this
-  repository are public. In the first run after a rotation, open the `Datasource "db"` line and check
-  that it reads `at "***"`. If the address is visible, delete that run's logs and fix the mask step
-  before running it again.
+- **Never store the `postgres` URL as a GitHub secret.** Any workflow on any branch can read a
+  repository secret, so one stolen token that can push would hand over the whole database.
+- The secret does carry the database `host:port`. If Railway changes the public proxy address, run
+  `scripts/ci/setup-merge-gate-role.ps1` again (it sets a new role password and rewrites the secret).
+- The Actions logs of this repository are public. After re-creating the secret, open the next run and
+  check that no database address is visible.
 
 ---
 
@@ -241,10 +228,6 @@ What good looks like:
 - **`/affiliate/leaderboard` returns 200.** This is the best single signal for the Vercel half:
   it queries Prisma on every request. `/` and `/academy` can return 200 from cache while the
   database is unreachable, so they prove nothing.
-- **The _Check Production Migration Status_ workflow is green** after §6.5
-  (`gh workflow run check-production-migrations.yml --repo ripper7375/trading-alerts-saas-public`,
-  then `gh run watch`). A red `P1000` means the GitHub copy of the URL is still stale. Its log must
-  show `at "***"` on the `Datasource` line, never the address.
 
 Finally, delete any local `.env.production.local` — it holds a live credential.
 
