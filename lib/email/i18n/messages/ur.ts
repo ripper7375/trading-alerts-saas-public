@@ -341,4 +341,29 @@ export const ur: EmailMessages = {
   'adminQueue.body':
     'تصدیق طلب ادائیگیاں: **{pendingPayments}**۔ فعالیت کے منتظر خریدار: **{waitingBuyers}**۔',
   'adminQueue.open': 'فعالیت کی قطار کھولیں',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'آپ کا اکاؤنٹ معطل کر دیا گیا ہے - DavinTrade',
+  'suspension.heading': 'آپ کا اکاؤنٹ معطل کر دیا گیا ہے',
+  'suspension.body':
+    'ہم نے یہ اکاؤنٹ ایسی سرگرمی کی وجہ سے معطل کیا ہے جو ہماری شرائط کی خلاف ورزی کر سکتی ہے یا سروس کو خطرے میں ڈال سکتی ہے۔',
+  'suspension.review':
+    'آپ نظرِ ثانی کی درخواست کر سکتے ہیں: نیچے دیے گئے صفحے پر سائن ان کریں۔',
+  'caseMail.signIn': 'سائن ان کریں',
+  'caseMail.reference': 'حوالہ نمبر: {ref}',
+  'appealReceived.subject': 'ہمیں آپ کی اپیل موصول ہو گئی - DavinTrade',
+  'appealReceived.heading': 'ہمیں آپ کی اپیل موصول ہو گئی',
+  'appealReceived.body':
+    'ایک فرد اس کا جائزہ لے گا۔ ہماری کوشش ہے کہ 3 دن کے اندر ایسا کر لیں۔',
+  'appealKept.subject': 'ہم نے آپ کی اپیل کا جائزہ لے لیا - DavinTrade',
+  'appealKept.heading': 'ہم نے آپ کی اپیل کا جائزہ لے لیا',
+  'appealKept.body':
+    'معطلی برقرار رہے گی۔ کوئی سوال ہو تو {email} پر لکھیں اور {ref} کا حوالہ دیں۔',
+  'accessRestored.subject': 'آپ کی رسائی بحال کر دی گئی ہے - DavinTrade',
+  'accessRestored.heading': 'آپ کی رسائی بحال کر دی گئی ہے',
+  'accessRestored.body':
+    'ہم نے آپ کے اکاؤنٹ کا جائزہ لیا اور رسائی بحال کر دی۔ براہِ کرم دوبارہ سائن ان کریں۔',
+  'accountClosed.subject': 'آپ کا اکاؤنٹ بند کر دیا گیا ہے - DavinTrade',
+  'accountClosed.heading': 'آپ کا اکاؤنٹ بند کر دیا گیا ہے',
+  'accountClosed.body':
+    'جائزے کے بعد ہم نے یہ اکاؤنٹ مستقل طور پر بند کر دیا ہے۔ اگر آپ کے خیال میں یہ غلطی ہے تو {email} پر لکھیں اور {ref} کا حوالہ دیں۔',
 };

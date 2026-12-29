@@ -20,6 +20,7 @@ import { RedisService } from '../redis/redis.service';
 import { AppealController } from './appeal.controller';
 import { AppealService } from './appeal.service';
 import { BanGateService } from './ban-gate.service';
+import { BanNoticeScheduler } from './ban-notice.scheduler';
 import { BarredAccountsService } from './barred-accounts.service';
 import { UserBanController } from './user-ban.controller';
 import { UserBanModule } from './user-ban.module';
@@ -76,6 +77,9 @@ describe('user-ban wiring', () => {
     expect(moduleRef.get(UserBanController)).toBeInstanceOf(UserBanController);
     expect(moduleRef.get(AppealService)).toBeInstanceOf(AppealService);
     expect(moduleRef.get(AppealController)).toBeInstanceOf(AppealController);
+    expect(moduleRef.get(BanNoticeScheduler)).toBeInstanceOf(
+      BanNoticeScheduler
+    );
     await moduleRef.close();
   });
 });

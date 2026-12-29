@@ -338,4 +338,29 @@ export const hi: EmailMessages = {
   'adminQueue.body':
     'सत्यापन के लिए भुगतान: **{pendingPayments}**। सक्रियण की प्रतीक्षा कर रहे खरीदार: **{waitingBuyers}**।',
   'adminQueue.open': 'सक्रियण कतार खोलें',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'आपका खाता निलंबित है - DavinTrade',
+  'suspension.heading': 'आपका खाता निलंबित है',
+  'suspension.body':
+    'हमने यह खाता ऐसी गतिविधि के कारण निलंबित किया है जो हमारी शर्तों का उल्लंघन कर सकती है या सेवा को जोखिम में डाल सकती है।',
+  'suspension.review':
+    'आप समीक्षा का अनुरोध कर सकते हैं: नीचे दिए पेज पर साइन इन करें।',
+  'caseMail.signIn': 'साइन इन करें',
+  'caseMail.reference': 'संदर्भ संख्या: {ref}',
+  'appealReceived.subject': 'हमें आपकी अपील मिल गई है - DavinTrade',
+  'appealReceived.heading': 'हमें आपकी अपील मिल गई है',
+  'appealReceived.body':
+    'एक व्यक्ति इसकी समीक्षा करेगा। हमारा लक्ष्य इसे 3 दिनों के भीतर करना है।',
+  'appealKept.subject': 'हमने आपकी अपील की समीक्षा कर ली है - DavinTrade',
+  'appealKept.heading': 'हमने आपकी अपील की समीक्षा कर ली है',
+  'appealKept.body':
+    'निलंबन जारी रहेगा। कोई प्रश्न हो तो {email} पर लिखें और {ref} का उल्लेख करें।',
+  'accessRestored.subject': 'आपकी पहुँच बहाल कर दी गई है - DavinTrade',
+  'accessRestored.heading': 'आपकी पहुँच बहाल कर दी गई है',
+  'accessRestored.body':
+    'हमने आपके खाते की समीक्षा की और पहुँच बहाल कर दी है। कृपया दोबारा साइन इन करें।',
+  'accountClosed.subject': 'आपका खाता बंद कर दिया गया है - DavinTrade',
+  'accountClosed.heading': 'आपका खाता बंद कर दिया गया है',
+  'accountClosed.body':
+    'समीक्षा के बाद हमने यह खाता स्थायी रूप से बंद कर दिया है। यदि आपको लगता है कि यह गलती है, तो {email} पर लिखें और {ref} का उल्लेख करें।',
 };

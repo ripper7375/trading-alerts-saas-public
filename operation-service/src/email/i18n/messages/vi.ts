@@ -346,4 +346,31 @@ export const vi: EmailMessages = {
   'adminQueue.body':
     'Khoản thanh toán cần xác minh: **{pendingPayments}**. Người mua đang chờ kích hoạt: **{waitingBuyers}**.',
   'adminQueue.open': 'Mở hàng đợi kích hoạt',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'Tài khoản của bạn đã bị đình chỉ - DavinTrade',
+  'suspension.heading': 'Tài khoản của bạn đã bị đình chỉ',
+  'suspension.body':
+    'Chúng tôi đã đình chỉ tài khoản này do có hoạt động có thể vi phạm điều khoản của chúng tôi hoặc gây rủi ro cho dịch vụ.',
+  'suspension.review':
+    'Bạn có thể yêu cầu xem xét lại: hãy đăng nhập trên trang bên dưới.',
+  'caseMail.signIn': 'Đăng nhập',
+  'caseMail.reference': 'Số tham chiếu: {ref}',
+  'appealReceived.subject':
+    'Chúng tôi đã nhận được khiếu nại của bạn - DavinTrade',
+  'appealReceived.heading': 'Chúng tôi đã nhận được khiếu nại của bạn',
+  'appealReceived.body':
+    'Sẽ có người xem xét khiếu nại này. Chúng tôi đặt mục tiêu hoàn tất trong vòng 3 ngày.',
+  'appealKept.subject': 'Chúng tôi đã xem xét khiếu nại của bạn - DavinTrade',
+  'appealKept.heading': 'Chúng tôi đã xem xét khiếu nại của bạn',
+  'appealKept.body':
+    'Việc đình chỉ vẫn được giữ nguyên. Nếu có thắc mắc, hãy gửi thư đến {email} và ghi kèm {ref}.',
+  'accessRestored.subject':
+    'Quyền truy cập của bạn đã được khôi phục - DavinTrade',
+  'accessRestored.heading': 'Quyền truy cập của bạn đã được khôi phục',
+  'accessRestored.body':
+    'Chúng tôi đã xem xét tài khoản và khôi phục quyền truy cập của bạn. Vui lòng đăng nhập lại.',
+  'accountClosed.subject': 'Tài khoản của bạn đã bị đóng - DavinTrade',
+  'accountClosed.heading': 'Tài khoản của bạn đã bị đóng',
+  'accountClosed.body':
+    'Sau khi xem xét, chúng tôi đã đóng vĩnh viễn tài khoản này. Nếu bạn cho rằng đây là nhầm lẫn, hãy gửi thư đến {email} và ghi kèm {ref}.',
 };

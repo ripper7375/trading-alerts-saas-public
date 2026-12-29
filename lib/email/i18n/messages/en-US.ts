@@ -360,6 +360,30 @@ export const enUS = {
   'adminQueue.body':
     'Payments to verify: **{pendingPayments}**. Buyers waiting for activation: **{waitingBuyers}**.',
   'adminQueue.open': 'Open the activation queue',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'Your account is suspended - DavinTrade',
+  'suspension.heading': 'Your account is suspended',
+  'suspension.body':
+    'We suspended this account because of activity that may break our terms or put the service at risk.',
+  'suspension.review': 'You can ask for a review: sign in on the page below.',
+  'caseMail.signIn': 'Sign in',
+  'caseMail.reference': 'Reference: {ref}',
+  'appealReceived.subject': 'We received your appeal - DavinTrade',
+  'appealReceived.heading': 'We received your appeal',
+  'appealReceived.body':
+    'A person will review it. We aim to do this within 3 days.',
+  'appealKept.subject': 'We reviewed your appeal - DavinTrade',
+  'appealKept.heading': 'We reviewed your appeal',
+  'appealKept.body':
+    'The suspension stays. If you have questions, write to {email} and quote {ref}.',
+  'accessRestored.subject': 'Your access is restored - DavinTrade',
+  'accessRestored.heading': 'Your access is restored',
+  'accessRestored.body':
+    'We reviewed your account and restored access. Please sign in again.',
+  'accountClosed.subject': 'Your account is closed - DavinTrade',
+  'accountClosed.heading': 'Your account is closed',
+  'accountClosed.body':
+    'After review we have permanently closed this account. If you believe this is a mistake, write to {email} and quote {ref}.',
 } as const;
 
 export type EmailMessageKey = keyof typeof enUS;

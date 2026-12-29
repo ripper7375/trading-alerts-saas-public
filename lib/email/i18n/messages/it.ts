@@ -360,4 +360,29 @@ export const it: EmailMessages = {
   'adminQueue.body':
     'Pagamenti da verificare: **{pendingPayments}**. Acquirenti in attesa di attivazione: **{waitingBuyers}**.',
   'adminQueue.open': 'Apri la coda di attivazione',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'Il tuo account è sospeso - DavinTrade',
+  'suspension.heading': 'Il tuo account è sospeso',
+  'suspension.body':
+    'Abbiamo sospeso questo account per un’attività che potrebbe violare i nostri termini o mettere a rischio il servizio.',
+  'suspension.review':
+    'Puoi chiedere un riesame: accedi dalla pagina qui sotto.',
+  'caseMail.signIn': 'Accedi',
+  'caseMail.reference': 'Numero di riferimento: {ref}',
+  'appealReceived.subject': 'Abbiamo ricevuto il tuo ricorso - DavinTrade',
+  'appealReceived.heading': 'Abbiamo ricevuto il tuo ricorso',
+  'appealReceived.body':
+    'Lo esaminerà una persona. Puntiamo a farlo entro 3 giorni.',
+  'appealKept.subject': 'Abbiamo esaminato il tuo ricorso - DavinTrade',
+  'appealKept.heading': 'Abbiamo esaminato il tuo ricorso',
+  'appealKept.body':
+    'La sospensione resta in vigore. Per domande, scrivi a {email} indicando {ref}.',
+  'accessRestored.subject': 'Il tuo accesso è stato ripristinato - DavinTrade',
+  'accessRestored.heading': 'Il tuo accesso è stato ripristinato',
+  'accessRestored.body':
+    'Abbiamo esaminato il tuo account e ripristinato l’accesso. Accedi di nuovo.',
+  'accountClosed.subject': 'Il tuo account è stato chiuso - DavinTrade',
+  'accountClosed.heading': 'Il tuo account è stato chiuso',
+  'accountClosed.body':
+    'Dopo un esame, abbiamo chiuso definitivamente questo account. Se ritieni che si tratti di un errore, scrivi a {email} indicando {ref}.',
 };

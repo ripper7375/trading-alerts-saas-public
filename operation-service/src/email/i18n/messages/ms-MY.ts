@@ -369,4 +369,29 @@ export const msMY: EmailMessages = {
   'adminQueue.body':
     'Bayaran untuk disahkan: **{pendingPayments}**. Pembeli menunggu pengaktifan: **{waitingBuyers}**.',
   'adminQueue.open': 'Buka giliran pengaktifan',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'Akaun anda digantung - DavinTrade',
+  'suspension.heading': 'Akaun anda digantung',
+  'suspension.body':
+    'Kami menggantung akaun ini kerana aktiviti yang mungkin melanggar terma kami atau membahayakan perkhidmatan.',
+  'suspension.review':
+    'Anda boleh meminta semakan: log masuk di halaman di bawah.',
+  'caseMail.signIn': 'Log masuk',
+  'caseMail.reference': 'Nombor rujukan: {ref}',
+  'appealReceived.subject': 'Kami telah menerima rayuan anda - DavinTrade',
+  'appealReceived.heading': 'Kami telah menerima rayuan anda',
+  'appealReceived.body':
+    'Seseorang akan menyemaknya. Kami menyasarkan untuk melakukannya dalam masa 3 hari.',
+  'appealKept.subject': 'Kami telah menyemak rayuan anda - DavinTrade',
+  'appealKept.heading': 'Kami telah menyemak rayuan anda',
+  'appealKept.body':
+    'Penggantungan dikekalkan. Jika anda ada pertanyaan, tulis kepada {email} dan nyatakan {ref}.',
+  'accessRestored.subject': 'Akses anda telah dipulihkan - DavinTrade',
+  'accessRestored.heading': 'Akses anda telah dipulihkan',
+  'accessRestored.body':
+    'Kami telah menyemak akaun anda dan memulihkan akses. Sila log masuk semula.',
+  'accountClosed.subject': 'Akaun anda telah ditutup - DavinTrade',
+  'accountClosed.heading': 'Akaun anda telah ditutup',
+  'accountClosed.body':
+    'Selepas semakan, kami telah menutup akaun ini secara kekal. Jika anda percaya ini satu kesilapan, tulis kepada {email} dan nyatakan {ref}.',
 };

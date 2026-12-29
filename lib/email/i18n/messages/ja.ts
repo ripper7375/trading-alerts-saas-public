@@ -344,4 +344,28 @@ export const ja: EmailMessages = {
   'adminQueue.body':
     '確認待ちの支払い: **{pendingPayments}**。有効化を待っている購入者: **{waitingBuyers}**。',
   'adminQueue.open': '有効化の待機一覧を開く',
+  // ── Account suspension (UB-4d) ──
+  'suspension.subject': 'アカウントが停止されました - DavinTrade',
+  'suspension.heading': 'アカウントが停止されました',
+  'suspension.body':
+    '利用規約に違反する、またはサービスを危険にさらすおそれのある行為があったため、このアカウントを停止しました。',
+  'suspension.review':
+    '再審査を依頼できます。下のページからログインしてください。',
+  'caseMail.signIn': 'ログイン',
+  'caseMail.reference': '受付番号：{ref}',
+  'appealReceived.subject': '異議申し立てを受け付けました - DavinTrade',
+  'appealReceived.heading': '異議申し立てを受け付けました',
+  'appealReceived.body': '担当者が確認します。3日以内の回答を目指しています。',
+  'appealKept.subject': '異議申し立てを審査しました - DavinTrade',
+  'appealKept.heading': '異議申し立てを審査しました',
+  'appealKept.body':
+    '停止は継続されます。ご質問は、{ref} を添えて {email} までお問い合わせください。',
+  'accessRestored.subject': 'アクセスが復旧しました - DavinTrade',
+  'accessRestored.heading': 'アクセスが復旧しました',
+  'accessRestored.body':
+    'アカウントを確認し、アクセスを復旧しました。もう一度ログインしてください。',
+  'accountClosed.subject': 'アカウントが閉鎖されました - DavinTrade',
+  'accountClosed.heading': 'アカウントが閉鎖されました',
+  'accountClosed.body':
+    '審査の結果、このアカウントを完全に閉鎖しました。誤りだと思われる場合は、{ref} を添えて {email} までご連絡ください。',
 };
