@@ -43,6 +43,18 @@ export class UserBanConfigService {
     );
   }
 
+  /** `flag_only` switches the automatic stop and cancel off (order UB-3e). */
+  async cancelsBillingOnTerminate(): Promise<boolean> {
+    return (
+      (await this.get('user_ban.money.billing_on_terminate')) ===
+      'cancel_after_undo_window'
+    );
+  }
+
+  async renewalAlertHours(): Promise<number> {
+    return (await this.get('user_ban.money.renewal_alert_hours')) as number;
+  }
+
   async signalsTerminatedMonths(): Promise<number> {
     return (await this.get(
       'user_ban.retention.signals_terminated_months'

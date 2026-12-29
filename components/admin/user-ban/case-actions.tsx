@@ -25,7 +25,7 @@ import {
 } from './action-client';
 import { ActionDialog, CodeField, TextField } from './action-dialog';
 
-type DialogName = 'unban' | 'terminate' | 'undo' | 'note';
+type DialogName = 'unban' | 'terminate' | 'undo' | 'note' | 'pause' | 'resume';
 
 interface DialogProps {
   detail: BanCaseDetail;
@@ -94,7 +94,9 @@ function UnbanDialog(props: DialogProps): React.ReactElement {
   return (
     <ActionDialog
       title={`Unban ${detail.case.ref}`}
-      description="The account can sign in again, and an affiliate or reseller status this ban changed is restored. Sign-in may take up to 30 seconds."
+      description={`The account can sign in again, and an affiliate or reseller status this ban changed is restored. Sign-in may take up to 30 seconds.${
+        detail.billing?.paused ? ' Billing this case paused resumes.' : ''
+      }`}
       submitLabel="Unban account"
       ready={enough(reason)}
       busy={busy}
@@ -118,7 +120,7 @@ function UnbanDialog(props: DialogProps): React.ReactElement {
   );
 }
 
-/** A Stripe subscription that would go on charging: terminate does not stop it (K4). */
+/** A Stripe subscription that would go on charging. */
 function liveStripeId(detail: BanCaseDetail): string | null {
   const { subscription } = detail;
   if (!subscription || subscription.status === 'CANCELED') return null;
@@ -131,10 +133,31 @@ const TERMINATE_EFFECTS = [
   'An affiliate profile becomes inactive.',
   'A reseller profile stays suspended: the reseller contract is ended separately.',
   'A pending account deletion is cancelled.',
-  'Billing is not changed.',
   'The person can still sign up again: blocking new sign-ups is not built yet.',
   'It can be undone for a limited time only.',
 ];
+
+/** What terminate does about money, in words (order UB-3e). */
+function billingEffects(detail: BanCaseDetail): string[] {
+  if (detail.terminateBilling === 'none') {
+    return ['Nothing renews in Stripe for this account. No refund is made.'];
+  }
+  if (detail.terminateBilling === 'by_hand') {
+    return [
+      'The subscription is not changed: cancel it in the Stripe Dashboard.',
+    ];
+  }
+  const effects = [
+    'The subscription stops renewing now and is cancelled when the undo window ends. No refund is made.',
+  ];
+  const renewsAt = detail.subscription?.renewsAt;
+  if (renewsAt && new Date(renewsAt).getTime() - Date.now() < 86_400_000) {
+    effects.push(
+      'The paid period ends within 24 hours: Stripe can end the subscription inside the undo window, and undo cannot bring it back.'
+    );
+  }
+  return effects;
+}
 
 function TerminateDialog(props: DialogProps): React.ReactElement {
   const { detail, url, onClose } = props;
@@ -146,7 +169,9 @@ function TerminateDialog(props: DialogProps): React.ReactElement {
   const { busy, error, submit } = useSubmit(props);
   const typedId = useId();
   const phrase = `TERMINATE ${ref}`;
-  const subscriptionId = liveStripeId(detail);
+  // The tick stays where the service cannot do it (K4).
+  const subscriptionId =
+    detail.terminateBilling === 'by_hand' ? liveStripeId(detail) : null;
 
   return (
     <ActionDialog
@@ -183,7 +208,7 @@ function TerminateDialog(props: DialogProps): React.ReactElement {
       }}
     >
       <ul className="list-disc space-y-1 pl-5">
-        {TERMINATE_EFFECTS.map((effect) => (
+        {[...TERMINATE_EFFECTS, ...billingEffects(detail)].map((effect) => (
           <li key={effect}>{effect}</li>
         ))}
       </ul>
@@ -234,7 +259,7 @@ function UndoDialog(props: DialogProps): React.ReactElement {
   return (
     <ActionDialog
       title={`Undo the termination of ${detail.case.ref}`}
-      description="The account goes back to banned, not to active: unban it separately if the ban was wrong. An affiliate status and a pending deletion that terminate changed are restored."
+      description="The account goes back to banned, not to active: unban it separately if the ban was wrong. An affiliate status, a pending deletion and a renewal that terminate changed are restored."
       submitLabel="Undo termination"
       ready={code.length === 6}
       busy={busy}
@@ -283,12 +308,72 @@ function NoteDialog(props: DialogProps): React.ReactElement {
   );
 }
 
+const BILLING_DIALOGS = {
+  pause: {
+    title: 'Pause billing',
+    description:
+      'Stripe stops collecting payment until you resume or unban. Invoices made meanwhile are kept as drafts and are not charged. The paid period goes on.',
+  },
+  resume: {
+    title: 'Resume billing',
+    description:
+      'Stripe collects again from the next renewal. Drafts made while paused stay as drafts: decide on them in the Stripe Dashboard.',
+  },
+} as const;
+
+function BillingDialog({
+  action,
+  ...props
+}: DialogProps & {
+  action: keyof typeof BILLING_DIALOGS;
+}): React.ReactElement {
+  const { detail, url, onClose } = props;
+  const [reason, setReason] = useState('');
+  const { busy, error, submit } = useSubmit(props);
+  const { title, description } = BILLING_DIALOGS[action];
+
+  return (
+    <ActionDialog
+      title={`${title} of ${detail.case.ref}`}
+      description={description}
+      submitLabel={title}
+      ready={enough(reason)}
+      busy={busy}
+      error={error}
+      onClose={onClose}
+      onSubmit={() =>
+        void submit(
+          `${url}/billing-${action}`,
+          { expectedVersion: detail.case.version, reason: reason.trim() },
+          'Done.'
+        )
+      }
+    >
+      <TextField
+        label="Reason"
+        value={reason}
+        onChange={setReason}
+        maxLength={BAN_NOTE_MAX}
+      />
+    </ActionDialog>
+  );
+}
+
+const PauseDialog = (props: DialogProps): React.ReactElement => (
+  <BillingDialog {...props} action="pause" />
+);
+const ResumeDialog = (props: DialogProps): React.ReactElement => (
+  <BillingDialog {...props} action="resume" />
+);
+
 const DIALOGS: Record<DialogName, (props: DialogProps) => React.ReactElement> =
   {
     unban: UnbanDialog,
     terminate: TerminateDialog,
     undo: UndoDialog,
     note: NoteDialog,
+    pause: PauseDialog,
+    resume: ResumeDialog,
   };
 
 export function CaseActions({
@@ -362,6 +447,11 @@ export function CaseActions({
           Cancel request
         </Button>
       )}
+      {open &&
+        liveStripeId(detail) &&
+        (detail.billing?.paused
+          ? button('resume', 'Resume billing')
+          : button('pause', 'Pause billing'))}
       {undoable && button('undo', 'Undo termination…')}
       {button('note', 'Add note')}
       {Open && (

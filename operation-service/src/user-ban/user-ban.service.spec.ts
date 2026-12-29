@@ -8,6 +8,7 @@
 
 import { HttpException } from '@nestjs/common';
 
+import { createFakeStripe } from '../../test/ban-billing-stripe-fake';
 import {
   createFakeRedis,
   createFakeResellerStore,
@@ -19,6 +20,8 @@ import { clearUserActiveCache } from '../auth/user-active.util';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { RedisService } from '../redis/redis.service';
 
+import { BanBillingService } from './ban-billing.service';
+import type { BanBillingStripe } from './ban-billing.stripe';
 import { BanGateService } from './ban-gate.service';
 import { USER_BAN_EVENTS_CHANNEL } from './ban-events';
 import type { ResellerProfileStore } from './reseller-profile.store';
@@ -45,6 +48,8 @@ interface Harness {
   db: UserBanDbFake;
   redis: ReturnType<typeof createFakeRedis>['client'];
   service: UserBanService;
+  billing: BanBillingService;
+  stripe: ReturnType<typeof createFakeStripe>;
 }
 
 function harness(tables: Parameters<typeof createUserBanDbFake>[0]): Harness {
@@ -55,14 +60,25 @@ function harness(tables: Parameters<typeof createUserBanDbFake>[0]): Harness {
     prisma,
     redis.service as unknown as RedisService
   );
+  const stripe = createFakeStripe([{}]);
+  const config = new UserBanConfigService(prisma);
+  const billing = new BanBillingService(
+    prisma,
+    redis.service as unknown as RedisService,
+    { client: () => stripe.client } as unknown as BanBillingStripe,
+    config
+  );
   return {
     db,
     redis: redis.client,
+    billing,
+    stripe,
     service: new UserBanService(
       prisma,
-      new UserBanConfigService(prisma),
+      config,
       gate,
-      createFakeResellerStore(db) as unknown as ResellerProfileStore
+      createFakeResellerStore(db) as unknown as ResellerProfileStore,
+      billing
     ),
   };
 }
@@ -638,8 +654,10 @@ describe('UserBanService.terminate', () => {
     expect(h.db.rows('outboxEvent').at(-1)).toMatchObject({
       eventType: 'USER_TERMINATED',
     });
-    const audit = h.db.rows('userBanAuditLog').at(-1);
-    expect(audit).toMatchObject({ action: 'TERMINATE', actorId: 'admin1' });
+    const audit = h.db
+      .rows('userBanAuditLog')
+      .find((row) => row['action'] === 'TERMINATE');
+    expect(audit).toMatchObject({ actorId: 'admin1' });
     expect(audit?.['detail']).toMatchObject({ stepUp: true });
     expect(JSON.stringify(audit)).not.toContain('step-up-proof');
     expect(h.redis.keys.has('ub:ban:u1')).toBe(true);
@@ -718,10 +736,11 @@ describe('UserBanService.terminate', () => {
       resolvedAt: null,
       undoUntil: null,
     });
-    expect(h.db.rows('userBanAuditLog').at(-1)).toMatchObject({
-      action: 'UNDO_TERMINATE',
-      actorId: 'admin2',
-    });
+    expect(
+      h.db
+        .rows('userBanAuditLog')
+        .find((row) => row['action'] === 'UNDO_TERMINATE')
+    ).toMatchObject({ actorId: 'admin2' });
 
     // and the restored case can still be unbanned, back to what the account was before
     await h.service.unban({
@@ -1245,5 +1264,109 @@ describe('UserBanService resync, seen and note', () => {
     await expect(refusal(h.service.addNote(unknown))).resolves.toEqual(
       NOT_FOUND
     );
+  });
+});
+
+describe('UserBanService and billing (order UB-3e)', () => {
+  async function banned() {
+    const h = fullAccount();
+    const { caseRef } = await h.service.manualBan({
+      userId: 'u1',
+      adminId: 'admin1',
+      reason: 'scripted abuse',
+    });
+    return { h, caseRef: caseRef as string };
+  }
+  const caseRow = (h: Harness): Row => h.db.rows('userBanCase')[0];
+  const billingOf = (h: Harness): unknown =>
+    (caseRow(h)['priorStatuses'] as Row)['billing'];
+  const at = (h: Harness, caseRef: string) => ({
+    caseRef,
+    adminId: 'admin1',
+    expectedVersion: caseRow(h)['version'] as number,
+  });
+  const terminate = (h: Harness, caseRef: string) =>
+    h.service.terminate({
+      ...at(h, caseRef),
+      reason: 'confirmed abuse',
+      confirmation: `TERMINATE ${caseRef}`,
+      stepUpToken: 'token',
+    });
+
+  it('a ban changes nothing in Stripe', async () => {
+    const { h } = await banned();
+
+    expect(h.stripe.calls).toEqual([]);
+    expect(billingOf(h)).toBeUndefined();
+  });
+
+  it('terminate stops the renewal once the case has committed', async () => {
+    const { h, caseRef } = await banned();
+
+    await expect(terminate(h, caseRef)).resolves.toMatchObject({
+      outcome: 'terminated',
+      billing: 'scheduled',
+    });
+
+    expect(h.stripe.get().cancel_at_period_end).toBe(true);
+    const audit = h.db
+      .rows('userBanAuditLog')
+      .find((row) => row['action'] === 'TERMINATE');
+    expect(audit?.['detail']).toMatchObject({ billing: 'stop_renewal' });
+  });
+
+  it('terminate commits although Stripe is down, and says billing is pending', async () => {
+    const { h, caseRef } = await banned();
+    h.stripe.failNext('retrieve');
+
+    await expect(terminate(h, caseRef)).resolves.toMatchObject({
+      outcome: 'terminated',
+      billing: 'pending',
+    });
+
+    expect(caseRow(h)['status']).toBe('TERMINATED');
+    expect(billingOf(h)).toMatchObject({ status: 'pending', failures: 1 });
+  });
+
+  it('undo gives the renewal back', async () => {
+    const { h, caseRef } = await banned();
+    await terminate(h, caseRef);
+
+    await expect(
+      h.service.undoTerminate({ ...at(h, caseRef), stepUpToken: 'token' })
+    ).resolves.toMatchObject({
+      outcome: 'restored_to_banned',
+      billing: 'synced',
+    });
+    expect(h.stripe.get().cancel_at_period_end).toBe(false);
+  });
+
+  it('unban resumes what the ban paused', async () => {
+    const { h, caseRef } = await banned();
+    await h.billing.pause({ ...at(h, caseRef), reason: 'renewal soon' });
+
+    await expect(h.service.unban(at(h, caseRef))).resolves.toMatchObject({
+      outcome: 'unbanned',
+      billing: 'synced',
+    });
+    expect(h.stripe.get().pause_collection).toBeNull();
+  });
+
+  it('unban of a case that never touched billing asks Stripe nothing', async () => {
+    const { h, caseRef } = await banned();
+
+    const result = await h.service.unban(at(h, caseRef));
+
+    expect(result).not.toHaveProperty('billing');
+    expect(h.stripe.calls).toEqual([]);
+  });
+
+  it('terminate without a Stripe subscription records no billing', async () => {
+    const { h, caseRef } = await banned();
+    Object.assign(h.db.rows('subscription')[0], { stripeSubscriptionId: null });
+
+    await expect(terminate(h, caseRef)).resolves.not.toHaveProperty('billing');
+    expect(billingOf(h)).toBeUndefined();
+    expect(h.stripe.calls).toEqual([]);
   });
 });

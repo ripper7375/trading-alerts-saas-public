@@ -65,6 +65,14 @@ export class UnbanDto extends CaseActionDto {
   note?: string;
 }
 
+/** Pause or resume billing: the reason is kept in the audit trail. */
+export class BillingActionDto extends CaseActionDto {
+  @CleanText()
+  @IsString()
+  @Length(3, 450)
+  reason!: string;
+}
+
 export class TerminateDto extends CaseActionDto {
   @CleanText()
   @IsString()

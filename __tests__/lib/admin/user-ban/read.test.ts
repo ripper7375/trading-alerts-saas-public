@@ -59,6 +59,9 @@ jest.mock('@/lib/db/prisma', () => ({
     userBanAuditLog: {
       findMany: (...a: unknown[]) => mockAuditFindMany(...a),
     },
+    systemConfig: {
+      findUnique: async () => null,
+    },
   },
 }));
 
@@ -352,6 +355,8 @@ describe('getBanCaseDetail', () => {
       cancelAtPeriodEnd: false,
       stripeSubscriptionId: 'sub_123',
     });
+    expect(detail?.billing).toBeNull();
+    expect(detail?.terminateBilling).toBe('automatic');
     expect(detail?.affiliate).toEqual({
       profileId: 'aff-1',
       status: 'SUSPENDED',

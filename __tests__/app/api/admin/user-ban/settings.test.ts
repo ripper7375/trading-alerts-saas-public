@@ -224,6 +224,22 @@ afterAll(() => {
   process.env['NEXTAUTH_SECRET'] = savedSecret;
 });
 
+describe('the two billing settings (order UB-3e)', () => {
+  it('writes them with their history rows', async () => {
+    const { status, body } = await answer(
+      await put(
+        change({ renewalAlertHours: 48, billingOnTerminate: 'flag_only' })
+      )
+    );
+
+    expect(status).toBe(200);
+    expect(body.changed).toEqual([
+      'user_ban.money.renewal_alert_hours',
+      'user_ban.money.billing_on_terminate',
+    ]);
+  });
+});
+
 describe('GET settings', () => {
   it('answers the registry defaults when no row is stored, and no-store', async () => {
     const response = await get();
@@ -235,6 +251,11 @@ describe('GET settings', () => {
       requiredApprovals: { value: 1, source: 'default' },
       allowedAdminIds: { value: [], source: 'default' },
       undoHours: { value: 24, source: 'default' },
+      renewalAlertHours: { value: 72, source: 'default' },
+      billingOnTerminate: {
+        value: 'cancel_after_undo_window',
+        source: 'default',
+      },
       allowlist: { entries: [], otherEntries: 0, source: 'default' },
       currentAdminId: 'admin-1',
       version: null,
@@ -381,6 +402,10 @@ describe('PUT settings', () => {
 
   it.each([
     ['a money key', { billingOnBan: 'pause_collection' }],
+    [
+      'a billing choice that is not built',
+      { billingOnTerminate: 'cancel_now' },
+    ],
     ['the mode', { mode: 'enforce' }],
     ['a full registry key', { 'user_ban.money.billing_on_ban': 'flag_only' }],
     ['an unknown key', { thresholdsBan: 1 }],

@@ -25,10 +25,12 @@ const oneLine = (message: unknown): string | undefined =>
       ? message
       : undefined;
 
+/** The 5xx answers that are refusals, not unknown outcomes: the service says what was done. */
+const REFUSALS_5XX: unknown[] = ['STEP_UP_UNAVAILABLE', 'BILLING_UNAVAILABLE'];
+
 /**
  * A refusal of operation-service carries its code in `error` (order UB-3, deviation D2); a 504 is
- * an unknown outcome and passes through as such. `STEP_UP_UNAVAILABLE` is the one 503 that is a
- * refusal: nothing was done.
+ * an unknown outcome and passes through as such.
  */
 export function banError(error: unknown, context: string): NextResponse {
   if (error instanceof AuthError) {
@@ -39,7 +41,7 @@ export function banError(error: unknown, context: string): NextResponse {
   }
   if (
     error instanceof OperationServiceError &&
-    (error.status < 500 || error.body.error === 'STEP_UP_UNAVAILABLE')
+    (error.status < 500 || REFUSALS_5XX.includes(error.body.error))
   ) {
     return banJson(
       {

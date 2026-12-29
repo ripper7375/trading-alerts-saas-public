@@ -385,6 +385,8 @@ model Subscription {
   userId               String             @unique
   stripeSubscriptionId String?            @unique
   status               SubscriptionStatus
+  // UB-3e: read only, to tell the admins that a banned account is about to renew.
+  stripeCurrentPeriodEnd DateTime?
 
   @@index([userId])
 }

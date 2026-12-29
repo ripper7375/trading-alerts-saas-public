@@ -22,6 +22,7 @@ import { clearUserActiveCache } from '../auth/user-active.util';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { RedisService } from '../redis/redis.service';
 
+import type { BanBillingService } from './ban-billing.service';
 import { BanGateService } from './ban-gate.service';
 import { ResellerProfileStore } from './reseller-profile.store';
 import { UserBanConfigService } from './user-ban-config.service';
@@ -56,7 +57,9 @@ const run = randomBytes(4).toString('hex');
       db,
       new UserBanConfigService(db),
       new BanGateService(db, fake.service as unknown as RedisService),
-      new ResellerProfileStore()
+      new ResellerProfileStore(),
+      // These cases have no Stripe subscription: ban-billing.service.spec.ts covers billing.
+      { reconcile: async () => 'none' } as unknown as BanBillingService
     );
   });
 

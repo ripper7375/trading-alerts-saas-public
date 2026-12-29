@@ -48,6 +48,13 @@ const MESSAGES: Record<string, string> = {
   SETTINGS_STALE:
     'The settings have changed since they were loaded. Check them again before you save.',
   KILL_SWITCH_UNAVAILABLE: 'Redis is not answering. Nothing was changed.',
+  NO_RECURRING_BILLING:
+    'This account has no subscription that renews in Stripe.',
+  BILLING_PAUSED_ELSEWHERE:
+    'This subscription was paused outside the ban system. Change it in the Stripe Dashboard.',
+  BILLING_BUSY: 'Billing of this case is being changed. Try again in a moment.',
+  BILLING_UNAVAILABLE:
+    'Stripe did not answer. Nothing was recorded on the case; check the subscription before you try again.',
 };
 
 export type BanReply =
@@ -122,6 +129,17 @@ const OUTCOMES: Record<string, string> = {
   requested: 'Termination requested. Another administrator must approve it.',
   restored_to_banned: 'Termination undone. The account is banned again.',
   cancelled: 'The termination request was cancelled.',
+  paused: 'Billing paused. Nothing is charged; invoices are kept as drafts.',
+  already_paused: 'Billing was already paused.',
+  resumed: 'Billing resumed.',
+  already_running: 'Billing was not paused.',
+};
+
+/** What an action on the account could not finish in Stripe. */
+const BILLING_LEFT: Partial<Record<string, string>> = {
+  pending:
+    'The subscription is not yet changed in Stripe; the service retries every 5 minutes.',
+  by_hand: 'The subscription must be changed by hand in the Stripe Dashboard.',
 };
 
 export function noticeFor(
@@ -129,9 +147,14 @@ export function noticeFor(
   fallback: string
 ): ActionNotice {
   const text = (body.outcome && OUTCOMES[body.outcome]) || fallback;
-  if (body.gate !== 'failed') return { tone: 'ok', text };
-  return {
-    tone: 'warning',
-    text: `${text} The change is saved, but the live gate was not updated. Use Re-sync.`,
-  };
+  const warnings: string[] = [];
+  if (body.gate === 'failed') {
+    warnings.push(
+      'The change is saved, but the live gate was not updated. Use Re-sync.'
+    );
+  }
+  const left = body.billing && BILLING_LEFT[body.billing];
+  if (left) warnings.push(left);
+  if (!warnings.length) return { tone: 'ok', text };
+  return { tone: 'warning', text: [text, ...warnings].join(' ') };
 }

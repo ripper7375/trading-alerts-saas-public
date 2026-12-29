@@ -39,6 +39,11 @@ const bodySchema = z
       )
       .max(500)
       .optional(),
+    renewalAlertHours: z.number().optional(),
+    // `cancel_now` is in the registry but not built, so it is not accepted here.
+    billingOnTerminate: z
+      .enum(['cancel_after_undo_window', 'flag_only'])
+      .optional(),
     reason: text,
     expectedVersion: z.string().datetime().nullable(),
   })

@@ -107,6 +107,45 @@ function GateWarning({
   );
 }
 
+const BILLING_NOTES: Record<string, string> = {
+  SCHEDULE:
+    'This subscription has a schedule, so it must be changed in the Stripe Dashboard.',
+  CUSTOM_CANCEL:
+    'This subscription has its own cancel date, so it must be changed in the Stripe Dashboard.',
+  AUTOMATION_OFF:
+    'Automatic billing changes are switched off: cancel the subscription in the Stripe Dashboard.',
+  NO_STRIPE_KEY:
+    'The service has no Stripe key. It retries every 5 minutes once one is set.',
+  STRIPE_ERROR:
+    'Stripe has not taken the change. The service retries every 5 minutes.',
+};
+
+/** What the ban system holds for this subscription (order UB-3e). */
+function BillingState({
+  billing,
+}: {
+  billing: BanCaseDetail['billing'];
+}): React.ReactElement | null {
+  if (!billing) return null;
+  const note = billing.note ? BILLING_NOTES[billing.note] : undefined;
+  return (
+    <>
+      {billing.paused && <p>Collection is paused by this case.</p>}
+      {billing.status === 'scheduled' && (
+        <p>Renewal is stopped. It is cancelled when the undo window ends.</p>
+      )}
+      {billing.status === 'pending' && !note && (
+        <p>A change in Stripe is still to be made.</p>
+      )}
+      {note && (
+        <p role="alert" className="text-amber-700 dark:text-amber-300">
+          {note}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function BanCaseDetailView({
   caseRef,
 }: {
@@ -307,8 +346,18 @@ export function BanCaseDetailView({
                 </Field>
               )}
               <p className="text-muted-foreground">
-                A ban does not change billing.
+                A ban does not change billing by itself.
               </p>
+              {subscription.stripeSubscriptionId &&
+                (subscription.status === 'PAST_DUE' ||
+                  subscription.status === 'UNPAID') && (
+                  <p className="text-amber-700 dark:text-amber-300">
+                    Stripe may still be retrying an unpaid invoice. Pausing does
+                    not stop that: void the invoice in the Stripe Dashboard if
+                    it should not be collected.
+                  </p>
+                )}
+              <BillingState billing={data.billing} />
             </>
           ) : (
             <p>No subscription.</p>

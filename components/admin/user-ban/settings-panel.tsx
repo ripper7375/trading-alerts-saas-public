@@ -395,8 +395,22 @@ function SettingsForm({
   const [admins, setAdmins] = useState<string[]>(data.allowedAdminIds.value);
   const [hours, setHours] = useState(String(data.undoHours.value));
   const [entries, setEntries] = useState(data.allowlist.entries);
+  const [alertHours, setAlertHours] = useState(
+    String(data.renewalAlertHours.value)
+  );
+  // Anything but the automatic choice leaves billing to a person.
+  const storedChoice =
+    data.billingOnTerminate.value === 'cancel_after_undo_window'
+      ? 'cancel_after_undo_window'
+      : 'flag_only';
+  const [billingChoice, setBillingChoice] = useState<string>(storedChoice);
   const [asking, setAsking] = useState(false);
-  const ids = { approvals: useId(), hours: useId() };
+  const ids = {
+    approvals: useId(),
+    hours: useId(),
+    alertHours: useId(),
+    billing: useId(),
+  };
 
   // Only what differs from what was read is sent, and any setting whose stored row is invalid: the
   // form shows the default for it, and a save writes it.
@@ -427,6 +441,20 @@ function SettingsForm({
     changes['allowlist'] = entries
       .filter((entry) => !entry.expired)
       .map(({ userId, reason, expiresAt }) => ({ userId, reason, expiresAt }));
+  }
+
+  if (
+    alertHours !== '' &&
+    (data.renewalAlertHours.source === 'invalid' ||
+      Number(alertHours) !== data.renewalAlertHours.value)
+  ) {
+    changes['renewalAlertHours'] = Number(alertHours);
+  }
+  if (
+    data.billingOnTerminate.source === 'invalid' ||
+    billingChoice !== storedChoice
+  ) {
+    changes['billingOnTerminate'] = billingChoice;
   }
 
   const eligible = data.admins.filter(
@@ -537,6 +565,50 @@ function SettingsForm({
               className="w-32"
             />
             <InvalidNote source={data.undoHours.source} />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border bg-card">
+        <CardHeader>
+          <CardTitle className="text-base">Stripe billing</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          <div className="space-y-1">
+            <label htmlFor={ids.billing} className="font-medium">
+              Subscription of a terminated account
+            </label>
+            <select
+              id={ids.billing}
+              value={billingChoice}
+              onChange={(event) => setBillingChoice(event.target.value)}
+              className="block rounded-md border border-border bg-background px-3 py-2"
+            >
+              <option value="cancel_after_undo_window">
+                Stop renewal, cancel after the undo window
+              </option>
+              <option value="flag_only">Leave it to an administrator</option>
+            </select>
+            <InvalidNote source={data.billingOnTerminate.source} />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor={ids.alertHours} className="font-medium">
+              Alert before a renewal (hours)
+            </label>
+            <p className="text-muted-foreground">
+              Administrators hear of an undecided case this long before its
+              subscription renews.
+            </p>
+            <Input
+              id={ids.alertHours}
+              type="number"
+              min={1}
+              max={720}
+              value={alertHours}
+              onChange={(event) => setAlertHours(event.target.value)}
+              className="w-32"
+            />
+            <InvalidNote source={data.renewalAlertHours.source} />
           </div>
         </CardContent>
       </Card>

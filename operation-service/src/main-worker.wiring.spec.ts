@@ -33,4 +33,11 @@ describe('main-worker.ts wiring', () => {
     const mainSource = readFileSync(join(__dirname, 'main.ts'), 'utf8');
     expect(mainSource).not.toMatch(/AccountDeletionScheduler/);
   });
+
+  it('starts the user-ban billing worker (UB-3e) here, and only here', () => {
+    expect(source).toMatch(/app\.get\(BanBillingScheduler\)/);
+    expect(source).toMatch(/billingScheduler\.enable\(\)/);
+    const mainSource = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+    expect(mainSource).not.toMatch(/BanBillingScheduler/);
+  });
 });

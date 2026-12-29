@@ -38,6 +38,16 @@ function matches(row: Row, where: Where = {}): boolean {
       return (condition['in'] as unknown[]).includes(value);
     }
     if ('not' in condition) return value !== condition['not'];
+    if ('lte' in condition) {
+      return value !== null && Number(value) <= Number(condition['lte']);
+    }
+    if ('path' in condition) {
+      const found = (condition['path'] as string[]).reduce<unknown>(
+        (node, step) => (node as Row | null)?.[step] ?? null,
+        value
+      );
+      return found === condition['equals'];
+    }
     throw new Error(`user-ban-db-fake: unsupported condition on ${key}`);
   });
 }
@@ -76,6 +86,7 @@ export const FAKE_TABLES = [
   'outboxEvent',
   'accountDeletionRequest',
   'systemConfig',
+  'notification',
 ] as const;
 
 export type FakeTable = (typeof FAKE_TABLES)[number];
@@ -261,7 +272,11 @@ export interface FakeRedisClient {
   status: string;
   keys: Map<string, string>;
   published: { channel: string; message: unknown }[];
-  set: (key: string, value: string) => Promise<'OK'>;
+  set: (
+    key: string,
+    value: string,
+    ...options: unknown[]
+  ) => Promise<'OK' | null>;
   del: (...keys: string[]) => Promise<number>;
   exists: (...keys: string[]) => Promise<number>;
   publish: (channel: string, message: string) => Promise<number>;
@@ -277,7 +292,8 @@ export function createFakeRedis(): {
     status: 'ready',
     keys,
     published,
-    set: async (key, value) => {
+    set: async (key, value, ...options) => {
+      if (options.includes('NX') && keys.has(key)) return null;
       keys.set(key, value);
       return 'OK';
     },
