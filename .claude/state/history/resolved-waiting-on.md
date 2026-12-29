@@ -705,3 +705,18 @@ Moved from `waiting-on.md`, verbatim (M4 was merged as PR 641; the ruleset read 
 - **Ruleset Stage 2 on `main` (2026-11-21) — OPEN (Davin):** Stage 1 (`27789976`, no delete/force-push)
   is active. Stage 2 (PR required + checks) is drafted in gitignored
   `davintrade-security-monitoring-pipeline/rulesets/README.md` and needs Davin's explicit sign-off.
+
+## Resolved 2026-12-29 (state gap check)
+
+- **Payout-change notice wording:** fixed by `7c5de897`; `money-service` was last deployed at `0bc28246`, which
+  contains it. In-app alert messages stay in English, as for every alert type.
+- **`application.pg.spec.ts` checksummed `wallet()` (View Bonus M1):** done by `1b1a0abf` (2026-12-26).
+- **Migrations `20261019000000_add_user_deleted_at` and `20261021000000_add_subscription_management_fields`:**
+  no longer pending on Production (migration check of 2026-12-28).
+- **Commit bundle reminder:** the linked handoff and archive files are tracked.
+
+### Original text
+
+- **Payout-change notice says "affiliate account" (2026-12-23) - deferred by Davin to the M0 / polish follow-up:** fix
+  before `RESELLER_WISE_PAYOUT_ENABLED` goes on (`operation-service` email `payoutDetails.body` and the in-app alert,
+  all locales; `lib/email/i18n/` is its byte twin).

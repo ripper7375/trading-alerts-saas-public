@@ -74,16 +74,28 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-27):** UB-1 to UB-3, the partner money holds and the suspended page are merged; next is
-  UB-3d. Design and orders are private (gitignored folder `davintrade-user-ban/`).
-- **Reseller public page (2026-12-27):** `/reseller` follows the current workflow
-  ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)).
+- **User ban (2026-12-28):** UB-1 to UB-3d, the partner money holds and the suspended page are merged and deployed;
+  next is UB-4. Design and orders are private (gitignored folder `davintrade-user-ban/`).
+- **Reseller public page (2026-12-28):** `/reseller` follows the current workflow
+  ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)) and has a new hero
+  ([PR #717](https://github.com/ripper7375/trading-alerts-saas-public/pull/717)); `/redeem` has the site header
+  ([PR #720](https://github.com/ripper7375/trading-alerts-saas-public/pull/720)).
+- **TypeScript (2026-12-28):** the root type-check runs 7.1 while the tools keep the 6.0 API
+  ([PR #718](https://github.com/ripper7375/trading-alerts-saas-public/pull/718)); the services stay on 6.0.3.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
-  **Commit bundle note:** when committing `.claude/state/` (`waiting-on.md`, `current-state.md`), stage their linked
-  untracked files together — especially `docs/handoffs/2026-11-27-stack-d-handoff-and-vultr-cutoff.md` and `.claude/`
-  archive files — so links never break in a clean checkout (verify with `node scripts/agents/check-operating-docs.mjs`).
+  Before committing `.claude/state/`, run `node scripts/agents/check-operating-docs.mjs`.
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-12-29 state-gap-closure -->
+
+> **State files reconciled with `main` and Production (2026-12-29), branch `docs/state-gaps-2026-12-29`.**
+> **Needs from Davin:** the open items in [waiting-on](./waiting-on.md).
+> **Changed & verified:** recorded PRs #717, #718, #719 and #720; closed the payout-notice wording, the `wallet()` spec
+> and two migration items; corrected TA-T5 and the build-step migrations. Evidence: `git`, the production migration
+> check, Railway deployment and variable names (no values), CI runs. Local clean-up: two merged branches and the
+> `D:/wt1` worktree with its branch were removed (an empty locked folder `D:\wt1` remains).
+> **Unconfirmed / found:** `<MARKETING_DB>`, Vercel variables and third-party dashboards were not read.
 
 <!-- session 2026-12-29 redeem-page-header -->
 
@@ -95,17 +107,4 @@ Full historical details of earlier builds live in
 > ESLint and Prettier are clean; local dev server, signed out, showed the header at 1440 px and 375 px.
 > **Unconfirmed / found:** the signed-in view was not opened. The header shows "Log In" to signed-in visitors too, as on
 > `/pricing` and `/reseller`.
-
-<!-- session 2026-12-28 typescript-side-by-side -->
-
-> **TypeScript 7.1 runs the root type-check, tools keep the 6.0 API (2026-12-28, step 3 of the upgrade), branch
-> `chore/ts-upgrade-step3`.**
-> **Needs from Davin:** merge of PR #718, which goes through merge-preflight.
-> **Changed & verified:** root `package.json` has `typescript` = `npm:@typescript/typescript6@6.0.2` and
-> `@typescript/native` = `npm:typescript@7.1.2`, plus the lockfile. `tsc` is 7.1.2, `tsc6` and
-> `require('typescript')` are 6.0.3. Against a fresh 6.0 baseline on `109fee66`: the same 1,592 project files,
-> type-check 0 errors (37 s to 4 s) and a planted error is caught; lint and build pass; 30,270 tests pass, 104 skipped
-> (three shards, `TZ=UTC`, no coverage). Steps 1 and 2 (PRs #608, #609) were merged on 2026-12-19.
-> **Unconfirmed / found:** `next build` still type-checks with 6.0, because Next picks `tsc6` from the
-> `typescript` package. The three services stay on `~6.0.3`. A full move to 7.1 waits for typescript-eslint,
-> ts-jest, Nest CLI, ts-node, openapi-typescript and the tests that import `typescript`. CI has not run on the branch.
+> **Update 2026-12-29:** PR #720 is merged (`39676392`); every deployment status of that commit is success.

@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-12-27
+updated_at: 2026-12-29
 tags: [history, index]
 ---
 
@@ -17,6 +17,7 @@ before commit of the OKF refactor).
 | [project-position-archive-2026-10-11.md](./project-position-archive-2026-10-11.md)     | Verbatim `## Where the project stands` history moved out of `current-state.md` (2026-09-26..2026-11-25)                                             |
 | [waiting-on-details-archive-2026-11-25.md](./waiting-on-details-archive-2026-11-25.md) | Verbatim long-form blocker entries moved out of `waiting-on.md` on 2026-11-25                                                                       |
 | [waiting-on-details-archive-2026-12-15.md](./waiting-on-details-archive-2026-12-15.md) | Verbatim long-form blocker entries moved out of `waiting-on.md` on 2026-12-15 (Stripe US order, Skrill design, B4, build steps, others)             |
+| [waiting-on-details-archive-2026-12-29.md](./waiting-on-details-archive-2026-12-29.md) | Blocker entries as they stood before the 2026-12-29 condensing                                                                                      |
 | [2026-12-sessions.md](./2026-12-sessions.md)                                           | Ad-hoc sessions from 2026-12-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-11-sessions.md](./2026-11-sessions.md)                                           | Ad-hoc sessions from 2026-11-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-10-sessions.md](./2026-10-sessions.md)                                           | Ad-hoc sessions from 2026-10-01 on (minus the 2 in current-state)                                                                                   |
@@ -30,6 +31,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc      | 2026-12-28 typescript-side-by-side: root type-check on TypeScript 7.1, tools on the 6.0 API, merged (PR 718)                                                                                             |
 | ad-hoc      | 2026-12-27 user-ban-actions-and-payout-hold: ban and unban, payout hold, suspended page, merged                                                                                                          |
 | ad-hoc      | 2026-12-27 bundle-size-and-load-tests: deployed bundle cut and capped, load tests can fail (PRs 696 to 707), merged                                                                                      |
 | ad-hoc      | 2026-12-26 user-ban-progress-and-merge-queue: user ban to the read-only admin console (UB-1 to UB-3b), merged                                                                                            |
