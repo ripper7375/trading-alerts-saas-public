@@ -75,8 +75,11 @@ Full historical details of earlier builds live in
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
 - **User ban (2026-12-30):** UB-1 to UB-4 are merged and deployed: the service and admin console, the partner money
-  holds, the suspended page, appeals and the e-mails to users. Next is free-sample enforcement (T2), which needs an
-  order Davin approves first. Design and orders are private (gitignored folder `davintrade-user-ban/`).
+  holds, the suspended page, appeals and the e-mails to users. Design and orders are private (gitignored folder
+  `davintrade-user-ban/`).
+- **Free-sample review (2026-12-30):** T2 is merged and deployed, switched off: findings for Admin, ending or
+  restoring an extra free sample, consent on `/redeem`, and automatic actions behind `trial_abuse.mode`
+  ([waiting-on](./waiting-on.md)).
 - **Reseller public page (2026-12-28):** `/reseller` follows the current workflow
   ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)) and has a new hero
   ([PR #717](https://github.com/ripper7375/trading-alerts-saas-public/pull/717)); `/redeem` has the site header
@@ -88,6 +91,19 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-30 free-sample-review-t2 -->
+
+> **Free-sample review (T2) is in Production, switched off (2026-12-30).**
+> **Needs from Davin:** nothing until the switch is wanted; the conditions are in [waiting-on](./waiting-on.md).
+> **Changed & verified:** PRs #731 (`840c827da`), #732 (`94cad5075`), #733 (`94c24f3ee`) and #734 (`e601878e5`) are
+> merged; all 6 deployment statuses of the #734 merge commit are success, and `/`, `/login` and `/privacy` answered 200.
+> The review records findings for Admin, an Admin can end or restore an extra free sample, `/redeem` asks for consent,
+> and Privacy and Terms carry new texts. Automatic actions exist only in `trial_abuse.mode` = `enforce`; the default is
+> `off`. No migration and no grant in the four.
+> **Unconfirmed / found:** the new Admin screens were never opened in a browser; the job has not run with the mode on;
+> production database grants were not checked; no full redemption was run in a browser; no native speaker read the
+> translations. The Privacy effective date stays 7 December 2026 (Davin, 2026-12-30).
+
 <!-- session 2026-12-30 user-ban-ub4-complete -->
 
 > **User ban: appeals and user e-mails are in Production, so UB-4 is complete (2026-12-30).**
@@ -97,14 +113,3 @@ Full historical details of earlier builds live in
 > success. `UB_KEYRING` is on Vercel (name checked 2026-12-29).
 > **Reported, not re-checked here:** Davin saw a real e-mail arrive, and `operation-service` and its worker logged no
 > error after the deploy (UB-4d session).
-
-<!-- session 2026-12-29 user-ban-ub3e-to-ub4b -->
-
-> **User ban: Stripe actions and the first two appeal units are in Production (2026-12-29).**
-> **Needs from Davin:** `UB_KEYRING` on Vercel before the UB-4c merge; the open items in [waiting-on](./waiting-on.md).
-> **Changed & verified:** PRs #721 (`e34365d7`), #723 (`b3de8653`) and #724 (`8fd7fb1e`) are merged; the deployment
-> statuses of each merge commit are success, and `/`, `/login` and `/account-suspended` answered 200. Railway variable
-> names (no values): `operation-service` has `UB_KEYRING`; `operation-service-worker` has `RESEND_API_KEY`,
-> `RESEND_FROM_EMAIL` and `NEXTAUTH_URL`. No migration or grant in the three.
-> **Unconfirmed / found:** no appeal, Terminate or live-key Stripe action was run in Production; Vercel variables were
-> not read. `i18n-compliance.md` now counts 20 dictionaries, as the code does.

@@ -10,6 +10,17 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-29 user-ban-ub3e-to-ub4b -->
+
+> **User ban: Stripe actions and the first two appeal units are in Production (2026-12-29).**
+> **Needs from Davin:** `UB_KEYRING` on Vercel before the UB-4c merge; the open items in [waiting-on](../waiting-on.md).
+> **Changed & verified:** PRs #721 (`e34365d7`), #723 (`b3de8653`) and #724 (`8fd7fb1e`) are merged; the deployment
+> statuses of each merge commit are success, and `/`, `/login` and `/account-suspended` answered 200. Railway variable
+> names (no values): `operation-service` has `UB_KEYRING`; `operation-service-worker` has `RESEND_API_KEY`,
+> `RESEND_FROM_EMAIL` and `NEXTAUTH_URL`. No migration or grant in the three.
+> **Unconfirmed / found:** no appeal, Terminate or live-key Stripe action was run in Production; Vercel variables were
+> not read. `i18n-compliance.md` now counts 20 dictionaries, as the code does.
+
 <!-- session 2026-12-29 state-gap-closure -->
 
 > **State files reconciled with `main` and Production (2026-12-29), branch `docs/state-gaps-2026-12-29`.**
