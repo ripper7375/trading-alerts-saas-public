@@ -63,6 +63,8 @@ describe('definitions', () => {
       ['trial_abuse.mode', 'off'],
       ['trial_abuse.succession_days', 14, 0, 90],
       ['trial_abuse.max_cluster_size', 50, 2, 500],
+      ['trial_abuse.min_ban_cluster_size', 3, 3, 500],
+      ['trial_abuse.max_actions_per_day', 5, 1, 5],
     ]);
   });
 });
@@ -83,7 +85,9 @@ describe('the free sample review settings (order T2a)', () => {
     ['shadow', 'shadow', 'database'],
     [' SHADOW ', 'shadow', 'database'],
     ['off', 'off', 'database'],
-    ['enforce', 'off', 'invalid'],
+    ['enforce', 'enforce', 'database'],
+    [' Enforce ', 'enforce', 'database'],
+    ['on', 'off', 'invalid'],
     ['true', 'off', 'invalid'],
     ['', 'off', 'invalid'],
   ])('reads %j as %s', (raw, value, source) => {
@@ -111,6 +115,9 @@ describe('the free sample review settings (order T2a)', () => {
     ['trialAbuseSuccessionDays', '1.5'],
     ['trialAbuseMaxClusterSize', '1'],
     ['trialAbuseMaxClusterSize', '501'],
+    ['trialAbuseMinBanClusterSize', '2'],
+    ['trialAbuseMaxActionsPerDay', '0'],
+    ['trialAbuseMaxActionsPerDay', '6'],
   ] as const)('refuses %s = %p', (name, raw) => {
     expect(parseSampleCodeSettingValue(name, raw)).toBeUndefined();
   });
@@ -272,7 +279,7 @@ describe('readers', () => {
     mockFindMany.mockResolvedValue([]);
     await getSampleCodeSettings();
     const keys = mockFindMany.mock.calls[0][0].where.key.in as string[];
-    expect(keys).toHaveLength(14);
+    expect(keys).toHaveLength(16);
     expect(keys.every((k) => /^(sample_code_|trial_abuse\.)/.test(k))).toBe(
       true
     );

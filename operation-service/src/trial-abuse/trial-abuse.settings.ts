@@ -5,11 +5,15 @@
  * unusable value reads as the default, and the default mode is off.
  */
 
+export const SAMPLE_CLUSTER_PATTERN = 'SAMPLE_CODE_CLUSTER';
+/** The redeemer's values are purged after this long, so there is nothing older to compare. */
+export const SAMPLE_REVIEW_WINDOW_DAYS = 90;
+
 export const TRIAL_ABUSE_SETTINGS = {
   mode: {
     key: 'trial_abuse.mode',
     default: 'off',
-    options: ['off', 'shadow'],
+    options: ['off', 'shadow', 'enforce'],
   },
   successionDays: {
     key: 'trial_abuse.succession_days',
@@ -23,6 +27,19 @@ export const TRIAL_ABUSE_SETTINGS = {
     min: 2,
     max: 500,
   },
+  // the two limits of an automatic action: a setting can make each only more careful
+  minBanClusterSize: {
+    key: 'trial_abuse.min_ban_cluster_size',
+    default: 3,
+    min: 3,
+    max: 500,
+  },
+  maxActionsPerDay: {
+    key: 'trial_abuse.max_actions_per_day',
+    default: 5,
+    min: 1,
+    max: 5,
+  },
 } as const;
 
 /** The link check's override list (`lib/sample-code/config.ts`): these ids are never acted on. */
@@ -31,7 +48,8 @@ export const EXEMPT_IDS_KEY = 'sample_code_link_check_exempt_user_ids';
 export type TrialAbuseMode = (typeof TRIAL_ABUSE_SETTINGS.mode.options)[number];
 
 export function trialAbuseModeOf(raw: string | undefined): TrialAbuseMode {
-  return raw?.trim().toLowerCase() === 'shadow' ? 'shadow' : 'off';
+  const word = raw?.trim().toLowerCase();
+  return TRIAL_ABUSE_SETTINGS.mode.options.find((o) => o === word) ?? 'off';
 }
 
 export function wholeNumberOf(

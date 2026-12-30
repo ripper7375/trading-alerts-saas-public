@@ -13,6 +13,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisModule } from '../redis/redis.module';
 import { RedisService } from '../redis/redis.service';
 
+import { UserBanService } from '../user-ban/user-ban.service';
+
+import { SampleActionExecutor } from './sample-action.executor';
 import { TrialAbuseModule } from './trial-abuse.module';
 import { TrialAbuseScheduler } from './trial-abuse.scheduler';
 
@@ -35,6 +38,11 @@ describe('free sample review wiring', () => {
     expect(moduleRef.get(TrialAbuseScheduler)).toBeInstanceOf(
       TrialAbuseScheduler
     );
+    const executor = moduleRef.get(SampleActionExecutor) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(executor['bans']).toBeInstanceOf(UserBanService);
     await moduleRef.close();
   });
 

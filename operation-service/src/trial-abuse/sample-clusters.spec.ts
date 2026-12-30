@@ -52,7 +52,11 @@ function factsFor(
   );
 }
 
-const OPTIONS = { successionDays: 14, maxClusterSize: 50 };
+const OPTIONS = {
+  successionDays: 14,
+  maxClusterSize: 50,
+  minBanClusterSize: 3,
+};
 
 const find = (
   redemptions: SampleRedemption[],
@@ -150,8 +154,37 @@ describe('free sample clusters: who belongs together', () => {
     const [cluster] = find(redemptions);
 
     expect(cluster!.memberIds).toEqual(['u1', 'u2', 'u3']);
-    expect(cluster!.rule).toBe('UB-TRIAL-003');
-    expect(cluster!.wouldDo).toBe('ban accounts 2 to 3 and keep the first');
+    // too few under the stricter rule: no ban
+    expect(cluster!.rule).toBeNull();
+    expect(cluster!.wouldDo).toBe(
+      'end the newer samples (accounts u2, u3); Admin decides a ban'
+    );
+  });
+
+  it('would ban accounts 2 to n of three or more on one device', () => {
+    const three = ['u1', 'u2', 'u3'].map((id, i) =>
+      sample(id, i, { deviceHash: 'd' })
+    );
+
+    expect(find(three)[0]).toMatchObject({
+      rule: 'UB-TRIAL-003',
+      wouldDo: 'end the samples of and ban accounts u2, u3',
+    });
+    expect(
+      find(three, {}, { ...OPTIONS, minBanClusterSize: 4 })[0]!.rule
+    ).toBeNull();
+  });
+
+  it('would leave a cluster of the follow-on rule alone to Admin', () => {
+    const pair = [
+      sample('u1', 1, { traitHash: 't' }),
+      sample('u2', 10, { traitHash: 't' }),
+    ];
+
+    expect(find(pair)[0]).toMatchObject({
+      rule: null,
+      wouldDo: 'nothing: Admin decides',
+    });
   });
 
   it('keeps separate groups apart, the older one first', () => {

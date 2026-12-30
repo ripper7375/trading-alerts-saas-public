@@ -147,6 +147,7 @@ import {
   readSampleCluster,
   restoreMemberSample,
 } from '@/lib/sample-code/cluster-actions';
+import { END_SCENARIOS } from '../../../operation-service/test/end-refusal-scenarios';
 
 const DAY = 86_400_000;
 const NOW = new Date('2026-12-30T12:00:00.000Z');
@@ -673,5 +674,145 @@ describe('agreement with the finding', () => {
     expect(source('trial-abuse.worker.ts')).toContain(
       `const PAID_STATUSES = [${list}];`
     );
+  });
+});
+
+describe('the refusals shared with the review job (order T2c)', () => {
+  it.each(END_SCENARIOS.map((s) => [s.name, s] as const))(
+    '%s',
+    async (_name, scenario) => {
+      const id = scenario.first ? 'first' : 'second';
+      const inDays = (n: number): Date => new Date(NOW.getTime() + n * DAY);
+      if (scenario.exempt) tables.subscription.push({ userId: 'third' });
+      if (scenario.slip) {
+        tables.transferOrder.push({ userId: id, status: 'PENDING_REVIEW' });
+      }
+      Object.assign(userRow(id), {
+        ...(scenario.role && { role: scenario.role }),
+        ...(scenario.tier && { tier: scenario.tier }),
+        ...(scenario.trialStatus && { trialStatus: scenario.trialStatus }),
+        ...(scenario.trialEndsInDays !== undefined && {
+          trialEndDate:
+            scenario.trialEndsInDays === null
+              ? null
+              : inDays(scenario.trialEndsInDays),
+        }),
+      });
+      if (scenario.grant === null) {
+        tables.trialGrant = tables.trialGrant.filter((g) => g['userId'] !== id);
+      } else if (scenario.grant) {
+        const { path, endsInDays } = scenario.grant;
+        Object.assign(grantRow(id), {
+          ...(path && { path }),
+          ...(endsInDays !== undefined && { endsAt: inDays(endsInDays) }),
+        });
+      }
+
+      if (scenario.refusal) {
+        await refused(() => end(id), scenario.refusal);
+      } else {
+        await end(id);
+        expect(userRow(id).tier).toBe('FREE');
+      }
+    }
+  );
+});
+
+describe('a sample the review job ended (order T2c)', () => {
+  const at = new Date(NOW.getTime() - 3_600_000).toISOString();
+  const data = (id = 'alert-1'): Row =>
+    rowOf('fraudAlert', id)['additionalData'] as Row;
+
+  /** What the job leaves behind: the account, the grant and its record. */
+  function endedByTheJob(marked = true): void {
+    Object.assign(userRow(), { tier: 'FREE', trialStatus: 'EXPIRED' });
+    grantRow()['excluded'] = 'duplicate';
+    data()['automatic'] = [{ userId: 'second', action: 'ENDED', at, marked }];
+  }
+  const member = async (userId = 'second') =>
+    (await readSampleCluster('alert-1', NOW)).members.find(
+      (m) => m.userId === userId
+    );
+
+  it('is listed as ended automatically, to be restored', async () => {
+    endedByTheJob();
+
+    await expect(member()).resolves.toMatchObject({
+      state: 'ENDED',
+      endedAutomatically: true,
+      suspendedAutomatically: false,
+      canRestore: true,
+    });
+  });
+
+  it('is restored, and the mark the job set is cleared', async () => {
+    endedByTheJob();
+
+    await restore();
+
+    expect(userRow()).toMatchObject({ tier: 'PRO', trialStatus: 'ACTIVE' });
+    expect(grantRow()['excluded']).toBeNull();
+  });
+
+  it('keeps a mark the job did not set', async () => {
+    endedByTheJob(false);
+
+    await restore();
+
+    expect(grantRow()['excluded']).toBe('duplicate');
+  });
+
+  it('is known from another finding of the same accounts', async () => {
+    endedByTheJob();
+    tables.fraudAlert.push({
+      id: 'alert-3',
+      pattern: 'SAMPLE_CODE_CLUSTER',
+      additionalData: structuredClone(data()),
+    });
+    delete data()['automatic'];
+
+    await restore();
+
+    expect(userRow().tier).toBe('PRO');
+  });
+
+  it('is an ordinary Admin end after an Admin restores and ends it', async () => {
+    endedByTheJob();
+    await restore();
+
+    await end();
+
+    await expect(member()).resolves.toMatchObject({
+      state: 'ENDED',
+      endedAutomatically: false,
+    });
+  });
+
+  it('is not restorable again once restored', async () => {
+    endedByTheJob();
+    await restore();
+    // the sample later runs out by itself
+    Object.assign(userRow(), { tier: 'FREE', trialStatus: 'EXPIRED' });
+
+    await refused(() => restore(), 'NOT_ENDED_HERE');
+  });
+
+  it('says which accounts were suspended automatically', async () => {
+    data()['automatic'] = [{ userId: 'third', action: 'BANNED', at }];
+
+    await expect(member('third')).resolves.toMatchObject({
+      state: 'RUNNING',
+      suspendedAutomatically: true,
+    });
+  });
+
+  it('takes an account left to Admin as not ended', async () => {
+    Object.assign(userRow(), { tier: 'FREE', trialStatus: 'EXPIRED' });
+    data()['automatic'] = [{ userId: 'second', action: 'LEFT', at }];
+
+    await expect(member()).resolves.toMatchObject({
+      state: 'OVER',
+      endedAutomatically: false,
+    });
   });
 });

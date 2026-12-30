@@ -133,11 +133,11 @@ describe('GET', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     const body = await response.json();
-    expect(Object.keys(body.settings)).toHaveLength(14);
+    expect(Object.keys(body.settings)).toHaveLength(16);
     expect(body.settings.trialAbuseMode).toMatchObject({
       key: 'trial_abuse.mode',
       valueType: 'string',
-      options: ['off', 'shadow'],
+      options: ['off', 'shadow', 'enforce'],
       value: 'off',
       source: 'default',
     });
@@ -152,6 +152,16 @@ describe('GET', () => {
       value: 50,
       min: 2,
       max: 500,
+    });
+    expect(body.settings.trialAbuseMinBanClusterSize).toMatchObject({
+      key: 'trial_abuse.min_ban_cluster_size',
+      value: 3,
+      min: 3,
+    });
+    expect(body.settings.trialAbuseMaxActionsPerDay).toMatchObject({
+      key: 'trial_abuse.max_actions_per_day',
+      value: 5,
+      max: 5,
     });
     expect(body.settings.linkCheckEnabled).toMatchObject({
       key: 'sample_code_link_check_enabled',
@@ -423,8 +433,16 @@ describe('PATCH', () => {
       },
     ],
     [
-      'a review mode that does not exist yet',
-      { trialAbuseMode: 'enforce', reason: REASON, expectedVersion: null },
+      'a review mode that does not exist',
+      { trialAbuseMode: 'on', reason: REASON, expectedVersion: null },
+    ],
+    [
+      'a ban size below three',
+      { trialAbuseMinBanClusterSize: 2, reason: REASON, expectedVersion: null },
+    ],
+    [
+      'a daily limit above five',
+      { trialAbuseMaxActionsPerDay: 6, reason: REASON, expectedVersion: null },
     ],
     [
       'a window above the limit',

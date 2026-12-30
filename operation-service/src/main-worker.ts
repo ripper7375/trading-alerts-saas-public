@@ -54,7 +54,7 @@ async function bootstrap(): Promise<void> {
   billingScheduler.enable();
   // UB-4d: the "account closed" notices, once a terminate can no longer be undone.
   noticeScheduler.enable();
-  // T2a: records only; with trial_abuse.mode off it reads and writes nothing.
+  // T2a/T2c: with trial_abuse.mode off it reads and writes nothing; only `enforce` acts.
   sampleReviewScheduler.enable();
 
   console.warn('[alert-worker] running');

@@ -31,6 +31,8 @@ const member = (userId: string, over: Record<string, unknown> = {}) => ({
   canEnd: false,
   canRestore: false,
   blocker: null,
+  endedAutomatically: false,
+  suspendedAutomatically: false,
   ...over,
 });
 
@@ -70,6 +72,29 @@ beforeEach(() => {
 });
 
 describe('SampleClusterMembers', () => {
+  it('says what was done automatically', async () => {
+    fetchMock().mockResolvedValue(
+      answer({
+        exemptReasons: [],
+        members: [
+          member('second', {
+            state: 'ENDED',
+            endedAutomatically: true,
+            suspendedAutomatically: true,
+          }),
+        ],
+      })
+    );
+
+    render(<SampleClusterMembers alertId="fa-1" />);
+
+    expect(await screen.findByText('Ended automatically')).toBeInTheDocument();
+    expect(screen.queryByText('Ended by Admin')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Account suspended automatically')
+    ).toBeInTheDocument();
+  });
+
   it('lists the accounts with their sample state', async () => {
     render(<SampleClusterMembers alertId="fa-1" />);
 

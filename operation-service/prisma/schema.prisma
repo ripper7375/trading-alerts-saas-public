@@ -50,6 +50,9 @@ model User {
   // Account status (user-ban system, UB-1a): mirrors prisma/non-market-data/schema.prisma.
   accountStatus        AccountStatus @default(ACTIVE)
   isAffiliate          Boolean   @default(false)
+  // Order T2c: ending a free sample reads and writes the trial state.
+  trialStatus          TrialStatus @default(NOT_STARTED)
+  trialEndDate         DateTime?
   verificationToken    String?   @unique
   resetToken           String?   @unique
   resetTokenExpiry     DateTime?
@@ -65,6 +68,14 @@ model User {
 }
 
 /// Mirrors prisma/non-market-data/schema.prisma's RefreshToken exactly (F23).
+enum TrialStatus {
+  NOT_STARTED
+  ACTIVE
+  EXPIRED
+  CONVERTED
+  CANCELLED
+}
+
 model RefreshToken {
   id          String    @id @default(cuid())
   hashedToken String    @unique
@@ -746,9 +757,9 @@ model SystemConfig {
 }
 
 // Free sample review (src/trial-abuse): narrow mirrors of prisma/non-market-data/schema.prisma,
-// only the columns the hourly job reads, plus what a new FraudAlert needs. SampleCode, TrialGrant
-// and Payment are never written here. __tests__/lib/sample-code/trial-abuse-sync.test.ts compares
-// the declarations.
+// only the columns the hourly job uses. SampleCode, Payment and TransferOrder are never written
+// here; an automatic action marks a TrialGrant (order T2c).
+// __tests__/lib/sample-code/trial-abuse-sync.test.ts compares the declarations.
 
 model SampleCode {
   id                   String    @id @default(cuid())
@@ -762,10 +773,19 @@ model SampleCode {
 }
 
 model TrialGrant {
-  id     String   @id @default(cuid())
-  userId String   @unique
-  path   String
-  endsAt DateTime
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  path      String
+  endsAt    DateTime
+  excluded  String?
+  updatedAt DateTime @updatedAt
+}
+
+/// Order T2c: only whether an account has a slip waiting for review.
+model TransferOrder {
+  id     String @id @default(cuid())
+  userId String
+  status String @default("AWAITING_SLIP")
 }
 
 model Payment {

@@ -4,6 +4,11 @@
  * Admin press calls these. Who is left alone is the definition the finding used
  * (`operation-service/src/trial-abuse`), checked again at the moment of the action.
  *
+ * The review job can end a sample itself (order T2c). It records that on the finding
+ * (`additionalData.automatic`), and such a sample is listed and restored here like one an Admin
+ * ended. `operation-service/test/end-refusal-scenarios.ts` holds the job's refusals and these
+ * together.
+ *
  * Nothing here returns or logs anything about how accounts were linked.
  *
  * @module lib/sample-code/cluster-actions
@@ -53,6 +58,10 @@ export interface SampleMember {
   canRestore: boolean;
   /** Why the sample is left alone, in words for the Admin. */
   blocker: string | null;
+  /** The review job ended this sample, and no Admin has changed it since. */
+  endedAutomatically: boolean;
+  /** The review job suspended this account; User Ban says whether it still is. */
+  suspendedAutomatically: boolean;
 }
 
 export interface SampleClusterView {
@@ -102,7 +111,7 @@ const REFUSALS = {
     message: 'This account has no running free sample',
   },
   NOT_ENDED_HERE: {
-    words: 'not ended by Admin',
+    words: 'not ended here',
     message: 'Only a sample ended here can be restored',
   },
   SAMPLE_PERIOD_OVER: {
@@ -194,7 +203,32 @@ interface Context {
   paying: Set<string>;
   slips: Set<string>;
   /** Accounts whose sample was ended here and not restored since; `marked` = grant marked. */
-  ended: Map<string, { marked: boolean }>;
+  ended: Map<string, { marked: boolean; automatic: boolean }>;
+  suspended: Set<string>;
+}
+
+interface AutomaticRecord {
+  userId?: unknown;
+  action?: unknown;
+  marked?: unknown;
+}
+
+/**
+ * What the review job did to these accounts, from every finding's record: an account can stand in
+ * more than one finding. The job never acts on an account an Admin has ended or restored, so its
+ * end is older than any audit row of the account.
+ */
+async function readAutomatic(db: Db): Promise<AutomaticRecord[]> {
+  const findings = await db.fraudAlert.findMany({
+    where: { pattern: SAMPLE_CLUSTER_PATTERN },
+    select: { additionalData: true },
+  });
+  return findings.flatMap((finding) => {
+    const data = finding.additionalData as { automatic?: unknown } | null;
+    return Array.isArray(data?.automatic)
+      ? (data.automatic as AutomaticRecord[])
+      : [];
+  });
 }
 
 /** The exempt and allow lists and the cluster limit, as the finding's job reads them. */
@@ -295,6 +329,7 @@ async function readContext(
     orderBy: { createdAt: 'asc' },
   });
   const limits = await readLimits(db, now);
+  const automatic = await readAutomatic(db);
 
   const accounts = new Map<string, Account>(
     users.map((user) => [user.id, user])
@@ -317,11 +352,24 @@ async function readContext(
     has((id) => !accounts.has(id)) && 'account not found',
   ].filter((reason): reason is string => typeof reason === 'string');
 
-  const ended = new Map<string, { marked: boolean }>();
+  const ended: Context['ended'] = new Map();
+  const suspended = new Set<string>();
+  for (const entry of automatic) {
+    const userId = entry.userId;
+    if (typeof userId !== 'string') continue;
+    if (entry.action === 'ENDED') {
+      ended.set(userId, { marked: entry.marked === true, automatic: true });
+    } else if (entry.action === 'BANNED') {
+      suspended.add(userId);
+    }
+  }
   for (const row of history) {
     if (row.action === RESELLER_ADMIN_ACTION.SAMPLE_TRIAL_ENDED) {
       const metadata = row.metadata as { marked?: unknown } | null;
-      ended.set(row.entityId, { marked: metadata?.marked === true });
+      ended.set(row.entityId, {
+        marked: metadata?.marked === true,
+        automatic: false,
+      });
     } else {
       ended.delete(row.entityId);
     }
@@ -336,6 +384,7 @@ async function readContext(
     paying,
     slips: new Set(slips.map((row) => row.userId)),
     ended,
+    suspended,
   };
 }
 
@@ -440,6 +489,9 @@ export async function readSampleCluster(
         canEnd: state === 'RUNNING' && !blocked,
         canRestore: state === 'ENDED' && !blocked,
         blocker: blocked?.words ?? null,
+        endedAutomatically:
+          state === 'ENDED' && context.ended.get(userId)?.automatic === true,
+        suspendedAutomatically: context.suspended.has(userId),
       };
     }),
   };

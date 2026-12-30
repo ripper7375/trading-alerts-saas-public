@@ -1,8 +1,9 @@
 /**
- * Order T2a: the free sample review. It reads the redemptions of the last 90 days and records one
- * `FraudAlert` per cluster for the Admin's fraud-alert screen, again only when a cluster gains a
- * member. It changes no user, grant, subscription or ban. With `trial_abuse.mode` off it reads and
- * writes nothing. An alert and a log line hold no hash, address or e-mail.
+ * Orders T2a and T2c: the free sample review. It reads the redemptions of the last 90 days and
+ * records one `FraudAlert` per cluster for the Admin's fraud-alert screen, again only when a
+ * cluster gains a member. In `shadow` it changes no user, grant, subscription or ban; in `enforce`
+ * it hands the findings to `SampleActionExecutor`. With `trial_abuse.mode` off it reads and writes
+ * nothing. An alert and a log line hold no hash, address or e-mail.
  */
 
 import { Injectable, Logger } from '@nestjs/common';
@@ -12,7 +13,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ResellerProfileStore } from '../user-ban/reseller-profile.store';
 import { UserBanConfigService } from '../user-ban/user-ban-config.service';
 
+import { SampleActionExecutor, type Finding } from './sample-action.executor';
 import {
+  exemptReasonsOf,
   findSampleClusters,
   type AccountFacts,
   type AccountLink,
@@ -21,16 +24,14 @@ import {
 } from './sample-clusters';
 import {
   EXEMPT_IDS_KEY,
+  SAMPLE_CLUSTER_PATTERN,
+  SAMPLE_REVIEW_WINDOW_DAYS,
   TRIAL_ABUSE_SETTINGS,
   idListOf,
   trialAbuseModeOf,
   wholeNumberOf,
   type TrialAbuseMode,
 } from './trial-abuse.settings';
-
-export const SAMPLE_CLUSTER_PATTERN = 'SAMPLE_CODE_CLUSTER';
-/** The redeemer's values are purged after this long, so there is nothing older to compare. */
-export const SAMPLE_REVIEW_WINDOW_DAYS = 90;
 
 const DAY_MS = 86_400_000;
 /** A payment that reached the account, whether or not it was later returned. */
@@ -43,11 +44,16 @@ export interface ReviewRunSummary {
   mode: TrialAbuseMode;
   clusters: number;
   recorded: number;
+  /** `enforce` only: how many samples were ended and accounts suspended. */
+  ended?: number;
+  banned?: number;
 }
 
 interface ReviewSettings {
   successionDays: number;
   maxClusterSize: number;
+  minBanClusterSize: number;
+  maxActionsPerDay: number;
   exemptIds: string[];
 }
 
@@ -70,17 +76,22 @@ const linkInWords = (link: AccountLink): string =>
 /** The Admin screen shows the description only, so everything is said here. */
 function describeCluster(
   cluster: SampleCluster,
-  redeemedAt: ReadonlyMap<string, Date>
+  redeemedAt: ReadonlyMap<string, Date>,
+  mode: TrialAbuseMode
 ): string {
   const would = cluster.exemptReasons.length
     ? `nothing would be done, Admin review only (${cluster.exemptReasons.join(', ')})`
-    : `would ${cluster.wouldDo}`;
+    : cluster.wouldDo.startsWith('nothing')
+      ? 'nothing would be done, Admin decides'
+      : `would ${cluster.wouldDo}`;
   const accounts = cluster.memberIds.map(
     (id) => `${id} (sample ${dateInWords.format(redeemedAt.get(id))})`
   );
   const sentences = [
-    'Linked free samples, record only.',
-    `Rule ${cluster.rule}: ${would}.`,
+    mode === 'shadow'
+      ? 'Linked free samples, record only.'
+      : 'Linked free samples.',
+    `${cluster.rule ? `Rule ${cluster.rule}` : 'No rule'}: ${would}.`,
     `Accounts: ${listed(accounts, ', ')}.`,
     `Links: ${listed(cluster.links.map(linkInWords), '; ')}.`,
   ];
@@ -107,13 +118,15 @@ export class TrialAbuseWorker {
   constructor(
     private readonly prisma: PrismaService,
     private readonly banConfig: UserBanConfigService,
-    private readonly resellerProfiles: ResellerProfileStore
+    private readonly resellerProfiles: ResellerProfileStore,
+    private readonly actions: SampleActionExecutor
   ) {}
 
   async run(now: Date = new Date()): Promise<ReviewRunSummary> {
     const mode = await this.mode();
     const summary: ReviewRunSummary = { mode, clusters: 0, recorded: 0 };
     if (mode === 'off') return summary;
+    if (mode === 'enforce') Object.assign(summary, { ended: 0, banned: 0 });
 
     const settings = await this.settings();
     const since = new Date(now.getTime() - SAMPLE_REVIEW_WINDOW_DAYS * DAY_MS);
@@ -127,11 +140,37 @@ export class TrialAbuseWorker {
     );
     const clusters = findSampleClusters(redemptions, facts, settings);
     summary.clusters = clusters.length;
-    summary.recorded = await this.record(clusters, redemptions, since);
-    if (summary.recorded > 0) {
-      this.logger.log(`free sample review recorded ${summary.recorded}`);
+    const { findings, recorded } = await this.record(
+      clusters,
+      redemptions,
+      since,
+      mode
+    );
+    summary.recorded = recorded;
+    if (recorded > 0) {
+      this.logger.log(`free sample review recorded ${recorded}`);
+    }
+    if (mode === 'enforce') {
+      const done = await this.actions.apply({
+        findings,
+        minBanClusterSize: settings.minBanClusterSize,
+        maxActionsPerDay: settings.maxActionsPerDay,
+        exemptionsNow: (memberIds) => this.exemptionsNow(memberIds, now),
+        now,
+      });
+      Object.assign(summary, done);
     }
     return summary;
+  }
+
+  /** Why the cluster is exempt at this moment, from fresh rows and settings. */
+  private async exemptionsNow(
+    memberIds: string[],
+    now: Date
+  ): Promise<string[]> {
+    const { exemptIds, maxClusterSize } = await this.settings();
+    const facts = await this.facts(memberIds, exemptIds, now);
+    return exemptReasonsOf(memberIds, facts, maxClusterSize);
   }
 
   /** Off when the row is missing, holds anything else, or cannot be read. */
@@ -151,11 +190,22 @@ export class TrialAbuseWorker {
   }
 
   private async settings(): Promise<ReviewSettings> {
-    const { successionDays, maxClusterSize } = TRIAL_ABUSE_SETTINGS;
+    const {
+      successionDays,
+      maxClusterSize,
+      minBanClusterSize,
+      maxActionsPerDay,
+    } = TRIAL_ABUSE_SETTINGS;
     const rows = await this.prisma.systemConfig.findMany({
       where: {
         key: {
-          in: [successionDays.key, maxClusterSize.key, EXEMPT_IDS_KEY],
+          in: [
+            successionDays.key,
+            maxClusterSize.key,
+            minBanClusterSize.key,
+            maxActionsPerDay.key,
+            EXEMPT_IDS_KEY,
+          ],
         },
       },
       select: { key: true, value: true },
@@ -170,6 +220,14 @@ export class TrialAbuseWorker {
       maxClusterSize: wholeNumberOf(
         valueOf(maxClusterSize.key),
         maxClusterSize
+      ),
+      minBanClusterSize: wholeNumberOf(
+        valueOf(minBanClusterSize.key),
+        minBanClusterSize
+      ),
+      maxActionsPerDay: wholeNumberOf(
+        valueOf(maxActionsPerDay.key),
+        maxActionsPerDay
       ),
       exemptIds: idListOf(valueOf(EXEMPT_IDS_KEY)),
     };
@@ -255,37 +313,47 @@ export class TrialAbuseWorker {
     );
   }
 
-  /** One alert for each cluster that holds an account no earlier alert put with the others. */
+  /**
+   * One alert for each cluster that holds an account no earlier alert put with the others. Returns
+   * the alert that holds each cluster, the newest one when several do.
+   */
   private async record(
     clusters: SampleCluster[],
     redemptions: SampleRedemption[],
-    since: Date
-  ): Promise<number> {
-    if (clusters.length === 0) return 0;
+    since: Date,
+    mode: TrialAbuseMode
+  ): Promise<{ findings: Finding[]; recorded: number }> {
+    const findings: Finding[] = [];
+    if (clusters.length === 0) return { findings, recorded: 0 };
     // An older alert names only accounts whose sample has left the window.
     const earlier = await this.prisma.fraudAlert.findMany({
       where: { pattern: SAMPLE_CLUSTER_PATTERN, createdAt: { gte: since } },
-      select: { additionalData: true },
+      select: { id: true, additionalData: true },
+      orderBy: { createdAt: 'desc' },
     });
-    const reported = earlier.map(
-      (alert) => new Set(memberIdsOf(alert.additionalData))
-    );
+    const reported = earlier.map((alert) => ({
+      id: alert.id,
+      members: new Set(memberIdsOf(alert.additionalData)),
+    }));
     const redeemedAt = new Map(
       redemptions.map((row) => [row.userId, row.redeemedAt])
     );
 
     let recorded = 0;
     for (const cluster of clusters) {
-      const known = reported.some((members) =>
+      const known = reported.find(({ members }) =>
         cluster.memberIds.every((id) => members.has(id))
       );
-      if (known) continue;
-      await this.prisma.fraudAlert.create({
+      if (known) {
+        findings.push({ cluster, alertId: known.id });
+        continue;
+      }
+      const alert = await this.prisma.fraudAlert.create({
         data: {
           userId: cluster.memberIds[cluster.memberIds.length - 1]!,
           pattern: SAMPLE_CLUSTER_PATTERN,
           severity: cluster.memberIds.length > 2 ? 'HIGH' : 'MEDIUM',
-          description: describeCluster(cluster, redeemedAt),
+          description: describeCluster(cluster, redeemedAt, mode),
           additionalData: {
             rule: cluster.rule,
             wouldDo: cluster.wouldDo,
@@ -295,9 +363,11 @@ export class TrialAbuseWorker {
             exemptReasons: cluster.exemptReasons,
           } as unknown as Prisma.InputJsonValue,
         },
+        select: { id: true },
       });
+      findings.push({ cluster, alertId: alert.id });
       recorded += 1;
     }
-    return recorded;
+    return { findings, recorded };
   }
 }

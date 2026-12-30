@@ -154,7 +154,19 @@ export function SampleClusterMembers({
                 {member.email ?? member.userId}
               </p>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="outline">{stateWords[member.state]}</Badge>
+                <Badge variant="outline">
+                  {member.endedAutomatically
+                    ? t('admin.fraud.sample_ended_auto', 'Ended automatically')
+                    : stateWords[member.state]}
+                </Badge>
+                {member.suspendedAutomatically && (
+                  <Badge variant="destructive">
+                    {t(
+                      'admin.fraud.sample_suspended_auto',
+                      'Account suspended automatically'
+                    )}
+                  </Badge>
+                )}
                 {member.first && (
                   <Badge variant="secondary">
                     {t('admin.fraud.sample_first', 'First redemption')}
