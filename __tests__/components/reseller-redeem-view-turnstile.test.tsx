@@ -7,6 +7,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RedeemView } from '@/components/reseller/redeem-view';
 import { LocaleProvider } from '@/lib/context/locale-context';
 import { LOCALE_STORAGE_KEY } from '@/lib/i18n/locale-resolver';
+import { SAMPLE_CONSENT_VERSION } from '@/lib/sample-code/consent';
 
 import {
   TURNSTILE_TEST_SITE_KEY,
@@ -41,6 +42,10 @@ function mount(): void {
 async function typeCode(value: string): Promise<void> {
   fireEvent.change(await screen.findByRole('textbox'), { target: { value } });
 }
+
+const agree = (): void => {
+  fireEvent.click(screen.getByRole('checkbox'));
+};
 
 const submitButton = (): HTMLElement =>
   screen.getByRole('button', { name: 'Activate PRO' });
@@ -94,6 +99,7 @@ describe('/redeem bot check', () => {
   it('waits for the challenge, sends its token with a sample code and starts a fresh one', async () => {
     mount();
     await typeCode(SAMPLE);
+    agree();
     await waitFor(() => expect(fake.live()).toHaveLength(1));
     expect(submitButton()).toBeDisabled();
 
@@ -102,7 +108,11 @@ describe('/redeem bot check', () => {
     fireEvent.click(submitButton());
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(sentBody()).toEqual({ code: SAMPLE, turnstileToken: 'tok-1' });
+    expect(sentBody()).toEqual({
+      code: SAMPLE,
+      consentVersion: SAMPLE_CONSENT_VERSION,
+      turnstileToken: 'tok-1',
+    });
     expect(await screen.findByTestId('redeem-error')).toHaveTextContent(
       'Security check failed. Please try again.'
     );
@@ -114,9 +124,13 @@ describe('/redeem bot check', () => {
     setTurnstileSiteKey(undefined);
     mount();
     await typeCode(SAMPLE);
+    agree();
     fireEvent.click(submitButton());
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(sentBody()).toEqual({ code: SAMPLE });
+    expect(sentBody()).toEqual({
+      code: SAMPLE,
+      consentVersion: SAMPLE_CONSENT_VERSION,
+    });
     expect(fake.widgets).toHaveLength(0);
   });
 });

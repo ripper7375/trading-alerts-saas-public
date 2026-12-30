@@ -175,6 +175,7 @@ import {
   sampleDeviceHash,
   type SampleRedeemInput,
 } from '@/lib/sample-code/redeem';
+import { SAMPLE_CONSENT_VERSION } from '@/lib/sample-code/consent';
 
 const KEY = 'k'.repeat(32);
 const DAY = 86_400_000;
@@ -255,6 +256,7 @@ async function redeem(
     deviceId: cookies.toString(16).padStart(32, '0'),
     deviceTraits: TRAITS_A,
     userAgent: WINDOWS,
+    consentVersion: SAMPLE_CONSENT_VERSION,
     now: mockClock.now,
     ...over,
   });

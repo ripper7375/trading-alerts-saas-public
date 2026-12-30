@@ -16,6 +16,7 @@ import {
 } from '@/components/reseller/redeem-view';
 import { LocaleProvider } from '@/lib/context/locale-context';
 import { LOCALE_STORAGE_KEY } from '@/lib/i18n/locale-resolver';
+import { SAMPLE_CONSENT_VERSION } from '@/lib/sample-code/consent';
 
 const mockUpdate = jest.fn();
 jest.mock('next-auth/react', () => ({
@@ -86,6 +87,11 @@ beforeEach(() => {
   fetchMock = jest.fn();
   global.fetch = fetchMock as unknown as typeof fetch;
 });
+
+/** The tick a free sample needs before it can be sent. */
+function agree(): void {
+  fireEvent.click(screen.getByRole('checkbox'));
+}
 
 describe('?code= handling (C-05)', () => {
   it('keeps the code in localStorage with the time, and removes it from the address bar', async () => {
@@ -370,6 +376,7 @@ describe('free sample codes (§11.3)', () => {
     });
     mount(true);
     await type(SAMPLE);
+    agree();
     fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
     const card = await screen.findByTestId('redeem-success');
     expect(card).toHaveTextContent(
@@ -432,6 +439,7 @@ describe('free sample codes (§11.3)', () => {
     answer(status, { ok: false, code });
     mount(true);
     await type(SAMPLE);
+    agree();
     fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
     expect(await screen.findByTestId('redeem-error')).toHaveTextContent(text);
     expect(mockUpdate).not.toHaveBeenCalled();
@@ -487,6 +495,7 @@ describe('device traits for a free sample (only while the server collects)', () 
       target: { value: typed },
     });
     expect(mockDigest).not.toHaveBeenCalled();
+    if (looksLikeSampleCode(typed)) agree();
     fireEvent.click(screen.getByRole('button', { name: 'Activate PRO' }));
     await screen.findByTestId('redeem-error');
     const call = fetchMock.mock.calls.find(
@@ -503,7 +512,10 @@ describe('device traits for a free sample (only while the server collects)', () 
     ['the check is not passed', undefined],
     ['the check is off', false],
   ])('computes and sends nothing when %s', async (_label, collect) => {
-    expect(await submit(SAMPLE, collect)).toEqual({ code: SAMPLE });
+    expect(await submit(SAMPLE, collect)).toEqual({
+      code: SAMPLE,
+      consentVersion: SAMPLE_CONSENT_VERSION,
+    });
     expect(mockDigest).not.toHaveBeenCalled();
   });
 
@@ -515,6 +527,7 @@ describe('device traits for a free sample (only while the server collects)', () 
   it('sends the digest with a sample code', async () => {
     expect(await submit(SAMPLE, true)).toEqual({
       code: SAMPLE,
+      consentVersion: SAMPLE_CONSENT_VERSION,
       deviceTraits: DIGEST,
     });
     expect(mockDigest).toHaveBeenCalledTimes(1);
@@ -522,7 +535,98 @@ describe('device traits for a free sample (only while the server collects)', () 
 
   it('handles a browser that gives no digest', async () => {
     mockDigest.mockResolvedValue(null);
-    expect(await submit(SAMPLE, true)).toEqual({ code: SAMPLE });
+    expect(await submit(SAMPLE, true)).toEqual({
+      code: SAMPLE,
+      consentVersion: SAMPLE_CONSENT_VERSION,
+    });
+  });
+});
+
+describe('consent before a free sample (order T2c-1)', () => {
+  const CONSENT =
+    'I agree that DavinTrade collects information about my device and network to limit the free sample to one per person, as described in the Privacy Policy.';
+  const button = (): HTMLElement =>
+    screen.getByRole('button', { name: 'Activate PRO' });
+
+  async function type(value: string): Promise<void> {
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value },
+    });
+  }
+
+  function sentBody(): unknown {
+    const [, init] = fetchMock.mock.calls.at(-1) as [string, { body: string }];
+    return JSON.parse(init.body) as unknown;
+  }
+
+  it('asks for the tick only for a FREE- code, with the policy one click away', async () => {
+    mount(true);
+    await type(CODE);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    await type(SAMPLE);
+    const box = screen.getByRole('checkbox');
+    expect(box).not.toBeChecked();
+    expect(box).toBeRequired();
+    expect(document.querySelector(`label[for="${box.id}"]`)?.textContent).toBe(
+      CONSENT
+    );
+    const policy = screen.getByRole('link', { name: 'Privacy Policy' });
+    expect(policy).toHaveAttribute('href', '/privacy');
+    // a new tab: the typed code is not lost
+    expect(policy).toHaveAttribute('target', '_blank');
+  });
+
+  it('sends nothing and computes nothing until the box is ticked', async () => {
+    answer(429, { ok: false, code: 'SAMPLE_LIMIT_REACHED' });
+    render(
+      <LocaleProvider>
+        <RedeemView signedIn collectDeviceTraits />
+      </LocaleProvider>
+    );
+    await type(SAMPLE);
+    expect(button()).toBeDisabled();
+    fireEvent.submit(screen.getByTestId('redeem-form'));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockDigest).not.toHaveBeenCalled();
+    agree();
+    expect(button()).toBeEnabled();
+  });
+
+  it('sends the version of the text that was agreed to', async () => {
+    answer(429, { ok: false, code: 'SAMPLE_LIMIT_REACHED' });
+    mount(true);
+    await type(SAMPLE);
+    agree();
+    fireEvent.click(button());
+    await screen.findByTestId('redeem-error');
+    expect(sentBody()).toEqual({
+      code: SAMPLE,
+      consentVersion: SAMPLE_CONSENT_VERSION,
+    });
+  });
+
+  it('sends a paid pass code as before, even after the box was ticked', async () => {
+    answer(404, { ok: false, code: 'CODE_INVALID' });
+    mount(true);
+    await type(SAMPLE);
+    agree();
+    await type(CODE);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(button()).toBeEnabled();
+    fireEvent.click(button());
+    await screen.findByTestId('redeem-error');
+    expect(sentBody()).toEqual({ code: CODE });
+  });
+
+  it('has its own words when the server asks for the tick', async () => {
+    answer(400, { ok: false, code: 'CONSENT_REQUIRED' });
+    mount(true);
+    await type(SAMPLE);
+    agree();
+    fireEvent.click(button());
+    expect(await screen.findByTestId('redeem-error')).toHaveTextContent(
+      'Reload this page, tick the box to agree, then try again. The code was not used up.'
+    );
   });
 });
 
