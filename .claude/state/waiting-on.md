@@ -45,15 +45,17 @@ search it with `Grep` instead of bulk-reading.
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set on Vercel, setting them together;
   (3) turn on `sample_code_link_check_enabled` alone, review what it records, then decide on
   `sample_code_link_check_enforce`.
-- **User ban (updated 2026-12-29) - OPEN (Davin):** UB-3e, UB-4a and UB-4b are merged
-  ([PR #721](https://github.com/ripper7375/trading-alerts-saas-public/pull/721),
-  [PR #723](https://github.com/ripper7375/trading-alerts-saas-public/pull/723),
-  [PR #724](https://github.com/ripper7375/trading-alerts-saas-public/pull/724)). Before the UB-4c merge, `UB_KEYRING`
-  must be on Vercel (seen by name on Railway `operation-service` only). Not tried in Production: a partner ban,
-  Terminate, the Stripe actions with the live key (also confirm it has Subscriptions: Write), an admin alert e-mail, an
-  appeal. `operation-service` writes `OutboxEvent` but `prisma/roles/roles.sql` gives `core_app` no grant on it: check
-  before the service moves to that role. The kill switch takes effect only with a later unit. If a ban answers that the
-  gate failed, send it again.
+  The appeal form for suspended accounts uses the same two Turnstile keys.
+- **User ban (updated 2026-12-30) - OPEN (Davin):** UB-4 is merged and deployed
+  ([PR #723](https://github.com/ripper7375/trading-alerts-saas-public/pull/723) to
+  [PR #729](https://github.com/ripper7375/trading-alerts-saas-public/pull/729)), so real e-mails now reach suspended
+  users. Not recorded as tried in Production: a partner ban, Terminate, the closure notice, the Stripe actions with the
+  live key (also confirm it has Subscriptions: Write) and an admin alert e-mail. The non-English appeal and e-mail
+  texts are machine drafts no native reader has seen. The e-mail promises an answer within 3 days as fixed text: edit
+  it if `user_ban.sla.appeal_hours` changes. A user with no saved language is written to in English.
+  `operation-service` writes `OutboxEvent` but `prisma/roles/roles.sql` gives `core_app` no grant on it: check before
+  the service moves to that role. The kill switch takes effect only with a later unit. If a ban answers that the gate
+  failed, send it again.
 - **PRO countdown meter (PR 622) - OPEN (Davin):** on in Production (2026-12-27: no `PRO_COUNTDOWN_ENABLED` on
   Vercel). Its 167 unit tests pass; the e2e spec, the manual checks and the legal reading of Reseller Agreement 8.2 are
   not done. Do them before launch, or set `PRO_COUNTDOWN_ENABLED=false`.

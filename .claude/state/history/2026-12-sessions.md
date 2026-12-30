@@ -10,6 +10,16 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-29 state-gap-closure -->
+
+> **State files reconciled with `main` and Production (2026-12-29), branch `docs/state-gaps-2026-12-29`.**
+> **Needs from Davin:** the open items in [waiting-on](../waiting-on.md).
+> **Changed & verified:** recorded PRs #717, #718, #719 and #720; closed the payout-notice wording, the `wallet()` spec
+> and two migration items; corrected TA-T5 and the build-step migrations. Evidence: `git`, the production migration
+> check, Railway deployment and variable names (no values), CI runs. Local clean-up: two merged branches and the
+> `D:/wt1` worktree with its branch were removed (an empty locked folder `D:\wt1` remains).
+> **Unconfirmed / found:** `<MARKETING_DB>`, Vercel variables and third-party dashboards were not read.
+
 <!-- session 2026-12-29 redeem-page-header -->
 
 > **`/redeem` has the site header again (2026-12-29), branch `fix/redeem-page-header`,

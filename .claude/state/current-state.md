@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-29
+updated_at: 2026-12-30
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -74,10 +74,9 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-29):** UB-1 to UB-3e, the partner money holds, the suspended page and the appeal units UB-4a
-  (service) and UB-4b (admin panel) are merged and deployed. Users cannot send an appeal yet: next is UB-4c (user side,
-  turns appeals on), then UB-4d (e-mails), then free-sample enforcement (T2). Design and orders are private (gitignored
-  folder `davintrade-user-ban/`).
+- **User ban (2026-12-30):** UB-1 to UB-4 are merged and deployed: the service and admin console, the partner money
+  holds, the suspended page, appeals and the e-mails to users. Next is free-sample enforcement (T2), which needs an
+  order Davin approves first. Design and orders are private (gitignored folder `davintrade-user-ban/`).
 - **Reseller public page (2026-12-28):** `/reseller` follows the current workflow
   ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)) and has a new hero
   ([PR #717](https://github.com/ripper7375/trading-alerts-saas-public/pull/717)); `/redeem` has the site header
@@ -89,6 +88,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-30 user-ban-ub4-complete -->
+
+> **User ban: appeals and user e-mails are in Production, so UB-4 is complete (2026-12-30).**
+> **Needs from Davin:** the open items in [waiting-on](./waiting-on.md).
+> **Changed & verified:** PRs #727 (`ff6da4d5b`), #728 (`9490389f3`, a test that a suspended account reached through a
+> linked sign-in is refused) and #729 (`e3a153a21`) are merged; all 6 deployment statuses of the #729 merge commit are
+> success. `UB_KEYRING` is on Vercel (name checked 2026-12-29).
+> **Reported, not re-checked here:** Davin saw a real e-mail arrive, and `operation-service` and its worker logged no
+> error after the deploy (UB-4d session).
+
 <!-- session 2026-12-29 user-ban-ub3e-to-ub4b -->
 
 > **User ban: Stripe actions and the first two appeal units are in Production (2026-12-29).**
@@ -99,13 +108,3 @@ Full historical details of earlier builds live in
 > `RESEND_FROM_EMAIL` and `NEXTAUTH_URL`. No migration or grant in the three.
 > **Unconfirmed / found:** no appeal, Terminate or live-key Stripe action was run in Production; Vercel variables were
 > not read. `i18n-compliance.md` now counts 20 dictionaries, as the code does.
-
-<!-- session 2026-12-29 state-gap-closure -->
-
-> **State files reconciled with `main` and Production (2026-12-29), branch `docs/state-gaps-2026-12-29`.**
-> **Needs from Davin:** the open items in [waiting-on](./waiting-on.md).
-> **Changed & verified:** recorded PRs #717, #718, #719 and #720; closed the payout-notice wording, the `wallet()` spec
-> and two migration items; corrected TA-T5 and the build-step migrations. Evidence: `git`, the production migration
-> check, Railway deployment and variable names (no values), CI runs. Local clean-up: two merged branches and the
-> `D:/wt1` worktree with its branch were removed (an empty locked folder `D:\wt1` remains).
-> **Unconfirmed / found:** `<MARKETING_DB>`, Vercel variables and third-party dashboards were not read.
