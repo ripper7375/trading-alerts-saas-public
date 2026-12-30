@@ -39,12 +39,18 @@ search it with `Grep` instead of bulk-reading.
   (`operation-service` up before the switch; contract v3.4; a public contact per reseller).
 - **AI chat before PRO sales (2026-12-25) - OPEN (Davin):** the landing hero advertises conversational AI as
   pre-launch marketing. Set `REPLY_ENABLED` before PRO is sold.
-- **Free sample codes: before the redemption check goes live (2026-12-25) - OPEN (Davin):** merged
-  ([PR #661](https://github.com/ripper7375/trading-alerts-saas-public/pull/661)), migration applied, both switches
-  off. In this order: (1) publish the privacy text for the device characteristics the check stores; (2) confirm
+- **Free samples: before the link check and the automatic review go on (updated 2026-12-30) - OPEN (Davin):** merged
+  ([PR #661](https://github.com/ripper7375/trading-alerts-saas-public/pull/661) and
+  [PR #731](https://github.com/ripper7375/trading-alerts-saas-public/pull/731) to
+  [PR #734](https://github.com/ripper7375/trading-alerts-saas-public/pull/734)), migration applied, both check switches
+  off and `trial_abuse.mode` = `off`. The privacy text is published. In this order: (1) confirm
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set on Vercel, setting them together;
-  (3) turn on `sample_code_link_check_enabled` alone, review what it records, then decide on
-  `sample_code_link_check_enforce`.
+  (2) turn on `sample_code_link_check_enabled` alone and review what it records, then decide on
+  `sample_code_link_check_enforce`; (3) open the new Admin screens in a browser; (4) set `trial_abuse.mode` to
+  `shadow` with test accounts and review the findings; (5) check the database role of `operation-service` holds the
+  privileges listed in `sample-action.store.ts` (`core_app` in `prisma/roles/roles.sql` does not yet; a missing one
+  stops the job, which logs it); (6) only then `enforce`. A lawyer should read the consent, Privacy and Terms texts,
+  and no native speaker has read the translations.
   The appeal form for suspended accounts uses the same two Turnstile keys.
 - **User ban (updated 2026-12-30) - OPEN (Davin):** UB-4 is merged and deployed
   ([PR #723](https://github.com/ripper7375/trading-alerts-saas-public/pull/723) to
@@ -54,7 +60,8 @@ search it with `Grep` instead of bulk-reading.
   texts are machine drafts no native reader has seen. The e-mail promises an answer within 3 days as fixed text: edit
   it if `user_ban.sla.appeal_hours` changes. A user with no saved language is written to in English.
   `operation-service` writes `OutboxEvent` but `prisma/roles/roles.sql` gives `core_app` no grant on it: check before
-  the service moves to that role. The kill switch takes effect only with a later unit. If a ban answers that the gate
+  the service moves to that role. Of the automatic actions, only the
+  free-sample review reads the kill switch so far. If a ban answers that the gate
   failed, send it again.
 - **PRO countdown meter (PR 622) - OPEN (Davin):** on in Production (2026-12-27: no `PRO_COUNTDOWN_ENABLED` on
   Vercel). Its 167 unit tests pass; the e2e spec, the manual checks and the legal reading of Reseller Agreement 8.2 are

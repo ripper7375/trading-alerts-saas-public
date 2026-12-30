@@ -31,6 +31,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —           | User ban — Stripe actions and the first two appeal units are in Production (2026-12-29).                                                                                                                 |
 | —           | State files reconciled with `main` and Production (2026-12-29), branch `docs/state-gaps-2026-12-29`.                                                                                                     |
 | —           | `/redeem` has the site header again (2026-12-29), branch `fix/redeem-page-header`, [PR #720](https://github.com/ripper7375/trading-alerts-saas-public/pull/720).                                         |
 | ad-hoc      | 2026-12-28 typescript-side-by-side: root type-check on TypeScript 7.1, tools on the 6.0 API, merged (PR 718)                                                                                             |
