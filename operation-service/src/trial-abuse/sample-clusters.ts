@@ -1,9 +1,15 @@
 /**
- * Order T2a: groups free-sample accounts that belong together and says what each rule would do.
- * Pure: the caller reads the rows and records the findings. Nothing here acts on an account.
+ * Orders T2a and T2c: groups free-sample accounts that belong together and says what each rule
+ * would do. Pure: the caller reads the rows and records the findings. Nothing here acts on an
+ * account; `sample-actions.ts` decides what may be done.
  */
 
 const DAY_MS = 86_400_000;
+
+/** The reasons an automatic action rests on, as the finding words them. */
+export const SAME_DEVICE = 'same device';
+export const SAME_TRAITS_AND_NETWORK =
+  'same device characteristics and network';
 
 export interface SampleRedemption {
   userId: string;
@@ -29,6 +35,7 @@ export interface AccountFacts {
 export interface ClusterOptions {
   successionDays: number;
   maxClusterSize: number;
+  minBanClusterSize: number;
 }
 
 export type LinkStrength = 'strong' | 'medium' | 'weak';
@@ -56,7 +63,8 @@ export interface SampleCluster {
   links: AccountLink[];
   /** Shown to Admin only; these join nothing. */
   notCounted: AccountLink[];
-  rule: 'UB-TRIAL-002' | 'UB-TRIAL-003';
+  /** null: the accounts belong together, but no rule names what to do. */
+  rule: 'UB-TRIAL-002' | 'UB-TRIAL-003' | null;
   wouldDo: string;
   /** Any reason here leaves the whole cluster to Admin. */
   exemptReasons: ExemptReason[];
@@ -97,7 +105,7 @@ function compare(
   successionDays: number
 ): Match | null {
   if (same(older.deviceHash, newer.deviceHash)) {
-    return { strength: 'strong', reason: 'same device', counted: true };
+    return { strength: 'strong', reason: SAME_DEVICE, counted: true };
   }
   const sameAddress = same(older.ipHash, newer.ipHash);
   if (
@@ -107,7 +115,7 @@ function compare(
     if (sameAddress || same(older.ipPrefixHash, newer.ipPrefixHash)) {
       return {
         strength: 'strong',
-        reason: 'same device characteristics and network',
+        reason: SAME_TRAITS_AND_NETWORK,
         counted: true,
       };
     }
@@ -133,7 +141,7 @@ function compare(
   return null;
 }
 
-function exemptReasonsOf(
+export function exemptReasonsOf(
   memberIds: string[],
   facts: ReadonlyMap<string, AccountFacts>,
   maxClusterSize: number
@@ -148,11 +156,85 @@ function exemptReasonsOf(
   return reasons;
 }
 
-function wouldDoOf(memberIds: string[], exempt: boolean): string {
-  if (exempt) return 'nothing: Admin review only';
-  return memberIds.length === 2
-    ? `end the newer sample (account ${memberIds[1]})`
-    : `ban accounts 2 to ${memberIds.length} and keep the first`;
+/**
+ * The accounts joined to each other by links of these reasons alone, each group oldest first.
+ * An account no such link reaches is in no group.
+ */
+export function groupsJoinedBy(
+  memberIds: readonly string[],
+  links: readonly AccountLink[],
+  reasons: readonly string[]
+): string[][] {
+  const parents = new Map<string, string>();
+  const rootOf = (id: string): string => {
+    let root = id;
+    while (parents.has(root)) root = parents.get(root)!;
+    return root;
+  };
+  for (const link of links) {
+    if (!reasons.includes(link.reason)) continue;
+    const a = rootOf(link.userIds[0]);
+    const b = rootOf(link.userIds[1]);
+    if (a !== b) parents.set(b, a);
+  }
+  const groups = new Map<string, string[]>();
+  for (const id of memberIds) {
+    const root = rootOf(id);
+    groups.set(root, [...(groups.get(root) ?? []), id]);
+  }
+  return [...groups.values()].filter((group) => group.length > 1);
+}
+
+/**
+ * What the thresholds reach: the samples to end (the newer accounts of each strongly joined
+ * group) and the accounts to ban (only of a large enough group under the stricter rule).
+ */
+export function reachOf(
+  memberIds: readonly string[],
+  links: readonly AccountLink[],
+  minBanClusterSize: number
+): { end: string[]; banGroups: string[][] } {
+  const strong = [SAME_DEVICE, SAME_TRAITS_AND_NETWORK];
+  return {
+    end: groupsJoinedBy(memberIds, links, strong).flatMap((g) => g.slice(1)),
+    banGroups: groupsJoinedBy(memberIds, links, [SAME_DEVICE]).filter(
+      (group) => group.length >= minBanClusterSize
+    ),
+  };
+}
+
+function judge(
+  memberIds: string[],
+  links: AccountLink[],
+  exempt: boolean,
+  minBanClusterSize: number
+): Pick<SampleCluster, 'rule' | 'wouldDo'> {
+  const { end, banGroups } = reachOf(memberIds, links, minBanClusterSize);
+  const banned = banGroups.flatMap((group) => group.slice(1));
+  const rule = banned.length
+    ? 'UB-TRIAL-003'
+    : end.length && memberIds.length === 2
+      ? 'UB-TRIAL-002'
+      : null;
+  if (exempt) return { rule, wouldDo: 'nothing: Admin review only' };
+  if (banned.length) {
+    const onlyEnded = end.filter((id) => !banned.includes(id));
+    const also = onlyEnded.length
+      ? `, end the sample of ${onlyEnded.join(', ')}`
+      : '';
+    return {
+      rule,
+      wouldDo: `end the samples of and ban accounts ${banned.join(', ')}${also}`,
+    };
+  }
+  if (!end.length) return { rule, wouldDo: 'nothing: Admin decides' };
+  if (memberIds.length === 2) {
+    return { rule, wouldDo: `end the newer sample (account ${end[0]})` };
+  }
+  return {
+    rule,
+    wouldDo: `end the newer samples (accounts ${end.join(', ')}); Admin decides a ban`,
+  };
 }
 
 export function findSampleClusters(
@@ -215,12 +297,17 @@ export function findSampleClusters(
         facts,
         options.maxClusterSize
       );
+      const links = counted.filter(touches);
       return {
         memberIds,
-        links: counted.filter(touches),
+        links,
         notCounted: notCounted.filter(touches),
-        rule: memberIds.length === 2 ? 'UB-TRIAL-002' : 'UB-TRIAL-003',
-        wouldDo: wouldDoOf(memberIds, exemptReasons.length > 0),
+        ...judge(
+          memberIds,
+          links,
+          exemptReasons.length > 0,
+          options.minBanClusterSize
+        ),
         exemptReasons,
       };
     });

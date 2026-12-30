@@ -8,6 +8,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 import type { ResellerProfileStore } from '../user-ban/reseller-profile.store';
 import { UserBanConfigService } from '../user-ban/user-ban-config.service';
 
+import type { SampleActionExecutor } from './sample-action.executor';
 import { TrialAbuseScheduler } from './trial-abuse.scheduler';
 import { TrialAbuseWorker } from './trial-abuse.worker';
 
@@ -100,10 +101,12 @@ function harness(tables: Tables = {}) {
           .filter((id) => ids.includes(id))
       ),
   } as unknown as ResellerProfileStore;
+  // shadow and off never reach it: a call here fails the test
   const worker = new TrialAbuseWorker(
     prisma,
     new UserBanConfigService(prisma),
-    resellers
+    resellers,
+    {} as unknown as SampleActionExecutor
   );
   return { db, worker };
 }
@@ -120,10 +123,7 @@ describe('TrialAbuseWorker: the mode', () => {
   it.each<[string, Row[]]>([
     ['there is no row', []],
     ['it says off', [config('trial_abuse.mode', 'off')]],
-    [
-      'it says enforce, which does not exist yet',
-      [config('trial_abuse.mode', 'enforce')],
-    ],
+    ['it says on', [config('trial_abuse.mode', 'on')]],
     ['it holds nonsense', [config('trial_abuse.mode', 'yes')]],
   ])('reads and writes nothing when %s', async (_label, settings) => {
     const h = harness({ settings });
@@ -198,7 +198,11 @@ describe('TrialAbuseWorker: a finding', () => {
     await h.worker.run(NOW);
 
     expect(alerts(h)[0]).toMatchObject({ userId: 'u3', severity: 'HIGH' });
-    expect(data(alerts(h)[0]!)['rule']).toBe('UB-TRIAL-003');
+    // no rule bans this group
+    expect(data(alerts(h)[0]!)['rule']).toBeNull();
+    expect(alerts(h)[0]!['description']).toContain(
+      'No rule: would end the newer samples (accounts u2, u3); Admin decides a ban.'
+    );
   });
 
   it('puts no hash, address or e-mail in the alert', async () => {

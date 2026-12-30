@@ -104,6 +104,9 @@ export const FAKE_TABLES = [
   'trialGrant',
   'payment',
   'fraudAlert',
+  // order T2c: what an automatic action reads and writes
+  'transferOrder',
+  'userPreferences',
 ] as const;
 
 export type FakeTable = (typeof FAKE_TABLES)[number];
@@ -116,6 +119,7 @@ const SCHEMA_DEFAULTS: Partial<Record<FakeTable, () => Row>> = {
     addendum: null,
     submittedAt: new Date(),
   }),
+  fraudAlert: () => ({ status: 'PENDING' }),
 };
 
 interface Args {
@@ -147,6 +151,8 @@ export interface UserBanDbFake {
   rows: (table: FakeTable) => Row[];
   /** The next write of this kind (for example `outboxEvent.create`) throws once. */
   failNext: (operation: string) => void;
+  /** Runs once, just before the next statement of this kind: a change behind the reader. */
+  beforeNext: (operation: string, work: () => void) => void;
   /** Every statement in order; statements inside a transaction start with `tx:`. */
   log: string[];
 }
@@ -162,8 +168,15 @@ export function createUserBanDbFake(
   let depth = 0;
   let nextId = 1;
 
+  const hooks = new Map<string, () => void>();
+
   function step(operation: string): void {
     log.push(depth > 0 ? `tx:${operation}` : operation);
+    const hook = hooks.get(operation);
+    if (hook) {
+      hooks.delete(operation);
+      hook();
+    }
     if (failures.delete(operation)) {
       throw new Error(`user-ban-db-fake: forced failure of ${operation}`);
     }
@@ -263,6 +276,7 @@ export function createUserBanDbFake(
     },
     rows: (table) => state[table],
     failNext: (operation) => failures.add(operation),
+    beforeNext: (operation, work) => hooks.set(operation, work),
     log,
   };
 }

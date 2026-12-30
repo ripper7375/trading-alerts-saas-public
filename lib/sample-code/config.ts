@@ -18,7 +18,9 @@
  *
  * The `trial_abuse.*` keys are read by `operation-service` (`src/trial-abuse`), which keeps its
  * own copy of their keys, defaults and bounds; a test compares the two. The mode is off unless
- * the row says `shadow`.
+ * the row says `shadow` (records findings) or `enforce` (also ends samples and suspends
+ * accounts). The smallest group that is suspended can only be raised, and the daily limit only
+ * lowered.
  *
  * @module lib/sample-code/config
  */
@@ -44,7 +46,9 @@ export type SampleCodeNumberSettingName =
   | 'ipAlertThreshold24h'
   | 'ipBlockThreshold24h'
   | 'trialAbuseSuccessionDays'
-  | 'trialAbuseMaxClusterSize';
+  | 'trialAbuseMaxClusterSize'
+  | 'trialAbuseMinBanClusterSize'
+  | 'trialAbuseMaxActionsPerDay';
 
 export type SampleCodeBooleanSettingName =
   | 'enabled'
@@ -205,9 +209,9 @@ export const SAMPLE_CODE_SETTING_DEFINITIONS: Record<
     key: 'trial_abuse.mode',
     valueType: 'string',
     default: 'off',
-    options: ['off', 'shadow'],
+    options: ['off', 'shadow', 'enforce'],
     description:
-      'Free sample review, hourly: off reads and writes nothing; shadow records findings as fraud alerts and changes no account.',
+      'Free sample review, hourly: off reads and writes nothing; shadow records findings as fraud alerts and changes no account; enforce also ends extra samples and suspends accounts by itself, unless the user-ban kill switch is on.',
   },
   trialAbuseSuccessionDays: {
     key: 'trial_abuse.succession_days',
@@ -226,6 +230,24 @@ export const SAMPLE_CODE_SETTING_DEFINITIONS: Record<
     description:
       'Free sample review: a group of more accounts than this is left to Admin.',
   },
+  trialAbuseMinBanClusterSize: {
+    key: 'trial_abuse.min_ban_cluster_size',
+    valueType: 'number',
+    default: 3,
+    min: 3,
+    max: 500,
+    description:
+      'Free sample review, enforce: the smallest group of accounts that is suspended.',
+  },
+  trialAbuseMaxActionsPerDay: {
+    key: 'trial_abuse.max_actions_per_day',
+    valueType: 'number',
+    default: 5,
+    min: 1,
+    max: 5,
+    description:
+      'Free sample review, enforce: how many accounts may be acted on in 24 hours; the rest are left to Admin.',
+  },
 };
 
 export const SAMPLE_CODE_SETTING_NAMES: SampleCodeSettingName[] = [
@@ -243,6 +265,8 @@ export const SAMPLE_CODE_SETTING_NAMES: SampleCodeSettingName[] = [
   'trialAbuseMode',
   'trialAbuseSuccessionDays',
   'trialAbuseMaxClusterSize',
+  'trialAbuseMinBanClusterSize',
+  'trialAbuseMaxActionsPerDay',
 ];
 
 export const SAMPLE_CODE_SETTING_KEY_LIST: string[] =

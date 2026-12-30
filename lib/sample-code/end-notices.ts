@@ -1,6 +1,8 @@
 /**
- * The in-app notices for a free sample an Admin ended or restored, in the account's language.
+ * The in-app notices for a free sample that was ended or restored, in the account's language.
  * They are stored as text, so they are written in that language when they are made.
+ * `operation-service/src/trial-abuse/end-notices.ts` is a copy for the review job, which ends
+ * samples too; a test fails when the two differ.
  *
  * @module lib/sample-code/end-notices
  */
