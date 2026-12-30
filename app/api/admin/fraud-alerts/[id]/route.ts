@@ -8,6 +8,7 @@ import {
   blockUserFromFraudAlert,
 } from '@/lib/fraud/fraud-detection.service';
 import { prisma } from '@/lib/db/prisma';
+import { SAMPLE_CLUSTER_PATTERN } from '@/lib/sample-code/cluster-actions';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // VALIDATION SCHEMAS
@@ -143,6 +144,21 @@ export async function PATCH(
 
     if (!existingAlert) {
       return NextResponse.json({ error: 'Alert not found' }, { status: 404 });
+    }
+
+    // A cluster finding is filed under one of several accounts, perhaps a paying one: Block here
+    // would lock it with no notice and no appeal. Banning is done on /admin/user-ban.
+    if (
+      status === 'BLOCKED' &&
+      existingAlert.pattern === SAMPLE_CLUSTER_PATTERN
+    ) {
+      return NextResponse.json(
+        {
+          error: 'Block is not available for this finding. Use User Ban.',
+          code: 'BLOCK_NOT_ALLOWED',
+        },
+        { status: 409 }
+      );
     }
 
     // If blocking user, use special function

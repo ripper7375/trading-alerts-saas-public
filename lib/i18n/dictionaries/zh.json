@@ -6136,6 +6136,7 @@
   "terms.refunds_trial": "PRO 新订阅用户可在付费前免费试用 PRO {trialDays} 天。在试用期结束前取消，不会向您收费。",
   "terms.refunds_no_refund": "已支付的款项不予退还，包括计费周期中未使用的部分，法律另有要求的除外。",
   "terms.refunds_cancel": "您可以随时在“设置 → 账单”中取消续订。PRO 将保留至您已付费周期结束。",
+  "terms.one_free_period": "每人（包括其所有账户）只能享有一次 PRO 免费期（试用或体验）。我们可以终止额外的免费期，之后该账户将继续使用 FREE 方案。",
   "legal.no_execution": "DavinTrade 不是经纪商。它不下任何订单，不持有客户资金，也不连接任何经纪账户。",
   "legal.support": "客户支持",
   "positioning.title": "DavinTrade 是什么，不是什么",

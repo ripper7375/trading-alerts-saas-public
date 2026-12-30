@@ -68,6 +68,9 @@ export const RESELLER_ADMIN_ACTION = {
   SAMPLE_CODE_HANDED_OUT: 'SAMPLE_CODE_HANDED_OUT',
   // Free sample codes (Milestone 2): written with actorRole 'USER'.
   SAMPLE_CODE_REDEEMED: 'SAMPLE_CODE_REDEEMED',
+  // An Admin ended or gave back one account's sample (`entityType` 'User').
+  SAMPLE_TRIAL_ENDED: 'SAMPLE_TRIAL_ENDED',
+  SAMPLE_TRIAL_RESTORED: 'SAMPLE_TRIAL_RESTORED',
 } as const;
 
 export interface AuditInput {

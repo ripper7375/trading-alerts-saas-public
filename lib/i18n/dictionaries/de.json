@@ -6136,6 +6136,7 @@
   "terms.refunds_trial": "Neue PRO-Abonnenten können PRO vor der ersten Zahlung {trialDays} Tage lang kostenlos testen. Wenn Sie vor Ende des Testzeitraums kündigen, wird Ihnen nichts berechnet.",
   "terms.refunds_no_refund": "Zahlungen werden nicht erstattet, auch nicht für den ungenutzten Teil eines Abrechnungszeitraums, es sei denn, das Gesetz schreibt dies vor.",
   "terms.refunds_cancel": "Sie können die Verlängerung jederzeit unter Einstellungen → Abrechnung kündigen. PRO bleibt bis zum Ende des bezahlten Zeitraums aktiv.",
+  "terms.one_free_period": "Pro Person gibt es einen kostenlosen PRO-Zeitraum (Test oder Probeangebot), über alle Konten hinweg. Wir können einen zusätzlichen kostenlosen Zeitraum beenden; das Konto läuft dann im FREE-Tarif weiter.",
   "legal.no_execution": "DavinTrade ist kein Broker. Es führt keine Aufträge aus, verwahrt keine Kundengelder und ist mit keinem Brokerkonto verbunden.",
   "legal.support": "Hilfe und Kontakt",
   "positioning.title": "Was DavinTrade ist und was nicht",

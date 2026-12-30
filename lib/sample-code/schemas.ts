@@ -45,6 +45,14 @@ export const revokeSampleSchema = z
   .object({ reason: z.string().trim().min(10).max(1000) })
   .strict();
 
+/** Ending or restoring one account's sample from a cluster finding (order T2b). */
+export const sampleMemberActionSchema = z
+  .object({
+    userId: z.string().min(1).max(64),
+    reason: z.string().trim().min(10).max(1000),
+  })
+  .strict();
+
 export const handedOutSchema = z
   .object({ note: z.string().trim().max(80).optional() })
   .strict();

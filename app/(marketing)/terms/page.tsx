@@ -128,6 +128,12 @@ export default async function TermsPage() {
                   </p>
                 </>
               )}
+              <p>
+                {t(
+                  'terms.one_free_period',
+                  'One free PRO period (trial or sample) is available per person, across all accounts. We may end an additional free period; the account then continues on the Free plan.'
+                )}
+              </p>
               <h3
                 id="refunds"
                 className="scroll-mt-24 pt-2 text-sm font-bold text-slate-900 dark:text-slate-100"
