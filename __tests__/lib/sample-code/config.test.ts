@@ -60,7 +60,59 @@ describe('definitions', () => {
       ['sample_code_link_check_enabled', false],
       ['sample_code_link_check_enforce', false],
       ['sample_code_link_check_exempt_user_ids', ''],
+      ['trial_abuse.mode', 'off'],
+      ['trial_abuse.succession_days', 14, 0, 90],
+      ['trial_abuse.max_cluster_size', 50, 2, 500],
     ]);
+  });
+});
+
+describe('the free sample review settings (order T2a)', () => {
+  const rows = (mode: string) => [{ key: 'trial_abuse.mode', value: mode }];
+
+  it('is off when there is no row', () => {
+    const resolved = resolveSampleCodeSettings([], undefined);
+    expect(resolved.settings.trialAbuseMode).toEqual({
+      key: 'trial_abuse.mode',
+      value: 'off',
+      source: 'default',
+    });
+  });
+
+  it.each([
+    ['shadow', 'shadow', 'database'],
+    [' SHADOW ', 'shadow', 'database'],
+    ['off', 'off', 'database'],
+    ['enforce', 'off', 'invalid'],
+    ['true', 'off', 'invalid'],
+    ['', 'off', 'invalid'],
+  ])('reads %j as %s', (raw, value, source) => {
+    const setting = resolveSampleCodeSettings(rows(raw), undefined).settings
+      .trialAbuseMode;
+    expect(setting.value).toBe(value);
+    expect(setting.source).toBe(source);
+  });
+
+  it('takes both numbers from the database when they are in bounds', () => {
+    const resolved = resolveSampleCodeSettings(
+      [
+        { key: 'trial_abuse.succession_days', value: '21' },
+        { key: 'trial_abuse.max_cluster_size', value: '12' },
+      ],
+      undefined
+    );
+    expect(resolved.settings.trialAbuseSuccessionDays.value).toBe(21);
+    expect(resolved.settings.trialAbuseMaxClusterSize.value).toBe(12);
+  });
+
+  it.each([
+    ['trialAbuseSuccessionDays', '91'],
+    ['trialAbuseSuccessionDays', '-1'],
+    ['trialAbuseSuccessionDays', '1.5'],
+    ['trialAbuseMaxClusterSize', '1'],
+    ['trialAbuseMaxClusterSize', '501'],
+  ] as const)('refuses %s = %p', (name, raw) => {
+    expect(parseSampleCodeSettingValue(name, raw)).toBeUndefined();
   });
 });
 
@@ -220,8 +272,10 @@ describe('readers', () => {
     mockFindMany.mockResolvedValue([]);
     await getSampleCodeSettings();
     const keys = mockFindMany.mock.calls[0][0].where.key.in as string[];
-    expect(keys).toHaveLength(11);
-    expect(keys.every((k) => k.startsWith('sample_code_'))).toBe(true);
+    expect(keys).toHaveLength(14);
+    expect(keys.every((k) => /^(sample_code_|trial_abuse\.)/.test(k))).toBe(
+      true
+    );
   });
 
   it('honours the env kill switch from the process environment', async () => {

@@ -745,6 +745,61 @@ model SystemConfig {
   @@index([key])
 }
 
+// Free sample review (src/trial-abuse): narrow mirrors of prisma/non-market-data/schema.prisma,
+// only the columns the hourly job reads, plus what a new FraudAlert needs. SampleCode, TrialGrant
+// and Payment are never written here. __tests__/lib/sample-code/trial-abuse-sync.test.ts compares
+// the declarations.
+
+model SampleCode {
+  id                   String    @id @default(cuid())
+  redeemedByUserId     String?
+  redeemedAt           DateTime?
+  redeemerIpHash       String?
+  redeemerDeviceHash   String?
+  redeemerFpHash       String?
+  redeemerOsFamily     String?
+  redeemerIpPrefixHash String?
+}
+
+model TrialGrant {
+  id     String   @id @default(cuid())
+  userId String   @unique
+  path   String
+  endsAt DateTime
+}
+
+model Payment {
+  id     String @id @default(cuid())
+  userId String
+  status String
+}
+
+enum FraudAlertStatus {
+  PENDING
+  REVIEWED
+  DISMISSED
+  BLOCKED
+}
+
+enum FraudAlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model FraudAlert {
+  id             String             @id @default(cuid())
+  userId         String
+  pattern        String
+  severity       FraudAlertSeverity
+  status         FraudAlertStatus   @default(PENDING)
+  description    String
+  additionalData Json?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+}
+
 // User-ban write path (UB-2b): the two tables the ban transaction also writes. Narrow mirrors of
 // prisma/non-market-data/schema.prisma: only the columns this service reads or writes.
 

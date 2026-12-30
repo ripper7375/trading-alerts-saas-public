@@ -45,6 +45,28 @@ describe('ResellerProfileStore', () => {
     await expect(store.read(transaction().tx, 'u1')).resolves.toBeNull();
   });
 
+  it('names which of some users have a profile, reading only the id (order T2a)', async () => {
+    const t = transaction([{ userId: 'u2' }]);
+
+    await expect(store.userIdsAmong(t.tx, ['u1', 'u2'])).resolves.toEqual(
+      new Set(['u2'])
+    );
+
+    const call = t.$queryRaw.mock.calls[0] as unknown[];
+    expect(sql(call)).toBe(
+      'SELECT "userId" FROM "ResellerProfile" WHERE "userId" IN (?)'
+    );
+    expect((call[1] as { values: unknown[] }).values).toEqual(['u1', 'u2']);
+  });
+
+  it('asks nothing for an empty list', async () => {
+    const t = transaction();
+
+    await expect(store.userIdsAmong(t.tx, [])).resolves.toEqual(new Set());
+
+    expect(t.$queryRaw).not.toHaveBeenCalled();
+  });
+
   it('writes only the status columns and updatedAt, with parameters', async () => {
     const t = transaction();
     const at = new Date('2026-12-25T10:00:00Z');

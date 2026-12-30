@@ -24,6 +24,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { RedisModule } from './redis/redis.module';
 import { TierModule } from './tier/tier.module';
+import { TrialAbuseModule } from './trial-abuse/trial-abuse.module';
 import { UserBanModule } from './user-ban/user-ban.module';
 import { UsersModule } from './users/users.module';
 
@@ -61,6 +62,7 @@ import { UsersModule } from './users/users.module';
     MarketDataModule,
     RealtimeModule,
     UserBanModule,
+    TrialAbuseModule,
   ],
   providers: [
     {
