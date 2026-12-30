@@ -1,10 +1,10 @@
 /**
  * Free sample program settings API (Free sample codes, Milestone 1)
  *
- * GET   /api/admin/settings/sample-codes — the 11 `sample_code_*` settings, each
- *       with its `source` (`database | default | invalid`), bounds and who last
- *       changed it, the env kill-switch state, the last 10 changes and an
- *       optimistic-concurrency `version`.
+ * GET   /api/admin/settings/sample-codes — the 14 `sample_code_*` and
+ *       `trial_abuse.*` settings, each with its `source` (`database | default |
+ *       invalid`), bounds and who last changed it, the env kill-switch state, the
+ *       last 10 changes and an optimistic-concurrency `version`.
  * PATCH /api/admin/settings/sample-codes — change one or more settings. `reason`
  *       is required; a stale `expectedVersion` returns 409 `SETTINGS_STALE`.
  *       Inside ONE `$transaction` the route re-reads the rows, re-checks the
@@ -49,6 +49,9 @@ function fieldSchema(name: SampleCodeSettingName): z.ZodTypeAny {
   if (definition.valueType === 'boolean') return z.boolean();
   if (definition.valueType === 'number') {
     return z.number().int().min(definition.min).max(definition.max);
+  }
+  if ('options' in definition) {
+    return z.enum(definition.options as [string, ...string[]]);
   }
   // Stored normalised, so the history shows what will really apply.
   return z
@@ -122,6 +125,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
         ...(definition.valueType === 'number'
           ? { min: definition.min, max: definition.max }
           : {}),
+        ...('options' in definition ? { options: definition.options } : {}),
         source: setting.source,
         ...(setting.invalidStoredValue !== undefined
           ? { invalidStoredValue: setting.invalidStoredValue }

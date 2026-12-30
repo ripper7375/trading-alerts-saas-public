@@ -4,8 +4,9 @@
 
 /**
  * User-ban system (UB-2b): operation-service declares no Reseller model, so it reads and writes
- * `ResellerProfile` with two raw statements. Nothing else checks those names against the schema in
- * CI, and a ban of a reseller would fail on a renamed column.
+ * `ResellerProfile` with raw statements (two for a ban, and one of the free sample review that
+ * reads `userId`). Nothing else checks those names against the schema in CI, and a ban of a
+ * reseller would fail on a renamed column.
  */
 
 import { readFileSync } from 'fs';
@@ -31,9 +32,9 @@ const columns = [
 ];
 
 describe('the raw ResellerProfile statements and the schema', () => {
-  it('finds the model, both statements and their columns', () => {
+  it('finds the model, every statement and their columns', () => {
     expect(model).toBeDefined();
-    expect(statements).toHaveLength(2);
+    expect(statements).toHaveLength(3);
     expect(columns.sort()).toEqual([
       'status',
       'suspendedAt',

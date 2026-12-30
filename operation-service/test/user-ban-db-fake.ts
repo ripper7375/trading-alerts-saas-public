@@ -99,6 +99,11 @@ export const FAKE_TABLES = [
   'accountDeletionRequest',
   'systemConfig',
   'notification',
+  // order T2a: the free sample review
+  'sampleCode',
+  'trialGrant',
+  'payment',
+  'fraudAlert',
 ] as const;
 
 export type FakeTable = (typeof FAKE_TABLES)[number];

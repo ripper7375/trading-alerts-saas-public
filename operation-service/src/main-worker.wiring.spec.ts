@@ -41,6 +41,13 @@ describe('main-worker.ts wiring', () => {
     expect(mainSource).not.toMatch(/BanBillingScheduler/);
   });
 
+  it('starts the free sample review (T2a) here, and only here', () => {
+    expect(source).toMatch(/app\.get\(TrialAbuseScheduler\)/);
+    expect(source).toMatch(/sampleReviewScheduler\.enable\(\)/);
+    const mainSource = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+    expect(mainSource).not.toMatch(/TrialAbuseScheduler/);
+  });
+
   it('starts the user-ban closure notices (UB-4d) here, and only here', () => {
     expect(source).toMatch(/app\.get\(BanNoticeScheduler\)/);
     expect(source).toMatch(/noticeScheduler\.enable\(\)/);

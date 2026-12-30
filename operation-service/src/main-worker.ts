@@ -9,6 +9,7 @@ import { AlertCronScheduler } from './alert-engine/alert-cron.scheduler';
 import { AlertWorkerService } from './alert-engine/alert-worker.service';
 import { AppModule } from './app.module';
 import { PinoLoggerService } from './common/logging/logging.service';
+import { TrialAbuseScheduler } from './trial-abuse/trial-abuse.scheduler';
 import { BanBillingScheduler } from './user-ban/ban-billing.scheduler';
 import { BanNoticeScheduler } from './user-ban/ban-notice.scheduler';
 
@@ -43,6 +44,7 @@ async function bootstrap(): Promise<void> {
   const deletionScheduler = app.get(AccountDeletionScheduler);
   const billingScheduler = app.get(BanBillingScheduler);
   const noticeScheduler = app.get(BanNoticeScheduler);
+  const sampleReviewScheduler = app.get(TrialAbuseScheduler);
 
   await worker.start();
   scheduler.enable();
@@ -52,6 +54,8 @@ async function bootstrap(): Promise<void> {
   billingScheduler.enable();
   // UB-4d: the "account closed" notices, once a terminate can no longer be undone.
   noticeScheduler.enable();
+  // T2a: records only; with trial_abuse.mode off it reads and writes nothing.
+  sampleReviewScheduler.enable();
 
   console.warn('[alert-worker] running');
 }

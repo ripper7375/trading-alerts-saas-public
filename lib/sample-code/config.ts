@@ -1,6 +1,7 @@
 /**
- * Free sample program settings: the single reader for the `sample_code_*` SystemConfig keys
- * (`category: 'sample_code'`, blueprint §6.1, defaults approved by Davin 2026-12-22).
+ * Free sample program settings: the single reader for the `sample_code_*` and `trial_abuse.*`
+ * SystemConfig keys (`category: 'sample_code'`, blueprint §6.1, defaults approved by Davin
+ * 2026-12-22).
  *
  * None of these is money, so every key has a code default: a missing row reads as `default`, an
  * unparseable or out-of-bounds row as `invalid` (the default applies). The program is off unless
@@ -12,8 +13,12 @@
  * the program is on.
  *
  * The link check (`sample_code_link_check_*`) has its own two switches, both off by default:
- * `enabled` collects and records, `enforce` also refuses. Its exempt list is the one `string`
- * setting: user ids separated by commas.
+ * `enabled` collects and records, `enforce` also refuses. Its exempt list is a `string` setting:
+ * user ids separated by commas.
+ *
+ * The `trial_abuse.*` keys are read by `operation-service` (`src/trial-abuse`), which keeps its
+ * own copy of their keys, defaults and bounds; a test compares the two. The mode is off unless
+ * the row says `shadow`.
  *
  * @module lib/sample-code/config
  */
@@ -37,7 +42,9 @@ export type SampleCodeNumberSettingName =
   | 'maxOutstandingPerReseller'
   | 'maxRedemptionsPerDevice'
   | 'ipAlertThreshold24h'
-  | 'ipBlockThreshold24h';
+  | 'ipBlockThreshold24h'
+  | 'trialAbuseSuccessionDays'
+  | 'trialAbuseMaxClusterSize';
 
 export type SampleCodeBooleanSettingName =
   | 'enabled'
@@ -46,10 +53,13 @@ export type SampleCodeBooleanSettingName =
 
 export type SampleCodeStringSettingName = 'linkCheckExemptUserIds';
 
+export type SampleCodeChoiceSettingName = 'trialAbuseMode';
+
 export type SampleCodeSettingName =
   | SampleCodeBooleanSettingName
   | SampleCodeNumberSettingName
-  | SampleCodeStringSettingName;
+  | SampleCodeStringSettingName
+  | SampleCodeChoiceSettingName;
 
 export interface BooleanSampleCodeSettingDefinition {
   key: string;
@@ -77,10 +87,20 @@ export interface StringSampleCodeSettingDefinition {
   description: string;
 }
 
+/** One of a fixed list of words (stored as `string`, like the reseller settings' choices). */
+export interface ChoiceSampleCodeSettingDefinition {
+  key: string;
+  valueType: 'string';
+  default: string;
+  options: readonly string[];
+  description: string;
+}
+
 export type SampleCodeSettingDefinition =
   | BooleanSampleCodeSettingDefinition
   | NumberSampleCodeSettingDefinition
-  | StringSampleCodeSettingDefinition;
+  | StringSampleCodeSettingDefinition
+  | ChoiceSampleCodeSettingDefinition;
 
 /** A user id (cuid and the like): nothing that could be an address or a name. */
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -90,7 +110,8 @@ export const SAMPLE_CODE_SETTING_DEFINITIONS: Record<
   BooleanSampleCodeSettingDefinition
 > &
   Record<SampleCodeNumberSettingName, NumberSampleCodeSettingDefinition> &
-  Record<SampleCodeStringSettingName, StringSampleCodeSettingDefinition> = {
+  Record<SampleCodeStringSettingName, StringSampleCodeSettingDefinition> &
+  Record<SampleCodeChoiceSettingName, ChoiceSampleCodeSettingDefinition> = {
   enabled: {
     key: 'sample_code_program_enabled',
     valueType: 'boolean',
@@ -180,6 +201,31 @@ export const SAMPLE_CODE_SETTING_DEFINITIONS: Record<
     description:
       'Up to 50 user ids (comma separated) whose redemptions are not compared: never refused, no alert.',
   },
+  trialAbuseMode: {
+    key: 'trial_abuse.mode',
+    valueType: 'string',
+    default: 'off',
+    options: ['off', 'shadow'],
+    description:
+      'Free sample review, hourly: off reads and writes nothing; shadow records findings as fraud alerts and changes no account.',
+  },
+  trialAbuseSuccessionDays: {
+    key: 'trial_abuse.succession_days',
+    valueType: 'number',
+    default: 14,
+    min: 0,
+    max: 90,
+    description: 'Free sample review: the follow-on window in days.',
+  },
+  trialAbuseMaxClusterSize: {
+    key: 'trial_abuse.max_cluster_size',
+    valueType: 'number',
+    default: 50,
+    min: 2,
+    max: 500,
+    description:
+      'Free sample review: a group of more accounts than this is left to Admin.',
+  },
 };
 
 export const SAMPLE_CODE_SETTING_NAMES: SampleCodeSettingName[] = [
@@ -194,6 +240,9 @@ export const SAMPLE_CODE_SETTING_NAMES: SampleCodeSettingName[] = [
   'linkCheckEnabled',
   'linkCheckEnforce',
   'linkCheckExemptUserIds',
+  'trialAbuseMode',
+  'trialAbuseSuccessionDays',
+  'trialAbuseMaxClusterSize',
 ];
 
 export const SAMPLE_CODE_SETTING_KEY_LIST: string[] =
@@ -224,7 +273,10 @@ export interface ResolvedSampleCodeSettings {
     ResolvedSampleCodeSetting<boolean>
   > &
     Record<SampleCodeNumberSettingName, ResolvedSampleCodeSetting<number>> &
-    Record<SampleCodeStringSettingName, ResolvedSampleCodeSetting<string>>;
+    Record<
+      SampleCodeStringSettingName | SampleCodeChoiceSettingName,
+      ResolvedSampleCodeSetting<string>
+    >;
   /** DB switch (default false). */
   enabled: boolean;
   /** true when env SAMPLE_CODE_PROGRAM_ENABLED === 'false' in THIS deployment. */
@@ -248,6 +300,10 @@ export function parseSampleCodeSettingValue(
     return undefined;
   }
   if (definition.valueType === 'string') {
+    if ('options' in definition) {
+      const word = text.toLowerCase();
+      return definition.options.includes(word) ? word : undefined;
+    }
     const ids = [...new Set(text.split(/[\s,]+/).filter(Boolean))];
     if (ids.length > definition.maxIds) return undefined;
     if (!ids.every((id) => USER_ID_PATTERN.test(id))) return undefined;

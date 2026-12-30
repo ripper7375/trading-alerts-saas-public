@@ -133,7 +133,26 @@ describe('GET', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     const body = await response.json();
-    expect(Object.keys(body.settings)).toHaveLength(11);
+    expect(Object.keys(body.settings)).toHaveLength(14);
+    expect(body.settings.trialAbuseMode).toMatchObject({
+      key: 'trial_abuse.mode',
+      valueType: 'string',
+      options: ['off', 'shadow'],
+      value: 'off',
+      source: 'default',
+    });
+    expect(body.settings.trialAbuseSuccessionDays).toMatchObject({
+      key: 'trial_abuse.succession_days',
+      value: 14,
+      min: 0,
+      max: 90,
+    });
+    expect(body.settings.trialAbuseMaxClusterSize).toMatchObject({
+      key: 'trial_abuse.max_cluster_size',
+      value: 50,
+      min: 2,
+      max: 500,
+    });
     expect(body.settings.linkCheckEnabled).toMatchObject({
       key: 'sample_code_link_check_enabled',
       value: false,
@@ -291,6 +310,34 @@ describe('PATCH', () => {
     expect(mockRows.get('sample_code_link_check_enforce')?.value).toBe('false');
   });
 
+  it('switches the sample review to shadow, with its history', async () => {
+    const response = await patch({
+      trialAbuseMode: 'shadow',
+      trialAbuseSuccessionDays: 21,
+      trialAbuseMaxClusterSize: 30,
+      reason: REASON,
+      expectedVersion: null,
+    });
+
+    expect(response.status).toBe(200);
+    expect(mockRows.get('trial_abuse.mode')).toMatchObject({
+      value: 'shadow',
+      valueType: 'string',
+      category: 'sample_code',
+      updatedBy: 'admin-1',
+    });
+    expect(mockRows.get('trial_abuse.succession_days')?.value).toBe('21');
+    expect(mockRows.get('trial_abuse.max_cluster_size')?.value).toBe('30');
+    expect(mockHistory).toContainEqual(
+      expect.objectContaining({
+        configKey: 'trial_abuse.mode',
+        oldValue: '(unset)',
+        newValue: 'shadow',
+        reason: REASON,
+      })
+    );
+  });
+
   it('writes nothing when the value does not change', async () => {
     await patch({ trialDays: 14, reason: REASON, expectedVersion: null });
     const version = mockRows
@@ -374,6 +421,18 @@ describe('PATCH', () => {
         reason: REASON,
         expectedVersion: null,
       },
+    ],
+    [
+      'a review mode that does not exist yet',
+      { trialAbuseMode: 'enforce', reason: REASON, expectedVersion: null },
+    ],
+    [
+      'a window above the limit',
+      { trialAbuseSuccessionDays: 91, reason: REASON, expectedVersion: null },
+    ],
+    [
+      'a cluster cap of 1',
+      { trialAbuseMaxClusterSize: 1, reason: REASON, expectedVersion: null },
     ],
     ['invalid JSON', '{'],
   ])('refuses %s', async (_label, body) => {
