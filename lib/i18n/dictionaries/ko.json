@@ -6136,6 +6136,7 @@
   "terms.refunds_trial": "PRO 신규 구독자는 결제 전에 {trialDays}일 동안 PRO를 무료로 체험할 수 있습니다. 체험 기간이 끝나기 전에 해지하면 요금이 청구되지 않습니다.",
   "terms.refunds_no_refund": "결제 금액은 환불되지 않으며, 청구 기간 중 사용하지 않은 부분도 마찬가지입니다. 단, 법률에서 요구하는 경우는 예외입니다.",
   "terms.refunds_cancel": "설정 → 결제에서 언제든지 갱신을 해지할 수 있습니다. PRO는 결제한 기간이 끝날 때까지 유지됩니다.",
+  "terms.one_free_period": "PRO 무료 이용 기간(체험 또는 샘플)은 모든 계정을 통틀어 1인당 한 번만 제공됩니다. 당사는 추가 무료 이용 기간을 종료할 수 있으며, 이 경우 계정은 FREE 요금제로 계속 이용됩니다.",
   "legal.no_execution": "DavinTrade는 중개업체가 아닙니다. 주문을 내지 않고, 고객 자금을 보관하지 않으며, 어떤 증권 계좌에도 연결되지 않습니다.",
   "legal.support": "고객 지원",
   "positioning.title": "DavinTrade는 무엇이고 무엇이 아닌가",

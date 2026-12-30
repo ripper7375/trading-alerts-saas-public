@@ -6136,6 +6136,7 @@
   "terms.refunds_trial": "Yeni PRO aboneleri, ödeme yapmadan önce PRO'yu {trialDays} gün boyunca ücretsiz deneyebilir. Deneme süresi bitmeden iptal ederseniz sizden ücret alınmaz.",
   "terms.refunds_no_refund": "Ödemeler, faturalandırma döneminin kullanılmayan kısmı dahil, yasanın gerektirdiği durumlar dışında iade edilmez.",
   "terms.refunds_cancel": "Yenilemeyi Ayarlar → Faturalandırma bölümünden istediğiniz zaman iptal edebilirsiniz. PRO, ödediğiniz dönemin sonuna kadar açık kalır.",
+  "terms.one_free_period": "Kişi başına, tüm hesaplar dahil, bir ücretsiz PRO dönemi (deneme veya örnek) sunulur. Ek bir ücretsiz dönemi sona erdirebiliriz; hesap bundan sonra FREE planda devam eder.",
   "legal.no_execution": "DavinTrade aracı kurum değildir. Emir iletmez, müşteri parası tutmaz ve hiçbir aracı kurum hesabına bağlanmaz.",
   "legal.support": "Destek",
   "positioning.title": "DavinTrade nedir, ne değildir",

@@ -6136,6 +6136,7 @@
   "terms.refunds_trial": "Người đăng ký PRO mới có thể dùng thử PRO miễn phí trong {trialDays} ngày trước khi thanh toán. Hủy trước khi thời gian dùng thử kết thúc và bạn sẽ không bị tính phí.",
   "terms.refunds_no_refund": "Khoản thanh toán không được hoàn lại, kể cả phần chưa sử dụng của kỳ thanh toán, trừ khi pháp luật yêu cầu.",
   "terms.refunds_cancel": "Bạn có thể hủy gia hạn bất cứ lúc nào tại Cài đặt → Thanh toán. PRO vẫn hoạt động đến hết kỳ bạn đã thanh toán.",
+  "terms.one_free_period": "Mỗi người chỉ được một kỳ PRO miễn phí (dùng thử hoặc gói tặng kèm), tính trên mọi tài khoản. Chúng tôi có thể kết thúc kỳ miễn phí bổ sung; khi đó tài khoản tiếp tục ở gói FREE.",
   "legal.no_execution": "DavinTrade không phải công ty môi giới. Không đặt lệnh, không giữ tiền của khách hàng và không kết nối với tài khoản môi giới nào.",
   "legal.support": "Hỗ trợ",
   "positioning.title": "DavinTrade là gì và không phải là gì",

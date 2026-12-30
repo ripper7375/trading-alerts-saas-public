@@ -6136,6 +6136,7 @@
   "terms.refunds_trial": "Pelanggan PRO baru dapat mencoba PRO secara gratis selama {trialDays} hari sebelum membayar. Batalkan sebelum masa uji coba berakhir dan Anda tidak akan dikenai biaya.",
   "terms.refunds_no_refund": "Pembayaran tidak dikembalikan, termasuk untuk bagian periode penagihan yang tidak digunakan, kecuali jika diwajibkan oleh hukum.",
   "terms.refunds_cancel": "Anda dapat membatalkan perpanjangan kapan saja di Pengaturan → Penagihan. PRO tetap aktif hingga akhir periode yang sudah Anda bayar.",
+  "terms.one_free_period": "Tersedia satu periode PRO gratis (uji coba atau sampel) per orang, mencakup semua akun. Kami dapat mengakhiri periode gratis tambahan; akun kemudian berlanjut di paket FREE.",
   "legal.no_execution": "DavinTrade bukan pialang. Kami tidak menempatkan pesanan, tidak menyimpan dana klien, dan tidak terhubung ke akun pialang mana pun.",
   "legal.support": "Dukungan",
   "positioning.title": "Apa Itu DavinTrade dan Apa yang Bukan",

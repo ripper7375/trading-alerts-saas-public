@@ -38,6 +38,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { FraudPatternBadge } from '@/components/admin/FraudPatternBadge';
+import { SampleClusterMembers } from '@/components/admin/SampleClusterMembers';
 import { useLocale } from '@/lib/context/locale-context';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -224,6 +225,7 @@ export default function FraudAlertDetailPage(): React.ReactElement {
   }
 
   const formattedDate = formatDateTime(alert.createdAt);
+  const isSampleCluster = alert.pattern === 'SAMPLE_CODE_CLUSTER';
 
   return (
     <div className="space-y-6">
@@ -267,55 +269,58 @@ export default function FraudAlertDetailPage(): React.ReactElement {
               <CheckCircle className="mr-2 h-4 w-4" />
               {t('admin.fraud.mark_reviewed', 'Mark Reviewed')}
             </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive" disabled={actionLoading}>
-                  <Ban className="mr-2 h-4 w-4" />
-                  {t('admin.fraud.block_user', 'Block User')}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    {t('admin.fraud.block_this_user', 'Block this user?')}
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t(
-                      'admin.fraud.block_user_desc',
-                      '{email} will be immediately deactivated ({code}) and unable to log in. This is a real account action, not just an alert status change.'
-                    )
-                      .split('{code}')
-                      .map((part, i) => (
-                        <Fragment key={i}>
-                          {part.replace(
-                            '{email}',
-                            alert.user?.email ??
-                              t('admin.fraud.this_user', 'This user')
-                          )}
-                          {i === 0 && (
-                            <code className="font-mono">isActive: false</code>
-                          )}
-                        </Fragment>
-                      ))}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                {actionError && (
-                  <p className="text-sm text-red-500">{actionError}</p>
-                )}
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
-                  <AlertDialogAction
-                    disabled={actionLoading}
-                    onClick={() => void handleAction('BLOCKED')}
-                    className="hover:bg-destructive/90 bg-destructive text-white"
-                  >
-                    {actionLoading
-                      ? t('admin.fraud.blocking', 'Blocking...')
-                      : t('admin.fraud.block_user', 'Block User')}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            {/* A cluster finding names several accounts: no Block, see the member list */}
+            {!isSampleCluster && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" disabled={actionLoading}>
+                    <Ban className="mr-2 h-4 w-4" />
+                    {t('admin.fraud.block_user', 'Block User')}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      {t('admin.fraud.block_this_user', 'Block this user?')}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t(
+                        'admin.fraud.block_user_desc',
+                        '{email} will be immediately deactivated ({code}) and unable to log in. This is a real account action, not just an alert status change.'
+                      )
+                        .split('{code}')
+                        .map((part, i) => (
+                          <Fragment key={i}>
+                            {part.replace(
+                              '{email}',
+                              alert.user?.email ??
+                                t('admin.fraud.this_user', 'This user')
+                            )}
+                            {i === 0 && (
+                              <code className="font-mono">isActive: false</code>
+                            )}
+                          </Fragment>
+                        ))}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  {actionError && (
+                    <p className="text-sm text-red-500">{actionError}</p>
+                  )}
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+                    <AlertDialogAction
+                      disabled={actionLoading}
+                      onClick={() => void handleAction('BLOCKED')}
+                      className="bg-destructive text-white hover:bg-destructive/90"
+                    >
+                      {actionLoading
+                        ? t('admin.fraud.blocking', 'Blocking...')
+                        : t('admin.fraud.block_user', 'Block User')}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
           </div>
         )}
       </div>
@@ -340,6 +345,8 @@ export default function FraudAlertDetailPage(): React.ReactElement {
               <p className="text-foreground">{alert.description}</p>
             </CardContent>
           </Card>
+
+          {isSampleCluster && <SampleClusterMembers alertId={alert.id} />}
 
           {/* Admin notes / resolution */}
           <Card className="border-border bg-card">

@@ -138,6 +138,48 @@ describe('FraudAlertDetailPage', () => {
     });
   });
 
+  it('offers no Block on a sample cluster finding and lists its accounts', async () => {
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () =>
+        url.endsWith('/samples')
+          ? { exemptReasons: [], members: [] }
+          : { alert: { ...realAlert, pattern: 'SAMPLE_CODE_CLUSTER' } },
+    }));
+
+    render(<FraudAlertDetailPage />);
+    await screen.findByText('User attempted to purchase 3-day plan 5 times.');
+
+    expect(
+      screen.queryByRole('button', { name: /block user/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /mark reviewed/i })
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/admin/fraud-alerts/fa-1/samples'
+      )
+    );
+  });
+
+  it('keeps Block on other alerts and asks for no accounts', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ alert: realAlert }),
+    });
+
+    render(<FraudAlertDetailPage />);
+    await screen.findByText('User attempted to purchase 3-day plan 5 times.');
+
+    expect(
+      screen.getByRole('button', { name: /block user/i })
+    ).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a real error and keeps the alert PENDING when the status update fails', async () => {
     const user = userEvent.setup();
     (global.fetch as jest.Mock)

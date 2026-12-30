@@ -6136,6 +6136,7 @@
   "terms.refunds_trial": "I nuovi abbonati PRO possono provare PRO gratis per {trialDays} giorni prima di pagare. Se annulli prima della fine della prova, non ti viene addebitato nulla.",
   "terms.refunds_no_refund": "I pagamenti non vengono rimborsati, nemmeno per la parte non utilizzata di un periodo di fatturazione, salvo quando richiesto dalla legge.",
   "terms.refunds_cancel": "Puoi annullare il rinnovo in qualsiasi momento in Impostazioni → Fatturazione. PRO resta attivo fino alla fine del periodo pagato.",
+  "terms.one_free_period": "È disponibile un solo periodo PRO gratuito (prova o prova omaggio) per persona, considerando tutti gli account. Possiamo interrompere un periodo gratuito aggiuntivo; l’account prosegue quindi con il piano FREE.",
   "legal.no_execution": "DavinTrade non è un broker. Non esegue ordini, non detiene fondi dei clienti e non si collega ad alcun conto di intermediazione.",
   "legal.support": "Assistenza",
   "positioning.title": "Cos’è DavinTrade e cosa non è",
