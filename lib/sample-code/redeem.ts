@@ -4,6 +4,8 @@
  *
  * Before the transaction (a refusal here never rolls back a throttle counter):
  *   1. program switch AND a usable `TRIAL_IDENTITY_HMAC_KEY`, fail closed
+ *   -  the person agreed to the device and network collection (`consent.ts`);
+ *      without it nothing is counted, looked up or written
  *   2. the account is active and not deleted
  *   3. the code is normalised; an attempt is reserved on the SAME throttle as the
  *      reseller codes, so switching code type does not double the guesses
@@ -59,6 +61,7 @@ import {
   type ResolvedSampleCodeSettings,
   getSampleCodeSettings,
 } from './config';
+import { SAMPLE_CONSENT_VERSION } from './consent';
 import {
   type OsFamily,
   osFamilyOf,
@@ -91,6 +94,7 @@ export const SAMPLE_LINK_PATTERN = 'SAMPLE_CODE_LINKED_REDEMPTION';
 
 export const SAMPLE_REDEEM_STATUS = {
   SAMPLE_PROGRAM_DISABLED: 503,
+  CONSENT_REQUIRED: 400,
   RATE_LIMIT_UNAVAILABLE: 503,
   RATE_LIMITED: 429,
   ACCOUNT_INACTIVE: 403,
@@ -136,6 +140,8 @@ export interface SampleRedeemInput {
   deviceId: string;
   /** The browser's trait digest, untrusted; ignored while the check is off. */
   deviceTraits?: unknown;
+  /** The version of the consent text the person ticked, untrusted. */
+  consentVersion?: unknown;
   /** The request's user agent, read for the operating-system family only. */
   userAgent?: string | null;
   now?: Date;
@@ -304,6 +310,11 @@ export async function redeemSampleCode(
     return refuse('SAMPLE_PROGRAM_DISABLED');
   }
   if (!settings.effectiveEnabled) return refuse('SAMPLE_PROGRAM_DISABLED');
+
+  // No agreement to the collection, no collection and no redemption.
+  if (input.consentVersion !== SAMPLE_CONSENT_VERSION) {
+    return refuse('CONSENT_REQUIRED');
+  }
 
   // 2. The account must still be usable (a session can outlive a deletion).
   const account = await prisma.user.findUnique({
@@ -787,6 +798,9 @@ async function redeemInTransaction(
       batchId: code.batchId,
       holderType: code.holderType,
       redeemerCountry: input.country,
+      // only this version of the text gets this far
+      consentVersion: SAMPLE_CONSENT_VERSION,
+      consentedAt: now.toISOString(),
     },
   });
 

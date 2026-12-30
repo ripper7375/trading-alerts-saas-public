@@ -3,6 +3,9 @@
  *
  * POST /api/reseller/redeem   body: { code: string }
  *
+ * A `FREE-` code also needs `consentVersion`, the version of the consent text the
+ * person ticked (`lib/sample-code/consent.ts`); a pass code does not.
+ *
  * A signed-in customer turns a code into PRO: a reseller pass code (`DAVIN-`,
  * `lib/reseller/redeem.ts`) or a free sample code (`FREE-`,
  * `lib/sample-code/redeem.ts`). The route authenticates, reads the body, picks
@@ -16,11 +19,11 @@
  *
  * A sample request also carries a first-party device cookie (a random id, used
  * only for the sample's one-per-device limit; the database keeps a keyed hash
- * of it). It is strictly necessary, HttpOnly, and sent only to this route. It
- * also needs a Turnstile token when the bot check is configured
- * (`lib/security/turnstile.ts`); a paid pass code does not. A sample request may
- * carry `deviceTraits` (a digest) and hands on its user agent; the sample module
- * ignores both while the link check is off.
+ * of it). It is strictly necessary, HttpOnly, sent only to this route, and not
+ * set for someone who has not agreed. A sample request also needs a Turnstile
+ * token when the bot check is configured (`lib/security/turnstile.ts`); a paid
+ * pass code does not. It may carry `deviceTraits` (a digest) and hands on its
+ * user agent; the sample module ignores both while the link check is off.
  *
  * Every answer is `Cache-Control: no-store`.
  *
@@ -96,6 +99,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     let rawCode: unknown;
     let turnstileToken: unknown;
     let deviceTraits: unknown;
+    let consentVersion: unknown;
     try {
       const body: unknown = await request.json();
       const fields =
@@ -104,11 +108,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
               code?: unknown;
               turnstileToken?: unknown;
               deviceTraits?: unknown;
+              consentVersion?: unknown;
             })
           : {};
       rawCode = fields.code;
       turnstileToken = fields.turnstileToken;
       deviceTraits = fields.deviceTraits;
+      consentVersion = fields.consentVersion;
     } catch {
       rawCode = undefined;
     }
@@ -121,7 +127,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     };
 
     if (canonicalizeTypedCode(rawCode)?.startsWith(SAMPLE_CODE_PREFIX)) {
-      return await redeemSample(request, input, turnstileToken, deviceTraits);
+      return await redeemSample(request, input, {
+        turnstileToken,
+        deviceTraits,
+        consentVersion,
+      });
     }
 
     const result = await redeemResellerCode(input);
@@ -318,11 +328,14 @@ async function redeemSample(
     ip: string | null;
     country: string | null;
   },
-  turnstileToken: unknown,
-  deviceTraits: unknown
+  fields: {
+    turnstileToken: unknown;
+    deviceTraits: unknown;
+    consentVersion: unknown;
+  }
 ): Promise<NextResponse> {
   // One person, one free sample: keep scripts out before anything is looked up.
-  const humanCheck = await verifyTurnstile(turnstileToken, input.ip);
+  const humanCheck = await verifyTurnstile(fields.turnstileToken, input.ip);
   if (!humanCheck.ok) {
     return json({ ok: false, code: TURNSTILE_FAILED_CODE }, 400);
   }
@@ -336,7 +349,8 @@ async function redeemSample(
   const result = await redeemSampleCode({
     ...input,
     deviceId,
-    deviceTraits,
+    deviceTraits: fields.deviceTraits,
+    consentVersion: fields.consentVersion,
     userAgent: request.headers.get('user-agent'),
   });
 
@@ -354,8 +368,15 @@ async function redeemSample(
       )
     : refusal(result);
 
-  // Switched off: there is no sample limit to count for, so no cookie.
-  if (!result.ok && result.code === 'SAMPLE_PROGRAM_DISABLED') return response;
+  // Switched off: there is no sample limit to count for, so no cookie. Not
+  // agreed: nothing is set on the device.
+  if (
+    !result.ok &&
+    (result.code === 'SAMPLE_PROGRAM_DISABLED' ||
+      result.code === 'CONSENT_REQUIRED')
+  ) {
+    return response;
+  }
 
   response.cookies.set(DEVICE_COOKIE, deviceId, {
     httpOnly: true,

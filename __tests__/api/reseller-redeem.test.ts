@@ -281,6 +281,7 @@ describe('POST /api/reseller/redeem', () => {
         country: 'TH',
         deviceId: cookieId(res),
         deviceTraits: undefined,
+        consentVersion: undefined,
         userAgent: null,
       });
     });
@@ -300,13 +301,39 @@ describe('POST /api/reseller/redeem', () => {
       });
     });
 
+    it('hands the agreed text version to the sample flow as typed', async () => {
+      mockSample.mockResolvedValue(granted);
+      await call(request({ code: SAMPLE, consentVersion: '2026-12-30' }));
+      expect(mockSample.mock.calls[0]?.[0]).toMatchObject({
+        consentVersion: '2026-12-30',
+      });
+    });
+
+    it('sets no device cookie for someone who did not agree', async () => {
+      mockSample.mockResolvedValue({
+        ok: false,
+        code: 'CONSENT_REQUIRED',
+        status: 400,
+      });
+      const { status, body, res } = await call(request({ code: SAMPLE }));
+      expect(status).toBe(400);
+      expect(body).toEqual({ ok: false, code: 'CONSENT_REQUIRED' });
+      expect(res.headers.get('set-cookie')).toBeNull();
+    });
+
     it('never hands traits to the paid pass flow', async () => {
       mockRedeem.mockResolvedValue({
         ok: false,
         code: 'CODE_INVALID',
         status: 404,
       });
-      await call(request({ code: CODE, deviceTraits: 'ab'.repeat(32) }));
+      await call(
+        request({
+          code: CODE,
+          deviceTraits: 'ab'.repeat(32),
+          consentVersion: '2026-12-30',
+        })
+      );
       expect(mockRedeem).toHaveBeenCalledWith({
         userId: 'u1',
         rawCode: CODE,

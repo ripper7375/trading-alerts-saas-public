@@ -68,6 +68,7 @@ jest.mock('@/lib/reseller/redeem-throttle', () => {
 });
 
 import { RedeemThrottleUnavailableError } from '@/lib/reseller/redeem-throttle';
+import { SAMPLE_CONSENT_VERSION } from '@/lib/sample-code/consent';
 import {
   canonicalSampleEmail,
   redeemSampleCode,
@@ -176,6 +177,7 @@ function input(over: Partial<SampleRedeemInput> = {}): SampleRedeemInput {
     ip: IP,
     country: 'TH',
     deviceId: DEVICE,
+    consentVersion: SAMPLE_CONSENT_VERSION,
     now: NOW,
     ...over,
   };
@@ -368,6 +370,37 @@ describe('a successful sample', () => {
     expect(mockTx.resellerProfile.findUnique).not.toHaveBeenCalled();
     expect(mockTx.resellerAuditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ resellerId: null }),
+    });
+  });
+});
+
+describe('consent to device and network collection (order T2c-1)', () => {
+  it.each([
+    ['is missing', undefined],
+    ['is a bare true', true],
+    ['is another version of the text', '2026-01-01'],
+  ])(
+    'refuses when it %s, before anything is counted, read or written',
+    async (_label, consentVersion) => {
+      await expect(
+        redeemSampleCode(input({ consentVersion }))
+      ).resolves.toEqual({ ok: false, code: 'CONSENT_REQUIRED', status: 400 });
+      expect(mockReserve).not.toHaveBeenCalled();
+      expect(mockDb.user.findUnique).not.toHaveBeenCalled();
+      expect(mockDb.sampleCode.findUnique).not.toHaveBeenCalled();
+      expect(mockDb.$transaction).not.toHaveBeenCalled();
+      for (const write of writes()) expect(write).not.toHaveBeenCalled();
+    }
+  );
+
+  it('keeps the version of the text and the time in the audit row', async () => {
+    await redeemSampleCode(input());
+    const [{ data }] = mockTx.resellerAuditLog.create.mock.calls[0] as [
+      { data: { metadata: Row } },
+    ];
+    expect(data.metadata).toMatchObject({
+      consentVersion: SAMPLE_CONSENT_VERSION,
+      consentedAt: NOW.toISOString(),
     });
   });
 });

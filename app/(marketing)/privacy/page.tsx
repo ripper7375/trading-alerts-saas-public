@@ -66,6 +66,14 @@ export default async function PrivacyPage() {
                   'We collect information you provide directly (such as name, email address, password hashes, and billing details processed securely via Stripe (or our authorized payment processors)), as well as technical usage data (IP address, browser type, device identifiers, session timestamps, and workspace interaction events).'
                 )}
               </p>
+              {/* what `lib/sample-code/redeem.ts` stores and
+                  `lib/reseller/retention.ts` deletes: keep the two in step */}
+              <p>
+                {t(
+                  'privacy.sample_body',
+                  'When you redeem a free PRO sample we record a cookie we set on your device; a one-way digest of your time zone, browser language, screen size, pixel ratio and colour depth, processor count, approximate memory, platform, touch support and graphics card name; your operating system family and country; and a one-way digest of your IP address and network. We use them only to limit free periods to one per person and to prevent abuse, and we delete the digests and the operating system family after 90 days. We also keep a one-way digest of your email address, which is not deleted after 90 days, so that each address gets one free sample.'
+                )}
+              </p>
               {isThTransferEnabled() && (
                 <>
                   <p>

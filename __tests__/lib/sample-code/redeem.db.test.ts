@@ -72,6 +72,8 @@ jest.mock('@/lib/reseller/redeem-throttle', () => {
 });
 
 import { randomBytes } from 'crypto';
+
+import { SAMPLE_CONSENT_VERSION } from '@/lib/sample-code/consent';
 import { Client } from 'pg';
 
 import { generateSampleCode } from '@/lib/sample-code/code-generator';
@@ -156,6 +158,7 @@ describeDb('free sample redemption on PostgreSQL', () => {
       ip: null,
       country: 'TH',
       deviceId: randomBytes(16).toString('hex'),
+      consentVersion: SAMPLE_CONSENT_VERSION,
       ...extra,
     });
 
@@ -169,6 +172,16 @@ describeDb('free sample redemption on PostgreSQL', () => {
 
   const trialsOf = (userId: string): Promise<number> =>
     db.prisma.trialGrant.count({ where: { userId } });
+
+  it('leaves the code ACTIVE when the person did not agree', async () => {
+    const userId = await newUser();
+    const code = await newCode();
+    await expect(
+      redeem(userId, code, { consentVersion: undefined })
+    ).resolves.toMatchObject({ ok: false, code: 'CONSENT_REQUIRED' });
+    expect(await statusOf(code)).toBe('ACTIVE');
+    expect(await trialsOf(userId)).toBe(0);
+  });
 
   it('grants the trial on real SQL, with no Subscription row', async () => {
     const userId = await newUser();

@@ -19,7 +19,7 @@ describe('terms: one free PRO period per person', () => {
 
     expect(
       screen.getByText(
-        'One free PRO period (trial or sample) is available per person, across all accounts. We may end an additional free period; the account then continues on the Free plan.'
+        'One free PRO period (trial or sample) is available per person, across all accounts. We may end an additional free period; the account then continues on the Free plan. Accounts opened to obtain further free periods may be suspended.'
       )
     ).toBeInTheDocument();
   });

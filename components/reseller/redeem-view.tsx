@@ -29,6 +29,7 @@ import {
   readPendingRedemption,
   savePendingCode,
 } from '@/lib/reseller/pending-code';
+import { SAMPLE_CONSENT_VERSION } from '@/lib/sample-code/consent';
 import { deviceTraitsDigest } from '@/lib/sample-code/device-traits-client';
 
 export { PENDING_CODE_STORAGE_KEY, PENDING_CODE_TTL_MS };
@@ -98,7 +99,9 @@ export function looksLikeSampleCode(code: string): boolean {
  * The page for reseller pass codes (`DAVIN-`) and free sample codes (`FREE-`).
  * `signedIn` and `collectDeviceTraits` are decided on the server; with the
  * latter, a sample code is sent with a digest of the device's characteristics
- * (`device-traits-client.ts`). The code from a `?code=` link is taken
+ * (`device-traits-client.ts`). A sample code is sent, and anything about the
+ * device computed, only after the person ticks the consent box
+ * (`lib/sample-code/consent.ts`). The code from a `?code=` link is taken
  * from the address in the browser only, kept in localStorage for up to 24 hours
  * and removed from the address bar at once, so it never reaches the
  * server-rendered HTML, a log, a referrer or `callbackUrl`.
@@ -123,6 +126,8 @@ export function RedeemView({
   } | null>(null);
   /** The code that was waiting when the page opened, '' when there was none. */
   const [waiting, setWaiting] = useState('');
+  /** The consent box of a free sample. */
+  const [agreed, setAgreed] = useState(false);
   const started = useRef(false);
   const turnstile = useTurnstile();
   const {
@@ -164,10 +169,11 @@ export function RedeemView({
     async (event: React.FormEvent) => {
       event.preventDefault();
       if (phase === 'working' || code === '') return;
+      const sample = looksLikeSampleCode(code);
+      if (sample && !agreed) return;
       setPhase('working');
       setFailure(null);
       setRegistered(null);
-      const sample = looksLikeSampleCode(code);
       const check = turnstileOn && sample;
       try {
         const deviceTraits =
@@ -177,6 +183,7 @@ export function RedeemView({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             code,
+            ...(sample && { consentVersion: SAMPLE_CONSENT_VERSION }),
             ...(check && { turnstileToken }),
             ...(deviceTraits && { deviceTraits }),
           }),
@@ -252,6 +259,7 @@ export function RedeemView({
       turnstileToken,
       resetTurnstile,
       collectDeviceTraits,
+      agreed,
     ]
   );
 
@@ -333,6 +341,11 @@ export function RedeemView({
           'redeem.error.sample_disabled',
           'Free samples cannot be redeemed right now. Please try again later.'
         );
+      case 'CONSENT_REQUIRED':
+        return t(
+          'redeem.error.consent_required',
+          'Reload this page, tick the box to agree, then try again. The code was not used up.'
+        );
       case 'ALREADY_PRO':
         return t(
           'redeem.error.already_pro',
@@ -374,6 +387,10 @@ export function RedeemView({
   // A free sample also asks for the bot check. The widget mounts only once a
   // sample code is in the box, after the code has left the address bar.
   const needsCheck = isSample && turnstile.required;
+  const [consentBefore, consentAfter = ''] = t(
+    'redeem.sample.consent',
+    'I agree that DavinTrade collects information about my device and network to limit the free sample to one per person, as described in the {policy}.'
+  ).split('{policy}');
   const sampleNotice = (
     <p
       className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-foreground"
@@ -511,12 +528,41 @@ export function RedeemView({
             </p>
           )}
           {needsCheck && turnstile.widget}
+          {isSample && (
+            <div className="flex items-start gap-2.5">
+              <input
+                id="redeem-consent"
+                type="checkbox"
+                required
+                checked={agreed}
+                onChange={(event) => setAgreed(event.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-primary"
+              />
+              <label
+                htmlFor="redeem-consent"
+                className="cursor-pointer text-sm text-foreground"
+              >
+                {consentBefore}
+                {/* a new tab, so the typed code is still here afterwards */}
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  {t('Privacy Policy')}
+                </Link>
+                {consentAfter}
+              </label>
+            </div>
+          )}
           <Button
             type="submit"
             className="w-full"
             disabled={
               phase === 'working' ||
               code === '' ||
+              (isSample && !agreed) ||
               (needsCheck && !turnstile.ready)
             }
           >
