@@ -25,6 +25,10 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
+- **Reseller problem cases, steps 4.5 and 6.5 (2026-12-31) - OPEN (Davin):** built on `feat/reseller-problem-cases`,
+  not pushed. `20261231000000_reseller_problem_cases` is **not applied**: do not merge before it is. Then lawyer
+  clause 3.5, the public texts and a browser walkthrough before `reseller_claim_enabled` goes on. Order in the
+  [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
 - **Stripe live webhook with no matching row (2026-12-25) - OPEN (Davin):** production logged
   `[Webhook] Subscription not found` once, 2026-12-12 23:08 UTC, for a live-account subscription. Open that delivery in
   the Stripe Dashboard: if the subscription is active and was charged, a payer has no row.

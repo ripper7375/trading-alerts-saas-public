@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-30
+updated_at: 2026-12-31
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -91,6 +91,18 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-31 reseller-problem-cases -->
+
+> **Reseller problem cases are built on `feat/reseller-problem-cases`, not pushed (2026-12-31).**
+> **Needs from Davin:** the word to push and open the pull request; apply
+> `20261231000000_reseller_problem_cases` before any merge; the decisions and conditions in the
+> [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
+> **Changed & verified:** a buyer whose code does not work gets a case on `/redeem` (slip, appeal), an Admin accepts or
+> rejects it, an accepted appeal issues a 30-day DavinTrade code and can record the reseller's debt. `TZ=UTC npm run
+> test:ci`: 31,261 passed, 0 failed, 107 skipped; tsc clean; lint 0 errors; build succeeds; real-database spec 12/12.
+> **Unconfirmed / found:** nothing was opened in a browser; the slip upload never reached real storage; no native reader
+> saw the translations; production grants were not checked; the public `/reseller` texts are not written.
+
 <!-- session 2026-12-30 free-sample-review-t2 -->
 
 > **Free-sample review (T2) is in Production, switched off (2026-12-30).**
@@ -103,13 +115,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** the new Admin screens were never opened in a browser; the job has not run with the mode on;
 > production database grants were not checked; no full redemption was run in a browser; no native speaker read the
 > translations. The Privacy effective date stays 7 December 2026 (Davin, 2026-12-30).
-
-<!-- session 2026-12-30 user-ban-ub4-complete -->
-
-> **User ban: appeals and user e-mails are in Production, so UB-4 is complete (2026-12-30).**
-> **Needs from Davin:** the open items in [waiting-on](./waiting-on.md).
-> **Changed & verified:** PRs #727 (`ff6da4d5b`), #728 (`9490389f3`, a test that a suspended account reached through a
-> linked sign-in is refused) and #729 (`e3a153a21`) are merged; all 6 deployment statuses of the #729 merge commit are
-> success. `UB_KEYRING` is on Vercel (name checked 2026-12-29).
-> **Reported, not re-checked here:** Davin saw a real e-mail arrive, and `operation-service` and its worker logged no
-> error after the deploy (UB-4d session).
