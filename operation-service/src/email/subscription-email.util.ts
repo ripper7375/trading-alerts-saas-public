@@ -26,6 +26,8 @@ import {
   buildPlanSwitchScheduledEmail,
   buildPrepaidExpiringReminderEmail,
   buildResellerAdminQueueEmail,
+  buildResellerAppealDecidedEmail,
+  buildResellerAppealFiledEmail,
   buildResellerClaimClosedEmail,
   buildResellerCodeRedeemedEmail,
   buildResellerCodeReportedEmail,
@@ -484,6 +486,33 @@ export async function sendResellerCodeReportedEmail(
   const template = buildResellerCodeReportedEmail(
     await localeFor(email, locale),
     { name, kind, handle }
+  );
+  return sendEmail(email, template.subject, template.html);
+}
+
+export async function sendResellerAppealFiledEmail(
+  email: string,
+  name: string,
+  handle: string | null,
+  locale?: EmailLocale
+): Promise<EmailResult> {
+  const template = buildResellerAppealFiledEmail(
+    await localeFor(email, locale),
+    { name, handle }
+  );
+  return sendEmail(email, template.subject, template.html);
+}
+
+export async function sendResellerAppealDecidedEmail(
+  email: string,
+  name: string,
+  granted: boolean,
+  days: number | null,
+  locale?: EmailLocale
+): Promise<EmailResult> {
+  const template = buildResellerAppealDecidedEmail(
+    await localeFor(email, locale),
+    { name, granted, days }
   );
   return sendEmail(email, template.subject, template.html);
 }

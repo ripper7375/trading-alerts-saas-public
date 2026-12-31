@@ -17,6 +17,9 @@ const mockGetSettings = jest.fn();
 const mockReserve = jest.fn();
 const mockRelease = jest.fn();
 const mockRecordFailure = jest.fn();
+const mockOpenCase = jest.fn();
+const mockResolveCases = jest.fn();
+const mockHeldCase = jest.fn();
 
 jest.mock('server-only', () => ({}));
 jest.mock('@/lib/db/prisma', () => ({
@@ -36,6 +39,11 @@ jest.mock('@/lib/db/prisma', () => ({
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   },
+}));
+jest.mock('@/lib/reseller/problem-cases', () => ({
+  openCase: (...a: unknown[]) => mockOpenCase(...a),
+  resolveCasesOnRedemption: (...a: unknown[]) => mockResolveCases(...a),
+  openCaseForHeldCode: (...a: unknown[]) => mockHeldCase(...a),
 }));
 jest.mock('@/lib/reseller/config', () => ({
   getResellerSettings: (...a: unknown[]) => mockGetSettings(...a),
@@ -869,6 +877,58 @@ describe('claim on redeem (an unfunded code)', () => {
     });
   });
 
+  it('opens a problem case for the buyer in the same transaction', async () => {
+    rowIs(
+      unfunded({
+        reseller: {
+          userId: 'creator-1',
+          status: 'ACTIVE',
+          partnerHandle: 'TON',
+        },
+        contract: {
+          status: 'ACTIVE',
+          endDate: new Date(NOW.getTime() + DAY),
+          remittanceSlaHours: 48,
+        },
+      })
+    );
+    await redeem();
+    expect(mockOpenCase).toHaveBeenCalledWith(mockDb, {
+      buyerUserId: 'u1',
+      resellerId: 'res-1',
+      kind: 'LOCKED',
+      codeId: 'code-1',
+      codeLast4: 'GHJK',
+      handle: 'TON',
+      remittanceSlaHours: 48,
+      now: NOW,
+    });
+  });
+
+  it('opens a case again for a locked code the buyer already holds', async () => {
+    rowIs(unfunded({ claimedByUserId: 'u1' }));
+    await expect(redeem()).resolves.toMatchObject({ ok: true, waiting: true });
+    expect(mockHeldCase).toHaveBeenCalledWith(mockDb, {
+      buyerUserId: 'u1',
+      codeId: 'code-1',
+      now: NOW,
+    });
+  });
+
+  it('answers the same when that case cannot be opened', async () => {
+    rowIs(unfunded({ claimedByUserId: 'u1' }));
+    mockHeldCase.mockRejectedValue(new Error('db'));
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await expect(redeem()).resolves.toMatchObject({ ok: true, waiting: true });
+  });
+
+  it('opens no case for a held code while claiming is off', async () => {
+    mockGetSettings.mockResolvedValue(claimingOff());
+    rowIs(unfunded({ claimedByUserId: 'u1' }));
+    await redeem();
+    expect(mockHeldCase).not.toHaveBeenCalled();
+  });
+
   it('claims from a lower-case code with spaces and a right-to-left mark', async () => {
     expect(
       await redeem({ rawCode: '\u200F davin-ton-abcde fghjk \u200F' })
@@ -1046,5 +1106,23 @@ describe('a refusal about a genuine code names the code and its reseller', () =>
     const result = await redeem();
     expect(result).not.toHaveProperty('codeId');
     expect(result).not.toHaveProperty('resellerId');
+  });
+});
+
+describe('a working code closes the problem case', () => {
+  it('closes it in the same transaction as the redemption', async () => {
+    await redeem();
+    expect(mockResolveCases).toHaveBeenCalledWith(mockDb, {
+      buyerUserId: 'u1',
+      resellerId: 'res-1',
+      codeId: 'code-1',
+      now: NOW,
+    });
+  });
+
+  it('closes nothing when the redemption is refused', async () => {
+    mockDb.resellerCode.updateMany.mockResolvedValue({ count: 0 });
+    await redeem();
+    expect(mockResolveCases).not.toHaveBeenCalled();
   });
 });

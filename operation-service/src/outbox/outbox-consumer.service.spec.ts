@@ -24,6 +24,8 @@ import {
   sendResellerClaimClosedEmail,
   sendResellerCodeReportedEmail,
   sendResellerAdminQueueEmail,
+  sendResellerAppealDecidedEmail,
+  sendResellerAppealFiledEmail,
   sendSubscriptionCanceledEmail,
   sendSubscriptionResumedEmail,
   sendSubscriptionUpgradedEmail,
@@ -51,6 +53,8 @@ jest.mock('../email/subscription-email.util', () => ({
   sendResellerClaimClosedEmail: jest.fn(),
   sendResellerCodeReportedEmail: jest.fn(),
   sendResellerAdminQueueEmail: jest.fn(),
+  sendResellerAppealDecidedEmail: jest.fn(),
+  sendResellerAppealFiledEmail: jest.fn(),
   sendSubscriptionResumedEmail: jest.fn(),
   sendSubscriptionUpgradedEmail: jest.fn(),
   sendTrialEndingReminderEmail: jest.fn(),
@@ -557,6 +561,30 @@ describe('OutboxConsumerService', () => {
         sendResellerAdminQueueEmail,
         [3, 0],
       ],
+      [
+        'RESELLER_APPEAL_FILED',
+        { partnerHandle: 'TON' },
+        sendResellerAppealFiledEmail,
+        ['TON'],
+      ],
+      [
+        'RESELLER_APPEAL_FILED',
+        { partnerHandle: null },
+        sendResellerAppealFiledEmail,
+        [null],
+      ],
+      [
+        'RESELLER_APPEAL_DECIDED',
+        { decision: 'GRANT', days: 30 },
+        sendResellerAppealDecidedEmail,
+        [true, 30],
+      ],
+      [
+        'RESELLER_APPEAL_DECIDED',
+        { decision: 'REJECT' },
+        sendResellerAppealDecidedEmail,
+        [false, null],
+      ],
     ] as const;
 
     it.each(cases)(
@@ -584,6 +612,8 @@ describe('OutboxConsumerService', () => {
       ['RESELLER_CODE_REPORTED', { kind: 'OTHER', handle: 'TON' }],
       ['RESELLER_ADMIN_QUEUE', { pendingPayments: '3', waitingBuyers: 0 }],
       ['RESELLER_ADMIN_QUEUE', { pendingPayments: -1, waitingBuyers: 0 }],
+      ['RESELLER_APPEAL_DECIDED', { decision: 'MAYBE' }],
+      ['RESELLER_APPEAL_DECIDED', { decision: 'GRANT' }],
     ])(
       'skips %s with payload %j as invalid, without claiming',
       async (eventType, body) => {

@@ -8,6 +8,7 @@ jest.mock('server-only', () => ({}));
 
 const mockFindMany = jest.fn();
 const mockSampleFindMany = jest.fn();
+const mockCaseFindMany = jest.fn();
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
     resellerCode: {
@@ -15,6 +16,9 @@ jest.mock('@/lib/db/prisma', () => ({
     },
     sampleCode: {
       findMany: (...args: unknown[]) => mockSampleFindMany(...args),
+    },
+    resellerProblemCase: {
+      findMany: (...args: unknown[]) => mockCaseFindMany(...args),
     },
   },
 }));
@@ -39,6 +43,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockFindMany.mockResolvedValue([dbRow()]);
   mockSampleFindMany.mockResolvedValue([]);
+  mockCaseFindMany.mockResolvedValue([]);
 });
 
 describe('readTopUps', () => {
@@ -225,4 +230,34 @@ it('repeats the last-four rule sample redemption writes to the outbox', () => {
     'utf8'
   );
   expect(source).toMatch(/const codeLast4 = code\.code\.slice\(-4\);/);
+});
+
+describe('readTopUps: a DavinTrade replacement code', () => {
+  it('lists it with its days and last four only', async () => {
+    mockFindMany.mockResolvedValue([]);
+    mockCaseFindMany.mockResolvedValue([
+      {
+        replacementRedeemedAt: new Date('2027-01-09T02:00:00.000Z'),
+        replacementDays: 30,
+        replacementCode: 'DTR-AB2CD3EF4G',
+      },
+    ]);
+    await expect(readTopUps('u1')).resolves.toEqual([
+      {
+        redeemedAt: '2027-01-09T02:00:00.000Z',
+        dayCount: 30,
+        codeLast4: 'EF4G',
+      },
+    ]);
+    expect(mockCaseFindMany).toHaveBeenCalledWith({
+      where: { buyerUserId: 'u1', replacementRedeemedAt: { not: null } },
+      orderBy: { replacementRedeemedAt: 'desc' },
+      take: 50,
+      select: {
+        replacementRedeemedAt: true,
+        replacementDays: true,
+        replacementCode: true,
+      },
+    });
+  });
 });

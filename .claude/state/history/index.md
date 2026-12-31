@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-12-29
+updated_at: 2026-12-31
 tags: [history, index]
 ---
 
@@ -31,6 +31,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —           | Free-sample review (T2) is in Production, switched off (2026-12-30).                                                                                                                                     |
 | —           | User ban — appeals and user e-mails are in Production, so UB-4 is complete (2026-12-30).                                                                                                                 |
 | —           | User ban — Stripe actions and the first two appeal units are in Production (2026-12-29).                                                                                                                 |
 | —           | State files reconciled with `main` and Production (2026-12-29), branch `docs/state-gaps-2026-12-29`.                                                                                                     |

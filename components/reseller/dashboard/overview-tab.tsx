@@ -245,6 +245,17 @@ export function OverviewTab({
               ).replace('{count}', String(inventory.waitingCustomers))}
             </p>
           ) : null}
+          {inventory.openProblemCases > 0 ? (
+            <p
+              className="mt-3 rounded-md bg-primary/10 p-3 text-sm font-medium text-primary"
+              data-testid="reseller-problem-count"
+            >
+              {t(
+                'reseller.overview.problems',
+                'Customers with an open problem: {count}'
+              ).replace('{count}', String(inventory.openProblemCases))}
+            </p>
+          ) : null}
         </section>
       </div>
     </div>

@@ -303,6 +303,18 @@ export const zhTW: EmailMessages = {
   'adminQueue.body':
     '待核對的付款：**{pendingPayments}**。等待啟用的買家：**{waitingBuyers}**。',
   'adminQueue.open': '開啟啟用佇列',
+  'codeAppealFiled.subject': '買家就經銷商兌換碼提出申訴 - DavinTrade',
+  'codeAppealFiled.heading': '新的申訴',
+  'codeAppealFiled.body': '有買家在等待您的決定。經銷商名稱：**{handle}**。',
+  'codeAppealFiled.open': '開啟申訴列表',
+  'codeAppealGranted.subject': '您的申訴已通過 - DavinTrade',
+  'codeAppealGranted.heading': '您的申訴已通過',
+  'codeAppealGranted.body':
+    'DavinTrade 已發給您 **{days}** 天 PRO 兌換碼。請在兌換頁面查看並輸入以開通。',
+  'codeAppealRejected.subject': '關於您申訴的答覆 - DavinTrade',
+  'codeAppealRejected.heading': '關於您申訴的答覆',
+  'codeAppealRejected.body': '我們無法通過您的申訴。原因顯示在兌換頁面。',
+  'codeAppeal.redeem': '開啟兌換頁面',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': '您的帳戶已遭停權 - DavinTrade',
   'suspension.heading': '您的帳戶已遭停權',

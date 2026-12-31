@@ -32,6 +32,8 @@ import { checkSlipImage, slipSha256 } from '@/lib/transfer/slip-image';
 
 export const RESELLER_PREFIXES = {
   slips: 'reseller-slips/',
+  // a buyer's proof of payment on a problem case, not a reseller's remittance slip
+  problemSlips: 'reseller-problem-slips/',
   analytics: 'reseller-analytics/',
   evidence: 'reseller-evidence/',
   contracts: 'reseller-contracts/',

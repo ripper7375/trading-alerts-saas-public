@@ -2,6 +2,11 @@
  * /redeem asks a free sample code for the Cloudflare Turnstile challenge and
  * carries the token to the server, which decides. A paid pass code is not asked.
  */
+// The buyer's problem cases have their own test file and their own request.
+jest.mock('@/components/reseller/problem-case-card', () => ({
+  ProblemCases: () => null,
+}));
+
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { RedeemView } from '@/components/reseller/redeem-view';

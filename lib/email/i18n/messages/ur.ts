@@ -341,6 +341,21 @@ export const ur: EmailMessages = {
   'adminQueue.body':
     'تصدیق طلب ادائیگیاں: **{pendingPayments}**۔ فعالیت کے منتظر خریدار: **{waitingBuyers}**۔',
   'adminQueue.open': 'فعالیت کی قطار کھولیں',
+  'codeAppealFiled.subject':
+    'ایک خریدار نے ری سیلر کوڈ کے بارے میں اپیل کی ہے - DavinTrade',
+  'codeAppealFiled.heading': 'نئی اپیل',
+  'codeAppealFiled.body':
+    'ایک خریدار آپ کے فیصلے کا منتظر ہے۔ ری سیلر کا نام: **{handle}**۔',
+  'codeAppealFiled.open': 'اپیلیں کھولیں',
+  'codeAppealGranted.subject': 'آپ کی اپیل منظور ہو گئی - DavinTrade',
+  'codeAppealGranted.heading': 'آپ کی اپیل منظور ہو گئی',
+  'codeAppealGranted.body':
+    'DavinTrade نے آپ کو **{days}** دن کے PRO کا کوڈ جاری کیا ہے۔ یہ ریڈیم صفحے پر ہے: فعال کرنے کے لیے وہاں درج کریں۔',
+  'codeAppealRejected.subject': 'آپ کی اپیل پر ہمارا جواب - DavinTrade',
+  'codeAppealRejected.heading': 'آپ کی اپیل پر ہمارا جواب',
+  'codeAppealRejected.body':
+    'ہم آپ کی اپیل منظور نہیں کر سکے۔ وجہ ریڈیم صفحے پر دکھائی گئی ہے۔',
+  'codeAppeal.redeem': 'ریڈیم صفحہ کھولیں',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'آپ کا اکاؤنٹ معطل کر دیا گیا ہے - DavinTrade',
   'suspension.heading': 'آپ کا اکاؤنٹ معطل کر دیا گیا ہے',

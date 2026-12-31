@@ -1230,6 +1230,7 @@
   "redeem.create_account": "Create Account",
   "redeem.go_dashboard": "Go to Dashboard",
   "redeem.sample.notice": "Free PRO sample. No card needed. Do not pay anyone for this code.",
+  "redeem.case.title": "Problem with code ending {last4}",
   "redeem.waiting.title": "Code registered, waiting for activation",
   "redeem.report.title": "Report this code",
   "redeem.report.note": "Anything else (optional)",

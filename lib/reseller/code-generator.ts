@@ -108,3 +108,29 @@ export function normalizeResellerCode(raw: unknown): string | null {
     ? canonical
     : null;
 }
+
+/** The code DavinTrade issues itself after an accepted appeal: never a paid or a free sample code. */
+export const REPLACEMENT_CODE_PREFIX = 'DTR-';
+const REPLACEMENT_CODE_PATTERN = new RegExp(
+  `^${REPLACEMENT_CODE_PREFIX}[${RESELLER_CODE_ALPHABET}]{${RESELLER_CODE_SUFFIX_LENGTH}}$`
+);
+
+export function generateReplacementCode(
+  pick: (max: number) => number = (max) => randomInt(max)
+): string {
+  let suffix = '';
+  for (let i = 0; i < RESELLER_CODE_SUFFIX_LENGTH; i += 1) {
+    suffix += RESELLER_CODE_ALPHABET.charAt(
+      pick(RESELLER_CODE_ALPHABET.length)
+    );
+  }
+  return `${REPLACEMENT_CODE_PREFIX}${suffix}`;
+}
+
+/** The canonical form of a typed or pasted DavinTrade code, or null. */
+export function normalizeReplacementCode(raw: unknown): string | null {
+  const canonical = canonicalizeTypedCode(raw);
+  return canonical !== null && REPLACEMENT_CODE_PATTERN.test(canonical)
+    ? canonical
+    : null;
+}

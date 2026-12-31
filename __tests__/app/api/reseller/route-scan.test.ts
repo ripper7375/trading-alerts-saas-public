@@ -63,6 +63,11 @@ const BUYER_ROUTES = [
   `${BASE}/code-reports/route.ts`,
   // Ratings and reviews: the customer's own review
   `${BASE}/reviews/mine/route.ts`,
+  // Problem cases (steps 4.5 and 6.5): the buyer's own cases, slip and appeal
+  `${BASE}/problem-cases/route.ts`,
+  `${BASE}/problem-cases/[caseId]/slip/route.ts`,
+  `${BASE}/problem-cases/[caseId]/appeal/route.ts`,
+  `${BASE}/problem-cases/[caseId]/reopen/route.ts`,
 ];
 
 const PORTAL_ROUTES = walk(BASE)
@@ -319,6 +324,10 @@ describe('the buyer routes (claim on redeem)', () => {
         'getMyReviewState(',
         'saveMyReview(',
         'deleteMyReview(',
+        'listCasesForUser(',
+        'attachSlip(',
+        'fileAppeal(',
+        'reopenCase(',
       ]) {
         const at = body.indexOf(toucher);
         if (at > -1) expect([toucher, at > guard]).toEqual([toucher, true]);

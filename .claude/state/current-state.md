@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-30
+updated_at: 2026-12-31
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -87,12 +87,29 @@ Full historical details of earlier builds live in
   ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)) and has a new hero
   ([PR #717](https://github.com/ripper7375/trading-alerts-saas-public/pull/717)); `/redeem` has the site header
   ([PR #720](https://github.com/ripper7375/trading-alerts-saas-public/pull/720)).
+- **Reseller problem cases (2026-12-31):** a buyer whose code does not work can appeal and an Admin decides
+  ([PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740)); deployed, switched off with claim on redeem.
 - **TypeScript (2026-12-28):** the root type-check runs 7.1 while the tools keep the 6.0 API
   ([PR #718](https://github.com/ripper7375/trading-alerts-saas-public/pull/718)); the services stay on 6.0.3.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   Before committing `.claude/state/`, run `node scripts/agents/check-operating-docs.mjs`.
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-12-31 reseller-problem-cases -->
+
+> **Reseller problem cases are in Production, switched off (2026-12-31).**
+> **Needs from Davin:** before `reseller_claim_enabled` goes on: the lawyer's clause 3.5, the public texts and a browser
+> walkthrough. The decisions and the order are in the [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
+> **Changed & verified:** [PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740) (`2937b8b6b`) is merged;
+> `20261231000000_reseller_problem_cases` was applied to production by Davin and the merge gate confirmed it. All 6
+> deployment statuses of the merge commit are success (`operation-service` and its worker deployed; three services had no
+> change); `/`, `/login` and `/redeem` answered 200 and the new case APIs 401 without a session. A buyer whose code does
+> not work gets a case on `/redeem`; accepting an appeal issues a 30-day DavinTrade code, cancels the buyer's locked
+> codes of that reseller and records the debt. Before the merge: `TZ=UTC npm run test:ci` 31,264 passed, 0 failed,
+> 107 skipped; build succeeds; real-database spec 13/13.
+> **Unconfirmed / found:** nothing was opened in a browser; the slip upload never reached real storage; no native reader
+> saw the translations; production grants and logs were not checked; the public `/reseller` texts are not written.
 
 <!-- session 2026-12-31 user-ban-ub5-complete -->
 
@@ -107,16 +124,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** register, social sign-in, the Terminate dialog and the two new Admin tabs were not clicked
 > through in a browser; the restriction has not run with a switch on in Production; the new privacy texts are live but
 > not read by a lawyer. Test counts are the build sessions' reports, not re-run here.
-
-<!-- session 2026-12-30 free-sample-review-t2 -->
-
-> **Free-sample review (T2) is in Production, switched off (2026-12-30).**
-> **Needs from Davin:** nothing until the switch is wanted; the conditions are in [waiting-on](./waiting-on.md).
-> **Changed & verified:** PRs #731 (`840c827da`), #732 (`94cad5075`), #733 (`94c24f3ee`) and #734 (`e601878e5`) are
-> merged; all 6 deployment statuses of the #734 merge commit are success, and `/`, `/login` and `/privacy` answered 200.
-> The review records findings for Admin, an Admin can end or restore an extra free sample, `/redeem` asks for consent,
-> and Privacy and Terms carry new texts. Automatic actions exist only in `trial_abuse.mode` = `enforce`; the default is
-> `off`. No migration and no grant in the four.
-> **Unconfirmed / found:** the new Admin screens were never opened in a browser; the job has not run with the mode on;
-> production database grants were not checked; no full redemption was run in a browser; no native speaker read the
-> translations. The Privacy effective date stays 7 December 2026 (Davin, 2026-12-30).

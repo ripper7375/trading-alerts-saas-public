@@ -49,6 +49,11 @@ import { currentExpiryOf, stackedExpiry } from '@/lib/dlocal/stacked-expiry';
 import { normalizeResellerCode } from './code-generator';
 import { getResellerSettings } from './config';
 import {
+  openCase,
+  openCaseForHeldCode,
+  resolveCasesOnRedemption,
+} from './problem-cases';
+import {
   RedeemThrottleUnavailableError,
   type RedeemFailureKind,
   recordRedeemFailure,
@@ -133,6 +138,13 @@ export interface RedeemInput {
   now?: Date;
 }
 
+export function refuseRedeem(
+  code: RedeemErrorCode,
+  extra: Partial<Extract<RedeemResult, { ok: false }>> = {}
+): RedeemResult {
+  return refuse(code, extra);
+}
+
 function refuse(
   code: RedeemErrorCode,
   extra: Partial<Extract<RedeemResult, { ok: false }>> = {}
@@ -187,6 +199,68 @@ const OTHER_PREPAID_PROVIDERS = ['BANK_TRANSFER', 'SKRILL', 'DLOCAL'];
 // REDEEM
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+/**
+ * Counts the attempt (reserve-first) before any look-up, for reseller and DavinTrade codes alike.
+ * `finish` keeps the reservation for a wrong guess and gives it back otherwise; `release` gives it
+ * back after a failure of ours.
+ */
+export async function startRedeemAttempt(
+  input: { userId: string; ip?: string | null },
+  now: Date
+): Promise<
+  | { refused: RedeemResult }
+  | {
+      finish: (result: RedeemResult) => Promise<RedeemResult>;
+      release: () => Promise<void>;
+    }
+> {
+  let reservation: Awaited<
+    ReturnType<typeof reserveRedeemAttempt>
+  >['reservation'];
+  try {
+    const verdict = await reserveRedeemAttempt({
+      userId: input.userId,
+      ip: input.ip ?? null,
+    });
+    reservation = verdict.reservation;
+    if (verdict.blocked) {
+      // The counters stay raised: a refused attempt is not given back.
+      return {
+        refused: refuse('RATE_LIMITED', {
+          retryAfterSeconds: verdict.retryAfterSeconds,
+        }),
+      };
+    }
+  } catch (error) {
+    if (error instanceof RedeemThrottleUnavailableError) {
+      return { refused: refuse('RATE_LIMIT_UNAVAILABLE') };
+    }
+    throw error;
+  }
+
+  const release = async (): Promise<void> => {
+    await releaseRedeemAttempt(reservation);
+  };
+  const finish = async (result: RedeemResult): Promise<RedeemResult> => {
+    const kind = result.ok ? undefined : FAILURE_KIND[result.code];
+    if (kind) {
+      // A guess: the reservation stays as the recorded failure.
+      await recordRedeemFailure({
+        userId: input.userId,
+        ip: input.ip ?? null,
+        kind,
+        now,
+      });
+    } else {
+      // A redemption, or a refusal that is not guessing (a live card, the
+      // 365-day cap, a failure of ours): do not spend the failure budget on it.
+      await release();
+    }
+    return result;
+  };
+  return { finish, release };
+}
+
 export async function redeemResellerCode(
   input: RedeemInput
 ): Promise<RedeemResult> {
@@ -218,43 +292,9 @@ export async function redeemResellerCode(
   // 3. + 4. Normalise, then count the attempt (reserve-first) before any lookup.
   const normalized = normalizeResellerCode(input.rawCode);
 
-  let reservation;
-  try {
-    const verdict = await reserveRedeemAttempt({
-      userId: input.userId,
-      ip: input.ip ?? null,
-    });
-    reservation = verdict.reservation;
-    if (verdict.blocked) {
-      // The counters stay raised: a refused attempt is not given back.
-      return refuse('RATE_LIMITED', {
-        retryAfterSeconds: verdict.retryAfterSeconds,
-      });
-    }
-  } catch (error) {
-    if (error instanceof RedeemThrottleUnavailableError) {
-      return refuse('RATE_LIMIT_UNAVAILABLE');
-    }
-    throw error;
-  }
-
-  const finish = async (result: RedeemResult): Promise<RedeemResult> => {
-    const kind = result.ok ? undefined : FAILURE_KIND[result.code];
-    if (kind) {
-      // A guess: the reservation stays as the recorded failure.
-      await recordRedeemFailure({
-        userId: input.userId,
-        ip: input.ip ?? null,
-        kind,
-        now,
-      });
-    } else {
-      // A redemption, or a refusal that is not guessing (a live card, the
-      // 365-day cap, a failure of ours): do not spend the failure budget on it.
-      await releaseRedeemAttempt(reservation);
-    }
-    return result;
-  };
+  const attempt = await startRedeemAttempt(input, now);
+  if ('refused' in attempt) return attempt.refused;
+  const { finish, release } = attempt;
 
   if (!normalized) return finish(refuse('CODE_INVALID'));
 
@@ -279,7 +319,7 @@ export async function redeemResellerCode(
       },
     });
   } catch (error) {
-    await releaseRedeemAttempt(reservation);
+    await release();
     throw error;
   }
   if (!found) return finish(refuse('CODE_INVALID'));
@@ -292,6 +332,7 @@ export async function redeemResellerCode(
   if (found.status === 'PENDING_PAYMENT') {
     // Already registered to this buyer: nothing to write, and not a guess.
     if (found.claimedByUserId === input.userId) {
+      if (claiming) await reopenHeldCase(input.userId, found.id, now);
       return finish({ ok: true, waiting: true, ...genuine });
     }
     if (!claiming) {
@@ -321,10 +362,28 @@ export async function redeemResellerCode(
       { timeout: REDEEM_TRANSACTION_TIMEOUT_MS }
     );
   } catch (error) {
-    await releaseRedeemAttempt(reservation);
+    await release();
     throw error;
   }
   return finish(result);
+}
+
+/** Best effort: the answer about a registered code never depends on its problem case. */
+async function reopenHeldCase(
+  buyerUserId: string,
+  codeId: string,
+  now: Date
+): Promise<void> {
+  try {
+    await prisma.$transaction((tx) =>
+      openCaseForHeldCode(tx, { buyerUserId, codeId, now })
+    );
+  } catch (error) {
+    console.error(
+      '[Reseller] problem case not opened:',
+      error instanceof Error ? error.name : 'unknown error'
+    );
+  }
 }
 
 type Tx = Prisma.TransactionClient;
@@ -342,11 +401,12 @@ type Eligibility =
  * The conflict guards and the stacked expiry, shared by a redemption and a claim (so nobody holds
  * a claim that could not apply). None of these is a guess.
  */
-async function loadEligibility(
+export async function loadEligibility(
   tx: Tx,
   input: {
     userId: string;
-    resellerUserId: string;
+    /** The reseller's own account, which may not use its code; null for a DavinTrade code. */
+    resellerUserId: string | null;
     durationDays: number;
     now: Date;
   }
@@ -461,8 +521,12 @@ async function claimInTransaction(
         claimedByUserId: true,
         settlementId: true,
         pendingExpiresAt: true,
-        reseller: { select: { userId: true, status: true } },
-        contract: { select: { status: true, endDate: true } },
+        reseller: {
+          select: { userId: true, status: true, partnerHandle: true },
+        },
+        contract: {
+          select: { status: true, endDate: true, remittanceSlaHours: true },
+        },
       },
     });
   const code = await read();
@@ -559,7 +623,116 @@ async function claimInTransaction(
       payload: { sequenceLabel: code.sequenceLabel },
     },
   });
+  // The buyer's way out if the payment never comes: its appeal date starts now.
+  await openCase(tx, {
+    buyerUserId: userId,
+    resellerId,
+    kind: 'LOCKED',
+    codeId,
+    codeLast4: codeLast4(code.code),
+    handle: code.reseller.partnerHandle,
+    remittanceSlaHours: code.contract.remittanceSlaHours,
+    now,
+  });
   return waiting;
+}
+
+/**
+ * What a redeemed code gives: the plan, the tier, the in-app notice and the e-mail. Shared by a
+ * reseller code and a DavinTrade replacement code; the caller has already claimed its own code and
+ * passed the eligibility checks in the same transaction.
+ */
+export async function grantResellerPass(
+  tx: Tx,
+  input: {
+    userId: string;
+    trialStatus: string | null;
+    newExpiresAt: Date;
+    carriedDays: number;
+    /** The full code, kept as the subscription's prepaid reference. */
+    reference: string;
+    durationDays: number;
+    now: Date;
+  }
+): Promise<{ subscriptionId: string }> {
+  const { userId, newExpiresAt, carriedDays, now } = input;
+
+  // The plan. `amountUsd = 0` is what keeps the wholesale price off every
+  // customer surface and out of MRR; the Stripe columns are cleared so no
+  // leftover card state reads as live.
+  const plan = {
+    ...clearedPrepaidFields(),
+    status: 'ACTIVE' as const,
+    planType: 'MONTHLY',
+    amountUsd: 0,
+    billingProvider: 'RESELLER_CODE',
+    prepaidReference: input.reference,
+    expiresAt: newExpiresAt,
+    renewalReminderSent: false,
+    stripeSubscriptionId: null,
+    stripePriceId: null,
+    stripeCurrentPeriodEnd: null,
+    stripeScheduleId: null,
+    cancelAtPeriodEnd: false,
+    cancelRequestedAt: null,
+    cancellationReason: null,
+    pendingPlanType: null,
+    pendingPlanEffectiveAt: null,
+  };
+  const row = await tx.subscription.upsert({
+    where: { userId },
+    update: plan,
+    create: { userId, ...plan },
+    select: { id: true },
+  });
+
+  await tx.user.update({
+    where: { id: userId },
+    data: {
+      tier: 'PRO',
+      hasUsedFreeTrial: true,
+      // An active no-card trial is converted: the expiry job leaves it alone.
+      ...(input.trialStatus === 'ACTIVE' && {
+        trialStatus: 'CONVERTED' as const,
+        trialConvertedAt: now,
+      }),
+    },
+  });
+
+  // English in-app notice only: no price, no code.
+  await tx.notification.create({
+    data: {
+      userId,
+      type: 'SUBSCRIPTION',
+      title: 'PRO pass activated',
+      body:
+        carriedDays > 0
+          ? `Your PRO pass is active until ${newExpiresAt.toISOString().slice(0, 16).replace('T', ' ')} UTC. The days you still had were kept: ${carriedDays}. Your new pass starts after them.`
+          : `Your PRO pass is active until ${newExpiresAt.toISOString().slice(0, 10)}.`,
+      priority: 'HIGH',
+      link: '/settings/billing',
+    },
+  });
+
+  // The localized "pass activated" e-mail (Reseller M2b), sent by
+  // operation-service from this outbox row. DEPLOY ORDER: operation-service must
+  // be live with the RESELLER_CODE_REDEEMED consumer before any such row exists
+  // in production; until then the program stays dark (`reseller_program_enabled`
+  // = false), so none is produced. The payload holds no price and no code.
+  await tx.outboxEvent.create({
+    data: {
+      aggregateType: 'User',
+      aggregateId: userId,
+      eventType: 'RESELLER_CODE_REDEEMED',
+      payload: {
+        expiresAt: newExpiresAt.toISOString(),
+        durationDays: input.durationDays,
+        codeLast4: codeLast4(input.reference),
+      },
+    },
+  });
+
+  return { subscriptionId: row.id };
 }
 
 /** The redemption of an ACTIVE code, also used to activate a claim. */
@@ -645,66 +818,27 @@ export async function redeemInTransaction(
   });
   if (claimed.count !== 1) return refuse('CODE_ALREADY_REDEEMED', genuine);
 
-  // The plan. `amountUsd = 0` is what keeps the wholesale price off every
-  // customer surface and out of MRR; the Stripe columns are cleared so no
-  // leftover card state reads as live.
-  const plan = {
-    ...clearedPrepaidFields(),
-    status: 'ACTIVE' as const,
-    planType: 'MONTHLY',
-    amountUsd: 0,
-    billingProvider: 'RESELLER_CODE',
-    prepaidReference: code.code,
-    expiresAt: newExpiresAt,
-    renewalReminderSent: false,
-    stripeSubscriptionId: null,
-    stripePriceId: null,
-    stripeCurrentPeriodEnd: null,
-    stripeScheduleId: null,
-    cancelAtPeriodEnd: false,
-    cancelRequestedAt: null,
-    cancellationReason: null,
-    pendingPlanType: null,
-    pendingPlanEffectiveAt: null,
-  };
-  const row = await tx.subscription.upsert({
-    where: { userId },
-    update: plan,
-    create: { userId, ...plan },
-    select: { id: true },
+  const { subscriptionId } = await grantResellerPass(tx, {
+    userId,
+    trialStatus: user.trialStatus,
+    newExpiresAt,
+    carriedDays,
+    reference: code.code,
+    durationDays: code.durationDays,
+    now,
   });
 
   await tx.resellerCode.update({
     where: { id: code.id },
-    data: { subscriptionId: row.id },
+    data: { subscriptionId },
   });
 
-  await tx.user.update({
-    where: { id: userId },
-    data: {
-      tier: 'PRO',
-      hasUsedFreeTrial: true,
-      // An active no-card trial is converted: the expiry job leaves it alone.
-      ...(user.trialStatus === 'ACTIVE' && {
-        trialStatus: 'CONVERTED' as const,
-        trialConvertedAt: now,
-      }),
-    },
-  });
-
-  // English in-app notice only: no price, no code.
-  await tx.notification.create({
-    data: {
-      userId,
-      type: 'SUBSCRIPTION',
-      title: 'PRO pass activated',
-      body:
-        carriedDays > 0
-          ? `Your PRO pass is active until ${newExpiresAt.toISOString().slice(0, 16).replace('T', ' ')} UTC. The days you still had were kept: ${carriedDays}. Your new pass starts after them.`
-          : `Your PRO pass is active until ${newExpiresAt.toISOString().slice(0, 10)}.`,
-      priority: 'HIGH',
-      link: '/settings/billing',
-    },
+  // A working code from this reseller settles the buyer's open problem with them.
+  await resolveCasesOnRedemption(tx, {
+    buyerUserId: userId,
+    resellerId: code.resellerId,
+    codeId: code.id,
+    now,
   });
 
   await tx.resellerAuditLog.create({
@@ -719,24 +853,6 @@ export async function redeemInTransaction(
       metadata: {
         codeLast4: codeLast4(code.code),
         redeemerCountry: input.country ?? null,
-      },
-    },
-  });
-
-  // The localized "pass activated" e-mail (Reseller M2b), sent by
-  // operation-service from this outbox row. DEPLOY ORDER: operation-service must
-  // be live with the RESELLER_CODE_REDEEMED consumer before any such row exists
-  // in production; until then the program stays dark (`reseller_program_enabled`
-  // = false), so none is produced. The payload holds no price and no code.
-  await tx.outboxEvent.create({
-    data: {
-      aggregateType: 'User',
-      aggregateId: userId,
-      eventType: 'RESELLER_CODE_REDEEMED',
-      payload: {
-        expiresAt: newExpiresAt.toISOString(),
-        durationDays: code.durationDays,
-        codeLast4: codeLast4(code.code),
       },
     },
   });

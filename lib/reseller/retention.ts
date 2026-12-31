@@ -69,6 +69,8 @@ const BATCH = 200;
 export interface ResellerRetentionResult {
   slipsDeleted: number;
   slipsFailed: number;
+  problemSlipsDeleted: number;
+  problemSlipsFailed: number;
   screenshotsDeleted: number;
   screenshotsFailed: number;
   aiReviewsPurged: number;
@@ -95,6 +97,8 @@ export async function runResellerRetention(
   const result: ResellerRetentionResult = {
     slipsDeleted: 0,
     slipsFailed: 0,
+    problemSlipsDeleted: 0,
+    problemSlipsFailed: 0,
     screenshotsDeleted: 0,
     screenshotsFailed: 0,
     aiReviewsPurged: 0,
@@ -163,6 +167,15 @@ export async function runResellerRetention(
             : 'storage',
       });
     }
+  }
+
+  try {
+    await purgeDeletedBuyersCases(now, result);
+    await purgeProblemSlips(now, cutoff, result);
+  } catch (error) {
+    console.error('[reseller-retention] could not purge problem slips', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
   }
 
   await purgeAnalyticsScreenshots(now, cutoff, result);
@@ -522,6 +535,94 @@ async function purgeAbandonedUploads(
     } catch {
       console.error('[reseller-retention] could not delete an unused upload', {
         uploadId: upload.id,
+      });
+    }
+  }
+}
+
+/** A buyer's slips: the image goes 90 days after the case closed, the SHA-256 stays. */
+async function purgeProblemSlips(
+  now: Date,
+  cutoff: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  const cases = await prisma.resellerProblemCase.findMany({
+    where: {
+      slipKey: { not: null },
+      OR: [
+        {
+          status: { in: ['RESOLVED', 'GRANTED', 'REJECTED'] },
+          OR: [{ decidedAt: { lte: cutoff } }, { resolvedAt: { lte: cutoff } }],
+        },
+        // abandoned: never appealed, long after it could have been
+        {
+          status: 'OPEN',
+          slipUploadedAt: { lte: cutoff },
+          appealFrom: { lte: cutoff },
+        },
+      ],
+    },
+    select: { id: true, slipKey: true },
+    take: BATCH,
+  });
+
+  for (const row of cases) {
+    const key = row.slipKey;
+    if (!key) continue;
+    try {
+      // The object first: a key kept after a failure is tried again tomorrow.
+      await deleteResellerObject({
+        key,
+        prefix: RESELLER_PREFIXES.problemSlips,
+      });
+      await prisma.resellerProblemCase.updateMany({
+        where: { id: row.id, slipKey: key },
+        data: { slipKey: null, slipPurgedAt: now },
+      });
+      result.problemSlipsDeleted += 1;
+    } catch (error) {
+      result.problemSlipsFailed += 1;
+      console.error('[reseller-retention] could not purge a problem slip', {
+        caseId: row.id,
+        kind:
+          error instanceof ResellerStorageKeyError
+            ? 'key-outside-prefix'
+            : 'storage',
+      });
+    }
+  }
+}
+
+/**
+ * A deleted account keeps its cases as records of money owed, without the slip or the words the
+ * buyer wrote. "Deleted" is `User.deletedAt`, as for reviews.
+ */
+async function purgeDeletedBuyersCases(
+  now: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  const due = await prisma.$queryRaw<
+    Array<{ id: string; slipKey: string | null }>
+  >`SELECT c."id", c."slipKey" FROM "ResellerProblemCase" c JOIN "User" u ON u."id" = c."buyerUserId" WHERE u."deletedAt" IS NOT NULL AND (c."slipKey" IS NOT NULL OR c."appealMessage" IS NOT NULL) LIMIT ${BATCH}`;
+
+  for (const row of due) {
+    try {
+      if (row.slipKey) {
+        await deleteResellerObject({
+          key: row.slipKey,
+          prefix: RESELLER_PREFIXES.problemSlips,
+        });
+        result.problemSlipsDeleted += 1;
+      }
+      await prisma.resellerProblemCase.updateMany({
+        where: { id: row.id },
+        data: { slipKey: null, slipPurgedAt: now, appealMessage: null },
+      });
+    } catch (error) {
+      result.problemSlipsFailed += 1;
+      console.error('[reseller-retention] could not purge a deleted account', {
+        caseId: row.id,
+        kind: error instanceof Error ? error.name : 'unknown',
       });
     }
   }

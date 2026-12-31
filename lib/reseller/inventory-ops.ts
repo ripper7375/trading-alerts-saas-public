@@ -85,6 +85,17 @@ async function issueBatchOnce(
           'The reseller is not active'
         );
       }
+      // An accepted appeal the reseller has not paid back stops new stock.
+      const debts = await tx.resellerProblemCase.count({
+        where: { resellerId, debtUsd: { not: null }, debtSettledAt: null },
+      });
+      if (debts > 0) {
+        throw new AdminApiError(
+          409,
+          'RESELLER_HAS_UNPAID_DEBT',
+          'The reseller owes DavinTrade for an accepted appeal'
+        );
+      }
 
       const now = new Date();
       const contract = await tx.resellerContract.findUnique({

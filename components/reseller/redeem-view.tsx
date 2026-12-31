@@ -8,6 +8,7 @@ import {
   TURNSTILE_FAILED_CODE,
   useTurnstile,
 } from '@/components/auth/turnstile-widget';
+import { ProblemCases } from '@/components/reseller/problem-case-card';
 import {
   ClaimNotice,
   CodeWarning,
@@ -118,6 +119,9 @@ export function RedeemView({
   const [code, setCode] = useState('');
   const [phase, setPhase] = useState<'idle' | 'working' | 'done'>('idle');
   const [success, setSuccess] = useState<Success | null>(null);
+  /** Changes whenever this page may have opened or closed a problem case. */
+  const [caseVersion, setCaseVersion] = useState(0);
+  const refreshCases = useCallback(() => setCaseVersion((v) => v + 1), []);
   const [failure, setFailure] = useState<Failure | null>(null);
   /** A code just registered; `claim` null when its details could not be read. */
   const [registered, setRegistered] = useState<{
@@ -207,6 +211,7 @@ export function RedeemView({
           setWaiting('');
           setCode('');
           setRegistered({ claim: body.claim ?? null, review: body.review });
+          refreshCases();
           setPhase('idle');
           return;
         }
@@ -222,6 +227,8 @@ export function RedeemView({
             review: body.review,
           });
           setPhase('done');
+          // A redemption may have closed a case, or left another code to appeal for.
+          refreshCases();
           // The tier lives in the session token: refresh it so the next page
           // already sees PRO (app/upgrade/success precedent).
           try {
@@ -255,6 +262,7 @@ export function RedeemView({
       code,
       phase,
       update,
+      refreshCases,
       turnstileOn,
       turnstileToken,
       resetTurnstile,
@@ -586,11 +594,15 @@ export function RedeemView({
           typedCode={failure.typed}
           seller={failure.seller ?? null}
           target={{ rawCode: failure.typed ?? '' }}
+          onReported={refreshCases}
         />
       ) : null}
       {failure?.review ? <ReviewInvite review={failure.review} /> : null}
-      {registered ? <ClaimNotice claim={registered.claim} /> : null}
+      {registered ? (
+        <ClaimNotice claim={registered.claim} onReported={refreshCases} />
+      ) : null}
       {registered?.review ? <ReviewInvite review={registered.review} /> : null}
+      {signedIn ? <ProblemCases refreshKey={caseVersion} /> : null}
     </main>
   );
 }

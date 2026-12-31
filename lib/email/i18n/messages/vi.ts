@@ -346,6 +346,22 @@ export const vi: EmailMessages = {
   'adminQueue.body':
     'Khoản thanh toán cần xác minh: **{pendingPayments}**. Người mua đang chờ kích hoạt: **{waitingBuyers}**.',
   'adminQueue.open': 'Mở hàng đợi kích hoạt',
+  'codeAppealFiled.subject':
+    'Một người mua đã khiếu nại về mã đại lý - DavinTrade',
+  'codeAppealFiled.heading': 'Khiếu nại mới',
+  'codeAppealFiled.body':
+    'Một người mua đang chờ quyết định của bạn. Tên đại lý: **{handle}**.',
+  'codeAppealFiled.open': 'Mở danh sách khiếu nại',
+  'codeAppealGranted.subject':
+    'Khiếu nại của bạn đã được chấp nhận - DavinTrade',
+  'codeAppealGranted.heading': 'Khiếu nại của bạn đã được chấp nhận',
+  'codeAppealGranted.body':
+    'DavinTrade đã cấp cho bạn mã **{days}** ngày PRO. Mã nằm ở trang đổi mã: nhập tại đó để kích hoạt.',
+  'codeAppealRejected.subject': 'Phản hồi về khiếu nại của bạn - DavinTrade',
+  'codeAppealRejected.heading': 'Phản hồi về khiếu nại của bạn',
+  'codeAppealRejected.body':
+    'Chúng tôi không thể chấp nhận khiếu nại của bạn. Lý do hiển thị ở trang đổi mã.',
+  'codeAppeal.redeem': 'Mở trang đổi mã',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'Tài khoản của bạn đã bị đình chỉ - DavinTrade',
   'suspension.heading': 'Tài khoản của bạn đã bị đình chỉ',
