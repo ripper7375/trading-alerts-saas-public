@@ -24,7 +24,11 @@ jest.mock('@/lib/db/prisma', () => ({
       create: jest.fn(),
       updateMany: jest.fn(),
     },
-    resellerProfile: { update: jest.fn(), findUnique: jest.fn() },
+    resellerProfile: {
+      update: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+    },
     resellerAuditLog: { create: jest.fn() },
     outboxEvent: { create: jest.fn() },
     user: { findMany: jest.fn() },
@@ -84,6 +88,7 @@ beforeEach(() => {
     settings: { remittanceSlaHours: { value: 48 } },
   });
   mockDb.resellerProfile.findUnique.mockResolvedValue({ id: 'res-1' });
+  mockDb.resellerProfile.findFirst.mockResolvedValue({ id: 'res-1' });
   mockDb.resellerCode.findUnique.mockResolvedValue(genuine());
   mockDb.resellerCodeReport.findFirst.mockResolvedValue(null);
   mockDb.resellerCodeReport.create.mockResolvedValue({ id: 'rep-1' });
@@ -124,11 +129,15 @@ describe('createCodeReport: the problem case', () => {
     });
   });
 
-  it('links a fake code to the reseller whose name it carries', async () => {
+  it('links a fake code to the reseller whose name it carries, only once they have signed', async () => {
     mockDb.resellerCode.findUnique.mockResolvedValue(null);
     await report({ rawCode: 'DAVIN-TON-ZZZZ' });
-    expect(mockDb.resellerProfile.findUnique).toHaveBeenCalledWith({
-      where: { partnerHandle: 'TON' },
+    // someone without a signed contract is not a reseller: nothing to owe
+    expect(mockDb.resellerProfile.findFirst).toHaveBeenCalledWith({
+      where: {
+        partnerHandle: 'TON',
+        contracts: { some: { signedAt: { not: null } } },
+      },
       select: { id: true },
     });
     expect(mockOpenCase.mock.calls[0][1]).toMatchObject({
@@ -142,7 +151,7 @@ describe('createCodeReport: the problem case', () => {
 
   it('leaves the case without a reseller when nobody holds the name', async () => {
     mockDb.resellerCode.findUnique.mockResolvedValue(null);
-    mockDb.resellerProfile.findUnique.mockResolvedValue(null);
+    mockDb.resellerProfile.findFirst.mockResolvedValue(null);
     await report({ rawCode: 'DAVIN-TON-ZZZZ' });
     expect(mockOpenCase.mock.calls[0][1]).toMatchObject({ resellerId: null });
   });

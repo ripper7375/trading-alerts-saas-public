@@ -88,7 +88,8 @@ Run on 2026-12-31 in the branch's worktree:
   entering that code, reporting it and appealing again.
 - For a code that does not exist the screen says to check the slip, because the name in it is only
   typed. A debt recorded against a borrowed name is cancelled by hand.
-- A reseller with no contract price gets no debt; the buyer is still compensated and the case says so.
+- Only a signed contract makes a debt (Davin, 2026-12-31). A name that never signed one is not linked
+  to the case and owes nothing; the buyer is still compensated.
 - Any Admin can cancel a debt recorded by mistake. The amount stays in the audit log.
 - A code that another buyer holds is never cancelled.
 - After an accepted appeal the buyer can still rate the reseller.

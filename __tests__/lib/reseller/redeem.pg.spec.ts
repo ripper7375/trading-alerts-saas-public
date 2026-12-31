@@ -48,6 +48,7 @@ const suite = enabled ? describe : describe.skip;
 jest.mock('server-only', () => ({}));
 const mockClaiming = { value: false };
 jest.mock('@/lib/reseller/config', () => ({
+  isResellerClaimEnabled: async () => mockClaiming.value,
   getResellerSettings: async () => ({
     effectiveEnabled: true,
     settings: {
@@ -84,6 +85,7 @@ jest.mock('@/lib/db/prisma', () => {
 import { prisma } from '@/lib/db/prisma';
 import { activateClaimedCode } from '@/lib/reseller/activation';
 import { decideAppeal } from '@/lib/reseller/case-admin-ops';
+import { createCodeReport } from '@/lib/reseller/code-reports';
 import { redeemReplacementCode } from '@/lib/reseller/replacement-redeem';
 import { redeemResellerCode } from '@/lib/reseller/redeem';
 
@@ -753,5 +755,55 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
         claimedByUserId: null,
       });
     }
+  });
+
+  it('never records a debt against a name whose contract was not signed', async () => {
+    const g = await seedGround(); // the contract stays a draft
+    mockClaiming.value = true;
+    const admin = await newUser();
+    const reportFake = async (tail: string): Promise<Row> => {
+      const buyer = await newUser();
+      await createCodeReport({
+        userId: buyer,
+        rawCode: `DAVIN-${g.handle}-${tail}`,
+        sellerContact: 'a chat account',
+      });
+      return (
+        await db.query(
+          'SELECT * FROM "ResellerProblemCase" WHERE "buyerUserId" = $1',
+          [buyer]
+        )
+      ).rows[0] as Row;
+    };
+
+    const unsigned = await reportFake('ZZZZZZZZZZ');
+    expect(unsigned['resellerId']).toBeNull();
+    await update('ResellerProblemCase', unsigned['id'] as string, {
+      status: 'APPEALED',
+      appealedAt: NOW,
+      appealMessage: 'fake code',
+    });
+    await decideAppeal({
+      caseId: unsigned['id'] as string,
+      adminId: admin,
+      decision: 'GRANT',
+      reason: '',
+      ipAddress: null,
+    });
+    const granted = (
+      await db.query('SELECT * FROM "ResellerProblemCase" WHERE "id" = $1', [
+        unsigned['id'],
+      ])
+    ).rows[0] as Row;
+    expect(granted).toMatchObject({ status: 'GRANTED', debtUsd: null });
+
+    // once they have signed, the same name is theirs to answer for
+    await update('ResellerContract', g.contractId, {
+      status: 'ACTIVE',
+      signedAt: NOW,
+      signedDocumentKey: 'reseller-contracts/test.pdf',
+    });
+    const signed = await reportFake('YYYYYYYYYY');
+    expect(signed['resellerId']).toBe(g.resellerId);
   });
 });

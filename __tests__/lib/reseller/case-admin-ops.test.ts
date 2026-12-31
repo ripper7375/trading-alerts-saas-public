@@ -245,6 +245,19 @@ describe('accepting an appeal', () => {
     expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
   });
 
+  it('charges only someone who signed: a drafted contract is not one', async () => {
+    mockDb.resellerProblemCase.findUnique.mockResolvedValue(
+      appealed({ codeId: null })
+    );
+    codesAre();
+    mockDb.resellerContract.findFirst.mockResolvedValue(null);
+    await grant();
+    expect(mockDb.resellerContract.findFirst).toHaveBeenCalled();
+    for (const [query] of mockDb.resellerContract.findFirst.mock.calls) {
+      expect(query.where).toMatchObject({ signedAt: { not: null } });
+    }
+  });
+
   it('still compensates the buyer when the reseller has no contract price', async () => {
     mockDb.resellerProblemCase.findUnique.mockResolvedValue(
       appealed({ codeId: null })

@@ -314,7 +314,11 @@ export async function decideAppeal(input: {
       if (own) {
         debtUsd = own.contract.wholesalePriceUsd;
       } else {
-        const where = { resellerId: found.resellerId };
+        // A drafted contract is not an agreement: nobody owes on it.
+        const where = {
+          resellerId: found.resellerId,
+          signedAt: { not: null },
+        };
         const orderBy = { endDate: 'desc' } as const;
         const select = { wholesalePriceUsd: true } as const;
         const contract =

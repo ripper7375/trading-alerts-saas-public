@@ -140,13 +140,17 @@ export async function createCodeReport(
   // A problem case is part of claim on redeem: none while its switch is off.
   const caseTerms = (await isResellerClaimEnabled())
     ? {
-        // A name on a fake code proves nothing: the admin decides who owes.
+        // A name on a fake code proves nothing: the admin decides who owes. A name that never
+        // signed a contract is not a reseller's at all.
         resellerId:
           code?.resellerId ??
           (handle
             ? ((
-                await prisma.resellerProfile.findUnique({
-                  where: { partnerHandle: handle },
+                await prisma.resellerProfile.findFirst({
+                  where: {
+                    partnerHandle: handle,
+                    contracts: { some: { signedAt: { not: null } } },
+                  },
                   select: { id: true },
                 })
               )?.id ?? null)
