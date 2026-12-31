@@ -53,6 +53,8 @@ jest.mock('@/lib/reseller/config', () => ({
     settings: {
       claimEnabled: mockClaiming,
       buyerMaxWaitingClaims: { value: 3 },
+      codeDurationDays: { value: 30 },
+      remittanceSlaHours: { value: 48 },
     },
   }),
 }));
@@ -81,6 +83,8 @@ jest.mock('@/lib/db/prisma', () => {
 
 import { prisma } from '@/lib/db/prisma';
 import { activateClaimedCode } from '@/lib/reseller/activation';
+import { decideAppeal } from '@/lib/reseller/case-admin-ops';
+import { redeemReplacementCode } from '@/lib/reseller/replacement-redeem';
 import { redeemResellerCode } from '@/lib/reseller/redeem';
 
 const RUN = randomBytes(4).toString('hex');
@@ -639,5 +643,69 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
     const row = await codeRow(code);
     expect(row['status']).toBe('REDEEMED');
     expect(row['redeemedByUserId']).toBe(buyer);
+  });
+
+  it('an accepted appeal cancels the old code and records the debt, and its DTR code gives PRO once', async () => {
+    const g = await seedGround();
+    await update('ResellerProfile', g.resellerId, { status: 'ACTIVE' });
+    await update('ResellerContract', g.contractId, {
+      status: 'ACTIVE',
+      signedAt: NOW,
+      signedDocumentKey: 'reseller-contracts/test.pdf',
+    });
+    mockClaiming.value = true;
+    const buyer = await newUser();
+    const admin = await newUser();
+    const code = await pendingCode(g);
+    await redeemResellerCode({ userId: buyer, rawCode: code, now: NOW });
+
+    const caseRows = async (): Promise<Row[]> =>
+      (
+        await db.query(
+          'SELECT * FROM "ResellerProblemCase" WHERE "buyerUserId" = $1',
+          [buyer]
+        )
+      ).rows as Row[];
+    const id = (await caseRows())[0]!['id'] as string;
+    await update('ResellerProblemCase', id, {
+      status: 'APPEALED',
+      appealedAt: NOW,
+      appealMessage: 'still locked',
+    });
+
+    const { replacementCode } = await decideAppeal({
+      caseId: id,
+      adminId: admin,
+      decision: 'GRANT',
+      reason: '',
+      resellerLiable: true,
+      ipAddress: null,
+    });
+
+    // The guard trigger and the CHECK constraints let all of it through.
+    expect(await codeRow(code)).toMatchObject({
+      status: 'REVOKED',
+      claimedByUserId: null,
+      claimedAt: null,
+    });
+    const [granted] = await caseRows();
+    expect(granted).toMatchObject({
+      status: 'GRANTED',
+      replacementCode,
+      replacementDays: 30,
+    });
+    expect(String(granted!['debtUsd'])).toBe('8.00');
+
+    const redeemIt = () =>
+      redeemReplacementCode({
+        userId: buyer,
+        rawCode: replacementCode!,
+        now: NOW,
+      });
+    expect(await redeemIt()).toMatchObject({ ok: true, durationDays: 30 });
+    expect(await redeemIt()).toMatchObject({
+      ok: false,
+      code: 'CODE_ALREADY_REDEEMED',
+    });
   });
 });
