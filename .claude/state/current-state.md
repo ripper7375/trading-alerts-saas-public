@@ -87,6 +87,8 @@ Full historical details of earlier builds live in
   ([PR #695](https://github.com/ripper7375/trading-alerts-saas-public/pull/695)) and has a new hero
   ([PR #717](https://github.com/ripper7375/trading-alerts-saas-public/pull/717)); `/redeem` has the site header
   ([PR #720](https://github.com/ripper7375/trading-alerts-saas-public/pull/720)).
+- **Reseller problem cases (2026-12-31):** a buyer whose code does not work can appeal and an Admin decides
+  ([PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740)); deployed, switched off with claim on redeem.
 - **TypeScript (2026-12-28):** the root type-check runs 7.1 while the tools keep the 6.0 API
   ([PR #718](https://github.com/ripper7375/trading-alerts-saas-public/pull/718)); the services stay on 6.0.3.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
@@ -96,15 +98,18 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-31 reseller-problem-cases -->
 
-> **Reseller problem cases are in [PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740), not merged (2026-12-31).**
-> **Needs from Davin:** merge the pull request; the decisions, and the conditions before the switch, are in the
-> [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md). `20261231000000_reseller_problem_cases` is
-> applied to production (2026-12-31).
-> **Changed & verified:** a buyer whose code does not work gets a case on `/redeem` (slip, appeal), an Admin accepts or
-> rejects it, an accepted appeal issues a 30-day DavinTrade code, cancels the locked codes and records the debt. `TZ=UTC npm run
-test:ci`: 31,264 passed, 0 failed, 107 skipped; tsc clean; lint 0 errors; build succeeds; real-database spec 13/13.
+> **Reseller problem cases are in Production, switched off (2026-12-31).**
+> **Needs from Davin:** before `reseller_claim_enabled` goes on: the lawyer's clause 3.5, the public texts and a browser
+> walkthrough. The decisions and the order are in the [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
+> **Changed & verified:** [PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740) (`2937b8b6b`) is merged;
+> `20261231000000_reseller_problem_cases` was applied to production by Davin and the merge gate confirmed it. All 6
+> deployment statuses of the merge commit are success (`operation-service` and its worker deployed; three services had no
+> change); `/`, `/login` and `/redeem` answered 200 and the new case APIs 401 without a session. A buyer whose code does
+> not work gets a case on `/redeem`; accepting an appeal issues a 30-day DavinTrade code, cancels the buyer's locked
+> codes of that reseller and records the debt. Before the merge: `TZ=UTC npm run test:ci` 31,264 passed, 0 failed,
+> 107 skipped; build succeeds; real-database spec 13/13.
 > **Unconfirmed / found:** nothing was opened in a browser; the slip upload never reached real storage; no native reader
-> saw the translations; production grants were not checked; the public `/reseller` texts are not written.
+> saw the translations; production grants and logs were not checked; the public `/reseller` texts are not written.
 
 <!-- session 2026-12-31 user-ban-ub5-complete -->
 
