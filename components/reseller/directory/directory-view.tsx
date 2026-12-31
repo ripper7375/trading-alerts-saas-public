@@ -13,7 +13,8 @@ interface SearchInput {
   sort?: 'handle' | 'rating';
 }
 
-type ViewProps =
+/** `appealDays`: set while a code that does not work can be appealed to DavinTrade. */
+type ViewProps = { appealDays?: number | null } & (
   | { state: 'disabled' }
   | {
       state: 'invalid';
@@ -27,7 +28,8 @@ type ViewProps =
       input: SearchInput;
       result: DirectoryPage;
       reviews?: boolean;
-    };
+    }
+);
 
 /** Where "report a dispute" goes: the public Support Centre. */
 export const SUPPORT_CENTRE_PATH = '/help';
@@ -47,8 +49,12 @@ export function directoryHref(input: SearchInput, page: number): string {
  * The buyer-protection and PDPA notice. Always rendered, in every state, above the search: it is
  * the reason the page exists. The PDPA wording needs a Thai lawyer's sign-off (see the handoff).
  */
-function BuyerNotice(): React.ReactElement {
-  const { t } = useLocale();
+function BuyerNotice({
+  appealDays,
+}: {
+  appealDays: number | null;
+}): React.ReactElement {
+  const { t, language } = useLocale();
   return (
     <aside
       aria-labelledby="directory-notice-title"
@@ -63,6 +69,17 @@ function BuyerNotice(): React.ReactElement {
           'Real DavinTrade PRO passes only activate at davintrade.app/redeem. DavinTrade never asks you to pay an unverified account.'
         )}
       </p>
+      {appealDays === null ? null : (
+        <p>
+          {t(
+            'reseller.directory.notice_code',
+            'If the code you bought does not work at davintrade.app/redeem, ask your reseller for a new one. If you still have no working code by the appeal date shown there, you can appeal to DavinTrade on that page with your payment slip. DavinTrade reviews each appeal and may give you a {days}-day PRO code or reject it. We do not promise a refund.'
+          ).replace(
+            '{days}',
+            new Intl.NumberFormat(language).format(appealDays)
+          )}
+        </p>
+      )}
       <p>
         {t(
           'reseller.directory.notice_dispute',
@@ -253,7 +270,7 @@ export function DirectoryView(props: ViewProps): React.ReactElement {
         </p>
       </header>
 
-      <BuyerNotice />
+      <BuyerNotice appealDays={props.appealDays ?? null} />
 
       {props.state === 'disabled' ? (
         <p role="status" className="rounded-lg border p-4">

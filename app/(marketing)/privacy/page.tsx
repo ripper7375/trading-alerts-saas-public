@@ -97,6 +97,15 @@ export default async function PrivacyPage() {
                   'To protect accounts and the service, we keep a security record of a request that our security rules flag: the time, the page or API address requested, your IP address, your country, your operating system and browser family, and one-way digests of your IP address and of any identifiers set by our sign-up and sign-in pages. We may link the record to the signed-in account. We use these records only for security and to prevent abuse, on the basis of our legitimate interest in keeping the service safe. Only our administrators can see them, and they are deleted after 90 days.'
                 )}
               </p>
+              {/* what `lib/reseller/problem-slips.ts` stores and
+                  `lib/reseller/retention.ts` deletes: keep the two in step. Not behind the
+                  claim switch: a case opened before it is turned off keeps its slip. */}
+              <p>
+                {t(
+                  'privacy.reseller_slip_body',
+                  'If your reseller code does not work, you can upload an image of your payment slip at davintrade.app/redeem after you agree that we keep it. It may show your name and bank account details. We use it to review your case. Only DavinTrade admins can view it, and we record each view. You can replace it until you send your appeal. We delete the image 90 days after your case is closed, or about 90 days after you upload it if you never appeal. If you delete your account, we delete it too. We keep a one-way digest of the image, which is not deleted, so that we can recognise the same slip if it is sent again.'
+                )}
+              </p>
               {isThTransferEnabled() && (
                 <>
                   <p>
