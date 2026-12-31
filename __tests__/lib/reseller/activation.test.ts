@@ -27,6 +27,8 @@ jest.mock('@/lib/db/prisma', () => ({
     notification: { create: jest.fn() },
     resellerAuditLog: { create: jest.fn() },
     outboxEvent: { create: jest.fn() },
+    // no problem case is open in these tests
+    resellerProblemCase: { findMany: jest.fn() },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   },
@@ -84,6 +86,7 @@ beforeEach(() => {
   mockDb.notification.create.mockResolvedValue({});
   mockDb.resellerAuditLog.create.mockResolvedValue({});
   mockDb.outboxEvent.create.mockResolvedValue({});
+  mockDb.resellerProblemCase.findMany.mockResolvedValue([]);
   mockDb.$queryRaw.mockResolvedValue([{ id: 'buyer-1' }]);
   mockDb.$transaction.mockImplementation(
     async (cb: (tx: typeof mockDb) => unknown) => cb(mockDb)

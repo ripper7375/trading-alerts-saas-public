@@ -67,6 +67,7 @@ const BUYER_ROUTES = [
   `${BASE}/problem-cases/route.ts`,
   `${BASE}/problem-cases/[caseId]/slip/route.ts`,
   `${BASE}/problem-cases/[caseId]/appeal/route.ts`,
+  `${BASE}/problem-cases/[caseId]/reopen/route.ts`,
 ];
 
 const PORTAL_ROUTES = walk(BASE)
@@ -326,6 +327,7 @@ describe('the buyer routes (claim on redeem)', () => {
         'listCasesForUser(',
         'attachSlip(',
         'fileAppeal(',
+        'reopenCase(',
       ]) {
         const at = body.indexOf(toucher);
         if (at > -1) expect([toucher, at > guard]).toEqual([toucher, true]);

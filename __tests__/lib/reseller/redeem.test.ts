@@ -18,6 +18,7 @@ const mockReserve = jest.fn();
 const mockRelease = jest.fn();
 const mockRecordFailure = jest.fn();
 const mockOpenCase = jest.fn();
+const mockResolveCases = jest.fn();
 
 jest.mock('server-only', () => ({}));
 jest.mock('@/lib/db/prisma', () => ({
@@ -40,6 +41,7 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 jest.mock('@/lib/reseller/problem-cases', () => ({
   openCase: (...a: unknown[]) => mockOpenCase(...a),
+  resolveCasesOnRedemption: (...a: unknown[]) => mockResolveCases(...a),
 }));
 jest.mock('@/lib/reseller/config', () => ({
   getResellerSettings: (...a: unknown[]) => mockGetSettings(...a),
@@ -1078,5 +1080,23 @@ describe('a refusal about a genuine code names the code and its reseller', () =>
     const result = await redeem();
     expect(result).not.toHaveProperty('codeId');
     expect(result).not.toHaveProperty('resellerId');
+  });
+});
+
+describe('a working code closes the problem case', () => {
+  it('closes it in the same transaction as the redemption', async () => {
+    await redeem();
+    expect(mockResolveCases).toHaveBeenCalledWith(mockDb, {
+      buyerUserId: 'u1',
+      resellerId: 'res-1',
+      codeId: 'code-1',
+      now: NOW,
+    });
+  });
+
+  it('closes nothing when the redemption is refused', async () => {
+    mockDb.resellerCode.updateMany.mockResolvedValue({ count: 0 });
+    await redeem();
+    expect(mockResolveCases).not.toHaveBeenCalled();
   });
 });

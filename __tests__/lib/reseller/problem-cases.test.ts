@@ -29,6 +29,7 @@ jest.mock('@/lib/db/prisma', () => ({
       findMany: jest.fn(),
       updateMany: jest.fn(),
     },
+    resellerCode: { updateMany: jest.fn() },
     user: { findMany: jest.fn() },
     outboxEvent: { create: jest.fn() },
     $transaction: jest.fn(),
@@ -37,6 +38,7 @@ jest.mock('@/lib/db/prisma', () => ({
 
 import { NextRequest } from 'next/server';
 
+import { POST as reopenPost } from '@/app/api/reseller/problem-cases/[caseId]/reopen/route';
 import { POST as appealPost } from '@/app/api/reseller/problem-cases/[caseId]/appeal/route';
 import { GET as listGet } from '@/app/api/reseller/problem-cases/route';
 import { prisma } from '@/lib/db/prisma';
@@ -45,6 +47,8 @@ import {
   fileAppeal,
   listCasesForUser,
   openCase,
+  reopenCase,
+  resolveCasesOnRedemption,
 } from '@/lib/reseller/problem-cases';
 
 const mockDb = prisma as any;
@@ -321,5 +325,144 @@ describe('the buyer routes', () => {
     mockRateLimit.mockResolvedValue({ success: false, reset: 60 });
     expect((await post({ message: MESSAGE })).status).toBe(429);
     expect(mockDb.resellerProblemCase.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('resolveCasesOnRedemption', () => {
+  beforeEach(arrangeDb);
+
+  const resolve = () =>
+    resolveCasesOnRedemption(mockDb, {
+      buyerUserId: 'buyer-1',
+      resellerId: 'res-1',
+      codeId: 'code-new',
+      now: AFTER,
+    });
+
+  it("closes the buyer's live case for that reseller and frees the old code", async () => {
+    mockDb.resellerProblemCase.findMany.mockResolvedValue([
+      { id: 'case-1', codeId: 'code-old' },
+    ]);
+    mockDb.resellerCode.updateMany.mockResolvedValue({ count: 1 });
+    await expect(resolve()).resolves.toEqual(['case-1']);
+    expect(mockDb.resellerProblemCase.findMany).toHaveBeenCalledWith({
+      where: {
+        buyerUserId: 'buyer-1',
+        resellerId: 'res-1',
+        status: { in: ['OPEN', 'APPEALED'] },
+      },
+      select: { id: true, codeId: true },
+    });
+    expect(mockDb.resellerProblemCase.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['case-1'] }, status: { in: ['OPEN', 'APPEALED'] } },
+      data: { status: 'RESOLVED', resolvedAt: AFTER },
+    });
+    expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'code-old',
+        status: 'PENDING_PAYMENT',
+        claimedByUserId: 'buyer-1',
+      },
+      data: { claimedByUserId: null, claimedAt: null, claimedCountry: null },
+    });
+  });
+
+  it('leaves the code that just activated alone', async () => {
+    mockDb.resellerProblemCase.findMany.mockResolvedValue([
+      { id: 'case-1', codeId: 'code-new' },
+    ]);
+    await resolve();
+    expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('does nothing without a live case', async () => {
+    mockDb.resellerProblemCase.findMany.mockResolvedValue([]);
+    await expect(resolve()).resolves.toEqual([]);
+    expect(mockDb.resellerProblemCase.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('reopenCase', () => {
+  const resolved = (over: Record<string, unknown> = {}) => ({
+    status: 'RESOLVED',
+    resellerId: 'res-1',
+    codeId: 'code-old',
+    appealedAt: null,
+    ...over,
+  });
+  const reopen = () =>
+    reopenCase({ caseId: 'case-1', userId: 'buyer-1', now: AFTER });
+
+  beforeEach(() => {
+    arrangeDb();
+    mockDb.resellerProblemCase.findFirst.mockReset();
+    mockDb.resellerProblemCase.findFirst
+      .mockResolvedValueOnce(resolved())
+      .mockResolvedValue(null);
+    mockDb.resellerCode.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it('opens it again with the same appeal date and registers the old code again', async () => {
+    await reopen();
+    expect(mockDb.resellerProblemCase.updateMany).toHaveBeenCalledWith({
+      where: { id: 'case-1', buyerUserId: 'buyer-1', status: 'RESOLVED' },
+      data: { status: 'OPEN', resolvedAt: null },
+    });
+    expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'code-old',
+        status: 'PENDING_PAYMENT',
+        claimedByUserId: null,
+      },
+      data: { claimedByUserId: 'buyer-1', claimedAt: AFTER },
+    });
+  });
+
+  it('goes back to the admin queue if it had been appealed', async () => {
+    mockDb.resellerProblemCase.findFirst.mockReset();
+    mockDb.resellerProblemCase.findFirst
+      .mockResolvedValueOnce(resolved({ appealedAt: NOW }))
+      .mockResolvedValue(null);
+    await reopen();
+    expect(
+      mockDb.resellerProblemCase.updateMany.mock.calls[0][0].data.status
+    ).toBe('APPEALED');
+  });
+
+  it("answers 404 for someone else's case", async () => {
+    mockDb.resellerProblemCase.findFirst.mockReset();
+    mockDb.resellerProblemCase.findFirst.mockResolvedValue(null);
+    await expect(reopen()).rejects.toMatchObject({ status: 404 });
+  });
+
+  it.each(['OPEN', 'GRANTED', 'REJECTED'])(
+    'refuses a %s case',
+    async (status) => {
+      mockDb.resellerProblemCase.findFirst.mockReset();
+      mockDb.resellerProblemCase.findFirst.mockResolvedValue(
+        resolved({ status })
+      );
+      await expect(reopen()).rejects.toMatchObject({ status: 409 });
+      expect(mockDb.resellerProblemCase.updateMany).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses while another case with that reseller is live', async () => {
+    mockDb.resellerProblemCase.findFirst.mockReset();
+    mockDb.resellerProblemCase.findFirst
+      .mockResolvedValueOnce(resolved())
+      .mockResolvedValue({ id: 'case-9' });
+    await expect(reopen()).rejects.toMatchObject({ code: 'CASE_ALREADY_OPEN' });
+  });
+
+  it('is offered to the signed-in buyer over its route', async () => {
+    const res = await reopenPost(
+      new NextRequest(
+        'https://x.test/api/reseller/problem-cases/case-1/reopen',
+        { method: 'POST' }
+      ),
+      { params: Promise.resolve({ caseId: 'case-1' }) }
+    );
+    expect(res.status).toBe(200);
   });
 });

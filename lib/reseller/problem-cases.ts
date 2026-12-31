@@ -220,3 +220,107 @@ export async function fileAppeal(input: {
     }
   });
 }
+
+/**
+ * A code of this reseller has just activated for the buyer: their live case is over, and any other
+ * registration it held is released, so it does not activate later on top. Runs in the redemption's
+ * transaction.
+ */
+export async function resolveCasesOnRedemption(
+  tx: Prisma.TransactionClient,
+  input: {
+    buyerUserId: string;
+    resellerId: string;
+    codeId: string;
+    now: Date;
+  }
+): Promise<string[]> {
+  const { buyerUserId, resellerId, codeId, now } = input;
+  const live = await tx.resellerProblemCase.findMany({
+    where: { buyerUserId, resellerId, status: { in: LIVE_CASE_STATUSES } },
+    select: { id: true, codeId: true },
+  });
+  if (live.length === 0) return [];
+  const ids = live.map((row) => row.id);
+  await tx.resellerProblemCase.updateMany({
+    where: { id: { in: ids }, status: { in: LIVE_CASE_STATUSES } },
+    data: { status: 'RESOLVED', resolvedAt: now },
+  });
+  for (const row of live) {
+    if (!row.codeId || row.codeId === codeId) continue;
+    await tx.resellerCode.updateMany({
+      where: {
+        id: row.codeId,
+        status: 'PENDING_PAYMENT',
+        claimedByUserId: buyerUserId,
+      },
+      data: { claimedByUserId: null, claimedAt: null, claimedCountry: null },
+    });
+  }
+  return ids;
+}
+
+/**
+ * The buyer says the code that closed the case was not the replacement (they also bought another
+ * one). The case comes back as it was, with the same appeal date.
+ */
+export async function reopenCase(input: {
+  caseId: string;
+  userId: string;
+  now?: Date;
+}): Promise<void> {
+  const { caseId, userId } = input;
+  const now = input.now ?? new Date();
+
+  await prisma.$transaction(async (tx) => {
+    const found = await tx.resellerProblemCase.findFirst({
+      where: { id: caseId, buyerUserId: userId },
+      select: {
+        status: true,
+        resellerId: true,
+        codeId: true,
+        appealedAt: true,
+      },
+    });
+    if (!found) throw new AdminApiError(404, 'NOT_FOUND', 'Case not found');
+    if (found.status !== 'RESOLVED') {
+      throw new AdminApiError(409, 'NOT_CLOSED', 'This case is not closed');
+    }
+    const other = await tx.resellerProblemCase.findFirst({
+      where: {
+        buyerUserId: userId,
+        resellerId: found.resellerId,
+        status: { in: LIVE_CASE_STATUSES },
+      },
+      select: { id: true },
+    });
+    if (other) {
+      throw new AdminApiError(
+        409,
+        'CASE_ALREADY_OPEN',
+        'You already have an open case with this reseller'
+      );
+    }
+    const moved = await tx.resellerProblemCase.updateMany({
+      where: { id: caseId, buyerUserId: userId, status: 'RESOLVED' },
+      data: {
+        status: found.appealedAt ? 'APPEALED' : 'OPEN',
+        resolvedAt: null,
+      },
+    });
+    if (moved.count !== 1) {
+      throw new AdminApiError(409, 'NOT_CLOSED', 'This case is not closed');
+    }
+    // Register the old code again, if it is still locked and nobody else has.
+    if (found.codeId) {
+      await tx.resellerCode.updateMany({
+        where: {
+          id: found.codeId,
+          status: 'PENDING_PAYMENT',
+          claimedByUserId: null,
+        },
+        data: { claimedByUserId: userId, claimedAt: now },
+      });
+    }
+  });
+}

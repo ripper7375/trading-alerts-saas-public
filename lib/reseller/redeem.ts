@@ -48,7 +48,7 @@ import { currentExpiryOf, stackedExpiry } from '@/lib/dlocal/stacked-expiry';
 
 import { normalizeResellerCode } from './code-generator';
 import { getResellerSettings } from './config';
-import { openCase } from './problem-cases';
+import { openCase, resolveCasesOnRedemption } from './problem-cases';
 import {
   RedeemThrottleUnavailableError,
   type RedeemFailureKind,
@@ -808,6 +808,14 @@ export async function redeemInTransaction(
   await tx.resellerCode.update({
     where: { id: code.id },
     data: { subscriptionId },
+  });
+
+  // A working code from this reseller settles the buyer's open problem with them.
+  await resolveCasesOnRedemption(tx, {
+    buyerUserId: userId,
+    resellerId: code.resellerId,
+    codeId: code.id,
+    now,
   });
 
   await tx.resellerAuditLog.create({
