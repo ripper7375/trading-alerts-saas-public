@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "İtirazınız DavinTrade’de. Yanıtı size e-postayla göndereceğiz.",
   "redeem.case.rejected": "İtirazınız kabul edilmedi: {reason}",
   "redeem.case.used": "Bu kodu kullandınız.",
-  "redeem.case.granted": "İtirazınız kabul edildi. 30 günlük PRO’yu etkinleştirmek için bu kodu yukarıdaki kutuya girin:",
+  "redeem.case.granted": "İtirazınız kabul edildi. {days} günlük PRO’yu etkinleştirmek için bu kodu yukarıdaki kutuya girin:",
   "redeem.case.copied": "Kopyalandı",
   "redeem.case.copy": "Kodu kopyala",
   "redeem.case.resolved": "Kapatıldı: bu satıcının yeni kodu çalıştı.",

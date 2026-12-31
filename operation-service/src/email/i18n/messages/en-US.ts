@@ -360,6 +360,21 @@ export const enUS = {
   'adminQueue.body':
     'Payments to verify: **{pendingPayments}**. Buyers waiting for activation: **{waitingBuyers}**.',
   'adminQueue.open': 'Open the activation queue',
+  'codeAppealFiled.subject':
+    'A buyer appealed about a reseller code - DavinTrade',
+  'codeAppealFiled.heading': 'New appeal',
+  'codeAppealFiled.body':
+    'A buyer is waiting for your decision. Reseller name: **{handle}**.',
+  'codeAppealFiled.open': 'Open the appeals',
+  'codeAppealGranted.subject': 'Your appeal was accepted - DavinTrade',
+  'codeAppealGranted.heading': 'Your appeal was accepted',
+  'codeAppealGranted.body':
+    'DavinTrade has issued you a code for **{days}** days of PRO. It is on the redeem page: enter it there to activate.',
+  'codeAppealRejected.subject': 'Our answer to your appeal - DavinTrade',
+  'codeAppealRejected.heading': 'Our answer to your appeal',
+  'codeAppealRejected.body':
+    'We could not accept your appeal. The reason is shown on the redeem page.',
+  'codeAppeal.redeem': 'Open the redeem page',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'Your account is suspended - DavinTrade',
   'suspension.heading': 'Your account is suspended',

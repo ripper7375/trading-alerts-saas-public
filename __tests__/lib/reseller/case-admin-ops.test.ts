@@ -133,7 +133,7 @@ describe('accepting an appeal', () => {
         aggregateType: 'User',
         aggregateId: 'buyer-1',
         eventType: 'RESELLER_APPEAL_DECIDED',
-        payload: { decision: 'GRANT' },
+        payload: { decision: 'GRANT', days: 30 },
       },
     });
     const audit = mockDb.resellerAuditLog.create.mock.calls[0][0].data;

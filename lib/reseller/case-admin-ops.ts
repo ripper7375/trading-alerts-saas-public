@@ -140,7 +140,7 @@ export async function decideAppeal(input: {
           aggregateType: 'User',
           aggregateId: found.buyerUserId,
           eventType: 'RESELLER_APPEAL_DECIDED',
-          payload: { decision },
+          payload: { decision, ...(decision === 'GRANT' && { days }) },
         },
       });
     const audit = (action: string, metadata: Record<string, unknown>) =>

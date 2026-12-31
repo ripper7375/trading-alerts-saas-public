@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "Dein Einspruch liegt bei DavinTrade. Wir schicken dir die Antwort per E-Mail.",
   "redeem.case.rejected": "Dein Einspruch wurde nicht angenommen: {reason}",
   "redeem.case.used": "Du hast diesen Code bereits verwendet.",
-  "redeem.case.granted": "Dein Einspruch wurde angenommen. Gib diesen Code oben in das Feld ein, um 30 Tage PRO zu aktivieren:",
+  "redeem.case.granted": "Dein Einspruch wurde angenommen. Gib diesen Code oben in das Feld ein, um {days} Tage PRO zu aktivieren:",
   "redeem.case.copied": "Kopiert",
   "redeem.case.copy": "Code kopieren",
   "redeem.case.resolved": "Abgeschlossen: Ein neuer Code dieses Resellers hat funktioniert.",

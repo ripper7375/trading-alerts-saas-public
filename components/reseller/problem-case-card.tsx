@@ -281,8 +281,8 @@ function CaseCard({
           <p className="text-sm font-medium text-foreground">
             {t(
               'redeem.case.granted',
-              'Your appeal was accepted. Enter this code in the box above to activate 30 days of PRO:'
-            )}
+              'Your appeal was accepted. Enter this code in the box above to activate {days} days of PRO:'
+            ).replace('{days}', String(item.replacementDays ?? ''))}
           </p>
           <p dir="ltr" className="break-all font-mono text-lg text-foreground">
             {item.replacementCode}

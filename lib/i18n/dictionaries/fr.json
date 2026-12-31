@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "DavinTrade a reçu votre recours. Nous vous enverrons la réponse par e-mail.",
   "redeem.case.rejected": "Votre recours n’a pas été accepté : {reason}",
   "redeem.case.used": "Vous avez déjà utilisé ce code.",
-  "redeem.case.granted": "Votre recours a été accepté. Saisissez ce code dans le champ ci-dessus pour activer 30 jours de PRO :",
+  "redeem.case.granted": "Votre recours a été accepté. Saisissez ce code dans le champ ci-dessus pour activer {days} jours de PRO :",
   "redeem.case.copied": "Copié",
   "redeem.case.copy": "Copier le code",
   "redeem.case.resolved": "Clos : un nouveau code de ce revendeur a fonctionné.",

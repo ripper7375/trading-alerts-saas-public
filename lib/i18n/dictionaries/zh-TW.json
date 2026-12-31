@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "您的申訴已送交 DavinTrade，結果將以電子郵件通知您。",
   "redeem.case.rejected": "您的申訴未獲通過：{reason}",
   "redeem.case.used": "您已使用過此兌換碼。",
-  "redeem.case.granted": "您的申訴已通過。在上方輸入框中輸入此兌換碼，即可開通 30 天 PRO：",
+  "redeem.case.granted": "您的申訴已通過。在上方輸入框中輸入此兌換碼，即可開通 {days} 天 PRO：",
   "redeem.case.copied": "已複製",
   "redeem.case.copy": "複製兌換碼",
   "redeem.case.resolved": "已結案：該經銷商的新兌換碼可以使用。",

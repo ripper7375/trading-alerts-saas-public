@@ -338,6 +338,21 @@ export const hi: EmailMessages = {
   'adminQueue.body':
     'सत्यापन के लिए भुगतान: **{pendingPayments}**। सक्रियण की प्रतीक्षा कर रहे खरीदार: **{waitingBuyers}**।',
   'adminQueue.open': 'सक्रियण कतार खोलें',
+  'codeAppealFiled.subject':
+    'एक खरीदार ने रीसेलर कोड के बारे में अपील की है - DavinTrade',
+  'codeAppealFiled.heading': 'नई अपील',
+  'codeAppealFiled.body':
+    'एक खरीदार आपके फ़ैसले का इंतज़ार कर रहा है। रीसेलर का नाम: **{handle}**।',
+  'codeAppealFiled.open': 'अपीलें खोलें',
+  'codeAppealGranted.subject': 'आपकी अपील स्वीकार हो गई - DavinTrade',
+  'codeAppealGranted.heading': 'आपकी अपील स्वीकार हो गई',
+  'codeAppealGranted.body':
+    'DavinTrade ने आपको **{days}** दिन के PRO का कोड जारी किया है। यह रिडीम पेज पर है: चालू करने के लिए वहीं डालें।',
+  'codeAppealRejected.subject': 'आपकी अपील पर हमारा जवाब - DavinTrade',
+  'codeAppealRejected.heading': 'आपकी अपील पर हमारा जवाब',
+  'codeAppealRejected.body':
+    'हम आपकी अपील स्वीकार नहीं कर सके। कारण रिडीम पेज पर दिखाया गया है।',
+  'codeAppeal.redeem': 'रिडीम पेज खोलें',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'आपका खाता निलंबित है - DavinTrade',
   'suspension.heading': 'आपका खाता निलंबित है',

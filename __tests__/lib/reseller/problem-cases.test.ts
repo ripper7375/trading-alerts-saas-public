@@ -263,6 +263,7 @@ describe('listCasesForUser', () => {
       hasSlip: true,
       replacementCode: null,
       replacementRedeemed: false,
+      replacementDays: null,
       decisionReason: null,
       seller: null,
     });

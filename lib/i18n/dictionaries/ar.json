@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "اعتراضك لدى DavinTrade. سنرسل إليك الرد بالبريد الإلكتروني.",
   "redeem.case.rejected": "لم يُقبل اعتراضك: {reason}",
   "redeem.case.used": "لقد استخدمت هذا الرمز.",
-  "redeem.case.granted": "قُبل اعتراضك. أدخل هذا الرمز في المربع أعلاه لتفعيل 30 يومًا من PRO:",
+  "redeem.case.granted": "قُبل اعتراضك. أدخل هذا الرمز في المربع أعلاه لتفعيل {days} يومًا من PRO:",
   "redeem.case.copied": "تم النسخ",
   "redeem.case.copy": "نسخ الرمز",
   "redeem.case.resolved": "أُغلقت: عمل رمز جديد من هذا الموزع.",

@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "Your appeal is with DavinTrade. We will e-mail you the answer.",
   "redeem.case.rejected": "Your appeal was not accepted: {reason}",
   "redeem.case.used": "You have used this code.",
-  "redeem.case.granted": "Your appeal was accepted. Enter this code in the box above to activate 30 days of PRO:",
+  "redeem.case.granted": "Your appeal was accepted. Enter this code in the box above to activate {days} days of PRO:",
   "redeem.case.copied": "Copied",
   "redeem.case.copy": "Copy code",
   "redeem.case.resolved": "Closed: a new code from this reseller worked.",

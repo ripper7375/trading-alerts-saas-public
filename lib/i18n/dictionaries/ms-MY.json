@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "Rayuan anda sedang disemak oleh DavinTrade. Kami akan menghantar jawapan melalui e-mel.",
   "redeem.case.rejected": "Rayuan anda tidak diterima: {reason}",
   "redeem.case.used": "Anda telah menggunakan kod ini.",
-  "redeem.case.granted": "Rayuan anda diterima. Masukkan kod ini dalam kotak di atas untuk mengaktifkan 30 hari PRO:",
+  "redeem.case.granted": "Rayuan anda diterima. Masukkan kod ini dalam kotak di atas untuk mengaktifkan {days} hari PRO:",
   "redeem.case.copied": "Disalin",
   "redeem.case.copy": "Salin kod",
   "redeem.case.resolved": "Ditutup: kod baharu daripada penjual semula ini berfungsi.",

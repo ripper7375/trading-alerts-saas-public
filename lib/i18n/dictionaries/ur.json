@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "آپ کی اپیل DavinTrade کے پاس ہے۔ ہم جواب ای میل کریں گے۔",
   "redeem.case.rejected": "آپ کی اپیل منظور نہیں ہوئی: {reason}",
   "redeem.case.used": "آپ یہ کوڈ استعمال کر چکے ہیں۔",
-  "redeem.case.granted": "آپ کی اپیل منظور ہو گئی۔ 30 دن کا PRO فعال کرنے کے لیے یہ کوڈ اوپر والے خانے میں درج کریں:",
+  "redeem.case.granted": "آپ کی اپیل منظور ہو گئی۔ {days} دن کا PRO فعال کرنے کے لیے یہ کوڈ اوپر والے خانے میں درج کریں:",
   "redeem.case.copied": "کاپی ہو گیا",
   "redeem.case.copy": "کوڈ کاپی کریں",
   "redeem.case.resolved": "بند: اس ری سیلر کا نیا کوڈ کام کر گیا۔",

@@ -347,6 +347,21 @@ export const tr: EmailMessages = {
   'adminQueue.body':
     'Doğrulanacak ödemeler: **{pendingPayments}**. Etkinleştirme bekleyen alıcılar: **{waitingBuyers}**.',
   'adminQueue.open': 'Etkinleştirme kuyruğunu aç',
+  'codeAppealFiled.subject':
+    'Bir alıcı satıcı koduyla ilgili itiraz etti - DavinTrade',
+  'codeAppealFiled.heading': 'Yeni itiraz',
+  'codeAppealFiled.body':
+    'Bir alıcı kararınızı bekliyor. Satıcı adı: **{handle}**.',
+  'codeAppealFiled.open': 'İtirazları aç',
+  'codeAppealGranted.subject': 'İtirazınız kabul edildi - DavinTrade',
+  'codeAppealGranted.heading': 'İtirazınız kabul edildi',
+  'codeAppealGranted.body':
+    'DavinTrade size **{days}** günlük PRO kodu verdi. Kod kullanma sayfasında: etkinleştirmek için oraya girin.',
+  'codeAppealRejected.subject': 'İtirazınıza yanıtımız - DavinTrade',
+  'codeAppealRejected.heading': 'İtirazınıza yanıtımız',
+  'codeAppealRejected.body':
+    'İtirazınızı kabul edemedik. Nedeni kod kullanma sayfasında gösteriliyor.',
+  'codeAppeal.redeem': 'Kod kullanma sayfasını aç',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'Hesabınız askıya alındı - DavinTrade',
   'suspension.heading': 'Hesabınız askıya alındı',

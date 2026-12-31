@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "Banding Anda sedang ditangani DavinTrade. Jawabannya akan kami kirim lewat e-mail.",
   "redeem.case.rejected": "Banding Anda tidak diterima: {reason}",
   "redeem.case.used": "Anda sudah memakai kode ini.",
-  "redeem.case.granted": "Banding Anda diterima. Masukkan kode ini di kotak di atas untuk mengaktifkan PRO 30 hari:",
+  "redeem.case.granted": "Banding Anda diterima. Masukkan kode ini di kotak di atas untuk mengaktifkan PRO {days} hari:",
   "redeem.case.copied": "Tersalin",
   "redeem.case.copy": "Salin kode",
   "redeem.case.resolved": "Ditutup: kode baru dari reseller ini berhasil.",

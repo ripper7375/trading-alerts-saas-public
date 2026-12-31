@@ -369,6 +369,21 @@ export const msMY: EmailMessages = {
   'adminQueue.body':
     'Bayaran untuk disahkan: **{pendingPayments}**. Pembeli menunggu pengaktifan: **{waitingBuyers}**.',
   'adminQueue.open': 'Buka giliran pengaktifan',
+  'codeAppealFiled.subject':
+    'Seorang pembeli merayu tentang kod penjual semula - DavinTrade',
+  'codeAppealFiled.heading': 'Rayuan baharu',
+  'codeAppealFiled.body':
+    'Seorang pembeli sedang menunggu keputusan anda. Nama penjual semula: **{handle}**.',
+  'codeAppealFiled.open': 'Buka senarai rayuan',
+  'codeAppealGranted.subject': 'Rayuan anda diterima - DavinTrade',
+  'codeAppealGranted.heading': 'Rayuan anda diterima',
+  'codeAppealGranted.body':
+    'DavinTrade telah mengeluarkan kod PRO **{days}** hari untuk anda. Ia ada di halaman tebus: masukkan di sana untuk mengaktifkan.',
+  'codeAppealRejected.subject': 'Jawapan kami kepada rayuan anda - DavinTrade',
+  'codeAppealRejected.heading': 'Jawapan kami kepada rayuan anda',
+  'codeAppealRejected.body':
+    'Kami tidak dapat menerima rayuan anda. Sebabnya dipaparkan di halaman tebus.',
+  'codeAppeal.redeem': 'Buka halaman tebus',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'Akaun anda digantung - DavinTrade',
   'suspension.heading': 'Akaun anda digantung',

@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "DavinTrade đang xử lý khiếu nại của bạn. Chúng tôi sẽ gửi câu trả lời qua email.",
   "redeem.case.rejected": "Khiếu nại của bạn không được chấp nhận: {reason}",
   "redeem.case.used": "Bạn đã dùng mã này.",
-  "redeem.case.granted": "Khiếu nại của bạn đã được chấp nhận. Nhập mã này vào ô phía trên để kích hoạt 30 ngày PRO:",
+  "redeem.case.granted": "Khiếu nại của bạn đã được chấp nhận. Nhập mã này vào ô phía trên để kích hoạt {days} ngày PRO:",
   "redeem.case.copied": "Đã sao chép",
   "redeem.case.copy": "Sao chép mã",
   "redeem.case.resolved": "Đã đóng: mã mới từ đại lý này đã dùng được.",

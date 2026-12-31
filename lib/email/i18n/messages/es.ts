@@ -353,6 +353,22 @@ export const es: EmailMessages = {
   'adminQueue.body':
     'Pagos por verificar: **{pendingPayments}**. Compradores esperando la activación: **{waitingBuyers}**.',
   'adminQueue.open': 'Abrir la cola de activación',
+  'codeAppealFiled.subject':
+    'Un comprador ha reclamado por un código de revendedor - DavinTrade',
+  'codeAppealFiled.heading': 'Nueva reclamación',
+  'codeAppealFiled.body':
+    'Un comprador espera tu decisión. Nombre del revendedor: **{handle}**.',
+  'codeAppealFiled.open': 'Abrir las reclamaciones',
+  'codeAppealGranted.subject': 'Tu reclamación fue aceptada - DavinTrade',
+  'codeAppealGranted.heading': 'Tu reclamación fue aceptada',
+  'codeAppealGranted.body':
+    'DavinTrade te ha emitido un código de **{days}** días de PRO. Está en la página de canje: introdúcelo allí para activarlo.',
+  'codeAppealRejected.subject':
+    'Nuestra respuesta a tu reclamación - DavinTrade',
+  'codeAppealRejected.heading': 'Nuestra respuesta a tu reclamación',
+  'codeAppealRejected.body':
+    'No hemos podido aceptar tu reclamación. El motivo aparece en la página de canje.',
+  'codeAppeal.redeem': 'Abrir la página de canje',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'Tu cuenta está suspendida - DavinTrade',
   'suspension.heading': 'Tu cuenta está suspendida',

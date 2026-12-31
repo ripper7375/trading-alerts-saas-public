@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "DavinTrade tiene tu reclamación. Te enviaremos la respuesta por correo.",
   "redeem.case.rejected": "Tu reclamación no fue aceptada: {reason}",
   "redeem.case.used": "Ya has usado este código.",
-  "redeem.case.granted": "Tu reclamación fue aceptada. Introduce este código en la casilla de arriba para activar 30 días de PRO:",
+  "redeem.case.granted": "Tu reclamación fue aceptada. Introduce este código en la casilla de arriba para activar {days} días de PRO:",
   "redeem.case.copied": "Copiado",
   "redeem.case.copy": "Copiar código",
   "redeem.case.resolved": "Cerrado: un código nuevo de este revendedor funcionó.",

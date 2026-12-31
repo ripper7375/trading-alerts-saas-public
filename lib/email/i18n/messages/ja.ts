@@ -344,6 +344,21 @@ export const ja: EmailMessages = {
   'adminQueue.body':
     '確認待ちの支払い: **{pendingPayments}**。有効化を待っている購入者: **{waitingBuyers}**。',
   'adminQueue.open': '有効化の待機一覧を開く',
+  'codeAppealFiled.subject':
+    '購入者が販売代理店コードについて異議を申し立てました - DavinTrade',
+  'codeAppealFiled.heading': '新しい異議申し立て',
+  'codeAppealFiled.body':
+    '購入者があなたの判断を待っています。販売代理店名：**{handle}**。',
+  'codeAppealFiled.open': '異議申し立てを開く',
+  'codeAppealGranted.subject': '異議申し立てが認められました - DavinTrade',
+  'codeAppealGranted.heading': '異議申し立てが認められました',
+  'codeAppealGranted.body':
+    'DavinTradeがPRO **{days}**日分のコードを発行しました。引き換えページに表示されています。そこで入力して有効化してください。',
+  'codeAppealRejected.subject': '異議申し立てへの回答 - DavinTrade',
+  'codeAppealRejected.heading': '異議申し立てへの回答',
+  'codeAppealRejected.body':
+    '異議申し立てを認めることができませんでした。理由は引き換えページに表示されています。',
+  'codeAppeal.redeem': '引き換えページを開く',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'アカウントが停止されました - DavinTrade',
   'suspension.heading': 'アカウントが停止されました',

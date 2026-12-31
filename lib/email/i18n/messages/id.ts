@@ -343,6 +343,21 @@ export const id: EmailMessages = {
   'adminQueue.body':
     'Pembayaran yang perlu diverifikasi: **{pendingPayments}**. Pembeli yang menunggu aktivasi: **{waitingBuyers}**.',
   'adminQueue.open': 'Buka antrean aktivasi',
+  'codeAppealFiled.subject':
+    'Seorang pembeli mengajukan banding soal kode reseller - DavinTrade',
+  'codeAppealFiled.heading': 'Banding baru',
+  'codeAppealFiled.body':
+    'Seorang pembeli menunggu keputusan Anda. Nama reseller: **{handle}**.',
+  'codeAppealFiled.open': 'Buka daftar banding',
+  'codeAppealGranted.subject': 'Banding Anda diterima - DavinTrade',
+  'codeAppealGranted.heading': 'Banding Anda diterima',
+  'codeAppealGranted.body':
+    'DavinTrade telah menerbitkan kode PRO **{days}** hari untuk Anda. Kodenya ada di halaman penukaran: masukkan di sana untuk mengaktifkan.',
+  'codeAppealRejected.subject': 'Jawaban kami atas banding Anda - DavinTrade',
+  'codeAppealRejected.heading': 'Jawaban kami atas banding Anda',
+  'codeAppealRejected.body':
+    'Kami tidak dapat menerima banding Anda. Alasannya tercantum di halaman penukaran.',
+  'codeAppeal.redeem': 'Buka halaman penukaran',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'Akun Anda ditangguhkan - DavinTrade',
   'suspension.heading': 'Akun Anda ditangguhkan',

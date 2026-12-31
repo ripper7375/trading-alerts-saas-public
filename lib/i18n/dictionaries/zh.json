@@ -5636,7 +5636,7 @@
   "redeem.case.waiting_admin": "您的申诉已提交给 DavinTrade，结果将通过电子邮件通知您。",
   "redeem.case.rejected": "您的申诉未获通过：{reason}",
   "redeem.case.used": "您已使用过此兑换码。",
-  "redeem.case.granted": "您的申诉已通过。在上方输入框中输入此兑换码，即可开通 30 天 PRO：",
+  "redeem.case.granted": "您的申诉已通过。在上方输入框中输入此兑换码，即可开通 {days} 天 PRO：",
   "redeem.case.copied": "已复制",
   "redeem.case.copy": "复制兑换码",
   "redeem.case.resolved": "已结束：该经销商的新兑换码可以使用。",

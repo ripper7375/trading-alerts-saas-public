@@ -111,6 +111,8 @@ export interface ProblemCaseDto {
   /** The DavinTrade code, once an appeal was accepted. */
   replacementCode: string | null;
   replacementRedeemed: boolean;
+  /** PRO days of the DavinTrade code. */
+  replacementDays: number | null;
   decisionReason: string | null;
   seller: SellerCard | null;
 }
@@ -147,6 +149,7 @@ export async function listCasesForUser(
       hasSlip: row.slipKey !== null,
       replacementCode: row.replacementCode,
       replacementRedeemed: row.replacementRedeemedAt !== null,
+      replacementDays: row.replacementDays ?? null,
       decisionReason: row.decisionReason,
       seller: row.resellerId
         ? await sellerCardForCode(row.resellerId, now)

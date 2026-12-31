@@ -354,6 +354,21 @@ export const ptBR: EmailMessages = {
   'adminQueue.body':
     'Pagamentos a verificar: **{pendingPayments}**. Compradores aguardando ativação: **{waitingBuyers}**.',
   'adminQueue.open': 'Abrir a fila de ativação',
+  'codeAppealFiled.subject':
+    'Um comprador contestou um código de revendedor - DavinTrade',
+  'codeAppealFiled.heading': 'Nova contestação',
+  'codeAppealFiled.body':
+    'Um comprador aguarda sua decisão. Nome do revendedor: **{handle}**.',
+  'codeAppealFiled.open': 'Abrir as contestações',
+  'codeAppealGranted.subject': 'Sua contestação foi aceita - DavinTrade',
+  'codeAppealGranted.heading': 'Sua contestação foi aceita',
+  'codeAppealGranted.body':
+    'A DavinTrade emitiu para você um código de **{days}** dias de PRO. Ele está na página de resgate: digite-o lá para ativar.',
+  'codeAppealRejected.subject': 'Nossa resposta à sua contestação - DavinTrade',
+  'codeAppealRejected.heading': 'Nossa resposta à sua contestação',
+  'codeAppealRejected.body':
+    'Não pudemos aceitar sua contestação. O motivo aparece na página de resgate.',
+  'codeAppeal.redeem': 'Abrir a página de resgate',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'Sua conta está suspensa - DavinTrade',
   'suspension.heading': 'Sua conta está suspensa',

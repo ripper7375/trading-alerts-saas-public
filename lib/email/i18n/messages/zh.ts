@@ -303,6 +303,18 @@ export const zh: EmailMessages = {
   'adminQueue.body':
     '待核对的付款：**{pendingPayments}**。等待激活的买家：**{waitingBuyers}**。',
   'adminQueue.open': '打开激活队列',
+  'codeAppealFiled.subject': '买家就经销商兑换码提出申诉 - DavinTrade',
+  'codeAppealFiled.heading': '新的申诉',
+  'codeAppealFiled.body': '有买家在等待您的决定。经销商名称：**{handle}**。',
+  'codeAppealFiled.open': '打开申诉列表',
+  'codeAppealGranted.subject': '您的申诉已通过 - DavinTrade',
+  'codeAppealGranted.heading': '您的申诉已通过',
+  'codeAppealGranted.body':
+    'DavinTrade 已为您发放 **{days}** 天 PRO 兑换码。请在兑换页面查看并输入以开通。',
+  'codeAppealRejected.subject': '关于您申诉的答复 - DavinTrade',
+  'codeAppealRejected.heading': '关于您申诉的答复',
+  'codeAppealRejected.body': '我们无法通过您的申诉。原因显示在兑换页面。',
+  'codeAppeal.redeem': '打开兑换页面',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': '您的账户已被停用 - DavinTrade',
   'suspension.heading': '您的账户已被停用',

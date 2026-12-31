@@ -1100,6 +1100,51 @@ export function buildResellerCodeReportedEmail(
   });
 }
 
+/** `RESELLER_APPEAL_FILED`: to the admins, when a buyer appeals a problem case. */
+export function buildResellerAppealFiledEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    /** The reseller name on the code, when one could be read. */
+    handle: string | null;
+  }
+): BuiltEmail {
+  return resellerNotice(locale, {
+    name: input.name,
+    subject: ['codeAppealFiled.subject'],
+    heading: 'codeAppealFiled.heading',
+    body: ['codeAppealFiled.body', { handle: input.handle ?? '-' }],
+    links: [['/admin/resellers/problem-cases', 'codeAppealFiled.open']],
+  });
+}
+
+/** `RESELLER_APPEAL_DECIDED`: to the buyer. It prints no code and no price. */
+export function buildResellerAppealDecidedEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    granted: boolean;
+    /** PRO days of the DavinTrade code; null when rejected. */
+    days: number | null;
+  }
+): BuiltEmail {
+  return resellerNotice(locale, {
+    name: input.name,
+    subject: [
+      input.granted
+        ? 'codeAppealGranted.subject'
+        : 'codeAppealRejected.subject',
+    ],
+    heading: input.granted
+      ? 'codeAppealGranted.heading'
+      : 'codeAppealRejected.heading',
+    body: input.granted
+      ? ['codeAppealGranted.body', { days: String(input.days ?? '') }]
+      : ['codeAppealRejected.body'],
+    links: [['/redeem', 'codeAppeal.redeem']],
+  });
+}
+
 /** `RESELLER_ADMIN_QUEUE`: the admins' daily count before the activation batch. */
 export function buildResellerAdminQueueEmail(
   locale: EmailLocale,
