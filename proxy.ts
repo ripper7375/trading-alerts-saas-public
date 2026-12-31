@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 
 import {
@@ -295,7 +295,32 @@ function redeemCodeToFragment(request: NextRequest): NextResponse | null {
   return response;
 }
 
-export async function proxy(request: NextRequest): Promise<NextResponse> {
+/**
+ * Records hostile input sent to the API by a signed-in account (order UB-6b). Imported here, inside
+ * the catch, so that a fault in it can never take a request down with it.
+ */
+async function inspectApiRequest(
+  request: NextRequest,
+  pathname: string,
+  event: NextFetchEvent
+): Promise<void> {
+  try {
+    const { inspectPayload } = await import(
+      '@/lib/security/user-ban/payload-inspection'
+    );
+    await inspectPayload(request, pathname, (work) => event.waitUntil(work));
+  } catch (error) {
+    console.warn(
+      '[proxy] request inspection failed:',
+      error instanceof Error ? error.name : 'unknown'
+    );
+  }
+}
+
+export async function proxy(
+  request: NextRequest,
+  event?: NextFetchEvent
+): Promise<NextResponse> {
   const { pathname: originalPathname } = request.nextUrl;
 
   const redeemRedirect = redeemCodeToFragment(request);
@@ -319,7 +344,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     request,
     countryPrefix,
     targetPathname,
-    forwardedRequestHeaders(request, countryPrefix, targetPathname, csp)
+    forwardedRequestHeaders(request, countryPrefix, targetPathname, csp),
+    event
   );
   // Enforced. next.config.js sends its static CSP only where `csp` is null or
   // this file does not run, so a page carries this one and no other.
@@ -333,7 +359,8 @@ async function route(
   request: NextRequest,
   countryPrefix: string | null,
   targetPathname: string,
-  requestHeaders: Headers
+  requestHeaders: Headers,
+  event: NextFetchEvent | undefined
 ): Promise<NextResponse> {
   const { pathname: originalPathname } = request.nextUrl;
 
@@ -348,6 +375,10 @@ async function route(
       { error: 'Invalid request origin' },
       { status: 403 }
     );
+  }
+
+  if (event && targetsApi(targetPathname)) {
+    await inspectApiRequest(request, targetPathname, event);
   }
 
   // Pages only, and never under a country prefix: the prefix already says which

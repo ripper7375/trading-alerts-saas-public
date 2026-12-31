@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * The "Watchlist" tab (design §11.2, order UB-6a): accounts whose stored signals reached "watch" or
- * "would ban". Read only: nothing was done to these accounts and nothing can be done from here.
+ * The "Watchlist" tab (design §11.2, orders UB-6a and UB-6b): accounts whose stored signals reached
+ * "watch" or "would ban", or that sent hostile input. Read only: nothing was done to these accounts
+ * and nothing can be done from here. What an account sent is shown as plain text.
  */
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -14,7 +15,11 @@ import { BanTabs } from './tabs';
 
 const API = '/api/admin/user-ban/watchlist';
 
-const VERDICTS = { would_ban: 'Would ban', watch: 'Watch' } as const;
+const VERDICTS = {
+  would_ban: 'Would ban',
+  watch: 'Watch',
+  flagged: 'Flagged',
+} as const;
 
 export function Watchlist({
   query,
@@ -29,7 +34,8 @@ export function Watchlist({
       <BanTabs current="watchlist" />
       <p className="text-sm text-muted-foreground">
         Nothing is enforced: “Would ban” marks an account that enforcement would
-        have acted on. No account on this list has been changed.
+        have acted on; “Flagged” marks input that was recorded, below the watch
+        score. No account on this list has been changed.
       </p>
 
       <Card className="border-border bg-card">
@@ -56,6 +62,7 @@ export function Watchlist({
                   <th className="pb-2 pr-4">Signals</th>
                   <th className="pb-2 pr-4">Rules</th>
                   <th className="pb-2 pr-4">Routes</th>
+                  <th className="pb-2 pr-4">Flagged input</th>
                   <th className="pb-2 pr-4">First seen</th>
                   <th className="pb-2">Last seen</th>
                 </tr>
@@ -86,6 +93,25 @@ export function Watchlist({
                           </li>
                         ))}
                       </ul>
+                    </td>
+                    <td className="py-2 pr-4">
+                      {row.matches.length === 0 ? (
+                        '—'
+                      ) : (
+                        <ul className="w-72 space-y-2 text-xs">
+                          {row.matches.map((match, i) => (
+                            <li key={`${match.ruleId}|${match.at}|${i}`}>
+                              <p className="break-words font-mono text-muted-foreground">
+                                {match.ruleId} · {match.field} ·{' '}
+                                {match.matchClass}
+                              </p>
+                              <code className="block whitespace-pre-wrap font-mono [overflow-wrap:anywhere]">
+                                {match.extract}
+                              </code>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </td>
                     <td className="whitespace-nowrap py-2 pr-4">
                       {formatDateTime(row.firstAt)}

@@ -136,6 +136,62 @@ const MODE = 'user_ban.mode';
     expect(flagged).toHaveLength(1);
   });
 
+  it('keeps an extract of matched input, which the console finds below the watch score', async () => {
+    const userId = `pg-${run}-input`;
+    const excerpt = `' UNION SELECT 1,"two",\\ -- ทอง 🚀`;
+    const sent = (n: number): string => {
+      const at = start + n * 1_000;
+      return JSON.stringify({
+        v: 1,
+        id: newUbSignalId(at),
+        ts: new Date(at).toISOString(),
+        src: 'proxy',
+        ruleId: 'UB-INJ-001',
+        userId,
+        attributable: true,
+        authKind: 'cookie',
+        ctx: { method: 'POST', route: '/api/alerts' },
+        net: { ip: null, ipSource: null },
+        evidence: {
+          field: 'body.name',
+          matchClass: 'sqli.union',
+          excerpt,
+          valueSha256: String(n).padStart(64, '0'),
+        },
+      });
+    };
+    // The filter the admin console lists matched input with.
+    const matched = () =>
+      prisma.securitySignal.findMany({
+        where: {
+          userId: { in: [userId, `pg-${run}-route`] },
+          evidence: { path: ['matchClass'], string_contains: '.' },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+
+    await engine.process(sent(1));
+    await engine.process(signal(`pg-${run}-route`, '/api/admin/users', 1));
+    await expect(matched()).resolves.toMatchObject([
+      {
+        userId,
+        severity: 'HIGH',
+        status: null,
+        src: 'proxy',
+        evidence: { field: 'body.name', excerpt, verdict: 'none' },
+      },
+    ]);
+
+    await engine.process(sent(2));
+    await engine.process(sent(3));
+    const rows = await matched();
+    expect(rows.map((r) => r.severity)).toEqual(['HIGH', 'HIGH', 'CRITICAL']);
+    expect(rows[2]!.evidence).toMatchObject({
+      verdict: 'would_ban',
+      distinctValues: 3,
+    });
+  });
+
   it('stores one signal once, even when it races itself', async () => {
     const userId = `pg-${run}-race`;
     const raw = signal(userId, '/api/admin/users', 1);

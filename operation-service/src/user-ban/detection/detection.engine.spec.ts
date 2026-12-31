@@ -266,3 +266,121 @@ describe('admin-route probing (UB-AUTHZ-001)', () => {
     expect(rows[0]!.evidence.verdict).toBe('watch');
   });
 });
+
+describe('rules that rise with the number of different values (order UB-6b)', () => {
+  const digest = (n: number): string => String(n).padStart(64, '0');
+
+  /** A signal about something sent: `value` tells the values apart. */
+  function sent(
+    ruleId: string,
+    value: number | null,
+    at = value ?? 0,
+    over: Record<string, unknown> = {}
+  ): string {
+    return signal('/api/alerts', at, {
+      src: 'proxy',
+      ruleId,
+      ctx: { method: 'POST', route: '/api/alerts', fetchSite: 'same-origin' },
+      evidence: {
+        field: 'body.name',
+        matchClass: 'sqli.union',
+        excerpt: `sample ${value}`,
+        ...(value !== null && { valueSha256: digest(value) }),
+      },
+      ...over,
+    });
+  }
+
+  async function severities(raws: string[]) {
+    const { engine, rows } = setup();
+    for (const raw of raws) await engine.process(raw);
+    return rows.map((row) => row.severity);
+  }
+
+  it('keeps the field, the extract and the digest with the verdict', async () => {
+    const { engine, rows } = setup();
+    await engine.process(sent('UB-INJ-001', 1));
+    expect(rows[0]).toMatchObject({
+      ruleId: 'UB-INJ-001',
+      severity: 'HIGH',
+      points: 40,
+      src: 'proxy',
+      status: null,
+    });
+    expect(rows[0]!.evidence).toEqual({
+      field: 'body.name',
+      matchClass: 'sqli.union',
+      excerpt: 'sample 1',
+      valueSha256: digest(1),
+      verdict: 'none',
+      score: 40,
+      distinctValues: 1,
+    });
+  });
+
+  it('raises UB-INJ-001 to CRITICAL on the third different value', async () => {
+    const { engine, rows } = setup();
+    for (const n of [1, 2, 3]) await engine.process(sent('UB-INJ-001', n));
+    expect(rows.map((r) => r.severity)).toEqual(['HIGH', 'HIGH', 'CRITICAL']);
+    expect(rows[2]!.evidence).toMatchObject({
+      verdict: 'would_ban',
+      distinctValues: 3,
+    });
+  });
+
+  it('raises UB-UPL-001 to CRITICAL on the third different file', async () => {
+    await expect(
+      severities([1, 2, 3].map((n) => sent('UB-UPL-001', n)))
+    ).resolves.toEqual(['HIGH', 'HIGH', 'CRITICAL']);
+  });
+
+  it('raises UB-INJ-003 to HIGH on the fifth different value', async () => {
+    await expect(
+      severities([1, 2, 3, 4, 5].map((n) => sent('UB-INJ-003', n)))
+    ).resolves.toEqual(['MEDIUM', 'MEDIUM', 'MEDIUM', 'MEDIUM', 'HIGH']);
+  });
+
+  it('counts one value once, however often it is sent', async () => {
+    await expect(
+      severities([1, 2, 3, 4].map((at) => sent('UB-INJ-001', 7, at)))
+    ).resolves.toEqual(['HIGH', 'HIGH', 'HIGH', 'HIGH']);
+  });
+
+  it('forgets values older than ten minutes', async () => {
+    await expect(
+      severities([
+        sent('UB-INJ-001', 1, 0),
+        sent('UB-INJ-001', 2, 60),
+        sent('UB-INJ-001', 3, 700),
+      ])
+    ).resolves.toEqual(['HIGH', 'HIGH', 'HIGH']);
+  });
+
+  it('counts each rule and each account apart', async () => {
+    await expect(
+      severities([
+        sent('UB-INJ-001', 1),
+        sent('UB-UPL-001', 2),
+        sent('UB-INJ-001', 3, 3, { userId: 'user-2' }),
+        sent('UB-INJ-001', 4),
+      ])
+    ).resolves.toEqual(['HIGH', 'HIGH', 'HIGH', 'HIGH']);
+  });
+
+  it('never raises a rule that has no such step', async () => {
+    await expect(
+      severities([1, 2, 3, 4, 5, 6].map((n) => sent('UB-INJ-004', n)))
+    ).resolves.toEqual(Array(6).fill('HIGH'));
+  });
+
+  it('charges nobody and counts nothing for a signal that is not attributable', async () => {
+    const { engine, rows, redis } = setup();
+    for (const n of [1, 2, 3]) {
+      await engine.process(
+        sent('UB-INJ-001', n, n, { userId: null, attributable: false })
+      );
+    }
+    expect(rows.map((r) => r.severity)).toEqual(['HIGH', 'HIGH', 'HIGH']);
+    expect(redis.sets.size).toBe(0);
+  });
+});

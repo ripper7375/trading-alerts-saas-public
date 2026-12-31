@@ -8,7 +8,7 @@
 
 import { parseUbSignalEnvelope } from '@trading-alerts/types/user-ban';
 
-const mockConfigFindMany = jest.fn();
+const mockConfigRows = jest.fn();
 const mockXadd = jest.fn();
 const mockCounters = new Map<string, number>();
 let mockKilled = false;
@@ -16,13 +16,8 @@ let mockRedisDown = false;
 
 jest.mock('server-only', () => ({}));
 
-jest.mock('@/lib/db/prisma', () => ({
-  __esModule: true,
-  prisma: {
-    systemConfig: {
-      findMany: (...a: unknown[]) => mockConfigFindMany(...a),
-    },
-  },
+jest.mock('@/lib/security/user-ban/config-rows', () => ({
+  readConfigRows: (...a: unknown[]) => mockConfigRows(...a),
 }));
 
 jest.mock('@/lib/redis/client', () => ({
@@ -67,7 +62,7 @@ import {
 } from '@/lib/security/user-ban/emitter';
 
 const config = (rows: Record<string, string>): void => {
-  mockConfigFindMany.mockResolvedValue(
+  mockConfigRows.mockResolvedValue(
     Object.entries(rows).map(([key, value]) => ({ key, value }))
   );
 };
@@ -218,7 +213,7 @@ describe('the caps', () => {
 
 describe('failures drop the signal', () => {
   it('when the settings cannot be read', async () => {
-    mockConfigFindMany.mockRejectedValue(new Error('database away'));
+    mockConfigRows.mockRejectedValue(new Error('database away'));
     await expect(emitSignal(draft())).resolves.toBeUndefined();
     expect(mockXadd).not.toHaveBeenCalled();
   });

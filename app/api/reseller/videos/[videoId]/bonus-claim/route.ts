@@ -23,6 +23,7 @@ import {
 } from '@/lib/reseller/bonus-ops';
 import { submitBonusClaimSchema } from '@/lib/reseller/admin-schemas';
 import { requireReseller } from '@/lib/reseller/guard';
+import { reportUpload } from '@/lib/security/user-ban/upload-signal';
 import {
   AdminApiError,
   PORTAL_BUDGETS,
@@ -63,6 +64,14 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         reportedOrganicViews: form.fields['reportedOrganicViews'],
         analyticsCapturedAt: form.fields['analyticsCapturedAt'],
       });
+      if (form.file) {
+        reportUpload({
+          userId: session.user.id,
+          role: session.user.role,
+          request,
+          file: form.file,
+        });
+      }
       const claim = await submitBonusClaim(
         videoId,
         input,

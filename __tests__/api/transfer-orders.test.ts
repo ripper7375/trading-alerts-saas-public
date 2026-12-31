@@ -41,6 +41,11 @@ jest.mock('@/lib/transfer/orders', () => ({
   attachSlip: (...a: unknown[]) => mockAttach(...a),
 }));
 
+const mockReportUpload = jest.fn();
+jest.mock('@/lib/security/user-ban/upload-signal', () => ({
+  reportUpload: (...a: unknown[]) => mockReportUpload(...a),
+}));
+
 const mockNotify = jest.fn();
 jest.mock('@/lib/transfer/notify-admin', () => ({
   __esModule: true,
@@ -314,6 +319,21 @@ describe('POST /api/payments/transfer/orders/{reference}/slip', () => {
       consent: true,
     });
     expect(Buffer.from(call.bytes)).toEqual(JPEG);
+  });
+
+  it('has the file looked at, with the account, its role and what was sent', async () => {
+    mockGetServerSession.mockResolvedValue({
+      user: { id: 'user-1', role: 'USER' },
+    });
+    await upload();
+    expect(mockReportUpload).toHaveBeenCalledTimes(1);
+    const [report] = mockReportUpload.mock.calls[0]!;
+    expect(report).toMatchObject({
+      userId: 'user-1',
+      role: 'USER',
+      file: { name: 'slip.jpg', type: 'image/jpeg' },
+    });
+    expect(Buffer.from(report.file.bytes)).toEqual(JPEG);
   });
 
   it('is 401 when signed out, and a plain 404 when bank transfer is not available', async () => {

@@ -52,6 +52,22 @@ const ULID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 const FORBIDDEN_EXCERPT_CHARS =
   /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/;
 
+// The same characters for removal, the Arabic letter mark (a direction mark) too, and half of a
+// surrogate pair.
+const EXCERPT_REMOVALS =
+  /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+/** What `evidence.excerpt` and `evidence.field` may hold of a hostile value (design §8.10). */
+export function toUbExcerpt(
+  value: string,
+  max: number = UB_EXCERPT_MAX_CHARS
+): string {
+  const clean = value.replace(EXCERPT_REMOVALS, '');
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  return /[\ud800-\udbff]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 const shortText = (max: number) => z.string().min(1).max(max);
 
 const ulidSchema = z.string().regex(ULID_PATTERN, 'must be a ULID');
@@ -152,6 +168,7 @@ export type UbSignalEnvelope = z.infer<typeof ubSignalEnvelopeSchema>;
 export type UbSignalContext = z.infer<typeof ctxSchema>;
 export type UbSignalNet = z.infer<typeof netSchema>;
 export type UbSignalDevice = z.infer<typeof deviceSchema>;
+export type UbSignalEvidence = z.infer<typeof evidenceSchema>;
 
 export function parseUbSignalEnvelope(input: unknown) {
   return ubSignalEnvelopeSchema.safeParse(input);
