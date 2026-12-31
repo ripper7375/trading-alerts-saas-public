@@ -27,6 +27,8 @@ const problem = (over: Record<string, unknown> = {}) => ({
   replacementRedeemed: false,
   decisionReason: null,
   seller: null,
+  sellerTyped: false,
+  canReopen: false,
   ...over,
 });
 
@@ -196,7 +198,7 @@ describe('ProblemCases', () => {
   });
 
   it('lets the buyer reopen a case a new code closed', async () => {
-    cases = [problem({ status: 'RESOLVED' })];
+    cases = [problem({ status: 'RESOLVED', canReopen: true })];
     show();
     fireEvent.click(
       await screen.findByRole('button', {
@@ -208,6 +210,25 @@ describe('ProblemCases', () => {
         'POST'
       )
     );
+  });
+
+  it("says the buyer's own code worked, with nothing to reopen", async () => {
+    cases = [problem({ status: 'RESOLVED' })];
+    show();
+    expect(
+      await screen.findByText('Closed: your code works now.')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'That was not the replacement' })
+    ).toBeNull();
+  });
+
+  it('treats a typed name as unproven', async () => {
+    cases = [problem({ sellerTyped: true })];
+    show();
+    expect(
+      await screen.findByText('No authorized reseller has this name.')
+    ).toBeInTheDocument();
   });
 
   it('never shows a price', async () => {

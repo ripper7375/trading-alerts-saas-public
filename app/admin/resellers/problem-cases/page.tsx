@@ -27,6 +27,39 @@ const KIND_LABELS: Record<string, string> = {
   USED_BY_ANOTHER: 'Used by another account',
 };
 
+const endings = (codes: string[]): string =>
+  codes.map((last4) => `...${last4}`).join(', ');
+
+/** What a dishonest appeal would hide. */
+function Facts({ item }: { item: AdminCaseDto }): React.ReactElement {
+  return (
+    <ul className="space-y-1 text-muted-foreground">
+      {item.codeStatus ? (
+        <li>
+          {`Code now: ${item.codeStatus}${item.codeUsedByOther ? ', used by another account' : ''}`}
+        </li>
+      ) : null}
+      {item.buyerCodes.length > 0 ? (
+        <li>
+          {`Their codes from this reseller: ${item.buyerCodes
+            .map((code) => `...${code.codeLast4} ${code.status}`)
+            .join(', ')}`}
+        </li>
+      ) : null}
+      {item.reopenedAt ? (
+        <li>
+          {`Reopened by the buyer ${fmtDateTime(item.reopenedAt)}${item.closedByLast4 ? `, after code ...${item.closedByLast4} had closed it` : ''}`}
+        </li>
+      ) : null}
+      {item.slipSharedWith > 0 ? (
+        <li className="font-medium text-red-600">
+          {`The same slip image is on ${item.slipSharedWith} other ${item.slipSharedWith === 1 ? 'case' : 'cases'}.`}
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
 function Decision({
   item,
   busy,
@@ -38,12 +71,20 @@ function Decision({
     decision: 'GRANT' | 'REJECT';
     reason: string;
     resellerLiable: boolean;
+    cancelOtherCodes: boolean;
   }) => void;
 }): React.ReactElement {
   const [reason, setReason] = useState('');
-  const [owes, setOwes] = useState(true);
+  // A code that does not exist may carry anyone's name: the admin ticks this on purpose.
+  const [owes, setOwes] = useState(item.kind !== 'NOT_FOUND');
+  const [cancelOthers, setCancelOthers] = useState(true);
   const send = (decision: 'GRANT' | 'REJECT'): void =>
-    onDecide({ decision, reason: reason.trim(), resellerLiable: owes });
+    onDecide({
+      decision,
+      reason: reason.trim(),
+      resellerLiable: owes,
+      cancelOtherCodes: cancelOthers,
+    });
   return (
     <div className="space-y-2">
       {item.resellerId ? (
@@ -56,8 +97,18 @@ function Decision({
           The reseller owes for this code
         </label>
       ) : null}
+      {item.otherLockedCodes.length > 0 ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={cancelOthers}
+            onChange={(event) => setCancelOthers(event.target.checked)}
+          />
+          {`Also cancel their other locked codes (${endings(item.otherLockedCodes)})`}
+        </label>
+      ) : null}
       <label className="block space-y-1 text-sm">
-        <span>Reason shown to the buyer</span>
+        <span>Reason, shown if you reject</span>
         <textarea
           className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
           rows={2}
@@ -165,6 +216,7 @@ export default function ProblemCasesPage(): React.ReactElement {
                 {fmtDateTime(item.appealFrom)}
               </span>
             </p>
+            <Facts item={item} />
             {item.appealMessage ? (
               <p className="whitespace-pre-wrap break-words rounded border border-border p-3">
                 {item.appealMessage}
@@ -213,6 +265,20 @@ export default function ProblemCasesPage(): React.ReactElement {
                     }
                   >
                     Debt paid
+                  </Button>
+                )}
+                {item.debtSettledAt ? null : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy === item.id}
+                    onClick={() =>
+                      void act(item.id, `${API}/${item.id}/debt-waived`, {
+                        method: 'POST',
+                      })
+                    }
+                  >
+                    Cancel debt
                   </Button>
                 )}
               </div>

@@ -27,6 +27,13 @@ const problem = (over: Record<string, unknown> = {}) => ({
   replacementRedeemedAt: null,
   debtUsd: null,
   debtSettledAt: null,
+  codeStatus: 'PENDING_PAYMENT',
+  codeUsedByOther: false,
+  buyerCodes: [],
+  otherLockedCodes: [],
+  reopenedAt: null,
+  closedByLast4: null,
+  slipSharedWith: 0,
   ...over,
 });
 
@@ -94,6 +101,7 @@ describe('problem cases', () => {
           decision: 'GRANT',
           reason: '',
           resellerLiable: false,
+          cancelOtherCodes: true,
         }),
       })
     );
@@ -103,7 +111,7 @@ describe('problem cases', () => {
     render(<ProblemCasesPage />);
     const reject = await screen.findByRole('button', { name: 'Reject' });
     expect(reject).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Reason shown to the buyer'), {
+    fireEvent.change(screen.getByLabelText('Reason, shown if you reject'), {
       target: { value: 'Wrong seller on the slip' },
     });
     fireEvent.click(reject);
@@ -114,6 +122,7 @@ describe('problem cases', () => {
           decision: 'REJECT',
           reason: 'Wrong seller on the slip',
           resellerLiable: true,
+          cancelOtherCodes: true,
         }),
       })
     );
@@ -138,6 +147,71 @@ describe('problem cases', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Debt paid' }));
     await waitFor(() =>
       expect(sent(`${API}/case-2/debt-settled`)).toMatchObject({
+        method: 'POST',
+      })
+    );
+  });
+});
+
+describe('facts for the decision', () => {
+  const show = (over: Record<string, unknown>) => {
+    fetchMock.mockImplementation(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () =>
+        url === API ? { cases: [problem(over)] } : { ok: true },
+    }));
+    render(<ProblemCasesPage />);
+  };
+
+  it('does not tick "owes" for a code that does not exist', async () => {
+    show({ kind: 'NOT_FOUND' });
+    expect(
+      await screen.findByRole('checkbox', {
+        name: 'The reseller owes for this code',
+      })
+    ).not.toBeChecked();
+  });
+
+  it('offers to cancel the other locked codes the buyer holds', async () => {
+    show({ otherLockedCodes: ['MNPQ'] });
+    const cancel = await screen.findByRole('checkbox', {
+      name: 'Also cancel their other locked codes (...MNPQ)',
+    });
+    expect(cancel).toBeChecked();
+    fireEvent.click(cancel);
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    await waitFor(() =>
+      expect(sent(`${API}/case-1`)?.body).toContain('"cancelOtherCodes":false')
+    );
+  });
+
+  it('shows the code now, their codes, a reopening and a shared slip', async () => {
+    show({
+      codeStatus: 'REDEEMED',
+      codeUsedByOther: true,
+      buyerCodes: [{ codeLast4: 'WXYZ', status: 'REDEEMED' }],
+      reopenedAt: '2027-01-08T00:00:00.000Z',
+      closedByLast4: 'WXYZ',
+      slipSharedWith: 2,
+    });
+    expect(
+      await screen.findByText(/Code now: REDEEMED, used by another account/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Their codes from this reseller: \.\.\.WXYZ REDEEMED/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Reopened by the buyer/)).toBeInTheDocument();
+    expect(
+      screen.getByText('The same slip image is on 2 other cases.')
+    ).toBeInTheDocument();
+  });
+
+  it('cancels a debt recorded by mistake', async () => {
+    show({ status: 'GRANTED', appealMessage: null, debtUsd: '19.50' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel debt' }));
+    await waitFor(() =>
+      expect(sent(`${API}/case-1/debt-waived`)).toMatchObject({
         method: 'POST',
       })
     );

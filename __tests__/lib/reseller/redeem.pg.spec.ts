@@ -679,6 +679,7 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
       decision: 'GRANT',
       reason: '',
       resellerLiable: true,
+      cancelOtherCodes: true,
       ipAddress: null,
     });
 
@@ -707,5 +708,54 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
       ok: false,
       code: 'CODE_ALREADY_REDEEMED',
     });
+  });
+
+  it('an accepted appeal cancels every locked code the buyer registered, so no second pass follows', async () => {
+    const g = await seedGround();
+    await update('ResellerProfile', g.resellerId, { status: 'ACTIVE' });
+    await update('ResellerContract', g.contractId, {
+      status: 'ACTIVE',
+      signedAt: NOW,
+      signedDocumentKey: 'reseller-contracts/test.pdf',
+    });
+    mockClaiming.value = true;
+    const buyer = await newUser();
+    const admin = await newUser();
+    const first = await pendingCode(g);
+    const replacement = await pendingCode(g);
+    await redeemResellerCode({ userId: buyer, rawCode: first, now: NOW });
+    await redeemResellerCode({ userId: buyer, rawCode: replacement, now: NOW });
+
+    const cases = (
+      await db.query(
+        'SELECT * FROM "ResellerProblemCase" WHERE "buyerUserId" = $1',
+        [buyer]
+      )
+    ).rows as Row[];
+    // one live case per reseller, however many codes are locked
+    expect(cases).toHaveLength(1);
+    const id = cases[0]!['id'] as string;
+    await update('ResellerProblemCase', id, {
+      status: 'APPEALED',
+      appealedAt: NOW,
+      appealMessage: 'both still locked',
+    });
+
+    await decideAppeal({
+      caseId: id,
+      adminId: admin,
+      decision: 'GRANT',
+      reason: '',
+      resellerLiable: true,
+      cancelOtherCodes: true,
+      ipAddress: null,
+    });
+
+    for (const code of [first, replacement]) {
+      expect(await codeRow(code)).toMatchObject({
+        status: 'REVOKED',
+        claimedByUserId: null,
+      });
+    }
   });
 });

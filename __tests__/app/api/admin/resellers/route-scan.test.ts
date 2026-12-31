@@ -73,6 +73,7 @@ const EXPECTED = [
   'app/api/admin/resellers/problem-cases/[caseId]/route.ts',
   'app/api/admin/resellers/problem-cases/[caseId]/slip/route.ts',
   'app/api/admin/resellers/problem-cases/[caseId]/debt-settled/route.ts',
+  'app/api/admin/resellers/problem-cases/[caseId]/debt-waived/route.ts',
   'app/api/admin/resellers/crypto-ledger/import/route.ts',
   'app/api/admin/resellers/crypto-ledger/route.ts',
   'app/api/admin/resellers/payout-batches/[batchId]/[action]/route.ts',
@@ -120,7 +121,7 @@ function dbTouchers(source: string): string[] {
 }
 
 describe('the route set', () => {
-  it('is exactly the 53 documented routes (5 from problem cases, 15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c, 1 from the payout-wallet hardening, 1 from Milestone 6d, 3 from View Bonus v2 M2, 4 from View Bonus v2 M4, 3 from claim on redeem, 2 from ratings and reviews)', () => {
+  it('is exactly the 54 documented routes (6 from problem cases, 15 from Milestone 3, 6 from Milestone 4, 2 from the pre-merge polish, 1 from Milestone 6a, 2 from Milestone 6b, 8 from Milestone 6c, 1 from the payout-wallet hardening, 1 from Milestone 6d, 3 from View Bonus v2 M2, 4 from View Bonus v2 M4, 3 from claim on redeem, 2 from ratings and reviews)', () => {
     expect(ROUTES).toEqual(EXPECTED);
   });
 });

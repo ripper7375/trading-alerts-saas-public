@@ -40,6 +40,8 @@ describe('schema', () => {
       'openedAt DateTime @default(now())',
       'appealFrom DateTime',
       'resolvedAt DateTime?',
+      'resolvedByCodeId String?',
+      'reopenedAt DateTime?',
       'slipKey String?',
       'slipSha256 String?',
       'slipUploadedAt DateTime?',

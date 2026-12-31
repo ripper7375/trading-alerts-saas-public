@@ -75,10 +75,12 @@ describe('attachSlip', () => {
     expect(data.slipSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(data.slipUploadedAt).toEqual(NOW);
     expect(data.slipPurgedAt).toBeNull();
+    // only while the slip is still the one just read: no upload can lose an object
     expect(where).toEqual({
       id: 'case-1',
       buyerUserId: 'buyer-1',
       status: { in: ['OPEN', 'APPEALED'] },
+      slipKey: null,
     });
     expect(mockPut).toHaveBeenCalledWith(
       expect.objectContaining({ key: data.slipKey, contentType: 'image/png' })

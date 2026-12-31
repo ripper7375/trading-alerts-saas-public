@@ -33,6 +33,8 @@ CREATE TABLE "ResellerProblemCase" (
     "openedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "appealFrom" TIMESTAMP(3) NOT NULL,
     "resolvedAt" TIMESTAMP(3),
+    "resolvedByCodeId" TEXT,
+    "reopenedAt" TIMESTAMP(3),
     "slipKey" TEXT,
     "slipSha256" TEXT,
     "slipUploadedAt" TIMESTAMP(3),

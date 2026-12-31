@@ -2312,6 +2312,9 @@ model ResellerProblemCase {
   openedAt   DateTime  @default(now())
   appealFrom DateTime // set once, when the case opens
   resolvedAt DateTime?
+  // Which code closed it, and when the buyer said that was not the replacement: the admin sees both
+  resolvedByCodeId String?
+  reopenedAt       DateTime?
 
   // The buyer's payment slip (private R2 object); the hash outlives the image
   slipKey        String?

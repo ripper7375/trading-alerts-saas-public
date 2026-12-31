@@ -5640,6 +5640,7 @@
   "redeem.case.copied": "Kopiert",
   "redeem.case.copy": "Code kopieren",
   "redeem.case.resolved": "Abgeschlossen: Ein neuer Code dieses Resellers hat funktioniert.",
+  "redeem.case.resolved_own": "Abgeschlossen: Dein Code funktioniert jetzt.",
   "redeem.case.reopen": "Das war nicht der Ersatzcode",
   "redeem.waiting.title": "Code registriert, wartet auf Aktivierung",
   "redeem.waiting.code": "Code mit Endung {last4}",

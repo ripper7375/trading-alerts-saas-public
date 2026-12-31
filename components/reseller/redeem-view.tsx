@@ -227,6 +227,8 @@ export function RedeemView({
             review: body.review,
           });
           setPhase('done');
+          // A redemption may have closed a case, or left another code to appeal for.
+          refreshCases();
           // The tier lives in the session token: refresh it so the next page
           // already sees PRO (app/upgrade/success precedent).
           try {
@@ -260,6 +262,7 @@ export function RedeemView({
       code,
       phase,
       update,
+      refreshCases,
       turnstileOn,
       turnstileToken,
       resetTurnstile,

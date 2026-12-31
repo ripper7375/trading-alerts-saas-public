@@ -10,6 +10,7 @@
 const mockSession = jest.fn();
 const mockRateLimit = jest.fn();
 const mockSellerCard = jest.fn();
+const mockPublicCard = jest.fn();
 
 jest.mock('server-only', () => ({}));
 jest.mock('next-auth', () => ({
@@ -21,6 +22,7 @@ jest.mock('@/lib/rate-limit', () => ({
 }));
 jest.mock('@/lib/reseller/seller-card', () => ({
   sellerCardForCode: (...a: unknown[]) => mockSellerCard(...a),
+  sellerCardForTypedHandle: (...a: unknown[]) => mockPublicCard(...a),
 }));
 jest.mock('@/lib/db/prisma', () => ({
   prisma: {
@@ -29,7 +31,13 @@ jest.mock('@/lib/db/prisma', () => ({
       findMany: jest.fn(),
       updateMany: jest.fn(),
     },
-    resellerCode: { updateMany: jest.fn() },
+    resellerCode: {
+      updateMany: jest.fn(),
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+    },
+    resellerAuditLog: { create: jest.fn() },
+    $queryRaw: jest.fn(),
     user: { findMany: jest.fn() },
     outboxEvent: { create: jest.fn() },
     $transaction: jest.fn(),
@@ -47,6 +55,7 @@ import {
   fileAppeal,
   listCasesForUser,
   openCase,
+  openCaseForHeldCode,
   reopenCase,
   resolveCasesOnRedemption,
 } from '@/lib/reseller/problem-cases';
@@ -157,6 +166,7 @@ const caseRow = (over: Record<string, unknown> = {}) => ({
   kind: 'LOCKED',
   status: 'OPEN',
   resellerId: 'res-1',
+  codeId: 'code-1',
   handle: 'TON',
   codeLast4: 'GHJK',
   appealFrom: APPEAL_FROM,
@@ -266,6 +276,8 @@ describe('listCasesForUser', () => {
       replacementDays: null,
       decisionReason: null,
       seller: null,
+      sellerTyped: false,
+      canReopen: false,
     });
   });
 
@@ -356,7 +368,11 @@ describe('resolveCasesOnRedemption', () => {
     });
     expect(mockDb.resellerProblemCase.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ['case-1'] }, status: { in: ['OPEN', 'APPEALED'] } },
-      data: { status: 'RESOLVED', resolvedAt: AFTER },
+      data: {
+        status: 'RESOLVED',
+        resolvedAt: AFTER,
+        resolvedByCodeId: 'code-new',
+      },
     });
     expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith({
       where: {
@@ -386,6 +402,7 @@ describe('resolveCasesOnRedemption', () => {
 describe('reopenCase', () => {
   const resolved = (over: Record<string, unknown> = {}) => ({
     status: 'RESOLVED',
+    resolvedByCodeId: 'code-new',
     resellerId: 'res-1',
     codeId: 'code-old',
     appealedAt: null,
@@ -407,7 +424,7 @@ describe('reopenCase', () => {
     await reopen();
     expect(mockDb.resellerProblemCase.updateMany).toHaveBeenCalledWith({
       where: { id: 'case-1', buyerUserId: 'buyer-1', status: 'RESOLVED' },
-      data: { status: 'OPEN', resolvedAt: null },
+      data: { status: 'OPEN', resolvedAt: null, reopenedAt: AFTER },
     });
     expect(mockDb.resellerCode.updateMany).toHaveBeenCalledWith({
       where: {
@@ -465,5 +482,159 @@ describe('reopenCase', () => {
       { params: Promise.resolve({ caseId: 'case-1' }) }
     );
     expect(res.status).toBe(200);
+  });
+});
+
+const caseRowWithCode = { codeId: 'code-1' };
+
+describe('what the buyer sees about the seller', () => {
+  beforeEach(arrangeDb);
+
+  it('shows the genuine-code card for a case about a real code', async () => {
+    mockDb.resellerProblemCase.findMany.mockResolvedValue([
+      caseRow(caseRowWithCode),
+    ]);
+    const [dto] = await listCasesForUser('buyer-1', AFTER);
+    expect(mockSellerCard).toHaveBeenCalledWith('res-1', AFTER);
+    expect(dto?.sellerTyped).toBe(false);
+    expect(mockPublicCard).not.toHaveBeenCalled();
+  });
+
+  it('shows only the public card for a name somebody typed: it proves nothing', async () => {
+    mockDb.resellerProblemCase.findMany.mockResolvedValue([
+      caseRow({ codeId: null, kind: 'NOT_FOUND' }),
+    ]);
+    const [dto] = await listCasesForUser('buyer-1', AFTER);
+    expect(mockPublicCard).toHaveBeenCalledWith('TON', AFTER);
+    expect(mockSellerCard).not.toHaveBeenCalled();
+    expect(dto?.sellerTyped).toBe(true);
+  });
+
+  it.each([
+    ['a different code closed it', 'code-new', true],
+    ["the case's own code activated", 'code-1', false],
+  ])('offers to reopen when %s: %s', async (_name, closedBy, offered) => {
+    mockDb.resellerProblemCase.findMany.mockResolvedValue([
+      caseRow({
+        ...caseRowWithCode,
+        status: 'RESOLVED',
+        resolvedByCodeId: closedBy,
+      }),
+    ]);
+    const [dto] = await listCasesForUser('buyer-1', AFTER);
+    expect(dto?.canReopen).toBe(offered);
+  });
+});
+
+describe('a code the buyer already holds', () => {
+  const held = (over: Record<string, unknown> = {}) => ({
+    code: 'DAVIN-TON-AAAAAAMNPQ',
+    status: 'PENDING_PAYMENT',
+    claimedByUserId: 'buyer-1',
+    claimedAt: NOW,
+    resellerId: 'res-1',
+    reseller: { partnerHandle: 'TON' },
+    contract: { remittanceSlaHours: 48 },
+    ...over,
+  });
+  const open = () =>
+    openCaseForHeldCode(tx as never, {
+      buyerUserId: 'buyer-1',
+      codeId: 'code-2',
+      now: AFTER,
+    });
+  const txCodes = { findUnique: jest.fn() };
+
+  beforeEach(() => {
+    Object.assign(tx, { resellerCode: txCodes });
+    txCodes.findUnique.mockResolvedValue(held());
+  });
+
+  it('opens a case whose appeal date counts from when it was registered', async () => {
+    await open();
+    expect(tx.resellerProblemCase.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        codeId: 'code-2',
+        codeLast4: 'MNPQ',
+        kind: 'LOCKED',
+        openedAt: AFTER,
+        appealFrom: appealDateFor(NOW, 48),
+      }),
+      select: { id: true },
+    });
+  });
+
+  it.each([
+    ['paid', { status: 'ACTIVE' }],
+    ['held by somebody else', { claimedByUserId: 'u9' }],
+  ])('opens nothing for a code that is %s', async (_name, over) => {
+    txCodes.findUnique.mockResolvedValue(held(over));
+    await open();
+    expect(tx.resellerProblemCase.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('closing with another locked code still held', () => {
+  beforeEach(arrangeDb);
+
+  it('opens a case for it, so the buyer keeps a way to appeal', async () => {
+    mockDb.resellerProblemCase.findMany.mockResolvedValue([
+      { id: 'case-1', codeId: 'code-new' },
+    ]);
+    mockDb.resellerCode.findFirst.mockResolvedValue({ id: 'code-2' });
+    mockDb.resellerCode.findUnique.mockResolvedValue(null);
+    await resolveCasesOnRedemption(mockDb, {
+      buyerUserId: 'buyer-1',
+      resellerId: 'res-1',
+      codeId: 'code-new',
+      now: AFTER,
+    });
+    expect(mockDb.resellerCode.findFirst).toHaveBeenCalledWith({
+      where: {
+        resellerId: 'res-1',
+        claimedByUserId: 'buyer-1',
+        status: 'PENDING_PAYMENT',
+        id: { not: 'code-new' },
+      },
+      orderBy: { claimedAt: 'asc' },
+      select: { id: true },
+    });
+    expect(mockDb.resellerCode.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'code-2' } })
+    );
+  });
+});
+
+describe('reopening is recorded', () => {
+  it("writes who reopened, and refuses when the case's own code activated", async () => {
+    arrangeDb();
+    mockDb.resellerProblemCase.findFirst.mockReset();
+    mockDb.resellerProblemCase.findFirst
+      .mockResolvedValueOnce({
+        status: 'RESOLVED',
+        resellerId: 'res-1',
+        codeId: 'code-old',
+        resolvedByCodeId: 'code-new',
+        appealedAt: null,
+      })
+      .mockResolvedValue(null);
+    await reopenCase({ caseId: 'case-1', userId: 'buyer-1', now: AFTER });
+    expect(mockDb.resellerAuditLog.create.mock.calls[0][0].data).toMatchObject({
+      action: 'CASE_REOPENED',
+      actorRole: 'USER',
+      actorId: 'buyer-1',
+    });
+
+    mockDb.resellerProblemCase.findFirst.mockReset();
+    mockDb.resellerProblemCase.findFirst.mockResolvedValue({
+      status: 'RESOLVED',
+      resellerId: 'res-1',
+      codeId: 'code-old',
+      resolvedByCodeId: 'code-old',
+      appealedAt: null,
+    });
+    await expect(
+      reopenCase({ caseId: 'case-1', userId: 'buyer-1', now: AFTER })
+    ).rejects.toMatchObject({ status: 409, code: 'NOTHING_TO_REOPEN' });
   });
 });

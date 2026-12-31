@@ -16,7 +16,7 @@ import { prisma } from '@/lib/db/prisma';
 import { AdminApiError } from './admin-api';
 import { computeIctCutoffBatch } from './cutoff';
 import type { SellerCard } from './directory';
-import { sellerCardForCode } from './seller-card';
+import { sellerCardForCode, sellerCardForTypedHandle } from './seller-card';
 
 export type CaseKind = 'LOCKED' | 'NOT_FOUND' | 'CANCELLED' | 'USED_BY_ANOTHER';
 
@@ -65,6 +65,8 @@ export async function openCase(
     handle: string | null;
     remittanceSlaHours: number;
     now: Date;
+    /** The reseller's payment window starts here; now, unless the buyer registered the code earlier. */
+    countFrom?: Date;
   }
 ): Promise<{ caseId: string }> {
   const { buyerUserId, resellerId, codeLast4, now } = input;
@@ -92,7 +94,10 @@ export async function openCase(
       codeLast4,
       handle: input.handle,
       openedAt: now,
-      appealFrom: appealDateFor(now, input.remittanceSlaHours),
+      appealFrom: appealDateFor(
+        input.countFrom ?? now,
+        input.remittanceSlaHours
+      ),
     },
     select: { id: true },
   });
@@ -115,6 +120,10 @@ export interface ProblemCaseDto {
   replacementDays: number | null;
   decisionReason: string | null;
   seller: SellerCard | null;
+  /** The seller comes from a name somebody typed, not from a code we issued. */
+  sellerTyped: boolean;
+  /** A closed case the buyer may say was closed by the wrong code. */
+  canReopen: boolean;
 }
 
 /** The buyer's cases: live ones, unused DavinTrade codes, and closed ones from the last 30 days. */
@@ -151,9 +160,18 @@ export async function listCasesForUser(
       replacementRedeemed: row.replacementRedeemedAt !== null,
       replacementDays: row.replacementDays ?? null,
       decisionReason: row.decisionReason,
-      seller: row.resellerId
-        ? await sellerCardForCode(row.resellerId, now)
-        : null,
+      // A genuine code earns the card for its holder; a typed name only what is public.
+      seller: !row.resellerId
+        ? null
+        : row.codeId
+          ? await sellerCardForCode(row.resellerId, now)
+          : row.handle
+            ? await sellerCardForTypedHandle(row.handle, now)
+            : null,
+      sellerTyped: row.codeId === null,
+      canReopen:
+        row.status === 'RESOLVED' &&
+        (row.codeId === null || row.resolvedByCodeId !== row.codeId),
     }))
   );
 }
@@ -247,7 +265,7 @@ export async function resolveCasesOnRedemption(
   const ids = live.map((row) => row.id);
   await tx.resellerProblemCase.updateMany({
     where: { id: { in: ids }, status: { in: LIVE_CASE_STATUSES } },
-    data: { status: 'RESOLVED', resolvedAt: now },
+    data: { status: 'RESOLVED', resolvedAt: now, resolvedByCodeId: codeId },
   });
   for (const row of live) {
     if (!row.codeId || row.codeId === codeId) continue;
@@ -260,7 +278,63 @@ export async function resolveCasesOnRedemption(
       data: { claimedByUserId: null, claimedAt: null, claimedCountry: null },
     });
   }
+  // Another code of this reseller the buyer still holds keeps a way to appeal.
+  const held = await tx.resellerCode.findFirst({
+    where: {
+      resellerId,
+      claimedByUserId: buyerUserId,
+      status: 'PENDING_PAYMENT',
+      id: { not: codeId },
+    },
+    orderBy: { claimedAt: 'asc' },
+    select: { id: true },
+  });
+  if (held) {
+    await openCaseForHeldCode(tx, { buyerUserId, codeId: held.id, now });
+  }
   return ids;
+}
+
+/**
+ * A case for a still locked code this buyer already holds. Its appeal date counts from when they
+ * registered the code, so nothing starts again. Returns the live case if there is one.
+ */
+export async function openCaseForHeldCode(
+  tx: Prisma.TransactionClient,
+  input: { buyerUserId: string; codeId: string; now: Date }
+): Promise<void> {
+  const { buyerUserId, codeId, now } = input;
+  const code = await tx.resellerCode.findUnique({
+    where: { id: codeId },
+    select: {
+      code: true,
+      status: true,
+      claimedByUserId: true,
+      claimedAt: true,
+      resellerId: true,
+      reseller: { select: { partnerHandle: true } },
+      contract: { select: { remittanceSlaHours: true } },
+    },
+  });
+  if (
+    !code ||
+    code.status !== 'PENDING_PAYMENT' ||
+    code.claimedByUserId !== buyerUserId ||
+    !code.claimedAt
+  ) {
+    return;
+  }
+  await openCase(tx, {
+    buyerUserId,
+    resellerId: code.resellerId,
+    kind: 'LOCKED',
+    codeId,
+    codeLast4: code.code.slice(-4),
+    handle: code.reseller.partnerHandle,
+    remittanceSlaHours: code.contract.remittanceSlaHours,
+    now,
+    countFrom: code.claimedAt,
+  });
 }
 
 /**
@@ -276,18 +350,27 @@ export async function reopenCase(input: {
   const now = input.now ?? new Date();
 
   await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
     const found = await tx.resellerProblemCase.findFirst({
       where: { id: caseId, buyerUserId: userId },
       select: {
         status: true,
         resellerId: true,
         codeId: true,
+        resolvedByCodeId: true,
         appealedAt: true,
       },
     });
     if (!found) throw new AdminApiError(404, 'NOT_FOUND', 'Case not found');
     if (found.status !== 'RESOLVED') {
       throw new AdminApiError(409, 'NOT_CLOSED', 'This case is not closed');
+    }
+    if (found.codeId && found.resolvedByCodeId === found.codeId) {
+      throw new AdminApiError(
+        409,
+        'NOTHING_TO_REOPEN',
+        'The code of this case worked'
+      );
     }
     const other = await tx.resellerProblemCase.findFirst({
       where: {
@@ -309,6 +392,7 @@ export async function reopenCase(input: {
       data: {
         status: found.appealedAt ? 'APPEALED' : 'OPEN',
         resolvedAt: null,
+        reopenedAt: now,
       },
     });
     if (moved.count !== 1) {
@@ -325,5 +409,15 @@ export async function reopenCase(input: {
         data: { claimedByUserId: userId, claimedAt: now },
       });
     }
+    await tx.resellerAuditLog.create({
+      data: {
+        resellerId: found.resellerId,
+        actorId: userId,
+        actorRole: 'USER',
+        action: 'CASE_REOPENED',
+        entityType: 'ResellerProblemCase',
+        entityId: caseId,
+      },
+    });
   });
 }

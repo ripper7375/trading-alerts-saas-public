@@ -233,7 +233,9 @@ function CaseCard({
           : t('redeem.case.title_plain', 'Problem with your code')}
       </h2>
 
-      {live ? <SellerBlock seller={item.seller} typed={false} /> : null}
+      {live ? (
+        <SellerBlock seller={item.seller} typed={item.sellerTyped} />
+      ) : null}
 
       {item.status === 'OPEN' && !item.canAppeal ? (
         <p className="text-sm text-foreground">
@@ -302,14 +304,22 @@ function CaseCard({
       {item.status === 'RESOLVED' ? (
         <div className="space-y-2">
           <p className="text-sm text-foreground">
-            {t(
-              'redeem.case.resolved',
-              'Closed: a new code from this reseller worked.'
-            )}
+            {item.canReopen
+              ? t(
+                  'redeem.case.resolved',
+                  'Closed: a new code from this reseller worked.'
+                )
+              : t('redeem.case.resolved_own', 'Closed: your code works now.')}
           </p>
-          <Button type="button" variant="outline" onClick={() => void reopen()}>
-            {t('redeem.case.reopen', 'That was not the replacement')}
-          </Button>
+          {item.canReopen ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void reopen()}
+            >
+              {t('redeem.case.reopen', 'That was not the replacement')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </section>

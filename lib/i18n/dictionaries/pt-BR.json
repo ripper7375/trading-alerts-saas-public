@@ -5640,6 +5640,7 @@
   "redeem.case.copied": "Copiado",
   "redeem.case.copy": "Copiar código",
   "redeem.case.resolved": "Encerrado: um novo código deste revendedor funcionou.",
+  "redeem.case.resolved_own": "Encerrado: seu código agora funciona.",
   "redeem.case.reopen": "Esse não era o código de substituição",
   "redeem.waiting.title": "Código registrado, aguardando ativação",
   "redeem.waiting.code": "Código com final {last4}",

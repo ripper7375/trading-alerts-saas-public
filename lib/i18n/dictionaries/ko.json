@@ -5640,6 +5640,7 @@
   "redeem.case.copied": "복사됨",
   "redeem.case.copy": "코드 복사",
   "redeem.case.resolved": "종료: 이 리셀러의 새 코드가 작동했습니다.",
+  "redeem.case.resolved_own": "종료: 이제 코드가 작동합니다.",
   "redeem.case.reopen": "그 코드는 대체 코드가 아니었습니다",
   "redeem.waiting.title": "코드가 등록되었으며 활성화를 기다리고 있습니다",
   "redeem.waiting.code": "끝자리 {last4} 코드",

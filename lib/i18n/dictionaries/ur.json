@@ -5640,6 +5640,7 @@
   "redeem.case.copied": "کاپی ہو گیا",
   "redeem.case.copy": "کوڈ کاپی کریں",
   "redeem.case.resolved": "بند: اس ری سیلر کا نیا کوڈ کام کر گیا۔",
+  "redeem.case.resolved_own": "بند: آپ کا کوڈ اب کام کر رہا ہے۔",
   "redeem.case.reopen": "وہ متبادل کوڈ نہیں تھا",
   "redeem.waiting.title": "کوڈ رجسٹر ہو گیا، ایکٹیویشن کا انتظار ہے",
   "redeem.waiting.code": "{last4} پر ختم ہونے والا کوڈ",

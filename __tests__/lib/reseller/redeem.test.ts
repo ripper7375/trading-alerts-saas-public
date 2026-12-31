@@ -19,6 +19,7 @@ const mockRelease = jest.fn();
 const mockRecordFailure = jest.fn();
 const mockOpenCase = jest.fn();
 const mockResolveCases = jest.fn();
+const mockHeldCase = jest.fn();
 
 jest.mock('server-only', () => ({}));
 jest.mock('@/lib/db/prisma', () => ({
@@ -42,6 +43,7 @@ jest.mock('@/lib/db/prisma', () => ({
 jest.mock('@/lib/reseller/problem-cases', () => ({
   openCase: (...a: unknown[]) => mockOpenCase(...a),
   resolveCasesOnRedemption: (...a: unknown[]) => mockResolveCases(...a),
+  openCaseForHeldCode: (...a: unknown[]) => mockHeldCase(...a),
 }));
 jest.mock('@/lib/reseller/config', () => ({
   getResellerSettings: (...a: unknown[]) => mockGetSettings(...a),
@@ -901,6 +903,30 @@ describe('claim on redeem (an unfunded code)', () => {
       remittanceSlaHours: 48,
       now: NOW,
     });
+  });
+
+  it('opens a case again for a locked code the buyer already holds', async () => {
+    rowIs(unfunded({ claimedByUserId: 'u1' }));
+    await expect(redeem()).resolves.toMatchObject({ ok: true, waiting: true });
+    expect(mockHeldCase).toHaveBeenCalledWith(mockDb, {
+      buyerUserId: 'u1',
+      codeId: 'code-1',
+      now: NOW,
+    });
+  });
+
+  it('answers the same when that case cannot be opened', async () => {
+    rowIs(unfunded({ claimedByUserId: 'u1' }));
+    mockHeldCase.mockRejectedValue(new Error('db'));
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await expect(redeem()).resolves.toMatchObject({ ok: true, waiting: true });
+  });
+
+  it('opens no case for a held code while claiming is off', async () => {
+    mockGetSettings.mockResolvedValue(claimingOff());
+    rowIs(unfunded({ claimedByUserId: 'u1' }));
+    await redeem();
+    expect(mockHeldCase).not.toHaveBeenCalled();
   });
 
   it('claims from a lower-case code with spaces and a right-to-left mark', async () => {

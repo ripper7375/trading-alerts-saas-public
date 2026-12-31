@@ -63,7 +63,14 @@ export async function sellerCardForTypedCode(
   now: Date = new Date()
 ): Promise<SellerCard | null> {
   const handle = handleFromTypedCode(raw);
-  if (handle === null) return null;
+  return handle === null ? null : sellerCardForTypedHandle(handle, now);
+}
+
+/** The same card for a handle already read from typed text: only what is public. */
+export async function sellerCardForTypedHandle(
+  handle: string,
+  now: Date = new Date()
+): Promise<SellerCard | null> {
   const row = await prisma.resellerProfile.findFirst({
     where: { partnerHandle: handle },
     select: DIRECTORY_PROFILE_SELECT,

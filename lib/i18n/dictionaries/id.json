@@ -5640,6 +5640,7 @@
   "redeem.case.copied": "Tersalin",
   "redeem.case.copy": "Salin kode",
   "redeem.case.resolved": "Ditutup: kode baru dari reseller ini berhasil.",
+  "redeem.case.resolved_own": "Ditutup: kode Anda sekarang berfungsi.",
   "redeem.case.reopen": "Itu bukan kode pengganti",
   "redeem.waiting.title": "Kode terdaftar, menunggu aktivasi",
   "redeem.waiting.code": "Kode berakhiran {last4}",

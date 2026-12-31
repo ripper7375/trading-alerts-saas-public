@@ -66,3 +66,16 @@ describe('reseller obligations', () => {
     await waitFor(() => expect(fetchMock.mock.calls.length).toBe(3));
   });
 });
+
+describe('a debt recorded by mistake', () => {
+  it('can be cancelled', async () => {
+    render(<ObligationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel debt' }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/admin/resellers/problem-cases/c1/debt-waived',
+        expect.objectContaining({ method: 'POST' })
+      )
+    );
+  });
+});

@@ -357,3 +357,12 @@ describe('listCodeReports', () => {
     ]);
   });
 });
+
+describe('createCodeReport: a report already open', () => {
+  it('still opens the problem case, so a closed one does not leave the buyer stuck', async () => {
+    mockDb.resellerCodeReport.findFirst.mockResolvedValue({ id: 'rep-0' });
+    await expect(report()).resolves.toEqual({ reportId: 'rep-0' });
+    expect(mockDb.resellerCodeReport.create).not.toHaveBeenCalled();
+    expect(mockOpenCase).toHaveBeenCalled();
+  });
+});

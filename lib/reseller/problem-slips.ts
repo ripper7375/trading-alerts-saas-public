@@ -63,6 +63,8 @@ export async function attachSlip(input: {
       id: caseId,
       buyerUserId: userId,
       status: { in: LIVE_CASE_STATUSES },
+      // still the slip just read: a parallel upload would otherwise leave an object with no row
+      slipKey: found.slipKey,
     },
     data: {
       slipKey: key,
@@ -72,7 +74,7 @@ export async function attachSlip(input: {
     },
   });
   if (moved.count !== 1) {
-    throw new AdminApiError(409, 'CASE_CLOSED', 'This case is closed');
+    throw new AdminApiError(409, 'CASE_CHANGED', 'Please try again');
   }
 
   try {

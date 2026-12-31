@@ -170,6 +170,7 @@ export async function runResellerRetention(
   }
 
   try {
+    await purgeDeletedBuyersCases(now, result);
     await purgeProblemSlips(now, cutoff, result);
   } catch (error) {
     console.error('[reseller-retention] could not purge problem slips', {
@@ -548,8 +549,18 @@ async function purgeProblemSlips(
   const cases = await prisma.resellerProblemCase.findMany({
     where: {
       slipKey: { not: null },
-      status: { in: ['RESOLVED', 'GRANTED', 'REJECTED'] },
-      OR: [{ decidedAt: { lte: cutoff } }, { resolvedAt: { lte: cutoff } }],
+      OR: [
+        {
+          status: { in: ['RESOLVED', 'GRANTED', 'REJECTED'] },
+          OR: [{ decidedAt: { lte: cutoff } }, { resolvedAt: { lte: cutoff } }],
+        },
+        // abandoned: never appealed, long after it could have been
+        {
+          status: 'OPEN',
+          slipUploadedAt: { lte: cutoff },
+          appealFrom: { lte: cutoff },
+        },
+      ],
     },
     select: { id: true, slipKey: true },
     take: BATCH,
@@ -577,6 +588,41 @@ async function purgeProblemSlips(
           error instanceof ResellerStorageKeyError
             ? 'key-outside-prefix'
             : 'storage',
+      });
+    }
+  }
+}
+
+/**
+ * A deleted account keeps its cases as records of money owed, without the slip or the words the
+ * buyer wrote. "Deleted" is `User.deletedAt`, as for reviews.
+ */
+async function purgeDeletedBuyersCases(
+  now: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  const due = await prisma.$queryRaw<
+    Array<{ id: string; slipKey: string | null }>
+  >`SELECT c."id", c."slipKey" FROM "ResellerProblemCase" c JOIN "User" u ON u."id" = c."buyerUserId" WHERE u."deletedAt" IS NOT NULL AND (c."slipKey" IS NOT NULL OR c."appealMessage" IS NOT NULL) LIMIT ${BATCH}`;
+
+  for (const row of due) {
+    try {
+      if (row.slipKey) {
+        await deleteResellerObject({
+          key: row.slipKey,
+          prefix: RESELLER_PREFIXES.problemSlips,
+        });
+        result.problemSlipsDeleted += 1;
+      }
+      await prisma.resellerProblemCase.updateMany({
+        where: { id: row.id },
+        data: { slipKey: null, slipPurgedAt: now, appealMessage: null },
+      });
+    } catch (error) {
+      result.problemSlipsFailed += 1;
+      console.error('[reseller-retention] could not purge a deleted account', {
+        caseId: row.id,
+        kind: error instanceof Error ? error.name : 'unknown',
       });
     }
   }

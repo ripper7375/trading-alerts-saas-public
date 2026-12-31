@@ -5640,6 +5640,7 @@
   "redeem.case.copied": "Disalin",
   "redeem.case.copy": "Salin kod",
   "redeem.case.resolved": "Ditutup: kod baharu daripada penjual semula ini berfungsi.",
+  "redeem.case.resolved_own": "Ditutup: kod anda kini berfungsi.",
   "redeem.case.reopen": "Itu bukan kod ganti",
   "redeem.waiting.title": "Kod didaftarkan, menunggu pengaktifan",
   "redeem.waiting.code": "Kod berakhir dengan {last4}",

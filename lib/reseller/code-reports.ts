@@ -159,6 +159,20 @@ export async function createCodeReport(
     : null;
 
   return prisma.$transaction(async (tx) => {
+    // Before the duplicate check: it keeps one case itself, and a repeat must not leave the
+    // buyer without one.
+    if (caseTerms) {
+      await openCase(tx, {
+        buyerUserId: userId,
+        resellerId: caseTerms.resellerId,
+        kind,
+        codeId: code?.id ?? null,
+        codeLast4: code ? code.code.slice(-4) : typed!.slice(-4),
+        handle,
+        remittanceSlaHours: caseTerms.remittanceSlaHours,
+        now: new Date(),
+      });
+    }
     const open = await tx.resellerCodeReport.findFirst({
       where: {
         reporterUserId: userId,
@@ -184,18 +198,6 @@ export async function createCodeReport(
       },
       select: { id: true },
     });
-    if (caseTerms) {
-      await openCase(tx, {
-        buyerUserId: userId,
-        resellerId: caseTerms.resellerId,
-        kind,
-        codeId: code?.id ?? null,
-        codeLast4: code ? code.code.slice(-4) : typed!.slice(-4),
-        handle,
-        remittanceSlaHours: caseTerms.remittanceSlaHours,
-        now: new Date(),
-      });
-    }
     const admins = await tx.user.findMany({
       where: { role: 'ADMIN' },
       select: { id: true },

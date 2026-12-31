@@ -5640,6 +5640,7 @@
   "redeem.case.copied": "コピーしました",
   "redeem.case.copy": "コードをコピー",
   "redeem.case.resolved": "終了：この販売代理店の新しいコードが使えました。",
+  "redeem.case.resolved_own": "終了：お客様のコードが使えるようになりました。",
   "redeem.case.reopen": "それは代わりのコードではありません",
   "redeem.waiting.title": "コードを登録しました。有効化を待っています",
   "redeem.waiting.code": "末尾{last4}のコード",

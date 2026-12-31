@@ -2,8 +2,8 @@
 
 /**
  * Admin: what each reseller owes DavinTrade for accepted appeals, what has been paid, and the cases
- * still open against them. Marking a debt paid records it; no money moves here. A reseller with an
- * unpaid debt gets no new code batch.
+ * still open against them. Marking a debt paid records it; no money moves here. A debt recorded by
+ * mistake can be cancelled. A reseller with an unpaid debt gets no new code batch.
  *
  * @module app/admin/resellers/obligations/page
  */
@@ -35,10 +35,13 @@ export default function ObligationsPage(): React.ReactElement {
     void load();
   }, [load]);
 
-  const markPaid = async (caseId: string): Promise<void> => {
+  const act = async (
+    caseId: string,
+    action: 'debt-settled' | 'debt-waived'
+  ): Promise<void> => {
     setBusy(caseId);
     const r = await adminApi(
-      `/api/admin/resellers/problem-cases/${caseId}/debt-settled`,
+      `/api/admin/resellers/problem-cases/${caseId}/${action}`,
       { method: 'POST' }
     );
     setBusy(null);
@@ -113,14 +116,28 @@ export default function ObligationsPage(): React.ReactElement {
                         {debt.settledAt ? (
                           fmtDateTime(debt.settledAt)
                         ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy === debt.caseId}
-                            onClick={() => void markPaid(debt.caseId)}
-                          >
-                            Mark paid
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy === debt.caseId}
+                              onClick={() =>
+                                void act(debt.caseId, 'debt-settled')
+                              }
+                            >
+                              Mark paid
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy === debt.caseId}
+                              onClick={() =>
+                                void act(debt.caseId, 'debt-waived')
+                              }
+                            >
+                              Cancel debt
+                            </Button>
+                          </div>
                         )}
                       </td>
                     </tr>

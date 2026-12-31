@@ -5640,6 +5640,7 @@
   "redeem.case.copied": "تم النسخ",
   "redeem.case.copy": "نسخ الرمز",
   "redeem.case.resolved": "أُغلقت: عمل رمز جديد من هذا الموزع.",
+  "redeem.case.resolved_own": "أُغلقت: رمزك يعمل الآن.",
   "redeem.case.reopen": "لم يكن ذلك هو الرمز البديل",
   "redeem.waiting.title": "تم تسجيل الرمز، في انتظار التفعيل",
   "redeem.waiting.code": "الرمز المنتهي بـ {last4}",

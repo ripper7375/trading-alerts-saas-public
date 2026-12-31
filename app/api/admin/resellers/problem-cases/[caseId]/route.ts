@@ -1,9 +1,10 @@
 /**
  * PATCH /api/admin/resellers/problem-cases/[caseId]
- *   `{ decision: 'GRANT' | 'REJECT', reason, resellerLiable }`
+ *   `{ decision: 'GRANT' | 'REJECT', reason, resellerLiable, cancelOtherCodes }`
  *
  * The decision on an appeal. GRANT issues a DavinTrade code to the buyer; `resellerLiable` records
- * the wholesale price as the reseller's debt. REJECT needs a reason, which the buyer is shown.
+ * the wholesale price as the reseller's debt and `cancelOtherCodes` also cancels the buyer's other
+ * locked codes of that reseller. REJECT needs a reason, which the buyer is shown.
  *
  * @module app/api/admin/resellers/problem-cases/[caseId]/route
  */
@@ -27,6 +28,7 @@ const bodySchema = z
     decision: z.enum(['GRANT', 'REJECT']),
     reason: z.string().trim().max(500),
     resellerLiable: z.boolean(),
+    cancelOtherCodes: z.boolean(),
   })
   .strict();
 

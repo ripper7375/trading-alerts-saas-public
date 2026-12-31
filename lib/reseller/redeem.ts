@@ -48,7 +48,11 @@ import { currentExpiryOf, stackedExpiry } from '@/lib/dlocal/stacked-expiry';
 
 import { normalizeResellerCode } from './code-generator';
 import { getResellerSettings } from './config';
-import { openCase, resolveCasesOnRedemption } from './problem-cases';
+import {
+  openCase,
+  openCaseForHeldCode,
+  resolveCasesOnRedemption,
+} from './problem-cases';
 import {
   RedeemThrottleUnavailableError,
   type RedeemFailureKind,
@@ -328,6 +332,7 @@ export async function redeemResellerCode(
   if (found.status === 'PENDING_PAYMENT') {
     // Already registered to this buyer: nothing to write, and not a guess.
     if (found.claimedByUserId === input.userId) {
+      if (claiming) await reopenHeldCase(input.userId, found.id, now);
       return finish({ ok: true, waiting: true, ...genuine });
     }
     if (!claiming) {
@@ -361,6 +366,24 @@ export async function redeemResellerCode(
     throw error;
   }
   return finish(result);
+}
+
+/** Best effort: the answer about a registered code never depends on its problem case. */
+async function reopenHeldCase(
+  buyerUserId: string,
+  codeId: string,
+  now: Date
+): Promise<void> {
+  try {
+    await prisma.$transaction((tx) =>
+      openCaseForHeldCode(tx, { buyerUserId, codeId, now })
+    );
+  } catch (error) {
+    console.error(
+      '[Reseller] problem case not opened:',
+      error instanceof Error ? error.name : 'unknown error'
+    );
+  }
 }
 
 type Tx = Prisma.TransactionClient;

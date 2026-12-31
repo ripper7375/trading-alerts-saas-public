@@ -624,8 +624,18 @@ describe('problem case slips (90 days after the case closed)', () => {
     const cutoff = new Date(NOW.getTime() - RESELLER_RETENTION_DAYS * DAY);
     expect(mockCaseFindMany.mock.calls[0]?.[0]?.where).toEqual({
       slipKey: { not: null },
-      status: { in: ['RESOLVED', 'GRANTED', 'REJECTED'] },
-      OR: [{ decidedAt: { lte: cutoff } }, { resolvedAt: { lte: cutoff } }],
+      OR: [
+        {
+          status: { in: ['RESOLVED', 'GRANTED', 'REJECTED'] },
+          OR: [{ decidedAt: { lte: cutoff } }, { resolvedAt: { lte: cutoff } }],
+        },
+        // abandoned: never appealed, long after it could have been
+        {
+          status: 'OPEN',
+          slipUploadedAt: { lte: cutoff },
+          appealFrom: { lte: cutoff },
+        },
+      ],
     });
   });
 
@@ -651,6 +661,24 @@ describe('problem case slips (90 days after the case closed)', () => {
     expect(result).toMatchObject({
       problemSlipsDeleted: 0,
       problemSlipsFailed: 1,
+    });
+  });
+});
+
+describe('problem cases of deleted accounts', () => {
+  const KEY = 'reseller-problem-slips/case-7/0123456789abcdef.png';
+
+  it('removes the slip and the message as soon as the account is deleted', async () => {
+    mockQueryRaw.mockImplementation(async (sql: TemplateStringsArray) =>
+      sql.join('').includes('ResellerProblemCase')
+        ? [{ id: 'case-7', slipKey: KEY }]
+        : []
+    );
+    await runResellerRetention(NOW);
+    expect(mockDeleteObject).toHaveBeenCalledWith(KEY);
+    expect(mockCaseUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'case-7' },
+      data: { slipKey: null, slipPurgedAt: NOW, appealMessage: null },
     });
   });
 });

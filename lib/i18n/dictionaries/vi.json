@@ -5640,6 +5640,7 @@
   "redeem.case.copied": "Đã sao chép",
   "redeem.case.copy": "Sao chép mã",
   "redeem.case.resolved": "Đã đóng: mã mới từ đại lý này đã dùng được.",
+  "redeem.case.resolved_own": "Đã đóng: mã của bạn hiện đã dùng được.",
   "redeem.case.reopen": "Đó không phải mã thay thế",
   "redeem.waiting.title": "Đã đăng ký mã, đang chờ kích hoạt",
   "redeem.waiting.code": "Mã kết thúc bằng {last4}",
