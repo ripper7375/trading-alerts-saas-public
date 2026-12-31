@@ -1,6 +1,6 @@
 # Reseller problem cases: a buyer's code does not work (steps 4.5 and 6.5)
 
-Branch `feat/reseller-problem-cases`, from `origin/main` `2e5b67859`. Built on 2026-12-31. Not pushed, not
+Branch `feat/reseller-problem-cases`, from `origin/main` `2e5b67859`. Built on 2026-12-31. Open as [PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740); not
 merged, nothing applied to production.
 
 Design and plan are in `D:\SaaS\davintrade-reseller-program\` (untracked):
@@ -50,7 +50,7 @@ retention job deletes them.
 ## Rollout order (merging to `main` deploys production)
 
 1. Davin applies the migration.
-2. Open the pull request and merge. It deploys the monolith and `operation-service` together: check both.
+2. Merge the pull request. It deploys the monolith and `operation-service` together: check both.
 3. A lawyer rewrites Reseller Agreement clause 3.5 (Thai and English) and adds the reseller's duty to
    repay DavinTrade. Templates are updated and resellers sign.
 4. Public texts (plan Task 10, not built): `/reseller` steps 4.5 and 6.5, the dispute notice in the

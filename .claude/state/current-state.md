@@ -93,9 +93,8 @@ Full historical details of earlier builds live in
 
 <!-- session 2026-12-31 reseller-problem-cases -->
 
-> **Reseller problem cases are built on `feat/reseller-problem-cases`, not pushed (2026-12-31).**
-> **Needs from Davin:** the word to push and open the pull request; apply
-> `20261231000000_reseller_problem_cases` before any merge; the decisions and conditions in the
+> **Reseller problem cases are in [PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740), not merged (2026-12-31).**
+> **Needs from Davin:** apply `20261231000000_reseller_problem_cases` before the merge; the decisions and conditions in the
 > [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
 > **Changed & verified:** a buyer whose code does not work gets a case on `/redeem` (slip, appeal), an Admin accepts or
 > rejects it, an accepted appeal issues a 30-day DavinTrade code, cancels the locked codes and records the debt. `TZ=UTC npm run
