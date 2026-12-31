@@ -61,6 +61,8 @@ const BLOCKED_EMAIL = entry('EMAIL', identityValue('email', 'jane@gmail.com'));
 interface Fake extends SignupGuardStore {
   events: SignupBlockRecord[];
   asked: string[][];
+  /** E-mail hashes an admin allowed. */
+  allowed: string[];
 }
 
 function storeWith(
@@ -70,14 +72,18 @@ function storeWith(
 ): Fake {
   const events: SignupBlockRecord[] = [];
   const asked: string[][] = [];
+  const allowed: string[] = [];
   return {
     events,
     asked,
+    allowed,
     configValues: async () => new Map(Object.entries(config)),
     liveRows: async (hashes) => {
       asked.push([...hashes]);
       return rows.filter((row) => hashes.includes(row.valueHash));
     },
+    hasAllowance: async (emailHashes) =>
+      emailHashes.some((hash) => allowed.includes(hash)),
     recordEvent: async (record) => {
       events.push(record);
     },
@@ -258,6 +264,78 @@ describe('sign-up guard: enforce and shadow', () => {
   });
 });
 
+describe('sign-up guard: an address an admin allowed (UB-5c)', () => {
+  const EMAIL_HASH = BLOCKED_EMAIL.valueHash;
+
+  it('lets it through and still records it, marked as allowed', async () => {
+    const store = storeWith([BLOCKED_EMAIL]);
+    store.allowed.push(EMAIL_HASH);
+
+    const verdict = await run(store);
+
+    expect(verdict).toEqual({
+      refused: false,
+      eventRef: store.events[0]!.ref,
+    });
+    expect(store.events).toEqual([
+      expect.objectContaining({ decision: 'BLOCK', status: 'ALLOWED' }),
+    ]);
+  });
+
+  it('does not open for the device alone', async () => {
+    const store = storeWith([
+      entry('DEVICE_ID', identityValue('did', DEVICE_ID)),
+    ]);
+    // Another address was allowed; this one signs up from the same blocked device.
+    store.allowed.push(hashUnder(ring, identityValue('email', 'a@b.co')));
+
+    const verdict = await run(store, {
+      provider: 'credentials',
+      email: 'other@example.com',
+      deviceCookie: ring.signCookieValue(DEVICE_ID),
+    });
+
+    expect(verdict.refused).toBe(true);
+    expect(store.events[0]).not.toHaveProperty('status');
+  });
+
+  it('asks about the e-mail only, under every known key', async () => {
+    const rotated = ringOf('k2', { k1: K1, k2: K2 });
+    const hasAllowance = jest.fn(async (hashes: readonly string[]) =>
+      hashes.includes(EMAIL_HASH)
+    );
+    const store = storeWith([BLOCKED_EMAIL], undefined, { hasAllowance });
+
+    const verdict = await run(
+      store,
+      { ...attempt, deviceCookie: ring.signCookieValue(DEVICE_ID) },
+      () => rotated
+    );
+
+    expect(verdict.refused).toBe(false);
+    expect(hasAllowance).toHaveBeenCalledWith(
+      rotated
+        .hmacCandidates(identityValue('email', 'jane@gmail.com'))
+        .map((candidate) => candidate.hash),
+      NOW
+    );
+  });
+
+  it('asks only when a sign-up would be refused', async () => {
+    const hasAllowance = jest.fn(async () => true);
+    const review = storeWith([BLOCKED_EMAIL], {
+      'user_ban.signup_guard': 'enforce',
+      'user_ban.signup.block_score': '101',
+    });
+    review.hasAllowance = hasAllowance;
+
+    await run(review);
+
+    expect(hasAllowance).not.toHaveBeenCalled();
+    expect(review.events[0]).not.toHaveProperty('status');
+  });
+});
+
 describe('sign-up guard: it never stops a sign-up by failing', () => {
   it('does not refuse while the kill switch is set, and still records', async () => {
     const store = storeWith([BLOCKED_EMAIL], undefined, {
@@ -277,6 +355,7 @@ describe('sign-up guard: it never stops a sign-up by failing', () => {
   it.each([
     ['the settings', { configValues: boom }],
     ['the list', { liveRows: boom }],
+    ['the allowances', { hasAllowance: boom }],
     ['the event write', { recordEvent: boom }],
     ['the kill switch', { refusalsStopped: boom }],
   ] as const)(

@@ -25,6 +25,11 @@ const mockAppealFindMany = jest.fn();
 const mockAppealFindUnique = jest.fn();
 const mockAppealCount = jest.fn();
 const mockConfigFindUnique = jest.fn();
+const mockEventCount = jest.fn();
+const mockEventFindMany = jest.fn();
+const mockEntryGroupBy = jest.fn();
+const mockEntryFindMany = jest.fn();
+const mockLinkFindMany = jest.fn();
 
 jest.mock('server-only', () => ({}));
 
@@ -66,6 +71,17 @@ jest.mock('@/lib/db/prisma', () => ({
     systemConfig: {
       findUnique: (...a: unknown[]) => mockConfigFindUnique(...a),
     },
+    signupBlockEvent: {
+      count: (...a: unknown[]) => mockEventCount(...a),
+      findMany: (...a: unknown[]) => mockEventFindMany(...a),
+    },
+    blockedIdentity: {
+      groupBy: (...a: unknown[]) => mockEntryGroupBy(...a),
+      findMany: (...a: unknown[]) => mockEntryFindMany(...a),
+    },
+    deviceUserLink: {
+      findMany: (...a: unknown[]) => mockLinkFindMany(...a),
+    },
     userBanAppeal: {
       findMany: (...a: unknown[]) => mockAppealFindMany(...a),
       findUnique: (...a: unknown[]) => mockAppealFindUnique(...a),
@@ -85,6 +101,8 @@ import {
   getBanCaseDetail,
   getBanSummary,
   listBanCases,
+  listBlockList,
+  listSignupEvents,
   maskEmail,
   searchBanCandidates,
 } from '@/lib/admin/user-ban/read';
@@ -151,6 +169,11 @@ beforeEach(() => {
   mockAppealFindUnique.mockResolvedValue(null);
   mockAppealCount.mockResolvedValue(0);
   mockConfigFindUnique.mockResolvedValue(null);
+  mockEventCount.mockResolvedValue(0);
+  mockEventFindMany.mockResolvedValue([]);
+  mockEntryGroupBy.mockResolvedValue([]);
+  mockEntryFindMany.mockResolvedValue([]);
+  mockLinkFindMany.mockResolvedValue([]);
 });
 
 describe('maskEmail', () => {
@@ -717,5 +740,250 @@ describe('searchBanCandidates', () => {
     ]);
     const [user_] = await searchBanCandidates('eve');
     expect(user_!.name).toBe('Evegnp.exe');
+  });
+});
+
+// UB-5c
+const signupEvent = (over: Record<string, unknown> = {}) => ({
+  ref: 'SB-ABC123',
+  createdAt: new Date('2026-12-30T08:00:00.000Z'),
+  decision: 'BLOCK',
+  score: 100,
+  provider: 'google',
+  caseIds: ['case-2', 'case-1'],
+  status: 'OPEN',
+  ...over,
+});
+
+describe('listSignupEvents', () => {
+  beforeEach(() => {
+    mockCaseFindMany.mockResolvedValue([
+      { id: 'case-1', ref: 'BC-AAAAAA' },
+      { id: 'case-2', ref: 'BC-BBBBBB' },
+    ]);
+    mockEventCount.mockResolvedValue(26);
+  });
+
+  it('lists them newest first with the matched cases, strongest first', async () => {
+    mockEventFindMany.mockResolvedValue([signupEvent()]);
+
+    await expect(listSignupEvents({ page: 2 })).resolves.toEqual({
+      signups: [
+        {
+          ref: 'SB-ABC123',
+          createdAt: '2026-12-30T08:00:00.000Z',
+          decision: 'BLOCK',
+          score: 100,
+          provider: 'google',
+          cases: ['BC-BBBBBB', 'BC-AAAAAA'],
+          status: 'OPEN',
+          canAllow: true,
+        },
+      ],
+      total: 26,
+      page: 2,
+      pageSize: 25,
+      totalPages: 2,
+    });
+    expect(mockEventFindMany.mock.calls[0]![0]).toMatchObject({
+      where: {},
+      orderBy: { createdAt: 'desc' },
+      skip: 25,
+      take: 25,
+    });
+  });
+
+  it('never reads a hash', async () => {
+    await listSignupEvents({ page: 1 });
+
+    const { select } = mockEventFindMany.mock.calls[0]![0] as {
+      select: Record<string, boolean>;
+    };
+    expect(Object.keys(select).join(' ')).not.toMatch(/hash|kid|userId/i);
+  });
+
+  it('searches by the reference the person quotes', async () => {
+    await listSignupEvents({ q: 'sb-abc', page: 1 });
+
+    const where = { ref: { contains: 'sb-abc', mode: 'insensitive' } };
+    expect(mockEventCount).toHaveBeenCalledWith({ where });
+    expect(mockEventFindMany.mock.calls[0]![0]).toMatchObject({ where });
+  });
+
+  it.each([
+    ['a review, which went through', { decision: 'REVIEW' }],
+    ['an allowed one', { status: 'ALLOWED' }],
+    ['a dismissed one', { status: 'DISMISSED' }],
+  ])('offers no allowance for %s', async (_name, over) => {
+    mockEventFindMany.mockResolvedValue([signupEvent(over)]);
+
+    const { signups } = await listSignupEvents({ page: 1 });
+
+    expect(signups[0]!.canAllow).toBe(false);
+  });
+});
+
+const listEntry = (over: Record<string, unknown> = {}) => ({
+  id: 'entry-1',
+  caseId: 'case-1',
+  kind: 'DEVICE_ID',
+  createdAt: new Date('2026-12-20T00:00:00.000Z'),
+  expiresAt: null,
+  shared: false,
+  ...over,
+});
+
+describe('listBlockList', () => {
+  beforeEach(() => {
+    mockEntryGroupBy.mockResolvedValue([
+      { caseId: 'case-2' },
+      { caseId: 'case-1' },
+    ]);
+    // The first call counts the cases, the second reads the page's entries.
+    mockEntryFindMany
+      .mockResolvedValueOnce([{ caseId: 'case-1' }, { caseId: 'case-2' }])
+      .mockResolvedValueOnce([
+        listEntry(),
+        listEntry({
+          id: 'entry-2',
+          caseId: 'case-2',
+          kind: 'IP',
+          expiresAt: new Date('2027-12-20T00:00:00.000Z'),
+          shared: true,
+        }),
+      ]);
+    mockCaseFindMany.mockResolvedValue([{ id: 'case-1', ref: 'BC-AAAAAA' }]);
+  });
+
+  it('groups the live entries by case, the newest case first', async () => {
+    await expect(listBlockList({ page: 1 })).resolves.toEqual({
+      cases: [
+        {
+          caseRef: null,
+          entries: [
+            {
+              id: 'entry-2',
+              kind: 'IP',
+              createdAt: '2026-12-20T00:00:00.000Z',
+              expiresAt: '2027-12-20T00:00:00.000Z',
+              shared: true,
+            },
+          ],
+        },
+        {
+          caseRef: 'BC-AAAAAA',
+          entries: [
+            {
+              id: 'entry-1',
+              kind: 'DEVICE_ID',
+              createdAt: '2026-12-20T00:00:00.000Z',
+              expiresAt: null,
+              shared: false,
+            },
+          ],
+        },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 25,
+      totalPages: 1,
+    });
+  });
+
+  it('reads only entries in force, and never the value', async () => {
+    await listBlockList({ page: 1 });
+
+    const [args] = mockEntryFindMany.mock.calls[1]! as [
+      { where: Record<string, unknown>; select: Record<string, boolean> },
+    ];
+    expect(args.where).toMatchObject({
+      revokedAt: null,
+      OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }],
+    });
+    expect(Object.keys(args.select).join(' ')).not.toMatch(/hash|kid|note/i);
+  });
+
+  it('narrows to the cases a searched reference names', async () => {
+    mockCaseFindMany
+      .mockReset()
+      .mockResolvedValue([{ id: 'case-1', ref: 'BC-AAAAAA' }]);
+    mockEntryGroupBy.mockResolvedValue([{ caseId: 'case-1' }]);
+
+    await listBlockList({ q: 'aaa', page: 1 });
+
+    expect(mockCaseFindMany.mock.calls[0]![0]).toMatchObject({
+      where: { ref: { contains: 'aaa', mode: 'insensitive' } },
+    });
+    expect(mockEntryGroupBy.mock.calls[0]![0]).toMatchObject({
+      where: { caseId: { in: ['case-1'] } },
+    });
+  });
+});
+
+describe('other accounts seen on the same browser', () => {
+  const seen = (userId: string, didHash: string, day: string) => ({
+    userId,
+    didHash,
+    lastSeenAt: new Date(`2026-12-${day}T00:00:00.000Z`),
+  });
+
+  it('lists them masked, newest first, with their latest case', async () => {
+    mockLinkFindMany
+      .mockResolvedValueOnce([{ didHash: 'd1' }, { didHash: 'd2' }])
+      .mockResolvedValueOnce([
+        seen('user-2', 'd1', '30'),
+        seen('user-3', 'd1', '20'),
+        seen('user-2', 'd2', '10'),
+      ]);
+    mockUserFindMany.mockResolvedValue([
+      {
+        id: 'user-3',
+        email: 'carol@example.com',
+        tier: 'FREE',
+        accountStatus: 'ACTIVE',
+      },
+      {
+        id: 'user-2',
+        email: 'bob@example.com',
+        tier: 'PRO',
+        accountStatus: 'BANNED',
+      },
+    ]);
+    mockCaseFindMany.mockResolvedValue([
+      { userId: 'user-2', ref: 'BC-BBBBBB' },
+      { userId: 'user-2', ref: 'BC-AAAAAA' },
+    ]);
+
+    const detail = await getBanCaseDetail('BC-ABC123');
+
+    expect(detail?.linkedAccounts).toEqual([
+      {
+        maskedEmail: 'b***@example.com',
+        tier: 'PRO',
+        accountStatus: 'BANNED',
+        lastSeenAt: '2026-12-30T00:00:00.000Z',
+        sharedBrowsers: 2,
+        caseRef: 'BC-BBBBBB',
+      },
+      {
+        maskedEmail: 'c***@example.com',
+        tier: 'FREE',
+        accountStatus: 'ACTIVE',
+        lastSeenAt: '2026-12-20T00:00:00.000Z',
+        sharedBrowsers: 1,
+        caseRef: null,
+      },
+    ]);
+    expect(mockLinkFindMany.mock.calls[1]![0]).toMatchObject({
+      where: { didHash: { in: ['d1', 'd2'] }, userId: { not: 'user-1' } },
+    });
+    expect(JSON.stringify(detail?.linkedAccounts)).not.toContain('d1');
+  });
+
+  it('is empty for an account never seen on a recorded browser', async () => {
+    const detail = await getBanCaseDetail('BC-ABC123');
+
+    expect(detail?.linkedAccounts).toEqual([]);
+    expect(mockLinkFindMany).toHaveBeenCalledTimes(1);
   });
 });

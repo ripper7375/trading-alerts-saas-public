@@ -128,6 +128,7 @@ function detail(overrides: Partial<BanCaseDetail> = {}): BanCaseDetail {
         detail: [`text: ${HOSTILE}`],
       },
     ],
+    linkedAccounts: [],
     gate: { state: 'match', shouldBeClosed: true },
     ...overrides,
   };
@@ -174,6 +175,8 @@ describe('the queue', () => {
       '/admin/user-ban?tab=appeals',
       '/admin/user-ban?tab=active',
       '/admin/user-ban?tab=terminated',
+      '/admin/user-ban?tab=signups',
+      '/admin/user-ban?tab=blocklist',
       '/admin/user-ban?tab=settings',
     ]);
   });
@@ -330,6 +333,45 @@ describe('a case', () => {
     render(<BanCaseDetailView caseRef="BC-ABC123" />);
     await screen.findByText('alice@example.com');
     expect(screen.queryByTestId('appeal-message')).toBeNull();
+  });
+
+  // UB-5c
+  it('lists the other accounts seen on the same browser, read only', async () => {
+    serve(
+      detail({
+        linkedAccounts: [
+          {
+            maskedEmail: 'b***@example.com',
+            tier: 'PRO',
+            accountStatus: 'BANNED',
+            lastSeenAt: '2026-12-30T00:00:00.000Z',
+            sharedBrowsers: 2,
+            caseRef: 'BC-BBBBBB',
+          },
+        ],
+      })
+    );
+    render(<BanCaseDetailView caseRef="BC-ABC123" />);
+
+    const section = within(
+      (await screen.findByText('b***@example.com')).closest('li')!
+    );
+    expect(section.getByText(/PRO · BANNED/)).toBeInTheDocument();
+    expect(section.getByText(/2 browsers/)).toBeInTheDocument();
+    expect(section.getByRole('link', { name: 'BC-BBBBBB' })).toHaveAttribute(
+      'href',
+      '/admin/user-ban/BC-BBBBBB'
+    );
+    expect(section.queryByRole('button')).toBeNull();
+  });
+
+  it('says when no other account was seen on its browsers', async () => {
+    serve(detail());
+    render(<BanCaseDetailView caseRef="BC-ABC123" />);
+
+    expect(
+      await screen.findByText('No other account was seen on them.')
+    ).toBeInTheDocument();
   });
 
   it('posts seen once, after the case is loaded and only when it was not seen', async () => {

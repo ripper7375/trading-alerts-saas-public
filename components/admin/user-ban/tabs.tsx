@@ -1,25 +1,34 @@
-/** The tabs of the User Ban console: the case lists and Settings (design §11.2, UB3-8). */
+/**
+ * The tabs of the User Ban console: the case lists, the sign-up guard's two lists (UB-5c) and
+ * Settings (design §11.2, UB3-8).
+ */
 
 import Link from 'next/link';
 
 import { BAN_TABS, type BanTab } from '@/lib/admin/user-ban/types';
 
-const TAB_LABELS: Record<BanTab | 'settings', string> = {
+/** The tabs after the case lists. */
+const OTHER_TABS = ['signups', 'blocklist', 'settings'] as const;
+export type OtherBanTab = (typeof OTHER_TABS)[number];
+
+const TAB_LABELS: Record<BanTab | OtherBanTab, string> = {
   review: 'Needs review',
   appeals: 'Appeals',
   active: 'Active bans',
   terminated: 'Terminated',
+  signups: 'Blocked signups',
+  blocklist: 'Block list',
   settings: 'Settings',
 };
 
 export function BanTabs({
   current,
 }: {
-  current: BanTab | 'settings';
+  current: BanTab | OtherBanTab;
 }): React.ReactElement {
   return (
     <nav aria-label="Case lists" className="flex flex-wrap gap-2">
-      {([...BAN_TABS, 'settings'] as const).map((tab) => (
+      {[...BAN_TABS, ...OTHER_TABS].map((tab) => (
         <Link
           key={tab}
           href={`/admin/user-ban?tab=${tab}`}

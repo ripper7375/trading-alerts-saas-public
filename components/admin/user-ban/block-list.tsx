@@ -10,7 +10,8 @@ import { useEffect, useState } from 'react';
 
 import type { BanBlockCandidate } from '@/lib/admin/user-ban/types';
 
-const LABELS: Record<TerminateBlockKind, string> = {
+/** What each kind of entry is called; the Block list tab uses the same words. */
+export const BLOCK_KIND_LABELS: Record<TerminateBlockKind, string> = {
   DEVICE_ID: 'Browser cookie',
   DEVICE_FP: 'Device fingerprint and operating system',
   EMAIL: 'E-mail address',
@@ -105,7 +106,7 @@ export function BlockListFields({
             onChange={(event) => toggle(kind, event.target.checked)}
           />
           <span>
-            {LABELS[kind]}
+            {BLOCK_KIND_LABELS[kind]}
             <span className="block text-muted-foreground">
               Seen on {seenWith(others)} in the last 90 days
               {others >= 2 ? ': it counts half' : ''}
