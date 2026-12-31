@@ -2297,6 +2297,51 @@ model ResellerCodeReport {
   @@index([reporterUserId])
 }
 
+/// A buyer's problem with a reseller code (locked, fake, used or cancelled): the payment slip, the
+/// appeal, the Admin's decision, the DavinTrade replacement code and the reseller's debt. Monolith only.
+model ResellerProblemCase {
+  id          String  @id @default(cuid())
+  buyerUserId String // logical reference to User.id (no FK)
+  resellerId  String? // null when the code carries a name no reseller holds
+  kind        String // 'LOCKED' | 'NOT_FOUND' | 'CANCELLED' | 'USED_BY_ANOTHER'
+  codeId      String?
+  codeLast4   String?
+  handle      String?
+  status      String  @default("OPEN") // 'OPEN' | 'APPEALED' | 'RESOLVED' | 'GRANTED' | 'REJECTED'
+
+  openedAt   DateTime  @default(now())
+  appealFrom DateTime // set once, when the case opens
+  resolvedAt DateTime?
+
+  // The buyer's payment slip (private R2 object); the hash outlives the image
+  slipKey        String?
+  slipSha256     String?
+  slipUploadedAt DateTime?
+  slipPurgedAt   DateTime?
+
+  appealMessage  String?
+  appealedAt     DateTime?
+  decidedBy      String?
+  decidedAt      DateTime?
+  decisionReason String?
+
+  // The code DavinTrade issues when an appeal is accepted
+  replacementCode       String?   @unique // DTR-<10 chars>
+  replacementDays       Int?
+  replacementRedeemedAt DateTime?
+
+  // What the reseller owes DavinTrade for it
+  debtUsd       Decimal?  @db.Decimal(10, 2)
+  debtSettledAt DateTime?
+  debtSettledBy String?
+
+  updatedAt DateTime @updatedAt
+
+  @@index([buyerUserId, status])
+  @@index([resellerId, status])
+  @@index([status, appealedAt])
+}
+
 /// A customer's rating of a reseller (one per customer and reseller). Monolith only.
 model ResellerReview {
   id            String    @id @default(cuid())

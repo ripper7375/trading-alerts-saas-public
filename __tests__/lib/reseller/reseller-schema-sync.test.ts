@@ -77,6 +77,8 @@ const PAYOUT_MODELS = [
 const CODE_REPORT_MODEL = 'ResellerCodeReport';
 // Ratings and reviews (Stage 2), monolith-only.
 const REVIEW_MODELS = ['ResellerReview', 'ResellerCodeAttempt'];
+// Problem cases (payment slip, appeal, DavinTrade replacement code), monolith-only.
+const PROBLEM_CASE_MODEL = 'ResellerProblemCase';
 
 describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => {
   it.each(MODELS)('declares model %s', (name) => {
@@ -99,6 +101,7 @@ describe('the 8 Reseller models in prisma/non-market-data/schema.prisma', () => 
         ...PAYOUT_MODELS,
         CODE_REPORT_MODEL,
         ...REVIEW_MODELS,
+        PROBLEM_CASE_MODEL,
       ].sort()
     );
     expect(schema).not.toMatch(/\nenum Reseller/);
