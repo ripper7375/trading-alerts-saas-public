@@ -69,6 +69,8 @@ const BATCH = 200;
 export interface ResellerRetentionResult {
   slipsDeleted: number;
   slipsFailed: number;
+  problemSlipsDeleted: number;
+  problemSlipsFailed: number;
   screenshotsDeleted: number;
   screenshotsFailed: number;
   aiReviewsPurged: number;
@@ -95,6 +97,8 @@ export async function runResellerRetention(
   const result: ResellerRetentionResult = {
     slipsDeleted: 0,
     slipsFailed: 0,
+    problemSlipsDeleted: 0,
+    problemSlipsFailed: 0,
     screenshotsDeleted: 0,
     screenshotsFailed: 0,
     aiReviewsPurged: 0,
@@ -163,6 +167,14 @@ export async function runResellerRetention(
             : 'storage',
       });
     }
+  }
+
+  try {
+    await purgeProblemSlips(now, cutoff, result);
+  } catch (error) {
+    console.error('[reseller-retention] could not purge problem slips', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
   }
 
   await purgeAnalyticsScreenshots(now, cutoff, result);
@@ -522,6 +534,49 @@ async function purgeAbandonedUploads(
     } catch {
       console.error('[reseller-retention] could not delete an unused upload', {
         uploadId: upload.id,
+      });
+    }
+  }
+}
+
+/** A buyer's slips: the image goes 90 days after the case closed, the SHA-256 stays. */
+async function purgeProblemSlips(
+  now: Date,
+  cutoff: Date,
+  result: ResellerRetentionResult
+): Promise<void> {
+  const cases = await prisma.resellerProblemCase.findMany({
+    where: {
+      slipKey: { not: null },
+      status: { in: ['RESOLVED', 'GRANTED', 'REJECTED'] },
+      OR: [{ decidedAt: { lte: cutoff } }, { resolvedAt: { lte: cutoff } }],
+    },
+    select: { id: true, slipKey: true },
+    take: BATCH,
+  });
+
+  for (const row of cases) {
+    const key = row.slipKey;
+    if (!key) continue;
+    try {
+      // The object first: a key kept after a failure is tried again tomorrow.
+      await deleteResellerObject({
+        key,
+        prefix: RESELLER_PREFIXES.problemSlips,
+      });
+      await prisma.resellerProblemCase.updateMany({
+        where: { id: row.id, slipKey: key },
+        data: { slipKey: null, slipPurgedAt: now },
+      });
+      result.problemSlipsDeleted += 1;
+    } catch (error) {
+      result.problemSlipsFailed += 1;
+      console.error('[reseller-retention] could not purge a problem slip', {
+        caseId: row.id,
+        kind:
+          error instanceof ResellerStorageKeyError
+            ? 'key-outside-prefix'
+            : 'storage',
       });
     }
   }

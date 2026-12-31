@@ -89,6 +89,13 @@ export const PORTAL_BUDGETS = {
     limit: 5,
     windowSeconds: 3600,
   },
+  // a buyer's payment slip and appeal on a problem case; not reseller routes
+  caseSlip: { prefix: 'reseller:case-slip', limit: 5, windowSeconds: 3600 },
+  caseAppeal: {
+    prefix: 'reseller:case-appeal',
+    limit: 5,
+    windowSeconds: 3600,
+  },
   checkout: { prefix: 'reseller:checkout', limit: 10, windowSeconds: 3600 },
   video: { prefix: 'reseller:video', limit: 20, windowSeconds: 3600 },
   bonusClaim: {
