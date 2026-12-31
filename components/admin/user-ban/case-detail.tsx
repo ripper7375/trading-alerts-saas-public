@@ -18,7 +18,12 @@ import type { BanActor, BanCaseDetail } from '@/lib/admin/user-ban/types';
 import { useLocale } from '@/lib/context/locale-context';
 import { formatCurrencyAmount } from '@/lib/country-config';
 
-import { noticeFor, postBan, type ActionNotice } from './action-client';
+import {
+  NOTICE_TONES,
+  noticeFor,
+  postBan,
+  type ActionNotice,
+} from './action-client';
 import { age } from './age';
 import { CaseActions } from './case-actions';
 import { BAN_CHANGED_EVENT } from './nav-badge';
@@ -67,12 +72,6 @@ function Field({
     </div>
   );
 }
-
-const NOTICE_TONES: Record<ActionNotice['tone'], string> = {
-  ok: 'border-green-500/50 bg-green-500/10',
-  warning: 'border-amber-500/50 bg-amber-500/10',
-  error: 'border-red-500/50 bg-red-500/10',
-};
 
 function GateWarning({
   gate,
@@ -499,6 +498,44 @@ export function BanCaseDetailView({
           )}
         </Section>
       </div>
+
+      <Section title="Other accounts on the same browsers">
+        {data.linkedAccounts.length === 0 ? (
+          <p>No other account was seen on them.</p>
+        ) : (
+          <ul className="max-h-64 space-y-1 overflow-auto">
+            {data.linkedAccounts.map((account, index) => (
+              <li
+                key={`${account.maskedEmail}-${index}`}
+                className="flex flex-wrap gap-x-2"
+              >
+                <span className="break-all">{account.maskedEmail}</span>
+                <span>
+                  {account.tier} · {account.accountStatus}
+                </span>
+                <span className="text-muted-foreground">
+                  {account.sharedBrowsers === 1
+                    ? '1 browser'
+                    : `${account.sharedBrowsers} browsers`}
+                  , last seen {date(account.lastSeenAt)}
+                </span>
+                {account.caseRef && (
+                  <Link
+                    href={`/admin/user-ban/${account.caseRef}`}
+                    className="font-mono underline"
+                  >
+                    {account.caseRef}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-muted-foreground">
+          Browsers are recorded only while identity capture is on (Settings
+          tab).
+        </p>
+      </Section>
 
       <Section title="Audit trail">
         {data.audit.length === 0 ? (

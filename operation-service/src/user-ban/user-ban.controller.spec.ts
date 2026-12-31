@@ -164,6 +164,20 @@ const ROUTES = [
     stepUp: false,
     asAdmin: true,
   },
+  {
+    route: 'allow-signup',
+    method: 'allowSignup',
+    body: { signupRef: 'SB-ABC123', reason: 'spoke to the person' },
+    stepUp: false,
+    asAdmin: true,
+  },
+  {
+    route: 'remove-block-entry',
+    method: 'removeBlockEntry',
+    body: { entryId: 'entry-1', reason: 'a shared office address' },
+    stepUp: true,
+    asAdmin: true,
+  },
 ] as const;
 
 const bodyOf = (route: string): Record<string, unknown> => ({
@@ -326,34 +340,37 @@ describe('UserBanController (admin routes)', () => {
     noServiceCall();
   });
 
-  describe.each(['terminate', 'undo-terminate'])('%s step-up', (route) => {
-    it('is refused without a proof, and with another admin’s', async () => {
-      for (const proof of [null, await stepUpProof('admin-2')]) {
-        const response = await post(route, bodyOf(route), { proof });
+  describe.each(['terminate', 'undo-terminate', 'remove-block-entry'])(
+    '%s step-up',
+    (route) => {
+      it('is refused without a proof, and with another admin’s', async () => {
+        for (const proof of [null, await stepUpProof('admin-2')]) {
+          const response = await post(route, bodyOf(route), { proof });
 
-        expect(response.status).toBe(401);
-        expect(response.body.error).toBe('STEP_UP_REQUIRED');
-      }
-      noServiceCall();
-    });
+          expect(response.status).toBe(401);
+          expect(response.body.error).toBe('STEP_UP_REQUIRED');
+        }
+        noServiceCall();
+      });
 
-    it('opens one call only', async () => {
-      const proof = await stepUpProof();
+      it('opens one call only', async () => {
+        const proof = await stepUpProof();
 
-      expect((await post(route, bodyOf(route), { proof })).status).toBe(200);
-      expect((await post(route, bodyOf(route), { proof })).status).toBe(401);
-    });
+        expect((await post(route, bodyOf(route), { proof })).status).toBe(200);
+        expect((await post(route, bodyOf(route), { proof })).status).toBe(401);
+      });
 
-    it('fails closed while Redis is down', async () => {
-      redisClient.status = 'reconnecting';
+      it('fails closed while Redis is down', async () => {
+        redisClient.status = 'reconnecting';
 
-      const response = await post(route, bodyOf(route));
+        const response = await post(route, bodyOf(route));
 
-      expect(response.status).toBe(503);
-      expect(response.body.error).toBe('STEP_UP_UNAVAILABLE');
-      noServiceCall();
-    });
-  });
+        expect(response.status).toBe(503);
+        expect(response.body.error).toBe('STEP_UP_UNAVAILABLE');
+        noServiceCall();
+      });
+    }
+  );
 
   it.each([
     'unban',
@@ -393,6 +410,18 @@ describe('UserBanController (admin routes)', () => {
       'note',
       { caseRef: REF, text: 'a'.repeat(1001) },
     ],
+    [
+      'a sign-up reference that is not one',
+      'allow-signup',
+      { signupRef: 'BC-ABC123', reason: 'spoke to the person' },
+    ],
+    ['an allowance with no reason', 'allow-signup', { signupRef: 'SB-ABC123' }],
+    [
+      'an entry id that is too long',
+      'remove-block-entry',
+      { entryId: 'e'.repeat(65), reason: 'a shared office address' },
+    ],
+    ['a removal with no reason', 'remove-block-entry', { entryId: 'entry-1' }],
   ])('rejects %s', async (_name, route, body) => {
     const response = await post(route, body);
 
@@ -406,6 +435,8 @@ describe('UserBanController (admin routes)', () => {
     ['terminate', 'reason'],
     ['note', 'text'],
     ['keep-suspended', 'note'],
+    ['allow-signup', 'reason'],
+    ['remove-block-entry', 'reason'],
   ])(
     '%s strips control and bidirectional characters from %s',
     async (route, field) => {

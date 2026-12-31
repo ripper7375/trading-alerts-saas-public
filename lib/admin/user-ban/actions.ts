@@ -38,7 +38,9 @@ export type BanServiceAction =
   | 'resync'
   | 'note'
   | 'billing-pause'
-  | 'billing-resume';
+  | 'billing-resume'
+  | 'allow-signup'
+  | 'remove-block-entry';
 
 /** The version of the case the admin was looking at (UB3-3). */
 export const expectedVersionSchema = z.number().int().min(0);

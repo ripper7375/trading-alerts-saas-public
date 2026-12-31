@@ -28,28 +28,18 @@ Design and plan are in `D:\SaaS\davintrade-reseller-program\` (untracked):
 
 ## Database
 
-`prisma/migrations/20261231000000_reseller_problem_cases/migration.sql` is **not applied**. It adds one
-table, `ResellerProblemCase`. `money-service` and `operation-service` do not read it.
+`prisma/migrations/20261231000000_reseller_problem_cases/migration.sql` was **applied to production on 2026-12-31** by Davin
+(the merge gate confirmed it). It adds one table, `ResellerProblemCase`. `money-service` and `operation-service` do not read it.
 
-**Do not merge before Davin applies it.** Reseller code redemption, batch issuing, the reseller
-dashboard and the top-up history read this table whatever the switches say.
-
-From the branch, one command at a time (never a bare `migrate deploy`):
-
-```powershell
-npx prisma db execute --file prisma/migrations/20261231000000_reseller_problem_cases/migration.sql --config prisma.production.config.ts
-```
-
-```powershell
-npx prisma migrate resolve --applied 20261231000000_reseller_problem_cases --config prisma.production.config.ts
-```
+Reseller code redemption, batch issuing, the reseller dashboard and the top-up history read this table
+whatever the switches say.
 
 No new environment variable and no new cron: the slips use the reseller private bucket, and the existing
 retention job deletes them.
 
 ## Rollout order (merging to `main` deploys production)
 
-1. Davin applies the migration.
+1. Davin applies the migration. Done on 2026-12-31.
 2. Merge the pull request. It deploys the monolith and `operation-service` together: check both.
 3. A lawyer rewrites Reseller Agreement clause 3.5 (Thai and English) and adds the reseller's duty to
    repay DavinTrade. Templates are updated and resellers sign.

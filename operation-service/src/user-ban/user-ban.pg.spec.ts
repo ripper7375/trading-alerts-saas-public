@@ -676,4 +676,94 @@ const run = randomBytes(4).toString('hex');
       delete process.env['UB_KEYRING'];
     }
   });
+
+  // UB-5c: an admin's allowance and the removal of one entry, on the real columns and SQL.
+  it('lets a refused address sign up once allowed, and after its entry is removed', async () => {
+    const keyring = JSON.stringify({
+      active: 'k1',
+      keys: { k1: randomBytes(32).toString('base64') },
+    });
+    process.env['UB_KEYRING'] = keyring;
+    const address = `allow.${run}@example.com`;
+    const caseId = `case-${run}`;
+    const entry = await prisma.blockedIdentity.create({
+      data: {
+        caseId,
+        kind: 'EMAIL',
+        valueHash: parseKeyring({ UB_KEYRING: keyring }).hmacIdentifier(
+          identityValue('email', address)
+        ).hash,
+        kid: 'k1',
+        createdBy: 'a',
+      },
+    });
+    await prisma.$executeRaw`
+      INSERT INTO "SystemConfig"
+        ("id", "key", "value", "valueType", "category", "updatedBy", "updatedAt")
+      VALUES (${`cfg-allow-${run}`}, 'user_ban.signup_guard', 'enforce', 'string', 'user_ban', 'pg spec', now())`;
+    const guard = new SignupGuardService(
+      prisma as unknown as PrismaService,
+      createFakeRedis().service as unknown as RedisService
+    );
+    const signUp = () =>
+      guard.check({ provider: 'credentials', email: address });
+
+    try {
+      const refused = (await signUp()) as { refused: true; ref: string };
+      expect(refused.refused).toBe(true);
+
+      const allow = () =>
+        service.allowSignup({
+          signupRef: refused.ref,
+          adminId: 'a',
+          reason: 'pg spec',
+        });
+      await expect(allow()).resolves.toMatchObject({ outcome: 'allowed' });
+      await expect(allow()).resolves.toMatchObject({
+        outcome: 'already_allowed',
+      });
+
+      const passed = (await signUp()) as {
+        refused: false;
+        eventRef: string;
+      };
+      expect(passed.refused).toBe(false);
+      await expect(
+        prisma.signupBlockEvent.findUniqueOrThrow({
+          where: { ref: passed.eventRef },
+          select: { decision: true, status: true },
+        })
+      ).resolves.toEqual({ decision: 'BLOCK', status: 'ALLOWED' });
+
+      await prisma.signupAllowance.updateMany({
+        where: { createdBy: 'a' },
+        data: { expiresAt: new Date(Date.now() - 1_000) },
+      });
+      await expect(signUp()).resolves.toMatchObject({ refused: true });
+
+      await expect(
+        service.removeBlockEntry({
+          entryId: entry.id,
+          adminId: 'a',
+          reason: 'pg spec',
+          stepUpToken: 'checked-by-the-guard',
+        })
+      ).resolves.toEqual({ outcome: 'removed' });
+      await expect(signUp()).resolves.toEqual({ refused: false });
+
+      await expect(
+        prisma.userBanAuditLog.findMany({
+          where: { caseId },
+          orderBy: { createdAt: 'asc' },
+          select: { action: true },
+        })
+      ).resolves.toEqual([
+        { action: 'SIGNUP_ALLOWED' },
+        { action: 'BLOCK_ENTRY_REMOVED' },
+      ]);
+    } finally {
+      await prisma.$executeRaw`DELETE FROM "SystemConfig" WHERE "id" = ${`cfg-allow-${run}`}`;
+      delete process.env['UB_KEYRING'];
+    }
+  });
 });

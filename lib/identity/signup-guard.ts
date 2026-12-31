@@ -134,6 +134,14 @@ const store: SignupGuardStore = {
     });
     return rows as Awaited<ReturnType<SignupGuardStore['liveRows']>>;
   },
+  hasAllowance: async (emailHashes, now) =>
+    (await prisma.signupAllowance.findFirst({
+      where: {
+        emailHash: { in: [...emailHashes] },
+        expiresAt: { gt: now },
+      },
+      select: { id: true },
+    })) !== null,
   recordEvent: async (record) => {
     await prisma.signupBlockEvent.create({ data: record });
   },

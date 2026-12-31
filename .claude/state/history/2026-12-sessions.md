@@ -10,6 +10,19 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-30 free-sample-review-t2 -->
+
+> **Free-sample review (T2) is in Production, switched off (2026-12-30).**
+> **Needs from Davin:** nothing until the switch is wanted; the conditions are in [waiting-on](../waiting-on.md).
+> **Changed & verified:** PRs #731 (`840c827da`), #732 (`94cad5075`), #733 (`94c24f3ee`) and #734 (`e601878e5`) are
+> merged; all 6 deployment statuses of the #734 merge commit are success, and `/`, `/login` and `/privacy` answered 200.
+> The review records findings for Admin, an Admin can end or restore an extra free sample, `/redeem` asks for consent,
+> and Privacy and Terms carry new texts. Automatic actions exist only in `trial_abuse.mode` = `enforce`; the default is
+> `off`. No migration and no grant in the four.
+> **Unconfirmed / found:** the new Admin screens were never opened in a browser; the job has not run with the mode on;
+> production database grants were not checked; no full redemption was run in a browser; no native speaker read the
+> translations. The Privacy effective date stays 7 December 2026 (Davin, 2026-12-30).
+
 <!-- session 2026-12-30 user-ban-ub4-complete -->
 
 > **User ban: appeals and user e-mails are in Production, so UB-4 is complete (2026-12-30).**

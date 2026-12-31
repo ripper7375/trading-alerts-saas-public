@@ -1,6 +1,7 @@
 /**
  * The only implementation of ban, unban, terminate and its 24-hour undo (design v1.2 §9.2, §9.4,
- * §9.5, §9.6; orders UB-2b and UB-3), and of the administrator's answers to an appeal (UB-4).
+ * §9.5, §9.6; orders UB-2b and UB-3), and of the administrator's answers to an appeal (UB-4) and
+ * to the sign-up guard (UB-5c).
  *
  * Each action is one database transaction that locks the user row first: the state of the account,
  * the revoked sessions, the case, the cascade, the outbox event and the audit row commit together
@@ -127,6 +128,8 @@ function hashIdentifier(text: string): { hash: string; kid: string } {
 const OPEN_CASE: readonly string[] = ['OPEN', 'APPEALED'];
 const PROBATION_DAYS = 30;
 const DAY_MS = 86_400_000;
+/** How long an admin's allowance lets a refused address sign up (design §12.4). */
+const SIGNUP_ALLOWANCE_DAYS = 7;
 /** The console gives a write 15 s. What Stripe has not done by then the worker finishes. */
 const BILLING_BUDGET_MS = 8_000;
 /** Crockford base32: no I, L, O or U, so a reference read aloud stays unambiguous. */
@@ -175,7 +178,9 @@ type AdminAuditAction =
   | 'APPEAL_KEPT'
   | 'TERMINATION_REQUESTED'
   | 'TERMINATION_REQUEST_CANCELLED'
-  | 'NOTE';
+  | 'NOTE'
+  | 'SIGNUP_ALLOWED'
+  | 'BLOCK_ENTRY_REMOVED';
 
 @Injectable()
 export class UserBanService {
@@ -866,6 +871,133 @@ export class UserBanService {
     return { caseRef };
   }
 
+  /**
+   * A person the sign-up guard refused may sign up after all, for a week. The guard matches the
+   * allowance on the e-mail hash copied from the record, so nothing about the person is given here.
+   * Only an open refusal can be allowed, and only once.
+   */
+  async allowSignup(input: {
+    signupRef: string;
+    adminId: string;
+    reason: string;
+  }): Promise<
+    | { outcome: 'allowed'; signupRef: string; expiresAt: string }
+    | { outcome: 'already_allowed'; signupRef: string }
+  > {
+    const { signupRef, adminId, reason } = input;
+    return this.prisma.$transaction(async (tx) => {
+      const event = await tx.signupBlockEvent.findUnique({
+        where: { ref: signupRef },
+        select: {
+          id: true,
+          decision: true,
+          caseIds: true,
+          emailHash: true,
+          didHash: true,
+          kid: true,
+          status: true,
+        },
+      });
+      if (!event) throw refusal(404, 'SIGNUP_NOT_FOUND', 'No such sign-up');
+      if (event.status === 'ALLOWED') {
+        return { outcome: 'already_allowed' as const, signupRef };
+      }
+      if (event.status !== 'OPEN') {
+        throw refusal(409, 'SIGNUP_NOT_OPEN', 'This sign-up is closed');
+      }
+      if (event.decision !== 'BLOCK') {
+        throw refusal(409, 'SIGNUP_NOT_BLOCKED', 'This sign-up went through');
+      }
+      if (!event.emailHash) {
+        throw refusal(
+          409,
+          'SIGNUP_HAS_NO_EMAIL',
+          'There is no e-mail address to allow'
+        );
+      }
+      const now = new Date();
+      // Of two admins at once, one changes the status and writes the allowance.
+      const { count } = await tx.signupBlockEvent.updateMany({
+        where: { ref: signupRef, status: 'OPEN' },
+        data: { status: 'ALLOWED', handledBy: adminId, handledAt: now },
+      });
+      if (count === 0) {
+        return { outcome: 'already_allowed' as const, signupRef };
+      }
+      const expiresAt = new Date(
+        now.getTime() + SIGNUP_ALLOWANCE_DAYS * DAY_MS
+      );
+      await tx.signupAllowance.create({
+        data: {
+          eventId: event.id,
+          emailHash: event.emailHash,
+          didHash: event.didHash,
+          kid: event.kid,
+          expiresAt,
+          createdBy: adminId,
+        },
+      });
+      // The strongest match comes first: its case carries the entry, the rest are named in it.
+      const [caseId, ...others] = event.caseIds;
+      const alsoMatched = others.length
+        ? await tx.userBanCase.findMany({
+            where: { id: { in: others } },
+            select: { ref: true },
+          })
+        : [];
+      await this.adminAudit(tx, {
+        caseId: caseId ?? null,
+        adminId,
+        action: 'SIGNUP_ALLOWED',
+        detail: {
+          signupRef,
+          reason,
+          ...(alsoMatched.length
+            ? { alsoMatched: alsoMatched.map((other) => other.ref) }
+            : {}),
+        },
+      });
+      return {
+        outcome: 'allowed' as const,
+        signupRef,
+        expiresAt: expiresAt.toISOString(),
+      };
+    });
+  }
+
+  /** One wrong entry leaves the block list; the rest of its case stays. */
+  async removeBlockEntry(input: {
+    entryId: string;
+    adminId: string;
+    reason: string;
+    stepUpToken: string;
+  }): Promise<{ outcome: 'removed' | 'already_removed' }> {
+    const { entryId, adminId, reason } = input;
+    this.requireStepUp(input.stepUpToken);
+    return this.prisma.$transaction(async (tx) => {
+      const entry = await tx.blockedIdentity.findUnique({
+        where: { id: entryId },
+        select: { caseId: true, kind: true },
+      });
+      if (!entry) {
+        throw refusal(404, 'BLOCK_ENTRY_NOT_FOUND', 'No such entry');
+      }
+      const { count } = await tx.blockedIdentity.updateMany({
+        where: { id: entryId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedBy: adminId },
+      });
+      if (count === 0) return { outcome: 'already_removed' as const };
+      await this.adminAudit(tx, {
+        caseId: entry.caseId,
+        adminId,
+        action: 'BLOCK_ENTRY_REMOVED',
+        // Never the value: it identifies a person.
+        detail: { kind: entry.kind, reason, stepUp: true },
+      });
+      return { outcome: 'removed' as const };
+    });
+  }
+
   /** After the commit: a case action never fails or waits long because Stripe does. */
   private async applyBilling(
     caseRef: string
@@ -954,7 +1086,7 @@ export class UserBanService {
   private async adminAudit(
     client: Pick<Tx, 'userBanAuditLog'>,
     entry: {
-      caseId: string;
+      caseId: string | null;
       adminId: string;
       action: AdminAuditAction;
       detail: Prisma.InputJsonObject;

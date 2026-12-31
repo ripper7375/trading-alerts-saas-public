@@ -1,8 +1,15 @@
+import { BlockedEntries } from '@/components/admin/user-ban/blocked-entries';
+import { BlockedSignups } from '@/components/admin/user-ban/blocked-signups';
 import { BanCaseQueue } from '@/components/admin/user-ban/case-queue';
 import { ManualBanButton } from '@/components/admin/user-ban/manual-ban';
 import { BanSettingsPanel } from '@/components/admin/user-ban/settings-panel';
 import { BanTabs } from '@/components/admin/user-ban/tabs';
-import { banListQuerySchema, toBanListQuery } from '@/lib/admin/user-ban/query';
+import {
+  banListQuerySchema,
+  banSearchSchema,
+  toBanListQuery,
+  toBanSearchQuery,
+} from '@/lib/admin/user-ban/query';
 import { requireAdminPage } from '@/lib/auth/session';
 
 interface AdminUserBanPageProps {
@@ -10,7 +17,8 @@ interface AdminUserBanPageProps {
 }
 
 /**
- * User Ban: the case lists and Settings (design §11). English only, like the other admin pages.
+ * User Ban: the case lists, the sign-up guard's lists and Settings (design §11). English only, like
+ * the other admin pages.
  */
 export default async function AdminUserBanPage({
   searchParams,
@@ -18,14 +26,41 @@ export default async function AdminUserBanPage({
   await requireAdminPage();
 
   const params = await searchParams;
-  const settings = params['tab'] === 'settings';
-  const parsed = banListQuerySchema.safeParse(
-    // An empty field of the search form is no filter.
-    Object.fromEntries(Object.entries(params).filter(([, value]) => value))
+  const tab = params['tab'];
+  // An empty field of a search form is no filter.
+  const given = Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value)
   );
-  const query = toBanListQuery(
-    parsed.success ? parsed.data : banListQuerySchema.parse({})
-  );
+
+  const body = (): React.ReactElement => {
+    if (tab === 'settings') {
+      return (
+        <div className="space-y-4">
+          <BanTabs current="settings" />
+          <BanSettingsPanel />
+        </div>
+      );
+    }
+    if (tab === 'signups' || tab === 'blocklist') {
+      const parsed = banSearchSchema.safeParse(given);
+      const query = toBanSearchQuery(
+        parsed.success ? parsed.data : banSearchSchema.parse({})
+      );
+      return tab === 'signups' ? (
+        <BlockedSignups query={query} />
+      ) : (
+        <BlockedEntries query={query} />
+      );
+    }
+    const parsed = banListQuerySchema.safeParse(given);
+    return (
+      <BanCaseQueue
+        query={toBanListQuery(
+          parsed.success ? parsed.data : banListQuerySchema.parse({})
+        )}
+      />
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -38,14 +73,7 @@ export default async function AdminUserBanPage({
         </div>
         <ManualBanButton />
       </div>
-      {settings ? (
-        <div className="space-y-4">
-          <BanTabs current="settings" />
-          <BanSettingsPanel />
-        </div>
-      ) : (
-        <BanCaseQueue query={query} />
-      )}
+      {body()}
     </div>
   );
 }

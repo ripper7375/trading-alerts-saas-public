@@ -24,12 +24,16 @@ import {
   type BanAccountType,
   type BanActor,
   type BanBlock,
+  type BanBlockList,
   type BanCandidate,
   type BanCaseDetail,
   type BanCaseList,
   type BanCaseRow,
   type BanGate,
+  type BanLinkedAccount,
   type BanListQuery,
+  type BanSearchQuery,
+  type BanSignupList,
   type BanSummary,
   type BanTab,
 } from './types';
@@ -38,6 +42,8 @@ import {
 const GATE_TIMEOUT_MS = 1_000;
 const EVIDENCE_LIMIT = 100;
 const AUDIT_LIMIT = 200;
+/** The most sightings read for "other accounts seen on the same browser". */
+const LINK_LIMIT = 100;
 
 const OPEN_STATUSES = ['OPEN', 'APPEALED'] as const;
 
@@ -312,6 +318,192 @@ export async function searchBanCandidates(q: string): Promise<BanCandidate[]> {
   }));
 }
 
+/** The paging fields of a list, `pageSize` rows of it to a page. */
+const paging = (page: number, total: number) => ({
+  total,
+  page,
+  pageSize: BAN_PAGE_SIZE,
+  totalPages: Math.max(1, Math.ceil(total / BAN_PAGE_SIZE)),
+});
+
+/** The references of these cases, by id. */
+async function caseRefs(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await prisma.userBanCase.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, ref: true },
+  });
+  return new Map(rows.map((row) => [row.id, row.ref]));
+}
+
+/**
+ * The sign-ups the guard refused or sent to review, newest first (order UB-5c). The record holds
+ * hashes only; none of them is read.
+ */
+export async function listSignupEvents(
+  query: BanSearchQuery
+): Promise<BanSignupList> {
+  const where: Prisma.SignupBlockEventWhereInput = query.q
+    ? { ref: { contains: query.q, mode: 'insensitive' } }
+    : {};
+  const [total, events] = await Promise.all([
+    prisma.signupBlockEvent.count({ where }),
+    prisma.signupBlockEvent.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (query.page - 1) * BAN_PAGE_SIZE,
+      take: BAN_PAGE_SIZE,
+      select: {
+        ref: true,
+        createdAt: true,
+        decision: true,
+        score: true,
+        provider: true,
+        caseIds: true,
+        status: true,
+      },
+    }),
+  ]);
+  const refs = await caseRefs([
+    ...new Set(events.flatMap((event) => event.caseIds)),
+  ]);
+  return {
+    signups: events.map((event) => ({
+      ref: event.ref,
+      createdAt: event.createdAt.toISOString(),
+      decision: event.decision,
+      score: event.score,
+      provider: clean(event.provider),
+      cases: event.caseIds.flatMap((id) => refs.get(id) ?? []),
+      status: event.status,
+      canAllow: event.decision === 'BLOCK' && event.status === 'OPEN',
+    })),
+    ...paging(query.page, total),
+  };
+}
+
+/**
+ * The block-list entries in force, grouped by the case that made them, the newest first (order
+ * UB-5c). An entry says what kind it is; the value behind it is never read.
+ */
+export async function listBlockList(
+  query: BanSearchQuery
+): Promise<BanBlockList> {
+  const named = query.q
+    ? await prisma.userBanCase.findMany({
+        where: { ref: { contains: query.q, mode: 'insensitive' } },
+        select: { id: true },
+      })
+    : null;
+  const where: Prisma.BlockedIdentityWhereInput = {
+    revokedAt: null,
+    OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+    ...(named ? { caseId: { in: named.map((row) => row.id) } } : {}),
+  };
+  const [all, page] = await Promise.all([
+    prisma.blockedIdentity.findMany({
+      where,
+      distinct: ['caseId'],
+      select: { caseId: true },
+    }),
+    prisma.blockedIdentity.groupBy({
+      by: ['caseId'],
+      where,
+      _max: { createdAt: true },
+      orderBy: { _max: { createdAt: 'desc' } },
+      skip: (query.page - 1) * BAN_PAGE_SIZE,
+      take: BAN_PAGE_SIZE,
+    }),
+  ]);
+  const ids = page.map((group) => group.caseId);
+  const [entries, refs] = await Promise.all([
+    prisma.blockedIdentity.findMany({
+      where: { ...where, caseId: { in: ids } },
+      orderBy: [{ createdAt: 'asc' }, { kind: 'asc' }],
+      select: {
+        id: true,
+        caseId: true,
+        kind: true,
+        createdAt: true,
+        expiresAt: true,
+        shared: true,
+      },
+    }),
+    caseRefs(ids),
+  ]);
+  return {
+    cases: ids.map((caseId) => ({
+      caseRef: refs.get(caseId) ?? null,
+      entries: entries
+        .filter((entry) => entry.caseId === caseId)
+        .map((entry) => ({
+          id: entry.id,
+          kind: entry.kind,
+          createdAt: entry.createdAt.toISOString(),
+          expiresAt: iso(entry.expiresAt),
+          shared: entry.shared,
+        })),
+    })),
+    ...paging(query.page, all.length),
+  };
+}
+
+/**
+ * Other accounts seen on a browser this account used (order UB-5c, design §12.7). The browser
+ * hashes are only matched here; neither they nor the accounts' ids go out.
+ */
+async function linkedAccountsOf(userId: string): Promise<BanLinkedAccount[]> {
+  const own = await prisma.deviceUserLink.findMany({
+    where: { userId },
+    select: { didHash: true },
+  });
+  if (own.length === 0) return [];
+  const sightings = await prisma.deviceUserLink.findMany({
+    where: {
+      didHash: { in: own.map((link) => link.didHash) },
+      userId: { not: userId },
+    },
+    orderBy: { lastSeenAt: 'desc' },
+    take: LINK_LIMIT,
+    select: { userId: true, didHash: true, lastSeenAt: true },
+  });
+  // Newest first, so an account's first sighting is its latest.
+  const accounts = new Map<string, { lastSeenAt: Date; on: Set<string> }>();
+  for (const { userId: id, didHash, lastSeenAt } of sightings) {
+    const account = accounts.get(id) ?? { lastSeenAt, on: new Set<string>() };
+    account.on.add(didHash);
+    accounts.set(id, account);
+  }
+  const ids = [...accounts.keys()];
+  if (ids.length === 0) return [];
+  const [users, cases] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, email: true, tier: true, accountStatus: true },
+    }),
+    prisma.userBanCase.findMany({
+      where: { userId: { in: ids } },
+      orderBy: { bannedAt: 'desc' },
+      select: { userId: true, ref: true },
+    }),
+  ]);
+  const userById = new Map(users.map((user) => [user.id, user]));
+  return [...accounts].flatMap(([id, { lastSeenAt, on }]) => {
+    const user = userById.get(id);
+    if (!user) return [];
+    return [
+      {
+        maskedEmail: maskEmail(user.email),
+        tier: user.tier,
+        accountStatus: user.accountStatus,
+        lastSeenAt: lastSeenAt.toISOString(),
+        sharedBrowsers: on.size,
+        caseRef: cases.find((found) => found.userId === id)?.ref ?? null,
+      },
+    ];
+  });
+}
+
 /** Redis must hold `ub:ban:{userId}` exactly when the account is barred (order UB3-4). */
 async function readGate(
   userId: string,
@@ -545,7 +737,7 @@ export async function getBanCaseDetail(
     }),
   ]);
 
-  const [commissions, actors, gate] = await Promise.all([
+  const [commissions, actors, gate, linkedAccounts] = await Promise.all([
     affiliate
       ? prisma.commission.groupBy({
           by: ['status'],
@@ -564,6 +756,7 @@ export async function getBanCaseDetail(
       ...audit.map((row) => (row.actorType === 'ADMIN' ? row.actorId : null)),
     ]),
     readGate(userId, user !== null && isAccountBarred(user)),
+    linkedAccountsOf(userId),
   ]);
 
   const commissionSum = (status: 'PENDING' | 'APPROVED'): number =>
@@ -666,6 +859,7 @@ export async function getBanCaseDetail(
       action: row.action,
       detail: detailLines(row.detail),
     })),
+    linkedAccounts,
     gate,
   };
 }

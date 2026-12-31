@@ -27,6 +27,7 @@ import {
 } from 'class-validator';
 
 const CASE_REF = /^BC-[0-9A-HJKMNP-TV-Z]{6}$/;
+const SIGNUP_REF = /^SB-[0-9A-HJKMNP-TV-Z]{6}$/;
 
 /** C0 and C1 controls but tab and line feed, then the bidirectional marks and isolates. */
 const UNSAFE_CHARACTERS =
@@ -99,6 +100,30 @@ export class TerminateDto extends CaseActionDto {
   @ArrayUnique()
   @IsIn(TERMINATE_BLOCK_KINDS, { each: true })
   block?: TerminateBlockKind[];
+}
+
+/** Let a refused sign-up through (UB-5c). The record names the person, never the request. */
+export class AllowSignupDto {
+  @Matches(SIGNUP_REF)
+  signupRef!: string;
+
+  @CleanText()
+  @IsString()
+  @Length(3, 450)
+  reason!: string;
+}
+
+/** Take one entry off the sign-up block list (UB-5c). */
+export class RemoveBlockEntryDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  entryId!: string;
+
+  @CleanText()
+  @IsString()
+  @Length(3, 450)
+  reason!: string;
 }
 
 export class NoteDto extends CaseRefDto {
