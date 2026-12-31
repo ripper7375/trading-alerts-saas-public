@@ -166,6 +166,7 @@ describe('POST /api/reseller/problem-cases/[caseId]/slip', () => {
   const form = () => {
     const data = new FormData();
     data.set('file', new File([PNG], 'slip.png', { type: 'image/png' }));
+    data.set('consent', 'true');
     return data;
   };
 
@@ -177,6 +178,15 @@ describe('POST /api/reseller/problem-cases/[caseId]/slip', () => {
 
   it('needs a file', async () => {
     expect((await post(null)).status).toBe(400);
+  });
+
+  it('stores nothing without consent to keep the image', async () => {
+    const data = form();
+    data.delete('consent');
+    const res = await post(data);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'CONSENT_REQUIRED' });
+    expect(mockPut).not.toHaveBeenCalled();
   });
 
   it('stores the file of the signed-in buyer', async () => {

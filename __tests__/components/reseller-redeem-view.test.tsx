@@ -5,6 +5,11 @@
  * and every refusal has its own words. Nothing shows a price.
  */
 
+// The buyer's problem cases have their own test file and their own request.
+jest.mock('@/components/reseller/problem-case-card', () => ({
+  ProblemCases: () => null,
+}));
+
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import {
