@@ -37,6 +37,7 @@ const tx = {
   },
   resellerCodeBatch: { count: jest.fn(), create: jest.fn() },
   resellerAuditLog: { create: jest.fn() },
+  resellerProblemCase: { count: jest.fn() },
 };
 
 const profile = (over: Record<string, unknown> = {}) => ({
@@ -67,6 +68,7 @@ beforeEach(() => {
     codeDurationDays: 30,
   });
   tx.resellerCode.count.mockResolvedValue(0);
+  tx.resellerProblemCase.count.mockResolvedValue(0);
   tx.resellerCode.createMany.mockResolvedValue({ count: 5 });
   tx.resellerCode.findMany.mockResolvedValue([]);
   tx.resellerCodeBatch.count.mockResolvedValue(0);
@@ -137,5 +139,23 @@ describe('issueBatch: the public contact', () => {
     );
     await issue();
     expect(tx.resellerCode.createMany).toHaveBeenCalled();
+  });
+});
+
+describe('issueBatch: a reseller who owes for an accepted appeal', () => {
+  it('gets no new codes until the debt is marked paid', async () => {
+    tx.resellerProblemCase.count.mockResolvedValue(1);
+    await expect(issue()).rejects.toMatchObject({
+      status: 409,
+      code: 'RESELLER_HAS_UNPAID_DEBT',
+    });
+    expect(tx.resellerProblemCase.count).toHaveBeenCalledWith({
+      where: {
+        resellerId: 'res-1',
+        debtUsd: { not: null },
+        debtSettledAt: null,
+      },
+    });
+    expect(tx.resellerCode.createMany).not.toHaveBeenCalled();
   });
 });

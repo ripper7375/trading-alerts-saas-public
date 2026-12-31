@@ -54,6 +54,10 @@ export const RESELLER_ADMIN_ACTION = {
   PUBLIC_LISTING_UPDATED: 'PUBLIC_LISTING_UPDATED',
   // Claim on redeem: an admin decided a buyer's report, released a claim or raised a ceiling.
   CODE_REPORT_DECIDED: 'CODE_REPORT_DECIDED',
+  // problem cases
+  APPEAL_GRANTED: 'APPEAL_GRANTED',
+  APPEAL_REJECTED: 'APPEAL_REJECTED',
+  CASE_DEBT_SETTLED: 'CASE_DEBT_SETTLED',
   CLAIM_RELEASED: 'CLAIM_RELEASED',
   RAISED_CAP_SET: 'RAISED_CAP_SET',
   // Ratings and reviews: an admin's moderation decision (the reason, never the text).
