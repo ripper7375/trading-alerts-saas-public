@@ -43,7 +43,7 @@ export function toTopUpRows(rows: ReadonlyArray<RedeemedCodeRow>): TopUpRow[] {
 export async function readTopUps(userId: string): Promise<TopUpRow[]> {
   const where = { redeemedByUserId: userId, status: 'REDEEMED' };
   const orderBy = { redeemedAt: 'desc' } as const;
-  const [passes, samples] = await Promise.all([
+  const [passes, samples, replacements] = await Promise.all([
     prisma.resellerCode.findMany({
       where,
       orderBy,
@@ -56,13 +56,29 @@ export async function readTopUps(userId: string): Promise<TopUpRow[]> {
       take: TOP_UP_HISTORY_LIMIT,
       select: { redeemedAt: true, trialDays: true, code: true },
     }),
+    // A DavinTrade code given on an accepted appeal is a top-up like any other.
+    prisma.resellerProblemCase.findMany({
+      where: { buyerUserId: userId, replacementRedeemedAt: { not: null } },
+      orderBy: { replacementRedeemedAt: 'desc' },
+      take: TOP_UP_HISTORY_LIMIT,
+      select: {
+        replacementRedeemedAt: true,
+        replacementDays: true,
+        replacementCode: true,
+      },
+    }),
   ]);
   const sampleRows = samples.map(({ redeemedAt, trialDays, code }) => ({
     redeemedAt,
     durationDays: trialDays,
     code,
   }));
-  return toTopUpRows([...passes, ...sampleRows])
+  const replacementRows = replacements.map((row) => ({
+    redeemedAt: row.replacementRedeemedAt,
+    durationDays: row.replacementDays ?? 0,
+    code: row.replacementCode ?? '',
+  }));
+  return toTopUpRows([...passes, ...sampleRows, ...replacementRows])
     .sort((a, b) => Date.parse(b.redeemedAt) - Date.parse(a.redeemedAt))
     .slice(0, TOP_UP_HISTORY_LIMIT);
 }
