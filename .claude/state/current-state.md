@@ -74,9 +74,12 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-30):** UB-1 to UB-4 are merged and deployed: the service and admin console, the partner money
-  holds, the suspended page, appeals and the e-mails to users. Design and orders are private (gitignored folder
-  `davintrade-user-ban/`).
+- **User ban (2026-12-31):** UB-1 to UB-5 are merged and deployed: the service and admin console, the partner money
+  holds, the suspended page, appeals, e-mails, and a sign-up restriction for terminated accounts with its admin screens
+  (switched off). Design and orders are private (gitignored folder `davintrade-user-ban/`).
+- **Search and AI discovery (2026-12-31):** [PR #737](https://github.com/ripper7375/trading-alerts-saas-public/pull/737)
+  added `/what-is-davintrade`, `/llms.txt`, a sitemap and `robots.txt`; all four answered 200
+  ([notes](../../docs/ai-search-discovery.md)).
 - **Free-sample review (2026-12-30):** T2 is merged and deployed, switched off: findings for Admin, ending or
   restoring an extra free sample, consent on `/redeem`, and automatic actions behind `trial_abuse.mode`
   ([waiting-on](./waiting-on.md)).
@@ -91,6 +94,20 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-31 user-ban-ub5-complete -->
+
+> **User ban: the sign-up restriction (UB-5) is in Production, switched off (2026-12-31).**
+> **Needs from Davin:** nothing until a switch is wanted; the conditions are in [waiting-on](./waiting-on.md).
+> **Changed & verified:** PRs #736 (`28113ee80`), #738 (`2e5b67859`) and #739 (`a4b7d0c65`) are merged, as is #737
+> (`a0af86e78`, public pages for search engines and AI assistants, another session). All 6 deployment statuses of
+> `a4b7d0c65` are success; `/`, `/login`, `/privacy` and `/register` answered 200. No migration and no new variable.
+> #736 adds a sign-in security record, #738 lets an Admin restrict re-registration of a terminated account, and #739
+> adds the Admin screens to review, allow and correct that. `user_ban.identity_capture` and `user_ban.signup_guard`
+> default to `off`.
+> **Unconfirmed / found:** register, social sign-in, the Terminate dialog and the two new Admin tabs were not clicked
+> through in a browser; the restriction has not run with a switch on in Production; the new privacy texts are live but
+> not read by a lawyer. Test counts are the build sessions' reports, not re-run here.
+
 <!-- session 2026-12-30 free-sample-review-t2 -->
 
 > **Free-sample review (T2) is in Production, switched off (2026-12-30).**
@@ -103,13 +120,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** the new Admin screens were never opened in a browser; the job has not run with the mode on;
 > production database grants were not checked; no full redemption was run in a browser; no native speaker read the
 > translations. The Privacy effective date stays 7 December 2026 (Davin, 2026-12-30).
-
-<!-- session 2026-12-30 user-ban-ub4-complete -->
-
-> **User ban: appeals and user e-mails are in Production, so UB-4 is complete (2026-12-30).**
-> **Needs from Davin:** the open items in [waiting-on](./waiting-on.md).
-> **Changed & verified:** PRs #727 (`ff6da4d5b`), #728 (`9490389f3`, a test that a suspended account reached through a
-> linked sign-in is refused) and #729 (`e3a153a21`) are merged; all 6 deployment statuses of the #729 merge commit are
-> success. `UB_KEYRING` is on Vercel (name checked 2026-12-29).
-> **Reported, not re-checked here:** Davin saw a real e-mail arrive, and `operation-service` and its worker logged no
-> error after the deploy (UB-4d session).
