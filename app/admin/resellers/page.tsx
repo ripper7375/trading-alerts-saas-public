@@ -160,6 +160,12 @@ export default function AdminResellersPage(): React.ReactElement {
             <Link href="/admin/resellers/code-reports">Code reports</Link>
           </Button>
           <Button asChild variant="outline">
+            <Link href="/admin/resellers/problem-cases">Appeals</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/resellers/obligations">Obligations</Link>
+          </Button>
+          <Button asChild variant="outline">
             <Link href="/admin/resellers/reviews">
               {openReviews > 0 ? `Reviews (${openReviews})` : 'Reviews'}
             </Link>
