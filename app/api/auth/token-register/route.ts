@@ -6,6 +6,7 @@ import {
 } from '@/lib/api/generated/operation-api/client';
 import { clientIp } from '@/lib/auth/auth-throttle';
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
+import { scheduleIdentityRecord } from '@/lib/identity/record';
 import {
   forwardedRequestContext,
   OperationServiceError,
@@ -90,6 +91,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       headers: forwardedRequestContext(request),
     });
     const result = await unwrapOperationApi<RegisterSuccessBody>(apiResult);
+    // UB-5a: note the browser of this sign-up. Runs after the response and never throws.
+    await scheduleIdentityRecord(result.userId, 'SIGNUP');
 
     return NextResponse.json({ success: true, ...result }, { status: 201 });
   } catch (error) {

@@ -74,6 +74,13 @@ export default async function PrivacyPage() {
                   'When you redeem a free PRO sample we record a cookie we set on your device; a one-way digest of your time zone, browser language, screen size, pixel ratio and colour depth, processor count, approximate memory, platform, touch support and graphics card name; your operating system family and country; and a one-way digest of your IP address and network. We use them only to limit free periods to one per person and to prevent abuse, and we delete the digests and the operating system family after 90 days. We also keep a one-way digest of your email address, which is not deleted after 90 days, so that each address gets one free sample.'
                 )}
               </p>
+              {/* what `lib/identity/record.ts` stores: keep the two in step */}
+              <p>
+                {t(
+                  'privacy.signin_record_body',
+                  'To protect accounts and the service, our sign-up and sign-in pages may set a cookie that identifies your browser, and your browser may send us a one-way digest of your time zone, browser language, screen size, pixel ratio and colour depth, processor count, approximate memory, platform, touch support and graphics card name. When you then sign up or sign in, we link to your account one-way digests of that cookie identifier, of that device digest, of your browser’s user-agent string and of your IP address, together with your operating system family, your browser family and the dates of use. We use these records only for security and to prevent abuse, on the basis of our legitimate interest in keeping the service safe. They are kept even if the account is later closed.'
+                )}
+              </p>
               {isThTransferEnabled() && (
                 <>
                   <p>
@@ -231,6 +238,18 @@ export default async function PrivacyPage() {
                   {t(
                     'privacy.necessary_auth',
                     'Authentication session, security/CSRF, language (davintrade-locale), and display appearance (davintrade-appearance) cookies.'
+                  )}
+                </li>
+                <li>
+                  <strong className={STRONG}>
+                    {t(
+                      'privacy.necessary_signin_title',
+                      'Sign-up and sign-in security cookies (dt_did, 400 days from your last visit to those pages; dt_fp, 30 minutes):'
+                    )}
+                  </strong>{' '}
+                  {t(
+                    'privacy.necessary_signin_body',
+                    'dt_did identifies this browser. dt_fp holds the device digest for a short time, so that it is still there after a social sign-in. Both are used only for security and to prevent abuse, never for advertising, and are not sent to Meta.'
                   )}
                 </li>
                 <li>
