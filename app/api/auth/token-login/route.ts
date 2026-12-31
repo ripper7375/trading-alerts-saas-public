@@ -22,6 +22,7 @@ import {
 import { ACCOUNT_BANNED_CODE } from '@/lib/auth/user-active';
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
 import { prisma } from '@/lib/db/prisma';
+import { scheduleIdentityRecord } from '@/lib/identity/record';
 import {
   forwardedRequestContext,
   OperationServiceError,
@@ -184,6 +185,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // operation-service wrote the device row; only this request carries the country.
     await recordSessionCountry(accessToken, request.headers);
+    // UB-5a: note the browser of this sign-in. Runs after the response and never throws.
+    await scheduleIdentityRecord(user.id, 'LOGIN');
 
     return NextResponse.json({ user });
   } catch (error) {

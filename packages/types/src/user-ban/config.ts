@@ -180,6 +180,13 @@ const staticEntries: UbConfigEntry[] = [
     decoyPathsSchema
   ),
   entry(
+    'identity_capture',
+    'boolean',
+    'Record the browser an account uses at sign-up and sign-in.',
+    false,
+    z.boolean()
+  ),
+  entry(
     'signup.block_score',
     'number',
     'Signup score at or above which a signup is blocked.',

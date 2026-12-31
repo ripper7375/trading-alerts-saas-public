@@ -86,14 +86,28 @@ describe('registry shape', () => {
     expect(isUbConfigKey('affiliate_discount_percent')).toBe(false);
   });
 
-  it('counts 32 fixed keys, 8 family overrides and 75 rule keys', () => {
+  it('counts 33 fixed keys, 8 family overrides and 75 rule keys', () => {
     const rule = UB_CONFIG_REGISTRY.filter((e) => e.key.includes('.rule.'));
     const family = UB_CONFIG_REGISTRY.filter((e) =>
       e.key.includes('.mode.family.')
     );
     expect(rule).toHaveLength(75);
     expect(family).toHaveLength(8);
-    expect(UB_CONFIG_REGISTRY).toHaveLength(32 + 8 + 75);
+    expect(UB_CONFIG_REGISTRY).toHaveLength(33 + 8 + 75);
+  });
+
+  it('ships the sign-in record switched off', () => {
+    expect(resolveUbConfig('user_ban.identity_capture', undefined)).toEqual({
+      value: false,
+      source: 'default',
+    });
+    expect(resolveUbConfig('user_ban.identity_capture', 'true').value).toBe(
+      true
+    );
+    expect(resolveUbConfig('user_ban.identity_capture', 'on')).toEqual({
+      value: false,
+      source: 'invalid',
+    });
   });
 });
 

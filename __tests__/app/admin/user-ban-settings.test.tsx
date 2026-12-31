@@ -47,6 +47,7 @@ const earlier = new Date(Date.now() - 86_400_000).toISOString();
 function settings(overrides: Partial<BanSettings> = {}): BanSettings {
   return {
     mode: { value: 'off', source: 'default' },
+    identityCapture: { value: false, source: 'default' },
     requiredApprovals: { value: 1, source: 'default' },
     allowedAdminIds: { value: [], source: 'default' },
     undoHours: { value: 24, source: 'default' },
@@ -195,6 +196,25 @@ describe('the Settings tab', () => {
         )
       ).toHaveLength(2)
     );
+  });
+
+  it('switches the sign-in record on as one change (UB-5a)', async () => {
+    const user = await open();
+    const box = screen.getByRole('checkbox', {
+      name: 'Record the browser used at sign-up and sign-in',
+    });
+    expect(box).not.toBeChecked();
+
+    await user.click(box);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await confirm(user, 'Save settings', 'text is published');
+
+    await screen.findByText('Settings saved.');
+    expect(JSON.parse(sent(SETTINGS_URL)[0]![1].body as string)).toEqual({
+      identityCapture: true,
+      reason: 'text is published',
+      expectedVersion: null,
+    });
   });
 
   it('keeps the administrators ticked as the list to send', async () => {

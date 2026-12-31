@@ -404,6 +404,7 @@ function SettingsForm({
       ? 'cancel_after_undo_window'
       : 'flag_only';
   const [billingChoice, setBillingChoice] = useState<string>(storedChoice);
+  const [capture, setCapture] = useState(data.identityCapture.value);
   const [asking, setAsking] = useState(false);
   const ids = {
     approvals: useId(),
@@ -456,6 +457,12 @@ function SettingsForm({
   ) {
     changes['billingOnTerminate'] = billingChoice;
   }
+  if (
+    data.identityCapture.source === 'invalid' ||
+    capture !== data.identityCapture.value
+  ) {
+    changes['identityCapture'] = capture;
+  }
 
   const eligible = data.admins.filter(
     (admin) =>
@@ -483,6 +490,31 @@ function SettingsForm({
             yet.
           </p>
           <InvalidNote source={data.mode.source} />
+        </CardContent>
+      </Card>
+
+      <Card className="border-border bg-card">
+        <CardHeader>
+          <CardTitle className="text-base">
+            Sign-up and sign-in record
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={capture}
+              onChange={(event) => setCapture(event.target.checked)}
+            />
+            <span>Record the browser used at sign-up and sign-in</span>
+          </label>
+          <p className="text-muted-foreground">
+            The sign-up and sign-in pages then set a cookie. Identifiers are
+            stored only as one-way digests. Turn it on after the privacy text is
+            published.
+          </p>
+          <InvalidNote source={data.identityCapture.source} />
         </CardContent>
       </Card>
 

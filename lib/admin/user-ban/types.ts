@@ -73,6 +73,8 @@ export interface BanSettings {
   renewalAlertHours: BanSetting<number>;
   /** `cancel_after_undo_window`, or anything else to leave billing to a person. */
   billingOnTerminate: BanSetting<string>;
+  /** Whether the sign-up and sign-in pages record the browser used (UB-5a). */
+  identityCapture: BanSetting<boolean>;
   allowlist: {
     entries: BanAllowlistEntry[];
     /** Device and network entries: kept as they are. */

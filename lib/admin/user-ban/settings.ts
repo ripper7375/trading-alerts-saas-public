@@ -30,6 +30,7 @@ const KEYS = {
   allowlist: 'user_ban.allowlist',
   renewalAlertHours: 'user_ban.money.renewal_alert_hours',
   billingOnTerminate: 'user_ban.money.billing_on_terminate',
+  identityCapture: 'user_ban.identity_capture',
 } as const;
 
 /** Shown, never written here: it governs detection, which arrives with UB-6. */
@@ -55,6 +56,7 @@ export interface BanSettingsChange {
   allowlist?: Array<{ userId: string; reason: string; expiresAt: string }>;
   renewalAlertHours?: number;
   billingOnTerminate?: 'cancel_after_undo_window' | 'flag_only';
+  identityCapture?: boolean;
   reason: string;
   /** The `version` that was read: `null` while no row is stored. */
   expectedVersion: string | null;
@@ -126,6 +128,7 @@ export async function readBanSettings(
     undoHours: setting<number>(KEYS.undoHours),
     renewalAlertHours: setting<number>(KEYS.renewalAlertHours),
     billingOnTerminate: setting<string>(KEYS.billingOnTerminate),
+    identityCapture: setting<boolean>(KEYS.identityCapture),
     allowlist: {
       source: list.source,
       otherEntries: list.value.length - userEntries.length,
@@ -241,6 +244,9 @@ export async function prepareBanSettings(
   }
   if (change.billingOnTerminate !== undefined) {
     add('billingOnTerminate', change.billingOnTerminate);
+  }
+  if (change.identityCapture !== undefined) {
+    add('identityCapture', change.identityCapture);
   }
 
   return {
