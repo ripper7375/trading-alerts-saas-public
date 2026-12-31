@@ -89,12 +89,28 @@ Full historical details of earlier builds live in
   ([PR #720](https://github.com/ripper7375/trading-alerts-saas-public/pull/720)).
 - **Reseller problem cases (2026-12-31):** a buyer whose code does not work can appeal and an Admin decides
   ([PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740)); deployed, switched off with claim on redeem.
+  Its public texts are deployed too ([PR #743](https://github.com/ripper7375/trading-alerts-saas-public/pull/743)); the `/privacy` paragraph shows now.
 - **TypeScript (2026-12-28):** the root type-check runs 7.1 while the tools keep the 6.0 API
   ([PR #718](https://github.com/ripper7375/trading-alerts-saas-public/pull/718)); the services stay on 6.0.3.
 - **Open follow-ups:** see [waiting-on.md](./waiting-on.md). DB traps: [database-traps.md](../architecture/database-traps.md).
   Before committing `.claude/state/`, run `node scripts/agents/check-operating-docs.mjs`.
 
 ## Latest sessions (verbatim)
+
+<!-- session 2026-12-31 reseller-public-texts -->
+
+> **The public texts for a reseller code that does not work are in Production (2026-12-31).**
+> **Needs from Davin:** the lawyer's read of the new `/privacy` paragraph on payment slips, which shows now; clause 3.5
+> and a browser walkthrough before `reseller_claim_enabled` goes on; catch-up once the clip work is committed.
+> **Changed & verified:** [PR #743](https://github.com/ripper7375/trading-alerts-saas-public/pull/743) (`d26aaa3a5`) adds two steps to `/reseller` (11 in one sequence) and one
+> paragraph to the Reseller Directory, both only while claim on redeem is on, and the slip paragraph on `/privacy`, in
+> all 20 dictionaries. Davin approved the Thai and English. Before the merge: `TZ=UTC npm run test:ci` 31,325 passed,
+> 0 failed, 107 skipped; build succeeds; preflight `SAFE TO MERGE` (no migration, no variable). After it: Vercel success,
+> five Railway statuses "no deployment needed"; live `/privacy` shows the paragraph, `/reseller` and the directory
+> show no new text.
+> **Unconfirmed / found:** the pages were not opened in a browser with the switch on; no native reader saw the
+> translations besides Thai and English; the post-merge migration check fails as before (held
+> `20261114000000_add_trendline_context_tables`); the bundle budget has little room (browser JavaScript 4.07 of 4.1 MB).
 
 <!-- session 2026-12-31 reseller-problem-cases -->
 
@@ -110,17 +126,3 @@ Full historical details of earlier builds live in
 > 107 skipped; build succeeds; real-database spec 13/13.
 > **Unconfirmed / found:** nothing was opened in a browser; the slip upload never reached real storage; no native reader
 > saw the translations; production grants and logs were not checked; the public `/reseller` texts are not written.
-
-<!-- session 2026-12-31 user-ban-ub5-complete -->
-
-> **User ban: the sign-up restriction (UB-5) is in Production, switched off (2026-12-31).**
-> **Needs from Davin:** nothing until a switch is wanted; the conditions are in [waiting-on](./waiting-on.md).
-> **Changed & verified:** PRs #736 (`28113ee80`), #738 (`2e5b67859`) and #739 (`a4b7d0c65`) are merged, as is #737
-> (`a0af86e78`, public pages for search engines and AI assistants, another session). All 6 deployment statuses of
-> `a4b7d0c65` are success; `/`, `/login`, `/privacy` and `/register` answered 200. No migration and no new variable.
-> #736 adds a sign-in security record, #738 lets an Admin restrict re-registration of a terminated account, and #739
-> adds the Admin screens to review, allow and correct that. `user_ban.identity_capture` and `user_ban.signup_guard`
-> default to `off`.
-> **Unconfirmed / found:** register, social sign-in, the Terminate dialog and the two new Admin tabs were not clicked
-> through in a browser; the restriction has not run with a switch on in Production; the new privacy texts are live but
-> not read by a lawyer. Test counts are the build sessions' reports, not re-run here.

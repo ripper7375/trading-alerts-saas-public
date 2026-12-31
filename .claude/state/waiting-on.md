@@ -25,10 +25,10 @@ search it with `Grep` instead of bulk-reading.
 
 ## Payments & Launch
 
-- **Reseller problem cases, steps 4.5 and 6.5 (2026-12-31) - OPEN (Davin):** merged and deployed ([PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740)),
-  migration applied, `reseller_claim_enabled` off. Before the switch: lawyer clause 3.5, the public texts, a browser
-  walkthrough and a native read of the translations. Order in the
-  [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
+- **Reseller problem cases, a code that does not work (2026-12-31) - OPEN (Davin):** merged and deployed ([PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740)),
+  migration applied, `reseller_claim_enabled` off; the public texts are deployed ([PR #743](https://github.com/ripper7375/trading-alerts-saas-public/pull/743)). **A lawyer has not read
+  the new `/privacy` paragraph on payment slips, which shows now.** Before the switch: clause 3.5, a browser walkthrough
+  and a native read of the translations. Order in the [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
 - **Stripe live webhook with no matching row (2026-12-25) - OPEN (Davin):** production logged
   `[Webhook] Subscription not found` once, 2026-12-12 23:08 UTC, for a live-account subscription. Open that delivery in
   the Stripe Dashboard: if the subscription is active and was charged, a payer has no row.

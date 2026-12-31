@@ -31,6 +31,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —           | User ban — the sign-up restriction (UB-5) is in Production, switched off (2026-12-31).                                                                                                                   |
 | —           | Free-sample review (T2) is in Production, switched off (2026-12-30).                                                                                                                                     |
 | —           | User ban — appeals and user e-mails are in Production, so UB-4 is complete (2026-12-30).                                                                                                                 |
 | —           | User ban — Stripe actions and the first two appeal units are in Production (2026-12-29).                                                                                                                 |
