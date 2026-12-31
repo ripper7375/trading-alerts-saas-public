@@ -29,11 +29,11 @@ const EXTRACT_BYTES = 400;
 const TEXT_STARTS: ReadonlyArray<
   readonly [UploadFinding['matchClass'], RegExp]
 > = [
-  ['upload.script', /^(?:<\?php|<script[\s/>]|#![ \t]?\/)/],
+  ['upload.script', /^(?:<\?php|<script[\s/>]|#![ \t]?\/)/i],
   ['upload.markup', /^(?:<!doctype html|<html[\s>]|<svg[\s>]|<\?xml)/],
 ];
 /** Script carried by a markup file. */
-const ACTIVE_CONTENT = /<script[\s/>]|[\s/"']on[a-z]{3,20}\s?=/;
+const ACTIVE_CONTENT = /<script[\s/>]|[\s/"']on[a-z]{3,20}\s?=/i;
 /** Looked for inside a picture. */
 const EMBEDDED = ['<?php', '<script'];
 

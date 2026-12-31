@@ -149,6 +149,20 @@ describe('script, markup or a program posing as an image or PDF is recorded', ()
       '',
       'upload.script',
     ],
+    [
+      'a script tag in capitals',
+      text('<SCRIPT>x()</SCRIPT>'),
+      'a.pdf',
+      '',
+      'upload.script',
+    ],
+    [
+      'SVG with script in capitals',
+      text(SVG_SCRIPT.toUpperCase()),
+      'a.svg',
+      'image/svg+xml',
+      'upload.script',
+    ],
   ];
 
   it.each(hostile)('%s', (_name, content, fileName, type, matchClass) => {
