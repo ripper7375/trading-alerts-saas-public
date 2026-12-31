@@ -12,6 +12,9 @@
  * An action on a case names the version the caller read (`CASE_VERSION_CONFLICT` when it moved on);
  * a call whose target state already holds succeeds whatever its version, so a retry is no conflict.
  *
+ * Terminate also puts the ticked identifiers on the sign-up block list, and its undo revokes them,
+ * in the same transaction (`blocklist.ts`, order UB-5b).
+ *
  * No Stripe call is made here: a ban leaves billing alone, and terminate, its undo and an unban
  * only record what billing has to become and then ask `BanBillingService` for it, after the commit
  * (order UB-3e). The affiliate and reseller cascade is record-first (UB2-8): it sets the profile
@@ -24,8 +27,10 @@ import { HttpException, Injectable, Logger } from '@nestjs/common';
 import type { BanTrigger, Prisma } from '@prisma/client';
 import {
   UB_ERROR_HTTP_STATUS,
+  type TerminateBlockKind,
   type UbErrorCode,
 } from '@trading-alerts/types/user-ban';
+import { parseKeyring } from '@trading-alerts/types/user-ban-server';
 
 import { DELETION_STATUS } from '../account-deletion/account-deletion.constants';
 import { revokeAllUserAccess } from '../account-deletion/revoke-user-access';
@@ -38,6 +43,12 @@ import {
   type BillingState,
 } from './ban-billing.state';
 import { BanGateService } from './ban-gate.service';
+import {
+  blockValues,
+  candidatesOf,
+  writeBlocklist,
+  type BlockCandidate,
+} from './blocklist';
 import { ResellerProfileStore } from './reseller-profile.store';
 import { UserBanConfigService } from './user-ban-config.service';
 
@@ -99,6 +110,19 @@ interface PriorStatuses {
 }
 
 type Tx = Prisma.TransactionClient;
+
+/** The identifiers not hashed yet need the key ring; without it nothing is terminated. */
+function hashIdentifier(text: string): { hash: string; kid: string } {
+  try {
+    return parseKeyring(process.env).hmacIdentifier(text);
+  } catch {
+    throw refusal(
+      503,
+      'BLOCKLIST_UNAVAILABLE',
+      'The e-mail address and social account cannot be recorded now. Untick them to terminate.'
+    );
+  }
+}
 
 const OPEN_CASE: readonly string[] = ['OPEN', 'APPEALED'];
 const PROBATION_DAYS = 30;
@@ -440,6 +464,17 @@ export class UserBanService {
     return { outcome, caseRef };
   }
 
+  /** What Terminate can put on the sign-up block list, with how many others use each. */
+  async blockCandidates(input: {
+    caseRef: string;
+  }): Promise<{ candidates: BlockCandidate[] }> {
+    const userId = await this.userOfCase(input.caseRef);
+    const values = await this.prisma.$transaction((tx) =>
+      blockValues(tx, userId)
+    );
+    return { candidates: candidatesOf(values) };
+  }
+
   /**
    * Permanent closure of a banned account, undoable for `terminate.undo_hours`. `UserBanStepUpGuard`
    * verifies the step-up; here only its presence and the typed reference are checked.
@@ -455,8 +490,10 @@ export class UserBanService {
     confirmation: string;
     expectedVersion: number;
     stepUpToken?: string;
+    /** The kinds ticked for the sign-up block list; with two approvals, the approver's. */
+    block?: readonly TerminateBlockKind[];
   }): Promise<CaseResult<'terminated' | 'already_terminated' | 'requested'>> {
-    const { caseRef, adminId, reason } = input;
+    const { caseRef, adminId, reason, block = [] } = input;
     this.requireStepUp(input.stepUpToken);
     if (input.confirmation.trim() !== `TERMINATE ${caseRef}`) {
       throw refusal(
@@ -476,6 +513,7 @@ export class UserBanService {
     const approvals = await this.config.terminateRequiredApprovals();
     const undoHours = await this.config.terminateUndoHours();
     const signalMonths = await this.config.signalsTerminatedMonths();
+    const ipMonths = await this.config.denylistIpMonths();
     const userId = await this.userOfCase(caseRef);
 
     const outcome = await this.prisma.$transaction(async (tx) => {
@@ -599,6 +637,17 @@ export class UserBanService {
         where: { caseId: banCase.id },
         data: { retainUntil },
       });
+      const blocked = block.length
+        ? await writeBlocklist(tx, {
+            values: await blockValues(tx, userId, now),
+            ticked: block,
+            caseId: banCase.id,
+            adminId,
+            now,
+            ipMonths,
+            hash: hashIdentifier,
+          })
+        : [];
       await this.record(tx, {
         userId,
         caseId: banCase.id,
@@ -613,6 +662,7 @@ export class UserBanService {
           stepUp: true,
           billing: renews ? 'stop_renewal' : 'none',
           ...(requestedBy ? { requestedBy } : {}),
+          ...(blocked.length ? { blocked } : {}),
         },
       });
       return 'terminated' as const;
@@ -691,6 +741,10 @@ export class UserBanService {
         );
       }
 
+      await tx.blockedIdentity.updateMany({
+        where: { caseId: banCase.id, revokedAt: null },
+        data: { revokedAt: new Date(), revokedBy: adminId },
+      });
       const was = (banCase.priorStatuses as unknown as PriorStatuses).terminate;
       await tx.user.update({
         where: { id: userId },

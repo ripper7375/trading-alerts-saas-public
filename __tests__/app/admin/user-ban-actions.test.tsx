@@ -122,6 +122,10 @@ beforeEach(() => {
       if (!answer) throw new Error(`unexpected POST ${url}`);
       return answer();
     }
+    // The Terminate dialog's block list (UB-5b): its own tests are in the block test.
+    if (url.endsWith('/block-candidates')) {
+      return respond({ candidates: [] });
+    }
     return respond(current);
   });
   global.fetch = mockFetch;
@@ -390,7 +394,7 @@ describe('terminate', () => {
       /reseller profile stays suspended/i,
       /pending account deletion is cancelled/i,
       /nothing renews in Stripe/i,
-      /can still sign up again/i,
+      /recognise a new sign-up/i,
     ]) {
       expect(dialog.getByText(text)).toBeInTheDocument();
     }

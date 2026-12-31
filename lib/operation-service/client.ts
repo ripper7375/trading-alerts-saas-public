@@ -33,6 +33,8 @@ export interface OperationServiceErrorBody {
   // resend-verification's 60s per-user limit) carries this alongside
   // error/message — see operation-service/src/auth/auth-error.filter.ts.
   retryAfter?: number;
+  // UB-5b: the reference of a refused sign-up (`SIGNUP_BLOCKED`).
+  reference?: string;
   // Set by this module itself for a timeout: 'GATEWAY_TIMEOUT' (status 504).
   code?: string;
 }

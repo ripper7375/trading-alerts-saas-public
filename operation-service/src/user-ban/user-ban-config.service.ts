@@ -61,6 +61,11 @@ export class UserBanConfigService {
     )) as number;
   }
 
+  /** How long an address entry of the sign-up block list lives (design §12.3). */
+  async denylistIpMonths(): Promise<number> {
+    return (await this.get('user_ban.retention.denylist_ip_months')) as number;
+  }
+
   /** The users the allow-list exempts now (design §8.6). Device and range entries name no account. */
   async allowlistedUserIds(now = new Date()): Promise<ReadonlySet<string>> {
     const entries = (await this.get('user_ban.allowlist')) as AllowlistEntry[];

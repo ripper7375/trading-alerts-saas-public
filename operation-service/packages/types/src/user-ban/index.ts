@@ -15,3 +15,5 @@ export * from './rules';
 export * from './errors';
 export * from './envelope';
 export * from './config';
+export * from './identity';
+export * from './signup';

@@ -65,6 +65,13 @@ export class UserBanController {
     return this.userBan.keepSuspended({ ...dto, adminId: request.user.id });
   }
 
+  /** Read only, for the Terminate dialog. */
+  @Post('block-candidates')
+  @HttpCode(200)
+  blockCandidates(@Body() dto: CaseRefDto) {
+    return this.userBan.blockCandidates({ ...dto });
+  }
+
   @Post('terminate')
   @HttpCode(200)
   @UseGuards(UserBanStepUpGuard)

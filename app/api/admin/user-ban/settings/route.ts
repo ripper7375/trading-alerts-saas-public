@@ -1,4 +1,5 @@
 import type { NextRequest, NextResponse } from 'next/server';
+import { SIGNUP_GUARD_MODES } from '@trading-alerts/types/user-ban';
 import { z } from 'zod';
 
 import { readBody } from '@/lib/admin/user-ban/actions';
@@ -45,6 +46,7 @@ const bodySchema = z
       .enum(['cancel_after_undo_window', 'flag_only'])
       .optional(),
     identityCapture: z.boolean().optional(),
+    signupGuard: z.enum(SIGNUP_GUARD_MODES).optional(),
     reason: text,
     expectedVersion: z.string().datetime().nullable(),
   })

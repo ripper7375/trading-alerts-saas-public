@@ -187,6 +187,13 @@ const staticEntries: UbConfigEntry[] = [
     z.boolean()
   ),
   entry(
+    'signup_guard',
+    'string',
+    'What a sign-up that matches the block list meets: off, shadow or enforce.',
+    'off',
+    z.enum(['off', 'shadow', 'enforce'])
+  ),
+  entry(
     'signup.block_score',
     'number',
     'Signup score at or above which a signup is blocked.',

@@ -4,6 +4,19 @@
  * No imports from the server: the console's client components use this file too.
  */
 
+import type {
+  SignupGuardMode,
+  TerminateBlockKind,
+} from '@trading-alerts/types/user-ban';
+
+/** What Terminate can keep to block new sign-ups (UB-5b), as operation-service answers. */
+export interface BanBlockCandidate {
+  kind: TerminateBlockKind;
+  /** Other active accounts seen with it in the last 90 days. */
+  others: number;
+  suggested: boolean;
+}
+
 /**
  * `review`: open and undecided. `appeals`: an appeal is waiting for an answer. `active`: every
  * banned account. `terminated`: closed for good.
@@ -75,6 +88,8 @@ export interface BanSettings {
   billingOnTerminate: BanSetting<string>;
   /** Whether the sign-up and sign-in pages record the browser used (UB-5a). */
   identityCapture: BanSetting<boolean>;
+  /** What a sign-up that matches the block list meets (UB-5b). */
+  signupGuard: BanSetting<SignupGuardMode>;
   allowlist: {
     entries: BanAllowlistEntry[];
     /** Device and network entries: kept as they are. */

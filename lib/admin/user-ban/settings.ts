@@ -17,6 +17,7 @@ import {
   resolveUbConfig,
   serializeUbConfigValue,
   validateUbConfigValue,
+  type SignupGuardMode,
 } from '@trading-alerts/types/user-ban';
 
 import { prisma } from '@/lib/db/prisma';
@@ -31,6 +32,7 @@ const KEYS = {
   renewalAlertHours: 'user_ban.money.renewal_alert_hours',
   billingOnTerminate: 'user_ban.money.billing_on_terminate',
   identityCapture: 'user_ban.identity_capture',
+  signupGuard: 'user_ban.signup_guard',
 } as const;
 
 /** Shown, never written here: it governs detection, which arrives with UB-6. */
@@ -57,6 +59,7 @@ export interface BanSettingsChange {
   renewalAlertHours?: number;
   billingOnTerminate?: 'cancel_after_undo_window' | 'flag_only';
   identityCapture?: boolean;
+  signupGuard?: SignupGuardMode;
   reason: string;
   /** The `version` that was read: `null` while no row is stored. */
   expectedVersion: string | null;
@@ -129,6 +132,7 @@ export async function readBanSettings(
     renewalAlertHours: setting<number>(KEYS.renewalAlertHours),
     billingOnTerminate: setting<string>(KEYS.billingOnTerminate),
     identityCapture: setting<boolean>(KEYS.identityCapture),
+    signupGuard: setting<SignupGuardMode>(KEYS.signupGuard),
     allowlist: {
       source: list.source,
       otherEntries: list.value.length - userEntries.length,
@@ -247,6 +251,9 @@ export async function prepareBanSettings(
   }
   if (change.identityCapture !== undefined) {
     add('identityCapture', change.identityCapture);
+  }
+  if (change.signupGuard !== undefined) {
+    add('signupGuard', change.signupGuard);
   }
 
   return {

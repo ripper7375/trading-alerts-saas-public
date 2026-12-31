@@ -58,6 +58,8 @@ it.each([
   // A value that smuggles a code= (a callback URL back to a coded link) is refused too.
   ['/login', '?callbackUrl=%2Fredeem%3Fcode%3DDAVIN-TON-ABCDEFGHJK'],
   ['/login', '?token=abc'],
+  // UB-5b: a refused sign-up returns here with its support reference.
+  ['/login', '?error=SIGNUP_BLOCKED&signup_ref=SB-ABC123'],
   ['/register', '?email=jane%40example.com'],
   ['/checkout/return', '?payment_id=D-123'],
   ['/checkout/return', '?paymentId=D-123'],

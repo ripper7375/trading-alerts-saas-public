@@ -93,7 +93,21 @@ describe('registry shape', () => {
     );
     expect(rule).toHaveLength(75);
     expect(family).toHaveLength(8);
-    expect(UB_CONFIG_REGISTRY).toHaveLength(33 + 8 + 75);
+    expect(UB_CONFIG_REGISTRY).toHaveLength(34 + 8 + 75);
+  });
+
+  it('ships the sign-up guard switched off and takes only its three words', () => {
+    expect(resolveUbConfig('user_ban.signup_guard', undefined)).toEqual({
+      value: 'off',
+      source: 'default',
+    });
+    for (const word of ['off', 'shadow', 'enforce']) {
+      expect(resolveUbConfig('user_ban.signup_guard', word).value).toBe(word);
+    }
+    expect(resolveUbConfig('user_ban.signup_guard', 'on')).toEqual({
+      value: 'off',
+      source: 'invalid',
+    });
   });
 
   it('ships the sign-in record switched off', () => {

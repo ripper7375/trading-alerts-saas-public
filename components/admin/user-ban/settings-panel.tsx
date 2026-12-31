@@ -405,12 +405,14 @@ function SettingsForm({
       : 'flag_only';
   const [billingChoice, setBillingChoice] = useState<string>(storedChoice);
   const [capture, setCapture] = useState(data.identityCapture.value);
+  const [guard, setGuard] = useState<string>(data.signupGuard.value);
   const [asking, setAsking] = useState(false);
   const ids = {
     approvals: useId(),
     hours: useId(),
     alertHours: useId(),
     billing: useId(),
+    guard: useId(),
   };
 
   // Only what differs from what was read is sent, and any setting whose stored row is invalid: the
@@ -462,6 +464,12 @@ function SettingsForm({
     capture !== data.identityCapture.value
   ) {
     changes['identityCapture'] = capture;
+  }
+  if (
+    data.signupGuard.source === 'invalid' ||
+    guard !== data.signupGuard.value
+  ) {
+    changes['signupGuard'] = guard;
   }
 
   const eligible = data.admins.filter(
@@ -515,6 +523,33 @@ function SettingsForm({
             published.
           </p>
           <InvalidNote source={data.identityCapture.source} />
+        </CardContent>
+      </Card>
+
+      <Card className="border-border bg-card">
+        <CardHeader>
+          <CardTitle className="text-base">Re-registration</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <label htmlFor={ids.guard} className="font-medium">
+            Sign-up guard
+          </label>
+          <select
+            id={ids.guard}
+            value={guard}
+            onChange={(event) => setGuard(event.target.value)}
+            className="block rounded-md border border-border bg-background px-3 py-2"
+          >
+            <option value="off">Off</option>
+            <option value="shadow">Shadow: record only</option>
+            <option value="enforce">Enforce: refuse</option>
+          </select>
+          <p className="text-muted-foreground">
+            A new sign-up that matches a terminated account is recorded in
+            shadow and refused in enforce. There is no screen yet to let a
+            wrongly refused person in.
+          </p>
+          <InvalidNote source={data.signupGuard.source} />
         </CardContent>
       </Card>
 

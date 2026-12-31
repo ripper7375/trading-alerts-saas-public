@@ -28,6 +28,12 @@ import {
   callbackUrlFromLocation,
   DEFAULT_POST_LOGIN_PATH,
 } from '@/lib/auth/safe-callback-url';
+import {
+  SIGNUP_BLOCKED_CODE,
+  SIGNUP_REFERENCE_PARAM,
+  signupBlockedMessage,
+  signupReference,
+} from '@/lib/auth/signup-blocked';
 import { useLocale } from '@/lib/context/locale-context';
 
 import SocialAuthButtons from './social-auth-buttons';
@@ -64,6 +70,7 @@ type ErrorType =
   | 'unverified'
   | '2fa_required'
   | 'turnstile'
+  | 'signup_blocked'
   | null;
 
 export default function LoginForm(): React.JSX.Element {
@@ -76,6 +83,7 @@ export default function LoginForm(): React.JSX.Element {
   const [isSuccess, setIsSuccess] = useState(false);
   const [currentEmail, setCurrentEmail] = useState('');
   const [sessionEnded, setSessionEnded] = useState(false);
+  const [blockedRef, setBlockedRef] = useState('');
 
   // An OAuth sign-in for a deactivated account comes back as /login?error=ACCOUNT_DEACTIVATED
   // (the `signIn` callback of lib/auth/auth-options.ts). An X or LinkedIn sign-in whose e-mail
@@ -89,6 +97,14 @@ export default function LoginForm(): React.JSX.Element {
     if (code === ACCOUNT_DEACTIVATED_CODE) setError('deactivated');
     else if (code === 'OAuthAccountNotLinked') setError('invalid');
     else if (code && OAUTH_SERVER_ERROR_CODES.has(code)) setError('server');
+    else if (code === SIGNUP_BLOCKED_CODE) {
+      // UB-5b: a refused social sign-up. The reference comes from the address bar.
+      const ref = signupReference(
+        new URLSearchParams(window.location.search).get(SIGNUP_REFERENCE_PARAM)
+      );
+      if (ref) setBlockedRef(ref);
+      setError(ref ? 'signup_blocked' : 'server');
+    }
 
     // WS-21: one neutral notice after a session ended, shown once. The cookie is deleted and the
     // reason dropped from the address, so a reload or a second visit shows nothing.
@@ -275,6 +291,8 @@ export default function LoginForm(): React.JSX.Element {
         };
       case 'server':
         return { title: t('Something went wrong. Please try again later.') };
+      case 'signup_blocked':
+        return { title: signupBlockedMessage(t, blockedRef) };
       case 'turnstile':
         return {
           title: t(

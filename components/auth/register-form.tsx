@@ -9,6 +9,11 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { isAuthBridgeEnabled } from '@/lib/auth/auth-bridge-flag';
+import {
+  SIGNUP_BLOCKED_CODE,
+  signupBlockedMessage,
+  signupReference,
+} from '@/lib/auth/signup-blocked';
 import { useLocale } from '@/lib/context/locale-context';
 import { useAffiliateConfig } from '@/lib/hooks/useAffiliateConfig';
 
@@ -209,6 +214,11 @@ export default function RegisterForm(): React.JSX.Element {
             'Please use a permanent email address. Temporary email services are not accepted.'
           )
         );
+      } else if (
+        responseData?.error === SIGNUP_BLOCKED_CODE &&
+        signupReference(responseData.reference)
+      ) {
+        setError(signupBlockedMessage(t, responseData.reference));
       } else if (responseData?.error === TURNSTILE_FAILED_CODE) {
         setError(
           t('auth.turnstile.failed', 'Security check failed. Please try again.')

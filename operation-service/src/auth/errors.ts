@@ -83,6 +83,20 @@ export class DisposableEmailError extends AuthError {
   }
 }
 
+/**
+ * The sign-up guard refused (order UB-5b). The status of an ordinary sign-up failure, a reference
+ * for support, and nothing about what matched.
+ */
+export class SignupBlockedError extends AuthError {
+  constructor(public readonly reference: string) {
+    super(
+      `We could not create your account. Please contact support and quote the reference ${reference}.`,
+      'SIGNUP_BLOCKED',
+      400
+    );
+  }
+}
+
 export class OAuthError extends AuthError {
   public readonly provider: string;
 
@@ -333,6 +347,7 @@ export const ERROR_CODE_TO_STATUS: Record<string, number> = {
   INVALID_CREDENTIALS: 401,
   EMAIL_NOT_VERIFIED: 403,
   ACCOUNT_EXISTS: 409,
+  SIGNUP_BLOCKED: 400,
 
   OAUTH_ERROR: 401,
   OAUTH_PROVIDER_ERROR: 401,

@@ -285,6 +285,39 @@ describe('the sign-in record switch (order UB-5a)', () => {
   });
 });
 
+describe('the sign-up guard setting (order UB-5b)', () => {
+  const GUARD = 'user_ban.signup_guard';
+
+  it('is off until it is stored', async () => {
+    const { body } = await answer(await get());
+
+    expect(body.signupGuard).toEqual({ value: 'off', source: 'default' });
+  });
+
+  it('is written with its history row', async () => {
+    const { status, body } = await answer(
+      await put(change({ signupGuard: 'shadow' }))
+    );
+
+    expect(status).toBe(200);
+    expect(body.changed).toEqual([GUARD]);
+    expect(mockRows).toMatchObject([
+      { key: GUARD, value: 'shadow', valueType: 'string' },
+    ]);
+    expect(mockHistory[0]).toMatchObject({
+      configKey: GUARD,
+      newValue: 'shadow',
+    });
+  });
+
+  it('refuses any other word', async () => {
+    const { status } = await answer(await put(change({ signupGuard: 'on' })));
+
+    expect(status).toBe(400);
+    nothingWritten();
+  });
+});
+
 describe('GET settings', () => {
   it('answers the registry defaults when no row is stored, and no-store', async () => {
     const response = await get();

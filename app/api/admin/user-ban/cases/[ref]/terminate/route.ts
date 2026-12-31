@@ -1,3 +1,4 @@
+import { TERMINATE_BLOCK_KINDS } from '@trading-alerts/types/user-ban';
 import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -18,6 +19,8 @@ const bodySchema = z.object({
   expectedVersion: expectedVersionSchema,
   reason: z.string().trim().min(BAN_TEXT_MIN).max(BAN_NOTE_MAX),
   confirmation: z.string().max(64),
+  // UB-5b: kinds only; operation-service derives every value from the database.
+  block: z.array(z.enum(TERMINATE_BLOCK_KINDS)).max(5).optional(),
 });
 
 /**

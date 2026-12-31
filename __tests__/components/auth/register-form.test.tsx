@@ -205,6 +205,33 @@ describe('RegisterForm', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  // UB-5b: a refused sign-up names the support address and the reference, and nothing about why.
+  it('gives the support address and the reference of a refused sign-up', async () => {
+    mockIsAuthBridgeEnabled.mockReturnValue(true);
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        error: 'SIGNUP_BLOCKED',
+        message: 'We could not create your account.',
+        reference: 'SB-ABC123',
+      }),
+    });
+
+    render(withLocale(<RegisterForm />));
+    await fillAndSubmit();
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'We could not create your account. Please contact support at support@davintrade.app and quote the reference SB-ABC123.'
+        )
+      ).toBeInTheDocument()
+    );
+    expect(screen.queryByText('SIGNUP_BLOCKED')).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   // Session 6-12 a11y audit: both password-visibility toggles were
   // icon-only with no accessible name.
   it('exposes accessibly-named password and confirm-password visibility toggles', () => {

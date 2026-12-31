@@ -24,6 +24,7 @@ import {
   type BanReply,
 } from './action-client';
 import { ActionDialog, CodeField, TextField } from './action-dialog';
+import { BlockListFields, useBlockList } from './block-list';
 
 type DialogName =
   | 'unban'
@@ -177,7 +178,7 @@ const TERMINATE_EFFECTS = [
   'An affiliate profile becomes inactive.',
   'A reseller profile stays suspended: the reseller contract is ended separately.',
   'A pending account deletion is cancelled.',
-  'The person can still sign up again: blocking new sign-ups is not built yet.',
+  'What is ticked below is kept to recognise a new sign-up by the same person.',
   'It can be undone for a limited time only.',
 ];
 
@@ -211,6 +212,7 @@ function TerminateDialog(props: DialogProps): React.ReactElement {
   const [code, setCode] = useState('');
   const [billing, setBilling] = useState(false);
   const { busy, error, submit } = useSubmit(props);
+  const blockList = useBlockList(url);
   const typedId = useId();
   const phrase = `TERMINATE ${ref}`;
   // The tick stays where the service cannot do it (K4).
@@ -231,7 +233,8 @@ function TerminateDialog(props: DialogProps): React.ReactElement {
         enough(reason) &&
         typed === phrase &&
         code.length === 6 &&
-        (!subscriptionId || billing)
+        (!subscriptionId || billing) &&
+        blockList.candidates !== null
       }
       busy={busy}
       error={error}
@@ -245,6 +248,8 @@ function TerminateDialog(props: DialogProps): React.ReactElement {
             expectedVersion: version,
             reason: reason.trim(),
             confirmation: typed,
+            // Left out when empty: a service from before the block list refuses the field.
+            ...(blockList.ticked.length ? { block: blockList.ticked } : {}),
           },
           'Done.',
           code
@@ -256,6 +261,7 @@ function TerminateDialog(props: DialogProps): React.ReactElement {
           <li key={effect}>{effect}</li>
         ))}
       </ul>
+      <BlockListFields list={blockList} />
       {subscriptionId && (
         <div className="space-y-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3">
           <p>

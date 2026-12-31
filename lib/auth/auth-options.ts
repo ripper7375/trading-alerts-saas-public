@@ -28,6 +28,10 @@ import {
 } from '@/lib/auth/auth-throttle';
 import { BCRYPT_COST } from '@/lib/auth/password-hash';
 import {
+  SIGNUP_BLOCKED_CODE,
+  SIGNUP_REFERENCE_PARAM,
+} from '@/lib/auth/signup-blocked';
+import {
   COMPLETION_USED_TTL_SECONDS,
   TWO_FACTOR_VERIFIED,
   TwoFactorUnavailableError,
@@ -58,6 +62,7 @@ import {
 } from '@/lib/auth/user-active';
 import { prisma } from '@/lib/db/prisma';
 import { scheduleIdentityRecord } from '@/lib/identity/record';
+import { guardOAuthSignup, linkSignupEvent } from '@/lib/identity/signup-guard';
 import {
   describeDevice,
   markSessionEnded,
@@ -132,6 +137,9 @@ const toAdapterUser = (row: AdapterUserRow): AdapterUser => row as AdapterUser;
 const toAdapterUserOrNull = (row: AdapterUserRow | null): AdapterUser | null =>
   row ? toAdapterUser(row) : null;
 
+/** A reference the sign-up guard puts on a new person's profile, for the adapter to read. */
+type SignupProfile = { signupEventRef?: string };
+
 function CustomPrismaAdapter(): Adapter {
   // @next-auth/prisma-adapter's PrismaAdapter() signature is hardcoded to
   // the default '@prisma/client' PrismaClient type (not generic) — it never
@@ -163,6 +171,10 @@ function CustomPrismaAdapter(): Adapter {
           select: ADAPTER_USER_SELECT,
         });
         console.log('[OAuth] User created successfully:', user.id);
+        // UB-5b: the record of a flagged sign-up gets the account it made. NextAuth hands
+        // the profile the `signIn` callback saw on to here.
+        const flagged = (data as SignupProfile).signupEventRef;
+        if (flagged) await linkSignupEvent(flagged, user.id);
         return toAdapterUser(user);
       } catch (error) {
         console.error('[OAuth] Error creating user:', error);
@@ -901,6 +913,24 @@ export const authOptions: NextAuthOptions = {
           });
 
           console.log('[SignIn] Existing user found:', !!existingUser);
+
+          // UB-5b: a person with no account is asked about before one is made. A linked
+          // identity was resolved to its account above, so it has one. Off by default, and
+          // the guard never throws.
+          if (!existingUser) {
+            const verdict = await guardOAuthSignup({
+              provider: account.provider,
+              providerAccountId: account.providerAccountId,
+              email: user.email,
+            });
+            if (verdict.refused) {
+              console.warn('[SignIn] Refused a sign-up:', verdict.ref);
+              return `/login?error=${SIGNUP_BLOCKED_CODE}&${SIGNUP_REFERENCE_PARAM}=${verdict.ref}`;
+            }
+            if (verdict.eventRef) {
+              (user as SignupProfile).signupEventRef = verdict.eventRef;
+            }
+          }
 
           // A shut account gets no session through OAuth either: banned or terminated (UB-2a),
           // or locked (a confirmed deletion, F21, or an admin suspension). Only an identity
