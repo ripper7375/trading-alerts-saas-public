@@ -13,6 +13,7 @@ import TwitterProvider from 'next-auth/providers/twitter';
 import { ACCOUNT_DEACTIVATED_CODE } from '@/lib/account/deletion';
 import { ACCOUNT_SUSPENDED_PATH } from '@/lib/auth/account-suspended';
 import { markAccountSuspended } from '@/lib/auth/account-suspended-notice';
+import { sessionCookieDomain } from '@/lib/auth/cookie-domain';
 import { clearAppealTicket, issueAppealTicket } from '@/lib/auth/appeal-ticket';
 import { paymentDetailsForWrite } from '@/lib/affiliate/payment-details-crypto';
 import {
@@ -56,6 +57,7 @@ import {
   type EvictedDevice,
 } from '@/lib/auth/user-active';
 import { prisma } from '@/lib/db/prisma';
+import { scheduleIdentityRecord } from '@/lib/identity/record';
 import {
   describeDevice,
   markSessionEnded,
@@ -96,8 +98,7 @@ const isLinkedInConfigured = !!(
 // vercel.app host and browsers silently drop the cookie rather than error,
 // which would break OAuth on every preview deploy. VERCEL_ENV is
 // 'production' only for the real davintrade.app deployment.
-const COOKIE_DOMAIN =
-  process.env['VERCEL_ENV'] === 'production' ? '.davintrade.app' : undefined;
+const COOKIE_DOMAIN = sessionCookieDomain();
 
 // Log which providers are configured (helpful for debugging)
 if (process.env.NODE_ENV === 'development') {
@@ -1172,6 +1173,12 @@ export const authOptions: NextAuthOptions = {
             error instanceof Error ? error.message : 'Unknown error'
           );
         }
+
+        // UB-5a: note the browser of this sign-in. Runs after the response and never throws.
+        await scheduleIdentityRecord(
+          token.id as string,
+          trigger === 'signUp' ? 'SIGNUP' : 'LOGIN'
+        );
       }
 
       try {

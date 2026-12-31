@@ -44,6 +44,7 @@ const bodySchema = z
     billingOnTerminate: z
       .enum(['cancel_after_undo_window', 'flag_only'])
       .optional(),
+    identityCapture: z.boolean().optional(),
     reason: text,
     expectedVersion: z.string().datetime().nullable(),
   })

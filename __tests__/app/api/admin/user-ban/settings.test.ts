@@ -240,6 +240,51 @@ describe('the two billing settings (order UB-3e)', () => {
   });
 });
 
+describe('the sign-in record switch (order UB-5a)', () => {
+  const CAPTURE = 'user_ban.identity_capture';
+
+  it('is off until it is stored', async () => {
+    const { body } = await answer(await get());
+
+    expect(body.identityCapture).toEqual({ value: false, source: 'default' });
+  });
+
+  it('is written with its history row', async () => {
+    const { status, body } = await answer(
+      await put(change({ identityCapture: true }))
+    );
+
+    expect(status).toBe(200);
+    expect(body.changed).toEqual([CAPTURE]);
+    expect(mockRows).toMatchObject([
+      { key: CAPTURE, value: 'true', valueType: 'boolean' },
+    ]);
+    expect(mockHistory[0]).toMatchObject({
+      configKey: CAPTURE,
+      oldValue: '(unset)',
+      newValue: 'true',
+    });
+  });
+
+  it('refuses anything but true or false', async () => {
+    const { status } = await answer(
+      await put(change({ identityCapture: 'true' }))
+    );
+
+    expect(status).toBe(400);
+    nothingWritten();
+  });
+
+  it('needs the fresh identity check like every other setting', async () => {
+    const { status } = await answer(
+      await put(change({ identityCapture: true }), null)
+    );
+
+    expect(status).toBeGreaterThanOrEqual(400);
+    nothingWritten();
+  });
+});
+
 describe('GET settings', () => {
   it('answers the registry defaults when no row is stored, and no-store', async () => {
     const response = await get();

@@ -4,6 +4,10 @@
  * while the server says the check is collecting. The characteristics themselves
  * never leave the browser.
  *
+ * The sign-up and sign-in pages send the same digest while
+ * `user_ban.identity_capture` is on (`components/auth/identity-capture.tsx`), so
+ * a change to the list reaches both.
+ *
  * The list: time zone, first language, screen size and pixel ratio, colour
  * depth, CPU count, memory bucket, platform, touch points and the WebGL renderer
  * name. No canvas drawing, no audio, no font probing, nothing stored.
