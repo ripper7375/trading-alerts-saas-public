@@ -575,6 +575,14 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
     expect(claimed['status']).toBe('PENDING_PAYMENT');
     expect(claimed['claimedByUserId']).toBe(winner);
     expect(claimed['soldReportedAt']).not.toBeNull();
+    // One open problem case, for the winner only: the appeal date is already set.
+    const cases = await db.query(
+      'SELECT "buyerUserId", "status", "kind" FROM "ResellerProblemCase" WHERE "codeId" = $1',
+      [claimed['id']]
+    );
+    expect(cases.rows).toEqual([
+      { buyerUserId: winner, status: 'OPEN', kind: 'LOCKED' },
+    ]);
 
     // Funded: the other buyer is still refused, the claimant redeems.
     await update('ResellerCode', claimed['id'] as string, {

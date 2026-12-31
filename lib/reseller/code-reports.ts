@@ -17,7 +17,9 @@ import { AdminApiError } from './admin-api';
 import type { MESSAGING_CHANNELS } from './application-constants';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { canonicalizeTypedCode, normalizeResellerCode } from './code-generator';
+import { getResellerSettings, isResellerClaimEnabled } from './config';
 import { payableUntil } from './payable';
+import { openCase } from './problem-cases';
 import { handleFromTypedCode } from './seller-card';
 
 export type CodeReportKind = 'NOT_FOUND' | 'CANCELLED' | 'USED_BY_ANOTHER';
@@ -59,7 +61,9 @@ const CODE_FIELDS = {
   reseller: { select: { partnerHandle: true, status: true } },
   settlementId: true,
   pendingExpiresAt: true,
-  contract: { select: { status: true, endDate: true } },
+  contract: {
+    select: { status: true, endDate: true, remittanceSlaHours: true },
+  },
 } as const;
 
 type ReportedCode = {
@@ -133,6 +137,27 @@ export async function createCodeReport(
     ? code.reseller.partnerHandle
     : handleFromTypedCode(typed!);
 
+  // A problem case is part of claim on redeem: none while its switch is off.
+  const caseTerms = (await isResellerClaimEnabled())
+    ? {
+        // A name on a fake code proves nothing: the admin decides who owes.
+        resellerId:
+          code?.resellerId ??
+          (handle
+            ? ((
+                await prisma.resellerProfile.findUnique({
+                  where: { partnerHandle: handle },
+                  select: { id: true },
+                })
+              )?.id ?? null)
+            : null),
+        remittanceSlaHours:
+          code?.contract.remittanceSlaHours ??
+          ((await getResellerSettings()).settings.remittanceSlaHours
+            .value as number),
+      }
+    : null;
+
   return prisma.$transaction(async (tx) => {
     const open = await tx.resellerCodeReport.findFirst({
       where: {
@@ -159,6 +184,18 @@ export async function createCodeReport(
       },
       select: { id: true },
     });
+    if (caseTerms) {
+      await openCase(tx, {
+        buyerUserId: userId,
+        resellerId: caseTerms.resellerId,
+        kind,
+        codeId: code?.id ?? null,
+        codeLast4: code ? code.code.slice(-4) : typed!.slice(-4),
+        handle,
+        remittanceSlaHours: caseTerms.remittanceSlaHours,
+        now: new Date(),
+      });
+    }
     const admins = await tx.user.findMany({
       where: { role: 'ADMIN' },
       select: { id: true },

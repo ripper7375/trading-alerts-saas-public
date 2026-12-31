@@ -48,6 +48,7 @@ import { currentExpiryOf, stackedExpiry } from '@/lib/dlocal/stacked-expiry';
 
 import { normalizeResellerCode } from './code-generator';
 import { getResellerSettings } from './config';
+import { openCase } from './problem-cases';
 import {
   RedeemThrottleUnavailableError,
   type RedeemFailureKind,
@@ -461,8 +462,12 @@ async function claimInTransaction(
         claimedByUserId: true,
         settlementId: true,
         pendingExpiresAt: true,
-        reseller: { select: { userId: true, status: true } },
-        contract: { select: { status: true, endDate: true } },
+        reseller: {
+          select: { userId: true, status: true, partnerHandle: true },
+        },
+        contract: {
+          select: { status: true, endDate: true, remittanceSlaHours: true },
+        },
       },
     });
   const code = await read();
@@ -558,6 +563,17 @@ async function claimInTransaction(
       eventType: 'RESELLER_CUSTOMER_WAITING',
       payload: { sequenceLabel: code.sequenceLabel },
     },
+  });
+  // The buyer's way out if the payment never comes: its appeal date starts now.
+  await openCase(tx, {
+    buyerUserId: userId,
+    resellerId,
+    kind: 'LOCKED',
+    codeId,
+    codeLast4: codeLast4(code.code),
+    handle: code.reseller.partnerHandle,
+    remittanceSlaHours: code.contract.remittanceSlaHours,
+    now,
   });
   return waiting;
 }

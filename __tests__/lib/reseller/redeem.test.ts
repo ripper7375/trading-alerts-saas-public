@@ -17,6 +17,7 @@ const mockGetSettings = jest.fn();
 const mockReserve = jest.fn();
 const mockRelease = jest.fn();
 const mockRecordFailure = jest.fn();
+const mockOpenCase = jest.fn();
 
 jest.mock('server-only', () => ({}));
 jest.mock('@/lib/db/prisma', () => ({
@@ -36,6 +37,9 @@ jest.mock('@/lib/db/prisma', () => ({
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   },
+}));
+jest.mock('@/lib/reseller/problem-cases', () => ({
+  openCase: (...a: unknown[]) => mockOpenCase(...a),
 }));
 jest.mock('@/lib/reseller/config', () => ({
   getResellerSettings: (...a: unknown[]) => mockGetSettings(...a),
@@ -866,6 +870,34 @@ describe('claim on redeem (an unfunded code)', () => {
         eventType: 'RESELLER_CUSTOMER_WAITING',
         payload: { sequenceLabel: 'TON-001' },
       },
+    });
+  });
+
+  it('opens a problem case for the buyer in the same transaction', async () => {
+    rowIs(
+      unfunded({
+        reseller: {
+          userId: 'creator-1',
+          status: 'ACTIVE',
+          partnerHandle: 'TON',
+        },
+        contract: {
+          status: 'ACTIVE',
+          endDate: new Date(NOW.getTime() + DAY),
+          remittanceSlaHours: 48,
+        },
+      })
+    );
+    await redeem();
+    expect(mockOpenCase).toHaveBeenCalledWith(mockDb, {
+      buyerUserId: 'u1',
+      resellerId: 'res-1',
+      kind: 'LOCKED',
+      codeId: 'code-1',
+      codeLast4: 'GHJK',
+      handle: 'TON',
+      remittanceSlaHours: 48,
+      now: NOW,
     });
   });
 
