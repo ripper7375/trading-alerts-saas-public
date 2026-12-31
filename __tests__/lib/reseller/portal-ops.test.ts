@@ -41,6 +41,7 @@ jest.mock('@/lib/db/prisma', () => ({
     resellerVideoSubmission: {
       findMany: (...a: unknown[]) => mock.videoMany(...a),
     },
+    resellerProblemCase: { count: jest.fn() },
     resellerViewBonusClaim: {
       findMany: (...a: unknown[]) => mock.claimMany(...a),
       groupBy: (...a: unknown[]) => mock.claimGroup(...a),
@@ -83,6 +84,11 @@ const codeRow = (over: Record<string, unknown>) => ({
 
 beforeEach(() => {
   jest.resetAllMocks();
+  (
+    jest.requireMock('@/lib/db/prisma') as {
+      prisma: { resellerProblemCase: { count: jest.Mock } };
+    }
+  ).prisma.resellerProblemCase.count.mockResolvedValue(0);
   mock.configMany.mockResolvedValue([]);
   mock.contract.mockResolvedValue({
     id: 'ct1',
@@ -221,6 +227,7 @@ describe('buildResellerDashboard', () => {
       revoked: 0,
       expired: 0,
       waitingCustomers: 0,
+      openProblemCases: 0,
     });
     expect(dto.canPayByCard).toBe(true);
   });

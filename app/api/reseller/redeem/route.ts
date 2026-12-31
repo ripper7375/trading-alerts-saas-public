@@ -38,13 +38,17 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth/auth-options';
 import { clientIp } from '@/lib/auth/auth-throttle';
 import { listClaimsForUser } from '@/lib/reseller/claims';
-import { canonicalizeTypedCode } from '@/lib/reseller/code-generator';
+import {
+  REPLACEMENT_CODE_PREFIX,
+  canonicalizeTypedCode,
+} from '@/lib/reseller/code-generator';
 import {
   isResellerClaimEnabled,
   isResellerReviewsEnabled,
 } from '@/lib/reseller/config';
 import type { SellerCard } from '@/lib/reseller/directory';
 import { type RedeemResult, redeemResellerCode } from '@/lib/reseller/redeem';
+import { redeemReplacementCode } from '@/lib/reseller/replacement-redeem';
 import { recordCodeAttempt } from '@/lib/reseller/review-attempts';
 import { reviewEligibility } from '@/lib/reseller/review-eligibility';
 import { prisma } from '@/lib/db/prisma';
@@ -134,7 +138,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       });
     }
 
-    const result = await redeemResellerCode(input);
+    // A DavinTrade code has no reseller to warn about: it gets the plain answers.
+    const replacement = canonicalizeTypedCode(rawCode)?.startsWith(
+      REPLACEMENT_CODE_PREFIX
+    );
+    const result = replacement
+      ? await redeemReplacementCode(input)
+      : await redeemResellerCode(input);
 
     if (result.ok && result.waiting) {
       const claim = await waitingClaim(input.userId, result.codeId);
@@ -164,6 +174,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         },
         200
       );
+    }
+
+    if (replacement) {
+      return refusal(result, {
+        ...(result.earliestRedeemAt && {
+          earliestRedeemAt: result.earliestRedeemAt.toISOString(),
+        }),
+        ...(result.mine && { mine: true }),
+      });
     }
 
     // Record first: a failed code is what lets this customer rate.

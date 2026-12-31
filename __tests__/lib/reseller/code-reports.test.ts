@@ -9,6 +9,9 @@
  */
 
 const mockHandle = jest.fn();
+const mockOpenCase = jest.fn();
+const mockClaimEnabled = jest.fn();
+const mockGetSettings = jest.fn();
 
 jest.mock('server-only', () => ({}));
 jest.mock('@/lib/db/prisma', () => ({
@@ -21,12 +24,23 @@ jest.mock('@/lib/db/prisma', () => ({
       create: jest.fn(),
       updateMany: jest.fn(),
     },
-    resellerProfile: { update: jest.fn() },
+    resellerProfile: {
+      update: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+    },
     resellerAuditLog: { create: jest.fn() },
     outboxEvent: { create: jest.fn() },
     user: { findMany: jest.fn() },
     $transaction: jest.fn(),
   },
+}));
+jest.mock('@/lib/reseller/config', () => ({
+  isResellerClaimEnabled: () => mockClaimEnabled(),
+  getResellerSettings: () => mockGetSettings(),
+}));
+jest.mock('@/lib/reseller/problem-cases', () => ({
+  openCase: (...a: unknown[]) => mockOpenCase(...a),
 }));
 jest.mock('@/lib/reseller/seller-card', () => ({
   handleFromTypedCode: (...a: unknown[]) => mockHandle(...a),
@@ -69,6 +83,12 @@ const created = () => mockDb.resellerCodeReport.create.mock.calls[0][0].data;
 beforeEach(() => {
   jest.resetAllMocks();
   mockHandle.mockReturnValue('TON');
+  mockClaimEnabled.mockResolvedValue(true);
+  mockGetSettings.mockResolvedValue({
+    settings: { remittanceSlaHours: { value: 48 } },
+  });
+  mockDb.resellerProfile.findUnique.mockResolvedValue({ id: 'res-1' });
+  mockDb.resellerProfile.findFirst.mockResolvedValue({ id: 'res-1' });
   mockDb.resellerCode.findUnique.mockResolvedValue(genuine());
   mockDb.resellerCodeReport.findFirst.mockResolvedValue(null);
   mockDb.resellerCodeReport.create.mockResolvedValue({ id: 'rep-1' });
@@ -83,6 +103,65 @@ beforeEach(() => {
   mockDb.$transaction.mockImplementation(
     async (cb: (tx: typeof mockDb) => unknown) => cb(mockDb)
   );
+});
+
+describe('createCodeReport: the problem case', () => {
+  it('opens a case of the report kind, with the contract payment window', async () => {
+    mockDb.resellerCode.findUnique.mockResolvedValue(
+      genuine({
+        contract: {
+          status: 'ACTIVE',
+          endDate: new Date('2099-01-01T00:00:00.000Z'),
+          remittanceSlaHours: 72,
+        },
+      })
+    );
+    await report();
+    expect(mockOpenCase).toHaveBeenCalledWith(mockDb, {
+      buyerUserId: 'buyer-1',
+      resellerId: 'res-1',
+      kind: 'CANCELLED',
+      codeId: 'code-1',
+      codeLast4: 'GHJK',
+      handle: 'TON',
+      remittanceSlaHours: 72,
+      now: expect.any(Date),
+    });
+  });
+
+  it('links a fake code to the reseller whose name it carries, only once they have signed', async () => {
+    mockDb.resellerCode.findUnique.mockResolvedValue(null);
+    await report({ rawCode: 'DAVIN-TON-ZZZZ' });
+    // someone without a signed contract is not a reseller: nothing to owe
+    expect(mockDb.resellerProfile.findFirst).toHaveBeenCalledWith({
+      where: {
+        partnerHandle: 'TON',
+        contracts: { some: { signedAt: { not: null } } },
+      },
+      select: { id: true },
+    });
+    expect(mockOpenCase.mock.calls[0][1]).toMatchObject({
+      resellerId: 'res-1',
+      kind: 'NOT_FOUND',
+      codeId: null,
+      codeLast4: 'ZZZZ',
+      remittanceSlaHours: 48,
+    });
+  });
+
+  it('leaves the case without a reseller when nobody holds the name', async () => {
+    mockDb.resellerCode.findUnique.mockResolvedValue(null);
+    mockDb.resellerProfile.findFirst.mockResolvedValue(null);
+    await report({ rawCode: 'DAVIN-TON-ZZZZ' });
+    expect(mockOpenCase.mock.calls[0][1]).toMatchObject({ resellerId: null });
+  });
+
+  it('opens no case while claim on redeem is off', async () => {
+    mockClaimEnabled.mockResolvedValue(false);
+    await report();
+    expect(mockDb.resellerCodeReport.create).toHaveBeenCalled();
+    expect(mockOpenCase).not.toHaveBeenCalled();
+  });
 });
 
 describe('createCodeReport', () => {
@@ -285,5 +364,14 @@ describe('listCodeReports', () => {
       'upheld',
       'dismissed',
     ]);
+  });
+});
+
+describe('createCodeReport: a report already open', () => {
+  it('still opens the problem case, so a closed one does not leave the buyer stuck', async () => {
+    mockDb.resellerCodeReport.findFirst.mockResolvedValue({ id: 'rep-0' });
+    await expect(report()).resolves.toEqual({ reportId: 'rep-0' });
+    expect(mockDb.resellerCodeReport.create).not.toHaveBeenCalled();
+    expect(mockOpenCase).toHaveBeenCalled();
   });
 });

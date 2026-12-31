@@ -37,7 +37,7 @@ export type ReportTarget = { rawCode: string } | { codeId: string };
 const fieldClass =
   'w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground';
 
-function SellerBlock({
+export function SellerBlock({
   seller,
   typed,
 }: {
@@ -100,7 +100,13 @@ function SellerBlock({
   );
 }
 
-function ReportForm({ target }: { target: ReportTarget }): React.ReactElement {
+function ReportForm({
+  target,
+  onReported,
+}: {
+  target: ReportTarget;
+  onReported?: () => void;
+}): React.ReactElement {
   const { t } = useLocale();
   const [seller, setSeller] = useState('');
   const [channel, setChannel] = useState('');
@@ -125,6 +131,7 @@ function ReportForm({ target }: { target: ReportTarget }): React.ReactElement {
         }),
       });
       setPhase(response.ok ? 'done' : 'failed');
+      if (response.ok) onReported?.();
     } catch {
       setPhase('failed');
     }
@@ -211,12 +218,15 @@ export function CodeWarning({
   typedCode,
   seller,
   target,
+  onReported,
 }: {
   kind: WarningKind;
   /** The text the buyer entered, shown back for comparison (unknown codes). */
   typedCode?: string;
   seller: SellerCard | null;
   target: ReportTarget;
+  /** Called once a report was accepted: it may have opened a problem case. */
+  onReported?: () => void;
 }): React.ReactElement {
   const { t } = useLocale();
   const copy = {
@@ -252,8 +262,14 @@ export function CodeWarning({
     >
       <h2 className="text-lg font-bold text-red-600">{title}</h2>
       <p className="break-words text-sm text-foreground">{body}</p>
+      <p className="text-sm font-medium text-foreground">
+        {t(
+          'redeem.warning.new_code',
+          'Ask your reseller for a new code and enter it here.'
+        )}
+      </p>
       <SellerBlock seller={seller} typed={kind === 'NOT_FOUND'} />
-      <ReportForm target={target} />
+      <ReportForm target={target} onReported={onReported} />
       <a href={SUPPORT_MAILTO} className="text-sm underline">
         {t('redeem.warning.support', 'Contact support')}
       </a>
@@ -264,8 +280,10 @@ export function CodeWarning({
 /** A registered code: waiting, or cancelled. `claim` null: registered, details unavailable. */
 export function ClaimNotice({
   claim,
+  onReported,
 }: {
   claim: ClaimStatusDto | null;
+  onReported?: () => void;
 }): React.ReactElement {
   const { t, formatDateTime } = useLocale();
 
@@ -275,6 +293,7 @@ export function ClaimNotice({
         kind="CANCELLED"
         seller={claim.seller}
         target={{ codeId: claim.codeId }}
+        onReported={onReported}
       />
     );
   }

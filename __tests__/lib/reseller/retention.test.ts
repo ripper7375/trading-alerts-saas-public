@@ -36,6 +36,8 @@ const mockExecuteRaw = jest.fn();
 const mockReviewDeleteMany = jest.fn();
 const mockReviewAggregate = jest.fn();
 const mockProfileUpdate = jest.fn();
+const mockCaseFindMany = jest.fn();
+const mockCaseUpdateMany = jest.fn();
 jest.mock('@/lib/db/prisma', () => {
   const prisma: Record<string, unknown> = {
     $queryRaw: (...a: unknown[]) => mockQueryRaw(...a),
@@ -85,6 +87,10 @@ jest.mock('@/lib/db/prisma', () => {
         return mockSettlementUpdateMany(...a);
       },
     },
+    resellerProblemCase: {
+      findMany: (...a: unknown[]) => mockCaseFindMany(...a),
+      updateMany: (...a: unknown[]) => mockCaseUpdateMany(...a),
+    },
     resellerAuditLog: {
       updateMany: (...a: unknown[]) => mockAuditUpdateMany(...a),
     },
@@ -130,6 +136,8 @@ beforeEach(() => {
   mockUploadDeleteMany.mockResolvedValue({ count: 1 });
   mockSampleFindMany.mockResolvedValue([]);
   mockSampleUpdateMany.mockResolvedValue({ count: 0 });
+  mockCaseFindMany.mockResolvedValue([]);
+  mockCaseUpdateMany.mockResolvedValue({ count: 1 });
   // no reviews of deleted accounts (the first query) and nothing to lock
   mockQueryRaw.mockResolvedValue([]);
   mockExecuteRaw.mockResolvedValue(0);
@@ -605,5 +613,72 @@ describe('reviews of deleted accounts (D15, D24)', () => {
       ) as string;
       expect(source).not.toMatch(/resellerCodeReport|claimedByUserId/);
     }
+  });
+});
+
+describe('problem case slips (90 days after the case closed)', () => {
+  const KEY = 'reseller-problem-slips/case-1/0123456789abcdef.png';
+
+  it('looks only at closed cases older than 90 days', async () => {
+    await runResellerRetention(NOW);
+    const cutoff = new Date(NOW.getTime() - RESELLER_RETENTION_DAYS * DAY);
+    expect(mockCaseFindMany.mock.calls[0]?.[0]?.where).toEqual({
+      slipKey: { not: null },
+      OR: [
+        {
+          status: { in: ['RESOLVED', 'GRANTED', 'REJECTED'] },
+          OR: [{ decidedAt: { lte: cutoff } }, { resolvedAt: { lte: cutoff } }],
+        },
+        // abandoned: never appealed, long after it could have been
+        {
+          status: 'OPEN',
+          slipUploadedAt: { lte: cutoff },
+          appealFrom: { lte: cutoff },
+        },
+      ],
+    });
+  });
+
+  it('deletes the image and keeps the hash', async () => {
+    mockCaseFindMany.mockResolvedValue([{ id: 'case-1', slipKey: KEY }]);
+    const result = await runResellerRetention(NOW);
+    expect(mockDeleteObject).toHaveBeenCalledWith(KEY);
+    expect(mockCaseUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'case-1', slipKey: KEY },
+      data: { slipKey: null, slipPurgedAt: NOW },
+    });
+    expect(result).toMatchObject({
+      problemSlipsDeleted: 1,
+      problemSlipsFailed: 0,
+    });
+  });
+
+  it('keeps the key when the image cannot be deleted, to try again', async () => {
+    mockCaseFindMany.mockResolvedValue([{ id: 'case-1', slipKey: KEY }]);
+    mockDeleteObject.mockRejectedValue(new Error('down'));
+    const result = await runResellerRetention(NOW);
+    expect(mockCaseUpdateMany).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      problemSlipsDeleted: 0,
+      problemSlipsFailed: 1,
+    });
+  });
+});
+
+describe('problem cases of deleted accounts', () => {
+  const KEY = 'reseller-problem-slips/case-7/0123456789abcdef.png';
+
+  it('removes the slip and the message as soon as the account is deleted', async () => {
+    mockQueryRaw.mockImplementation(async (sql: TemplateStringsArray) =>
+      sql.join('').includes('ResellerProblemCase')
+        ? [{ id: 'case-7', slipKey: KEY }]
+        : []
+    );
+    await runResellerRetention(NOW);
+    expect(mockDeleteObject).toHaveBeenCalledWith(KEY);
+    expect(mockCaseUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'case-7' },
+      data: { slipKey: null, slipPurgedAt: NOW, appealMessage: null },
+    });
   });
 });

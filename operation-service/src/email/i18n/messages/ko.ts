@@ -328,6 +328,21 @@ export const ko: EmailMessages = {
   'adminQueue.body':
     '확인할 결제: **{pendingPayments}**. 활성화를 기다리는 구매자: **{waitingBuyers}**.',
   'adminQueue.open': '활성화 대기열 열기',
+  'codeAppealFiled.subject':
+    '구매자가 리셀러 코드에 대해 이의를 제기했습니다 - DavinTrade',
+  'codeAppealFiled.heading': '새 이의 제기',
+  'codeAppealFiled.body':
+    '구매자가 결정을 기다리고 있습니다. 리셀러 이름: **{handle}**.',
+  'codeAppealFiled.open': '이의 제기 열기',
+  'codeAppealGranted.subject': '이의 제기가 받아들여졌습니다 - DavinTrade',
+  'codeAppealGranted.heading': '이의 제기가 받아들여졌습니다',
+  'codeAppealGranted.body':
+    'DavinTrade가 PRO **{days}**일 코드를 발급했습니다. 코드 등록 페이지에 있으니 그곳에 입력해 활성화하세요.',
+  'codeAppealRejected.subject': '이의 제기에 대한 답변 - DavinTrade',
+  'codeAppealRejected.heading': '이의 제기에 대한 답변',
+  'codeAppealRejected.body':
+    '이의 제기를 받아들일 수 없었습니다. 사유는 코드 등록 페이지에 표시됩니다.',
+  'codeAppeal.redeem': '코드 등록 페이지 열기',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': '계정이 정지되었습니다 - DavinTrade',
   'suspension.heading': '계정이 정지되었습니다',

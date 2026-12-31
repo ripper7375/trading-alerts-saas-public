@@ -622,3 +622,24 @@ describe('the Reviews tab (ratings and reviews)', () => {
     }
   });
 });
+
+describe('customers with an open problem (steps 4.5 and 6.5)', () => {
+  it('shows how many, and nothing about who', async () => {
+    Object.assign(base.inventory, { openProblemCases: 2 });
+    try {
+      mount();
+      await screen.findByTestId('reseller-contract');
+      expect(screen.getByTestId('reseller-problem-count')).toHaveTextContent(
+        'Customers with an open problem: 2'
+      );
+    } finally {
+      delete (base.inventory as Record<string, unknown>)['openProblemCases'];
+    }
+  });
+
+  it('says nothing when there is none', async () => {
+    mount();
+    await screen.findByTestId('reseller-contract');
+    expect(screen.queryByTestId('reseller-problem-count')).toBeNull();
+  });
+});

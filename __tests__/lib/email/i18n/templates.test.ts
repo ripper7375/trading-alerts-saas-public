@@ -27,6 +27,8 @@ import {
   buildPayoutDetailsChangedEmail,
   buildPlanSwitchScheduledEmail,
   buildResellerAdminQueueEmail,
+  buildResellerAppealDecidedEmail,
+  buildResellerAppealFiledEmail,
   buildResellerClaimClosedEmail,
   buildResellerCodeRedeemedEmail,
   buildResellerCodeReportedEmail,
@@ -85,6 +87,20 @@ const BUILDERS: Record<string, (locale: EmailLocale) => BuiltEmail> = {
       name: 'Ada',
       pendingPayments: 3,
       waitingBuyers: 2,
+    }),
+  resellerAppealFiled: (l) =>
+    buildResellerAppealFiledEmail(l, { name: 'Ada', handle: 'TON' }),
+  resellerAppealGranted: (l) =>
+    buildResellerAppealDecidedEmail(l, {
+      name: 'Ada',
+      granted: true,
+      days: 30,
+    }),
+  resellerAppealRejected: (l) =>
+    buildResellerAppealDecidedEmail(l, {
+      name: 'Ada',
+      granted: false,
+      days: null,
     }),
   sampleStarted: (l) =>
     buildSampleTrialStartedEmail(l, {
@@ -1266,4 +1282,33 @@ describe('the link used when NEXTAUTH_URL is unset', () => {
     const email = build(name);
     expect(email.html + email.text).not.toContain('tradingalerts.com');
   });
+});
+
+describe('the appeal e-mails (steps 4.5 and 6.5)', () => {
+  const locale: EmailLocale = { language: 'en-US' };
+
+  it('send the admin to the queue', () => {
+    const mail = buildResellerAppealFiledEmail(locale, {
+      name: 'Ada',
+      handle: 'TON',
+    });
+    expect(mail.html).toContain('/admin/resellers/problem-cases');
+    expect(mail.html).toContain('TON');
+  });
+
+  it.each([
+    [true, 30],
+    [false, null],
+  ])(
+    'send the buyer to /redeem and print no code or price (granted: %s)',
+    (granted, days) => {
+      const mail = buildResellerAppealDecidedEmail(locale, {
+        name: 'Ada',
+        granted,
+        days,
+      });
+      expect(mail.html).toContain('/redeem');
+      expect(`${mail.subject} ${mail.html}`).not.toMatch(/DTR-|DAVIN-|\$\d/);
+    }
+  );
 });

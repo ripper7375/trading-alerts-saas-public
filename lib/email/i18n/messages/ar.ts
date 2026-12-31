@@ -334,6 +334,20 @@ export const ar: EmailMessages = {
   'adminQueue.body':
     'دفعات بحاجة إلى التحقق: **{pendingPayments}**. مشترون بانتظار التفعيل: **{waitingBuyers}**.',
   'adminQueue.open': 'فتح قائمة التفعيل',
+  'codeAppealFiled.subject': 'اعترض مشترٍ بشأن رمز موزع - DavinTrade',
+  'codeAppealFiled.heading': 'اعتراض جديد',
+  'codeAppealFiled.body':
+    'يوجد مشترٍ في انتظار قرارك. اسم الموزع: **{handle}**.',
+  'codeAppealFiled.open': 'فتح الاعتراضات',
+  'codeAppealGranted.subject': 'قُبل اعتراضك - DavinTrade',
+  'codeAppealGranted.heading': 'قُبل اعتراضك',
+  'codeAppealGranted.body':
+    'أصدرت لك DavinTrade رمزًا لمدة **{days}** يومًا من PRO. تجده في صفحة الاستبدال: أدخله هناك لتفعيله.',
+  'codeAppealRejected.subject': 'ردّنا على اعتراضك - DavinTrade',
+  'codeAppealRejected.heading': 'ردّنا على اعتراضك',
+  'codeAppealRejected.body':
+    'تعذّر علينا قبول اعتراضك. السبب موضّح في صفحة الاستبدال.',
+  'codeAppeal.redeem': 'فتح صفحة الاستبدال',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'تم إيقاف حسابك - DavinTrade',
   'suspension.heading': 'تم إيقاف حسابك',

@@ -350,6 +350,22 @@ export const de: EmailMessages = {
   'adminQueue.body':
     'Zu prüfende Zahlungen: **{pendingPayments}**. Auf Aktivierung wartende Käufer: **{waitingBuyers}**.',
   'adminQueue.open': 'Aktivierungswarteschlange öffnen',
+  'codeAppealFiled.subject':
+    'Ein Käufer hat wegen eines Reseller-Codes Einspruch eingelegt - DavinTrade',
+  'codeAppealFiled.heading': 'Neuer Einspruch',
+  'codeAppealFiled.body':
+    'Ein Käufer wartet auf Ihre Entscheidung. Name des Resellers: **{handle}**.',
+  'codeAppealFiled.open': 'Einsprüche öffnen',
+  'codeAppealGranted.subject': 'Ihr Einspruch wurde angenommen - DavinTrade',
+  'codeAppealGranted.heading': 'Ihr Einspruch wurde angenommen',
+  'codeAppealGranted.body':
+    'DavinTrade hat Ihnen einen Code für **{days}** Tage PRO ausgestellt. Er steht auf der Einlöseseite: Geben Sie ihn dort ein, um ihn zu aktivieren.',
+  'codeAppealRejected.subject':
+    'Unsere Antwort auf Ihren Einspruch - DavinTrade',
+  'codeAppealRejected.heading': 'Unsere Antwort auf Ihren Einspruch',
+  'codeAppealRejected.body':
+    'Wir konnten Ihren Einspruch nicht annehmen. Den Grund finden Sie auf der Einlöseseite.',
+  'codeAppeal.redeem': 'Einlöseseite öffnen',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'Ihr Konto ist gesperrt - DavinTrade',
   'suspension.heading': 'Ihr Konto ist gesperrt',

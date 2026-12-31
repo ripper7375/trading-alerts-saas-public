@@ -48,11 +48,14 @@ const suite = enabled ? describe : describe.skip;
 jest.mock('server-only', () => ({}));
 const mockClaiming = { value: false };
 jest.mock('@/lib/reseller/config', () => ({
+  isResellerClaimEnabled: async () => mockClaiming.value,
   getResellerSettings: async () => ({
     effectiveEnabled: true,
     settings: {
       claimEnabled: mockClaiming,
       buyerMaxWaitingClaims: { value: 3 },
+      codeDurationDays: { value: 30 },
+      remittanceSlaHours: { value: 48 },
     },
   }),
 }));
@@ -81,6 +84,9 @@ jest.mock('@/lib/db/prisma', () => {
 
 import { prisma } from '@/lib/db/prisma';
 import { activateClaimedCode } from '@/lib/reseller/activation';
+import { decideAppeal } from '@/lib/reseller/case-admin-ops';
+import { createCodeReport } from '@/lib/reseller/code-reports';
+import { redeemReplacementCode } from '@/lib/reseller/replacement-redeem';
 import { redeemResellerCode } from '@/lib/reseller/redeem';
 
 const RUN = randomBytes(4).toString('hex');
@@ -575,6 +581,14 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
     expect(claimed['status']).toBe('PENDING_PAYMENT');
     expect(claimed['claimedByUserId']).toBe(winner);
     expect(claimed['soldReportedAt']).not.toBeNull();
+    // One open problem case, for the winner only: the appeal date is already set.
+    const cases = await db.query(
+      'SELECT "buyerUserId", "status", "kind" FROM "ResellerProblemCase" WHERE "codeId" = $1',
+      [claimed['id']]
+    );
+    expect(cases.rows).toEqual([
+      { buyerUserId: winner, status: 'OPEN', kind: 'LOCKED' },
+    ]);
 
     // Funded: the other buyer is still refused, the claimant redeems.
     await update('ResellerCode', claimed['id'] as string, {
@@ -631,5 +645,165 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
     const row = await codeRow(code);
     expect(row['status']).toBe('REDEEMED');
     expect(row['redeemedByUserId']).toBe(buyer);
+  });
+
+  it('an accepted appeal cancels the old code and records the debt, and its DTR code gives PRO once', async () => {
+    const g = await seedGround();
+    await update('ResellerProfile', g.resellerId, { status: 'ACTIVE' });
+    await update('ResellerContract', g.contractId, {
+      status: 'ACTIVE',
+      signedAt: NOW,
+      signedDocumentKey: 'reseller-contracts/test.pdf',
+    });
+    mockClaiming.value = true;
+    const buyer = await newUser();
+    const admin = await newUser();
+    const code = await pendingCode(g);
+    await redeemResellerCode({ userId: buyer, rawCode: code, now: NOW });
+
+    const caseRows = async (): Promise<Row[]> =>
+      (
+        await db.query(
+          'SELECT * FROM "ResellerProblemCase" WHERE "buyerUserId" = $1',
+          [buyer]
+        )
+      ).rows as Row[];
+    const id = (await caseRows())[0]!['id'] as string;
+    await update('ResellerProblemCase', id, {
+      status: 'APPEALED',
+      appealedAt: NOW,
+      appealMessage: 'still locked',
+    });
+
+    const { replacementCode } = await decideAppeal({
+      caseId: id,
+      adminId: admin,
+      decision: 'GRANT',
+      reason: '',
+      ipAddress: null,
+    });
+
+    // The guard trigger and the CHECK constraints let all of it through.
+    expect(await codeRow(code)).toMatchObject({
+      status: 'REVOKED',
+      claimedByUserId: null,
+      claimedAt: null,
+    });
+    const [granted] = await caseRows();
+    expect(granted).toMatchObject({
+      status: 'GRANTED',
+      replacementCode,
+      replacementDays: 30,
+    });
+    expect(String(granted!['debtUsd'])).toBe('8.00');
+
+    const redeemIt = () =>
+      redeemReplacementCode({
+        userId: buyer,
+        rawCode: replacementCode!,
+        now: NOW,
+      });
+    expect(await redeemIt()).toMatchObject({ ok: true, durationDays: 30 });
+    expect(await redeemIt()).toMatchObject({
+      ok: false,
+      code: 'CODE_ALREADY_REDEEMED',
+    });
+  });
+
+  it('an accepted appeal cancels every locked code the buyer registered, so no second pass follows', async () => {
+    const g = await seedGround();
+    await update('ResellerProfile', g.resellerId, { status: 'ACTIVE' });
+    await update('ResellerContract', g.contractId, {
+      status: 'ACTIVE',
+      signedAt: NOW,
+      signedDocumentKey: 'reseller-contracts/test.pdf',
+    });
+    mockClaiming.value = true;
+    const buyer = await newUser();
+    const admin = await newUser();
+    const first = await pendingCode(g);
+    const replacement = await pendingCode(g);
+    await redeemResellerCode({ userId: buyer, rawCode: first, now: NOW });
+    await redeemResellerCode({ userId: buyer, rawCode: replacement, now: NOW });
+
+    const cases = (
+      await db.query(
+        'SELECT * FROM "ResellerProblemCase" WHERE "buyerUserId" = $1',
+        [buyer]
+      )
+    ).rows as Row[];
+    // one live case per reseller, however many codes are locked
+    expect(cases).toHaveLength(1);
+    const id = cases[0]!['id'] as string;
+    await update('ResellerProblemCase', id, {
+      status: 'APPEALED',
+      appealedAt: NOW,
+      appealMessage: 'both still locked',
+    });
+
+    await decideAppeal({
+      caseId: id,
+      adminId: admin,
+      decision: 'GRANT',
+      reason: '',
+      ipAddress: null,
+    });
+
+    for (const code of [first, replacement]) {
+      expect(await codeRow(code)).toMatchObject({
+        status: 'REVOKED',
+        claimedByUserId: null,
+      });
+    }
+  });
+
+  it('never records a debt against a name whose contract was not signed', async () => {
+    const g = await seedGround(); // the contract stays a draft
+    mockClaiming.value = true;
+    const admin = await newUser();
+    const reportFake = async (tail: string): Promise<Row> => {
+      const buyer = await newUser();
+      await createCodeReport({
+        userId: buyer,
+        rawCode: `DAVIN-${g.handle}-${tail}`,
+        sellerContact: 'a chat account',
+      });
+      return (
+        await db.query(
+          'SELECT * FROM "ResellerProblemCase" WHERE "buyerUserId" = $1',
+          [buyer]
+        )
+      ).rows[0] as Row;
+    };
+
+    const unsigned = await reportFake('ZZZZZZZZZZ');
+    expect(unsigned['resellerId']).toBeNull();
+    await update('ResellerProblemCase', unsigned['id'] as string, {
+      status: 'APPEALED',
+      appealedAt: NOW,
+      appealMessage: 'fake code',
+    });
+    await decideAppeal({
+      caseId: unsigned['id'] as string,
+      adminId: admin,
+      decision: 'GRANT',
+      reason: '',
+      ipAddress: null,
+    });
+    const granted = (
+      await db.query('SELECT * FROM "ResellerProblemCase" WHERE "id" = $1', [
+        unsigned['id'],
+      ])
+    ).rows[0] as Row;
+    expect(granted).toMatchObject({ status: 'GRANTED', debtUsd: null });
+
+    // once they have signed, the same name is theirs to answer for
+    await update('ResellerContract', g.contractId, {
+      status: 'ACTIVE',
+      signedAt: NOW,
+      signedDocumentKey: 'reseller-contracts/test.pdf',
+    });
+    const signed = await reportFake('YYYYYYYYYY');
+    expect(signed['resellerId']).toBe(g.resellerId);
   });
 });

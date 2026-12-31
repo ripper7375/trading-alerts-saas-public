@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-30
+updated_at: 2026-12-31
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -94,6 +94,18 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2026-12-31 reseller-problem-cases -->
+
+> **Reseller problem cases are in [PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740), not merged (2026-12-31).**
+> **Needs from Davin:** merge the pull request; the decisions, and the conditions before the switch, are in the
+> [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md). `20261231000000_reseller_problem_cases` is
+> applied to production (2026-12-31).
+> **Changed & verified:** a buyer whose code does not work gets a case on `/redeem` (slip, appeal), an Admin accepts or
+> rejects it, an accepted appeal issues a 30-day DavinTrade code, cancels the locked codes and records the debt. `TZ=UTC npm run
+test:ci`: 31,264 passed, 0 failed, 107 skipped; tsc clean; lint 0 errors; build succeeds; real-database spec 13/13.
+> **Unconfirmed / found:** nothing was opened in a browser; the slip upload never reached real storage; no native reader
+> saw the translations; production grants were not checked; the public `/reseller` texts are not written.
+
 <!-- session 2026-12-31 user-ban-ub5-complete -->
 
 > **User ban: the sign-up restriction (UB-5) is in Production, switched off (2026-12-31).**
@@ -107,16 +119,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** register, social sign-in, the Terminate dialog and the two new Admin tabs were not clicked
 > through in a browser; the restriction has not run with a switch on in Production; the new privacy texts are live but
 > not read by a lawyer. Test counts are the build sessions' reports, not re-run here.
-
-<!-- session 2026-12-30 free-sample-review-t2 -->
-
-> **Free-sample review (T2) is in Production, switched off (2026-12-30).**
-> **Needs from Davin:** nothing until the switch is wanted; the conditions are in [waiting-on](./waiting-on.md).
-> **Changed & verified:** PRs #731 (`840c827da`), #732 (`94cad5075`), #733 (`94c24f3ee`) and #734 (`e601878e5`) are
-> merged; all 6 deployment statuses of the #734 merge commit are success, and `/`, `/login` and `/privacy` answered 200.
-> The review records findings for Admin, an Admin can end or restore an extra free sample, `/redeem` asks for consent,
-> and Privacy and Terms carry new texts. Automatic actions exist only in `trial_abuse.mode` = `enforce`; the default is
-> `off`. No migration and no grant in the four.
-> **Unconfirmed / found:** the new Admin screens were never opened in a browser; the job has not run with the mode on;
-> production database grants were not checked; no full redemption was run in a browser; no native speaker read the
-> translations. The Privacy effective date stays 7 December 2026 (Davin, 2026-12-30).

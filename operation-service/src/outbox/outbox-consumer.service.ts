@@ -39,6 +39,8 @@ import {
   sendPlanSwitchScheduledEmail,
   sendPrepaidExpiringReminderEmail,
   sendResellerAdminQueueEmail,
+  sendResellerAppealDecidedEmail,
+  sendResellerAppealFiledEmail,
   sendResellerClaimClosedEmail,
   sendResellerCodeRedeemedEmail,
   sendResellerCodeReportedEmail,
@@ -122,6 +124,9 @@ const KNOWN_EVENT_TYPES = new Set([
   'RESELLER_CLAIM_CLOSED',
   'RESELLER_CODE_REPORTED',
   'RESELLER_ADMIN_QUEUE',
+  // Problem cases: an appeal filed (admins) and decided (the buyer). No code, no price.
+  'RESELLER_APPEAL_FILED',
+  'RESELLER_APPEAL_DECIDED',
 ]);
 
 const REPORT_KINDS = new Set(['NOT_FOUND', 'CANCELLED', 'USED_BY_ANOTHER']);
@@ -171,6 +176,21 @@ const CLAIM_NOTICES: Partial<
     const handle = textOf(payload['handle']);
     return (email, name) =>
       sendResellerCodeReportedEmail(email, name, kind, handle);
+  },
+  RESELLER_APPEAL_FILED: (payload) => {
+    const handle = textOf(payload['partnerHandle']);
+    return (email, name) => sendResellerAppealFiledEmail(email, name, handle);
+  },
+  RESELLER_APPEAL_DECIDED: (payload) => {
+    const decision = textOf(payload['decision']);
+    if (decision === 'REJECT') {
+      return (email, name) =>
+        sendResellerAppealDecidedEmail(email, name, false, null);
+    }
+    const days = countOf(payload['days']);
+    return decision === 'GRANT' && days !== null
+      ? (email, name) => sendResellerAppealDecidedEmail(email, name, true, days)
+      : null;
   },
   RESELLER_ADMIN_QUEUE: (payload) => {
     const payments = countOf(payload['pendingPayments']);

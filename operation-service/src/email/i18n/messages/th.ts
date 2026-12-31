@@ -343,6 +343,21 @@ export const th: EmailMessages = {
   'adminQueue.body':
     'การชำระเงินที่ต้องตรวจ: **{pendingPayments}** ผู้ซื้อที่รอเปิดใช้งาน: **{waitingBuyers}**',
   'adminQueue.open': 'เปิดคิวการเปิดใช้งาน',
+  'codeAppealFiled.subject':
+    'ลูกค้ายื่นอุทธรณ์เรื่องโค้ดของตัวแทนจำหน่าย - DavinTrade',
+  'codeAppealFiled.heading': 'คำอุทธรณ์ใหม่',
+  'codeAppealFiled.body':
+    'มีลูกค้ารอคำตัดสินของคุณ ชื่อตัวแทนจำหน่าย: **{handle}**',
+  'codeAppealFiled.open': 'เปิดรายการอุทธรณ์',
+  'codeAppealGranted.subject': 'คำอุทธรณ์ของคุณได้รับอนุมัติ - DavinTrade',
+  'codeAppealGranted.heading': 'คำอุทธรณ์ของคุณได้รับอนุมัติ',
+  'codeAppealGranted.body':
+    'DavinTrade ออกโค้ด PRO **{days}** วันให้คุณแล้ว ดูได้ที่หน้าแลกโค้ด กรอกที่หน้านั้นเพื่อเปิดใช้งาน',
+  'codeAppealRejected.subject': 'คำตอบเรื่องคำอุทธรณ์ของคุณ - DavinTrade',
+  'codeAppealRejected.heading': 'คำตอบเรื่องคำอุทธรณ์ของคุณ',
+  'codeAppealRejected.body':
+    'เราไม่สามารถอนุมัติคำอุทธรณ์ของคุณได้ ดูเหตุผลได้ที่หน้าแลกโค้ด',
+  'codeAppeal.redeem': 'เปิดหน้าแลกโค้ด',
   // ── Account suspension (UB-4d) ──
   'suspension.subject': 'บัญชีของคุณถูกระงับ - DavinTrade',
   'suspension.heading': 'บัญชีของคุณถูกระงับ',

@@ -66,6 +66,11 @@ jest.mock('@/lib/security/turnstile', () => ({
   verifyTurnstile: (...a: unknown[]) => mockVerifyTurnstile(...a),
 }));
 
+const mockReplacement = jest.fn();
+jest.mock('@/lib/reseller/replacement-redeem', () => ({
+  redeemReplacementCode: (...a: unknown[]) => mockReplacement(...a),
+}));
+
 import { NextRequest } from 'next/server';
 
 import { POST } from '@/app/api/reseller/redeem/route';
@@ -824,5 +829,39 @@ describe('the invitation to rate in a redeem answer', () => {
     const body = await answerFor(passed);
     expect(body).toMatchObject({ ok: true, tier: 'PRO' });
     expect(body).not.toHaveProperty('review');
+  });
+});
+
+describe('a DavinTrade replacement code (DTR-)', () => {
+  it('goes to its own redeemer, however it was typed', async () => {
+    mockReplacement.mockResolvedValue({
+      ok: true,
+      tier: 'PRO',
+      expiresAt: new Date('2027-02-01T00:00:00.000Z'),
+      durationDays: 30,
+      stacked: false,
+      carriedDays: 0,
+      resellerId: '',
+    });
+    const { status, body } = await call(request({ code: ' dtr-ab2cd3ef4g ' }));
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ ok: true, tier: 'PRO', durationDays: 30 });
+    expect(mockReplacement).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'u1', rawCode: ' dtr-ab2cd3ef4g ' })
+    );
+    expect(mockRedeem).not.toHaveBeenCalled();
+    expect(mockSample).not.toHaveBeenCalled();
+  });
+
+  it('answers a refusal without a seller card', async () => {
+    mockReplacement.mockResolvedValue({
+      ok: false,
+      code: 'CODE_INVALID',
+      status: 404,
+    });
+    mockClaimsOn.mockResolvedValue(true);
+    const { status, body } = await call(request({ code: 'DTR-AB2CD3EF4G' }));
+    expect(status).toBe(404);
+    expect(body).toEqual({ ok: false, code: 'CODE_INVALID' });
   });
 });

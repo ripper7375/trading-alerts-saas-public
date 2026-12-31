@@ -221,6 +221,7 @@ export async function buildResellerDashboard(
     videoRows,
     claimRows,
     waitingCustomers,
+    openProblemCases,
   ] = await Promise.all([
     // the live contract if there is one, else the latest by start date
     prisma.resellerContract.findFirst({
@@ -285,6 +286,10 @@ export async function buildResellerDashboard(
         claimedByUserId: { not: null },
         status: { in: [...CODE_VISIBLE_STATUSES] },
       },
+    }),
+    // How many buyers have an open problem with a code of theirs: a count, never who.
+    prisma.resellerProblemCase.count({
+      where: { resellerId, status: { in: ['OPEN', 'APPEALED'] } },
     }),
   ]);
 
@@ -388,6 +393,7 @@ export async function buildResellerDashboard(
       revoked: counts['REVOKED'] ?? 0,
       expired: counts['EXPIRED'] ?? 0,
       waitingCustomers,
+      openProblemCases,
     },
     canPayByCard:
       contract?.status === 'ACTIVE' && (counts['PENDING_PAYMENT'] ?? 0) > 0,
