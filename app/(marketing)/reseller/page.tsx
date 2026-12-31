@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { localizedMetadata } from '@/lib/i18n/server-metadata';
 import { getServerLocaleTools } from '@/lib/i18n/server-translator';
 import {
+  getResellerSettings,
   isResellerClaimEnabled,
   isResellerProgramEnabled,
 } from '@/lib/reseller/config';
@@ -106,8 +107,14 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
     text: t('reseller.landing.step5_text'),
   };
 
+  // The length of the code DavinTrade may give for an accepted appeal.
+  const appealDays = claimOn
+    ? ((await getResellerSettings()).settings.codeDurationDays.value as number)
+    : 0;
+
   // With claim on redeem the customer gets the code before the wholesale payment, and PRO starts
-  // by itself. Without it the code is delivered only once it is unlocked.
+  // by itself; a code that does not work can be appealed. Without it the code is delivered only
+  // once it is unlocked.
   const delivery: Step[] = claimOn
     ? [
         {
@@ -116,12 +123,26 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
           title: t('reseller.landing.send_title'),
           text: t('reseller.landing.send_text'),
         },
+        {
+          flow: ['customer', 'you'],
+          lanes: LANES.sale,
+          title: t('reseller.landing.problem_title'),
+          text: t('reseller.landing.problem_text'),
+        },
         payWholesale,
         {
           flow: ['davintrade', 'customer'],
           lanes: LANES.all,
           title: t('reseller.landing.auto_title'),
           text: t('reseller.landing.auto_text'),
+        },
+        {
+          flow: ['customer', 'davintrade'],
+          lanes: LANES.all,
+          title: t('reseller.landing.appeal_title'),
+          text: fill(t('reseller.landing.appeal_text'), {
+            days: count(appealDays),
+          }),
         },
       ]
     : [

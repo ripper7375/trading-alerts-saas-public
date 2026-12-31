@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 
 import { DirectoryView } from '@/components/reseller/directory/directory-view';
 import {
+  getResellerSettings,
+  isResellerClaimEnabled,
   isResellerProgramEnabled,
   isResellerReviewsEnabled,
 } from '@/lib/reseller/config';
@@ -55,6 +57,10 @@ export default async function ResellerDirectoryPage({
 
   const countries = await listDirectoryCountries();
   const reviews = await isResellerReviewsEnabled();
+  // How a code that does not work is appealed: said only while claim on redeem is on.
+  const appealDays = (await isResellerClaimEnabled())
+    ? ((await getResellerSettings()).settings.codeDurationDays.value as number)
+    : null;
   if (!parsed.success) {
     return (
       <DirectoryView
@@ -65,6 +71,7 @@ export default async function ResellerDirectoryPage({
           country: firstValue(raw['country']) ?? '',
         }}
         reviews={reviews}
+        appealDays={appealDays}
       />
     );
   }
@@ -83,6 +90,7 @@ export default async function ResellerDirectoryPage({
       }}
       result={result}
       reviews={reviews}
+      appealDays={appealDays}
     />
   );
 }

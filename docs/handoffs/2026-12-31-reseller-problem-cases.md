@@ -26,6 +26,19 @@ Design and plan are in `D:\SaaS\davintrade-reseller-program\` (untracked):
 - A slip is deleted 90 days after its case closes, when a case is abandoned, or when the account is
   deleted.
 
+## Public texts (plan Task 10, built 2026-12-31)
+
+- `/reseller`: two new steps, numbered in one sequence with the rest (Davin, 2026-12-31: "4.5" and
+  "6.5" are internal names only): 6 the code does not work, 9 the customer appeals. They and the
+  directory notice show only while `reseller_claim_enabled` is on.
+- `/privacy`: the payment slip paragraph is always shown, because a case opened before the switch is
+  turned off keeps its slip. Counsel approved the earlier wording of this page, not this paragraph.
+  The effective date was not changed.
+- The page does not say that an accepted appeal becomes the reseller's debt: that waits for the
+  rewritten clause 3.5.
+- The 18 non-English translations are drafts no native reader has seen.
+- Not opened in a browser.
+
 ## Database
 
 `prisma/migrations/20261231000000_reseller_problem_cases/migration.sql` was **applied to production on 2026-12-31** by Davin
@@ -43,9 +56,8 @@ retention job deletes them.
 2. Merge. Done on 2026-12-31: the monolith, `operation-service` and its worker deployed successfully.
 3. A lawyer rewrites Reseller Agreement clause 3.5 (Thai and English) and adds the reseller's duty to
    repay DavinTrade. Templates are updated and resellers sign.
-4. Public texts (plan Task 10, not built): `/reseller` steps 4.5 and 6.5, the dispute notice in the
-   Reseller Directory, and privacy text for the slips. It waits for the uncommitted clip work on the
-   `/reseller` page to land.
+4. Public texts (plan Task 10): built on branch `claude/reseller-public-texts-d83fa8`. Davin approved
+   the Thai and English wording on 2026-12-31; the lawyer has not read it. See "Public texts" below.
 5. Walk through `/redeem` (phone width, Arabic) and both Admin screens in a browser, with a real slip.
 6. Only then turn `reseller_claim_enabled` on. No case is created while it is off.
 

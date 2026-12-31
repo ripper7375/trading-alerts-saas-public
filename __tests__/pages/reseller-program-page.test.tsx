@@ -28,6 +28,9 @@ jest.mock('@/lib/i18n/server-translator', () => ({
 jest.mock('@/lib/reseller/config', () => ({
   isResellerProgramEnabled: jest.fn(),
   isResellerClaimEnabled: jest.fn(),
+  getResellerSettings: jest.fn(async () => ({
+    settings: { codeDurationDays: { value: 30 } },
+  })),
 }));
 jest.mock('@/lib/sample-code/config', () => ({
   getSampleCodeSettings: jest.fn(),

@@ -67,6 +67,19 @@ describe('DirectoryView', () => {
     expect(screen.queryByRole('search')).toBeNull();
   });
 
+  it('says how a code that does not work is appealed, only while it can be', () => {
+    const { unmount } = mount(<DirectoryView state="disabled" />);
+    expect(screen.getByRole('complementary')).not.toHaveTextContent('appeal');
+    unmount();
+
+    mount(<DirectoryView state="disabled" appealDays={30} />);
+    const notice = screen.getByRole('complementary');
+    expect(notice).toHaveTextContent('ask your reseller for a new one');
+    expect(notice).toHaveTextContent('appeal to DavinTrade on that page');
+    expect(notice).toHaveTextContent('a 30-day PRO code or reject');
+    expect(notice).toHaveTextContent('We do not promise a refund.');
+  });
+
   it('renders a verified card with the public profile only', () => {
     mount(
       <DirectoryView
