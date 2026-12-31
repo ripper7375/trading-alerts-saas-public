@@ -79,7 +79,7 @@ describe('attachSlip', () => {
     expect(where).toEqual({
       id: 'case-1',
       buyerUserId: 'buyer-1',
-      status: { in: ['OPEN', 'APPEALED'] },
+      status: 'OPEN',
       slipKey: null,
     });
     expect(mockPut).toHaveBeenCalledWith(
@@ -127,6 +127,18 @@ describe('attachSlip', () => {
       expect(mockPut).not.toHaveBeenCalled();
     }
   );
+
+  it('refuses once the appeal is sent, so what the admin reads cannot be swapped', async () => {
+    mockDb.resellerProblemCase.findFirst.mockResolvedValue(
+      row({ status: 'APPEALED' })
+    );
+    await expect(attach()).rejects.toMatchObject({
+      status: 409,
+      code: 'SLIP_LOCKED',
+    });
+    expect(mockDb.resellerProblemCase.updateMany).not.toHaveBeenCalled();
+    expect(mockPut).not.toHaveBeenCalled();
+  });
 
   it('deletes the replaced image once the new one is stored', async () => {
     mockDb.resellerProblemCase.findFirst.mockResolvedValue(

@@ -12,6 +12,8 @@ Design and plan are in `D:\SaaS\davintrade-reseller-program\` (untracked):
   redeem); a fake, cancelled or used code when it is reported. One live case per buyer and reseller.
 - `/redeem` shows the case: the appeal date (first 10:00 ICT activation after the reseller's payment
   window), the payment slip upload (private storage, with a consent tick) and the appeal message.
+  The slip can be replaced until the appeal is sent, then it is locked. To send another after a
+  rejection, the buyer enters or reports the code again, which opens a new case.
 - Admin, `/admin/resellers/problem-cases`: accept or reject. Accepting issues a DavinTrade `DTR-` code
   (30 days, for that buyer only), cancels the buyer's locked codes of that reseller, and can record the
   wholesale price as the reseller's debt. No code is ever unlocked without money.
@@ -67,6 +69,9 @@ Run on 2026-12-31 in the branch's worktree:
 - `redeem.pg.spec.ts` on a scratch PostgreSQL 18: 12 of 12, including both appeal cases.
 - A fresh reviewer read the whole branch: 1 critical, 5 important and 7 minor findings. All were fixed
   except one minor, listed under "Known limits".
+- After that run: the slip was locked at appeal, "the reseller owes" became ticked by default and one
+  buyer line was reworded. The touched suites ran again (8,368 passed, 0 failed), with `tsc` and lint
+  clean; the full suite and the build did not.
 
 ## Not verified
 
@@ -78,7 +83,8 @@ Run on 2026-12-31 in the branch's worktree:
 
 - Accepting an appeal also cancels the buyer's other locked codes of that reseller, so one payment cannot
   become two passes. The Admin can untick this for a separate purchase.
-- "The reseller owes" is not ticked for a code that does not exist: the name in it is only typed.
+- "The reseller owes" is ticked by default (Davin, 2026-12-31). For a code that does not exist the
+  screen says to check the slip, because the name in it is only typed.
 - Any Admin can cancel a debt recorded by mistake. The amount stays in the audit log.
 - A code that another buyer holds is never cancelled.
 - After an accepted appeal the buyer can still rate the reseller.
@@ -87,4 +93,3 @@ Run on 2026-12-31 in the branch's worktree:
 
 - Reopening a closed case does not repeat the checks a new registration has.
 - A slip image that appears on several cases is shown to the Admin, not blocked.
-- A buyer can replace the slip while the appeal waits. Each Admin view is recorded.

@@ -75,8 +75,7 @@ function Decision({
   }) => void;
 }): React.ReactElement {
   const [reason, setReason] = useState('');
-  // A code that does not exist may carry anyone's name: the admin ticks this on purpose.
-  const [owes, setOwes] = useState(item.kind !== 'NOT_FOUND');
+  const [owes, setOwes] = useState(true);
   const [cancelOthers, setCancelOthers] = useState(true);
   const send = (decision: 'GRANT' | 'REJECT'): void =>
     onDecide({
@@ -96,6 +95,12 @@ function Decision({
           />
           The reseller owes for this code
         </label>
+      ) : null}
+      {item.resellerId && item.kind === 'NOT_FOUND' ? (
+        <p className="text-sm text-muted-foreground">
+          This code is not in our system. Check that the slip names this
+          reseller, or untick.
+        </p>
       ) : null}
       {item.otherLockedCodes.length > 0 ? (
         <label className="flex items-center gap-2 text-sm">

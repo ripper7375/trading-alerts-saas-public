@@ -1,6 +1,7 @@
 /**
  * The buyer's payment slip on a problem case (step 4.5): their proof that they paid the reseller.
  * Private storage, read by admins only, deleted 90 days after the case closes (`retention.ts`).
+ * It can be replaced only until the appeal is sent: the admin judges the image it was sent with.
  *
  * @module lib/reseller/problem-slips
  */
@@ -42,6 +43,13 @@ export async function attachSlip(input: {
   if (!LIVE_CASE_STATUSES.includes(found.status as CaseStatus)) {
     throw new AdminApiError(409, 'CASE_CLOSED', 'This case is closed');
   }
+  if (found.status !== 'OPEN') {
+    throw new AdminApiError(
+      409,
+      'SLIP_LOCKED',
+      'The slip cannot change after the appeal is sent'
+    );
+  }
 
   const image = checkSlipImage(bytes);
   if (!image.ok) {
@@ -62,7 +70,7 @@ export async function attachSlip(input: {
     where: {
       id: caseId,
       buyerUserId: userId,
-      status: { in: LIVE_CASE_STATUSES },
+      status: 'OPEN',
       // still the slip just read: a parallel upload would otherwise leave an object with no row
       slipKey: found.slipKey,
     },

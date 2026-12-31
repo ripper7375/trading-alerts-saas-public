@@ -5640,7 +5640,7 @@
   "redeem.case.copied": "คัดลอกแล้ว",
   "redeem.case.copy": "คัดลอกโค้ด",
   "redeem.case.resolved": "ปิดเรื่องแล้ว: โค้ดใหม่จากตัวแทนจำหน่ายรายนี้ใช้งานได้",
-  "redeem.case.resolved_own": "ปิดเรื่องแล้ว: โค้ดของคุณใช้งานได้แล้ว",
+  "redeem.case.resolved_own": "ปิดเรื่องแล้ว: โค้ดของคุณเปิดใช้งานแล้ว",
   "redeem.case.reopen": "โค้ดนั้นไม่ใช่โค้ดทดแทน",
   "redeem.waiting.title": "ลงทะเบียนโค้ดแล้ว รอการเปิดใช้งาน",
   "redeem.waiting.code": "โค้ดที่ลงท้ายด้วย {last4}",

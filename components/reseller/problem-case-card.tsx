@@ -255,7 +255,9 @@ function CaseCard({
         </p>
       ) : null}
 
-      {live ? <SlipForm item={item} onDone={onChange} /> : null}
+      {item.status === 'OPEN' ? (
+        <SlipForm item={item} onDone={onChange} />
+      ) : null}
 
       {item.status === 'OPEN' && item.canAppeal ? (
         <AppealForm item={item} onDone={onChange} />
@@ -309,7 +311,10 @@ function CaseCard({
                   'redeem.case.resolved',
                   'Closed: a new code from this reseller worked.'
                 )
-              : t('redeem.case.resolved_own', 'Closed: your code works now.')}
+              : t(
+                  'redeem.case.resolved_own',
+                  'Closed: your code was activated.'
+                )}
           </p>
           {item.canReopen ? (
             <Button

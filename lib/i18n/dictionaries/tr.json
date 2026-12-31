@@ -5640,7 +5640,7 @@
   "redeem.case.copied": "Kopyalandı",
   "redeem.case.copy": "Kodu kopyala",
   "redeem.case.resolved": "Kapatıldı: bu satıcının yeni kodu çalıştı.",
-  "redeem.case.resolved_own": "Kapatıldı: kodunuz artık çalışıyor.",
+  "redeem.case.resolved_own": "Kapatıldı: kodunuz etkinleştirildi.",
   "redeem.case.reopen": "Yerine verilen kod o değildi",
   "redeem.waiting.title": "Kod kaydedildi, etkinleştirme bekleniyor",
   "redeem.waiting.code": "{last4} ile biten kod",

@@ -5640,7 +5640,7 @@
   "redeem.case.copied": "已複製",
   "redeem.case.copy": "複製兌換碼",
   "redeem.case.resolved": "已結案：該經銷商的新兌換碼可以使用。",
-  "redeem.case.resolved_own": "已結案：您的兌換碼現在可以使用。",
+  "redeem.case.resolved_own": "已結案：您的兌換碼已啟用。",
   "redeem.case.reopen": "那不是替換的兌換碼",
   "redeem.waiting.title": "兌換碼已登記，等待啟用",
   "redeem.waiting.code": "末碼 {last4} 的兌換碼",

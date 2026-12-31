@@ -216,7 +216,7 @@ describe('ProblemCases', () => {
     cases = [problem({ status: 'RESOLVED' })];
     show();
     expect(
-      await screen.findByText('Closed: your code works now.')
+      await screen.findByText('Closed: your code was activated.')
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'That was not the replacement' })
@@ -229,6 +229,15 @@ describe('ProblemCases', () => {
     expect(
       await screen.findByText('No authorized reseller has this name.')
     ).toBeInTheDocument();
+  });
+
+  it('offers no new slip once the appeal is sent', async () => {
+    cases = [problem({ status: 'APPEALED', hasSlip: true })];
+    show();
+    await screen.findByText(
+      'Your appeal is with DavinTrade. We will e-mail you the answer.'
+    );
+    expect(screen.queryByTestId('slip-file')).toBeNull();
   });
 
   it('never shows a price', async () => {

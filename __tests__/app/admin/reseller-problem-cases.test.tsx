@@ -164,13 +164,18 @@ describe('facts for the decision', () => {
     render(<ProblemCasesPage />);
   };
 
-  it('does not tick "owes" for a code that does not exist', async () => {
+  it('ticks "owes" for a code that does not exist too, and says why to look', async () => {
     show({ kind: 'NOT_FOUND' });
     expect(
       await screen.findByRole('checkbox', {
         name: 'The reseller owes for this code',
       })
-    ).not.toBeChecked();
+    ).toBeChecked();
+    expect(
+      screen.getByText(
+        'This code is not in our system. Check that the slip names this reseller, or untick.'
+      )
+    ).toBeInTheDocument();
   });
 
   it('offers to cancel the other locked codes the buyer holds', async () => {
