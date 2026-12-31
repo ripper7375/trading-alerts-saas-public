@@ -125,10 +125,12 @@ async function confirm(
 }
 
 describe('the Settings tab', () => {
-  it('shows the values in force, the mode read-only, and what the kill switch does not do', async () => {
+  it('shows the values in force and what the kill switch does not do', async () => {
     await open();
 
-    expect(screen.getByText('off')).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Detection mode' })
+    ).toHaveValue('off');
     expect(
       screen.getByText(
         'Takes effect with detection (UB-6). It does not stop manual bans or lift existing bans.'
@@ -137,7 +139,6 @@ describe('the Settings tab', () => {
     expect(screen.getByLabelText('Approvals needed')).toHaveValue('1');
     expect(screen.getByLabelText('Undo window (hours)')).toHaveValue(24);
     expect(screen.getByText('Kill switch is off.')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: /mode/i })).toBeNull();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
@@ -197,6 +198,39 @@ describe('the Settings tab', () => {
         )
       ).toHaveLength(2)
     );
+  });
+
+  it('offers only off and shadow, and sends the choice (UB-6a)', async () => {
+    const user = await open();
+    const select = screen.getByRole('combobox', { name: 'Detection mode' });
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.getAttribute('value'))
+    ).toEqual(['off', 'shadow']);
+
+    await user.selectOptions(select, 'shadow');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await confirm(user, 'Save settings', 'start recording');
+
+    await screen.findByText('Settings saved.');
+    expect(JSON.parse(sent(SETTINGS_URL)[0]![1].body as string)).toEqual({
+      mode: 'shadow',
+      reason: 'start recording',
+      expectedVersion: null,
+    });
+  });
+
+  it('shows a stored enforcing mode without sending it back', async () => {
+    current = settings({ mode: { value: 'enforce', source: 'stored' } });
+    await open();
+
+    const select = screen.getByRole('combobox', { name: 'Detection mode' });
+    expect(select).toHaveValue('enforce');
+    expect(
+      within(select).getByRole('option', { name: /enforce/ })
+    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
   it('switches the sign-in record on as one change (UB-5a)', async () => {

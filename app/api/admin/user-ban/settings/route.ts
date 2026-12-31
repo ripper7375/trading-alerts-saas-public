@@ -47,6 +47,8 @@ const bodySchema = z
       .optional(),
     identityCapture: z.boolean().optional(),
     signupGuard: z.enum(SIGNUP_GUARD_MODES).optional(),
+    // The registry knows enforcing modes too; nothing enforces yet, so they are not accepted here.
+    mode: z.enum(['off', 'shadow']).optional(),
     reason: text,
     expectedVersion: z.string().datetime().nullable(),
   })

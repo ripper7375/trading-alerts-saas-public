@@ -1,0 +1,125 @@
+/** The score arithmetic (design v1.2 §8.4, order UB-6a). */
+
+import {
+  computeScore,
+  routeSeverity,
+  severityPoints,
+  verdictOf,
+  type ScoreEvent,
+} from './score';
+
+const HOUR = 3_600_000;
+const NOW = Date.parse('2026-12-31T12:00:00.000Z');
+
+let n = 0;
+function hit(
+  points: number,
+  agoMs = 0,
+  ruleId: ScoreEvent['ruleId'] = 'UB-AUTHZ-001'
+): ScoreEvent {
+  n += 1;
+  return { id: `e${n}`, ruleId, points, at: NOW - agoMs };
+}
+
+describe('computeScore', () => {
+  it('counts one event at full value and half of it after the half-life', () => {
+    expect(computeScore([hit(40)], NOW, 6).score).toBeCloseTo(40);
+    expect(computeScore([hit(40, 6 * HOUR)], NOW, 6).score).toBeCloseTo(20);
+  });
+
+  it('drops events older than 48 hours', () => {
+    expect(computeScore([hit(100, 49 * HOUR)], NOW, 6).score).toBe(0);
+  });
+
+  it('caps a rule at three times its highest single event', () => {
+    const low = Array.from({ length: 10 }, () => hit(5));
+    expect(computeScore(low, NOW, 6).score).toBeCloseTo(15);
+  });
+
+  it('raises the cap when the rule escalates, and reaches the watch score at the third route', () => {
+    const events = [hit(5), hit(5), hit(40)];
+    expect(computeScore(events, NOW, 6).score).toBeCloseTo(50);
+
+    const flood = [...events, ...Array.from({ length: 6 }, () => hit(40))];
+    expect(computeScore(flood, NOW, 6).score).toBeCloseTo(120);
+    expect(computeScore([...flood, hit(100)], NOW, 6).score).toBeCloseTo(220);
+  });
+
+  it('frees the cap once earlier events are more than 24 hours old', () => {
+    const old = [hit(5, 25 * HOUR), hit(5, 25 * HOUR), hit(5, 25 * HOUR)];
+    const fresh = hit(5);
+    const result = computeScore([...old, fresh], NOW, 6);
+    expect(result.awarded.get(fresh.id)).toBe(5);
+  });
+
+  it('says what each event added', () => {
+    const events = [hit(5), hit(5), hit(5), hit(5)];
+    const { awarded } = computeScore(events, NOW, 6);
+    expect(events.map((e) => awarded.get(e.id))).toEqual([5, 5, 5, 0]);
+  });
+
+  it('counts an id once, so a redelivered signal adds nothing', () => {
+    const event = hit(40);
+    expect(computeScore([event, { ...event }], NOW, 6).score).toBeCloseTo(40);
+  });
+
+  it('counts the families that added points', () => {
+    const one = computeScore([hit(40), hit(40)], NOW, 6);
+    expect(one.families).toBe(1);
+    const two = computeScore([hit(40), hit(40, 0, 'UB-INJ-001')], NOW, 6);
+    expect(two.families).toBe(2);
+  });
+});
+
+describe('the escalation of admin-route probing (UB-AUTHZ-001)', () => {
+  it.each([
+    [1, 'LOW'],
+    [2, 'LOW'],
+    [3, 'HIGH'],
+    [7, 'HIGH'],
+    [8, 'CRITICAL'],
+    [20, 'CRITICAL'],
+  ] as const)('%i distinct routes in 10 minutes is %s', (routes, severity) => {
+    expect(routeSeverity(routes)).toBe(severity);
+  });
+
+  it('takes the configured points for the base event only', () => {
+    expect(severityPoints('LOW', 'LOW', 7)).toBe(7);
+    expect(severityPoints('HIGH', 'LOW', 7)).toBe(40);
+    expect(severityPoints('CRITICAL', 'LOW', 7)).toBe(100);
+  });
+});
+
+describe('verdictOf', () => {
+  const thresholds = { watch: 50, ban: 100, familyMin: 2 };
+
+  it('would ban on any CRITICAL event that added points', () => {
+    expect(
+      verdictOf({ severity: 'CRITICAL', score: 100, families: 1 }, thresholds)
+    ).toBe('would_ban');
+  });
+
+  it('needs two families for a ban by score', () => {
+    expect(
+      verdictOf({ severity: 'HIGH', score: 130, families: 1 }, thresholds)
+    ).toBe('watch');
+    expect(
+      verdictOf({ severity: 'HIGH', score: 130, families: 2 }, thresholds)
+    ).toBe('would_ban');
+  });
+
+  it('compares whole points, so a little decay does not undo a threshold', () => {
+    expect(
+      verdictOf({ severity: 'HIGH', score: 49.8, families: 1 }, thresholds)
+    ).toBe('watch');
+  });
+
+  it('puts a score at or above the watch threshold on the watchlist', () => {
+    expect(
+      verdictOf({ severity: 'HIGH', score: 50, families: 1 }, thresholds)
+    ).toBe('watch');
+    expect(
+      verdictOf({ severity: 'LOW', score: 15, families: 1 }, thresholds)
+    ).toBe('none');
+  });
+});

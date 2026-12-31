@@ -10,6 +10,7 @@ import {
   withoutPaymentDetailsCiphertext,
 } from '@/lib/affiliate/payment-details-crypto';
 import type { AffiliateProfile } from '@/lib/affiliate/types';
+import { reportAdminRouteDenial } from '@/lib/security/user-ban/privileged-route';
 import type { UserTier, UserRole } from '@/types';
 import { prisma } from '@/lib/db/prisma';
 
@@ -376,6 +377,10 @@ export async function requireAdmin(): Promise<Session> {
       });
 
       if (dbUser?.role !== 'ADMIN') {
+        if (dbUser) {
+          // Detection only: it never changes what is answered.
+          await reportAdminRouteDenial(dbUser.id).catch(() => undefined);
+        }
         throw new AuthError(
           'You must be an administrator to access this resource',
           'ADMIN_REQUIRED',

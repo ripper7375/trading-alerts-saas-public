@@ -13,3 +13,5 @@ export * from './keyring';
 export * from './client-ip';
 export * from './identity-cookies';
 export * from './signup-guard';
+export * from './signal-id';
+export * from './allowlist';

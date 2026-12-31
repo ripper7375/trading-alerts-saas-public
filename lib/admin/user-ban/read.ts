@@ -36,6 +36,8 @@ import {
   type BanSignupList,
   type BanSummary,
   type BanTab,
+  type BanWatchList,
+  type BanWatchRow,
 } from './types';
 
 /** The longest a case page waits for Redis before it says the gate is unknown. */
@@ -862,4 +864,119 @@ export async function getBanCaseDetail(
     linkedAccounts,
     gate,
   };
+}
+
+/** The newest signals with a verdict that the Watchlist looks through. */
+const WATCH_SCAN_LIMIT = 2_000;
+/** The most routes named for one account. */
+const WATCH_ROUTES = 10;
+
+interface Verdict {
+  verdict: BanWatchRow['verdict'];
+  score: number;
+}
+
+interface Flagged extends Verdict {
+  /** The newest flagged signal's time: what is shown if the rows are gone before the count. */
+  at: Date;
+}
+
+/** What one stored signal says, or null when it reached no verdict. */
+function verdictOfSignal(evidence: Prisma.JsonValue): Verdict | null {
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
+    return null;
+  }
+  const { verdict, score } = evidence;
+  if (verdict !== 'watch' && verdict !== 'would_ban') return null;
+  return { verdict, score: typeof score === 'number' ? score : 0 };
+}
+
+/**
+ * The accounts whose stored signals reached "watch" or "would ban" (design §11.1, order UB-6a),
+ * the most recently flagged first. A signal charged to nobody names no account.
+ */
+export async function listWatchlist(page: number): Promise<BanWatchList> {
+  const flagged = await prisma.securitySignal.findMany({
+    where: {
+      userId: { not: null },
+      attributable: true,
+      OR: [
+        { evidence: { path: ['verdict'], equals: 'would_ban' } },
+        { evidence: { path: ['verdict'], equals: 'watch' } },
+      ],
+    },
+    orderBy: { createdAt: 'desc' },
+    take: WATCH_SCAN_LIMIT,
+    select: { userId: true, evidence: true, createdAt: true },
+  });
+
+  const byUser = new Map<string, Flagged>();
+  for (const signal of flagged) {
+    const found = verdictOfSignal(signal.evidence);
+    if (!found || !signal.userId) continue;
+    const before = byUser.get(signal.userId);
+    byUser.set(signal.userId, {
+      verdict: before?.verdict === 'would_ban' ? before.verdict : found.verdict,
+      score: Math.max(before?.score ?? 0, found.score),
+      at: before?.at ?? signal.createdAt,
+    });
+  }
+
+  const ids = [...byUser.keys()].slice(
+    (page - 1) * BAN_PAGE_SIZE,
+    page * BAN_PAGE_SIZE
+  );
+  const [groups, users] = ids.length
+    ? await Promise.all([
+        prisma.securitySignal.groupBy({
+          by: ['userId', 'ruleId', 'route'],
+          where: { userId: { in: ids }, attributable: true },
+          _count: { _all: true },
+          _min: { createdAt: true },
+          _max: { createdAt: true },
+        }),
+        prisma.user.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, email: true },
+        }),
+      ])
+    : [[], []];
+  const emails = new Map(users.map((user) => [user.id, user.email]));
+
+  const accounts = ids.map((userId): BanWatchRow => {
+    const own = groups.filter((group) => group.userId === userId);
+    const routes = new Map<string, number>();
+    for (const group of own) {
+      if (!group.route) continue;
+      routes.set(
+        group.route,
+        (routes.get(group.route) ?? 0) + group._count._all
+      );
+    }
+    const { verdict, score, at } = byUser.get(userId)!;
+    const times = (pick: (g: (typeof own)[number]) => Date | null): number[] =>
+      own.flatMap((g) => pick(g)?.getTime() ?? []);
+    const firsts = times((g) => g._min.createdAt);
+    const lasts = times((g) => g._max.createdAt);
+    return {
+      userId,
+      maskedEmail: maskEmail(emails.get(userId)),
+      verdict,
+      score,
+      signals: own.reduce((sum, group) => sum + group._count._all, 0),
+      rules: [...new Set(own.map((group) => group.ruleId))].sort(),
+      routes: [...routes]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, WATCH_ROUTES)
+        .map(([route]) => clean(route)),
+      firstAt: new Date(
+        firsts.length ? Math.min(...firsts) : at.getTime()
+      ).toISOString(),
+      lastAt: new Date(
+        lasts.length ? Math.max(...lasts) : at.getTime()
+      ).toISOString(),
+    };
+  });
+
+  return { accounts, ...paging(page, byUser.size) };
 }

@@ -17,3 +17,4 @@ export * from './envelope';
 export * from './config';
 export * from './identity';
 export * from './signup';
+export * from './detection';

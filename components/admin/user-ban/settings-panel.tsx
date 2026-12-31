@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * The Settings tab of the User Ban console (order UB-3, section 5.4): the kill switch, the mode
- * (read only), the terminate policy and the user-id allow-list. Only what something reads today can
- * be changed (K7), and each change asks for a fresh authenticator code. A write is never retried.
+ * The Settings tab of the User Ban console (order UB-3, section 5.4): the kill switch, the
+ * detection mode (off or shadow), the terminate policy and the user-id allow-list. Only what
+ * something reads today can be changed (K7), and each change asks for a fresh authenticator code.
+ * A write is never retried.
  */
 
 import { useCallback, useEffect, useId, useState } from 'react';
@@ -406,6 +407,7 @@ function SettingsForm({
   const [billingChoice, setBillingChoice] = useState<string>(storedChoice);
   const [capture, setCapture] = useState(data.identityCapture.value);
   const [guard, setGuard] = useState<string>(data.signupGuard.value);
+  const [mode, setMode] = useState<string>(data.mode.value);
   const [asking, setAsking] = useState(false);
   const ids = {
     approvals: useId(),
@@ -471,6 +473,9 @@ function SettingsForm({
   ) {
     changes['signupGuard'] = guard;
   }
+  if (data.mode.source === 'invalid' || mode !== data.mode.value) {
+    changes['mode'] = mode;
+  }
 
   const eligible = data.admins.filter(
     (admin) =>
@@ -491,11 +496,27 @@ function SettingsForm({
         <CardHeader>
           <CardTitle className="text-base">Detection mode</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-1 text-sm">
-          <p className="font-mono">{data.mode.value}</p>
+        <CardContent className="space-y-2 text-sm">
+          <select
+            aria-label="Detection mode"
+            value={mode}
+            onChange={(event) => setMode(event.target.value)}
+            className="block rounded-md border border-border bg-background px-3 py-2"
+          >
+            <option value="off">Off</option>
+            <option value="shadow">Shadow: record only</option>
+            {/* A mode set outside this page is shown, and cannot be chosen here. */}
+            {data.mode.value !== 'off' && data.mode.value !== 'shadow' && (
+              <option value={data.mode.value} disabled>
+                {data.mode.value}
+              </option>
+            )}
+          </select>
           <p className="text-muted-foreground">
-            Read only here. It governs automatic detection, which is not built
-            yet.
+            In shadow, security events of signed-in accounts are recorded and
+            scored, and the Watchlist tab shows them. Nothing is enforced: no
+            account is refused or banned. Turn it on after the privacy text is
+            published.
           </p>
           <InvalidNote source={data.mode.source} />
         </CardContent>

@@ -22,6 +22,10 @@ import {
   preferencesForCountryPrefix,
 } from '@/lib/i18n/locale-resolver';
 import { isSupportedLanguage } from '@/lib/i18n/languages';
+import {
+  REQUEST_METHOD_HEADER,
+  REQUEST_PATH_HEADER,
+} from '@/lib/security/user-ban/request-context';
 
 // Session 3-3's "middleware guard" candidate step — the first proxy.ts
 // this repo has ever had (every matched request passes through it, hence
@@ -237,17 +241,27 @@ function createPagePolicy(): PagePolicy {
  *
  * The renderer gets the policy under the same name the browser does, as the
  * Next.js CSP guide does, because Next.js looks there first.
+ *
+ * An API handler is also told the path and method of its request, which it
+ * cannot read otherwise. What the client sent under those names is deleted.
  */
 function forwardedRequestHeaders(
   request: NextRequest,
   countryPrefix: string | null,
+  targetPathname: string,
   csp: PagePolicy | null
 ): Headers {
   const headers = new Headers(request.headers);
   headers.delete(NONCE_HEADER);
   headers.delete(CSP_HEADER);
   headers.delete(CSP_REPORT_ONLY_HEADER);
+  headers.delete(REQUEST_PATH_HEADER);
+  headers.delete(REQUEST_METHOD_HEADER);
 
+  if (targetsApi(targetPathname)) {
+    headers.set(REQUEST_PATH_HEADER, targetPathname);
+    headers.set(REQUEST_METHOD_HEADER, request.method);
+  }
   if (countryPrefix) headers.set(COUNTRY_HEADER, countryPrefix);
   if (csp) {
     headers.set(NONCE_HEADER, csp.nonce);
@@ -305,7 +319,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     request,
     countryPrefix,
     targetPathname,
-    forwardedRequestHeaders(request, countryPrefix, csp)
+    forwardedRequestHeaders(request, countryPrefix, targetPathname, csp)
   );
   // Enforced. next.config.js sends its static CSP only where `csp` is null or
   // this file does not run, so a page carries this one and no other.

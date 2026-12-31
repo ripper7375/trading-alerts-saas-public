@@ -33,10 +33,9 @@ const KEYS = {
   billingOnTerminate: 'user_ban.money.billing_on_terminate',
   identityCapture: 'user_ban.identity_capture',
   signupGuard: 'user_ban.signup_guard',
+  /** Detection (UB-6a): the console writes `off` or `shadow` only. */
+  mode: 'user_ban.mode',
 } as const;
-
-/** Shown, never written here: it governs detection, which arrives with UB-6. */
-const MODE_KEY = 'user_ban.mode';
 
 const EDITABLE: string[] = Object.values(KEYS);
 
@@ -60,6 +59,7 @@ export interface BanSettingsChange {
   billingOnTerminate?: 'cancel_after_undo_window' | 'flag_only';
   identityCapture?: boolean;
   signupGuard?: SignupGuardMode;
+  mode?: 'off' | 'shadow';
   reason: string;
   /** The `version` that was read: `null` while no row is stored. */
   expectedVersion: string | null;
@@ -98,7 +98,7 @@ export async function readBanSettings(
 ): Promise<BanSettings> {
   const [rows, admins] = await Promise.all([
     prisma.systemConfig.findMany({
-      where: { key: { in: [...EDITABLE, MODE_KEY] } },
+      where: { key: { in: EDITABLE } },
       select: { key: true, value: true, updatedAt: true },
     }),
     prisma.user.findMany({
@@ -125,7 +125,7 @@ export async function readBanSettings(
   const now = Date.now();
 
   return {
-    mode: setting<string>(MODE_KEY),
+    mode: setting<string>(KEYS.mode),
     requiredApprovals: setting<number>(KEYS.requiredApprovals),
     allowedAdminIds: setting<string[]>(KEYS.allowedAdminIds),
     undoHours: setting<number>(KEYS.undoHours),
@@ -255,6 +255,7 @@ export async function prepareBanSettings(
   if (change.signupGuard !== undefined) {
     add('signupGuard', change.signupGuard);
   }
+  if (change.mode !== undefined) add('mode', change.mode);
 
   return {
     writes,

@@ -368,3 +368,30 @@ export interface BanCaseDetail {
   linkedAccounts: BanLinkedAccount[];
   gate: BanGate;
 }
+
+/**
+ * An account on the Watchlist (order UB-6a): its stored signals reached "watch" or "would ban".
+ * Nothing was done to the account.
+ */
+export interface BanWatchRow {
+  userId: string;
+  maskedEmail: string;
+  /** The strongest verdict any of its signals recorded. */
+  verdict: 'watch' | 'would_ban';
+  /** The highest score recorded with a verdict. */
+  score: number;
+  signals: number;
+  rules: string[];
+  /** The most frequent admin routes, by template. */
+  routes: string[];
+  firstAt: string;
+  lastAt: string;
+}
+
+export interface BanWatchList {
+  accounts: BanWatchRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}

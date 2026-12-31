@@ -318,6 +318,59 @@ describe('the sign-up guard setting (order UB-5b)', () => {
   });
 });
 
+describe('the detection mode (order UB-6a)', () => {
+  const MODE = 'user_ban.mode';
+
+  it.each(['shadow', 'off'])(
+    'is set to %s with its history row',
+    async (mode) => {
+      mockRows = [row(MODE, mode === 'off' ? 'shadow' : 'off')];
+      const expectedVersion = mockRows[0]!.updatedAt.toISOString();
+
+      const { status, body } = await answer(
+        await put(change({ mode, expectedVersion }))
+      );
+
+      expect(status).toBe(200);
+      expect(body.changed).toEqual([MODE]);
+      expect(mockRows).toMatchObject([{ key: MODE, value: mode }]);
+      expect(mockHistory[0]).toMatchObject({
+        configKey: MODE,
+        newValue: mode,
+        changedBy: 'admin-1@example.com',
+        reason: 'tuning the policy',
+      });
+    }
+  );
+
+  it.each(['enforce_critical', 'enforce', 'on', ''])(
+    'cannot be set to "%s"',
+    async (mode) => {
+      const { status } = await answer(await put(change({ mode })));
+
+      expect(status).toBe(400);
+      nothingWritten();
+    }
+  );
+
+  it('needs the fresh identity check like every other setting', async () => {
+    const { status } = await answer(
+      await put(change({ mode: 'shadow' }), null)
+    );
+
+    expect(status).toBeGreaterThanOrEqual(400);
+    nothingWritten();
+  });
+
+  it('shows a stored enforcing mode as it is', async () => {
+    mockRows = [row(MODE, 'enforce')];
+
+    const { body } = await answer(await get());
+
+    expect(body.mode).toEqual({ value: 'enforce', source: 'stored' });
+  });
+});
+
 describe('GET settings', () => {
   it('answers the registry defaults when no row is stored, and no-store', async () => {
     const response = await get();

@@ -15,6 +15,9 @@ import { BanBillingStripe } from './ban-billing.stripe';
 import { BanBillingWorker } from './ban-billing.worker';
 import { BanNoticeScheduler } from './ban-notice.scheduler';
 import { BanNoticeWorker } from './ban-notice.worker';
+import { DetectionConsumer } from './detection/detection.consumer';
+import { DetectionEngine } from './detection/detection.engine';
+import { DetectionRetentionScheduler } from './detection/detection-retention.scheduler';
 import { ResellerProfileStore } from './reseller-profile.store';
 import { UserBanConfigService } from './user-ban-config.service';
 import { UserBanGateModule } from './user-ban-gate.module';
@@ -38,7 +41,17 @@ import { UserBanService } from './user-ban.service';
     BanNoticeWorker,
     BanNoticeScheduler,
     CronLockService,
+    // UB-6a. Both started only by main-worker.ts.
+    DetectionEngine,
+    DetectionConsumer,
+    DetectionRetentionScheduler,
   ],
-  exports: [UserBanService, BanBillingScheduler, BanNoticeScheduler],
+  exports: [
+    UserBanService,
+    BanBillingScheduler,
+    BanNoticeScheduler,
+    DetectionConsumer,
+    DetectionRetentionScheduler,
+  ],
 })
 export class UserBanModule {}

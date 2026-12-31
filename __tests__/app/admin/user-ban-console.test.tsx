@@ -176,6 +176,7 @@ describe('the queue', () => {
       '/admin/user-ban?tab=active',
       '/admin/user-ban?tab=terminated',
       '/admin/user-ban?tab=signups',
+      '/admin/user-ban?tab=watchlist',
       '/admin/user-ban?tab=blocklist',
       '/admin/user-ban?tab=settings',
     ]);

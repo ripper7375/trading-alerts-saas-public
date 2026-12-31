@@ -1,0 +1,107 @@
+'use client';
+
+/**
+ * The "Watchlist" tab (design §11.2, order UB-6a): accounts whose stored signals reached "watch" or
+ * "would ban". Read only: nothing was done to these accounts and nothing can be done from here.
+ */
+
+import { Card, CardContent } from '@/components/ui/card';
+import type { BanSearchQuery, BanWatchList } from '@/lib/admin/user-ban/types';
+import { useLocale } from '@/lib/context/locale-context';
+
+import { GuardPager, useGuardList } from './guard-list';
+import { BanTabs } from './tabs';
+
+const API = '/api/admin/user-ban/watchlist';
+
+const VERDICTS = { would_ban: 'Would ban', watch: 'Watch' } as const;
+
+export function Watchlist({
+  query,
+}: {
+  query: BanSearchQuery;
+}): React.ReactElement {
+  const { formatDateTime } = useLocale();
+  const { loading, list } = useGuardList<BanWatchList>(API, query);
+
+  return (
+    <div className="space-y-4">
+      <BanTabs current="watchlist" />
+      <p className="text-sm text-muted-foreground">
+        Nothing is enforced: “Would ban” marks an account that enforcement would
+        have acted on. No account on this list has been changed.
+      </p>
+
+      <Card className="border-border bg-card">
+        <CardContent className="overflow-x-auto p-4">
+          {loading ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Loading…
+            </p>
+          ) : !list ? (
+            <p role="alert" className="py-6 text-center text-sm text-red-600">
+              The watchlist could not be loaded. Reload the page to try again.
+            </p>
+          ) : list.accounts.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Nothing on the watchlist.
+            </p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-muted-foreground">
+                  <th className="pb-2 pr-4">Account</th>
+                  <th className="pb-2 pr-4">Verdict</th>
+                  <th className="pb-2 pr-4">Score</th>
+                  <th className="pb-2 pr-4">Signals</th>
+                  <th className="pb-2 pr-4">Rules</th>
+                  <th className="pb-2 pr-4">Routes</th>
+                  <th className="pb-2 pr-4">First seen</th>
+                  <th className="pb-2">Last seen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.accounts.map((row) => (
+                  <tr
+                    key={row.userId}
+                    className="border-b border-border align-top"
+                  >
+                    <td className="py-2 pr-4">
+                      <p>{row.maskedEmail}</p>
+                      <p className="break-all font-mono text-xs">
+                        {row.userId}
+                      </p>
+                    </td>
+                    <td className="py-2 pr-4">{VERDICTS[row.verdict]}</td>
+                    <td className="py-2 pr-4">{row.score}</td>
+                    <td className="py-2 pr-4">{row.signals}</td>
+                    <td className="py-2 pr-4 font-mono">
+                      {row.rules.join(', ')}
+                    </td>
+                    <td className="py-2 pr-4">
+                      <ul className="font-mono text-xs">
+                        {row.routes.map((route) => (
+                          <li key={route} className="break-all">
+                            {route}
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                    <td className="whitespace-nowrap py-2 pr-4">
+                      {formatDateTime(row.firstAt)}
+                    </td>
+                    <td className="whitespace-nowrap py-2">
+                      {formatDateTime(row.lastAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+
+      <GuardPager tab="watchlist" query={query} list={list} noun="accounts" />
+    </div>
+  );
+}
