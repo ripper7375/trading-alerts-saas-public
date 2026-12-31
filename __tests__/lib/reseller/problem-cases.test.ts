@@ -7,10 +7,47 @@
  * a reseller cannot push it back by handing out another unpaid code.
  */
 
-jest.mock('server-only', () => ({}));
-jest.mock('@/lib/db/prisma', () => ({ prisma: {} }));
+const mockSession = jest.fn();
+const mockRateLimit = jest.fn();
+const mockSellerCard = jest.fn();
 
-import { appealDateFor, openCase } from '@/lib/reseller/problem-cases';
+jest.mock('server-only', () => ({}));
+jest.mock('next-auth', () => ({
+  getServerSession: (...a: unknown[]) => mockSession(...a),
+}));
+jest.mock('@/lib/auth/auth-options', () => ({ authOptions: {} }));
+jest.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: (...a: unknown[]) => mockRateLimit(...a),
+}));
+jest.mock('@/lib/reseller/seller-card', () => ({
+  sellerCardForCode: (...a: unknown[]) => mockSellerCard(...a),
+}));
+jest.mock('@/lib/db/prisma', () => ({
+  prisma: {
+    resellerProblemCase: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    user: { findMany: jest.fn() },
+    outboxEvent: { create: jest.fn() },
+    $transaction: jest.fn(),
+  },
+}));
+
+import { NextRequest } from 'next/server';
+
+import { POST as appealPost } from '@/app/api/reseller/problem-cases/[caseId]/appeal/route';
+import { GET as listGet } from '@/app/api/reseller/problem-cases/route';
+import { prisma } from '@/lib/db/prisma';
+import {
+  appealDateFor,
+  fileAppeal,
+  listCasesForUser,
+  openCase,
+} from '@/lib/reseller/problem-cases';
+
+const mockDb = prisma as any;
 
 const tx = {
   $queryRaw: jest.fn(),
@@ -104,5 +141,185 @@ describe('openCase', () => {
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       tx.resellerProblemCase.findFirst.mock.invocationCallOrder[0] as number
     );
+  });
+});
+
+const APPEAL_FROM = new Date('2027-01-07T03:00:00.000Z');
+const AFTER = new Date('2027-01-07T03:00:01.000Z');
+const MESSAGE = 'I paid on Monday and my code is still locked.';
+
+const caseRow = (over: Record<string, unknown> = {}) => ({
+  id: 'case-1',
+  kind: 'LOCKED',
+  status: 'OPEN',
+  resellerId: 'res-1',
+  handle: 'TON',
+  codeLast4: 'GHJK',
+  appealFrom: APPEAL_FROM,
+  slipKey: 'reseller-problem-slips/case-1/0123456789abcdef.png',
+  replacementCode: null,
+  replacementRedeemedAt: null,
+  decisionReason: null,
+  ...over,
+});
+
+function arrangeDb(): void {
+  mockDb.resellerProblemCase.findFirst.mockResolvedValue(caseRow());
+  mockDb.resellerProblemCase.findMany.mockResolvedValue([caseRow()]);
+  mockDb.resellerProblemCase.updateMany.mockResolvedValue({ count: 1 });
+  mockDb.user.findMany.mockResolvedValue([
+    { id: 'admin-1' },
+    { id: 'admin-2' },
+  ]);
+  mockDb.outboxEvent.create.mockResolvedValue({});
+  mockDb.$transaction.mockImplementation(
+    async (cb: (inner: typeof mockDb) => unknown) => cb(mockDb)
+  );
+  mockSellerCard.mockResolvedValue(null);
+  mockSession.mockResolvedValue({ user: { id: 'buyer-1' } });
+  mockRateLimit.mockResolvedValue({ success: true, reset: 0 });
+}
+
+const appeal = (over: Record<string, unknown> = {}) =>
+  fileAppeal({
+    caseId: 'case-1',
+    userId: 'buyer-1',
+    message: MESSAGE,
+    now: AFTER,
+    ...over,
+  });
+
+describe('fileAppeal', () => {
+  beforeEach(arrangeDb);
+
+  it('records the appeal and tells every admin', async () => {
+    await appeal();
+    expect(mockDb.resellerProblemCase.updateMany).toHaveBeenCalledWith({
+      where: { id: 'case-1', buyerUserId: 'buyer-1', status: 'OPEN' },
+      data: { status: 'APPEALED', appealMessage: MESSAGE, appealedAt: AFTER },
+    });
+    expect(mockDb.outboxEvent.create).toHaveBeenCalledTimes(2);
+    expect(mockDb.outboxEvent.create).toHaveBeenCalledWith({
+      data: {
+        aggregateType: 'User',
+        aggregateId: 'admin-1',
+        eventType: 'RESELLER_APPEAL_FILED',
+        payload: { partnerHandle: 'TON' },
+      },
+    });
+  });
+
+  it.each([
+    [
+      'before the appeal date',
+      { now: new Date('2027-01-07T02:59:59.000Z') },
+      {},
+      'TOO_EARLY',
+    ],
+    ['without a slip', {}, { slipKey: null }, 'SLIP_REQUIRED'],
+    ['twice', {}, { status: 'APPEALED' }, 'ALREADY_APPEALED'],
+    ['on a closed case', {}, { status: 'RESOLVED' }, 'CASE_CLOSED'],
+  ])('refuses %s', async (_name, input, row, code) => {
+    mockDb.resellerProblemCase.findFirst.mockResolvedValue(caseRow(row));
+    await expect(appeal(input)).rejects.toMatchObject({ status: 409, code });
+    expect(mockDb.resellerProblemCase.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['too short', 'x'.repeat(1001), '          '])(
+    'refuses the message %#',
+    async (message) => {
+      await expect(appeal({ message })).rejects.toMatchObject({ status: 400 });
+    }
+  );
+
+  it("answers 404 for someone else's case", async () => {
+    mockDb.resellerProblemCase.findFirst.mockResolvedValue(null);
+    await expect(appeal()).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('queues nothing when another request appealed first', async () => {
+    mockDb.resellerProblemCase.updateMany.mockResolvedValue({ count: 0 });
+    await expect(appeal()).rejects.toMatchObject({ code: 'ALREADY_APPEALED' });
+    expect(mockDb.outboxEvent.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('listCasesForUser', () => {
+  beforeEach(arrangeDb);
+
+  it('shows the buyer no price, debt or reseller id', async () => {
+    const [dto] = await listCasesForUser('buyer-1', AFTER);
+    expect(dto).toEqual({
+      id: 'case-1',
+      kind: 'LOCKED',
+      status: 'OPEN',
+      codeLast4: 'GHJK',
+      appealFrom: APPEAL_FROM.toISOString(),
+      canAppeal: true,
+      hasSlip: true,
+      replacementCode: null,
+      replacementRedeemed: false,
+      decisionReason: null,
+      seller: null,
+    });
+  });
+
+  it('cannot be appealed before its date', async () => {
+    const [dto] = await listCasesForUser('buyer-1', NOW);
+    expect(dto?.canAppeal).toBe(false);
+  });
+
+  it('asks only for this buyer, and drops old closed cases', async () => {
+    await listCasesForUser('buyer-1', AFTER);
+    const since = new Date(AFTER.getTime() - 30 * 86_400_000);
+    expect(mockDb.resellerProblemCase.findMany.mock.calls[0][0].where).toEqual({
+      buyerUserId: 'buyer-1',
+      OR: [
+        { status: { in: ['OPEN', 'APPEALED'] } },
+        { status: 'GRANTED', replacementRedeemedAt: null },
+        { status: 'GRANTED', replacementRedeemedAt: { gte: since } },
+        { status: 'REJECTED', decidedAt: { gte: since } },
+        { status: 'RESOLVED', resolvedAt: { gte: since } },
+      ],
+    });
+  });
+});
+
+describe('the buyer routes', () => {
+  beforeEach(arrangeDb);
+
+  const get = () =>
+    listGet(new NextRequest('https://x.test/api/reseller/problem-cases'));
+  const post = (body: unknown) =>
+    appealPost(
+      new NextRequest(
+        'https://x.test/api/reseller/problem-cases/case-1/appeal',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      ),
+      { params: Promise.resolve({ caseId: 'case-1' }) }
+    );
+
+  it('need a signed-in buyer', async () => {
+    mockSession.mockResolvedValue(null);
+    expect((await get()).status).toBe(401);
+    expect((await post({ message: MESSAGE })).status).toBe(401);
+  });
+
+  it("lists the signed-in buyer's cases without caching", async () => {
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toContain('no-store');
+    expect((await res.json()).cases).toHaveLength(1);
+  });
+
+  it('refuse an appeal with a short message, and keep a budget', async () => {
+    expect((await post({ message: 'no' })).status).toBe(400);
+    mockRateLimit.mockResolvedValue({ success: false, reset: 60 });
+    expect((await post({ message: MESSAGE })).status).toBe(429);
+    expect(mockDb.resellerProblemCase.updateMany).not.toHaveBeenCalled();
   });
 });
