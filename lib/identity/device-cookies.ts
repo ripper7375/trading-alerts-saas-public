@@ -15,19 +15,17 @@ import { randomBytes } from 'crypto';
 
 import {
   parseKeyring,
+  readDeviceIdCookie,
+  readDigestCookieValue,
   type UbKeyring,
 } from '@trading-alerts/types/user-ban-server';
 
 import { sessionCookieDomain } from '@/lib/auth/cookie-domain';
-import { readDeviceTraits } from '@/lib/sample-code/device-traits';
 
 export const DEVICE_COOKIE_NAME = 'dt_did';
 export const DIGEST_COOKIE_NAME = 'dt_fp';
 export const DEVICE_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 export const DIGEST_COOKIE_MAX_AGE = 30 * 60;
-
-/** What `newDeviceId` makes: 16 random bytes as base64url. */
-const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
 export function newDeviceId(): string {
   return randomBytes(16).toString('base64url');
@@ -47,23 +45,15 @@ export function identityKeyring(): UbKeyring | null {
   }
 }
 
-/** The id a `dt_did` value carries, or null unless this server signed it. */
-export function readDeviceId(
+// Shared with the sign-up guard, which operation-service runs too.
+export const readDeviceId: (
   keyring: UbKeyring,
   value: string | undefined
-): string | null {
-  const checked = keyring.verifyCookieValue(value);
-  return checked.ok && DEVICE_ID_PATTERN.test(checked.id) ? checked.id : null;
-}
-
-/** The digest a `dt_fp` value carries, or null unless this server signed it. */
-export function readDigestCookie(
+) => string | null = readDeviceIdCookie;
+export const readDigestCookie: (
   keyring: UbKeyring,
   value: string | undefined
-): string | null {
-  const checked = keyring.verifyCookieValue(value);
-  return checked.ok ? readDeviceTraits(checked.id) : null;
-}
+) => string | null = readDigestCookieValue;
 
 export function identityCookieOptions(maxAge: number): {
   httpOnly: true;

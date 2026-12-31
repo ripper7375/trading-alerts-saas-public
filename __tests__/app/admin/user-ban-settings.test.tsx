@@ -48,6 +48,7 @@ function settings(overrides: Partial<BanSettings> = {}): BanSettings {
   return {
     mode: { value: 'off', source: 'default' },
     identityCapture: { value: false, source: 'default' },
+    signupGuard: { value: 'off', source: 'default' },
     requiredApprovals: { value: 1, source: 'default' },
     allowedAdminIds: { value: [], source: 'default' },
     undoHours: { value: 24, source: 'default' },
@@ -213,6 +214,23 @@ describe('the Settings tab', () => {
     expect(JSON.parse(sent(SETTINGS_URL)[0]![1].body as string)).toEqual({
       identityCapture: true,
       reason: 'text is published',
+      expectedVersion: null,
+    });
+  });
+
+  it('sets the sign-up guard as one change (UB-5b)', async () => {
+    const user = await open();
+    const select = screen.getByRole('combobox', { name: 'Sign-up guard' });
+    expect(select).toHaveValue('off');
+
+    await user.selectOptions(select, 'shadow');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await confirm(user, 'Save settings', 'trial run first');
+
+    await screen.findByText('Settings saved.');
+    expect(JSON.parse(sent(SETTINGS_URL)[0]![1].body as string)).toEqual({
+      signupGuard: 'shadow',
+      reason: 'trial run first',
       expectedVersion: null,
     });
   });

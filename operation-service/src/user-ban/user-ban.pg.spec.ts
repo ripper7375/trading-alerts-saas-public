@@ -16,6 +16,8 @@ import { randomBytes } from 'crypto';
 
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
+import { identityValue } from '@trading-alerts/types/user-ban';
+import { parseKeyring } from '@trading-alerts/types/user-ban-server';
 
 import { createFakeRedis } from '../../test/user-ban-db-fake';
 import { clearUserActiveCache } from '../auth/user-active.util';
@@ -26,6 +28,7 @@ import { AppealService } from './appeal.service';
 import type { BanBillingService } from './ban-billing.service';
 import { BanGateService } from './ban-gate.service';
 import { ResellerProfileStore } from './reseller-profile.store';
+import { SignupGuardService } from './signup-guard.service';
 import { UserBanConfigService } from './user-ban-config.service';
 import { UserBanService } from './user-ban.service';
 
@@ -554,5 +557,123 @@ const run = randomBytes(4).toString('hex');
     await expect(appeals.status({ userId, caseId })).resolves.toMatchObject({
       state: 'kept',
     });
+  });
+
+  // UB-5b: the block list and the sign-up guard on the real columns, constraints and SQL.
+  it('writes the block list at terminate, the guard reads it, and undo revokes it', async () => {
+    const keyring = JSON.stringify({
+      active: 'k1',
+      keys: { k1: randomBytes(32).toString('base64') },
+    });
+    process.env['UB_KEYRING'] = keyring;
+    const ring = parseKeyring({ UB_KEYRING: keyring });
+    const { userId, caseId, caseRef } = await bannedSubject();
+    const other = await seed('other');
+    const address = `gm.${run}+tag@gmail.com`;
+    await prisma.$executeRaw`
+      UPDATE "User" SET "email" = ${address} WHERE "id" = ${userId}`;
+    await prisma.$executeRaw`
+      INSERT INTO "Account" ("id", "userId", "type", "provider", "providerAccountId")
+      VALUES (${`acc-${userId}`}, ${userId}, 'oauth', 'google', ${`sub-${userId}`})`;
+    const deviceId = randomBytes(16).toString('base64url');
+    const didHash = ring.hmacIdentifier(identityValue('did', deviceId)).hash;
+    const ipHash = ring.hmacIdentifier(identityValue('ip', userId)).hash;
+    await prisma.deviceRecord.create({
+      data: {
+        didHash,
+        kid: 'k1',
+        fpHash: `fp-${run}`,
+        osFamily: 'windows',
+        browser: 'chrome',
+      },
+    });
+    for (const id of [userId, other]) {
+      await prisma.deviceUserLink.create({
+        data: { didHash, userId: id, kid: 'k1', kind: 'LOGIN', ipHash },
+      });
+    }
+
+    await expect(service.blockCandidates({ caseRef })).resolves.toEqual({
+      candidates: [
+        { kind: 'DEVICE_ID', others: 1, suggested: true },
+        { kind: 'DEVICE_FP', others: 1, suggested: true },
+        { kind: 'EMAIL', others: 0, suggested: true },
+        { kind: 'OAUTH_SUBJECT', others: 0, suggested: true },
+        { kind: 'IP', others: 1, suggested: false },
+      ],
+    });
+
+    const terminate = (expectedVersion: number) =>
+      service.terminate({
+        caseRef,
+        adminId: 'a',
+        expectedVersion,
+        reason: 'pg spec',
+        confirmation: `TERMINATE ${caseRef}`,
+        stepUpToken: 'checked-by-the-guard',
+        block: ['DEVICE_ID', 'EMAIL', 'OAUTH_SUBJECT', 'IP'],
+      });
+    await terminate(0);
+
+    const live = () =>
+      prisma.blockedIdentity.findMany({
+        where: { caseId, revokedAt: null },
+        orderBy: { kind: 'asc' },
+        select: { kind: true, shared: true },
+      });
+    await expect(live()).resolves.toEqual([
+      { kind: 'DEVICE_ID', shared: false },
+      { kind: 'EMAIL', shared: false },
+      { kind: 'IP', shared: false },
+      { kind: 'OAUTH_SUBJECT', shared: false },
+    ]);
+
+    await prisma.$executeRaw`
+      INSERT INTO "SystemConfig"
+        ("id", "key", "value", "valueType", "category", "updatedBy", "updatedAt")
+      VALUES (${`cfg-${run}`}, 'user_ban.signup_guard', 'enforce', 'string', 'user_ban', 'pg spec', now())`;
+    const guard = new SignupGuardService(
+      prisma as unknown as PrismaService,
+      createFakeRedis().service as unknown as RedisService
+    );
+    try {
+      const verdict = await guard.check({
+        provider: 'credentials',
+        email: `g.m${run}@googlemail.com`,
+      });
+      expect(verdict).toMatchObject({ refused: true });
+      const event = await prisma.signupBlockEvent.findUniqueOrThrow({
+        where: { ref: (verdict as { ref: string }).ref },
+      });
+      expect(event).toMatchObject({
+        decision: 'BLOCK',
+        score: 100,
+        caseIds: [caseId],
+        status: 'OPEN',
+        userId: null,
+      });
+      await guard.linkUser(event.ref, other);
+
+      await service.undoTerminate({
+        caseRef,
+        adminId: 'a',
+        expectedVersion: 1,
+        stepUpToken: 'checked-by-the-guard',
+      });
+      await expect(live()).resolves.toEqual([]);
+      await expect(
+        guard.check({ provider: 'credentials', email: address })
+      ).resolves.toEqual({ refused: false });
+
+      // The unique key holds: a second termination revives the same rows.
+      await terminate(2);
+      await expect(
+        prisma.blockedIdentity.count({ where: { caseId } })
+      ).resolves.toBe(4);
+      await expect(live()).resolves.toHaveLength(4);
+    } finally {
+      await prisma.$executeRaw`DELETE FROM "SystemConfig" WHERE "id" = ${`cfg-${run}`}`;
+      delete process.env['UB_KEYRING'];
+    }
   });
 });

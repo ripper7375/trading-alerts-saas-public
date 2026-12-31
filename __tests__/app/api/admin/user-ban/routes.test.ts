@@ -106,6 +106,7 @@ describe('the route set', () => {
   /** Every route of the console and the methods it has (sections 5.2 to 5.4). */
   const METHODS: Record<string, string[]> = {
     'cases/[ref]/billing-pause': ['POST'],
+    'cases/[ref]/block-candidates': ['GET'],
     'cases/[ref]/billing-resume': ['POST'],
     'cases/[ref]/cancel-termination': ['POST'],
     'cases/[ref]/keep-suspended': ['POST'],

@@ -37,6 +37,7 @@ jest.mock('@/lib/operation-service/client', () => {
   };
 });
 
+import { GET as blockCandidates } from '@/app/api/admin/user-ban/cases/[ref]/block-candidates/route';
 import { POST as billingPause } from '@/app/api/admin/user-ban/cases/[ref]/billing-pause/route';
 import { POST as billingResume } from '@/app/api/admin/user-ban/cases/[ref]/billing-resume/route';
 import { POST as cancel } from '@/app/api/admin/user-ban/cases/[ref]/cancel-termination/route';
@@ -300,6 +301,60 @@ describe('refusals of the service', () => {
     const response = await ACTIONS.note.call();
     expect((await response.json()).error).toBe('one; two');
   });
+});
+
+describe('the sign-up block list (order UB-5b)', () => {
+  const read = (ref = REF) =>
+    blockCandidates(new NextRequest('http://localhost/x'), context(ref));
+
+  it('asks operation-service what can be blocked, as the admin', async () => {
+    const candidates = [{ kind: 'EMAIL', others: 0, suggested: true }];
+    mockCall.mockResolvedValue({ status: 200, body: { candidates } });
+
+    const response = await read();
+
+    expect(await response.json()).toEqual({ candidates });
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const [path, token, init] = mockCall.mock.calls[0]!;
+    expect(path).toBe('/internal/user-ban/block-candidates');
+    expect(token).toBe('session-token');
+    expect(JSON.parse(init.body)).toEqual({ caseRef: REF });
+  });
+
+  it('refuses without requireAdmin and for a malformed reference', async () => {
+    expect((await read('../x')).status).toBe(404);
+    mockRequireAdmin.mockRejectedValue(
+      new AuthError('No', 'ADMIN_REQUIRED', 403)
+    );
+    expect((await read()).status).toBe(403);
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+
+  it('sends the ticked kinds with a terminate', async () => {
+    await terminate(
+      request({ ...terminateBody, block: ['EMAIL', 'IP'] }, STEP_UP),
+      context()
+    );
+
+    expect(JSON.parse(mockCall.mock.calls[0]![2].body)).toEqual({
+      caseRef: REF,
+      ...terminateBody,
+      block: ['EMAIL', 'IP'],
+    });
+  });
+
+  it.each([[['IP_PREFIX']], [['EMAIL', 'x']], ['EMAIL']])(
+    'refuses the kinds %j',
+    async (block) => {
+      const response = await terminate(
+        request({ ...terminateBody, block }, STEP_UP),
+        context()
+      );
+
+      expect(response.status).toBe(400);
+      expect(mockCall).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('gate: failed', () => {

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { SignInAlertService } from '../security/sign-in-alert.service';
+import { SignupGuardModule } from '../user-ban/signup-guard.module';
 
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -9,6 +10,7 @@ import { TwoFactorController } from './two-factor.controller';
 import { TwoFactorService } from './two-factor.service';
 
 @Module({
+  imports: [SignupGuardModule],
   controllers: [AuthController, TwoFactorController],
   providers: [
     AuthService,

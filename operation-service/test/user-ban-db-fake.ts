@@ -33,8 +33,24 @@ const RANGES: Record<string, (value: number, bound: number) => boolean> = {
   gte: (value, bound) => value >= bound,
 };
 
+/** `startsWith` and `endsWith`, as Prisma reads them with `mode: 'insensitive'`. */
+function textMatches(value: unknown, condition: Where): boolean {
+  if (typeof value !== 'string') return false;
+  const fold = (text: string): string =>
+    condition['mode'] === 'insensitive' ? text.toLowerCase() : text;
+  const start = condition['startsWith'] as string | undefined;
+  const end = condition['endsWith'] as string | undefined;
+  return (
+    (start === undefined || fold(value).startsWith(fold(start))) &&
+    (end === undefined || fold(value).endsWith(fold(end)))
+  );
+}
+
 function matches(row: Row, where: Where = {}): boolean {
   return Object.entries(where).every(([key, condition]) => {
+    if (key === 'OR') {
+      return (condition as Where[]).some((part) => matches(row, part));
+    }
     const value = row[key] ?? null;
     if (!isOperator(condition)) {
       return condition instanceof Date
@@ -45,6 +61,9 @@ function matches(row: Row, where: Where = {}): boolean {
       return (condition['in'] as unknown[]).includes(value);
     }
     if ('not' in condition) return value !== condition['not'];
+    if ('startsWith' in condition || 'endsWith' in condition) {
+      return textMatches(value, condition);
+    }
     const bounds = Object.keys(condition);
     if (bounds.length > 0 && bounds.every((op) => op in RANGES)) {
       return (
@@ -107,6 +126,12 @@ export const FAKE_TABLES = [
   // order T2c: what an automatic action reads and writes
   'transferOrder',
   'userPreferences',
+  // order UB-5b: what the block list is made from, and the list
+  'account',
+  'deviceRecord',
+  'deviceUserLink',
+  'blockedIdentity',
+  'signupBlockEvent',
 ] as const;
 
 export type FakeTable = (typeof FAKE_TABLES)[number];
@@ -120,11 +145,15 @@ const SCHEMA_DEFAULTS: Partial<Record<FakeTable, () => Row>> = {
     submittedAt: new Date(),
   }),
   fraudAlert: () => ({ status: 'PENDING' }),
+  blockedIdentity: () => ({ revokedAt: null, revokedBy: null }),
+  signupBlockEvent: () => ({ status: 'OPEN', userId: null }),
 };
 
 interface Args {
   where?: Where;
   data?: Row;
+  create?: Row;
+  update?: Row;
   select?: Record<string, boolean>;
   orderBy?: Record<string, 'asc' | 'desc'>;
 }
@@ -137,6 +166,7 @@ export interface FakeDelegate {
   update: (args: Args) => Promise<Row>;
   updateMany: (args: Args) => Promise<{ count: number }>;
   deleteMany: (args: Args) => Promise<{ count: number }>;
+  upsert: (args: Args) => Promise<Row>;
 }
 
 export type FakeClient = Record<FakeTable, FakeDelegate> & {
@@ -245,15 +275,44 @@ export function createUserBanDbFake(
         state[table] = state[table].filter((row) => !matches(row, args.where));
         return { count: before - state[table].length };
       },
+      upsert: async (args) => {
+        step(`${table}.upsert`);
+        // A compound unique key (`kind_valueHash_caseId`) names its columns in an object.
+        const where = Object.assign(
+          {},
+          ...Object.entries(args.where ?? {}).map(([key, value]) =>
+            key.includes('_') && isOperator(value) ? value : { [key]: value }
+          )
+        ) as Where;
+        const existing = state[table].find((row) => matches(row, where));
+        if (existing) {
+          apply(existing, args.update ?? {});
+          return project(existing, args.select);
+        }
+        const row: Row = {
+          id: `${table}-${nextId++}`,
+          createdAt: new Date(),
+          ...SCHEMA_DEFAULTS[table]?.(),
+        };
+        apply(row, args.create ?? {});
+        state[table].push(row);
+        return project(row, args.select);
+      },
     };
   }
 
   const client = Object.fromEntries(
     FAKE_TABLES.map((table) => [table, delegate(table)])
   ) as Record<FakeTable, FakeDelegate> as FakeClient;
-  client.$queryRaw = (strings) => {
-    step(`queryRaw:${strings.join('?')}`);
-    return Promise.resolve([]);
+  client.$queryRaw = (strings, ...values) => {
+    const sql = strings.join('?');
+    step(`queryRaw:${sql}`);
+    // `Account` has no model in this service: its rows are read by hand.
+    return Promise.resolve(
+      sql.includes('FROM "Account"')
+        ? clone(state.account.filter((row) => row['userId'] === values[0]))
+        : []
+    );
   };
 
   return {

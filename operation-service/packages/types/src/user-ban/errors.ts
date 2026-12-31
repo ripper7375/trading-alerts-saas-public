@@ -22,7 +22,8 @@ export type UbErrorCode = (typeof UB_ERROR_CODES)[number];
 export const UB_ERROR_HTTP_STATUS: Readonly<Record<UbErrorCode, number>> = {
   ACCOUNT_BANNED: 403,
   ACCOUNT_TERMINATED: 403,
-  SIGNUP_BLOCKED: 403,
+  // The status of an ordinary sign-up failure (design §12.4).
+  SIGNUP_BLOCKED: 400,
   APPEAL_INVALID: 400,
   APPEAL_ALREADY_FILED: 409,
   APPEAL_RATE_LIMITED: 429,

@@ -7,8 +7,15 @@
  * characters are removed, line breaks and tabs stay.
  */
 
+import {
+  TERMINATE_BLOCK_KINDS,
+  type TerminateBlockKind,
+} from '@trading-alerts/types/user-ban';
 import { Transform } from 'class-transformer';
 import {
+  ArrayUnique,
+  IsArray,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -85,6 +92,13 @@ export class TerminateDto extends CaseActionDto {
   @IsString()
   @MaxLength(64)
   confirmation!: string;
+
+  /** What to put on the sign-up block list. The values come from the database, never from here. */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(TERMINATE_BLOCK_KINDS, { each: true })
+  block?: TerminateBlockKind[];
 }
 
 export class NoteDto extends CaseRefDto {

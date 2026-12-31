@@ -14,6 +14,7 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { after } from 'next/server';
 
+import { identityValue } from '@trading-alerts/types/user-ban';
 import {
   CLIENT_IP_PROFILE_VERCEL,
   resolveClientIp,
@@ -56,7 +57,7 @@ function hashOf(
   value: string
 ): string {
   return keyring
-    .hmacCandidates(`${kind}:${value}`)
+    .hmacCandidates(identityValue(kind, value))
     .find((candidate) => candidate.kid === kid)!.hash;
 }
 
@@ -66,7 +67,7 @@ async function write(
   deviceId: string
 ): Promise<void> {
   // A row made before a key rotation is carried on under its own key.
-  const candidates = keyring.hmacCandidates(`did:${deviceId}`);
+  const candidates = keyring.hmacCandidates(identityValue('did', deviceId));
   const existing = await prisma.deviceRecord.findFirst({
     where: { didHash: { in: candidates.map((candidate) => candidate.hash) } },
     select: { didHash: true },

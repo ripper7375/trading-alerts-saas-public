@@ -4,6 +4,7 @@ import { Response } from 'express';
 import {
   AuthError,
   RateLimitError,
+  SignupBlockedError,
   TooManyAttemptsError,
   TwoFactorRequiredError,
 } from './errors';
@@ -44,6 +45,9 @@ export class AuthErrorFilter implements ExceptionFilter {
     response.status(exception.statusCode).json({
       error: exception.code,
       message: exception.message,
+      ...(exception instanceof SignupBlockedError && {
+        reference: exception.reference,
+      }),
     });
   }
 }

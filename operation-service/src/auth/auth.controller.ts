@@ -9,10 +9,11 @@ import {
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
+import { SIGNUP_CONTEXT_HEADERS } from '@trading-alerts/types/user-ban';
 import { Request } from 'express';
 
 import { AuthErrorFilter } from './auth-error.filter';
-import { AuthService } from './auth.service';
+import { AuthService, type SignupContext } from './auth.service';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
@@ -33,6 +34,24 @@ function requestContext(request: Request): {
   };
 }
 
+/**
+ * What the web app says about the browser signing up (order UB-5b). Every value is untrusted
+ * input: the guard checks each, and the cookies must carry this server's signature.
+ */
+function signupContext(request: Request): SignupContext {
+  const header = (name: string): string | undefined => {
+    const value = request.headers[name];
+    return typeof value === 'string' ? value : undefined;
+  };
+  return {
+    deviceCookie: header(SIGNUP_CONTEXT_HEADERS.deviceCookie),
+    digestCookie: header(SIGNUP_CONTEXT_HEADERS.digestCookie),
+    ip: header(SIGNUP_CONTEXT_HEADERS.ip),
+    osFamily: header(SIGNUP_CONTEXT_HEADERS.osFamily),
+    browser: header(SIGNUP_CONTEXT_HEADERS.browser),
+  };
+}
+
 // New endpoints, additive-only — not yet called by anything live (bridge-
 // first, F6; app/api/auth/[...nextauth]/route.ts keeps running unchanged on
 // Vercel). Session 3-3 wires the Next.js side to actually use these.
@@ -42,8 +61,13 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
-  async register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto.email, dto.password, dto.name);
+  async register(@Body() dto: RegisterDto, @Req() request: Request) {
+    return this.authService.register(
+      dto.email,
+      dto.password,
+      dto.name,
+      signupContext(request)
+    );
   }
 
   @Post('login')

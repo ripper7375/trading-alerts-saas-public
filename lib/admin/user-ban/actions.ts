@@ -32,6 +32,7 @@ export type BanServiceAction =
   | 'unban'
   | 'keep-suspended'
   | 'terminate'
+  | 'block-candidates'
   | 'cancel-termination-request'
   | 'undo-terminate'
   | 'resync'

@@ -81,6 +81,14 @@ export default async function PrivacyPage() {
                   'To protect accounts and the service, our sign-up and sign-in pages may set a cookie that identifies your browser, and your browser may send us a one-way digest of your time zone, browser language, screen size, pixel ratio and colour depth, processor count, approximate memory, platform, touch support and graphics card name. When you then sign up or sign in, we link to your account one-way digests of that cookie identifier, of that device digest, of your browser’s user-agent string and of your IP address, together with your operating system family, your browser family and the dates of use. We use these records only for security and to prevent abuse, on the basis of our legitimate interest in keeping the service safe. They are kept even if the account is later closed.'
                 )}
               </p>
+              {/* what `operation-service/src/user-ban/blocklist.ts` and the sign-up guard
+                  store: keep the two in step */}
+              <p>
+                {t(
+                  'privacy.termination_body',
+                  'If we terminate an account, we keep one-way digests of identifiers it used, such as its browser cookie identifier, device digest, email address, social sign-in account identifier and IP address, for as long as needed to prevent re-registration, even if the account is later closed. The IP address digest expires after 12 months. If a new sign-up matches them, we may refuse it or review it, and we keep a record of that attempt, also as one-way digests.'
+                )}
+              </p>
               {isThTransferEnabled() && (
                 <>
                   <p>

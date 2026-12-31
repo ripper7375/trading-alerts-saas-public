@@ -46,7 +46,7 @@ const PIXEL_FREE_ROOTS = [
 
 /** Query parameters of this app that carry a secret, an account or a payment. */
 const SENSITIVE_PARAM =
-  /^(token|code|state|email|password|secret|signature|otp|key|session_?id|payment_?id|transaction_?id|user_?id)$/i;
+  /^(token|code|state|email|password|secret|signature|otp|key|session_?id|payment_?id|transaction_?id|user_?id|signup_ref)$/i;
 
 /**
  * Whether Meta may be told this address: the Pixel sends the full URL (and the referrer) with every

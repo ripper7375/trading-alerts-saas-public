@@ -5,6 +5,7 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import type { SignupAttempt } from '@trading-alerts/types/user-ban-server';
 import bcrypt from 'bcryptjs';
 
 import { currentEmailLocaleHint } from '../email/email-locale.context';
@@ -17,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { parseUserAgent } from '../security/device-fingerprint.util';
 import { SignInAlertService } from '../security/sign-in-alert.service';
+import { SignupGuardService } from '../user-ban/signup-guard.service';
 
 import {
   LOGIN_ACCOUNT_LIMIT,
@@ -40,6 +42,7 @@ import {
   InvalidCredentialsError,
   InvalidTokenError,
   RateLimitError,
+  SignupBlockedError,
   TooManyAttemptsError,
   TwoFactorRequiredError,
 } from './errors';
@@ -133,6 +136,12 @@ export function describeDevice(userAgent: string | null): string {
   );
 }
 
+/** What the web app says about the browser signing up; every value is checked by the guard. */
+export type SignupContext = Omit<
+  SignupAttempt,
+  'provider' | 'email' | 'providerAccountId'
+>;
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -141,7 +150,9 @@ export class AuthService {
     private readonly redis: RedisService,
     // WS-21: optional so a test (or a script) can build the service without it; the module
     // always provides it.
-    @Optional() private readonly signInAlerts?: SignInAlertService
+    @Optional() private readonly signInAlerts?: SignInAlertService,
+    // UB-5b: optional in the same way, and a test pins that the module provides it.
+    @Optional() private readonly signupGuard?: SignupGuardService
   ) {}
 
   /**
@@ -160,7 +171,8 @@ export class AuthService {
   async register(
     email: string,
     password: string,
-    name?: string
+    name?: string,
+    browser: SignupContext = {}
   ): Promise<RegisterResult> {
     // Before anything is looked up or written: a throwaway address is how one
     // person gets a free trial again and again.
@@ -174,6 +186,16 @@ export class AuthService {
     });
     if (existingUser) {
       throw new AccountExistsError('User with this email already exists');
+    }
+
+    // UB-5b: before a user row exists or an e-mail goes out. Off by default, and it never throws.
+    const verdict = await this.signupGuard?.check({
+      ...browser,
+      provider: 'credentials',
+      email,
+    });
+    if (verdict?.refused) {
+      throw new SignupBlockedError(verdict.ref);
     }
 
     const hashedPassword = await bcrypt.hash(password, BCRYPT_COST);
@@ -193,6 +215,10 @@ export class AuthService {
       },
       select: REGISTERED_USER_SELECT,
     });
+
+    if (verdict?.eventRef) {
+      await this.signupGuard?.linkUser(verdict.eventRef, user.id);
+    }
 
     if (!autoVerify) {
       const emailResult = await sendVerificationEmail(

@@ -7,6 +7,7 @@ import {
 import { clientIp } from '@/lib/auth/auth-throttle';
 import { csrfErrorResponse, validateOrigin } from '@/lib/csrf';
 import { scheduleIdentityRecord } from '@/lib/identity/record';
+import { signupBrowserHeaders } from '@/lib/identity/signup-guard';
 import {
   forwardedRequestContext,
   OperationServiceError,
@@ -88,7 +89,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const api = createOperationApi(null);
     const apiResult = await api.POST('/auth/register', {
       body: { email, password, name } as never,
-      headers: forwardedRequestContext(request),
+      // UB-5b: what the sign-up guard reads about this browser.
+      headers: {
+        ...forwardedRequestContext(request),
+        ...(await signupBrowserHeaders()),
+      },
     });
     const result = await unwrapOperationApi<RegisterSuccessBody>(apiResult);
     // UB-5a: note the browser of this sign-up. Runs after the response and never throws.
@@ -98,7 +103,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   } catch (error) {
     if (error instanceof OperationServiceError) {
       return NextResponse.json(
-        { error: error.body.error, message: error.body.message },
+        {
+          error: error.body.error,
+          message: error.body.message,
+          // UB-5b: the reference of a refused sign-up, for support.
+          ...(error.body.reference && { reference: error.body.reference }),
+        },
         { status: error.status }
       );
     }
