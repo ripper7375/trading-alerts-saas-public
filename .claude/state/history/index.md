@@ -31,6 +31,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —           | User ban — appeals and user e-mails are in Production, so UB-4 is complete (2026-12-30).                                                                                                                 |
 | —           | User ban — Stripe actions and the first two appeal units are in Production (2026-12-29).                                                                                                                 |
 | —           | State files reconciled with `main` and Production (2026-12-29), branch `docs/state-gaps-2026-12-29`.                                                                                                     |
 | —           | `/redeem` has the site header again (2026-12-29), branch `fix/redeem-page-header`, [PR #720](https://github.com/ripper7375/trading-alerts-saas-public/pull/720).                                         |

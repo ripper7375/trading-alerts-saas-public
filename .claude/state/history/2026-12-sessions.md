@@ -10,6 +10,16 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-30 user-ban-ub4-complete -->
+
+> **User ban: appeals and user e-mails are in Production, so UB-4 is complete (2026-12-30).**
+> **Needs from Davin:** the open items in [waiting-on](../waiting-on.md).
+> **Changed & verified:** PRs #727 (`ff6da4d5b`), #728 (`9490389f3`, a test that a suspended account reached through a
+> linked sign-in is refused) and #729 (`e3a153a21`) are merged; all 6 deployment statuses of the #729 merge commit are
+> success. `UB_KEYRING` is on Vercel (name checked 2026-12-29).
+> **Reported, not re-checked here:** Davin saw a real e-mail arrive, and `operation-service` and its worker logged no
+> error after the deploy (UB-4d session).
+
 <!-- session 2026-12-29 user-ban-ub3e-to-ub4b -->
 
 > **User ban: Stripe actions and the first two appeal units are in Production (2026-12-29).**
