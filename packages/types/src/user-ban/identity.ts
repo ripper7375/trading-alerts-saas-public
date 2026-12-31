@@ -4,7 +4,7 @@
  * block list and the sign-up guard.
  */
 
-export type IdentityValueKind = 'did' | 'fp' | 'ua' | 'ip' | 'email' | 'oauth';
+export type IdentityValueKind = 'did' | 'fp' | 'ua' | 'ip' | 'email' | 'social';
 
 /** The prefix keeps the hashes of one kind apart from those of every other. */
 export function identityValue(kind: IdentityValueKind, value: string): string {
@@ -35,7 +35,7 @@ export function canonicalEmail(email: string): string {
 export const GMAIL_DOMAINS = ['gmail.com', 'googlemail.com'] as const;
 
 /** An account at a social provider, named by the provider's own id for it. */
-export function oauthSubject(
+export function socialSubject(
   provider: string,
   providerAccountId: string
 ): string {

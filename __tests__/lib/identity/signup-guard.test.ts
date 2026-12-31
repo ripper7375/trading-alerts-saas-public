@@ -132,7 +132,7 @@ describe('first social sign-in', () => {
   it('is let through, unread, while the guard is off', async () => {
     mockConfig.clear();
     mockRows.push(
-      block('OAUTH_SUBJECT', identityValue('oauth', 'google:1001'))
+      block('OAUTH_SUBJECT', identityValue('social', 'google:1001'))
     );
 
     await expect(guardOAuthSignup(signup)).resolves.toEqual({
@@ -144,7 +144,7 @@ describe('first social sign-in', () => {
 
   it('is refused for a blocked provider account', async () => {
     mockRows.push(
-      block('OAUTH_SUBJECT', identityValue('oauth', 'google:1001'))
+      block('OAUTH_SUBJECT', identityValue('social', 'google:1001'))
     );
 
     const verdict = await guardOAuthSignup(signup);
@@ -181,7 +181,7 @@ describe('first social sign-in', () => {
 
   it('is not refused while the kill switch is set or unreadable', async () => {
     mockRows.push(
-      block('OAUTH_SUBJECT', identityValue('oauth', 'google:1001'))
+      block('OAUTH_SUBJECT', identityValue('social', 'google:1001'))
     );
 
     mockKill = 1;
@@ -193,7 +193,7 @@ describe('first social sign-in', () => {
   it('is let through when there is no request to read', async () => {
     mockNoRequest = true;
     mockRows.push(
-      block('OAUTH_SUBJECT', identityValue('oauth', 'google:1001'))
+      block('OAUTH_SUBJECT', identityValue('social', 'google:1001'))
     );
 
     // Nothing of the browser is known, but the provider account still is.

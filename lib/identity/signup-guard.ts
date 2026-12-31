@@ -151,7 +151,7 @@ export async function guardOAuthSignup(signup: {
     {
       ...(await readBrowser()),
       provider: signup.provider as SignupProvider,
-      oauthAccountId: signup.providerAccountId,
+      providerAccountId: signup.providerAccountId,
       email: signup.email,
     },
     (error) => report('check', error)

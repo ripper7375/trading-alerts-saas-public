@@ -24,7 +24,7 @@ const fp = (digest: string) => h(identityValue('fp', digest));
 const ip = (address: string) => h(identityValue('ip', address));
 const email = (address: string) =>
   h(identityValue('email', canonicalEmail(address)));
-const oauth = (subject: string) => h(identityValue('oauth', subject));
+const social = (subject: string) => h(identityValue('social', subject));
 
 const entry = (
   kind: SignupEntry['kind'],
@@ -49,7 +49,7 @@ const BUNDLE: SignupEntry[] = [
   entry('DEVICE_ID', did('cookie-1')),
   entry('DEVICE_FP', fp('digest-1'), { osFamily: 'windows' }),
   entry('EMAIL', email('jane.doe@gmail.com')),
-  entry('OAUTH_SUBJECT', oauth('google:1001')),
+  entry('OAUTH_SUBJECT', social('google:1001')),
   entry('IP', ip('203.0.113.7'), { osFamily: 'windows', browser: 'chrome' }),
 ];
 
@@ -122,7 +122,7 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'S-5',
     signals: {
-      oauthHashes: [oauth('google:1001')],
+      oauthHashes: [social('google:1001')],
       emailHashes: [email('changed@example.com')],
     },
     score: 100,

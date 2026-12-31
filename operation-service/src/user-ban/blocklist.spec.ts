@@ -264,7 +264,7 @@ describe('terminate writes the ticked entries', () => {
       shared: false,
     });
     expect(byKind['OAUTH_SUBJECT']).toMatchObject({
-      valueHash: hashOf(identityValue('oauth', 'google:1001')),
+      valueHash: hashOf(identityValue('social', 'google:1001')),
       kid: 'k1',
       shared: false,
     });

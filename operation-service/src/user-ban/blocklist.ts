@@ -11,7 +11,7 @@ import {
   TERMINATE_BLOCK_KINDS,
   canonicalEmail,
   identityValue,
-  oauthSubject,
+  socialSubject,
   type TerminateBlockKind,
 } from '@trading-alerts/types/user-ban';
 
@@ -226,7 +226,7 @@ async function emailValues(
 }
 
 /** `Account` has no model in this service; one provider account belongs to one user only. */
-async function oauthValues(
+async function socialValues(
   client: Client,
   userId: string
 ): Promise<BlockValue[]> {
@@ -236,8 +236,8 @@ async function oauthValues(
   return accounts.map((account) => ({
     kind: 'OAUTH_SUBJECT',
     text: identityValue(
-      'oauth',
-      oauthSubject(account.provider, account.providerAccountId)
+      'social',
+      socialSubject(account.provider, account.providerAccountId)
     ),
     osFamily: null,
     browser: null,
@@ -254,8 +254,8 @@ export async function blockValues(
   // One after another: inside a transaction there is one connection.
   const devices = await deviceValues(client, userId, since);
   const email = await emailValues(client, userId);
-  const oauth = await oauthValues(client, userId);
-  return [...devices, ...email, ...oauth];
+  const social = await socialValues(client, userId);
+  return [...devices, ...email, ...social];
 }
 
 export function candidatesOf(values: BlockValue[]): BlockCandidate[] {

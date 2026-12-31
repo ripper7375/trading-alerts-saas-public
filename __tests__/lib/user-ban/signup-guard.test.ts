@@ -10,7 +10,7 @@ import { randomBytes } from 'crypto';
 import {
   canonicalEmail,
   identityValue,
-  oauthSubject,
+  socialSubject,
   type SignupEntry,
 } from '../../../packages/types/src/user-ban';
 import {
@@ -225,14 +225,14 @@ describe('sign-up guard: enforce and shadow', () => {
     const store = storeWith([
       entry(
         'OAUTH_SUBJECT',
-        identityValue('oauth', oauthSubject('google', '1001'))
+        identityValue('social', socialSubject('google', '1001'))
       ),
     ]);
 
     const verdict = await run(store, {
       provider: 'google',
       email: 'changed@example.com',
-      oauthAccountId: '1001',
+      providerAccountId: '1001',
     });
 
     expect(verdict.refused).toBe(true);

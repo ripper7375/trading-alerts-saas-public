@@ -139,7 +139,7 @@ export function describeDevice(userAgent: string | null): string {
 /** What the web app says about the browser signing up; every value is checked by the guard. */
 export type SignupContext = Omit<
   SignupAttempt,
-  'provider' | 'email' | 'oauthAccountId'
+  'provider' | 'email' | 'providerAccountId'
 >;
 
 @Injectable()

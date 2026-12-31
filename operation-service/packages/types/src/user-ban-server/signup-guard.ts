@@ -21,7 +21,7 @@ import { SIGNUP_BLOCK_REFERENCE_PREFIX } from '../user-ban/errors';
 import {
   canonicalEmail,
   identityValue,
-  oauthSubject,
+  socialSubject,
   type IdentityValueKind,
 } from '../user-ban/identity';
 import {
@@ -41,7 +41,7 @@ export interface SignupAttempt {
   readonly provider: SignupProvider;
   readonly email: string | null;
   /** The provider's own id for the person, for a social sign-up. */
-  readonly oauthAccountId?: string | null;
+  readonly providerAccountId?: string | null;
   /** The raw `dt_did` and `dt_fp` values: they are verified here. */
   readonly deviceCookie?: string | null;
   readonly digestCookie?: string | null;
@@ -155,11 +155,11 @@ async function decide(
     readDigestCookieValue(keyring, attempt.digestCookie)
   );
   const address = hashesOf(keyring, 'ip', ip);
-  const oauth = hashesOf(
+  const social = hashesOf(
     keyring,
-    'oauth',
-    attempt.provider !== 'credentials' && attempt.oauthAccountId
-      ? oauthSubject(attempt.provider, attempt.oauthAccountId)
+    'social',
+    attempt.provider !== 'credentials' && attempt.providerAccountId
+      ? socialSubject(attempt.provider, attempt.providerAccountId)
       : null
   );
 
@@ -167,7 +167,7 @@ async function decide(
     deviceIdHashes: did.all,
     fingerprintHashes: fp.all,
     emailHashes: email.all,
-    oauthHashes: oauth.all,
+    oauthHashes: social.all,
     ipHashes: address.all,
     osFamily: familyOf(attempt.osFamily),
     browser: familyOf(attempt.browser),
@@ -176,7 +176,7 @@ async function decide(
     ...did.all,
     ...fp.all,
     ...email.all,
-    ...oauth.all,
+    ...social.all,
     ...address.all,
   ];
   if (hashes.length === 0) return { refused: false };
