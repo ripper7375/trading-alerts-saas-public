@@ -30,7 +30,6 @@ const problem = (over: Record<string, unknown> = {}) => ({
   codeStatus: 'PENDING_PAYMENT',
   codeUsedByOther: false,
   buyerCodes: [],
-  otherLockedCodes: [],
   reopenedAt: null,
   closedByLast4: null,
   slipSharedWith: 0,
@@ -86,23 +85,20 @@ describe('problem cases', () => {
     expect(screen.getByText(/19\.50/)).toBeInTheDocument();
   });
 
-  it('accepts with the reseller owing, unless unticked', async () => {
+  it('accepts with one click, with nothing to tick', async () => {
     render(<ProblemCasesPage />);
-    const owes = await screen.findByRole('checkbox', {
-      name: 'The reseller owes for this code',
-    });
-    expect(owes).toBeChecked();
-    fireEvent.click(owes);
-    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    const accept = await screen.findByRole('button', { name: 'Accept' });
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(
+      screen.getByText(
+        "Accept issues a free code, cancels their locked codes from this reseller and records the reseller's debt."
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(accept);
     await waitFor(() =>
       expect(sent(`${API}/case-1`)).toMatchObject({
         method: 'PATCH',
-        body: JSON.stringify({
-          decision: 'GRANT',
-          reason: '',
-          resellerLiable: false,
-          cancelOtherCodes: true,
-        }),
+        body: JSON.stringify({ decision: 'GRANT', reason: '' }),
       })
     );
   });
@@ -121,8 +117,6 @@ describe('problem cases', () => {
         body: JSON.stringify({
           decision: 'REJECT',
           reason: 'Wrong seller on the slip',
-          resellerLiable: true,
-          cancelOtherCodes: true,
         }),
       })
     );
@@ -164,31 +158,29 @@ describe('facts for the decision', () => {
     render(<ProblemCasesPage />);
   };
 
-  it('ticks "owes" for a code that does not exist too, and says why to look', async () => {
+  it('warns that a code outside our system only carries a typed name', async () => {
     show({ kind: 'NOT_FOUND' });
     expect(
-      await screen.findByRole('checkbox', {
-        name: 'The reseller owes for this code',
-      })
-    ).toBeChecked();
-    expect(
-      screen.getByText(
-        'This code is not in our system. Check that the slip names this reseller, or untick.'
+      await screen.findByText(
+        'This code is not in our system: check that the slip names this reseller.'
       )
     ).toBeInTheDocument();
   });
 
-  it('offers to cancel the other locked codes the buyer holds', async () => {
-    show({ otherLockedCodes: ['MNPQ'] });
-    const cancel = await screen.findByRole('checkbox', {
-      name: 'Also cancel their other locked codes (...MNPQ)',
-    });
-    expect(cancel).toBeChecked();
-    fireEvent.click(cancel);
-    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
-    await waitFor(() =>
-      expect(sent(`${API}/case-1`)?.body).toContain('"cancelOtherCodes":false')
-    );
+  it('says no debt follows when no reseller has the name', async () => {
+    show({ kind: 'NOT_FOUND', resellerId: null });
+    expect(
+      await screen.findByText(
+        'Accept issues a free code. No reseller has this name, so no debt is recorded.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('says when an accepted case recorded no debt', async () => {
+    show({ status: 'GRANTED', appealMessage: null, debtUsd: null });
+    expect(
+      await screen.findByText('No debt is recorded for this case.')
+    ).toBeInTheDocument();
   });
 
   it('shows the code now, their codes, a reopening and a shared slip', async () => {

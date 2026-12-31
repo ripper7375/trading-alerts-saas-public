@@ -2,8 +2,8 @@
  * The admin's side of a problem case: the queue, the decision on an appeal, the buyer's slip and
  * the reseller's debt.
  *
- * Accepting issues one DavinTrade code, records what the reseller owes and cancels the buyer's
- * unpaid codes, all or nothing. It refuses while any of them can still give PRO, so one payment never
+ * Accepting issues one DavinTrade code, records what the reseller owes and cancels every locked code
+ * of that reseller the buyer holds, all or nothing and with no options. It refuses while any of them can still give PRO, so one payment never
  * becomes two passes. It never unlocks a code: the settlement ledger is not touched.
  *
  * @module lib/reseller/case-admin-ops
@@ -17,7 +17,6 @@ import { AdminApiError } from './admin-api';
 import { RESELLER_ADMIN_ACTION, writeResellerAudit } from './audit';
 import { generateReplacementCode } from './code-generator';
 import { getResellerSettings } from './config';
-import { openCaseForHeldCode } from './problem-cases';
 import { recordCodeAttempt } from './review-attempts';
 import { RESELLER_PREFIXES, signResellerObject } from './storage';
 
@@ -48,8 +47,6 @@ export interface AdminCaseDto {
   codeUsedByOther: boolean;
   /** Every code of this reseller the buyer holds or redeemed. */
   buyerCodes: Array<{ codeLast4: string; status: string }>;
-  /** Locked codes of theirs besides the case's own: accepting can cancel them. */
-  otherLockedCodes: string[];
   reopenedAt: string | null;
   /** The code whose redemption closed the case before the buyer reopened it. */
   closedByLast4: string | null;
@@ -177,14 +174,6 @@ export async function listCases(): Promise<AdminCaseDto[]> {
         codeLast4: code.code.slice(-4),
         status: code.status,
       })),
-      otherLockedCodes: theirs
-        .filter(
-          (code) =>
-            code.id !== row.codeId &&
-            code.status === 'PENDING_PAYMENT' &&
-            code.claimedByUserId === row.buyerUserId
-        )
-        .map((code) => code.code.slice(-4)),
       reopenedAt: row.reopenedAt?.toISOString() ?? null,
       closedByLast4: closedBy?.code.slice(-4) ?? null,
       slipSharedWith: sameSlip.filter(
@@ -199,12 +188,9 @@ export async function decideAppeal(input: {
   adminId: string;
   decision: AppealDecision;
   reason: string;
-  resellerLiable: boolean;
-  /** Also cancel the buyer's other locked codes of this reseller. */
-  cancelOtherCodes: boolean;
   ipAddress: string | null;
 }): Promise<{ replacementCode: string | null }> {
-  const { caseId, adminId, decision, resellerLiable, ipAddress } = input;
+  const { caseId, adminId, decision, ipAddress } = input;
   const reason = input.reason.trim();
   if (decision === 'REJECT' && reason === '') {
     throw new AdminApiError(400, 'INVALID_INPUT', 'Say why it is rejected');
@@ -301,12 +287,12 @@ export async function decideAppeal(input: {
       throw codeWorks();
     }
 
-    const others = held.filter(
-      (code) => code.id !== found.codeId && code.status === 'PENDING_PAYMENT'
-    );
     const revoke = [
       ...(own && mine && own.status === 'PENDING_PAYMENT' ? [own] : []),
-      ...(input.cancelOtherCodes ? others : []),
+      // and any replacement they registered, or one payment could become two passes
+      ...held.filter(
+        (code) => code.id !== found.codeId && code.status === 'PENDING_PAYMENT'
+      ),
     ];
     // Also a card checkout opened and not paid: cancelling its code would fail the whole batch.
     if (
@@ -321,8 +307,10 @@ export async function decideAppeal(input: {
       );
     }
 
+    // One code is owed, whatever was cancelled: the buyer got one. A reseller without any contract
+    // has no price; the buyer is still compensated and the case shows that no debt is recorded.
     let debtUsd = null;
-    if (resellerLiable && found.resellerId) {
+    if (found.resellerId) {
       if (own) {
         debtUsd = own.contract.wholesalePriceUsd;
       } else {
@@ -337,12 +325,6 @@ export async function decideAppeal(input: {
           })) ??
           (await tx.resellerContract.findFirst({ where, orderBy, select }));
         debtUsd = contract?.wholesalePriceUsd ?? null;
-      }
-      if (debtUsd === null) {
-        throw conflict(
-          'NO_CONTRACT_PRICE',
-          'There is no contract price for this reseller. Accept without the debt'
-        );
       }
     }
 
@@ -383,16 +365,6 @@ export async function decideAppeal(input: {
       if (revoked.count !== 1) {
         throw conflict('CODE_CHANGED', 'A code changed just now. Try again');
       }
-    }
-
-    // Left as another purchase: it keeps its own way to appeal.
-    const [kept] = input.cancelOtherCodes ? [] : others;
-    if (kept) {
-      await openCaseForHeldCode(tx, {
-        buyerUserId: buyer,
-        codeId: kept.id,
-        now,
-      });
     }
 
     await audit(RESELLER_ADMIN_ACTION.APPEAL_GRANTED, {

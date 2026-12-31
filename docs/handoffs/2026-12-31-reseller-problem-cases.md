@@ -14,9 +14,10 @@ Design and plan are in `D:\SaaS\davintrade-reseller-program\` (untracked):
   window), the payment slip upload (private storage, with a consent tick) and the appeal message.
   The slip can be replaced until the appeal is sent, then it is locked. To send another after a
   rejection, the buyer enters or reports the code again, which opens a new case.
-- Admin, `/admin/resellers/problem-cases`: accept or reject. Accepting issues a DavinTrade `DTR-` code
-  (30 days, for that buyer only), cancels the buyer's locked codes of that reseller, and can record the
-  wholesale price as the reseller's debt. No code is ever unlocked without money.
+- Admin, `/admin/resellers/problem-cases`: accept or reject. Accepting is one button with no options: it
+  issues a DavinTrade `DTR-` code (30 days, for that buyer only), cancels every locked code of that
+  reseller the buyer holds, and records one code's wholesale price as the reseller's debt. An Admin can
+  cancel the debt afterwards. No code is ever unlocked without money.
 - Admin, `/admin/resellers/obligations`: what each reseller owes; mark it paid or cancel it. A reseller
   with an unpaid debt gets no new code batch.
 - E-mails: appeal filed (to admins) and appeal decided (to the buyer), sent by `operation-service`.
@@ -72,6 +73,8 @@ Run on 2026-12-31 in the branch's worktree:
 - After that run: the slip was locked at appeal, "the reseller owes" became ticked by default and one
   buyer line was reworded. The touched suites ran again (8,368 passed, 0 failed), with `tsc` and lint
   clean; the full suite and the build did not.
+- Then both options of the Admin decision were removed. `redeem.pg.spec.ts` ran again on the real
+  database.
 
 ## Not verified
 
@@ -81,10 +84,11 @@ Run on 2026-12-31 in the branch's worktree:
 
 ## Decisions taken while building (Davin to confirm)
 
-- Accepting an appeal also cancels the buyer's other locked codes of that reseller, so one payment cannot
-  become two passes. The Admin can untick this for a separate purchase.
-- "The reseller owes" is ticked by default (Davin, 2026-12-31). For a code that does not exist the
-  screen says to check the slip, because the name in it is only typed.
+- Accepting is one button (Davin, 2026-12-31). A buyer who paid for two codes at once gets the second by
+  entering that code, reporting it and appealing again.
+- For a code that does not exist the screen says to check the slip, because the name in it is only
+  typed. A debt recorded against a borrowed name is cancelled by hand.
+- A reseller with no contract price gets no debt; the buyer is still compensated and the case says so.
 - Any Admin can cancel a debt recorded by mistake. The amount stays in the audit log.
 - A code that another buyer holds is never cancelled.
 - After an accepted appeal the buyer can still rate the reseller.

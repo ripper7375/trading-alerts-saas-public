@@ -678,8 +678,6 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
       adminId: admin,
       decision: 'GRANT',
       reason: '',
-      resellerLiable: true,
-      cancelOtherCodes: true,
       ipAddress: null,
     });
 
@@ -746,8 +744,6 @@ suite('redeemResellerCode on a real PostgreSQL', () => {
       adminId: admin,
       decision: 'GRANT',
       reason: '',
-      resellerLiable: true,
-      cancelOtherCodes: true,
       ipAddress: null,
     });
 

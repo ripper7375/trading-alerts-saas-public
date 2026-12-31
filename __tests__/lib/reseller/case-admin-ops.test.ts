@@ -11,7 +11,6 @@
 const mockSign = jest.fn();
 const mockAttempt = jest.fn();
 const mockRequireAdmin = jest.fn();
-const mockHeld = jest.fn();
 
 jest.mock('server-only', () => ({}));
 jest.mock('@/lib/auth/session', () => ({
@@ -21,10 +20,6 @@ jest.mock('@/lib/reseller/config', () => ({
   // the real error classes: the route maps errors with `instanceof`
   ...jest.requireActual('@/lib/reseller/config'),
   getResellerSettings: jest.fn(),
-}));
-jest.mock('@/lib/reseller/problem-cases', () => ({
-  ...jest.requireActual('@/lib/reseller/problem-cases'),
-  openCaseForHeldCode: (...a: unknown[]) => mockHeld(...a),
 }));
 jest.mock('@/lib/reseller/review-attempts', () => ({
   recordCodeAttempt: (...a: unknown[]) => mockAttempt(...a),
@@ -99,8 +94,6 @@ const grant = (over: Record<string, unknown> = {}) =>
     adminId: 'admin-1',
     decision: 'GRANT',
     reason: '',
-    resellerLiable: true,
-    cancelOtherCodes: true,
     ipAddress: null,
     ...over,
   });
@@ -212,18 +205,7 @@ describe('accepting an appeal', () => {
     codesAre(code(), second());
     await grant();
     expect(revokedIds()).toEqual(['code-1', 'code-2']);
-    expect(mockHeld).not.toHaveBeenCalled();
-  });
-
-  it('leaves them when the admin says they were another purchase, with a case of their own', async () => {
-    codesAre(code(), second());
-    await grant({ cancelOtherCodes: false });
-    expect(revokedIds()).toEqual(['code-1']);
-    expect(mockHeld).toHaveBeenCalledWith(mockDb, {
-      buyerUserId: 'buyer-1',
-      codeId: 'code-2',
-      now: expect.any(Date),
-    });
+    expect(String(written().debtUsd)).toBe('19.50'); // one code is owed, not two
   });
 
   it('refuses while another code of theirs is already paid', async () => {
@@ -245,12 +227,11 @@ describe('accepting an appeal', () => {
     });
   });
 
-  it.each([
-    ['the admin says the reseller does not owe', {}, { resellerLiable: false }],
-    ['no reseller holds the name', { resellerId: null, codeId: null }, {}],
-  ])('records no debt when %s', async (_name, row, input) => {
-    mockDb.resellerProblemCase.findUnique.mockResolvedValue(appealed(row));
-    await grant(input);
+  it('records no debt when no reseller holds the name', async () => {
+    mockDb.resellerProblemCase.findUnique.mockResolvedValue(
+      appealed({ resellerId: null, codeId: null })
+    );
+    await grant();
     expect(written().debtUsd).toBeNull();
   });
 
@@ -264,17 +245,14 @@ describe('accepting an appeal', () => {
     expect(mockDb.resellerCode.updateMany).not.toHaveBeenCalled();
   });
 
-  it('says so instead of recording no debt when there is no contract price', async () => {
+  it('still compensates the buyer when the reseller has no contract price', async () => {
     mockDb.resellerProblemCase.findUnique.mockResolvedValue(
       appealed({ codeId: null })
     );
     codesAre();
     mockDb.resellerContract.findFirst.mockResolvedValue(null);
-    await expect(grant()).rejects.toMatchObject({
-      status: 409,
-      code: 'NO_CONTRACT_PRICE',
-    });
-    expect(mockDb.resellerProblemCase.updateMany).not.toHaveBeenCalled();
+    await grant();
+    expect(written()).toMatchObject({ status: 'GRANTED', debtUsd: null });
   });
 
   it.each(['OPEN', 'GRANTED', 'REJECTED', 'RESOLVED'])(
@@ -528,7 +506,6 @@ describe('listCases', () => {
         { codeLast4: 'MNPQ', status: 'PENDING_PAYMENT' },
         { codeLast4: 'WXYZ', status: 'REDEEMED' },
       ],
-      otherLockedCodes: ['MNPQ'],
       reopenedAt: '2027-01-08T00:00:00.000Z',
       closedByLast4: 'WXYZ',
       slipSharedWith: 1,
@@ -566,15 +543,20 @@ describe('PATCH /api/admin/resellers/problem-cases/[caseId]', () => {
       { params: Promise.resolve({ caseId: 'case-1' }) }
     );
 
-  it('takes a decision, a reason, whether the reseller owes and what to cancel', async () => {
+  it('takes a decision and a reason, nothing else', async () => {
+    const res = await patch({ decision: 'GRANT', reason: '' });
+    expect(res.status).toBe(200);
+    expect(written().status).toBe('GRANTED');
+  });
+
+  it('refuses the removed options rather than ignoring them', async () => {
     const res = await patch({
       decision: 'GRANT',
       reason: '',
-      resellerLiable: true,
-      cancelOtherCodes: true,
+      resellerLiable: false,
     });
-    expect(res.status).toBe(200);
-    expect(written().status).toBe('GRANTED');
+    expect(res.status).toBe(400);
+    expect(mockDb.resellerProblemCase.updateMany).not.toHaveBeenCalled();
   });
 
   it('refuses any other body', async () => {

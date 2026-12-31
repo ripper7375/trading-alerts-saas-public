@@ -98,8 +98,8 @@ Full historical details of earlier builds live in
 > `20261231000000_reseller_problem_cases` before any merge; the decisions and conditions in the
 > [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
 > **Changed & verified:** a buyer whose code does not work gets a case on `/redeem` (slip, appeal), an Admin accepts or
-> rejects it, an accepted appeal issues a 30-day DavinTrade code and can record the reseller's debt. `TZ=UTC npm run
-> test:ci`: 31,261 passed, 0 failed, 107 skipped; tsc clean; lint 0 errors; build succeeds; real-database spec 12/12.
+> rejects it, an accepted appeal issues a 30-day DavinTrade code, cancels the locked codes and records the debt. `TZ=UTC npm run
+test:ci`: 31,261 passed, 0 failed, 107 skipped; tsc clean; lint 0 errors; build succeeds; real-database spec 12/12.
 > **Unconfirmed / found:** nothing was opened in a browser; the slip upload never reached real storage; no native reader
 > saw the translations; production grants were not checked; the public `/reseller` texts are not written.
 

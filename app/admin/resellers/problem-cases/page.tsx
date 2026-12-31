@@ -27,9 +27,6 @@ const KIND_LABELS: Record<string, string> = {
   USED_BY_ANOTHER: 'Used by another account',
 };
 
-const endings = (codes: string[]): string =>
-  codes.map((last4) => `...${last4}`).join(', ');
-
 /** What a dishonest appeal would hide. */
 function Facts({ item }: { item: AdminCaseDto }): React.ReactElement {
   return (
@@ -67,50 +64,23 @@ function Decision({
 }: {
   item: AdminCaseDto;
   busy: boolean;
-  onDecide: (body: {
-    decision: 'GRANT' | 'REJECT';
-    reason: string;
-    resellerLiable: boolean;
-    cancelOtherCodes: boolean;
-  }) => void;
+  onDecide: (body: { decision: 'GRANT' | 'REJECT'; reason: string }) => void;
 }): React.ReactElement {
   const [reason, setReason] = useState('');
-  const [owes, setOwes] = useState(true);
-  const [cancelOthers, setCancelOthers] = useState(true);
   const send = (decision: 'GRANT' | 'REJECT'): void =>
-    onDecide({
-      decision,
-      reason: reason.trim(),
-      resellerLiable: owes,
-      cancelOtherCodes: cancelOthers,
-    });
+    onDecide({ decision, reason: reason.trim() });
   return (
     <div className="space-y-2">
-      {item.resellerId ? (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={owes}
-            onChange={(event) => setOwes(event.target.checked)}
-          />
-          The reseller owes for this code
-        </label>
-      ) : null}
+      <p className="text-sm">
+        {item.resellerId
+          ? "Accept issues a free code, cancels their locked codes from this reseller and records the reseller's debt."
+          : 'Accept issues a free code. No reseller has this name, so no debt is recorded.'}
+      </p>
       {item.resellerId && item.kind === 'NOT_FOUND' ? (
         <p className="text-sm text-muted-foreground">
-          This code is not in our system. Check that the slip names this
-          reseller, or untick.
+          This code is not in our system: check that the slip names this
+          reseller.
         </p>
-      ) : null}
-      {item.otherLockedCodes.length > 0 ? (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={cancelOthers}
-            onChange={(event) => setCancelOthers(event.target.checked)}
-          />
-          {`Also cancel their other locked codes (${endings(item.otherLockedCodes)})`}
-        </label>
       ) : null}
       <label className="block space-y-1 text-sm">
         <span>Reason, shown if you reject</span>
@@ -248,6 +218,11 @@ export default function ProblemCasesPage(): React.ReactElement {
                 {item.replacementRedeemedAt
                   ? ` · redeemed ${fmtDateTime(item.replacementRedeemedAt)}`
                   : ' · not redeemed yet'}
+              </p>
+            ) : null}
+            {item.status === 'GRANTED' && !item.debtUsd ? (
+              <p className="text-muted-foreground">
+                No debt is recorded for this case.
               </p>
             ) : null}
             {item.debtUsd ? (
