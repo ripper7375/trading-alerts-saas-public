@@ -61,20 +61,17 @@ retention job deletes them.
 
 ## Verification
 
-Run on 2026-12-31 in the branch's worktree:
+Run on 2026-12-31 on the branch's final code, in its worktree:
 
-- `TZ=UTC npm run test:ci`: 1,046 suites passed (7 skipped), 31,261 tests passed, 107 skipped, 0 failed.
+- `TZ=UTC npm run test:ci`: 1,046 suites passed (7 skipped), 31,264 tests passed, 107 skipped, 0 failed.
 - `tsc --noEmit`: clean. `npm run lint`: 0 errors, 1 warning that was there before.
-- `npm run build`: success. Bundle budget: within all four limits (browser JavaScript 4.06 MB of 4.1).
+- `npm run build`: success. Bundle budget: within all four limits (browser JavaScript about 4.06 MB of 4.1).
+- `redeem.pg.spec.ts` on a scratch PostgreSQL 18: 13 of 13, including both appeal cases and the unsigned
+  contract case.
 - `operation-service` tests: 2,063 passed, 29 skipped (its code has not changed since that run).
-- `redeem.pg.spec.ts` on a scratch PostgreSQL 18: 12 of 12, including both appeal cases.
-- A fresh reviewer read the whole branch: 1 critical, 5 important and 7 minor findings. All were fixed
-  except one minor, listed under "Known limits".
-- After that run: the slip was locked at appeal, "the reseller owes" became ticked by default and one
-  buyer line was reworded. The touched suites ran again (8,368 passed, 0 failed), with `tsc` and lint
-  clean; the full suite and the build did not.
-- Then both options of the Admin decision were removed. `redeem.pg.spec.ts` ran again on the real
-  database.
+- A fresh reviewer read the branch before the last changes: 1 critical, 5 important and 7 minor findings.
+  All were fixed except one minor, listed under "Known limits". The changes made after that review (slip
+  locked at appeal, one-button Accept, debt only against a signed contract) were not reviewed again.
 
 ## Not verified
 
