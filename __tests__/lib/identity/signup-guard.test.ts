@@ -17,6 +17,7 @@ import { parseKeyring } from '@trading-alerts/types/user-ban-server';
 const mockConfig = new Map<string, string>();
 const mockRows: Array<Record<string, unknown>> = [];
 const mockEvents: Array<Record<string, unknown>> = [];
+const mockAllowances: Array<{ emailHash: string; expiresAt: Date }> = [];
 const mockBlockedQuery = jest.fn();
 const mockUpdateMany = jest.fn();
 let mockKill: number | Error = 0;
@@ -38,6 +39,16 @@ jest.mock('@/lib/db/prisma', () => ({
           args.where.valueHash.in.includes(row['valueHash'] as string)
         );
       },
+    },
+    signupAllowance: {
+      findFirst: async (args: {
+        where: { emailHash: { in: string[] }; expiresAt: { gt: Date } };
+      }) =>
+        mockAllowances.find(
+          (row) =>
+            args.where.emailHash.in.includes(row.emailHash) &&
+            row.expiresAt > args.where.expiresAt.gt
+        ) ?? null,
     },
     signupBlockEvent: {
       create: async ({ data }: { data: Record<string, unknown> }) => {
@@ -112,6 +123,7 @@ beforeEach(() => {
   mockConfig.set('user_ban.signup_guard', 'enforce');
   mockRows.length = 0;
   mockEvents.length = 0;
+  mockAllowances.length = 0;
   mockBlockedQuery.mockClear();
   mockUpdateMany.mockReset().mockResolvedValue({ count: 1 });
   mockKill = 0;
@@ -158,6 +170,29 @@ describe('first social sign-in', () => {
       revokedAt: null,
       OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }],
     });
+  });
+
+  // UB-5c
+  it('goes through for an address an admin allowed, until that ends', async () => {
+    mockRows.push(
+      block('OAUTH_SUBJECT', identityValue('social', 'google:1001'))
+    );
+    const emailHash = hashOf(identityValue('email', signup.email));
+    mockAllowances.push({
+      emailHash,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+    const verdict = await guardOAuthSignup(signup);
+
+    expect(verdict).toEqual({
+      refused: false,
+      eventRef: mockEvents[0]!['ref'],
+    });
+    expect(mockEvents[0]).toMatchObject({ status: 'ALLOWED' });
+
+    mockAllowances[0]!.expiresAt = new Date(Date.now() - 1);
+    expect((await guardOAuthSignup(signup)).refused).toBe(true);
   });
 
   it('reads the device cookies, the browser and a trusted address', async () => {

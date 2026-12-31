@@ -33,6 +33,10 @@ export const BAN_ACCOUNT_TYPES = [
 export type BanAccountType = (typeof BAN_ACCOUNT_TYPES)[number];
 
 export const CASE_REF_PATTERN = /^BC-[0-9A-HJKMNP-TV-Z]{6}$/;
+/** The reference a refused person is shown, and quotes to support. */
+export const SIGNUP_REF_PATTERN = /^SB-[0-9A-HJKMNP-TV-Z]{6}$/;
+/** A block-list entry's id, as far as a route needs to check it. */
+export const BLOCK_ENTRY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 export const BAN_PAGE_SIZE = 25;
 
@@ -132,6 +136,73 @@ export interface BanListQuery {
   q?: string;
   type?: BanAccountType;
   page: number;
+}
+
+/** What the two lists of the sign-up guard are asked for. */
+export interface BanSearchQuery {
+  q?: string;
+  page: number;
+}
+
+/** A sign-up the guard refused or sent to review (order UB-5c). No hash, no identifier. */
+export interface BanSignupRow {
+  /** SB-XXXXXX */
+  ref: string;
+  createdAt: string;
+  decision: string;
+  score: number;
+  provider: string;
+  /** References of the matched cases, strongest first. */
+  cases: string[];
+  /** `OPEN`, `ALLOWED` or `DISMISSED`. */
+  status: string;
+  /** An open refusal: an admin can let the person sign up. */
+  canAllow: boolean;
+}
+
+export interface BanSignupList {
+  signups: BanSignupRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/** One entry of the block list: what kind it is, never its value. */
+export interface BanBlockEntry {
+  id: string;
+  kind: string;
+  createdAt: string;
+  /** Null while it has no end. */
+  expiresAt: string | null;
+  /** Seen on two or more other accounts: it counts half. */
+  shared: boolean;
+}
+
+export interface BanBlockedCase {
+  /** Null when the case is gone. */
+  caseRef: string | null;
+  entries: BanBlockEntry[];
+}
+
+export interface BanBlockList {
+  cases: BanBlockedCase[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/** Another account seen on a browser this account used (order UB-5c). Read only. */
+export interface BanLinkedAccount {
+  maskedEmail: string;
+  tier: string;
+  accountStatus: string;
+  lastSeenAt: string;
+  /** How many of this account's browsers it was seen on. */
+  sharedBrowsers: number;
+  /** Its newest ban case, if it has one. */
+  caseRef: string | null;
 }
 
 export interface BanSummary {
@@ -293,5 +364,7 @@ export interface BanCaseDetail {
     /** `key: value` lines of the row's detail, cleaned. */
     detail: string[];
   }[];
+  /** Other accounts seen on the same browsers. */
+  linkedAccounts: BanLinkedAccount[];
   gate: BanGate;
 }

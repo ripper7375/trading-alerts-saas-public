@@ -5,8 +5,10 @@
  * Its rules:
  * - With `user_ban.signup_guard` off (the default) it reads the settings and nothing else.
  * - `shadow` records what `enforce` would have refused, and lets the person through.
- * - A refusal needs `enforce`, a score at the block threshold, the kill switch not set and the
- *   event stored (the reference the person is given must exist).
+ * - A refusal needs `enforce`, a score at the block threshold, no live allowance for the e-mail,
+ *   the kill switch not set and the event stored (the reference the person is given must exist).
+ * - An allowance (made by an admin) is matched on the e-mail only. The sign-up it lets through is
+ *   still recorded, as allowed.
  * - It never throws, and any failure lets the sign-up go on: a guard that failed closed would stop
  *   every new customer during an outage.
  */
@@ -62,6 +64,8 @@ export interface SignupBlockRecord {
   readonly didHash: string | null;
   readonly ipHash: string | null;
   readonly kid: string;
+  /** Set when an admin's allowance let it through; otherwise the database's default applies. */
+  readonly status?: 'ALLOWED';
 }
 
 export interface SignupGuardStore {
@@ -69,6 +73,8 @@ export interface SignupGuardStore {
   configValues(keys: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** Block-list rows with one of these hashes, neither revoked nor expired. */
   liveRows(valueHashes: readonly string[]): Promise<readonly SignupEntry[]>;
+  /** Whether an allowance for one of these e-mail hashes has not ended. */
+  hasAllowance(emailHashes: readonly string[], now: Date): Promise<boolean>;
   recordEvent(record: SignupBlockRecord): Promise<void>;
   /** True while the kill switch is set, or when it cannot be read. */
   refusalsStopped(): Promise<boolean>;
@@ -193,6 +199,12 @@ async function decide(
   );
   if (decision === 'ALLOW') return { refused: false };
 
+  // Only a refusal can be lifted, so nothing else is asked about.
+  const allowed =
+    decision === 'BLOCK' &&
+    email.all.length > 0 &&
+    (await store.hasAllowance(email.all, now));
+
   const ref = newSignupRef();
   await store.recordEvent({
     ref,
@@ -204,11 +216,13 @@ async function decide(
     didHash: did.active,
     ipHash: address.active,
     kid: keyring.activeKid,
+    ...(allowed && { status: 'ALLOWED' as const }),
   });
 
   if (
     mode === 'enforce' &&
     decision === 'BLOCK' &&
+    !allowed &&
     !(await store.refusalsStopped())
   ) {
     return { refused: true, ref };

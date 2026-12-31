@@ -37,6 +37,7 @@ jest.mock('@/lib/operation-service/client', () => {
   };
 });
 
+import { POST as removeEntry } from '@/app/api/admin/user-ban/blocklist/[id]/remove/route';
 import { GET as blockCandidates } from '@/app/api/admin/user-ban/cases/[ref]/block-candidates/route';
 import { POST as billingPause } from '@/app/api/admin/user-ban/cases/[ref]/billing-pause/route';
 import { POST as billingResume } from '@/app/api/admin/user-ban/cases/[ref]/billing-resume/route';
@@ -51,6 +52,7 @@ import {
   GET as search,
   POST as manualBan,
 } from '@/app/api/admin/user-ban/manual-ban/route';
+import { POST as allowSignup } from '@/app/api/admin/user-ban/signups/[ref]/allow/route';
 import { AuthError } from '@/lib/auth/errors';
 import { OperationServiceError } from '@/lib/operation-service/client';
 
@@ -65,6 +67,10 @@ const request = (body: unknown, headers: Record<string, string> = {}) =>
   });
 
 const context = (ref = REF) => ({ params: Promise.resolve({ ref }) });
+
+const entryContext = (id = 'entry-1') => ({ params: Promise.resolve({ id }) });
+
+const reasonBody = { reason: 'spoke to the person' };
 
 const terminateBody = {
   expectedVersion: 2,
@@ -155,6 +161,22 @@ const ACTIONS = {
     sent: { caseRef: REF, text: 'called the user' },
     stepUp: false,
     bad: () => note(request({ text: '  ' }), context()),
+  },
+  // UB-5c
+  'allow-signup': {
+    call: (ref = 'SB-ABC123') => allowSignup(request(reasonBody), context(ref)),
+    path: '/internal/user-ban/allow-signup',
+    sent: { signupRef: 'SB-ABC123', ...reasonBody },
+    stepUp: false,
+    bad: () => allowSignup(request({ reason: 'ab' }), context('SB-ABC123')),
+  },
+  'remove-block-entry': {
+    call: (id?: string) =>
+      removeEntry(request(reasonBody, STEP_UP), entryContext(id)),
+    path: '/internal/user-ban/remove-block-entry',
+    sent: { entryId: 'entry-1', ...reasonBody },
+    stepUp: true,
+    bad: () => removeEntry(request({}, STEP_UP), entryContext()),
   },
 };
 
@@ -247,6 +269,10 @@ describe('step-up', () => {
   it.each([
     ['terminate', () => terminate(request(terminateBody), context())],
     ['undo', () => undo(request({ expectedVersion: 2 }), context())],
+    [
+      'remove-block-entry',
+      () => removeEntry(request(reasonBody), entryContext()),
+    ],
   ] as const)('%s without a token is STEP_UP_REQUIRED', async (_name, call) => {
     const response = await call();
     expect(response.status).toBe(401);

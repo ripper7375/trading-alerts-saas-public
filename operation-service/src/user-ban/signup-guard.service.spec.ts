@@ -182,6 +182,7 @@ describe('e-mail sign-up with the guard on', () => {
   it.each([
     'systemConfig.findMany',
     'blockedIdentity.findMany',
+    'signupAllowance.findFirst',
     'signupBlockEvent.create',
   ])('lets the sign-up on when %s fails', async (statement) => {
     const h = harness('enforce');
@@ -217,6 +218,49 @@ describe('e-mail sign-up with the guard on', () => {
       code: 'ACCOUNT_EXISTS',
     });
     expect(h.db.rows('signupBlockEvent')).toEqual([]);
+  });
+});
+
+describe('e-mail sign-up after an admin allowed it (UB-5c)', () => {
+  const allowance = (expiresAt: Date, email = 'jane@gmail.com') => ({
+    eventId: 'event-0',
+    emailHash: hashOf(identityValue('email', email)),
+    didHash: null,
+    kid: 'k1',
+    expiresAt,
+  });
+  const tomorrow = () => new Date(Date.now() + 86_400_000);
+
+  it('signs up, is recorded as allowed and names the new account', async () => {
+    const h = harness('enforce');
+    h.db.rows('signupAllowance').push(allowance(tomorrow()));
+
+    const result = await register(h.auth);
+
+    expect(h.db.rows('user')).toHaveLength(1);
+    expect(sendVerificationEmail).toHaveBeenCalledTimes(1);
+    expect(h.db.rows('signupBlockEvent')).toEqual([
+      expect.objectContaining({
+        decision: 'BLOCK',
+        status: 'ALLOWED',
+        userId: result.userId,
+      }),
+    ]);
+  });
+
+  it('ignores an allowance that has ended', async () => {
+    const h = harness('enforce');
+    h.db.rows('signupAllowance').push(allowance(new Date(Date.now() - 1)));
+
+    await expect(register(h.auth)).rejects.toBeInstanceOf(SignupBlockedError);
+    expect(h.db.rows('user')).toEqual([]);
+  });
+
+  it('ignores an allowance for another address', async () => {
+    const h = harness('enforce');
+    h.db.rows('signupAllowance').push(allowance(tomorrow(), 'other@gmail.com'));
+
+    await expect(register(h.auth)).rejects.toBeInstanceOf(SignupBlockedError);
   });
 });
 

@@ -24,12 +24,14 @@ import {
 
 import { BanBillingService } from './ban-billing.service';
 import {
+  AllowSignupDto,
   BillingActionDto,
   CaseActionDto,
   CaseRefDto,
   KeepSuspendedDto,
   ManualBanDto,
   NoteDto,
+  RemoveBlockEntryDto,
   TerminateDto,
   UnbanDto,
 } from './dto/user-ban.dto';
@@ -148,5 +150,29 @@ export class UserBanController {
   @HttpCode(200)
   note(@Req() request: AuthenticatedRequest, @Body() dto: NoteDto) {
     return this.userBan.addNote({ ...dto, adminId: request.user.id });
+  }
+
+  @Post('allow-signup')
+  @HttpCode(200)
+  allowSignup(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: AllowSignupDto
+  ) {
+    return this.userBan.allowSignup({ ...dto, adminId: request.user.id });
+  }
+
+  @Post('remove-block-entry')
+  @HttpCode(200)
+  @UseGuards(UserBanStepUpGuard)
+  removeBlockEntry(
+    @Req() request: AuthenticatedRequest,
+    @Headers(USER_BAN_STEP_UP_HEADER) stepUpToken: string,
+    @Body() dto: RemoveBlockEntryDto
+  ) {
+    return this.userBan.removeBlockEntry({
+      ...dto,
+      adminId: request.user.id,
+      stepUpToken,
+    });
   }
 }

@@ -92,6 +92,7 @@ function detail(
     appeal: overrides.appeal ?? null,
     evidence: [],
     audit: [],
+    linkedAccounts: [],
     gate: overrides.gate ?? { state: 'match', shouldBeClosed: true },
   };
 }

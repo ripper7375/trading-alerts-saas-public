@@ -80,6 +80,14 @@ export class SignupGuardService {
         });
         return rows as Awaited<ReturnType<SignupGuardStore['liveRows']>>;
       },
+      hasAllowance: async (emailHashes, now) =>
+        (await this.prisma.signupAllowance.findFirst({
+          where: {
+            emailHash: { in: [...emailHashes] },
+            expiresAt: { gt: now },
+          },
+          select: { id: true },
+        })) !== null,
       recordEvent: async (record) => {
         await this.prisma.signupBlockEvent.create({ data: record });
       },

@@ -132,6 +132,8 @@ export const FAKE_TABLES = [
   'deviceUserLink',
   'blockedIdentity',
   'signupBlockEvent',
+  // order UB-5c
+  'signupAllowance',
 ] as const;
 
 export type FakeTable = (typeof FAKE_TABLES)[number];

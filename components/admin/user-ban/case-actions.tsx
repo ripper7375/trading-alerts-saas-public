@@ -42,7 +42,9 @@ interface DialogProps {
   onSettled: (notice: ActionNotice) => void;
 }
 
-const enough = (text: string): boolean => text.trim().length >= BAN_TEXT_MIN;
+/** Whether a required text is long enough to send. */
+export const enough = (text: string): boolean =>
+  text.trim().length >= BAN_TEXT_MIN;
 
 /** A refusal the admin can put right in the dialog; anything else closes it and reloads. */
 function staysOpen(reply: Extract<BanReply, { ok: false }>): boolean {
@@ -54,7 +56,11 @@ function staysOpen(reply: Extract<BanReply, { ok: false }>): boolean {
   );
 }
 
-function useSubmit({ onClose, onSettled }: DialogProps) {
+/** Sends a dialog's action; the sign-up guard's lists use it too (UB-5c). */
+export function useSubmit({
+  onClose,
+  onSettled,
+}: Pick<DialogProps, 'onClose' | 'onSettled'>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

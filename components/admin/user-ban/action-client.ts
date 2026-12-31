@@ -56,6 +56,12 @@ const MESSAGES: Record<string, string> = {
   BILLING_BUSY: 'Billing of this case is being changed. Try again in a moment.',
   BILLING_UNAVAILABLE:
     'Stripe did not answer. Nothing was recorded on the case; check the subscription before you try again.',
+  SIGNUP_NOT_FOUND: 'No such sign-up.',
+  SIGNUP_NOT_OPEN: 'This sign-up is closed.',
+  SIGNUP_NOT_BLOCKED:
+    'This sign-up went through, so there is nothing to allow.',
+  SIGNUP_HAS_NO_EMAIL: 'This sign-up has no e-mail address to allow.',
+  BLOCK_ENTRY_NOT_FOUND: 'No such entry.',
 };
 
 export type BanReply =
@@ -122,6 +128,12 @@ export interface ActionNotice {
   text: string;
 }
 
+export const NOTICE_TONES: Record<ActionNotice['tone'], string> = {
+  ok: 'border-green-500/50 bg-green-500/10',
+  warning: 'border-amber-500/50 bg-amber-500/10',
+  error: 'border-red-500/50 bg-red-500/10',
+};
+
 const OUTCOMES: Record<string, string> = {
   unbanned: 'Unbanned. Sign-in may take up to 30 seconds.',
   kept: 'The appeal is answered. The account stays banned.',
@@ -136,6 +148,11 @@ const OUTCOMES: Record<string, string> = {
   already_paused: 'Billing was already paused.',
   resumed: 'Billing resumed.',
   already_running: 'Billing was not paused.',
+  allowed:
+    'Allowed. The person can sign up with the same e-mail address for 7 days.',
+  already_allowed: 'This sign-up was already allowed.',
+  removed: 'Entry removed. It no longer blocks sign-ups.',
+  already_removed: 'This entry was already removed.',
 };
 
 /** What an action on the account could not finish in Stripe. */

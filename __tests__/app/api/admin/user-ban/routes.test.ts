@@ -16,6 +16,8 @@ const mockRequireAdmin = jest.fn();
 const mockSummary = jest.fn();
 const mockList = jest.fn();
 const mockDetail = jest.fn();
+const mockSignups = jest.fn();
+const mockBlockList = jest.fn();
 const mockCall = jest.fn();
 const mockToken = jest.fn();
 
@@ -27,6 +29,8 @@ jest.mock('@/lib/admin/user-ban/read', () => ({
   getBanSummary: (...a: unknown[]) => mockSummary(...a),
   listBanCases: (...a: unknown[]) => mockList(...a),
   getBanCaseDetail: (...a: unknown[]) => mockDetail(...a),
+  listSignupEvents: (...a: unknown[]) => mockSignups(...a),
+  listBlockList: (...a: unknown[]) => mockBlockList(...a),
 }));
 jest.mock('@/lib/operation-service/client', () => {
   class OperationServiceError extends Error {
@@ -44,9 +48,11 @@ jest.mock('@/lib/operation-service/client', () => {
   };
 });
 
+import { GET as getBlockList } from '@/app/api/admin/user-ban/blocklist/route';
 import { GET as getCase } from '@/app/api/admin/user-ban/cases/[ref]/route';
 import { POST as postSeen } from '@/app/api/admin/user-ban/cases/[ref]/seen/route';
 import { GET as getCases } from '@/app/api/admin/user-ban/cases/route';
+import { GET as getSignups } from '@/app/api/admin/user-ban/signups/route';
 import { GET as getSummary } from '@/app/api/admin/user-ban/summary/route';
 import { AuthError } from '@/lib/auth/errors';
 import { OperationServiceError } from '@/lib/operation-service/client';
@@ -84,6 +90,8 @@ const calls = {
   cases: () => getCases(request('/api/admin/user-ban/cases')),
   case: () => getCase(request('/x'), context('BC-ABC123')),
   seen: () => postSeen(request('/x', { method: 'POST' }), context('BC-ABC123')),
+  signups: () => getSignups(request('/api/admin/user-ban/signups')),
+  blockList: () => getBlockList(request('/api/admin/user-ban/blocklist')),
 };
 
 beforeEach(() => {
@@ -97,14 +105,20 @@ beforeEach(() => {
   });
   mockList.mockResolvedValue({ cases: [], total: 0 });
   mockDetail.mockResolvedValue({ case: { ref: 'BC-ABC123' } });
+  mockSignups.mockResolvedValue({ signups: [], total: 0 });
+  mockBlockList.mockResolvedValue({ cases: [], total: 0 });
   mockToken.mockResolvedValue('session-token');
   mockCall.mockResolvedValue({ status: 200, body: { caseRef: 'BC-ABC123' } });
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
 describe('the route set', () => {
-  /** Every route of the console and the methods it has (sections 5.2 to 5.4). */
+  /** Every route of the console and the methods it has (sections 5.2 to 5.4, and UB-5c). */
   const METHODS: Record<string, string[]> = {
+    blocklist: ['GET'],
+    'blocklist/[id]/remove': ['POST'],
+    signups: ['GET'],
+    'signups/[ref]/allow': ['POST'],
     'cases/[ref]/billing-pause': ['POST'],
     'cases/[ref]/block-candidates': ['GET'],
     'cases/[ref]/billing-resume': ['POST'],
@@ -184,8 +198,36 @@ describe('a caller who is not a confirmed admin gets nothing', () => {
     expect(mockSummary).not.toHaveBeenCalled();
     expect(mockList).not.toHaveBeenCalled();
     expect(mockDetail).not.toHaveBeenCalled();
+    expect(mockSignups).not.toHaveBeenCalled();
+    expect(mockBlockList).not.toHaveBeenCalled();
     expect(mockCall).not.toHaveBeenCalled();
   });
+});
+
+describe.each([
+  ['signups', getSignups, mockSignups],
+  ['blocklist', getBlockList, mockBlockList],
+] as const)('GET %s', (name, get, read) => {
+  const call = (query: string) =>
+    get(request(`/api/admin/user-ban/${name}${query}`));
+
+  it('answers the first page, and a trimmed search, no-store', async () => {
+    const response = await call('');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(read).toHaveBeenLastCalledWith({ page: 1 });
+
+    await call('?q=%20AB12%20&page=3');
+    expect(read).toHaveBeenLastCalledWith({ q: 'AB12', page: 3 });
+  });
+
+  it.each(['?page=0', '?page=abc', `?q=${'x'.repeat(101)}`])(
+    'refuses %s',
+    async (query) => {
+      expect((await call(query)).status).toBe(400);
+      expect(read).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('GET summary', () => {
