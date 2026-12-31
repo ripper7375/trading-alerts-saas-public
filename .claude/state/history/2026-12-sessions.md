@@ -10,6 +10,20 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-31 user-ban-ub5-complete -->
+
+> **User ban: the sign-up restriction (UB-5) is in Production, switched off (2026-12-31).**
+> **Needs from Davin:** nothing until a switch is wanted; the conditions are in [waiting-on](../waiting-on.md).
+> **Changed & verified:** PRs #736 (`28113ee80`), #738 (`2e5b67859`) and #739 (`a4b7d0c65`) are merged, as is #737
+> (`a0af86e78`, public pages for search engines and AI assistants, another session). All 6 deployment statuses of
+> `a4b7d0c65` are success; `/`, `/login`, `/privacy` and `/register` answered 200. No migration and no new variable.
+> #736 adds a sign-in security record, #738 lets an Admin restrict re-registration of a terminated account, and #739
+> adds the Admin screens to review, allow and correct that. `user_ban.identity_capture` and `user_ban.signup_guard`
+> default to `off`.
+> **Unconfirmed / found:** register, social sign-in, the Terminate dialog and the two new Admin tabs were not clicked
+> through in a browser; the restriction has not run with a switch on in Production; the new privacy texts are live but
+> not read by a lawyer. Test counts are the build sessions' reports, not re-run here.
+
 <!-- session 2026-12-30 free-sample-review-t2 -->
 
 > **Free-sample review (T2) is in Production, switched off (2026-12-30).**
