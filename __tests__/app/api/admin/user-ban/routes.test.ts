@@ -18,6 +18,7 @@ const mockList = jest.fn();
 const mockDetail = jest.fn();
 const mockSignups = jest.fn();
 const mockBlockList = jest.fn();
+const mockWatchlist = jest.fn();
 const mockCall = jest.fn();
 const mockToken = jest.fn();
 
@@ -31,6 +32,7 @@ jest.mock('@/lib/admin/user-ban/read', () => ({
   getBanCaseDetail: (...a: unknown[]) => mockDetail(...a),
   listSignupEvents: (...a: unknown[]) => mockSignups(...a),
   listBlockList: (...a: unknown[]) => mockBlockList(...a),
+  listWatchlist: (...a: unknown[]) => mockWatchlist(...a),
 }));
 jest.mock('@/lib/operation-service/client', () => {
   class OperationServiceError extends Error {
@@ -54,6 +56,7 @@ import { POST as postSeen } from '@/app/api/admin/user-ban/cases/[ref]/seen/rout
 import { GET as getCases } from '@/app/api/admin/user-ban/cases/route';
 import { GET as getSignups } from '@/app/api/admin/user-ban/signups/route';
 import { GET as getSummary } from '@/app/api/admin/user-ban/summary/route';
+import { GET as getWatchlist } from '@/app/api/admin/user-ban/watchlist/route';
 import { AuthError } from '@/lib/auth/errors';
 import { OperationServiceError } from '@/lib/operation-service/client';
 
@@ -92,6 +95,7 @@ const calls = {
   seen: () => postSeen(request('/x', { method: 'POST' }), context('BC-ABC123')),
   signups: () => getSignups(request('/api/admin/user-ban/signups')),
   blockList: () => getBlockList(request('/api/admin/user-ban/blocklist')),
+  watchlist: () => getWatchlist(request('/api/admin/user-ban/watchlist')),
 };
 
 beforeEach(() => {
@@ -107,13 +111,14 @@ beforeEach(() => {
   mockDetail.mockResolvedValue({ case: { ref: 'BC-ABC123' } });
   mockSignups.mockResolvedValue({ signups: [], total: 0 });
   mockBlockList.mockResolvedValue({ cases: [], total: 0 });
+  mockWatchlist.mockResolvedValue({ accounts: [], total: 0 });
   mockToken.mockResolvedValue('session-token');
   mockCall.mockResolvedValue({ status: 200, body: { caseRef: 'BC-ABC123' } });
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
 describe('the route set', () => {
-  /** Every route of the console and the methods it has (sections 5.2 to 5.4, and UB-5c). */
+  /** Every route of the console and the methods it has (sections 5.2 to 5.4, UB-5c, UB-6a). */
   const METHODS: Record<string, string[]> = {
     blocklist: ['GET'],
     'blocklist/[id]/remove': ['POST'],
@@ -137,6 +142,7 @@ describe('the route set', () => {
     settings: ['GET', 'PUT'],
     'step-up': ['POST'],
     summary: ['GET'],
+    watchlist: ['GET'],
   };
   const nameOf = (file: string) =>
     file.slice(BASE.length + 1, -'/route.ts'.length);

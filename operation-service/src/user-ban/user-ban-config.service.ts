@@ -61,6 +61,11 @@ export class UserBanConfigService {
     )) as number;
   }
 
+  /** How long a stored signal keeps its raw address. */
+  async rawIpDays(): Promise<number> {
+    return (await this.get('user_ban.retention.raw_ip_days')) as number;
+  }
+
   /** How long an address entry of the sign-up block list lives (design §12.3). */
   async denylistIpMonths(): Promise<number> {
     return (await this.get('user_ban.retention.denylist_ip_months')) as number;

@@ -12,6 +12,8 @@ import { PinoLoggerService } from './common/logging/logging.service';
 import { TrialAbuseScheduler } from './trial-abuse/trial-abuse.scheduler';
 import { BanBillingScheduler } from './user-ban/ban-billing.scheduler';
 import { BanNoticeScheduler } from './user-ban/ban-notice.scheduler';
+import { DetectionConsumer } from './user-ban/detection/detection.consumer';
+import { DetectionRetentionScheduler } from './user-ban/detection/detection-retention.scheduler';
 
 /**
  * Alert worker entrypoint — long-running process, separate from main.ts's
@@ -45,6 +47,8 @@ async function bootstrap(): Promise<void> {
   const billingScheduler = app.get(BanBillingScheduler);
   const noticeScheduler = app.get(BanNoticeScheduler);
   const sampleReviewScheduler = app.get(TrialAbuseScheduler);
+  const signalConsumer = app.get(DetectionConsumer);
+  const signalRetention = app.get(DetectionRetentionScheduler);
 
   await worker.start();
   scheduler.enable();
@@ -56,6 +60,9 @@ async function bootstrap(): Promise<void> {
   noticeScheduler.enable();
   // T2a/T2c: with trial_abuse.mode off it reads and writes nothing; only `enforce` acts.
   sampleReviewScheduler.enable();
+  // UB-6a: reads signals and keeps scores; enforces nothing.
+  signalConsumer.start();
+  signalRetention.enable();
 
   console.warn('[alert-worker] running');
 }

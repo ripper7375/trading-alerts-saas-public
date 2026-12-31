@@ -1,0 +1,113 @@
+/**
+ * The score arithmetic of the detection engine (design v1.2 §8.4). Pure: the caller supplies the
+ * account's recent events and the time.
+ */
+
+import {
+  DEFAULT_SEVERITY_POINTS,
+  familyOfRule,
+  type UbRuleId,
+  type UbSeverity,
+  type UbVerdict,
+} from '@trading-alerts/types/user-ban';
+
+export const SCORE_WINDOW_MS = 48 * 3_600_000;
+export const CAP_WINDOW_MS = 24 * 3_600_000;
+const CAP_MULTIPLE = 3;
+
+/** The window and steps of UB-AUTHZ-001 (design v1.2 §8.3). */
+export const ROUTE_WINDOW_MS = 10 * 60_000;
+const HIGH_ROUTES = 3;
+const CRITICAL_ROUTES = 8;
+
+export interface ScoreEvent {
+  id: string;
+  ruleId: UbRuleId;
+  /** What the event is worth before the cap. */
+  points: number;
+  /** Epoch milliseconds. */
+  at: number;
+}
+
+export interface ScoreResult {
+  score: number;
+  /** What each event added after the cap, by id. */
+  awarded: ReadonlyMap<string, number>;
+  /** Rule families that added something. */
+  families: number;
+}
+
+export function computeScore(
+  events: readonly ScoreEvent[],
+  now: number,
+  halfLifeHours: number
+): ScoreResult {
+  const unique = new Map<string, ScoreEvent>();
+  for (const event of events) {
+    if (now - event.at > SCORE_WINDOW_MS) continue;
+    if (!unique.has(event.id)) unique.set(event.id, event);
+  }
+  // By time, then by id (ids sort by time).
+  const ordered = [...unique.values()].sort(
+    (a, b) => a.at - b.at || a.id.localeCompare(b.id)
+  );
+
+  const awarded = new Map<string, number>();
+  const families = new Set<string>();
+  const perRule = new Map<string, ScoreEvent[]>();
+  let score = 0;
+  for (const event of ordered) {
+    const earlier = (perRule.get(event.ruleId) ?? []).filter(
+      (other) => event.at - other.at < CAP_WINDOW_MS
+    );
+    const highest = Math.max(event.points, ...earlier.map((e) => e.points));
+    const used = earlier.reduce((sum, e) => sum + (awarded.get(e.id) ?? 0), 0);
+    const added = Math.max(
+      0,
+      Math.min(event.points, CAP_MULTIPLE * highest - used)
+    );
+    awarded.set(event.id, added);
+    perRule.set(event.ruleId, [...earlier, event]);
+    if (added > 0) families.add(familyOfRule(event.ruleId));
+    const age = Math.max(0, now - event.at);
+    score += added * 2 ** (-age / (halfLifeHours * 3_600_000));
+  }
+  return { score, awarded, families: families.size };
+}
+
+/** The severity of UB-AUTHZ-001. */
+export function routeSeverity(distinctRoutes: number): UbSeverity {
+  if (distinctRoutes >= CRITICAL_ROUTES) return 'CRITICAL';
+  return distinctRoutes >= HIGH_ROUTES ? 'HIGH' : 'LOW';
+}
+
+/** The points of an event: the rule's configured points apply to its base severity only. */
+export function severityPoints(
+  severity: UbSeverity,
+  baseSeverity: UbSeverity,
+  basePoints: number
+): number {
+  return severity === baseSeverity
+    ? basePoints
+    : DEFAULT_SEVERITY_POINTS[severity];
+}
+
+export interface Thresholds {
+  watch: number;
+  ban: number;
+  familyMin: number;
+}
+
+/** The verdict of design v1.2 §8.4. */
+export function verdictOf(
+  event: { severity: UbSeverity; score: number; families: number },
+  thresholds: Thresholds
+): UbVerdict {
+  if (event.severity === 'CRITICAL') return 'would_ban';
+  // Scores are compared as they are shown, in whole points.
+  const score = Math.round(event.score);
+  if (score >= thresholds.ban && event.families >= thresholds.familyMin) {
+    return 'would_ban';
+  }
+  return score >= thresholds.watch ? 'watch' : 'none';
+}

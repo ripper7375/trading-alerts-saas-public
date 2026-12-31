@@ -48,6 +48,15 @@ describe('main-worker.ts wiring', () => {
     expect(mainSource).not.toMatch(/TrialAbuseScheduler/);
   });
 
+  it('starts the signal reader and its clean-up (UB-6a) here, and only here', () => {
+    expect(source).toMatch(/app\.get\(DetectionConsumer\)/);
+    expect(source).toMatch(/signalConsumer\.start\(\)/);
+    expect(source).toMatch(/app\.get\(DetectionRetentionScheduler\)/);
+    expect(source).toMatch(/signalRetention\.enable\(\)/);
+    const mainSource = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+    expect(mainSource).not.toMatch(/Detection(Consumer|RetentionScheduler)/);
+  });
+
   it('starts the user-ban closure notices (UB-4d) here, and only here', () => {
     expect(source).toMatch(/app\.get\(BanNoticeScheduler\)/);
     expect(source).toMatch(/noticeScheduler\.enable\(\)/);

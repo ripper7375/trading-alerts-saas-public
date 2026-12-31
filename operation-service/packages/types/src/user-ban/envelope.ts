@@ -149,6 +149,10 @@ export const ubSignalEnvelopeSchema = z
 
 export type UbSignalEnvelope = z.infer<typeof ubSignalEnvelopeSchema>;
 
+export type UbSignalContext = z.infer<typeof ctxSchema>;
+export type UbSignalNet = z.infer<typeof netSchema>;
+export type UbSignalDevice = z.infer<typeof deviceSchema>;
+
 export function parseUbSignalEnvelope(input: unknown) {
   return ubSignalEnvelopeSchema.safeParse(input);
 }

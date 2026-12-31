@@ -89,6 +89,14 @@ export default async function PrivacyPage() {
                   'If we terminate an account, we keep one-way digests of identifiers it used, such as its browser cookie identifier, device digest, email address, social sign-in account identifier and IP address, for as long as needed to prevent re-registration, even if the account is later closed. The IP address digest expires after 12 months. If a new sign-up matches them, we may refuse it or review it, and we keep a record of that attempt, also as one-way digests.'
                 )}
               </p>
+              {/* what `lib/security/user-ban/` sends and the detection engine of
+                  operation-service stores: keep the two in step */}
+              <p>
+                {t(
+                  'privacy.security_monitoring_body',
+                  'To protect accounts and the service, we keep a security record of a request that our security rules flag: the time, the page or API address requested, your IP address, your country, your operating system and browser family, and one-way digests of your IP address and of any identifiers set by our sign-up and sign-in pages. We may link the record to the signed-in account. We use these records only for security and to prevent abuse, on the basis of our legitimate interest in keeping the service safe. Only our administrators can see them, and they are deleted after 90 days.'
+                )}
+              </p>
               {isThTransferEnabled() && (
                 <>
                   <p>

@@ -1,0 +1,326 @@
+/**
+ * What one signal of the `ub:sig` stream becomes (design v1.2 §8.1, §8.4, order UB-6a): a stored
+ * `SecuritySignal` row with keyed hashes of its identifiers, and the account's decayed score at
+ * that moment. Nothing is enforced and no case is made: the verdict is kept with the row.
+ *
+ * A thrown error means the signal was not dealt with and may be tried again.
+ */
+
+import { Injectable, Logger } from '@nestjs/common';
+import {
+  UB_KILL_KEY,
+  effectiveUbMode,
+  getUbRule,
+  identityValue,
+  modeRunsDetection,
+  parseUbSignalEnvelope,
+  resolveUbConfig,
+  type UbMode,
+  type UbSeverity,
+  type UbSignalEnvelope,
+  type UbSignalOutcome,
+} from '@trading-alerts/types/user-ban';
+import { parseKeyring } from '@trading-alerts/types/user-ban-server';
+
+import { PrismaService } from '../../prisma/prisma.service';
+import { RedisService } from '../../redis/redis.service';
+
+import {
+  ROUTE_WINDOW_MS,
+  SCORE_WINDOW_MS,
+  computeScore,
+  routeSeverity,
+  severityPoints,
+  verdictOf,
+  type ScoreEvent,
+} from './score';
+
+const ROUTE_RULE = 'UB-AUTHZ-001';
+const DAY_MS = 86_400_000;
+/** Settings are read at most this often (design §8.7). */
+const SETTINGS_TTL_MS = 10_000;
+
+export type ProcessResult = 'stored' | 'duplicate' | 'ignored';
+
+interface RuleSettings {
+  mode: UbMode;
+  enabled: boolean;
+  points: number;
+  watch: number;
+  ban: number;
+  familyMin: number;
+  halfLifeHours: number;
+  retentionDays: number;
+}
+
+interface Scored {
+  severity: UbSeverity;
+  points: number;
+  outcome: UbSignalOutcome;
+}
+
+@Injectable()
+export class DetectionEngine {
+  private readonly logger = new Logger(DetectionEngine.name);
+  private readonly cache = new Map<
+    string,
+    { until: number; settings: RuleSettings }
+  >();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService
+  ) {}
+
+  async process(raw: string): Promise<ProcessResult> {
+    const envelope = this.parse(raw);
+    if (!envelope) return 'ignored';
+
+    const settings = await this.settings(envelope.ruleId);
+    if (!modeRunsDetection(settings.mode) || !settings.enabled) {
+      return 'ignored';
+    }
+    if ((await this.redis.getClient().exists(UB_KILL_KEY)) > 0) {
+      return 'ignored';
+    }
+    const stored = await this.prisma.securitySignal.findUnique({
+      where: { id: envelope.id },
+      select: { id: true },
+    });
+    if (stored) return 'duplicate';
+
+    // Before the score: without a key ring nothing can be stored.
+    const identifiers = this.hashes(envelope);
+    const scored = await this.score(envelope, settings);
+    return this.store(envelope, identifiers, scored, settings);
+  }
+
+  private parse(raw: string): UbSignalEnvelope | null {
+    let input: unknown;
+    try {
+      input = JSON.parse(raw);
+    } catch {
+      input = undefined;
+    }
+    const parsed = parseUbSignalEnvelope(input);
+    if (parsed.success) return parsed.data;
+    this.logger.warn('an entry of the stream is not a valid signal');
+    return null;
+  }
+
+  private async settings(
+    ruleId: UbSignalEnvelope['ruleId']
+  ): Promise<RuleSettings> {
+    const cached = this.cache.get(ruleId);
+    if (cached && cached.until > Date.now()) return cached.settings;
+
+    const family = getUbRule(ruleId).family;
+    const keys = {
+      mode: 'user_ban.mode',
+      familyMode: `user_ban.mode.family.${family}`,
+      enabled: `user_ban.rule.${ruleId}.enabled`,
+      points: `user_ban.rule.${ruleId}.points`,
+      watch: 'user_ban.thresholds.watch',
+      ban: 'user_ban.thresholds.ban',
+      familyMin: 'user_ban.family_diversity_min',
+      halfLifeHours: 'user_ban.half_life_hours',
+      retentionDays: 'user_ban.retention.signals_no_case_days',
+    };
+    const rows = await this.prisma.systemConfig.findMany({
+      where: { key: { in: Object.values(keys) } },
+      select: { key: true, value: true },
+    });
+    const byKey = new Map(rows.map((row) => [row.key, row.value]));
+    const read = <T>(key: string): T =>
+      resolveUbConfig(key, byKey.get(key)).value as T;
+
+    const settings: RuleSettings = {
+      mode: effectiveUbMode(
+        read<UbMode>(keys.mode),
+        read<UbMode | 'inherit'>(keys.familyMode)
+      ),
+      enabled: read<boolean>(keys.enabled),
+      points: read<number>(keys.points),
+      watch: read<number>(keys.watch),
+      ban: read<number>(keys.ban),
+      familyMin: read<number>(keys.familyMin),
+      halfLifeHours: read<number>(keys.halfLifeHours),
+      retentionDays: read<number>(keys.retentionDays),
+    };
+    this.cache.set(ruleId, {
+      until: Date.now() + SETTINGS_TTL_MS,
+      settings,
+    });
+    return settings;
+  }
+
+  private hashes(envelope: UbSignalEnvelope): {
+    kid: string;
+    ipHash: string;
+    didHash: string | null;
+    fpHash: string | null;
+  } {
+    const keyring = parseKeyring(process.env);
+    const hash = (kind: 'ip' | 'did' | 'fp', value: string): string =>
+      keyring.hmacIdentifier(identityValue(kind, value)).hash;
+    const { ip } = envelope.net;
+    const did = envelope.device?.did;
+    const fp = envelope.device?.fp;
+    return {
+      kid: keyring.activeKid,
+      // The column is not nullable: empty means no address.
+      ipHash: ip ? hash('ip', ip) : '',
+      didHash: did ? hash('did', did) : null,
+      fpHash: fp ? hash('fp', fp) : null,
+    };
+  }
+
+  /** Adds the signal to the account's history and reads where the score stands now. */
+  private async score(
+    envelope: UbSignalEnvelope,
+    settings: RuleSettings
+  ): Promise<Scored> {
+    const rule = getUbRule(envelope.ruleId);
+    const { userId } = envelope;
+    // A signal charged to nobody never scores anybody.
+    if (!envelope.attributable || userId === null) {
+      return {
+        severity: rule.severity,
+        points: 0,
+        outcome: { verdict: 'none', score: 0 },
+      };
+    }
+
+    const at = Date.parse(envelope.ts);
+    let severity: UbSeverity = rule.severity;
+    let distinctRoutes: number | undefined;
+    if (envelope.ruleId === ROUTE_RULE) {
+      distinctRoutes = await this.countRoutes(userId, envelope.ctx.route, at);
+      severity = routeSeverity(distinctRoutes);
+    }
+    const points = rule.scored
+      ? severityPoints(severity, rule.severity, settings.points)
+      : 0;
+
+    const events = await this.addEvent(userId, {
+      id: envelope.id,
+      ruleId: envelope.ruleId,
+      points,
+      at,
+    });
+    const result = computeScore(events, at, settings.halfLifeHours);
+    const score = Math.round(result.score);
+
+    return {
+      severity,
+      points: result.awarded.get(envelope.id) ?? 0,
+      outcome: {
+        verdict: verdictOf(
+          { severity, score, families: result.families },
+          settings
+        ),
+        score,
+        ...(distinctRoutes !== undefined && { distinctRoutes }),
+      },
+    };
+  }
+
+  private async countRoutes(
+    userId: string,
+    route: string,
+    at: number
+  ): Promise<number> {
+    const key = `ub:authz:${userId}`;
+    const replies = await this.redis
+      .getClient()
+      .multi()
+      .zadd(key, 'GT', at, route)
+      .zremrangebyscore(key, '-inf', `(${at - ROUTE_WINDOW_MS}`)
+      .zcount(key, at - ROUTE_WINDOW_MS, '+inf')
+      .pexpire(key, ROUTE_WINDOW_MS)
+      .exec();
+    return Number(reply(replies, 2));
+  }
+
+  private async addEvent(
+    userId: string,
+    event: ScoreEvent
+  ): Promise<ScoreEvent[]> {
+    const key = `ub:score:${userId}`;
+    const replies = await this.redis
+      .getClient()
+      .multi()
+      .zadd(key, event.at, `${event.ruleId}|${event.points}|${event.id}`)
+      .zremrangebyscore(key, '-inf', `(${event.at - SCORE_WINDOW_MS}`)
+      .zrange(key, 0, -1, 'WITHSCORES')
+      .pexpire(key, SCORE_WINDOW_MS)
+      .exec();
+    const flat = reply(replies, 2) as string[];
+    const events: ScoreEvent[] = [];
+    for (let i = 0; i + 1 < flat.length; i += 2) {
+      const [ruleId, points, id] = flat[i]!.split('|');
+      events.push({
+        id: id!,
+        ruleId: ruleId as ScoreEvent['ruleId'],
+        points: Number(points),
+        at: Number(flat[i + 1]),
+      });
+    }
+    return events;
+  }
+
+  private async store(
+    envelope: UbSignalEnvelope,
+    identifiers: ReturnType<DetectionEngine['hashes']>,
+    scored: Scored,
+    settings: RuleSettings
+  ): Promise<ProcessResult> {
+    const createdAt = new Date(envelope.ts);
+    const { ctx, net, device } = envelope;
+    try {
+      await this.prisma.securitySignal.create({
+        data: {
+          id: envelope.id,
+          createdAt,
+          userId: envelope.attributable ? envelope.userId : null,
+          ruleId: envelope.ruleId,
+          severity: scored.severity,
+          points: scored.points,
+          // Nothing is enforced yet, whatever the stored mode says.
+          mode: 'shadow',
+          attributable: envelope.attributable,
+          src: envelope.src,
+          method: ctx.method,
+          route: ctx.route,
+          status: ctx.status ?? null,
+          requestId: ctx.requestId ?? null,
+          ip: net.ip,
+          ...identifiers,
+          os: device?.os ?? null,
+          browser: device?.browser ?? null,
+          country: net.country ?? null,
+          asn: net.asn ?? null,
+          evidence: { ...envelope.evidence, ...scored.outcome },
+          retainUntil: new Date(
+            createdAt.getTime() + settings.retentionDays * DAY_MS
+          ),
+        },
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') return 'duplicate';
+      throw error;
+    }
+    return 'stored';
+  }
+}
+
+/** The answer of one command of a `MULTI`; its error fails the signal. */
+function reply(
+  replies: Array<[Error | null, unknown]> | null,
+  index: number
+): unknown {
+  const entry = replies?.[index];
+  if (!entry) throw new Error('redis gave no answer');
+  if (entry[0]) throw entry[0];
+  return entry[1];
+}

@@ -22,6 +22,8 @@ import { AppealService } from './appeal.service';
 import { BanGateService } from './ban-gate.service';
 import { BanNoticeScheduler } from './ban-notice.scheduler';
 import { BarredAccountsService } from './barred-accounts.service';
+import { DetectionConsumer } from './detection/detection.consumer';
+import { DetectionRetentionScheduler } from './detection/detection-retention.scheduler';
 import { UserBanController } from './user-ban.controller';
 import { UserBanModule } from './user-ban.module';
 import { UserBanService } from './user-ban.service';
@@ -76,6 +78,10 @@ describe('user-ban wiring', () => {
     expect(moduleRef.get(UserBanService)).toBeInstanceOf(UserBanService);
     expect(moduleRef.get(UserBanController)).toBeInstanceOf(UserBanController);
     expect(moduleRef.get(AppealService)).toBeInstanceOf(AppealService);
+    expect(moduleRef.get(DetectionConsumer)).toBeInstanceOf(DetectionConsumer);
+    expect(moduleRef.get(DetectionRetentionScheduler)).toBeInstanceOf(
+      DetectionRetentionScheduler
+    );
     expect(moduleRef.get(AppealController)).toBeInstanceOf(AppealController);
     expect(moduleRef.get(BanNoticeScheduler)).toBeInstanceOf(
       BanNoticeScheduler

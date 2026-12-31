@@ -4,6 +4,7 @@ import { BanCaseQueue } from '@/components/admin/user-ban/case-queue';
 import { ManualBanButton } from '@/components/admin/user-ban/manual-ban';
 import { BanSettingsPanel } from '@/components/admin/user-ban/settings-panel';
 import { BanTabs } from '@/components/admin/user-ban/tabs';
+import { Watchlist } from '@/components/admin/user-ban/watchlist';
 import {
   banListQuerySchema,
   banSearchSchema,
@@ -17,8 +18,8 @@ interface AdminUserBanPageProps {
 }
 
 /**
- * User Ban: the case lists, the sign-up guard's lists and Settings (design §11). English only, like
- * the other admin pages.
+ * User Ban: the case lists, the Watchlist, the sign-up guard's lists and Settings (design §11).
+ * English only, like the other admin pages.
  */
 export default async function AdminUserBanPage({
   searchParams,
@@ -41,11 +42,12 @@ export default async function AdminUserBanPage({
         </div>
       );
     }
-    if (tab === 'signups' || tab === 'blocklist') {
+    if (tab === 'signups' || tab === 'blocklist' || tab === 'watchlist') {
       const parsed = banSearchSchema.safeParse(given);
       const query = toBanSearchQuery(
         parsed.success ? parsed.data : banSearchSchema.parse({})
       );
+      if (tab === 'watchlist') return <Watchlist query={query} />;
       return tab === 'signups' ? (
         <BlockedSignups query={query} />
       ) : (
