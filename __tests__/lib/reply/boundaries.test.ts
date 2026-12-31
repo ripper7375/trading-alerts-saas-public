@@ -223,6 +223,9 @@ const ALLOWED_IMPORTERS: readonly string[] = [
   // server (flags only): the pricing page passes down one boolean
   'app/(marketing)/pricing/page.tsx',
   'app/api/config/capabilities/route.ts',
+  // the public guide page and /llms.txt read the same availability (flags only, server side), so
+  // they say the analyst is not available until it is `live`
+  'lib/seo/guide-facts.ts',
   // the gate's real edges (build step 7 part 6): the entitlement table, the quota ledger's port and the meter
   'lib/intake/server/access.ts',
   'lib/intake/text/understand-model.ts',
