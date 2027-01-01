@@ -12,12 +12,14 @@ import { parseUbSignalEnvelope } from '@trading-alerts/types/user-ban';
 
 const mockConfigRows = jest.fn();
 const mockXadd = jest.fn();
+const mockAccountRole = jest.fn();
 let mockRedisDown = false;
 
 jest.mock('server-only', () => ({}));
 jest.mock('next-auth/jwt', () => ({ getToken: jest.fn() }));
 jest.mock('@/lib/security/user-ban/config-rows', () => ({
   readConfigRows: (...a: unknown[]) => mockConfigRows(...a),
+  readAccountRole: (...a: unknown[]) => mockAccountRole(...a),
 }));
 jest.mock('@/lib/redis/client', () => ({
   __esModule: true,
@@ -131,6 +133,7 @@ beforeEach(() => {
   forgetDetectionSettings();
   settings({ 'user_ban.mode': 'shadow' });
   mockXadd.mockResolvedValue('1-0');
+  mockAccountRole.mockResolvedValue('USER');
   mockGetToken.mockResolvedValue({ id: 'user-1', role: 'USER' });
 });
 
@@ -530,5 +533,177 @@ describe('a failure changes nothing for the request', () => {
     const response = await proxy(request());
     expect(response.status).toBe(200);
     expect(mockConfigRows).not.toHaveBeenCalled();
+  });
+});
+
+describe('a field only the server sets (order UB-6c3)', () => {
+  beforeEach(warm);
+
+  const VALUE = 'given-value-7f3a';
+  const KEYS = [
+    'isAdmin',
+    'role',
+    'sessionVersion',
+    'emailVerified',
+    'accountStatus',
+    'isAffiliate',
+    'isReseller',
+  ];
+
+  const write = (
+    body: unknown,
+    {
+      method = 'PATCH',
+      headers = {},
+    }: { method?: string; headers?: Record<string, string> } = {}
+  ): NextRequest =>
+    build('/api/user/profile', { ...json(body, headers), method });
+
+  const assigned = { name: 'A Person', role: VALUE };
+
+  it.each(KEYS)('%s is reported by its name, never its value', async (key) => {
+    await run(write({ name: 'A Person', [key]: VALUE }));
+
+    expect(published()).toMatchObject([
+      {
+        ruleId: 'UB-AUTHZ-003',
+        src: 'proxy',
+        userId: 'user-1',
+        attributable: true,
+        authKind: 'cookie',
+        ctx: { method: 'PATCH', route: '/api/user/profile' },
+        evidence: { field: `body.${key}` },
+      },
+    ]);
+    expect(published()[0]!['evidence']).toEqual({ field: `body.${key}` });
+    expect(parseUbSignalEnvelope(published()[0]).success).toBe(true);
+    expect(JSON.stringify(mockXadd.mock.calls)).not.toContain(VALUE);
+  });
+
+  it('is one report for a request, however many of them it carries', async () => {
+    await run(write({ isAdmin: true, role: 'ADMIN', isReseller: true }));
+    expect(published()).toHaveLength(1);
+  });
+
+  it.each(['POST', 'PUT', 'DELETE'])(
+    'is looked for in a %s',
+    async (method) => {
+      await run(write(assigned, { method }));
+      expect(published()).toMatchObject([{ ruleId: 'UB-AUTHZ-003' }]);
+    }
+  );
+
+  it.each<[string, unknown]>([
+    ['an alert switched off', { isActive: false }],
+    ['an alert switched on', { isActive: true }],
+    ['an ordinary profile', { name: 'A Person', tier: 'PRO' }],
+    ['an ordinary chat history', { messages: [{ role: 'user' }] }],
+    ['ordinary nested data', { profile: { isAdmin: true } }],
+    ['a list', ['role']],
+    ['a text', 'role'],
+    ['nothing', null],
+    ['other names', { roles: ['x'], isAdministrator: 1 }],
+  ])('is not seen in %s', async (_, body) => {
+    await run(write(body));
+    expect(mockXadd).not.toHaveBeenCalled();
+    expect(mockAccountRole).not.toHaveBeenCalled();
+  });
+
+  it('is not looked for in a read', async () => {
+    await run(build('/api/user/profile?role=ADMIN&isAdmin=true'));
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => void]>([
+    [
+      'an administrator by the session',
+      () => mockGetToken.mockResolvedValue({ id: 'a', role: 'ADMIN' }),
+    ],
+    [
+      'an administrator whose session reads as a user',
+      () => mockAccountRole.mockResolvedValue('ADMIN'),
+    ],
+    [
+      'an account that is gone',
+      () => mockAccountRole.mockResolvedValue(undefined),
+    ],
+    [
+      'an account that cannot be read',
+      () => mockAccountRole.mockRejectedValue(new Error('database away')),
+    ],
+    ['nobody signed in', () => mockGetToken.mockResolvedValue(null)],
+  ])('is not reported for %s', async (_, arrange) => {
+    arrange();
+    const sent = write(assigned);
+    const response = await run(sent);
+    expect(response.status).toBe(200);
+    expect(await sent.text()).toBe(JSON.stringify(assigned));
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['from another site', { 'sec-fetch-site': 'cross-site' }],
+    ['from a sibling site', { 'sec-fetch-site': 'same-site' }],
+    ['with a foreign origin', { origin: 'https://elsewhere.example' }],
+    ['by a prefetch', { 'sec-purpose': 'prefetch' }],
+  ])('is not charged for a request %s', async (_, headers) => {
+    await run(write(assigned, { headers }));
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('is charged to the account of a bearer token', async () => {
+    await run(
+      write(assigned, { headers: { authorization: 'Bearer signed-token' } })
+    );
+    expect(published()).toMatchObject([
+      { ruleId: 'UB-AUTHZ-003', userId: 'user-1', authKind: 'bearer' },
+    ]);
+  });
+
+  it('is reported beside a hostile value of the same request', async () => {
+    await run(write({ name: ATTACK, role: 'ADMIN' }));
+    expect(published().map((signal) => signal['ruleId'])).toEqual([
+      'UB-INJ-001',
+      'UB-AUTHZ-003',
+    ]);
+  });
+
+  it('does not hold the request while the account is read', async () => {
+    mockAccountRole.mockReturnValue(new Promise(() => undefined));
+    const response = await proxy(write(assigned), {
+      waitUntil: () => undefined,
+    } as never);
+    expect(response.status).toBe(200);
+  });
+
+  it('leaves the request as it was', async () => {
+    const sent = write(assigned);
+    const response = await run(sent);
+    expect(response.status).toBe(200);
+    expect(await sent.text()).toBe(JSON.stringify(assigned));
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['its family is off', { 'user_ban.mode.family.AUTHZ': 'off' }],
+    ['the rule is off', { 'user_ban.rule.UB-AUTHZ-003.enabled': 'false' }],
+  ])('publishes nothing when %s', async (_, rows) => {
+    forgetDetectionSettings();
+    settings({ 'user_ban.mode': 'shadow', ...rows });
+    await warm();
+    await run(write(assigned));
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('is reported when only the payload family is off, and no payload is', async () => {
+    forgetDetectionSettings();
+    settings({
+      'user_ban.mode': 'shadow',
+      'user_ban.mode.family.INJ': 'off',
+    });
+    await warm();
+    await run(write({ name: ATTACK, role: 'ADMIN' }));
+    expect(published().map((signal) => signal['ruleId'])).toEqual([
+      'UB-AUTHZ-003',
+    ]);
   });
 });

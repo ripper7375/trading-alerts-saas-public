@@ -18,7 +18,10 @@ jest.mock('@/lib/db/prisma', () => {
   throw new Error('the Prisma client must not be loaded');
 });
 
-import { readConfigRows } from '@/lib/security/user-ban/config-rows';
+import {
+  readAccountRole,
+  readConfigRows,
+} from '@/lib/security/user-ban/config-rows';
 
 beforeEach(() => {
   mockQuery.mockReset();
@@ -50,4 +53,18 @@ it('keeps one pool, and a dropped idle connection does not crash the process', a
 it('passes a failure to the caller', async () => {
   mockQuery.mockRejectedValue(new Error('database away'));
   await expect(readConfigRows(['a'])).rejects.toThrow('database away');
+});
+
+it('asks for the role of one account, as a parameter', async () => {
+  mockQuery.mockResolvedValue({ rows: [{ role: 'ADMIN' }] });
+  await expect(readAccountRole("x'; drop table y; --")).resolves.toBe('ADMIN');
+
+  const [sql, values] = mockQuery.mock.calls[0]!;
+  expect(sql).toBe('SELECT "role" FROM "User" WHERE "id" = $1');
+  expect(values).toEqual(["x'; drop table y; --"]);
+});
+
+it('has no role for an account that is not there', async () => {
+  mockQuery.mockResolvedValue({ rows: [] });
+  await expect(readAccountRole('gone')).resolves.toBeUndefined();
 });

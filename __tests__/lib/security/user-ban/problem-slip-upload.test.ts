@@ -23,8 +23,10 @@ jest.mock('@/lib/reseller/problem-slips', () => ({
   attachSlip: (...a: unknown[]) => mockAttach(...a),
 }));
 const mockReportUpload = jest.fn();
+const mockReportAttempt = jest.fn();
 jest.mock('@/lib/security/user-ban/upload-signal', () => ({
   reportUpload: (...a: unknown[]) => mockReportUpload(...a),
+  reportUploadAttempt: (...a: unknown[]) => mockReportAttempt(...a),
 }));
 
 import { NextRequest } from 'next/server';
@@ -69,4 +71,19 @@ it('looks at nothing when the upload is refused before the file is read', async 
   mockSession.mockResolvedValue(null);
   expect((await upload()).status).toBe(401);
   expect(mockReportUpload).not.toHaveBeenCalled();
+});
+
+it('counts every file it is sent, once, before it is read', async () => {
+  expect((await upload()).status).toBe(201);
+  expect((await upload('no')).status).toBe(400);
+  expect(mockReportAttempt.mock.calls).toEqual([
+    [expect.objectContaining({ userId: 'user-1', role: 'USER' })],
+    [expect.objectContaining({ userId: 'user-1', role: 'USER' })],
+  ]);
+});
+
+it('counts nothing for a caller who is not signed in', async () => {
+  mockSession.mockResolvedValue(null);
+  expect((await upload()).status).toBe(401);
+  expect(mockReportAttempt).not.toHaveBeenCalled();
 });

@@ -710,3 +710,150 @@ describe('refused objects (order UB-6c2)', () => {
     }
   });
 });
+
+describe('a field only the server sets (order UB-6c3)', () => {
+  /** One writing request that carried such a field, `at` seconds after the start. */
+  function sent(at = 0, over: Record<string, unknown> = {}): string {
+    return signal('/api/user/profile', at, {
+      src: 'proxy',
+      ruleId: 'UB-AUTHZ-003',
+      ctx: {
+        method: 'PATCH',
+        route: '/api/user/profile',
+        fetchSite: 'same-origin',
+      },
+      evidence: { field: 'body.role' },
+      ...over,
+    });
+  }
+
+  async function send(
+    engine: DetectionEngine,
+    count: number,
+    from = 0,
+    over: Record<string, unknown> = {}
+  ): Promise<void> {
+    for (let i = 0; i < count; i += 1) {
+      await engine.process(sent(from + i, over));
+    }
+  }
+
+  it('records one and two as MEDIUM, below the watch score', async () => {
+    const { engine, rows } = setup();
+    await send(engine, 2);
+    expect(rows.map((r) => [r.severity, r.points])).toEqual([
+      ['MEDIUM', 15],
+      ['MEDIUM', 15],
+    ]);
+    expect(rows.map((r) => r.evidence)).toEqual([
+      { field: 'body.role', verdict: 'none', score: 15 },
+      { field: 'body.role', verdict: 'none', score: 30 },
+    ]);
+  });
+
+  it('records the third within ten minutes as HIGH, which reaches the watch score', async () => {
+    const { engine, rows } = setup();
+    await send(engine, 3);
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toMatchObject({
+      ruleId: 'UB-AUTHZ-003',
+      severity: 'HIGH',
+      points: 40,
+    });
+    expect(rows[2]!.evidence).toMatchObject({ verdict: 'watch', attempts: 3 });
+  });
+
+  it('does not count ones older than ten minutes', async () => {
+    const { engine, rows } = setup();
+    await send(engine, 2);
+    await send(engine, 1, 700);
+    expect(rows.map((r) => r.severity)).toEqual(['MEDIUM', 'MEDIUM', 'MEDIUM']);
+  });
+
+  it('counts each account apart, and nothing charged to nobody', async () => {
+    const { engine, rows } = setup();
+    await send(engine, 2);
+    await send(engine, 2, 10, { userId: 'user-2' });
+    await send(engine, 5, 20, { userId: null, attributable: false });
+    expect(rows.map((r) => r.severity)).not.toContain('HIGH');
+  });
+
+  it('never reaches "would ban" by itself, however many there are', async () => {
+    const { engine, rows } = setup();
+    await send(engine, 30);
+    expect(rows.map((r) => r.evidence.verdict)).not.toContain('would_ban');
+  });
+
+  it('keeps nothing and counts nothing while the mode is off', async () => {
+    const { engine, rows, redis } = setup({});
+    await send(engine, 5);
+    expect(rows).toHaveLength(0);
+    expect(redis.sets.size).toBe(0);
+  });
+});
+
+describe('uploads in a flood (order UB-6c3)', () => {
+  const ROUTE = '/api/payments/transfer/orders/[param]/slip';
+
+  /** One upload by a signed-in account, `at` seconds after the start. */
+  function upload(at = 0, over: Record<string, unknown> = {}): string {
+    return signal(ROUTE, at, {
+      ruleId: 'UB-UPL-002',
+      ctx: { method: 'POST', route: ROUTE, fetchSite: 'same-origin' },
+      ...over,
+    });
+  }
+
+  async function send(
+    engine: DetectionEngine,
+    count: number,
+    from = 0,
+    over: Record<string, unknown> = {}
+  ): Promise<string[]> {
+    const results: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      results.push(await engine.process(upload(from + i, over)));
+    }
+    return results;
+  }
+
+  it('stores nothing of nineteen uploads within ten minutes', async () => {
+    const { engine, rows } = setup();
+    const results = await send(engine, 19);
+    expect(new Set(results)).toEqual(new Set(['counted']));
+    expect(rows).toHaveLength(0);
+  });
+
+  it('records the twentieth, as MEDIUM, once in ten minutes', async () => {
+    const { engine, rows } = setup();
+    const results = await send(engine, 45);
+    expect(results[19]).toBe('stored');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: 'user-1',
+      ruleId: 'UB-UPL-002',
+      severity: 'MEDIUM',
+      points: 15,
+      route: ROUTE,
+    });
+    expect(rows[0]!.evidence).toEqual({
+      verdict: 'none',
+      score: 15,
+      attempts: 20,
+    });
+  });
+
+  it('does not count uploads older than ten minutes', async () => {
+    const { engine, rows } = setup();
+    await send(engine, 19);
+    await send(engine, 1, 700);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('keeps nothing and counts nothing while the mode is off', async () => {
+    const { engine, rows, redis } = setup({});
+    await send(engine, 25);
+    expect(rows).toHaveLength(0);
+    expect(redis.sets.size).toBe(0);
+  });
+});

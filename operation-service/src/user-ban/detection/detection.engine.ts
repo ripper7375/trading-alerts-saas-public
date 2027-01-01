@@ -29,6 +29,7 @@ import { RedisService } from '../../redis/redis.service';
 import {
   ATTEMPT_WINDOW_MS,
   OBJECT_WINDOW_MS,
+  REPEAT_WINDOW_MS,
   ROUTE_WINDOW_MS,
   SCORE_WINDOW_MS,
   VALUE_WINDOW_MS,
@@ -36,8 +37,10 @@ import {
   computeScore,
   countsAttempts,
   countsObjects,
+  countsRepeats,
   countsValues,
   objectSeverity,
+  repeatSeverity,
   routeSeverity,
   severityPoints,
   valueSeverity,
@@ -285,9 +288,22 @@ export class DetectionEngine {
     let severity: UbSeverity = rule.severity;
     let distinctRoutes: number | undefined;
     let distinctValues: number | undefined;
+    let attempts = tries?.attempts;
     const value = envelope.evidence?.valueSha256;
     if (tries) {
       severity = tries.severity;
+    } else if (countsRepeats(envelope.ruleId)) {
+      const signals = await this.countDistinct(
+        `ub:repeats:${envelope.ruleId}:${userId}`,
+        envelope.id,
+        at,
+        REPEAT_WINDOW_MS
+      );
+      const raised = repeatSeverity(envelope.ruleId, signals);
+      if (raised) {
+        severity = raised;
+        attempts = signals;
+      }
     } else if (envelope.ruleId === ROUTE_RULE) {
       distinctRoutes = await this.countDistinct(
         `ub:authz:${userId}`,
@@ -329,7 +345,7 @@ export class DetectionEngine {
         score,
         ...(distinctRoutes !== undefined && { distinctRoutes }),
         ...(distinctValues !== undefined && { distinctValues }),
-        ...(tries && { attempts: tries.attempts }),
+        ...(attempts !== undefined && { attempts }),
       },
     };
   }

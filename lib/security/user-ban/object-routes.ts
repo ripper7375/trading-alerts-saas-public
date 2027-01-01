@@ -10,8 +10,12 @@ export const OBJECT_ROUTES = {
   // The id is in the body: the drawing an alert is attached to.
   '/api/alerts/line': 'drawing',
   '/api/alerts/line/[id]': 'line-alert',
+  // The AI analyst's question routes: the thread is named in the body.
+  '/api/chat/message': 'chat-thread',
   '/api/chat/threads/[id]': 'chat-thread',
   '/api/drawings/[id]': 'drawing',
+  '/api/intake': 'chat-thread',
+  '/api/intake/instant': 'chat-thread',
   '/api/invoices/[id]/receipt': 'invoice',
   '/api/notifications/[id]': 'notification',
   '/api/notifications/[id]/read': 'notification',

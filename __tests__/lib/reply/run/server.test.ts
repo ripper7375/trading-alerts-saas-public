@@ -441,7 +441,7 @@ describe('the traces port', () => {
 });
 
 describe('the gate’s thread check, over the chat store', () => {
-  it('passes no thread, the trader’s own thread for this symbol, and nothing else, with one answer for the rest', async () => {
+  it('passes no thread and the trader’s own thread for this symbol, and says when a refused one is not the trader’s', async () => {
     const chat = new FakeChatClient();
     const port = createThreadPort({ client: chat.client() });
     const mine = chat.seedThread({ user_id: 'u1' });
@@ -456,17 +456,20 @@ describe('the gate’s thread check, over the chat store', () => {
       ok: true,
       threadId: mine.id,
     });
-    await expect(gold('u1', other.id)).resolves.toEqual({ ok: false });
-    await expect(gold('u1', 'th-none')).resolves.toEqual({ ok: false });
+    // another trader's and a missing one are one answer
+    const notTheirs = { ok: false, notTheirs: true };
+    await expect(gold('u1', other.id)).resolves.toEqual(notTheirs);
+    await expect(gold('u1', 'th-none')).resolves.toEqual(notTheirs);
     chat.log.length = 0;
-    await expect(gold('u1', 'bad id')).resolves.toEqual({ ok: false });
+    await expect(gold('u1', 'bad id')).resolves.toEqual(notTheirs);
     // an id that is not an id never reaches the store
     expect(chat.log).toEqual([]);
     await expect(
       port.check({ userId: 'u1', threadId: mine.id, symbol: 'XAUUSD' })
     ).resolves.toEqual({ ok: true, threadId: mine.id });
     chat.threads.get(mine.id)!.symbol = 'EURUSD';
-    await expect(gold('u1', mine.id)).resolves.toEqual({ ok: false });
+    // refused, but still the trader's own
+    await expect(gold('u1', mine.id)).resolves.toStrictEqual({ ok: false });
   });
 
   it('lets a store that cannot be read throw', async () => {

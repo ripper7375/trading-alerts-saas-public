@@ -1,7 +1,7 @@
 /**
  * Looks at what a signed-in account sends to the API and records hostile input (design v1.2 §8,
- * order UB-6b). Recording only: the request is never changed, delayed past reading its own body,
- * or answered differently. Called by `proxy.ts`.
+ * order UB-6b), and a field only the server sets (order UB-6c3). Recording only: the request is
+ * never changed, delayed past reading its own body, or answered differently. Called by `proxy.ts`.
  *
  * @module lib/security/user-ban/payload-inspection
  */
@@ -11,8 +11,10 @@ import 'server-only';
 import type { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 
+import { validateOrigin } from '@/lib/csrf';
 import { SESSION_COOKIE_NAME } from '@/lib/operation-service/cookies';
 
+import { readAccountRole } from './config-rows';
 import { detectionLooksOn, emitSignal } from './emitter';
 import { evidenceOf } from './evidence';
 import {
@@ -25,6 +27,7 @@ import {
   bodyFields,
   queryFields,
   routeTemplateOf,
+  serverSetField,
   type RequestField,
 } from './payload-fields';
 import {
@@ -76,7 +79,7 @@ async function jsonBody(request: NextRequest): Promise<unknown> {
   }
 }
 
-async function inputsOf(request: NextRequest, path: string): Promise<Input[]> {
+function inputsOf(request: NextRequest, path: string, body: unknown): Input[] {
   const userAgent = request.headers
     .get('user-agent')
     ?.slice(0, MAX_USER_AGENT_LENGTH);
@@ -89,7 +92,7 @@ async function inputsOf(request: NextRequest, path: string): Promise<Input[]> {
     ),
     ...from('path', [{ field: 'path', value: path }]),
     ...from('query', queryFields(request.nextUrl.searchParams)),
-    ...from('body', bodyFields(await jsonBody(request))),
+    ...from('body', bodyFields(body)),
   ];
 }
 
@@ -106,6 +109,25 @@ function firstMatches(
   return [...found.values()];
 }
 
+/** Whether the account is not an administrator and the request may be laid to it. */
+async function mayCharge(
+  request: NextRequest,
+  userId: string
+): Promise<boolean> {
+  try {
+    if (!(await validateOrigin(request))) return false;
+    const role = await readAccountRole(userId);
+    return role !== undefined && role !== 'ADMIN';
+  } catch (error) {
+    // The kind only: a database message can quote the values it was given.
+    console.warn(
+      '[security] a signal was not made:',
+      error instanceof Error ? error.name : 'unknown'
+    );
+    return false;
+  }
+}
+
 /**
  * `later` takes work that must not hold the request up. Nothing is thrown for the caller's sake:
  * the proxy catches.
@@ -117,7 +139,9 @@ export async function inspectPayload(
 ): Promise<void> {
   if (EXCLUDED_PREFIXES.some((prefix) => path.startsWith(prefix))) return;
   // The mode first: while it is off, nothing of the request is read.
-  if (!detectionLooksOn('UB-INJ-001', later)) return;
+  const payloads = detectionLooksOn('UB-INJ-001', later);
+  const fields = detectionLooksOn('UB-AUTHZ-003', later);
+  if (!payloads && !fields) return;
   if (isPrefetch(request.headers)) return;
 
   const token = await getToken({
@@ -129,8 +153,10 @@ export async function inspectPayload(
   // An administrator is never scored, and a "view as" session is an administrator's.
   if (!userId || token?.['role'] === 'ADMIN') return;
 
-  const matches = firstMatches(await inputsOf(request, path));
-  if (matches.length === 0) return;
+  const body = await jsonBody(request);
+  const matches = payloads ? firstMatches(inputsOf(request, path, body)) : [];
+  const serverSet = fields ? serverSetField(body) : null;
+  if (matches.length === 0 && !serverSet) return;
 
   const hasCookie = request.cookies
     .getAll()
@@ -148,29 +174,41 @@ export async function inspectPayload(
     (name) => request.cookies.get(name)?.value
   );
 
+  const sent = {
+    actorId: userId,
+    src: 'proxy',
+    authKind: bearer ? 'bearer' : 'cookie',
+    ctx: {
+      method: request.method,
+      route: routeTemplateOf(path),
+      ...(requestId && { requestId }),
+      ...(fetchSite && { fetchSite }),
+    },
+    net,
+    device,
+  } as const;
+
   const publish = async (): Promise<void> => {
     for (const { input, match } of matches) {
       await emitSignal({
+        ...sent,
         ruleId: match.ruleId,
-        actorId: userId,
         // The attribution gate and its exception (design v1.2 §8.2).
         attributable: ownRequest || match.matchClass === 'tool.scanner',
-        src: 'proxy',
-        authKind: bearer ? 'bearer' : 'cookie',
-        ctx: {
-          method: request.method,
-          route: routeTemplateOf(path),
-          ...(requestId && { requestId }),
-          ...(fetchSite && { fetchSite }),
-        },
-        net,
-        device,
         evidence: evidenceOf({
           field: input.field,
           matchClass: match.matchClass,
           extract: match.extract,
           value: input.value,
         }),
+      });
+    }
+    if (serverSet && ownRequest && (await mayCharge(request, userId))) {
+      await emitSignal({
+        ...sent,
+        ruleId: 'UB-AUTHZ-003',
+        attributable: true,
+        evidence: { field: serverSet },
       });
     }
   };
