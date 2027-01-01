@@ -10,6 +10,21 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-31 reseller-problem-cases -->
+
+> **Reseller problem cases are in Production, switched off (2026-12-31).**
+> **Needs from Davin:** before `reseller_claim_enabled` goes on: the lawyer's clause 3.5, the public texts and a browser
+> walkthrough. The decisions and the order are in the [handoff](../../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
+> **Changed & verified:** [PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740) (`2937b8b6b`) is merged;
+> `20261231000000_reseller_problem_cases` was applied to production by Davin and the merge gate confirmed it. All 6
+> deployment statuses of the merge commit are success (`operation-service` and its worker deployed; three services had no
+> change); `/`, `/login` and `/redeem` answered 200 and the new case APIs 401 without a session. A buyer whose code does
+> not work gets a case on `/redeem`; accepting an appeal issues a 30-day DavinTrade code, cancels the buyer's locked
+> codes of that reseller and records the debt. Before the merge: `TZ=UTC npm run test:ci` 31,264 passed, 0 failed,
+> 107 skipped; build succeeds; real-database spec 13/13.
+> **Unconfirmed / found:** nothing was opened in a browser; the slip upload never reached real storage; no native reader
+> saw the translations; production grants and logs were not checked; the public `/reseller` texts are not written.
+
 <!-- session 2026-12-31 user-ban-ub5-complete -->
 
 > **User ban: the sign-up restriction (UB-5) is in Production, switched off (2026-12-31).**
