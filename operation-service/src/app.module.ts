@@ -25,6 +25,7 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { RedisModule } from './redis/redis.module';
 import { TierModule } from './tier/tier.module';
 import { TrialAbuseModule } from './trial-abuse/trial-abuse.module';
+import { SecuritySignalsModule } from './user-ban/signals/signals.module';
 import { UserBanModule } from './user-ban/user-ban.module';
 import { UsersModule } from './users/users.module';
 
@@ -41,6 +42,7 @@ import { UsersModule } from './users/users.module';
     EmailModule,
     RedisModule,
     CacheModule,
+    SecuritySignalsModule,
     ThrottlerModule.forRootAsync({
       useFactory: () => ({
         throttlers: [{ ttl: 60000, limit: 100 }],

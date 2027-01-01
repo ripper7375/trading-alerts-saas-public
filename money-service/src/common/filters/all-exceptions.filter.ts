@@ -4,9 +4,11 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Optional,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
+import { SecuritySignals } from '../../security-signals/security-signals';
 import { getCorrelationId } from '../context/log-context';
 import { rootPinoLogger } from '../logging/pino-instance';
 
@@ -23,6 +25,8 @@ interface ErrorResponseBody {
 /** Global catch-all, registered as APP_FILTER in AppModule. No pre-existing route-scoped filters exist in this service (checked before writing this). */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
+  constructor(@Optional() private readonly signals?: SecuritySignals) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -62,6 +66,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     response.status(statusCode).json(body);
+    if (statusCode === HttpStatus.TOO_MANY_REQUESTS) {
+      this.signals?.refusedForRate(request);
+    }
   }
 
   private resolve(exception: unknown): {

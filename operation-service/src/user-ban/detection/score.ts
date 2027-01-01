@@ -47,6 +47,10 @@ export function valueSeverity(
 
 /** The window and steps of the rules that count tries (design v1.2 §8.3). */
 export const ATTEMPT_WINDOW_MS = 10 * 60_000;
+/** The rules with a window of their own. */
+const ATTEMPT_WINDOWS: Partial<Record<UbRuleId, number>> = {
+  'UB-API-001': 5 * 60_000,
+};
 
 const ATTEMPT_STEPS: Partial<
   Record<UbRuleId, readonly { attempts: number; severity: UbSeverity }[]>
@@ -57,10 +61,16 @@ const ATTEMPT_STEPS: Partial<
     { attempts: 60, severity: 'HIGH' },
   ],
   'UB-UPL-002': [{ attempts: 20, severity: 'MEDIUM' }],
+  'UB-API-001': [{ attempts: 60, severity: 'MEDIUM' }],
 };
 
 export function countsAttempts(ruleId: UbRuleId): boolean {
   return ruleId in ATTEMPT_STEPS;
+}
+
+/** How long a try of the rule counts. */
+export function attemptWindowMs(ruleId: UbRuleId): number {
+  return ATTEMPT_WINDOWS[ruleId] ?? ATTEMPT_WINDOW_MS;
 }
 
 /** The severity of a rule that counts tries, or null when there is none yet. */
