@@ -246,3 +246,156 @@ describe('Reseller SystemConfig keys stay in admin / reseller server modules', (
     expect(hits).toEqual([]);
   });
 });
+
+describe('Remittance SystemConfig figures come only from SystemConfig (S-2)', () => {
+  /**
+   * Remittance-owned source: a folder named `remittance*`, or `/pay/local`. The Reseller program's
+   * own "remittance" (its wholesale payments) is a different domain and stays outside.
+   */
+  const isRemittanceFile = (file: string): boolean =>
+    /(^|\/)(remittance[^/]*|pay\/local)\//.test(file) &&
+    !/(^|\/)reseller\//.test(file);
+
+  const OURS = FILES.filter(isRemittanceFile);
+
+  /** `?? 20`, `|| 20`, `?? '30'`, `??= 15` */
+  const NUMERIC_FALLBACK = /(\?\?|\|\|)=?\s*\(?\s*['"`]?[-+]?\$?\.?\d/;
+  /** `placeholder="20.00"`, `defaultValue={15}`, `.default('30')`, `@default(20)` */
+  const PREFILLED_FIGURE =
+    /(\b(placeholder|defaultValue)\s*=\s*\{?|\bdefault\()\s*['"`]?\$?\d/;
+  /** `priceUsd = 20`, `feePct: 15`, `const DAYS = '30'` */
+  const LITERAL_FIGURE =
+    /\b\w*(price|Price|PRICE|fee|Fee|FEE|days|Days|DAYS|duration|Duration|DURATION|Usd|USD|Pct|PCT)\w*\??\s*(:\s*number\s*)?(=(?!=)|:)\s*['"`]?[-+]?\$?\d/;
+  /** "$20.00", "15% fee", "30-day pass" written into text */
+  const FIGURE_IN_TEXT =
+    /\$\s?(\d+\.\d{2}|\d{2,})|(?<![[\w-])\d+(\.\d+)?\s?%(?![\]\w])|\b\d+[\s-]days?\b/i;
+
+  function hitsIn(files: string[], pattern: RegExp): string[] {
+    return offenders(pattern, new Set(FILES.filter((f) => !files.includes(f))));
+  }
+
+  it('scans the remittance readers in both services', () => {
+    expect(OURS).toEqual(
+      expect.arrayContaining([
+        'lib/remittance/config.ts',
+        'money-service/src/remittance/remittance-config.rules.ts',
+        'money-service/src/remittance/remittance-config.service.ts',
+      ])
+    );
+  });
+
+  it('the patterns catch what they ban and let ordinary code through', () => {
+    for (const line of [
+      'const price = row ?? 20;',
+      'const fee = stored || 15;',
+      "const days = stored ?? '30';",
+      'days ??= 30;',
+    ]) {
+      expect([line, NUMERIC_FALLBACK.test(line)]).toEqual([line, true]);
+    }
+    for (const line of [
+      '<Input placeholder="20.00" />',
+      "<Input defaultValue={'15'} />",
+      'z.number().default(30)',
+    ]) {
+      expect([line, PREFILLED_FIGURE.test(line)]).toEqual([line, true]);
+    }
+    for (const line of [
+      'const monthlyRetailPriceUsd = 20;',
+      '  feePct: 15,',
+      "  durationDays: '30',",
+    ]) {
+      expect([line, LITERAL_FIGURE.test(line)]).toEqual([line, true]);
+    }
+    for (const line of ["title: 'Pay $20.00'", "'15% fee'", "'30-day pass'"]) {
+      expect([line, FIGURE_IN_TEXT.test(line)]).toEqual([line, true]);
+    }
+    for (const line of [
+      "const fraction = match[1] ?? '';",
+      '  default: null,',
+      'if (durationDays === 0) return;',
+      'className="translate-x-[-50%]"',
+    ]) {
+      expect([
+        line,
+        [
+          NUMERIC_FALLBACK,
+          PREFILLED_FIGURE,
+          LITERAL_FIGURE,
+          FIGURE_IN_TEXT,
+        ].some((pattern) => pattern.test(line)),
+      ]).toEqual([line, false]);
+    }
+  });
+
+  it('a remittance_* SystemConfig key literal appears only in remittance folders', () => {
+    const outside = FILES.filter((file) => !isRemittanceFile(file));
+    expect(hitsIn(outside, /['"`]remittance_[a-z0-9_]+['"`]/)).toEqual([]);
+  });
+
+  it('remittance code has no numeric fallback', () => {
+    expect(hitsIn(OURS, NUMERIC_FALLBACK)).toEqual([]);
+  });
+
+  it('no code anywhere falls back to a number for a remittance figure', () => {
+    expect(
+      offenders(
+        /\b(monthlyRetailPriceUsd|planDurationDays|remittanceFeePct\w*|agentFeePct\w*)\b[^;]*(\?\?|\|\|)\s*['"`]?\d/
+      )
+    ).toEqual([]);
+  });
+
+  it('remittance code writes no price, fee or number of days', () => {
+    expect(hitsIn(OURS, PREFILLED_FIGURE)).toEqual([]);
+    expect(hitsIn(OURS, LITERAL_FIGURE)).toEqual([]);
+    expect(hitsIn(OURS, FIGURE_IN_TEXT)).toEqual([]);
+  });
+
+  it.each([
+    'lib/remittance/config.ts',
+    'money-service/src/remittance/remittance-config.rules.ts',
+  ])('%s gives price, duration and fee no code default', (file) => {
+    const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    for (const name of [
+      'monthlyRetailPriceUsd',
+      'planDurationDays',
+      'feePct',
+    ]) {
+      const block = new RegExp(`\\n  ${name}: \\{[\\s\\S]*?\\n  \\},`).exec(
+        source
+      );
+      expect(block?.[0]).toBeDefined();
+      expect(block?.[0]).toMatch(/default: null,/);
+    }
+  });
+
+  it('the seed migration stores the price and the duration, and nothing ever seeds the fee', () => {
+    const sql = (file: string): string =>
+      fs
+        .readFileSync(path.join(ROOT, file), 'utf8')
+        .split('\n')
+        .filter((line) => !/^\s*--/.test(line))
+        .join('\n');
+    const seed = sql(
+      'prisma/migrations/20270102020000_seed_remittance_defaults/migration.sql'
+    );
+    expect(seed).toMatch(
+      /INSERT INTO "SystemConfig"[\s\S]*'remittance_monthly_retail_price_usd'/
+    );
+    expect(seed).toMatch(
+      /INSERT INTO "SystemConfig"[\s\S]*'remittance_plan_duration_days'/
+    );
+
+    const migrations = fs
+      .readdirSync(path.join(ROOT, 'prisma/migrations'), {
+        withFileTypes: true,
+      })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `prisma/migrations/${entry.name}/migration.sql`);
+    expect(migrations.length).toBeGreaterThan(70);
+    const seeders = [...migrations, 'prisma/seed.ts'].filter((file) =>
+      sql(file).includes('remittance_fee_pct')
+    );
+    expect(seeders).toEqual([]);
+  });
+});
