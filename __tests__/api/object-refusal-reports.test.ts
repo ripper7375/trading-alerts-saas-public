@@ -184,6 +184,7 @@ jest.mock('@/lib/transfer/notify-admin', () => ({
 }));
 jest.mock('@/lib/security/user-ban/upload-signal', () => ({
   reportUpload: () => undefined,
+  reportUploadAttempt: () => undefined,
 }));
 
 jest.mock('@/lib/reseller/guard', () => ({

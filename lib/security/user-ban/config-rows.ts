@@ -1,6 +1,7 @@
 /**
- * The `SystemConfig` rows the signal emitters read. Plain `pg`, not Prisma: `proxy.ts` loads this,
- * and Prisma's client would add several megabytes to its bundle.
+ * What the signal emitters read from the database: their `SystemConfig` rows, and the role of an
+ * account. Plain `pg`, not Prisma: `proxy.ts` loads this, and Prisma's client would add several
+ * megabytes to its bundle.
  *
  * @module lib/security/user-ban/config-rows
  */
@@ -30,4 +31,15 @@ export async function readConfigRows(
     [keys]
   );
   return rows;
+}
+
+/** The account's role as the database has it; undefined when there is no such account. */
+export async function readAccountRole(
+  userId: string
+): Promise<string | undefined> {
+  const { rows } = await settingsPool().query<{ role: string }>(
+    'SELECT "role" FROM "User" WHERE "id" = $1',
+    [userId]
+  );
+  return rows[0]?.role;
 }

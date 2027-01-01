@@ -11,9 +11,11 @@
 
 import {
   runGate,
+  watchingThreads,
   type GateOutcome,
   type GateRequest,
   type RequestRead,
+  type ThreadVerdict,
 } from '@/lib/intake';
 
 import { PROFILE, makeFake, type FakeOptions2 } from './helpers/ports';
@@ -422,5 +424,42 @@ describe('runGate: who is calling', () => {
   it('a GateRequest has no field that could name a user or a tier', () => {
     const request: GateRequest = { kind: 'TYPED', threadId: null };
     expect(Object.keys(request).sort()).toEqual(['kind', 'threadId']);
+  });
+});
+
+describe('a watcher of refused threads (order UB-6c3)', () => {
+  const ask = { userId: 'user-1', threadId: 'th-1', symbol: 'XAUUSD' } as const;
+
+  const watched = (verdict: ThreadVerdict) => {
+    const gate = {
+      ...makeFake().ports.gate,
+      thread: { check: async () => verdict },
+    };
+    const refused = jest.fn();
+    return { gate: watchingThreads(gate, refused), refused };
+  };
+
+  it('tells who asked and for which thread, and passes the verdict on', async () => {
+    const { gate, refused } = watched({ ok: false, notTheirs: true });
+    await expect(gate.thread.check(ask)).resolves.toEqual({
+      ok: false,
+      notTheirs: true,
+    });
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(refused).toHaveBeenCalledWith('user-1', 'th-1');
+  });
+
+  it.each<[string, ThreadVerdict]>([
+    ['a refused thread of the caller’s own', { ok: false }],
+    ['a thread that passes', { ok: true, threadId: 'th-1' }],
+  ])('says nothing of %s', async (_, verdict) => {
+    const { gate, refused } = watched(verdict);
+    await expect(gate.thread.check(ask)).resolves.toEqual(verdict);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  it('is the gate itself when nobody watches', () => {
+    const gate = makeFake().ports.gate;
+    expect(watchingThreads(gate, undefined)).toBe(gate);
   });
 });

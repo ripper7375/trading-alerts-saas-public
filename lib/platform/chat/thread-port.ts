@@ -7,6 +7,8 @@
  * thread of another trader, a thread of another symbol and an id that is not even an id are the
  * same `{ ok: false }`, which the gate turns into `THREAD_INVALID`: existence is never leaked
  * (`getThread` puts the user id in the `where`, so another trader's thread is simply not found).
+ * A refused id that is not one of the trader's threads is also marked `notTheirs`, for the server's
+ * own use: a missing thread and another trader's are marked alike.
  * A request that names no thread passes: the first message of a conversation makes one.
  *
  * A database that cannot be read throws, and the gate turns that into `FEATURE_UNAVAILABLE`: a
@@ -27,11 +29,10 @@ export function createThreadPort(options: ThreadStoreOptions = {}): ThreadPort {
   return {
     async check({ userId, threadId, symbol }) {
       if (threadId === null) return { ok: true, threadId: null };
-      if (!THREAD_ID.test(threadId)) return { ok: false };
+      if (!THREAD_ID.test(threadId)) return { ok: false, notTheirs: true };
       const thread = await getThread(userId, threadId, options);
-      return thread !== null && thread.symbol === symbol
-        ? { ok: true, threadId }
-        : { ok: false };
+      if (thread === null) return { ok: false, notTheirs: true };
+      return thread.symbol === symbol ? { ok: true, threadId } : { ok: false };
     },
   };
 }

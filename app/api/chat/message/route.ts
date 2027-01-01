@@ -21,6 +21,7 @@
 import { after } from 'next/server';
 
 import { runMessageRoute } from '@/lib/reply/server/respond';
+import { reportObjectRefusal } from '@/lib/security/user-ban/object-signal';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,5 +32,15 @@ export async function POST(request: Request): Promise<Response> {
   return runMessageRoute(request, {
     // a client that leaves does not end the run: the platform keeps the function until it has stored the reply
     keepAlive: (task) => after(() => task),
+    threadRefused: (userId, threadId) =>
+      reportObjectRefusal(
+        {
+          route: '/api/chat/message',
+          user: { id: userId },
+          request,
+          objectId: threadId,
+        },
+        422
+      ),
   });
 }

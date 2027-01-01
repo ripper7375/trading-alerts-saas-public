@@ -42,8 +42,10 @@ jest.mock('@/lib/transfer/orders', () => ({
 }));
 
 const mockReportUpload = jest.fn();
+const mockReportAttempt = jest.fn();
 jest.mock('@/lib/security/user-ban/upload-signal', () => ({
   reportUpload: (...a: unknown[]) => mockReportUpload(...a),
+  reportUploadAttempt: (...a: unknown[]) => mockReportAttempt(...a),
 }));
 
 const mockNotify = jest.fn();
@@ -343,6 +345,21 @@ describe('POST /api/payments/transfer/orders/{reference}/slip', () => {
     mockAvailable.mockResolvedValue(false);
     expect((await upload()).status).toBe(404);
     expect(mockAttach).not.toHaveBeenCalled();
+    expect(mockReportAttempt).not.toHaveBeenCalled();
+  });
+
+  it('counts every file it is sent, once, also one it refuses for its size', async () => {
+    mockGetServerSession.mockResolvedValue({
+      user: { id: 'user-1', role: 'USER' },
+    });
+    await upload();
+    const big = new File([new Uint8Array(4 * 1024 * 1024 + 1)], 'big.jpg');
+    await upload({ file: big });
+    await upload({ file: null });
+    expect(mockReportAttempt.mock.calls).toEqual([
+      [expect.objectContaining({ userId: 'user-1', role: 'USER' })],
+      [expect.objectContaining({ userId: 'user-1', role: 'USER' })],
+    ]);
   });
 
   it('is 400 with no file, or a file field that is only text', async () => {

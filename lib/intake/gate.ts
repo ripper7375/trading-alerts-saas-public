@@ -76,7 +76,8 @@ export interface ThreadCheck {
 
 export type ThreadVerdict =
   | { ok: true; threadId: string | null }
-  | { ok: false };
+  /** `notTheirs`: no thread of this trader's has that id. The trader is never told which it was. */
+  | { ok: false; notTheirs?: true };
 
 export interface ThreadPort {
   check(check: ThreadCheck): Promise<ThreadVerdict>;
@@ -122,6 +123,29 @@ export interface GatePorts {
   thread: ThreadPort;
   profile: ProfilePort;
   quota: QuotaPort;
+}
+
+/** Told of a refused thread that is not the caller's. No answer depends on it. */
+export type ThreadRefused = (userId: string, threadId: string) => void;
+
+/** The same gate ports, telling `refused` as they go. */
+export function watchingThreads(
+  ports: GatePorts,
+  refused: ThreadRefused | undefined
+): GatePorts {
+  if (!refused) return ports;
+  return {
+    ...ports,
+    thread: {
+      async check(check) {
+        const verdict = await ports.thread.check(check);
+        if (!verdict.ok && verdict.notTheirs && check.threadId !== null) {
+          refused(check.userId, check.threadId);
+        }
+        return verdict;
+      },
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------

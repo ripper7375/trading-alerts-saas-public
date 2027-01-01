@@ -56,6 +56,7 @@ const ATTEMPT_STEPS: Partial<
     { attempts: 25, severity: 'MEDIUM' },
     { attempts: 60, severity: 'HIGH' },
   ],
+  'UB-UPL-002': [{ attempts: 20, severity: 'MEDIUM' }],
 };
 
 export function countsAttempts(ruleId: UbRuleId): boolean {
@@ -71,6 +72,27 @@ export function attemptSeverity(
     (step) => attempts >= step.attempts
   );
   return reached.at(-1)?.severity ?? null;
+}
+
+/** The window and step of the rules that record every signal and rise with their number. */
+export const REPEAT_WINDOW_MS = 10 * 60_000;
+const REPEAT_STEPS: Partial<
+  Record<UbRuleId, { signals: number; severity: UbSeverity }>
+> = {
+  'UB-AUTHZ-003': { signals: 3, severity: 'HIGH' },
+};
+
+export function countsRepeats(ruleId: UbRuleId): boolean {
+  return ruleId in REPEAT_STEPS;
+}
+
+/** The raised severity of a rule that counts its signals, or null below its step. */
+export function repeatSeverity(
+  ruleId: UbRuleId,
+  signals: number
+): UbSeverity | null {
+  const step = REPEAT_STEPS[ruleId];
+  return step && signals >= step.signals ? step.severity : null;
 }
 
 /** The window and steps of UB-AUTHZ-002, counted for each kind of object (design v1.2 §8.3). */

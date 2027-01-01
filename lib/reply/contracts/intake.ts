@@ -40,6 +40,7 @@ export {
   PacketInvalidError,
   TraceRecorder,
   runIntake,
+  watchingThreads,
 } from '@/lib/intake';
 export type {
   GateCaller,
@@ -53,6 +54,7 @@ export type {
   RequestRead,
   SessionPort,
   ThreadPort,
+  ThreadRefused,
   TraceRecorderOptions,
   TraceStageName,
 } from '@/lib/intake';

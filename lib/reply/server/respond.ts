@@ -30,7 +30,11 @@
 
 import 'server-only';
 
-import type { GateCaller } from '../contracts/intake';
+import {
+  watchingThreads,
+  type GateCaller,
+  type ThreadRefused,
+} from '../contracts/intake';
 import type { StageEvent, StreamEvent } from '../contracts/stage-events';
 import { runReply } from '../orchestrator';
 import type { ReplyOptions, ReplyPorts, ReplyRun } from '../run/types';
@@ -48,6 +52,8 @@ export interface MessageRouteOptions {
   /** keeps the platform's function alive until the run ends (`after`); a test may leave it out */
   keepAlive?: (task: Promise<unknown>) => void;
   deadlineMs?: number;
+  /** told of a thread that is refused and is not the caller's; no answer depends on it */
+  threadRefused?: ThreadRefused;
 }
 
 const notFound = (): Response => chatErrorResponse('FEATURE_DISABLED');
@@ -131,7 +137,17 @@ export async function runMessageRoute(
       ? {}
       : { deadlineMs: options.deadlineMs }),
   };
-  const run = runReply<RequestFailure>(ports, reader, replyOptions);
+  const { threadRefused } = options;
+  const watched: ReplyPorts = threadRefused
+    ? {
+        ...ports,
+        intake: {
+          ...ports.intake,
+          gate: watchingThreads(ports.intake.gate, threadRefused),
+        },
+      }
+    : ports;
+  const run = runReply<RequestFailure>(watched, reader, replyOptions);
   // the platform needs to know when the run is over, not how it went
   options.keepAlive?.(
     run.then(

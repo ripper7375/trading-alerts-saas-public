@@ -119,6 +119,26 @@ export function queryFields(params: URLSearchParams): RequestField[] {
     .filter(({ value }) => value !== '');
 }
 
+/** Account fields that only the server sets. */
+const SERVER_SET_FIELDS = [
+  'isAdmin',
+  'role',
+  'sessionVersion',
+  'emailVerified',
+  'accountStatus',
+  'isAffiliate',
+  'isReseller',
+];
+
+/** The first of them a parsed body carries, as a field name. The value is not read. */
+export function serverSetField(body: unknown): string | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const name = SERVER_SET_FIELDS.find((field) =>
+    Object.prototype.hasOwnProperty.call(body, field)
+  );
+  return name ? `body.${name}` : null;
+}
+
 /** A fixed part of a route: lower-case words, never an id. */
 const ROUTE_WORD = /^(?:[a-z]{1,30}(?:-[a-z]{1,30}){0,5}\d?|2fa)$/;
 

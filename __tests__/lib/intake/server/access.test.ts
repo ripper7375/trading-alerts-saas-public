@@ -201,12 +201,15 @@ describe('threadPort (build step 7 part 7a: the thread must be the trader’s ow
 
   it('refuses a thread the store does not have for this trader (another trader’s, or none): the same answer', async () => {
     jest.mocked(getThread).mockResolvedValue(null);
-    await expect(check('thread-1')).resolves.toEqual({ ok: false });
+    await expect(check('thread-1')).resolves.toEqual({
+      ok: false,
+      notTheirs: true,
+    });
   });
 
   it('refuses a thread of another symbol', async () => {
     jest.mocked(getThread).mockResolvedValue(row({ symbol: 'EURUSD' }));
-    await expect(check('thread-1')).resolves.toEqual({ ok: false });
+    await expect(check('thread-1')).resolves.toStrictEqual({ ok: false });
   });
 
   it.each([
@@ -221,7 +224,7 @@ describe('threadPort (build step 7 part 7a: the thread must be the trader’s ow
     '<script>',
     'id\n',
   ])('refuses %j without asking the store', async (id) => {
-    await expect(check(id)).resolves.toEqual({ ok: false });
+    await expect(check(id)).resolves.toEqual({ ok: false, notTheirs: true });
     expect(getThread).not.toHaveBeenCalled();
   });
 

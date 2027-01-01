@@ -16,6 +16,7 @@ import 'server-only';
 
 import { randomUUID } from 'crypto';
 
+import { watchingThreads, type ThreadRefused } from '../gate';
 import type { IntakePorts } from '../pipeline';
 import { PacketInvalidError, runIntake } from '../pipeline';
 import { TraceRecorder, type IntakeTrace, type TraceRoute } from '../trace';
@@ -48,6 +49,8 @@ export interface RouteOptions {
   /** the ports; the real ones unless a test passes its own */
   ports?: IntakePorts;
   requestId?: () => string;
+  /** told of a thread that is refused and is not the caller's; no answer depends on it */
+  threadRefused?: ThreadRefused;
 }
 
 export interface RouteInput {
@@ -71,7 +74,11 @@ export async function runIntakeRoute(
   const snapshot = (): IntakeTrace => trace.snapshot();
 
   try {
-    const result = await runIntake<RequestFailure>(ports, trace, async () => {
+    const { threadRefused } = options;
+    const watched = threadRefused
+      ? { ...ports, gate: watchingThreads(ports.gate, threadRefused) }
+      : ports;
+    const result = await runIntake<RequestFailure>(watched, trace, async () => {
       const read = await readJsonBody(input.request);
       if (!read.ok) return read;
       return input.route === 'instant'

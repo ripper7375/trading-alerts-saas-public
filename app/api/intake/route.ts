@@ -13,9 +13,24 @@
  */
 
 import { runIntakeRoute } from '@/lib/intake/server/respond';
+import { reportObjectRefusal } from '@/lib/security/user-ban/object-signal';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request): Promise<Response> {
-  return runIntakeRoute({ route: 'typed', request });
+  return runIntakeRoute(
+    { route: 'typed', request },
+    {
+      threadRefused: (userId, threadId) =>
+        reportObjectRefusal(
+          {
+            route: '/api/intake',
+            user: { id: userId },
+            request,
+            objectId: threadId,
+          },
+          422
+        ),
+    }
+  );
 }

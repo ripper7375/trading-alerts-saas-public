@@ -18,7 +18,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { reportObjectRefusal } from '@/lib/security/user-ban/object-signal';
-import { reportUpload } from '@/lib/security/user-ban/upload-signal';
+import {
+  reportUpload,
+  reportUploadAttempt,
+} from '@/lib/security/user-ban/upload-signal';
 import { notifyAdminOfSlip } from '@/lib/transfer/notify-admin';
 import { attachSlip } from '@/lib/transfer/orders';
 import { gate, notFound, respond } from '@/lib/transfer/route-helpers';
@@ -51,6 +54,7 @@ export async function POST(
   if (!form || !(file instanceof File)) {
     return respond({ code: 'INVALID_REQUEST' }, 400);
   }
+  reportUploadAttempt({ userId: entry.userId, role: entry.role, request });
   // Declared size first: do not read a huge body into memory.
   if (file.size > MAX_SLIP_BYTES) return respond({ code: 'TOO_LARGE' }, 413);
 

@@ -350,7 +350,7 @@ export type { BoardData, BoardInput, BoardResult } from './board';
 export { route } from './router';
 export type { Route, RouteInput } from './router';
 
-export { runGate } from './gate';
+export { runGate, watchingThreads } from './gate';
 export type {
   EntitlementPort,
   GateCaller,
@@ -369,6 +369,7 @@ export type {
   SessionPort,
   ThreadCheck,
   ThreadPort,
+  ThreadRefused,
   ThreadVerdict,
 } from './gate';
 

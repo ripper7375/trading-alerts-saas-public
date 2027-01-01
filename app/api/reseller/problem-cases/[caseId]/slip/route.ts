@@ -22,7 +22,10 @@ import {
 } from '@/lib/reseller/portal-api';
 import { reportingMissing } from '@/lib/security/user-ban/object-signal';
 import { attachSlip } from '@/lib/reseller/problem-slips';
-import { reportUpload } from '@/lib/security/user-ban/upload-signal';
+import {
+  reportUpload,
+  reportUploadAttempt,
+} from '@/lib/security/user-ban/upload-signal';
 import { MAX_SLIP_BYTES } from '@/lib/transfer/slip-image';
 
 export const runtime = 'nodejs';
@@ -49,6 +52,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         400
       );
     }
+    reportUploadAttempt({ userId, role: session.user.role, request });
     // Declared size first: do not read a huge body into memory.
     if (file.size > MAX_SLIP_BYTES) {
       return portalJson(
