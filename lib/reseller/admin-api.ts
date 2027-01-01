@@ -110,7 +110,7 @@ export async function parseJsonBody<S extends ZodTypeAny>(
 /** A multipart request's text fields and its (optional) file, size-checked by the caller. */
 export interface ParsedForm {
   fields: Record<string, string>;
-  file: { bytes: Uint8Array; name: string } | null;
+  file: { bytes: Uint8Array; name: string; type: string } | null;
 }
 
 /** The hard cap on a request body this layer will buffer for an upload (4 MB file + fields). */
@@ -143,6 +143,7 @@ export async function parseMultipart(request: Request): Promise<ParsedForm> {
       file = {
         bytes: new Uint8Array(await value.arrayBuffer()),
         name: value.name,
+        type: value.type,
       };
     }
   }

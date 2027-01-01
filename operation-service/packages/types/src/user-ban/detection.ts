@@ -28,6 +28,8 @@ export interface UbSignalOutcome {
   /** The decayed score of the account at that moment; 0 for a signal charged to nobody. */
   readonly score: number;
   readonly distinctRoutes?: number;
+  /** Different values of this rule from the account in its window. */
+  readonly distinctValues?: number;
 }
 
 /**

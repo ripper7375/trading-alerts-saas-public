@@ -31,7 +31,7 @@ export const notFound = (): NextResponse =>
   respond({ error: 'Not found' }, 404);
 
 export type Gate =
-  | { ok: true; userId: string; config: TransferConfig }
+  | { ok: true; userId: string; role?: string; config: TransferConfig }
   | { ok: false; response: NextResponse };
 
 export async function gate(request: NextRequest): Promise<Gate> {
@@ -47,5 +47,5 @@ export async function gate(request: NextRequest): Promise<Gate> {
   ) {
     return { ok: false, response: notFound() };
   }
-  return { ok: true, userId, config };
+  return { ok: true, userId, role: session.user.role, config };
 }

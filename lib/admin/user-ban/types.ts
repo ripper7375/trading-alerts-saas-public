@@ -373,17 +373,28 @@ export interface BanCaseDetail {
  * An account on the Watchlist (order UB-6a): its stored signals reached "watch" or "would ban".
  * Nothing was done to the account.
  */
+/** One hostile input of an account: where it was and a short extract. Plain, hostile text. */
+export interface BanWatchMatch {
+  ruleId: string;
+  field: string;
+  matchClass: string;
+  extract: string;
+  at: string;
+}
+
 export interface BanWatchRow {
   userId: string;
   maskedEmail: string;
-  /** The strongest verdict any of its signals recorded. */
-  verdict: 'watch' | 'would_ban';
-  /** The highest score recorded with a verdict. */
+  /** The strongest verdict any of its signals recorded; `flagged`: matched input only. */
+  verdict: 'flagged' | 'watch' | 'would_ban';
+  /** The highest score recorded with one of those signals. */
   score: number;
   signals: number;
   rules: string[];
-  /** The most frequent admin routes, by template. */
+  /** The most frequent routes, by template. */
   routes: string[];
+  /** The newest different matched inputs. */
+  matches: BanWatchMatch[];
   firstAt: string;
   lastAt: string;
 }

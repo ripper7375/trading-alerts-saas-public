@@ -20,6 +20,31 @@ export const ROUTE_WINDOW_MS = 10 * 60_000;
 const HIGH_ROUTES = 3;
 const CRITICAL_ROUTES = 8;
 
+/** The window in which different values of one rule are counted (design v1.2 §8.3). */
+export const VALUE_WINDOW_MS = 10 * 60_000;
+const VALUE_STEPS: Partial<
+  Record<UbRuleId, { values: number; severity: UbSeverity }>
+> = {
+  'UB-INJ-001': { values: 3, severity: 'CRITICAL' },
+  'UB-INJ-003': { values: 5, severity: 'HIGH' },
+  'UB-UPL-001': { values: 3, severity: 'CRITICAL' },
+};
+
+/** Whether the rule rises with the number of different values. */
+export function countsValues(ruleId: UbRuleId): boolean {
+  return ruleId in VALUE_STEPS;
+}
+
+/** The severity of a rule that counts values. */
+export function valueSeverity(
+  ruleId: UbRuleId,
+  distinctValues: number,
+  baseSeverity: UbSeverity
+): UbSeverity {
+  const step = VALUE_STEPS[ruleId];
+  return step && distinctValues >= step.values ? step.severity : baseSeverity;
+}
+
 export interface ScoreEvent {
   id: string;
   ruleId: UbRuleId;

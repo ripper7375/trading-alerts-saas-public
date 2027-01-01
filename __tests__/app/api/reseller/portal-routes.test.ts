@@ -48,6 +48,10 @@ jest.mock('@/lib/reseller/bonus-ops', () => ({
   submitBonusClaim: (...a: unknown[]) => mockSubmitClaim(...a),
   claimOpensAt: () => new Date(),
 }));
+const mockReportUpload = jest.fn();
+jest.mock('@/lib/security/user-ban/upload-signal', () => ({
+  reportUpload: (...a: unknown[]) => mockReportUpload(...a),
+}));
 const mockCardSwitch = jest.fn();
 jest.mock('@/lib/reseller/config', () => ({
   isResellerStripeCheckoutEnabled: () => mockCardSwitch(),
@@ -562,6 +566,16 @@ describe('POST /api/reseller/videos/[videoId]/bonus-claim', () => {
     expect(args[0]).toBe('v1');
     expect(args[3]).toBe('u1');
     expect(args[5]).toEqual({ role: 'RESELLER', resellerId: 'rs1' });
+    expect(mockReportUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u1',
+        file: {
+          bytes: new Uint8Array([1, 2, 3]),
+          name: 's.png',
+          type: 'image/png',
+        },
+      })
+    );
   });
 
   it('requires multipart', async () => {

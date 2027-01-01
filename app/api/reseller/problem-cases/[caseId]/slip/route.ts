@@ -21,6 +21,7 @@ import {
   portalJson,
 } from '@/lib/reseller/portal-api';
 import { attachSlip } from '@/lib/reseller/problem-slips';
+import { reportUpload } from '@/lib/security/user-ban/upload-signal';
 import { MAX_SLIP_BYTES } from '@/lib/transfer/slip-image';
 
 export const runtime = 'nodejs';
@@ -63,11 +64,14 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     const { caseId } = await params;
-    await attachSlip({
-      caseId,
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    reportUpload({
       userId,
-      bytes: new Uint8Array(await file.arrayBuffer()),
+      role: session.user.role,
+      request,
+      file: { bytes, name: file.name, type: file.type },
     });
+    await attachSlip({ caseId, userId, bytes });
     return portalJson({ ok: true }, 201);
   } catch (error) {
     return handlePortalError(

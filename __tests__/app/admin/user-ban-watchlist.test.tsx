@@ -36,6 +36,7 @@ const row = (over: Partial<BanWatchRow> = {}): BanWatchRow => ({
   signals: 8,
   rules: ['UB-AUTHZ-001'],
   routes: ['/api/admin/users/[id]'],
+  matches: [],
   firstAt: '2026-12-31T10:00:00.000Z',
   lastAt: '2026-12-31T10:05:00.000Z',
   ...over,
@@ -82,6 +83,33 @@ describe('Watchlist', () => {
     expect(second).toHaveTextContent('Watch');
     expect(mockFetch.mock.calls[0]![0]).toBe(`${URL}?page=1`);
     expect(screen.queryByRole('button', { name: /ban|allow/i })).toBeNull();
+  });
+
+  it('shows the rule, field and extract of matched input, as text', async () => {
+    list = listOf([
+      row({
+        verdict: 'flagged',
+        matches: [
+          {
+            ruleId: 'UB-INJ-003',
+            field: 'body.name',
+            matchClass: 'xss.script',
+            extract: HOSTILE,
+            at: '2026-12-31T10:00:00.000Z',
+          },
+        ],
+      }),
+    ]);
+    render(<Watchlist query={{ page: 1 }} />);
+
+    const table = await screen.findByRole('table');
+    const [first] = within(table).getAllByRole('row').slice(1);
+    expect(first).toHaveTextContent('Flagged');
+    expect(first).toHaveTextContent('UB-INJ-003');
+    expect(first).toHaveTextContent('body.name');
+    expect(first).toHaveTextContent('xss.script');
+    expect(within(first!).getByText(HOSTILE).tagName).toBe('CODE');
+    expect(document.querySelector('img')).toBeNull();
   });
 
   it('renders stored text as text', async () => {

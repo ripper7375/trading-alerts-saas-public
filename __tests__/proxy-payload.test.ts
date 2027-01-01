@@ -1,0 +1,534 @@
+/**
+ * @jest-environment node
+ */
+/**
+ * UB-6b: what `proxy.ts` records of a hostile request from a signed-in account, and that the
+ * request itself is answered and passed on exactly as without it.
+ */
+
+import { createHash } from 'node:crypto';
+
+import { parseUbSignalEnvelope } from '@trading-alerts/types/user-ban';
+
+const mockConfigRows = jest.fn();
+const mockXadd = jest.fn();
+let mockRedisDown = false;
+
+jest.mock('server-only', () => ({}));
+jest.mock('next-auth/jwt', () => ({ getToken: jest.fn() }));
+jest.mock('@/lib/security/user-ban/config-rows', () => ({
+  readConfigRows: (...a: unknown[]) => mockConfigRows(...a),
+}));
+jest.mock('@/lib/redis/client', () => ({
+  __esModule: true,
+  getRedisClient: () => {
+    if (mockRedisDown) {
+      throw new Error('REDIS_URL environment variable is not set');
+    }
+    return {
+      pipeline: () => {
+        const results: unknown[] = [];
+        const chain = {
+          exists: () => {
+            results.push(0);
+            return chain;
+          },
+          incr: () => {
+            results.push(1);
+            return chain;
+          },
+          expire: () => {
+            results.push(1);
+            return chain;
+          },
+          exec: async () => results.map((value) => [null, value]),
+        };
+        return chain;
+      },
+      xadd: (...a: unknown[]) => mockXadd(...a),
+    };
+  },
+}));
+
+import { NextRequest, type NextFetchEvent } from 'next/server';
+import { getToken } from 'next-auth/jwt';
+
+import { forgetDetectionSettings } from '@/lib/security/user-ban/emitter';
+import { proxy } from '@/proxy';
+
+const ORIGIN = 'https://davintrade.app';
+const ATTACK = "' UNION SELECT 1,2,3 --";
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36';
+
+const mockGetToken = getToken as jest.Mock;
+
+interface Init {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: BodyInit;
+}
+
+function build(path: string, init: Init = {}): NextRequest {
+  const method = init.method ?? 'GET';
+  const headers: Record<string, string> = {
+    host: 'davintrade.app',
+    'user-agent': UA,
+    'sec-fetch-site': 'same-origin',
+    'x-vercel-forwarded-for': '203.0.113.7',
+    ...(method !== 'GET' && { origin: ORIGIN }),
+    ...init.headers,
+  };
+  return new NextRequest(`${ORIGIN}${path}`, {
+    method,
+    headers,
+    ...(init.body !== undefined && { body: init.body }),
+  });
+}
+
+function json(body: unknown, headers: Record<string, string> = {}): Init {
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  return {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'content-length': String(Buffer.byteLength(text)),
+      ...headers,
+    },
+    body: text,
+  };
+}
+
+/** Runs the proxy and everything it left to do after the response. */
+async function run(request: NextRequest) {
+  const later: Array<Promise<unknown>> = [];
+  const event = {
+    waitUntil: (work: Promise<unknown>) => later.push(work),
+  } as unknown as NextFetchEvent;
+  const response = await proxy(request, event);
+  await Promise.all(later);
+  return response;
+}
+
+const published = (): Array<Record<string, any>> =>
+  mockXadd.mock.calls.map((call) => JSON.parse(call[call.length - 1]));
+
+const settings = (rows: Record<string, string>): void => {
+  mockConfigRows.mockResolvedValue(
+    Object.entries(rows).map(([key, value]) => ({ key, value }))
+  );
+};
+
+/** The first request of an instance only asks for the settings. */
+async function warm(): Promise<void> {
+  await run(build('/api/alerts'));
+  mockXadd.mockClear();
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockRedisDown = false;
+  forgetDetectionSettings();
+  settings({ 'user_ban.mode': 'shadow' });
+  mockXadd.mockResolvedValue('1-0');
+  mockGetToken.mockResolvedValue({ id: 'user-1', role: 'USER' });
+});
+
+describe('mode off', () => {
+  beforeEach(() => settings({}));
+
+  it('reads no body and publishes nothing, however often it is called', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      const request = build('/api/alerts', json({ name: ATTACK }));
+      const clone = jest.spyOn(request, 'clone');
+      await run(request);
+      expect(clone).not.toHaveBeenCalled();
+      expect(request.bodyUsed).toBe(false);
+    }
+    expect(mockXadd).not.toHaveBeenCalled();
+    expect(mockGetToken).not.toHaveBeenCalled();
+  });
+
+  it('is off for the INJ family alone', async () => {
+    settings({
+      'user_ban.mode': 'shadow',
+      'user_ban.mode.family.INJ': 'off',
+    });
+    await warm();
+    await run(build(`/api/alerts?q=${encodeURIComponent(ATTACK)}`));
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+});
+
+describe('the settings', () => {
+  it('are never waited for', async () => {
+    let release: (rows: unknown[]) => void = () => undefined;
+    mockConfigRows.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve as (rows: unknown[]) => void;
+      })
+    );
+    const later: Array<Promise<unknown>> = [];
+    const response = await proxy(
+      build(`/api/alerts?q=${encodeURIComponent(ATTACK)}`),
+      { waitUntil: (w: Promise<unknown>) => later.push(w) } as never
+    );
+    expect(response.status).toBe(200);
+    expect(mockXadd).not.toHaveBeenCalled();
+    release([{ key: 'user_ban.mode', value: 'shadow' }]);
+    await Promise.all(later);
+  });
+
+  it('are read again when they are old', async () => {
+    await warm();
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 61_000);
+    await run(build(`/api/alerts?q=${encodeURIComponent(ATTACK)}`));
+    expect(mockXadd).not.toHaveBeenCalled();
+    // That request asked for them again, so the next one is inspected.
+    await run(build(`/api/alerts?q=${encodeURIComponent(ATTACK)}`));
+    expect(mockXadd).toHaveBeenCalled();
+    clock.mockRestore();
+  });
+});
+
+describe('a hostile request from a signed-in account', () => {
+  beforeEach(warm);
+
+  it('publishes a JSON field with its rule, field and extract', async () => {
+    await run(build('/api/alerts', json({ alert: { name: ATTACK } })));
+
+    expect(mockXadd).toHaveBeenCalledTimes(1);
+    const [envelope] = published();
+    expect(parseUbSignalEnvelope(envelope).success).toBe(true);
+    expect(envelope).toMatchObject({
+      src: 'proxy',
+      ruleId: 'UB-INJ-001',
+      userId: 'user-1',
+      attributable: true,
+      authKind: 'cookie',
+      ctx: { method: 'POST', route: '/api/alerts' },
+      net: { ip: '203.0.113.7' },
+      device: { os: 'windows', browser: 'chrome' },
+      evidence: {
+        field: 'body.alert.name',
+        matchClass: 'sqli.union',
+        excerpt: ATTACK,
+        valueSha256: createHash('sha256').update(ATTACK).digest('hex'),
+      },
+    });
+  });
+
+  it('publishes a query parameter', async () => {
+    await run(build(`/api/alerts?q=${encodeURIComponent(ATTACK)}`));
+    expect(published()).toMatchObject([
+      { evidence: { field: 'query.q', excerpt: ATTACK } },
+    ]);
+  });
+
+  it('publishes a path that carries a traversal', async () => {
+    await run(build('/api/files/..%2f..%2f..%2fetc%2fpasswd'));
+    expect(published()).toMatchObject([
+      {
+        ruleId: 'UB-INJ-005',
+        ctx: { route: '/api/files/[param]' },
+        evidence: { field: 'path' },
+      },
+    ]);
+  });
+
+  it('names no id in the route', async () => {
+    await run(
+      build(
+        '/api/alerts/cm5abc123def456ghi789jkl0/notes/42',
+        json({ note: ATTACK })
+      )
+    );
+    expect(published()[0]!.ctx.route).toBe('/api/alerts/[param]/notes/[param]');
+  });
+
+  it('publishes one signal per rule, however many fields match', async () => {
+    await run(
+      build(
+        '/api/alerts',
+        json({ a: ATTACK, b: ATTACK, c: '<script>alert(1)</script>' })
+      )
+    );
+    expect(published().map((e) => e.ruleId)).toEqual([
+      'UB-INJ-001',
+      'UB-INJ-003',
+    ]);
+  });
+
+  it('keeps control and direction characters out of the extract', async () => {
+    await run(
+      build('/api/alerts', json({ n: `<script>\u0000\u202e\nalert(1)` }))
+    );
+    expect(published()[0]!.evidence.excerpt).toBe('<script> alert(1)');
+  });
+
+  it('cuts a long extract to 200 characters', async () => {
+    await run(
+      build(
+        '/api/alerts',
+        json({ n: `${'x '.repeat(900)}<script>alert(1)</script>` })
+      )
+    );
+    expect(published()[0]!.evidence.excerpt.length).toBeLessThanOrEqual(200);
+  });
+
+  it('answers and passes on the request exactly as without an attack', async () => {
+    const send = async (name: string) => {
+      const request = build('/api/alerts', json({ name }));
+      const response = await run(request);
+      return {
+        status: response.status,
+        headers: [...response.headers.entries()].filter(
+          ([key]) => !/content-length/.test(key)
+        ),
+        body: await request.text(),
+      };
+    };
+    const hostile = await send(ATTACK);
+    const plain = await send('My gold alert');
+
+    expect(hostile.status).toBe(plain.status);
+    expect(hostile.headers.map(([k]) => k)).toEqual(
+      plain.headers.map(([k]) => k)
+    );
+    expect(hostile.body).toBe(JSON.stringify({ name: ATTACK }));
+  });
+});
+
+describe('what is never inspected', () => {
+  beforeEach(warm);
+
+  const nothing = async (request: NextRequest): Promise<void> => {
+    await run(request);
+    expect(mockXadd).not.toHaveBeenCalled();
+  };
+
+  it('a visitor with no account', async () => {
+    mockGetToken.mockResolvedValue(null);
+    await nothing(build('/api/alerts', json({ name: ATTACK })));
+  });
+
+  it('an administrator, viewing as a user or not', async () => {
+    mockGetToken.mockResolvedValue({ id: 'admin-1', role: 'ADMIN' });
+    await nothing(
+      build(
+        '/api/alerts',
+        json({ name: ATTACK }, { cookie: 'user-view-as=uview1:a:b:1:mac' })
+      )
+    );
+  });
+
+  it.each([
+    '/api/webhooks/stripe',
+    '/api/webhooks/riseworks',
+    '/api/cron/world-gold',
+  ])('%s', async (path) => {
+    await nothing(build(path, json({ name: ATTACK })));
+  });
+
+  it('a prefetch', async () => {
+    await nothing(
+      build(`/api/alerts?q=${encodeURIComponent(ATTACK)}`, {
+        headers: { 'sec-purpose': 'prefetch' },
+      })
+    );
+  });
+
+  it('a page request', async () => {
+    await nothing(build(`/dashboard?q=${encodeURIComponent(ATTACK)}`));
+  });
+
+  it('a request the origin check refused', async () => {
+    const response = await run(
+      build(
+        '/api/alerts',
+        json({ name: ATTACK }, { origin: 'https://evil.example' })
+      )
+    );
+    expect(response.status).toBe(403);
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'password',
+    'newPassword',
+    'token',
+    'refreshToken',
+    'secret',
+    'otp',
+    'code',
+    'backupCodes',
+    'cardNumber',
+    'iban',
+    'bankAccountNumber',
+    'accountHolderName',
+    'swiftCode',
+    'payoutAccount',
+    'paymentDetails',
+    'walletAddress',
+    'taxId',
+    'idNumber',
+    'fullLegalName',
+    'residentialAddress',
+    'authorization',
+  ])('the field %s, nor anything inside it', async (key) => {
+    await nothing(build('/api/alerts', json({ [key]: ATTACK })));
+    await nothing(
+      build('/api/alerts', json({ [key]: { note: ATTACK, list: [ATTACK] } }))
+    );
+    await nothing(build(`/api/alerts?${key}=${encodeURIComponent(ATTACK)}`));
+  });
+
+  it('a skipped value beside a matched one is not stored', async () => {
+    await run(
+      build(
+        '/api/alerts',
+        json({ password: `hunter2 ${ATTACK}`, name: ATTACK })
+      )
+    );
+    expect(mockXadd).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(published())).not.toContain('hunter2');
+  });
+
+  it('a body over 64 KB, declared or not', async () => {
+    const big = JSON.stringify({ a: ATTACK, b: 'y'.repeat(70_000) });
+    await nothing(build('/api/alerts', json(big)));
+
+    const undeclared = build('/api/alerts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: big,
+    });
+    await nothing(undeclared);
+    expect(await undeclared.text()).toBe(big);
+  });
+
+  it('a body that is not JSON', async () => {
+    await nothing(
+      build('/api/alerts', {
+        method: 'POST',
+        headers: { 'content-type': 'multipart/form-data; boundary=x' },
+        body: `--x\r\ncontent-disposition: form-data; name="n"\r\n\r\n${ATTACK}\r\n--x--\r\n`,
+      })
+    );
+    await nothing(build('/api/alerts', json(`{"a": "${ATTACK}`)));
+  });
+
+  it('but a JSON body sent as plain text is read', async () => {
+    await run(
+      build(
+        '/api/alerts',
+        json({ name: ATTACK }, { 'content-type': 'text/plain;charset=UTF-8' })
+      )
+    );
+    expect(mockXadd).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('who is charged', () => {
+  beforeEach(warm);
+  const query = `/api/alerts?q=${encodeURIComponent(ATTACK)}`;
+
+  it.each(['cross-site', 'same-site', 'none'])(
+    'nobody for a %s request',
+    async (site) => {
+      await run(build(query, { headers: { 'sec-fetch-site': site } }));
+      expect(published()).toMatchObject([
+        { userId: null, attributable: false },
+      ]);
+      expect(JSON.stringify(published())).not.toContain('user-1');
+    }
+  );
+
+  it('the account when a client sends no Sec-Fetch-Site', async () => {
+    const request = build(query);
+    request.headers.delete('sec-fetch-site');
+    await run(request);
+    expect(published()).toMatchObject([{ userId: 'user-1' }]);
+  });
+
+  it('the account for a scanner user agent, wherever it came from', async () => {
+    await run(
+      build('/api/alerts', {
+        headers: {
+          'sec-fetch-site': 'cross-site',
+          'user-agent': 'sqlmap/1.8.2#stable (https://sqlmap.org)',
+        },
+      })
+    );
+    expect(published()).toMatchObject([
+      {
+        ruleId: 'UB-INJ-007',
+        userId: 'user-1',
+        attributable: true,
+        evidence: { field: 'header.user-agent' },
+      },
+    ]);
+  });
+
+  it('nobody for a callback address a cross-site link carries', async () => {
+    await run(
+      build('/api/alerts?u=http://a1.oastify.com', {
+        headers: { 'sec-fetch-site': 'cross-site' },
+      })
+    );
+    expect(published()).toMatchObject([
+      { ruleId: 'UB-INJ-007', userId: null, attributable: false },
+    ]);
+  });
+
+  it('the account of a bearer token, which a browser never adds', async () => {
+    await run(
+      build(query, {
+        headers: {
+          authorization: 'Bearer signed-token',
+          'sec-fetch-site': 'cross-site',
+        },
+      })
+    );
+    expect(published()).toMatchObject([
+      { userId: 'user-1', authKind: 'bearer' },
+    ]);
+  });
+});
+
+describe('a failure changes nothing for the request', () => {
+  const request = () => build('/api/alerts', json({ name: ATTACK }));
+  const passes = async (): Promise<void> => {
+    const sent = request();
+    const response = await run(sent);
+    expect(response.status).toBe(200);
+    expect(await sent.text()).toBe(JSON.stringify({ name: ATTACK }));
+  };
+
+  it('when the database is away', async () => {
+    mockConfigRows.mockRejectedValue(new Error('database away'));
+    await passes();
+    await passes();
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('when there is no Redis', async () => {
+    await warm();
+    mockRedisDown = true;
+    await passes();
+  });
+
+  it('when the token cannot be read', async () => {
+    await warm();
+    mockGetToken.mockRejectedValue(new Error('bad token'));
+    await passes();
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('when there is nowhere to leave work for later', async () => {
+    const response = await proxy(request());
+    expect(response.status).toBe(200);
+    expect(mockConfigRows).not.toHaveBeenCalled();
+  });
+});

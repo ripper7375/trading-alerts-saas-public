@@ -28,9 +28,12 @@ import { RedisService } from '../../redis/redis.service';
 import {
   ROUTE_WINDOW_MS,
   SCORE_WINDOW_MS,
+  VALUE_WINDOW_MS,
   computeScore,
+  countsValues,
   routeSeverity,
   severityPoints,
+  valueSeverity,
   verdictOf,
   type ScoreEvent,
 } from './score';
@@ -194,9 +197,24 @@ export class DetectionEngine {
     const at = Date.parse(envelope.ts);
     let severity: UbSeverity = rule.severity;
     let distinctRoutes: number | undefined;
+    let distinctValues: number | undefined;
+    const value = envelope.evidence?.valueSha256;
     if (envelope.ruleId === ROUTE_RULE) {
-      distinctRoutes = await this.countRoutes(userId, envelope.ctx.route, at);
+      distinctRoutes = await this.countDistinct(
+        `ub:authz:${userId}`,
+        envelope.ctx.route,
+        at,
+        ROUTE_WINDOW_MS
+      );
       severity = routeSeverity(distinctRoutes);
+    } else if (value && countsValues(envelope.ruleId)) {
+      distinctValues = await this.countDistinct(
+        `ub:values:${envelope.ruleId}:${userId}`,
+        value,
+        at,
+        VALUE_WINDOW_MS
+      );
+      severity = valueSeverity(envelope.ruleId, distinctValues, rule.severity);
     }
     const points = rule.scored
       ? severityPoints(severity, rule.severity, settings.points)
@@ -221,23 +239,25 @@ export class DetectionEngine {
         ),
         score,
         ...(distinctRoutes !== undefined && { distinctRoutes }),
+        ...(distinctValues !== undefined && { distinctValues }),
       },
     };
   }
 
-  private async countRoutes(
-    userId: string,
-    route: string,
-    at: number
+  /** Notes `member` under the key and counts the different ones of the window. */
+  private async countDistinct(
+    key: string,
+    member: string,
+    at: number,
+    windowMs: number
   ): Promise<number> {
-    const key = `ub:authz:${userId}`;
     const replies = await this.redis
       .getClient()
       .multi()
-      .zadd(key, 'GT', at, route)
-      .zremrangebyscore(key, '-inf', `(${at - ROUTE_WINDOW_MS}`)
-      .zcount(key, at - ROUTE_WINDOW_MS, '+inf')
-      .pexpire(key, ROUTE_WINDOW_MS)
+      .zadd(key, 'GT', at, member)
+      .zremrangebyscore(key, '-inf', `(${at - windowMs}`)
+      .zcount(key, at - windowMs, '+inf')
+      .pexpire(key, windowMs)
       .exec();
     return Number(reply(replies, 2));
   }

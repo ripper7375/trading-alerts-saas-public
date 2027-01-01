@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 
 describe('listWatchlist', () => {
-  it('asks only for attributed signals that reached a verdict', async () => {
+  it('asks only for attributed signals that reached a verdict or matched input', async () => {
     await listWatchlist(1);
 
     expect(mockSignalFindMany.mock.calls[0]![0]).toMatchObject({
@@ -71,6 +71,7 @@ describe('listWatchlist', () => {
         OR: [
           { evidence: { path: ['verdict'], equals: 'would_ban' } },
           { evidence: { path: ['verdict'], equals: 'watch' } },
+          { evidence: { path: ['matchClass'], string_contains: '.' } },
         ],
       },
       orderBy: { createdAt: 'desc' },
@@ -106,6 +107,7 @@ describe('listWatchlist', () => {
         signals: 8,
         rules: ['UB-AUTHZ-001'],
         routes: ['/api/admin/b', '/api/admin/a'],
+        matches: [],
         firstAt: at(0).toISOString(),
         lastAt: at(9).toISOString(),
       },
@@ -147,6 +149,94 @@ describe('listWatchlist', () => {
       firstAt: at(30).toISOString(),
       lastAt: at(30).toISOString(),
     });
+  });
+
+  /** A stored signal about something the account sent. */
+  const matched = (
+    userId: string,
+    excerpt: string,
+    over: {
+      verdict?: string;
+      score?: number;
+      ruleId?: string;
+      minute?: number;
+    } = {}
+  ) => ({
+    userId,
+    ruleId: over.ruleId ?? 'UB-INJ-001',
+    evidence: {
+      verdict: over.verdict ?? 'none',
+      score: over.score ?? 40,
+      field: 'body.name',
+      matchClass: 'sqli.union',
+      excerpt,
+    },
+    createdAt: at(over.minute ?? 30),
+  });
+
+  it('lists an account for matched input below the watch score', async () => {
+    mockSignalFindMany.mockResolvedValue([matched('u1', "' or 1=1--")]);
+
+    const list = await listWatchlist(1);
+
+    expect(list.accounts[0]).toMatchObject({
+      userId: 'u1',
+      verdict: 'flagged',
+      score: 40,
+      matches: [
+        {
+          ruleId: 'UB-INJ-001',
+          field: 'body.name',
+          matchClass: 'sqli.union',
+          extract: "' or 1=1--",
+          at: at(30).toISOString(),
+        },
+      ],
+    });
+  });
+
+  it('keeps the strongest verdict whatever the order', async () => {
+    mockSignalFindMany.mockResolvedValue([
+      matched('u1', 'a', { verdict: 'none' }),
+      flagged('u1', 'watch', 55),
+      matched('u1', 'b', { verdict: 'would_ban', score: 120 }),
+      flagged('u1', 'watch', 60),
+    ]);
+
+    const list = await listWatchlist(1);
+
+    expect(list.accounts[0]).toMatchObject({
+      verdict: 'would_ban',
+      score: 120,
+    });
+  });
+
+  it('shows the five newest different matches', async () => {
+    mockSignalFindMany.mockResolvedValue([
+      matched('u1', 'same', { minute: 50 }),
+      matched('u1', 'same', { minute: 49 }),
+      ...[1, 2, 3, 4, 5, 6].map((n) =>
+        matched('u1', `value ${n}`, { minute: 40 - n })
+      ),
+    ]);
+
+    const list = await listWatchlist(1);
+
+    expect(list.accounts[0]!.matches.map((m) => m.extract)).toEqual([
+      'same',
+      'value 1',
+      'value 2',
+      'value 3',
+      'value 4',
+    ]);
+  });
+
+  it('takes control and direction characters out of what is shown', async () => {
+    mockSignalFindMany.mockResolvedValue([matched('u1', 'a\u202eb')]);
+
+    const list = await listWatchlist(1);
+
+    expect(list.accounts[0]!.matches[0]!.extract).toBe('ab');
   });
 
   it('shows an account that no longer exists as having no e-mail', async () => {

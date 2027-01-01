@@ -7,6 +7,7 @@ import {
   UB_SIGNAL_MAX_JSON_CHARS,
   UB_SIGNAL_SOURCES,
   parseUbSignalEnvelope,
+  toUbExcerpt,
   ubSignalEnvelopeSchema,
   type UbSignalEnvelope,
 } from '../../../packages/types/src/user-ban';
@@ -253,5 +254,36 @@ describe('signal envelope', () => {
 
   it('exposes the schema for emitters that compose it', () => {
     expect(ubSignalEnvelopeSchema.safeParse(example()).success).toBe(true);
+  });
+});
+
+describe('toUbExcerpt', () => {
+  const accepted = (excerpt: string): boolean =>
+    parseUbSignalEnvelope({
+      ...example(),
+      evidence: { excerpt },
+    }).success;
+
+  it('keeps ordinary text, in any script', () => {
+    const text = "' OR 1=1-- ราคาทอง 金 🚀";
+    expect(toUbExcerpt(text)).toBe(text);
+  });
+
+  it('takes out control, direction and invisible characters', () => {
+    const out = toUbExcerpt(
+      'a\u0000b\nc\u007fd\u202ee\u200bf\u061cg\u2066h\ufeffi'
+    );
+    expect(out).toBe('abcdefghi');
+    expect(accepted(out)).toBe(true);
+  });
+
+  it('is at most 200 characters and never splits a character', () => {
+    const out = toUbExcerpt(`${'x'.repeat(199)}🚀 and more`);
+    expect(out).toBe('x'.repeat(199));
+    expect(toUbExcerpt('y'.repeat(500))).toHaveLength(UB_EXCERPT_MAX_CHARS);
+  });
+
+  it('takes out half a character pair', () => {
+    expect(toUbExcerpt('a\ud800b\udc00c')).toBe('abc');
   });
 });

@@ -94,7 +94,7 @@ export default async function PrivacyPage() {
               <p>
                 {t(
                   'privacy.security_monitoring_body',
-                  'To protect accounts and the service, we keep a security record of a request that our security rules flag: the time, the page or API address requested, your IP address, your country, your operating system and browser family, and one-way digests of your IP address and of any identifiers set by our sign-up and sign-in pages. We may link the record to the signed-in account. We use these records only for security and to prevent abuse, on the basis of our legitimate interest in keeping the service safe. Only our administrators can see them, and they are deleted after 90 days.'
+                  'To protect accounts and the service, we keep a security record of a request that our security rules flag: the time, the page or API address requested, your IP address, your country, your operating system and browser family, and one-way digests of your IP address and of any identifiers set by our sign-up and sign-in pages. If the rules flag something you sent, such as text in a form, part of a web address or a file, the record also keeps which field it was in, an extract of at most 200 characters and a one-way digest of the value. Our rules do not look at password, one-time code, card, bank, payout, tax or identity fields. We may link the record to the signed-in account. We use these records only for security and to prevent abuse, on the basis of our legitimate interest in keeping the service safe. Only our administrators can see them, and they are deleted after 90 days.'
                 )}
               </p>
               {/* what `lib/reseller/problem-slips.ts` stores and

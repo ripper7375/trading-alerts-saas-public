@@ -37,6 +37,7 @@ import {
   type BanSummary,
   type BanTab,
   type BanWatchList,
+  type BanWatchMatch,
   type BanWatchRow,
 } from './types';
 
@@ -866,34 +867,92 @@ export async function getBanCaseDetail(
   };
 }
 
-/** The newest signals with a verdict that the Watchlist looks through. */
+/** The newest flagged signals that the Watchlist looks through. */
 const WATCH_SCAN_LIMIT = 2_000;
 /** The most routes named for one account. */
 const WATCH_ROUTES = 10;
+/** The most matched inputs shown for one account. */
+const WATCH_MATCHES = 5;
+
+const VERDICT_RANK = { flagged: 0, watch: 1, would_ban: 2 } as const;
 
 interface Verdict {
   verdict: BanWatchRow['verdict'];
   score: number;
+  match: Omit<BanWatchMatch, 'ruleId' | 'at'> | null;
 }
 
-interface Flagged extends Verdict {
+interface Flagged {
+  verdict: BanWatchRow['verdict'];
+  score: number;
   /** The newest flagged signal's time: what is shown if the rows are gone before the count. */
   at: Date;
+  matches: BanWatchMatch[];
 }
 
-/** What one stored signal says, or null when it reached no verdict. */
+/**
+ * What one stored signal says: the verdict it reached, the input it matched, or null when it did
+ * neither.
+ */
 function verdictOfSignal(evidence: Prisma.JsonValue): Verdict | null {
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
     return null;
   }
-  const { verdict, score } = evidence;
-  if (verdict !== 'watch' && verdict !== 'would_ban') return null;
-  return { verdict, score: typeof score === 'number' ? score : 0 };
+  const { verdict, score, field, matchClass, excerpt } = evidence;
+  const match =
+    typeof matchClass === 'string'
+      ? {
+          field: clean(typeof field === 'string' ? field : ''),
+          matchClass: clean(matchClass),
+          extract: clean(typeof excerpt === 'string' ? excerpt : ''),
+        }
+      : null;
+  const reached = verdict === 'watch' || verdict === 'would_ban';
+  if (!reached && !match) return null;
+  return {
+    verdict: reached ? verdict : 'flagged',
+    score: typeof score === 'number' ? score : 0,
+    match,
+  };
+}
+
+/** Adds what one more (older) signal of an account says. */
+function addSignal(
+  before: Flagged | undefined,
+  found: Verdict,
+  ruleId: string,
+  at: Date
+): Flagged {
+  const account = before ?? {
+    verdict: found.verdict,
+    score: 0,
+    at,
+    matches: [],
+  };
+  if (VERDICT_RANK[found.verdict] > VERDICT_RANK[account.verdict]) {
+    account.verdict = found.verdict;
+  }
+  account.score = Math.max(account.score, found.score);
+  const { match } = found;
+  if (
+    match &&
+    account.matches.length < WATCH_MATCHES &&
+    !account.matches.some(
+      (seen) =>
+        seen.ruleId === ruleId &&
+        seen.field === match.field &&
+        seen.extract === match.extract
+    )
+  ) {
+    account.matches.push({ ruleId, ...match, at: at.toISOString() });
+  }
+  return account;
 }
 
 /**
- * The accounts whose stored signals reached "watch" or "would ban" (design §11.1, order UB-6a),
- * the most recently flagged first. A signal charged to nobody names no account.
+ * The accounts whose stored signals reached "watch" or "would ban" (design §11.1, order UB-6a), or
+ * that sent hostile input (order UB-6b), the most recently flagged first. A signal charged to
+ * nobody names no account.
  */
 export async function listWatchlist(page: number): Promise<BanWatchList> {
   const flagged = await prisma.securitySignal.findMany({
@@ -903,23 +962,28 @@ export async function listWatchlist(page: number): Promise<BanWatchList> {
       OR: [
         { evidence: { path: ['verdict'], equals: 'would_ban' } },
         { evidence: { path: ['verdict'], equals: 'watch' } },
+        // Every match class is `<kind>.<name>`.
+        { evidence: { path: ['matchClass'], string_contains: '.' } },
       ],
     },
     orderBy: { createdAt: 'desc' },
     take: WATCH_SCAN_LIMIT,
-    select: { userId: true, evidence: true, createdAt: true },
+    select: { userId: true, ruleId: true, evidence: true, createdAt: true },
   });
 
   const byUser = new Map<string, Flagged>();
   for (const signal of flagged) {
     const found = verdictOfSignal(signal.evidence);
     if (!found || !signal.userId) continue;
-    const before = byUser.get(signal.userId);
-    byUser.set(signal.userId, {
-      verdict: before?.verdict === 'would_ban' ? before.verdict : found.verdict,
-      score: Math.max(before?.score ?? 0, found.score),
-      at: before?.at ?? signal.createdAt,
-    });
+    byUser.set(
+      signal.userId,
+      addSignal(
+        byUser.get(signal.userId),
+        found,
+        signal.ruleId,
+        signal.createdAt
+      )
+    );
   }
 
   const ids = [...byUser.keys()].slice(
@@ -953,7 +1017,7 @@ export async function listWatchlist(page: number): Promise<BanWatchList> {
         (routes.get(group.route) ?? 0) + group._count._all
       );
     }
-    const { verdict, score, at } = byUser.get(userId)!;
+    const { verdict, score, at, matches } = byUser.get(userId)!;
     const times = (pick: (g: (typeof own)[number]) => Date | null): number[] =>
       own.flatMap((g) => pick(g)?.getTime() ?? []);
     const firsts = times((g) => g._min.createdAt);
@@ -969,6 +1033,7 @@ export async function listWatchlist(page: number): Promise<BanWatchList> {
         .sort((a, b) => b[1] - a[1])
         .slice(0, WATCH_ROUTES)
         .map(([route]) => clean(route)),
+      matches,
       firstAt: new Date(
         firsts.length ? Math.min(...firsts) : at.getTime()
       ).toISOString(),

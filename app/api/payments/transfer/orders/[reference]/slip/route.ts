@@ -17,6 +17,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { reportUpload } from '@/lib/security/user-ban/upload-signal';
 import { notifyAdminOfSlip } from '@/lib/transfer/notify-admin';
 import { attachSlip } from '@/lib/transfer/orders';
 import { gate, notFound, respond } from '@/lib/transfer/route-helpers';
@@ -53,10 +54,17 @@ export async function POST(
   if (file.size > MAX_SLIP_BYTES) return respond({ code: 'TOO_LARGE' }, 413);
 
   const { reference } = await params;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  reportUpload({
+    userId: entry.userId,
+    role: entry.role,
+    request,
+    file: { bytes, name: file.name, type: file.type },
+  });
   const result = await attachSlip({
     reference,
     userId: entry.userId,
-    bytes: new Uint8Array(await file.arrayBuffer()),
+    bytes,
     consent: form.get('consent') === 'true',
   });
 
