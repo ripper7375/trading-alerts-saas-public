@@ -23,6 +23,7 @@ import { RedisModule } from './redis/redis.module';
 import { ResellerModule } from './reseller/reseller.module';
 import { ResellerWisePayoutModule } from './reseller/wise-payout/reseller-wise-payout.module';
 import { RiseworksModule } from './riseworks/riseworks.module';
+import { SecuritySignalsModule } from './security-signals/security-signals.module';
 import { StripeModule } from './stripe/stripe.module';
 import { WiseModule } from './wise/wise.module';
 
@@ -41,6 +42,7 @@ import { WiseModule } from './wise/wise.module';
     PrismaModule,
     RedisModule,
     CacheModule,
+    SecuritySignalsModule,
     ThrottlerModule.forRootAsync({
       useFactory: () => ({
         throttlers: [{ ttl: 60000, limit: 100 }],

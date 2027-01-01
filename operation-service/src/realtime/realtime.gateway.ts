@@ -1,4 +1,9 @@
-import { Logger, OnApplicationShutdown, OnModuleDestroy } from '@nestjs/common';
+import {
+  Logger,
+  OnApplicationShutdown,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
@@ -30,6 +35,7 @@ import {
   parseUserBanSignal,
   USER_BAN_EVENTS_CHANNEL,
 } from '../user-ban/ban-events';
+import { SecuritySignals } from '../user-ban/signals/security-signals';
 import {
   PRO_TIME_CHANGED_CHANNEL,
   PRO_TIME_CHANGED_EVENT,
@@ -113,7 +119,8 @@ export class RealtimeGateway
 
   constructor(
     private readonly redisService: RedisService,
-    private readonly prisma: PrismaService
+    private readonly prisma: PrismaService,
+    @Optional() private readonly signals?: SecuritySignals
   ) {}
 
   async afterInit(server: Server): Promise<void> {
@@ -230,6 +237,7 @@ export class RealtimeGateway
   }
 
   async handleConnection(client: Socket): Promise<void> {
+    const accepted = this.watchClientEvents(client);
     const token = client.handshake.auth?.['token'] as string | undefined;
     if (!token) {
       client.emit('error', { message: 'Authentication token required' });
@@ -270,6 +278,7 @@ export class RealtimeGateway
         return;
       }
       client.data = { ...session, role: checked.role };
+      accepted(claims.id);
       // It may have left while it was being checked: keep no socket that is gone.
       if (!client.connected) return;
       this.sockets.add(client);
@@ -292,6 +301,34 @@ export class RealtimeGateway
       client.emit('error', { message: 'Invalid or expired token' });
       client.disconnect(true);
     }
+  }
+
+  /**
+   * Reports to security monitoring what a client sends on a socket; this gateway only sends (order
+   * UB-6d1). Returns how to say whose the socket is.
+   */
+  private watchClientEvents(client: Socket): (userId: string) => void {
+    const signals = this.signals;
+    if (!signals) return () => undefined;
+    let owner: string | undefined;
+    let sent: { event: unknown } | undefined;
+    let reported = false;
+    const report = (): void => {
+      if (reported || !owner || !sent) return;
+      reported = true;
+      signals.clientEvent(client, owner, sent.event);
+      // Not kept for the life of the socket.
+      sent = undefined;
+    };
+    client.onAny((event: unknown) => {
+      if (reported) return;
+      sent ??= { event };
+      report();
+    });
+    return (userId) => {
+      owner = userId;
+      report();
+    };
   }
 
   /**

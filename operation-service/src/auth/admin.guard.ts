@@ -15,9 +15,11 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { SecuritySignals } from '../user-ban/signals/security-signals';
 
 import type { AuthenticatedRequest } from './jwt-auth.guard';
 
@@ -34,12 +36,20 @@ const notAdmin = (): ForbiddenException =>
 
 @Injectable()
 export class AdminGuard implements CanActivate {
-  // PrismaModule is @Global, so every module that uses this guard resolves it.
-  constructor(private readonly prisma: PrismaService) {}
+  // PrismaModule and SecuritySignalsModule are @Global, so every module that uses this guard
+  // resolves them.
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly signals?: SecuritySignals
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const { user } = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    if (user?.role !== 'ADMIN') throw notAdmin();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const { user } = request;
+    if (user?.role !== 'ADMIN') {
+      this.signals?.adminRouteRefused(request);
+      throw notAdmin();
+    }
 
     let account: { role: string; twoFactorEnabled: boolean | null } | null;
     try {
@@ -50,7 +60,10 @@ export class AdminGuard implements CanActivate {
     } catch {
       throw refusal('ADMIN_ERROR', 'Unable to verify administrator status');
     }
-    if (account?.role !== 'ADMIN') throw notAdmin();
+    if (account?.role !== 'ADMIN') {
+      this.signals?.adminRouteRefused(request);
+      throw notAdmin();
+    }
     if (account.twoFactorEnabled !== true) {
       throw refusal(
         'ADMIN_2FA_REQUIRED',

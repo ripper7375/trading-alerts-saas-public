@@ -857,3 +857,93 @@ describe('uploads in a flood (order UB-6c3)', () => {
     expect(redis.sets.size).toBe(0);
   });
 });
+
+describe('signals from the services (order UB-6d1)', () => {
+  /** What a service publishes: a bearer call with no address a service can trust. */
+  function fromService(
+    ruleId: 'UB-API-001' | 'UB-API-004' | 'UB-AUTH-002',
+    at: number,
+    over: Record<string, unknown> = {}
+  ): string {
+    return signal('/alerts', at, {
+      src: 'operation-service',
+      ruleId,
+      authKind: 'bearer',
+      ctx: { method: 'GET', route: '/alerts', status: 429 },
+      net: { ip: null, ipSource: null },
+      device: {},
+      ...over,
+    });
+  }
+
+  /** `count` refusals, `every` seconds apart from `from`. */
+  async function refused(
+    engine: DetectionEngine,
+    count: number,
+    every = 1,
+    from = 0,
+    over: Record<string, unknown> = {}
+  ): Promise<string[]> {
+    const results: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      results.push(
+        await engine.process(fromService('UB-API-001', from + i * every, over))
+      );
+    }
+    return results;
+  }
+
+  it('stores nothing of 59 refusals for rate', async () => {
+    const { engine, rows } = setup();
+    const results = await refused(engine, 59);
+    expect(new Set(results)).toEqual(new Set(['counted']));
+    expect(rows).toHaveLength(0);
+  });
+
+  it('records the 60th within five minutes, once, as MEDIUM', async () => {
+    const { engine, rows } = setup();
+    const results = await refused(engine, 90);
+    expect(results[59]).toBe('stored');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: 'user-1',
+      ruleId: 'UB-API-001',
+      severity: 'MEDIUM',
+      points: 15,
+      ipHash: '',
+    });
+    expect(rows[0]!.evidence).toMatchObject({ attempts: 60 });
+  });
+
+  it('does not add up refusals further apart than five minutes', async () => {
+    const { engine, rows } = setup();
+    await refused(engine, 120, 6);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('counts the refusals of both services together', async () => {
+    const { engine, rows } = setup();
+    await refused(engine, 30);
+    await refused(engine, 30, 1, 30, { src: 'money-service' });
+    expect(rows).toHaveLength(1);
+  });
+
+  it.each([
+    ['UB-AUTH-002', 'replay.payout-approval'],
+    ['UB-API-004', 'realtime.client-event'],
+  ] as const)(
+    'keeps a single %s, with the class the Watchlist lists',
+    async (ruleId, matchClass) => {
+      const { engine, rows } = setup();
+      await expect(
+        engine.process(fromService(ruleId, 0, { evidence: { matchClass } }))
+      ).resolves.toBe('stored');
+      expect(rows[0]).toMatchObject({
+        userId: 'user-1',
+        severity: 'HIGH',
+        points: 40,
+      });
+      expect(rows[0]!.evidence).toMatchObject({ matchClass });
+    }
+  );
+});

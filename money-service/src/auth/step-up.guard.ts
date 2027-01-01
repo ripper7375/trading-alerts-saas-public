@@ -4,6 +4,7 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  Optional,
   ServiceUnavailableException,
   SetMetadata,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { Reflector } from '@nestjs/core';
 import { jwtVerify } from 'jose';
 
 import { RedisService } from '../redis/redis.service';
+import { SecuritySignals } from '../security-signals/security-signals';
 
 import type { AuthenticatedRequest } from './jwt-auth.guard';
 
@@ -83,7 +85,9 @@ export class StepUpGuard implements CanActivate {
   // RedisModule is @Global, so every module that uses this guard resolves RedisService.
   constructor(
     private readonly reflector: Reflector,
-    private readonly redis: RedisService
+    private readonly redis: RedisService,
+    // Only reports a refusal, and changes none.
+    @Optional() private readonly signals?: SecuritySignals
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -152,7 +156,10 @@ export class StepUpGuard implements CanActivate {
       );
       throw unavailable();
     }
-    if (!firstUse) throw refused();
+    if (!firstUse) {
+      this.signals?.stepUpReplayed(request);
+      throw refused();
+    }
 
     return true;
   }

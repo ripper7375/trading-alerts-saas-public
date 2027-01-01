@@ -27,13 +27,13 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
 
 import {
-  ATTEMPT_WINDOW_MS,
   OBJECT_WINDOW_MS,
   REPEAT_WINDOW_MS,
   ROUTE_WINDOW_MS,
   SCORE_WINDOW_MS,
   VALUE_WINDOW_MS,
   attemptSeverity,
+  attemptWindowMs,
   computeScore,
   countsAttempts,
   countsObjects,
@@ -219,14 +219,15 @@ export class DetectionEngine {
     if (countsObjects(ruleId)) {
       return this.countObject(envelope, userId, at);
     }
+    const windowMs = attemptWindowMs(ruleId);
     const attempts = await this.countDistinct(
       `ub:tries:${ruleId}:${userId}`,
       envelope.id,
       at,
-      ATTEMPT_WINDOW_MS
+      windowMs
     );
     const severity = attemptSeverity(ruleId, attempts);
-    return severity && { attempts, severity, windowMs: ATTEMPT_WINDOW_MS };
+    return severity && { attempts, severity, windowMs };
   }
 
   /** Different objects of one kind: the emitter names the kind and a digest of the id. */

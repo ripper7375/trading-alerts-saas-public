@@ -4,9 +4,11 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Optional,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
+import { SecuritySignals } from '../../user-ban/signals/security-signals';
 import { getCorrelationId } from '../context/log-context';
 import { rootPinoLogger } from '../logging/pino-instance';
 import { RetryAfterException } from './retry-after.exception';
@@ -32,6 +34,8 @@ interface ErrorResponseBody {
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
+  constructor(@Optional() private readonly signals?: SecuritySignals) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -81,6 +85,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       response.setHeader('Retry-After', String(lockout.retryAfterSeconds));
     }
     response.status(statusCode).json({ ...body, ...lockout });
+    if (statusCode === HttpStatus.TOO_MANY_REQUESTS) {
+      this.signals?.refusedForRate(request);
+    }
   }
 
   private resolve(exception: unknown): {

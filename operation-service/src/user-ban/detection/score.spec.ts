@@ -2,6 +2,7 @@
 
 import {
   attemptSeverity,
+  attemptWindowMs,
   computeScore,
   countsAttempts,
   countsObjects,
@@ -173,5 +174,23 @@ describe('the rule that counts refused objects (order UB-6c2)', () => {
     [500, 'CRITICAL'],
   ])('%i different objects is %s', (objects, severity) => {
     expect(objectSeverity(objects)).toBe(severity);
+  });
+});
+
+describe('requests refused for their rate (order UB-6d1)', () => {
+  it.each([
+    [1, null],
+    [59, null],
+    [60, 'MEDIUM'],
+    [500, 'MEDIUM'],
+  ])('UB-API-001 at %i refusals is %s', (refusals, severity) => {
+    expect(countsAttempts('UB-API-001')).toBe(true);
+    expect(attemptSeverity('UB-API-001', refusals)).toBe(severity);
+  });
+
+  it('is counted over 5 minutes, the other counted rules over 10', () => {
+    expect(attemptWindowMs('UB-API-001')).toBe(5 * 60_000);
+    expect(attemptWindowMs('UB-AUTH-001')).toBe(10 * 60_000);
+    expect(attemptWindowMs('UB-UPL-002')).toBe(10 * 60_000);
   });
 });

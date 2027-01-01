@@ -26,11 +26,13 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 import { ACCOUNT_BANNED_CODE, getSessionState } from '../auth/user-active.util';
 import { PrismaService } from '../prisma/prisma.service';
+import { SecuritySignals } from '../security-signals/security-signals';
 
 const ADMIN_REQUIRED_BODY = {
   error: 'You must be an administrator to access this resource',
@@ -39,12 +41,17 @@ const ADMIN_REQUIRED_BODY = {
 @Injectable()
 export class AdminGuard implements CanActivate {
   // PrismaModule is @Global, so every module that uses this guard resolves it (as for JwtAuthGuard).
-  constructor(private readonly prisma: PrismaService) {}
+  // SecuritySignalsModule too: it only reports a refusal, and changes none.
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly signals?: SecuritySignals
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
 
     if (request.user?.role !== 'ADMIN') {
+      this.signals?.adminRouteRefused(request);
       throw new ForbiddenException(ADMIN_REQUIRED_BODY);
     }
 
