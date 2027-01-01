@@ -7,8 +7,9 @@
  * grants, so a table missing from it is lost on the next run. This list is the table grants
  * production held on 2026-12-16 plus migration `20261216000000_grant_money_svc_stripe_write_tables`
  * and the reseller-program grants of migrations `20261216010000`, `20261216030000` and
- * `20261216040000` (Milestones 3, 4 and 5), the user-ban grants of migration `20261221050000` and
- * the View Bonus v2 M4 payout tables of migration `20261222040000`;
+ * `20261216040000` (Milestones 3, 4 and 5), the user-ban grants of migration `20261221050000`,
+ * the View Bonus v2 M4 payout tables of migration `20261222040000`, and the remittance tables of
+ * migration `20270102010000` (never the treasury ledger);
  * change it only together with the script.
  */
 
@@ -37,6 +38,21 @@ const EXPECTED: Record<string, Record<string, string>> = {
     PrivateOffer: 'ALL',
     ProcessedWebhookEvent: 'ALL',
     ReminderSend: 'ALL',
+    RemittanceAgent: 'SELECT, INSERT, UPDATE',
+    RemittanceAgentCreditReview: 'SELECT, INSERT',
+    RemittanceAgentRailAccount: 'SELECT, INSERT, UPDATE',
+    RemittanceAgentTopup: 'SELECT, INSERT, UPDATE',
+    RemittanceAgentWallet: 'SELECT, INSERT, UPDATE',
+    RemittanceAgentWithdrawal: 'SELECT, INSERT, UPDATE',
+    RemittanceAuditLog: 'SELECT, INSERT',
+    RemittanceCountryConfig: 'SELECT, INSERT, UPDATE',
+    RemittanceCountryQueue: 'SELECT, INSERT, UPDATE',
+    RemittanceDisputeAppeal: 'SELECT, INSERT, UPDATE',
+    RemittanceLedgerEntry: 'SELECT, INSERT',
+    RemittanceOrder: 'SELECT, INSERT, UPDATE',
+    RemittancePaymentProof: 'SELECT, INSERT, UPDATE',
+    RemittanceProofUploadIntent: 'SELECT, INSERT, UPDATE',
+    RemittanceSlipFingerprint: 'SELECT, INSERT, UPDATE',
     ResellerAuditLog: 'SELECT, INSERT',
     ResellerCode: 'SELECT, UPDATE',
     ResellerContract: 'SELECT, UPDATE',

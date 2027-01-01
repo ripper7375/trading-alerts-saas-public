@@ -120,6 +120,11 @@ GRANT SELECT, UPDATE ON TABLE "ResellerViewBonusClaim" TO money_svc;
 -- prisma/migrations/20261222040000_grant_money_svc_reseller_view_bonus_m4/migration.sql exactly.
 -- Never DELETE: a payout record is history. The video, AI review and OAuth tables stay ungranted.
 GRANT SELECT, INSERT, UPDATE ON TABLE "ResellerWiseRecipient", "ResellerPayoutBatch", "ResellerPayoutItem", "ResellerWiseTransfer" TO money_svc;
+-- Remittance Agent (M1a): mirrors prisma/migrations/20270102010000_grant_money_svc_remittance/migration.sql
+-- exactly. Never DELETE; the ledger, the audit log and the credit reviews are only added to. No grant on
+-- "RemittanceTreasuryLedgerEntry": Milestone 3 brings it with the import that needs it.
+GRANT SELECT, INSERT, UPDATE ON TABLE "RemittanceCountryConfig", "RemittanceCountryQueue", "RemittanceAgent", "RemittanceAgentRailAccount", "RemittanceAgentWallet", "RemittanceAgentTopup", "RemittanceAgentWithdrawal", "RemittanceOrder", "RemittancePaymentProof", "RemittanceSlipFingerprint", "RemittanceDisputeAppeal", "RemittanceProofUploadIntent" TO money_svc;
+GRANT SELECT, INSERT ON TABLE "RemittanceLedgerEntry", "RemittanceAuditLog", "RemittanceAgentCreditReview" TO money_svc;
 
 -- 5. core_app: ALL privileges on the account, session, alert and notification
 --    tables. "Watchlist" and "WatchlistItem" are deliberately absent: production
