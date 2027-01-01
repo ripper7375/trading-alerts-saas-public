@@ -1,7 +1,7 @@
 ---
 type: Concept/AgentState
 status: active
-updated_at: 2026-12-31
+updated_at: 2027-01-02
 last_numbered_session: '14-3 (CLOSED SUCCESSFUL 2026-08-30) — Phase 14 complete'
 next_numbered_session: '12-0 (Phase 12, Stack D) — blocked on the handover-prompt re-draft, see waiting-on.md'
 git_branch: main
@@ -74,10 +74,13 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2027-01-01):** UB-1 to UB-5 are merged and deployed: the service and admin console, the partner money
-  holds, the suspended page, appeals, e-mails, and a sign-up restriction for terminated accounts with its admin screens.
-  Security detection (UB-6a, UB-6b) is deployed too and records only. Sign-up restriction and detection are switched off.
-  Design and orders are private (gitignored folder `davintrade-user-ban/`).
+- **User ban (2027-01-02):** UB-1 to UB-6d are merged and deployed: the service and admin console, the partner money
+  holds, the suspended page, appeals, e-mails, a sign-up restriction with its admin screens, and security detection in
+  the web app and both APIs, which only records. Sign-up restriction and detection are switched off. Next: UB-7
+  (hardening), not drafted. Design and orders are private (gitignored folder `davintrade-user-ban/`).
+- **Remittance Agent (2027-01-02):** M1a, the database layer, is merged ([PR #753](https://github.com/ripper7375/trading-alerts-saas-public/pull/753)) and its
+  migrations are on Production; no code reads the tables yet. Next: M1b
+  ([handoff](../../docs/handoffs/2027-01-01-remittance-m1a.md)).
 - **Search and AI discovery (2026-12-31):** [PR #737](https://github.com/ripper7375/trading-alerts-saas-public/pull/737)
   added `/what-is-davintrade`, `/llms.txt`, a sitemap and `robots.txt`; all four answered 200
   ([notes](../../docs/ai-search-discovery.md)).
@@ -98,6 +101,22 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2027-01-02 ub6-complete -->
+
+> **Security detection now covers the web app and both APIs, still switched off (2027-01-02).**
+> **Needs from Davin:** unchanged: a lawyer reads the security paragraph on `/privacy`; then `user_ban.mode` may be
+> set to `shadow` (records only, nothing is blocked) and one test sample checked on the Watchlist tab.
+> **Changed & verified:** [PR #749](https://github.com/ripper7375/trading-alerts-saas-public/pull/749) (`bdead04cd`), [PR #750](https://github.com/ripper7375/trading-alerts-saas-public/pull/750) (`f8fadbcf5`),
+> [PR #751](https://github.com/ripper7375/trading-alerts-saas-public/pull/751) (`88ec1a9e6`), [PR #752](https://github.com/ripper7375/trading-alerts-saas-public/pull/752) (`872d7847e`) and
+> [PR #754](https://github.com/ripper7375/trading-alerts-saas-public/pull/754) (`9cc4ddcdd`) are merged, all 6 deployment statuses success for each.
+> [PR #756](https://github.com/ripper7375/trading-alerts-saas-public/pull/756) (`b594c3dcb`) fixes `GET /alerts/line`, which answered 404. After the last two:
+> `/`, `/login` and both API health checks answered 200, no Vercel runtime error in 15 minutes, and `main` CI was
+> green except the held trendline migration check. Merged by other sessions: [PR #755](https://github.com/ripper7375/trading-alerts-saas-public/pull/755) (FX
+> fallback accepts rates dated one day ahead) and [PR #753](https://github.com/ripper7375/trading-alerts-saas-public/pull/753) (Remittance M1a).
+> **Unconfirmed / found:** detection has not run in Production; the line-alert list was not tried on the live site;
+> browser JavaScript is 4.08 of 4.1 MB and `.next` 79.47 of 80 MB, so the next UI change needs room first; the
+> rules not built yet moved to UB-7 (private folder).
+
 <!-- session 2027-01-01 ub6-detection -->
 
 > **Security detection (UB-6a, UB-6b) is in Production, switched off (2027-01-01).**
@@ -111,18 +130,3 @@ Full historical details of earlier builds live in
 > card reads from Redis in Production.
 > **Unconfirmed / found:** detection has not run in Production; the web proxy now opens its own database and Redis
 > connections, also while off; browser JavaScript is 4.07 of 4.1 MB; the remaining work is listed in the private folder.
-
-<!-- session 2026-12-31 reseller-public-texts -->
-
-> **The public texts for a reseller code that does not work are in Production (2026-12-31).**
-> **Needs from Davin:** the lawyer's read of the new `/privacy` paragraph on payment slips, which shows now; clause 3.5
-> and a browser walkthrough before `reseller_claim_enabled` goes on; catch-up once the clip work is committed.
-> **Changed & verified:** [PR #743](https://github.com/ripper7375/trading-alerts-saas-public/pull/743) (`d26aaa3a5`) adds two steps to `/reseller` (11 in one sequence) and one
-> paragraph to the Reseller Directory, both only while claim on redeem is on, and the slip paragraph on `/privacy`, in
-> all 20 dictionaries. Davin approved the Thai and English. Before the merge: `TZ=UTC npm run test:ci` 31,325 passed,
-> 0 failed, 107 skipped; build succeeds; preflight `SAFE TO MERGE` (no migration, no variable). After it: Vercel success,
-> five Railway statuses "no deployment needed"; live `/privacy` shows the paragraph, `/reseller` and the directory
-> show no new text.
-> **Unconfirmed / found:** the pages were not opened in a browser with the switch on; no native reader saw the
-> translations besides Thai and English; the post-merge migration check fails as before (held
-> `20261114000000_add_trendline_context_tables`); the bundle budget has little room (browser JavaScript 4.07 of 4.1 MB).

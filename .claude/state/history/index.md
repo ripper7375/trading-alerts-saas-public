@@ -31,6 +31,7 @@ before commit of the OKF refactor).
 
 | Orig. lines | Entry                                                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —           | The public texts for a reseller code that does not work are in Production (2026-12-31).                                                                                                                  |
 | —           | Reseller problem cases are in Production, switched off (2026-12-31).                                                                                                                                     |
 | —           | User ban — the sign-up restriction (UB-5) is in Production, switched off (2026-12-31).                                                                                                                   |
 | —           | Free-sample review (T2) is in Production, switched off (2026-12-30).                                                                                                                                     |
