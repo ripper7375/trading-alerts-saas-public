@@ -206,6 +206,8 @@ describe('read timeout (GET / HEAD)', () => {
       'Content-Type': 'application/json',
       'x-correlation-id': 'c1',
       Authorization: 'Bearer tok',
+      // UB-6d2: asserted in full in web-call-mark.test.ts.
+      'x-davintrade-web': expect.any(String),
     });
   });
 });

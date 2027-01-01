@@ -180,6 +180,8 @@ describe('read timeout (GET / HEAD)', () => {
     expect(init.headers).toEqual({
       'Content-Type': 'application/json',
       Authorization: 'Bearer tok',
+      // UB-6d2: asserted in full in web-call-mark.test.ts.
+      'x-davintrade-web': expect.any(String),
     });
   });
 });

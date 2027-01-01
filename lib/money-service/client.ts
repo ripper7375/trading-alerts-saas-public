@@ -14,6 +14,8 @@
 
 import 'server-only';
 
+import { webCallHeaders } from '@/lib/security/user-ban/web-call-mark';
+
 const BASE_URL = process.env['MONEY_SERVICE_URL'] ?? 'http://localhost:3002';
 
 export interface MoneyServiceErrorBody {
@@ -139,6 +141,7 @@ export async function callMoneyServiceWithToken<T>(
     headers: {
       ...init.headers,
       Authorization: `Bearer ${accessToken}`,
+      ...webCallHeaders(accessToken),
     },
   });
 }

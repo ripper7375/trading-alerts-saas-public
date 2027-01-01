@@ -30,6 +30,7 @@ import {
 const ACCOUNT_CAP = 20;
 const ACCOUNT_CAPS: Partial<Record<SignalRuleId, number>> = {
   'UB-API-001': 60,
+  'UB-AUTHZ-002': 60,
 };
 const ADDRESS_CAP = 60;
 const CAP_KEY_SECONDS = 120;

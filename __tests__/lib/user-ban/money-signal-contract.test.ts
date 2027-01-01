@@ -176,6 +176,28 @@ describe('what money-service publishes', () => {
     expect(JSON.stringify(envelope)).not.toContain('203.0.113.7');
   });
 
+  it('is a valid envelope for a refused object', () => {
+    const envelope = buildEnvelope(
+      {
+        ruleId: 'UB-AUTHZ-002',
+        userId: 'clxxxxxxxxxxxxxxxxxxxxxxx',
+        ctx: {
+          method: 'POST',
+          route: '/v1/wise/recipients/:id/revalidate',
+          status: 404,
+        },
+        evidence: {
+          field: 'payout-recipient',
+          valueSha256: 'a'.repeat(64),
+        },
+      },
+      NOW
+    );
+    const parsed = parseUbSignalEnvelope(envelope);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toEqual(envelope);
+  });
+
   it('has ids that sort by time, as the shared ones do', () => {
     expect(newSignalId(NOW)).toHaveLength(newUbSignalId(NOW).length);
     expect(newSignalId(NOW).slice(0, 10)).toBe(newUbSignalId(NOW).slice(0, 10));

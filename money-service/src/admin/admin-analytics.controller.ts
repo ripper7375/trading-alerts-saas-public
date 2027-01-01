@@ -20,6 +20,7 @@ import {
   Get,
   HttpException,
   InternalServerErrorException,
+  Optional,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -28,6 +29,7 @@ import { AffiliateConfigService } from '../affiliate/affiliate-config.service';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
+import { SecuritySignals } from '../security-signals/security-signals';
 
 import { getProMrr } from './admin-mrr';
 
@@ -60,7 +62,9 @@ interface AnalyticsResponse {
 export class AdminAnalyticsController {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly affiliateConfig: AffiliateConfigService
+    private readonly affiliateConfig: AffiliateConfigService,
+    // Only reports a refusal, and changes none.
+    @Optional() private readonly signals?: SecuritySignals
   ) {}
 
   @Get()
@@ -70,6 +74,9 @@ export class AdminAnalyticsController {
     // WS-20 (D-22): an ADMIN also needs the proof of a completed second-factor code in this session
     // (the monolith's own check of the same route already reads a session without it as a USER).
     if (request.user.role !== 'ADMIN' || request.user.mfa !== true) {
+      if (request.user.role !== 'ADMIN') {
+        this.signals?.adminRouteRefused(request);
+      }
       throw new ForbiddenException({
         error: 'Forbidden: Admin access required',
       });

@@ -88,6 +88,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (statusCode === HttpStatus.TOO_MANY_REQUESTS) {
       this.signals?.refusedForRate(request);
     }
+    this.signals?.requestRefused(request, {
+      status: statusCode,
+      message,
+      error,
+    });
   }
 
   private resolve(exception: unknown): {

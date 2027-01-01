@@ -27,6 +27,7 @@ export const REDACT_PATHS: string[] = [
   '*.iban',
   'req.headers.authorization',
   'req.headers.cookie',
+  'req.headers["x-davintrade-web"]',
   'params[*].password',
   'params[*].token',
   'params[*].secret',
