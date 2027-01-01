@@ -57,6 +57,8 @@ export interface SignalDraft {
 
 /** The caps of design v1.2 §8.1. */
 const ACCOUNT_CAP = 20;
+/** The rules with a cap of their own. */
+const ACCOUNT_CAPS: Partial<Record<UbRuleId, number>> = { 'UB-CODE-001': 60 };
 const ADDRESS_CAP = 60;
 const CAP_KEY_SECONDS = 120;
 /** The settings are read at most this often (design §8.7). */
@@ -173,7 +175,7 @@ async function mayPublish(draft: SignalDraft): Promise<boolean> {
   if (draft.attributable) {
     caps.push([
       `ub:rl:sig:user:${draft.actorId}:${draft.ruleId}:${minute}`,
-      ACCOUNT_CAP,
+      ACCOUNT_CAPS[draft.ruleId] ?? ACCOUNT_CAP,
     ]);
   }
 

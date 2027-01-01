@@ -112,6 +112,21 @@ describe('Watchlist', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
+  it('says how often an account tried, next to the rule', async () => {
+    list = listOf([
+      row({
+        verdict: 'flagged',
+        rules: ['UB-AUTH-001', 'UB-INJ-001'],
+        attempts: { 'UB-AUTH-001': 8 },
+      }),
+    ]);
+    render(<Watchlist query={{ page: 1 }} />);
+
+    const table = await screen.findByRole('table');
+    const [first] = within(table).getAllByRole('row').slice(1);
+    expect(first).toHaveTextContent('UB-AUTH-001 (8+ tries), UB-INJ-001');
+  });
+
   it('renders stored text as text', async () => {
     list = listOf([row({ routes: [HOSTILE] })]);
     render(<Watchlist query={{ page: 1 }} />);

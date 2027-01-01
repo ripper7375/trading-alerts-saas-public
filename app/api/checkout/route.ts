@@ -31,6 +31,10 @@ import { syncAccountLocaleFromRequest } from '@/lib/email/recipient-locale';
 import { resolveCheckoutPeriod } from '@/lib/billing/plan-cadence';
 import { isPricingV2Enabled } from '@/lib/billing/pricing-flag';
 import {
+  reportCodeGuess,
+  reportForwardedCodeGuess,
+} from '@/lib/security/user-ban/guess-signal';
+import {
   type BillingPeriod,
   buildCheckoutIdempotencyKey,
   createCheckoutSession,
@@ -114,11 +118,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // affiliate code validation, Stripe session creation) against the same schema --
     // forward the raw request there instead of running this logic twice.
     if (shouldUseMoneyServiceForStripeWrite()) {
-      const data = await forwardWriteRequestToMoneyService(
-        request,
-        '/v1/stripe/checkout'
-      );
-      return NextResponse.json(data);
+      try {
+        const data = await forwardWriteRequestToMoneyService(
+          request,
+          '/v1/stripe/checkout'
+        );
+        return NextResponse.json(data);
+      } catch (error) {
+        // Detection only: it never changes what is answered.
+        reportForwardedCodeGuess({ user: session.user, request }, error);
+        throw error;
+      }
     }
 
     const { id: userId, email, tier } = session.user;
@@ -287,6 +297,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       });
 
       if (!codeRecord || codeRecord.affiliateProfile?.status !== 'ACTIVE') {
+        // Detection only: it never changes what is answered.
+        reportCodeGuess({ user: session.user, request, status: 400 });
         return NextResponse.json(
           {
             error: 'Invalid code',

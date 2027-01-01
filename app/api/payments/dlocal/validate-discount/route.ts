@@ -27,6 +27,7 @@ import { authOptions } from '@/lib/auth/auth-options';
 import { prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/logger';
 import { checkRateLimit, type RateLimitConfig } from '@/lib/rate-limit';
+import { reportCodeGuess } from '@/lib/security/user-ban/guess-signal';
 
 /** 10 validation attempts per minute per user (anti code-enumeration) */
 const DISCOUNT_VALIDATE_RATE_LIMIT: RateLimitConfig = {
@@ -93,6 +94,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     const normalizedCode = code.toUpperCase().trim();
+    // Detection only: it never changes what is answered.
+    const guessed = (): void =>
+      reportCodeGuess({ user: session.user, request, status: 200 });
 
     logger.info('Validating discount code', {
       code: normalizedCode,
@@ -120,6 +124,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       logger.info('Discount code not found or inactive', {
         code: normalizedCode,
       });
+      guessed();
       return NextResponse.json({
         valid: false,
         message: 'Invalid or expired discount code',
@@ -132,6 +137,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         code: normalizedCode,
         affiliateId: affiliateCode.affiliateProfileId,
       });
+      guessed();
       return NextResponse.json({
         valid: false,
         message: 'This discount code is no longer valid',

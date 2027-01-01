@@ -14,6 +14,7 @@ import { after } from 'next/server';
 
 import { validateOrigin } from '@/lib/csrf';
 
+import { isNotAnAdministrator } from './account-role';
 import { adminRouteTemplate } from './admin-routes';
 import { emitSignal, type SignalDraft } from './emitter';
 import { REQUEST_METHOD_HEADER, REQUEST_PATH_HEADER } from './request-context';
@@ -26,7 +27,11 @@ import {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export async function reportAdminRouteDenial(userId: string): Promise<void> {
+export async function reportAdminRouteDenial(
+  userId: string,
+  /** Asked after the response; false keeps nothing. */
+  confirm?: (userId: string) => Promise<boolean>
+): Promise<void> {
   try {
     const requestHeaders = await headers();
     const path = requestHeaders.get(REQUEST_PATH_HEADER);
@@ -55,11 +60,19 @@ export async function reportAdminRouteDenial(userId: string): Promise<void> {
       },
       ...signalNetAndDevice(requestHeaders, (name) => jar.get(name)?.value),
     };
-    after(() => emitSignal(draft));
+    after(async () => {
+      if (confirm && !(await confirm(userId))) return;
+      await emitSignal(draft);
+    });
   } catch (error) {
     console.warn(
       '[security] a signal was not made:',
       error instanceof Error ? error.name : 'unknown'
     );
   }
+}
+
+/** The same report for an admin API that checks the role itself (order UB-6c1). */
+export async function reportInlineAdminDenial(userId: string): Promise<void> {
+  await reportAdminRouteDenial(userId, isNotAnAdministrator);
 }

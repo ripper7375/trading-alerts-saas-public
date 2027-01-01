@@ -59,6 +59,10 @@ import {
 import { SAMPLE_CODE_PREFIX } from '@/lib/sample-code/code-generator';
 import { redeemSampleCode } from '@/lib/sample-code/redeem';
 import {
+  isRedeemGuess,
+  reportCodeGuess,
+} from '@/lib/security/user-ban/guess-signal';
+import {
   TURNSTILE_FAILED_CODE,
   verifyTurnstile,
 } from '@/lib/security/turnstile';
@@ -131,7 +135,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     };
 
     if (canonicalizeTypedCode(rawCode)?.startsWith(SAMPLE_CODE_PREFIX)) {
-      return await redeemSample(request, input, {
+      return await redeemSample(request, session.user, input, {
         turnstileToken,
         deviceTraits,
         consentVersion,
@@ -175,6 +179,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         200
       );
     }
+
+    noteGuess(session.user, request, result);
 
     if (replacement) {
       return refusal(result, {
@@ -339,8 +345,20 @@ function refusal(
   );
 }
 
+/** Detection only: it never changes what is answered. */
+function noteGuess(
+  user: { id: string; role?: string | null },
+  request: NextRequest,
+  result: { code: string; status: number }
+): void {
+  if (isRedeemGuess(result.code)) {
+    reportCodeGuess({ user, request, status: result.status });
+  }
+}
+
 async function redeemSample(
   request: NextRequest,
+  user: { id: string; role?: string | null },
   input: {
     userId: string;
     rawCode: unknown;
@@ -372,6 +390,8 @@ async function redeemSample(
     consentVersion: fields.consentVersion,
     userAgent: request.headers.get('user-agent'),
   });
+
+  if (!result.ok) noteGuess(user, request, result);
 
   const response = result.ok
     ? json(

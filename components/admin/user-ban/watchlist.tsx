@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * The "Watchlist" tab (design §11.2, orders UB-6a and UB-6b): accounts whose stored signals reached
- * "watch" or "would ban", or that sent hostile input. Read only: nothing was done to these accounts
- * and nothing can be done from here. What an account sent is shown as plain text.
+ * The "Watchlist" tab (design §11.2, orders UB-6a, UB-6b and UB-6c1): accounts whose stored signals
+ * reached "watch" or "would ban", that sent hostile input or that kept trying. Read only: nothing
+ * was done to these accounts and nothing can be done from here. What an account sent is shown as
+ * plain text.
  */
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,6 +22,15 @@ const VERDICTS = {
   flagged: 'Flagged',
 } as const;
 
+/** The rules of an account, with the number of tries where one was counted. */
+const rulesOf = (row: BanWatchList['accounts'][number]): string =>
+  row.rules
+    .map((rule) => {
+      const tries = row.attempts?.[rule];
+      return tries ? `${rule} (${tries}+ tries)` : rule;
+    })
+    .join(', ');
+
 export function Watchlist({
   query,
 }: {
@@ -34,8 +44,9 @@ export function Watchlist({
       <BanTabs current="watchlist" />
       <p className="text-sm text-muted-foreground">
         Nothing is enforced: “Would ban” marks an account that enforcement would
-        have acted on; “Flagged” marks input that was recorded, below the watch
-        score. No account on this list has been changed.
+        have acted on; “Flagged” marks input or repeated tries that were
+        recorded, below the watch score. No account on this list has been
+        changed.
       </p>
 
       <Card className="border-border bg-card">
@@ -82,9 +93,7 @@ export function Watchlist({
                     <td className="py-2 pr-4">{VERDICTS[row.verdict]}</td>
                     <td className="py-2 pr-4">{row.score}</td>
                     <td className="py-2 pr-4">{row.signals}</td>
-                    <td className="py-2 pr-4 font-mono">
-                      {row.rules.join(', ')}
-                    </td>
+                    <td className="py-2 pr-4 font-mono">{rulesOf(row)}</td>
                     <td className="py-2 pr-4">
                       <ul className="font-mono text-xs">
                         {row.routes.map((route) => (

@@ -45,6 +45,34 @@ export function valueSeverity(
   return step && distinctValues >= step.values ? step.severity : baseSeverity;
 }
 
+/** The window and steps of the rules that count tries (design v1.2 §8.3). */
+export const ATTEMPT_WINDOW_MS = 10 * 60_000;
+
+const ATTEMPT_STEPS: Partial<
+  Record<UbRuleId, readonly { attempts: number; severity: UbSeverity }[]>
+> = {
+  'UB-AUTH-001': [{ attempts: 8, severity: 'HIGH' }],
+  'UB-CODE-001': [
+    { attempts: 25, severity: 'MEDIUM' },
+    { attempts: 60, severity: 'HIGH' },
+  ],
+};
+
+export function countsAttempts(ruleId: UbRuleId): boolean {
+  return ruleId in ATTEMPT_STEPS;
+}
+
+/** The severity of a rule that counts tries, or null when there is none yet. */
+export function attemptSeverity(
+  ruleId: UbRuleId,
+  attempts: number
+): UbSeverity | null {
+  const reached = (ATTEMPT_STEPS[ruleId] ?? []).filter(
+    (step) => attempts >= step.attempts
+  );
+  return reached.at(-1)?.severity ?? null;
+}
+
 export interface ScoreEvent {
   id: string;
   ruleId: UbRuleId;

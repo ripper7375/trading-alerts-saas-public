@@ -213,7 +213,12 @@ export interface SignalRow {
   mode: string;
   attributable: boolean;
   route: string | null;
-  evidence: { verdict: string; score: number; distinctRoutes?: number };
+  evidence: {
+    verdict: string;
+    score: number;
+    distinctRoutes?: number;
+    attempts?: number;
+  };
   retainUntil: Date;
   [key: string]: unknown;
 }
@@ -231,6 +236,23 @@ export function createDetectionDb(config: Record<string, string> = {}) {
     securitySignal: {
       findUnique: async ({ where }: { where: { id: string } }) =>
         rows.find((row) => row.id === where.id) ?? null,
+      findFirst: async ({
+        where,
+      }: {
+        where: {
+          userId: string;
+          ruleId: string;
+          severity: { in: string[] };
+          createdAt: { gt: Date };
+        };
+      }) =>
+        rows.find(
+          (row) =>
+            row.userId === where.userId &&
+            row.ruleId === where.ruleId &&
+            where.severity.in.includes(row.severity) &&
+            row.createdAt > where.createdAt.gt
+        ) ?? null,
       create: async ({ data }: { data: SignalRow }) => {
         if (rows.some((row) => row.id === data.id)) {
           throw Object.assign(new Error('unique'), { code: 'P2002' });
