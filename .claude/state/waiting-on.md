@@ -2,7 +2,7 @@
 type: Concept/BlockersAndTraps
 status: active
 severity: high
-updated_at: 2026-12-29
+updated_at: 2027-01-02
 tags: [blockers, deploys, migrations, verification, stack-c, stack-d]
 related_docs:
   - ../architecture/database-traps.md
@@ -56,8 +56,8 @@ search it with `Grep` instead of bulk-reading.
   stops the job, which logs it); (6) only then `enforce`. A lawyer should read the consent, Privacy and Terms texts,
   and no native speaker has read the translations.
   The appeal form for suspended accounts uses the same two Turnstile keys.
-- **User ban (updated 2027-01-01) - OPEN (Davin):** UB-1 to UB-6b are merged and deployed
-  ([PR #746](https://github.com/ripper7375/trading-alerts-saas-public/pull/746) is the latest). Before any switch: a lawyer reads the new privacy texts. Detection: set
+- **User ban (updated 2027-01-02) - OPEN (Davin):** UB-1 to UB-6d are merged and deployed
+  ([PR #754](https://github.com/ripper7375/trading-alerts-saas-public/pull/754) is the latest). Before any switch: a lawyer reads the new privacy texts. Detection: set
   `user_ban.mode` to `shadow` and check one test sample on the Watchlist tab. Sign-up restriction: `user_ban.identity_capture`
   on and left to collect, then `user_ban.signup_guard` = `shadow`, review the Blocked signups tab, only then `enforce`.
   Not recorded as tried in a browser or in Production: register and social sign-in with a switch on, the two new tabs, a
@@ -132,7 +132,7 @@ search it with `Grep` instead of bulk-reading.
   `davintrade-pre-launch-security-check-lists/` (note dated 2026-11-26).
 - **Checks on `main` (2026-12-27) — OPEN (Davin, optional):** ruleset `27789976` requires a PR and `merge-gate`.
   `Monitor Bundle Size` is not required, so over budget only turns it red; add it to block the merge. A wanted increase
-  goes into `bundle-budget.json` in the same PR.
+  goes into `bundle-budget.json` in the same PR. On 2027-01-02 browser JavaScript was 4.08 of 4.1 MB, `.next` 79.47 of 80.
 - **Load tests (2026-12-27) — OPEN (Davin, when there is a target):** the weekly run is skipped until the
   `STAGING_URL` secret and the `LOAD_TEST_SCHEDULE_ENABLED=true` variable are set.
 - **Dependabot non-prod triage (2026-11-21) — WATCH OPEN (Davin):** the daily run of 2026-12-27 had `failed=0`

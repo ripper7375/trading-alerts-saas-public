@@ -10,6 +10,21 @@ tags: [history, sessions, 2026-12]
 
 Entries rotated out of `current-state.md` by [session-lifecycle](../../protocols/session-lifecycle.md), verbatim, newest first (only the relative link prefixes are adjusted for this folder's depth).
 
+<!-- session 2026-12-31 reseller-public-texts -->
+
+> **The public texts for a reseller code that does not work are in Production (2026-12-31).**
+> **Needs from Davin:** the lawyer's read of the new `/privacy` paragraph on payment slips, which shows now; clause 3.5
+> and a browser walkthrough before `reseller_claim_enabled` goes on; catch-up once the clip work is committed.
+> **Changed & verified:** [PR #743](https://github.com/ripper7375/trading-alerts-saas-public/pull/743) (`d26aaa3a5`) adds two steps to `/reseller` (11 in one sequence) and one
+> paragraph to the Reseller Directory, both only while claim on redeem is on, and the slip paragraph on `/privacy`, in
+> all 20 dictionaries. Davin approved the Thai and English. Before the merge: `TZ=UTC npm run test:ci` 31,325 passed,
+> 0 failed, 107 skipped; build succeeds; preflight `SAFE TO MERGE` (no migration, no variable). After it: Vercel success,
+> five Railway statuses "no deployment needed"; live `/privacy` shows the paragraph, `/reseller` and the directory
+> show no new text.
+> **Unconfirmed / found:** the pages were not opened in a browser with the switch on; no native reader saw the
+> translations besides Thai and English; the post-merge migration check fails as before (held
+> `20261114000000_add_trendline_context_tables`); the bundle budget has little room (browser JavaScript 4.07 of 4.1 MB).
+
 <!-- session 2026-12-31 reseller-problem-cases -->
 
 > **Reseller problem cases are in Production, switched off (2026-12-31).**
