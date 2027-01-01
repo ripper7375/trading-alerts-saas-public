@@ -17,6 +17,7 @@ import {
   twoFactorKeys,
 } from '@/lib/auth/two-factor-token';
 import { prisma } from '@/lib/db/prisma';
+import { reportSecretGuess } from '@/lib/security/user-ban/guess-signal';
 
 /**
  * Payout step-up for an affiliate (CODE-06B, decision D9-4)
@@ -63,9 +64,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return refusal(400, 'INVALID_INPUT', 'Enter your current password');
     }
     const { password, code } = parsed.data;
+    // Detection only: it never changes what is answered.
+    const guessed = (status: number): void =>
+      reportSecretGuess({ user: session.user, request, status });
 
     const attempt = await reserveStepUpAttempt(userId);
     if (attempt.blocked) {
+      guessed(429);
       return refusal(
         429,
         'STEP_UP_RATE_LIMITED',
@@ -95,6 +100,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     if (!(await compare(password, user.password))) {
+      guessed(401);
       return refusal(401, 'INVALID_PASSWORD', 'Incorrect password');
     }
 
@@ -133,6 +139,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           TOTP_REPLAY_TTL_SECONDS
         ))
       ) {
+        guessed(400);
         return refusal(400, 'INVALID_CODE', 'Invalid verification code');
       }
     }

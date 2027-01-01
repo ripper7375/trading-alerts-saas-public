@@ -395,6 +395,8 @@ export interface BanWatchRow {
   routes: string[];
   /** The newest different matched inputs. */
   matches: BanWatchMatch[];
+  /** For a rule that counts tries, the most it counted (rule id to number). */
+  attempts?: Record<string, number>;
   firstAt: string;
   lastAt: string;
 }

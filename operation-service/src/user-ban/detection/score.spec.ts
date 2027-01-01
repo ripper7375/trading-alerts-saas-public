@@ -1,7 +1,9 @@
 /** The score arithmetic (design v1.2 §8.4, order UB-6a). */
 
 import {
+  attemptSeverity,
   computeScore,
+  countsAttempts,
   routeSeverity,
   severityPoints,
   verdictOf,
@@ -121,5 +123,33 @@ describe('verdictOf', () => {
     expect(
       verdictOf({ severity: 'LOW', score: 15, families: 1 }, thresholds)
     ).toBe('none');
+  });
+});
+
+describe('rules that wait for a number of tries (order UB-6c1)', () => {
+  it('are the two guessing rules and no other', () => {
+    expect(countsAttempts('UB-AUTH-001')).toBe(true);
+    expect(countsAttempts('UB-CODE-001')).toBe(true);
+    expect(countsAttempts('UB-AUTHZ-001')).toBe(false);
+    expect(countsAttempts('UB-INJ-001')).toBe(false);
+    expect(countsAttempts('UB-UPL-001')).toBe(false);
+  });
+
+  it.each([
+    [1, null],
+    [7, null],
+    [8, 'HIGH'],
+    [500, 'HIGH'],
+  ])('UB-AUTH-001 at %i tries is %s', (tries, severity) => {
+    expect(attemptSeverity('UB-AUTH-001', tries)).toBe(severity);
+  });
+
+  it.each([
+    [24, null],
+    [25, 'MEDIUM'],
+    [59, 'MEDIUM'],
+    [60, 'HIGH'],
+  ])('UB-CODE-001 at %i tries is %s', (tries, severity) => {
+    expect(attemptSeverity('UB-CODE-001', tries)).toBe(severity);
   });
 });

@@ -52,6 +52,24 @@ export function browserFamilyOf(userAgent: string): string {
   return ua.includes('opera') || ua.includes('opr') ? 'opera' : 'unknown';
 }
 
+/** The value of one cookie of a `cookie` header. */
+export function cookieOf(
+  requestHeaders: Headers,
+  name: string
+): string | undefined {
+  for (const part of (requestHeaders.get('cookie') ?? '').split(';')) {
+    const equals = part.indexOf('=');
+    if (equals < 0 || part.slice(0, equals).trim() !== name) continue;
+    const value = part.slice(equals + 1).trim();
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  }
+  return undefined;
+}
+
 /** The device id and browser digest of cookies this server signed, when it can check them. */
 function deviceCookies(cookie: (name: string) => string | undefined): {
   did?: string;

@@ -1,5 +1,6 @@
 /**
- * The templates of the API routes guarded by `requireAdmin()` (or `asAdmin()`, which calls it).
+ * The templates of the API routes that report a refused account: those guarded by `requireAdmin()`
+ * (or `asAdmin()`, which calls it) and those that check the role themselves and report.
  * A signal names one of these, never the address that was typed. A test compares the list with
  * `app/api`, so a new admin route is added here.
  */
@@ -17,13 +18,16 @@ export const ADMIN_API_ROUTES: readonly string[] = [
   '/api/admin/affiliates/reports/profit-loss',
   '/api/admin/affiliates/reports/sales-performance',
   '/api/admin/affiliates/view-as',
+  '/api/admin/analytics',
   '/api/admin/analytics/affiliates',
   '/api/admin/analytics/executive',
   '/api/admin/analytics/regional',
   '/api/admin/analytics/revenue',
   '/api/admin/analytics/users',
+  '/api/admin/api-usage',
   '/api/admin/codes/[code]/cancel',
   '/api/admin/commissions/pay',
+  '/api/admin/error-logs',
   '/api/admin/fraud-alerts',
   '/api/admin/fraud-alerts/[id]',
   '/api/admin/fraud-alerts/[id]/end-sample',
@@ -132,6 +136,7 @@ export const ADMIN_API_ROUTES: readonly string[] = [
   '/api/admin/user-ban/step-up',
   '/api/admin/user-ban/summary',
   '/api/admin/user-ban/watchlist',
+  '/api/admin/users',
   '/api/admin/users/view-as',
   '/api/disbursement/affiliates/[affiliateId]',
   '/api/disbursement/affiliates/payable',

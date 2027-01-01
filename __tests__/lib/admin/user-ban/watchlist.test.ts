@@ -72,6 +72,7 @@ describe('listWatchlist', () => {
           { evidence: { path: ['verdict'], equals: 'would_ban' } },
           { evidence: { path: ['verdict'], equals: 'watch' } },
           { evidence: { path: ['matchClass'], string_contains: '.' } },
+          { evidence: { path: ['attempts'], gt: 0 } },
         ],
       },
       orderBy: { createdAt: 'desc' },
@@ -229,6 +230,49 @@ describe('listWatchlist', () => {
       'value 3',
       'value 4',
     ]);
+  });
+
+  /** A record of repeated tries (order UB-6c1): nothing typed, and often below the watch score. */
+  const tried = (userId: string, ruleId: string, attempts: number) => ({
+    userId,
+    ruleId,
+    evidence: { verdict: 'none', score: 40, attempts },
+    createdAt: at(30),
+  });
+
+  it('lists an account for repeated tries below the watch score, with their number', async () => {
+    mockSignalFindMany.mockResolvedValue([tried('u1', 'UB-AUTH-001', 8)]);
+    mockSignalGroupBy.mockResolvedValue([
+      group('u1', '/api/user/password', 1, 30, 30, 'UB-AUTH-001'),
+    ]);
+
+    const list = await listWatchlist(1);
+
+    expect(list.accounts[0]).toMatchObject({
+      userId: 'u1',
+      verdict: 'flagged',
+      score: 40,
+      rules: ['UB-AUTH-001'],
+      routes: ['/api/user/password'],
+      matches: [],
+      attempts: { 'UB-AUTH-001': 8 },
+    });
+  });
+
+  it('names the highest number of tries of each rule', async () => {
+    mockSignalFindMany.mockResolvedValue([
+      tried('u1', 'UB-CODE-001', 25),
+      tried('u1', 'UB-CODE-001', 60),
+      tried('u1', 'UB-AUTH-001', 8),
+      matched('u1', 'a'),
+    ]);
+
+    const list = await listWatchlist(1);
+
+    expect(list.accounts[0]!.attempts).toEqual({
+      'UB-CODE-001': 60,
+      'UB-AUTH-001': 8,
+    });
   });
 
   it('takes control and direction characters out of what is shown', async () => {

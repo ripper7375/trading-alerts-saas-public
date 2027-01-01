@@ -880,6 +880,8 @@ interface Verdict {
   verdict: BanWatchRow['verdict'];
   score: number;
   match: Omit<BanWatchMatch, 'ruleId' | 'at'> | null;
+  /** Tries the rule had counted when the record was made. */
+  tries: number | null;
 }
 
 interface Flagged {
@@ -888,17 +890,19 @@ interface Flagged {
   /** The newest flagged signal's time: what is shown if the rows are gone before the count. */
   at: Date;
   matches: BanWatchMatch[];
+  /** The most tries recorded for each rule that counts them. */
+  tries: Map<string, number>;
 }
 
 /**
- * What one stored signal says: the verdict it reached, the input it matched, or null when it did
- * neither.
+ * What one stored signal says: the verdict it reached, the input it matched or the tries it
+ * counted, or null when it did none of these.
  */
 function verdictOfSignal(evidence: Prisma.JsonValue): Verdict | null {
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
     return null;
   }
-  const { verdict, score, field, matchClass, excerpt } = evidence;
+  const { verdict, score, field, matchClass, excerpt, attempts } = evidence;
   const match =
     typeof matchClass === 'string'
       ? {
@@ -908,11 +912,13 @@ function verdictOfSignal(evidence: Prisma.JsonValue): Verdict | null {
         }
       : null;
   const reached = verdict === 'watch' || verdict === 'would_ban';
-  if (!reached && !match) return null;
+  const tries = typeof attempts === 'number' ? attempts : null;
+  if (!reached && !match && tries === null) return null;
   return {
     verdict: reached ? verdict : 'flagged',
     score: typeof score === 'number' ? score : 0,
     match,
+    tries,
   };
 }
 
@@ -928,11 +934,18 @@ function addSignal(
     score: 0,
     at,
     matches: [],
+    tries: new Map<string, number>(),
   };
   if (VERDICT_RANK[found.verdict] > VERDICT_RANK[account.verdict]) {
     account.verdict = found.verdict;
   }
   account.score = Math.max(account.score, found.score);
+  if (found.tries !== null) {
+    account.tries.set(
+      ruleId,
+      Math.max(found.tries, account.tries.get(ruleId) ?? 0)
+    );
+  }
   const { match } = found;
   if (
     match &&
@@ -950,9 +963,9 @@ function addSignal(
 }
 
 /**
- * The accounts whose stored signals reached "watch" or "would ban" (design §11.1, order UB-6a), or
- * that sent hostile input (order UB-6b), the most recently flagged first. A signal charged to
- * nobody names no account.
+ * The accounts whose stored signals reached "watch" or "would ban" (design §11.1, order UB-6a),
+ * that sent hostile input (order UB-6b) or made repeated tries (order UB-6c1), the most recently
+ * flagged first. A signal charged to nobody names no account.
  */
 export async function listWatchlist(page: number): Promise<BanWatchList> {
   const flagged = await prisma.securitySignal.findMany({
@@ -964,6 +977,7 @@ export async function listWatchlist(page: number): Promise<BanWatchList> {
         { evidence: { path: ['verdict'], equals: 'watch' } },
         // Every match class is `<kind>.<name>`.
         { evidence: { path: ['matchClass'], string_contains: '.' } },
+        { evidence: { path: ['attempts'], gt: 0 } },
       ],
     },
     orderBy: { createdAt: 'desc' },
@@ -1017,7 +1031,7 @@ export async function listWatchlist(page: number): Promise<BanWatchList> {
         (routes.get(group.route) ?? 0) + group._count._all
       );
     }
-    const { verdict, score, at, matches } = byUser.get(userId)!;
+    const { verdict, score, at, matches, tries } = byUser.get(userId)!;
     const times = (pick: (g: (typeof own)[number]) => Date | null): number[] =>
       own.flatMap((g) => pick(g)?.getTime() ?? []);
     const firsts = times((g) => g._min.createdAt);
@@ -1034,6 +1048,7 @@ export async function listWatchlist(page: number): Promise<BanWatchList> {
         .slice(0, WATCH_ROUTES)
         .map(([route]) => clean(route)),
       matches,
+      ...(tries.size > 0 && { attempts: Object.fromEntries(tries) }),
       firstAt: new Date(
         firsts.length ? Math.min(...firsts) : at.getTime()
       ).toISOString(),

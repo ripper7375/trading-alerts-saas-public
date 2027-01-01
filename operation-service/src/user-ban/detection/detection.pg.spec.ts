@@ -192,6 +192,44 @@ const MODE = 'user_ban.mode';
     });
   });
 
+  it('records tries only from the threshold, and once for each step in ten minutes', async () => {
+    const userId = `pg-${run}-tries`;
+    const tried = (at: number): string => {
+      const ts = start + at * 1_000;
+      return JSON.stringify({
+        v: 1,
+        id: newUbSignalId(ts),
+        ts: new Date(ts).toISOString(),
+        src: 'web-api',
+        ruleId: 'UB-CODE-001',
+        userId,
+        attributable: true,
+        authKind: 'cookie',
+        ctx: { method: 'POST', route: '/api/reseller/redeem', status: 404 },
+        net: { ip: null, ipSource: null },
+      });
+    };
+    for (let i = 0; i < 24; i += 1) await engine.process(tried(i));
+    await expect(
+      prisma.securitySignal.count({ where: { userId } })
+    ).resolves.toBe(0);
+
+    for (let i = 24; i < 70; i += 1) await engine.process(tried(i));
+    const rows = await prisma.securitySignal.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rows.map((r) => r.severity)).toEqual(['MEDIUM', 'HIGH']);
+    expect(rows.map((r) => r.points)).toEqual([15, 40]);
+
+    // The filter the admin console lists repeated tries with.
+    await expect(
+      prisma.securitySignal.count({
+        where: { userId, evidence: { path: ['attempts'], gt: 0 } },
+      })
+    ).resolves.toBe(2);
+  });
+
   it('stores one signal once, even when it races itself', async () => {
     const userId = `pg-${run}-race`;
     const raw = signal(userId, '/api/admin/users', 1);

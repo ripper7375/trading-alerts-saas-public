@@ -29,8 +29,16 @@ jest.mock('next/server', () => ({
 jest.mock('@/lib/security/user-ban/emitter', () => ({
   emitSignal: (...a: unknown[]) => mockEmit(...a),
 }));
+const mockFindUnique = jest.fn();
+jest.mock('@/lib/db/prisma', () => ({
+  __esModule: true,
+  prisma: { user: { findUnique: (...a: unknown[]) => mockFindUnique(...a) } },
+}));
 
-import { reportAdminRouteDenial } from '@/lib/security/user-ban/privileged-route';
+import {
+  reportAdminRouteDenial,
+  reportInlineAdminDenial,
+} from '@/lib/security/user-ban/privileged-route';
 
 const KEYRING = JSON.stringify({
   active: 'k1',
@@ -191,5 +199,47 @@ describe('failures change nothing for the request', () => {
       throw new Error('outside a request');
     });
     await expect(reportAdminRouteDenial('user-1')).resolves.toBeUndefined();
+  });
+});
+
+describe('a route that checks the role itself (order UB-6c1)', () => {
+  beforeEach(() => {
+    mockFindUnique.mockReset();
+    mockFindUnique.mockResolvedValue({ id: 'user-1', role: 'USER' });
+  });
+
+  it('is reported like the others when the account is not an administrator', async () => {
+    request({}, 'GET', '/api/admin/users');
+    await reportInlineAdminDenial('user-1');
+    // Nothing is read before the response.
+    expect(mockFindUnique).not.toHaveBeenCalled();
+    expect(await emitted()).toMatchObject({
+      ruleId: 'UB-AUTHZ-001',
+      actorId: 'user-1',
+      attributable: true,
+      ctx: { route: '/api/admin/users', status: 403 },
+    });
+  });
+
+  it.each([
+    [
+      'an administrator whose session is behind',
+      { id: 'user-1', role: 'ADMIN' },
+    ],
+    ['an account that is gone', null],
+  ])('is not reported for %s', async (_name, account) => {
+    mockFindUnique.mockResolvedValue(account);
+    request({}, 'GET', '/api/admin/users');
+    await reportInlineAdminDenial('user-1');
+    expect(await emitted()).toBeNull();
+  });
+
+  it('is not reported, and throws nothing, when the account cannot be read', async () => {
+    mockFindUnique.mockRejectedValue(new Error('database down'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    request({}, 'GET', '/api/admin/users');
+    await expect(reportInlineAdminDenial('user-1')).resolves.toBeUndefined();
+    expect(await emitted()).toBeNull();
+    warn.mockRestore();
   });
 });

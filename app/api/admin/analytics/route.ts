@@ -10,6 +10,7 @@ import {
   getMoneyServiceToken,
   fetchAdminAnalytics,
 } from '@/lib/money-service/routes';
+import { reportInlineAdminDenial } from '@/lib/security/user-ban/privileged-route';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TYPES
@@ -65,6 +66,8 @@ export async function GET(): Promise<
 
     // Admin role check
     if (session.user.role !== 'ADMIN') {
+      // Detection only: it never changes what is answered.
+      await reportInlineAdminDenial(session.user.id).catch(() => undefined);
       return NextResponse.json(
         { error: 'Forbidden: Admin access required' },
         { status: 403 }

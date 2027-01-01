@@ -384,3 +384,167 @@ describe('rules that rise with the number of different values (order UB-6b)', ()
     expect(redis.sets.size).toBe(0);
   });
 });
+
+describe('rules that wait for a number of tries (order UB-6c1)', () => {
+  /** One refused secret or code, `at` seconds after the start. No value of it is carried. */
+  function tried(
+    ruleId: 'UB-AUTH-001' | 'UB-CODE-001',
+    at = 0,
+    over: Record<string, unknown> = {}
+  ): string {
+    return signal('/api/user/password', at, {
+      ruleId,
+      ctx: {
+        method: 'POST',
+        route: '/api/user/password',
+        status: 401,
+        fetchSite: 'same-origin',
+      },
+      ...over,
+    });
+  }
+
+  /** `count` tries, one a second from `from`; what each became. */
+  async function attempt(
+    engine: DetectionEngine,
+    ruleId: 'UB-AUTH-001' | 'UB-CODE-001',
+    count: number,
+    from = 0,
+    over: Record<string, unknown> = {}
+  ): Promise<string[]> {
+    const results: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      results.push(await engine.process(tried(ruleId, from + i, over)));
+    }
+    return results;
+  }
+
+  it.each([
+    ['UB-AUTH-001', 7],
+    ['UB-CODE-001', 24],
+  ] as const)(
+    'stores nothing of %s one try below the threshold',
+    async (ruleId, count) => {
+      const { engine, rows } = setup();
+      const results = await attempt(engine, ruleId, count);
+      expect(new Set(results)).toEqual(new Set(['counted']));
+      expect(rows).toHaveLength(0);
+    }
+  );
+
+  it('keeps nothing and counts nothing while the mode is off', async () => {
+    const { engine, rows, redis } = setup({});
+    await attempt(engine, 'UB-AUTH-001', 10);
+    expect(rows).toHaveLength(0);
+    expect(redis.sets.size).toBe(0);
+  });
+
+  it('records the eighth refused secret within ten minutes, as HIGH', async () => {
+    const { engine, rows } = setup();
+    const results = await attempt(engine, 'UB-AUTH-001', 8);
+    expect(results[7]).toBe('stored');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: 'user-1',
+      ruleId: 'UB-AUTH-001',
+      severity: 'HIGH',
+      points: 40,
+      mode: 'shadow',
+      route: '/api/user/password',
+      status: 401,
+    });
+    expect(rows[0]!.evidence).toEqual({
+      verdict: 'none',
+      score: 40,
+      attempts: 8,
+    });
+  });
+
+  it('records an account once in ten minutes, however long it keeps trying', async () => {
+    const { engine, rows } = setup();
+    const results = await attempt(engine, 'UB-AUTH-001', 40);
+    expect(rows).toHaveLength(1);
+    expect(results.slice(8)).toEqual(Array(32).fill('counted'));
+  });
+
+  it('records it again when it is still trying ten minutes later, and raises the score', async () => {
+    const { engine, rows } = setup();
+    await attempt(engine, 'UB-AUTH-001', 8);
+    await attempt(engine, 'UB-AUTH-001', 8, 700);
+    expect(rows).toHaveLength(2);
+    expect(rows[1]!.evidence).toMatchObject({ verdict: 'watch', attempts: 8 });
+  });
+
+  it('does not count tries older than ten minutes', async () => {
+    const { engine, rows } = setup();
+    await attempt(engine, 'UB-AUTH-001', 7);
+    await attempt(engine, 'UB-AUTH-001', 1, 700);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('records 25 codes as MEDIUM and 60 as HIGH, which reaches the watch score', async () => {
+    const { engine, rows } = setup();
+    await attempt(engine, 'UB-CODE-001', 59);
+    expect(rows.map((r) => [r.severity, r.points])).toEqual([['MEDIUM', 15]]);
+    expect(rows[0]!.evidence).toMatchObject({ verdict: 'none', attempts: 25 });
+
+    await attempt(engine, 'UB-CODE-001', 30, 59);
+    expect(rows.map((r) => [r.severity, r.points])).toEqual([
+      ['MEDIUM', 15],
+      ['HIGH', 40],
+    ]);
+    expect(rows[1]!.evidence).toMatchObject({ verdict: 'watch', attempts: 60 });
+  });
+
+  it('never reaches "would ban" by itself, however long it goes on', async () => {
+    const { engine, rows } = setup();
+    for (let window = 0; window < 12; window += 1) {
+      await attempt(engine, 'UB-AUTH-001', 8, window * 700);
+    }
+    expect(rows.reduce((sum, r) => sum + r.points, 0)).toBe(120);
+    expect(rows.map((r) => r.evidence.verdict)).not.toContain('would_ban');
+  });
+
+  it('counts each rule and each account apart', async () => {
+    const { engine, rows } = setup();
+    await attempt(engine, 'UB-AUTH-001', 5);
+    await attempt(engine, 'UB-CODE-001', 5, 5);
+    await attempt(engine, 'UB-AUTH-001', 5, 10, { userId: 'user-2' });
+    expect(rows).toHaveLength(0);
+  });
+
+  it('counts a redelivered try once', async () => {
+    const { engine, rows } = setup();
+    await attempt(engine, 'UB-AUTH-001', 6);
+    const raw = tried('UB-AUTH-001', 6);
+    await engine.process(raw);
+    await expect(engine.process(raw)).resolves.toBe('counted');
+    expect(rows).toHaveLength(0);
+
+    const eighth = tried('UB-AUTH-001', 7);
+    await expect(engine.process(eighth)).resolves.toBe('stored');
+    await expect(engine.process(eighth)).resolves.toBe('duplicate');
+    expect(rows).toHaveLength(1);
+  });
+
+  it('stores nothing for tries that are charged to nobody', async () => {
+    const { engine, rows, redis } = setup();
+    await attempt(engine, 'UB-AUTH-001', 20, 0, {
+      userId: null,
+      attributable: false,
+    });
+    expect(rows).toHaveLength(0);
+    expect(redis.sets.size).toBe(0);
+  });
+
+  it('can be switched off by its family or by the rule', async () => {
+    for (const config of [
+      { ...SHADOW, 'user_ban.mode.family.AUTH': 'off' },
+      { ...SHADOW, 'user_ban.rule.UB-AUTH-001.enabled': 'false' },
+    ]) {
+      const { engine, rows } = setup(config);
+      await attempt(engine, 'UB-AUTH-001', 10);
+      expect(rows).toHaveLength(0);
+    }
+  });
+});

@@ -28,7 +28,7 @@ import {
   twoFactorKeys,
 } from '@/lib/auth/two-factor-token';
 import { prisma } from '@/lib/db/prisma';
-import { adminError } from '@/lib/reseller/admin-api';
+import { AdminApiError, adminError } from '@/lib/reseller/admin-api';
 import { requireReseller } from '@/lib/reseller/guard';
 import {
   PORTAL_BUDGETS,
@@ -37,6 +37,7 @@ import {
   portalJson,
 } from '@/lib/reseller/portal-api';
 import { requireResellerWisePayout } from '@/lib/reseller/wise-payout';
+import { reportSecretGuess } from '@/lib/security/user-ban/guess-signal';
 
 const bodySchema = z.object({
   password: z.string().min(1),
@@ -48,7 +49,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { session } = await requireReseller();
     requireResellerWisePayout();
     const userId = session.user.id;
-    await enforcePortalRateLimit(userId, PORTAL_BUDGETS.payoutStepUp);
+    // Detection only: it never changes what is answered.
+    const guessed = (status: number): void =>
+      reportSecretGuess({ user: session.user, request, status });
+    try {
+      await enforcePortalRateLimit(userId, PORTAL_BUDGETS.payoutStepUp);
+    } catch (error) {
+      if (error instanceof AdminApiError && error.status === 429) guessed(429);
+      throw error;
+    }
 
     let raw: unknown;
     try {
@@ -64,6 +73,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const attempt = await reserveStepUpAttempt(userId);
     if (attempt.blocked) {
+      guessed(429);
       const refused = adminError(
         429,
         'STEP_UP_RATE_LIMITED',
@@ -92,6 +102,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
     if (!(await compare(password, user.password))) {
+      guessed(401);
       return adminError(401, 'INVALID_PASSWORD', 'Incorrect password');
     }
 
@@ -123,6 +134,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           TOTP_REPLAY_TTL_SECONDS
         ))
       ) {
+        guessed(400);
         return adminError(400, 'INVALID_CODE', 'Invalid verification code');
       }
     }

@@ -9,6 +9,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   UB_KILL_KEY,
+  UB_SEVERITIES,
   effectiveUbMode,
   getUbRule,
   identityValue,
@@ -26,10 +27,13 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
 
 import {
+  ATTEMPT_WINDOW_MS,
   ROUTE_WINDOW_MS,
   SCORE_WINDOW_MS,
   VALUE_WINDOW_MS,
+  attemptSeverity,
   computeScore,
+  countsAttempts,
   countsValues,
   routeSeverity,
   severityPoints,
@@ -43,7 +47,14 @@ const DAY_MS = 86_400_000;
 /** Settings are read at most this often (design §8.7). */
 const SETTINGS_TTL_MS = 10_000;
 
-export type ProcessResult = 'stored' | 'duplicate' | 'ignored';
+/** `counted`: noted, with no record of its own. */
+export type ProcessResult = 'stored' | 'counted' | 'duplicate' | 'ignored';
+
+/** Where the tries of a guessing rule stand. */
+interface Tries {
+  attempts: number;
+  severity: UbSeverity;
+}
 
 interface RuleSettings {
   mode: UbMode;
@@ -86,15 +97,24 @@ export class DetectionEngine {
     if ((await this.redis.getClient().exists(UB_KILL_KEY)) > 0) {
       return 'ignored';
     }
+    let tries: Tries | undefined;
+    if (countsAttempts(envelope.ruleId)) {
+      const reached = await this.countTry(envelope);
+      if (!reached) return 'counted';
+      tries = reached;
+    }
     const stored = await this.prisma.securitySignal.findUnique({
       where: { id: envelope.id },
       select: { id: true },
     });
     if (stored) return 'duplicate';
+    if (tries && (await this.isRecorded(envelope, tries.severity))) {
+      return 'counted';
+    }
 
     // Before the score: without a key ring nothing can be stored.
     const identifiers = this.hashes(envelope);
-    const scored = await this.score(envelope, settings);
+    const scored = await this.score(envelope, settings, tries);
     return this.store(envelope, identifiers, scored, settings);
   }
 
@@ -178,10 +198,44 @@ export class DetectionEngine {
     };
   }
 
+  /** Counts one try of a rule that counts them; null when there is nothing to record. */
+  private async countTry(envelope: UbSignalEnvelope): Promise<Tries | null> {
+    const { ruleId, userId } = envelope;
+    if (!envelope.attributable || userId === null) return null;
+    const attempts = await this.countDistinct(
+      `ub:tries:${ruleId}:${userId}`,
+      envelope.id,
+      Date.parse(envelope.ts),
+      ATTEMPT_WINDOW_MS
+    );
+    const severity = attemptSeverity(ruleId, attempts);
+    return severity && { attempts, severity };
+  }
+
+  /** Whether this step of the rule is already on record for the account. */
+  private async isRecorded(
+    envelope: UbSignalEnvelope,
+    severity: UbSeverity
+  ): Promise<boolean> {
+    const found = await this.prisma.securitySignal.findFirst({
+      where: {
+        userId: envelope.userId,
+        ruleId: envelope.ruleId,
+        severity: { in: UB_SEVERITIES.slice(UB_SEVERITIES.indexOf(severity)) },
+        createdAt: {
+          gt: new Date(Date.parse(envelope.ts) - ATTEMPT_WINDOW_MS),
+        },
+      },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
   /** Adds the signal to the account's history and reads where the score stands now. */
   private async score(
     envelope: UbSignalEnvelope,
-    settings: RuleSettings
+    settings: RuleSettings,
+    tries: Tries | undefined
   ): Promise<Scored> {
     const rule = getUbRule(envelope.ruleId);
     const { userId } = envelope;
@@ -199,7 +253,9 @@ export class DetectionEngine {
     let distinctRoutes: number | undefined;
     let distinctValues: number | undefined;
     const value = envelope.evidence?.valueSha256;
-    if (envelope.ruleId === ROUTE_RULE) {
+    if (tries) {
+      severity = tries.severity;
+    } else if (envelope.ruleId === ROUTE_RULE) {
       distinctRoutes = await this.countDistinct(
         `ub:authz:${userId}`,
         envelope.ctx.route,
@@ -240,6 +296,7 @@ export class DetectionEngine {
         score,
         ...(distinctRoutes !== undefined && { distinctRoutes }),
         ...(distinctValues !== undefined && { distinctValues }),
+        ...(tries && { attempts: tries.attempts }),
       },
     };
   }

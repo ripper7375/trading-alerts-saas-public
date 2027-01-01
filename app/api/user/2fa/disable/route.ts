@@ -22,6 +22,10 @@ import {
   getLoginContext,
   formatLocation,
 } from '@/lib/security/device-detection';
+import {
+  reportForwardedSecretGuess,
+  reportSecretGuess,
+} from '@/lib/security/user-ban/guess-signal';
 
 // Type for user with 2FA fields (until Prisma client is regenerated)
 interface UserWith2FA {
@@ -66,10 +70,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    // Detection only: it never changes what is answered.
+    const context = { user: session.user, request };
+
     if (shouldUseOperationServiceForUser2FA()) {
-      const { status: opStatus, body: opBody } =
-        await forwardRequestToOperationService(request, '/user/2fa/disable');
-      return NextResponse.json(opBody, { status: opStatus });
+      try {
+        const { status: opStatus, body: opBody } =
+          await forwardRequestToOperationService(request, '/user/2fa/disable');
+        return NextResponse.json(opBody, { status: opStatus });
+      } catch (error) {
+        reportForwardedSecretGuess(context, error);
+        throw error;
+      }
     }
 
     // Parse and validate request body
@@ -142,6 +154,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // 2FA off (rejected above) spends nothing.
     const attempt = await reserveDisableTwoFactorAttempt(user.id);
     if (attempt.blocked) {
+      reportSecretGuess({ ...context, status: 429 });
       return NextResponse.json(
         { error: 'Too many failed attempts. Please try again later.' },
         {
@@ -153,6 +166,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const isPasswordValid = await compare(password, user.password);
     if (!isPasswordValid) {
+      reportSecretGuess({ ...context, status: 401 });
       return NextResponse.json(
         { error: 'Incorrect password' },
         { status: 401 }
@@ -161,6 +175,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const isValidCode = verifyTOTP(code, secret);
     if (!isValidCode) {
+      reportSecretGuess({ ...context, status: 400 });
       return NextResponse.json(
         { error: 'Invalid verification code' },
         { status: 400 }

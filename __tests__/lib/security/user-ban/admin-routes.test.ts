@@ -37,12 +37,21 @@ const code = (file: string): string =>
     .replace(/^\s*\/\/.*$/gm, '');
 
 describe('ADMIN_API_ROUTES', () => {
-  it('lists every API route guarded by requireAdmin() (or asAdmin), and no other', () => {
+  it('lists every API route that reports a refusal, and no other', () => {
     const guarded = routeFiles(API)
-      .filter((file) => /\b(requireAdmin|asAdmin)\b/.test(code(file)))
+      .filter((file) =>
+        /\b(requireAdmin|asAdmin|reportInlineAdminDenial)\b/.test(code(file))
+      )
       .map(templateOf)
       .sort();
     expect([...ADMIN_API_ROUTES].sort()).toEqual(guarded);
+  });
+
+  it('leaves no route under /api/admin out', () => {
+    const missing = routeFiles(join(API, 'admin'))
+      .map(templateOf)
+      .filter((template) => !ADMIN_API_ROUTES.includes(template));
+    expect(missing).toEqual([]);
   });
 });
 

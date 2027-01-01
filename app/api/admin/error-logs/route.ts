@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 
 import { authOptions } from '@/lib/auth/auth-options';
+import { reportInlineAdminDenial } from '@/lib/security/user-ban/privileged-route';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // VALIDATION SCHEMAS
@@ -238,6 +239,8 @@ export async function GET(
 
     // Admin role check
     if (session.user.role !== 'ADMIN') {
+      // Detection only: it never changes what is answered.
+      await reportInlineAdminDenial(session.user.id).catch(() => undefined);
       return NextResponse.json(
         { error: 'Forbidden: Admin access required' },
         { status: 403 }

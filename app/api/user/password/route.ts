@@ -22,6 +22,10 @@ import {
   getSecurityPreferences,
   formatLocation,
 } from '@/lib/security/device-detection';
+import {
+  reportForwardedSecretGuess,
+  reportSecretGuess,
+} from '@/lib/security/user-ban/guess-signal';
 
 /**
  * Password Change API Route
@@ -60,10 +64,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    // Detection only: it never changes what is answered.
+    const context = { user: session.user, request };
+
     if (shouldUseOperationServiceForUserProfile()) {
-      const { status: opStatus, body: opBody } =
-        await forwardRequestToOperationService(request, '/user/password');
-      return NextResponse.json(opBody, { status: opStatus });
+      try {
+        const { status: opStatus, body: opBody } =
+          await forwardRequestToOperationService(request, '/user/password');
+        return NextResponse.json(opBody, { status: opStatus });
+      } catch (error) {
+        reportForwardedSecretGuess(context, error);
+        throw error;
+      }
     }
 
     // Parse and validate request body
@@ -113,6 +125,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // (rejected above) spends nothing.
     const attempt = await reservePasswordChangeAttempt(user.id);
     if (attempt.blocked) {
+      reportSecretGuess({ ...context, status: 429 });
       const message = 'Too many failed attempts. Please try again later.';
       return NextResponse.json(
         { error: message, message },
@@ -129,6 +142,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       user.password
     );
     if (!isCurrentPasswordValid) {
+      reportSecretGuess({ ...context, status: 401 });
       return NextResponse.json(
         { error: 'Current password is incorrect' },
         { status: 401 }
