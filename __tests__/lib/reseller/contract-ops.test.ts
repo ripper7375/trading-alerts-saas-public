@@ -452,6 +452,10 @@ describe('activateContract refusals (nothing is stored when the request is wrong
     });
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('needs the signed PDF and refuses a file that is not a PDF', async () => {
     await expect(
       activateContract('res1', input, null, 'adm', null)
@@ -603,6 +607,8 @@ describe('activateContract refusals (nothing is stored when the request is wrong
   });
 
   it('a future renewal is SCHEDULED (the cron hands over at the end date)', async () => {
+    // The draft's start date is fixed, so the clock is too: it stays in the future.
+    jest.useFakeTimers({ now: NOW, advanceTimers: true });
     mockDb['resellerContract']!['findUnique']!.mockResolvedValueOnce({
       ...draft,
       renewedFromContractId: 'old',
