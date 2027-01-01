@@ -54,8 +54,13 @@ CurrencyBeacon snapshots expire no later than eight hours after their original
 retrieval or provider-reported time, whichever is earlier. Reusing a retained
 snapshot never resets those timestamps. Frankfurter daily source dates must be
 within seven days to accommodate weekends and holidays; our retained copy is
-still limited to eight hours. Browser state also expires while offline and on
-resume. Complete fixed reference rates provide the final estimate.
+still limited to eight hours. Frankfurter's latest rows can also be dated one
+calendar day ahead of UTC, when a contributing central bank has already published
+the next day's rate. Those rows are accepted and `rateUpdatedAt` is held at the
+current UTC day, so no stored or displayed source time is in the future. Later
+dates are rejected, and CurrencyBeacon times keep a five-minute limit. Browser
+state also expires while offline and on resume. Complete fixed reference rates
+provide the final estimate.
 
 [Frankfurter](https://frankfurter.dev/) is a daily reference-rate fallback;
 falling back to it does not provide intraday market tracking. Hourly caching is

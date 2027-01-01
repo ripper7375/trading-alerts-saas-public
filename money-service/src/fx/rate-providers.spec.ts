@@ -91,6 +91,49 @@ describe('FX provider validation (money-service)', () => {
     });
   });
 
+  // Live answer at 2027-01-01 13:41 UTC: 12 of 15 rows were dated the next day.
+  const mixedDates = (today = '2026-10-13', ahead = '2026-10-14') =>
+    daily().map((row) => ({
+      ...row,
+      date: ['BRL', 'NGN', 'PKR'].includes(row.quote) ? today : ahead,
+    }));
+
+  it.each([
+    '2026-10-13T00:00:00.000Z',
+    '2026-10-13T10:00:00.000Z',
+    '2026-10-13T23:59:59.999Z',
+  ])(
+    'accepts daily rows exactly one calendar day ahead at %s, without a future source time',
+    (clock) => {
+      const nowMs = Date.parse(clock);
+      const today = { rates, rateUpdatedAt: '2026-10-13T00:00:00.000Z' };
+      expect(parseFrankfurter(mixedDates(), nowMs)).toMatchObject(today);
+      expect(parseFrankfurter(mixedDates('2026-10-14'), nowMs)).toMatchObject(
+        today
+      );
+      expect(
+        parseFrankfurter(mixedDates('2026-10-13', '2026-10-15'), nowMs)
+      ).toBeNull();
+    }
+  );
+
+  it('still dates mixed rows by the oldest one and keeps the seven-day limit', () => {
+    const nowMs = Date.parse('2026-10-13T00:00:00Z');
+    expect(parseFrankfurter(mixedDates('2026-10-06'), nowMs)).toMatchObject({
+      rateUpdatedAt: '2026-10-06T00:00:00.000Z',
+    });
+    expect(parseFrankfurter(mixedDates('2026-10-05'), nowMs)).toBeNull();
+  });
+
+  it('keeps the five-minute limit for CurrencyBeacon timestamps', () => {
+    expect(
+      parseCurrencyBeacon(
+        primary({ timestamp: undefined, date: '2026-10-14T00:00:00Z' }),
+        now
+      )
+    ).toBeNull();
+  });
+
   it('rejects incomplete, duplicate, wrong-base, future and stale daily fallback rows', () => {
     const rows = daily();
     expect(parseFrankfurter(rows.slice(1), now)).toBeNull();
@@ -103,7 +146,7 @@ describe('FX provider validation (money-service)', () => {
     ).toBeNull();
     expect(
       parseFrankfurter(
-        rows.map((row) => ({ ...row, date: '2026-10-14' })),
+        rows.map((row) => ({ ...row, date: '2026-10-15' })),
         now
       )
     ).toBeNull();

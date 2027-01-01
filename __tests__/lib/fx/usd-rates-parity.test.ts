@@ -90,6 +90,10 @@ describe('intraday provider contract parity', () => {
     expect(money.FX_MAX_DAILY_RATE_AGE_MS).toBe(
       contract.FX_MAX_DAILY_RATE_AGE_MS
     );
+    expect(money.FX_MAX_DAILY_RATE_LEAD_DAYS).toBe(
+      contract.FX_MAX_DAILY_RATE_LEAD_DAYS
+    );
+    expect(contract.FX_MAX_DAILY_RATE_LEAD_DAYS).toBe(1);
   });
 });
 

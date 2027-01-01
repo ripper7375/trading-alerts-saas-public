@@ -1,6 +1,7 @@
 /** Server-only provider adapters; each successful result is a complete table. */
 import {
   FX_MAX_DAILY_RATE_AGE_MS,
+  FX_MAX_DAILY_RATE_LEAD_DAYS,
   FX_MAX_RETAINED_AGE_MS,
   FX_SUPPORTED_CURRENCIES,
   type FxRateProvider,
@@ -10,6 +11,7 @@ export const CURRENCYBEACON_URL = 'https://api.currencybeacon.com/v1/latest';
 export const FRANKFURTER_URL = 'https://api.frankfurter.dev/v2/rates';
 export const FX_PROVIDER_TIMEOUT_MS = 3000;
 export const FX_MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ProviderSnapshot {
   rates: Record<string, number>;
@@ -125,6 +127,26 @@ export function parseCurrencyBeacon(
   };
 }
 
+/**
+ * Midnight UTC of a daily row's date. Frankfurter dates a row by the newest
+ * central bank in its blend, and some banks publish the next day's rate early,
+ * so a row may be one calendar day ahead. Such a row counts as today's: readers
+ * of the shared table refuse source times in the future.
+ */
+function dailySourceMs(date: unknown, nowMs: number): number | null {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date))
+    return null;
+  const dayMs = utcTimestamp(`${date}T00:00:00.000Z`);
+  const todayMs = Math.floor(nowMs / DAY_MS) * DAY_MS;
+  if (
+    dayMs === null ||
+    dayMs > todayMs + FX_MAX_DAILY_RATE_LEAD_DAYS * DAY_MS ||
+    nowMs - dayMs > FX_MAX_DAILY_RATE_AGE_MS
+  )
+    return null;
+  return Math.min(dayMs, todayMs);
+}
+
 export function parseFrankfurter(
   input: unknown,
   nowMs = Date.now()
@@ -140,15 +162,11 @@ export function parseFrankfurter(
       row.base !== 'USD' ||
       typeof row.quote !== 'string' ||
       !quotes.includes(row.quote as (typeof quotes)[number]) ||
-      Object.prototype.hasOwnProperty.call(rates, row.quote) ||
-      typeof row.date !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(row.date)
+      Object.prototype.hasOwnProperty.call(rates, row.quote)
     )
       return null;
-    const updatedAt = `${row.date}T00:00:00.000Z`;
-    const updatedMs = utcTimestamp(updatedAt);
-    if (updatedMs === null || !validSourceTime('frankfurter', updatedAt, nowMs))
-      return null;
+    const updatedMs = dailySourceMs(row.date, nowMs);
+    if (updatedMs === null) return null;
     rates[row.quote] = row.rate as number;
     oldestMs = Math.min(oldestMs, updatedMs);
   }
