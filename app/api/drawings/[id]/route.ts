@@ -23,6 +23,11 @@ import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
+import {
+  reportingForwarded,
+  reportObjectRefusal,
+  type ObjectContext,
+} from '@/lib/security/user-ban/object-signal';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -34,6 +39,17 @@ interface ApiResponse {
   error?: string;
   message?: string;
 }
+
+const asked = (
+  request: Request,
+  user: { id: string; role?: string | null },
+  objectId: string
+): ObjectContext => ({
+  route: '/api/drawings/[id]',
+  user,
+  request,
+  objectId,
+});
 
 export async function PATCH(
   request: NextRequest,
@@ -59,18 +75,20 @@ export async function PATCH(
         await forwardRequestToOperationService<ApiResponse>(
           request,
           `/drawings/${id}`
-        );
+        ).catch(reportingForwarded(asked(request, session.user, id)));
       return NextResponse.json(opBody, { status: opStatus });
     }
 
     const existing = await prisma.drawing.findUnique({ where: { id } });
     if (!existing) {
+      reportObjectRefusal(asked(request, session.user, id), 404);
       return NextResponse.json(
         { success: false, error: 'Not found' },
         { status: 404 }
       );
     }
     if (existing.userId !== session.user.id) {
+      reportObjectRefusal(asked(request, session.user, id), 403);
       return NextResponse.json(
         { success: false, error: 'Forbidden' },
         { status: 403 }
@@ -146,18 +164,20 @@ export async function DELETE(
         await forwardRequestToOperationService<ApiResponse>(
           request,
           `/drawings/${id}`
-        );
+        ).catch(reportingForwarded(asked(request, session.user, id)));
       return NextResponse.json(opBody, { status: opStatus });
     }
 
     const existing = await prisma.drawing.findUnique({ where: { id } });
     if (!existing) {
+      reportObjectRefusal(asked(request, session.user, id), 404);
       return NextResponse.json(
         { success: false, error: 'Not found' },
         { status: 404 }
       );
     }
     if (existing.userId !== session.user.id) {
+      reportObjectRefusal(asked(request, session.user, id), 403);
       return NextResponse.json(
         { success: false, error: 'Forbidden' },
         { status: 403 }

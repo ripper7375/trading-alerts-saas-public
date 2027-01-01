@@ -230,6 +230,57 @@ const MODE = 'user_ban.mode';
     ).resolves.toBe(2);
   });
 
+  it('records refused objects only from the threshold, once for each kind', async () => {
+    const userId = `pg-${run}-objects`;
+    const refused = (n: number, at: number, kind: string): string => {
+      const ts = start + at * 1_000;
+      return JSON.stringify({
+        v: 1,
+        id: newUbSignalId(ts),
+        ts: new Date(ts).toISOString(),
+        src: 'web-api',
+        ruleId: 'UB-AUTHZ-002',
+        userId,
+        attributable: true,
+        authKind: 'cookie',
+        ctx: { method: 'GET', route: '/api/alerts/[id]', status: 404 },
+        net: { ip: null, ipSource: null },
+        evidence: {
+          field: kind,
+          valueSha256: n.toString(16).padStart(64, '0'),
+        },
+      });
+    };
+    for (let i = 0; i < 14; i += 1) {
+      await engine.process(refused(i, i, 'alert'));
+    }
+    await expect(
+      prisma.securitySignal.count({ where: { userId } })
+    ).resolves.toBe(0);
+
+    for (let i = 14; i < 45; i += 1) {
+      await engine.process(refused(i, i, 'alert'));
+    }
+    for (let i = 0; i < 20; i += 1) {
+      await engine.process(refused(i, 45 + i, 'drawing'));
+    }
+    const rows = await prisma.securitySignal.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(
+      rows.map((r) => [
+        (r.evidence as { field?: string }).field,
+        r.severity,
+        r.points,
+      ])
+    ).toEqual([
+      ['alert', 'HIGH', 40],
+      ['alert', 'CRITICAL', 100],
+      ['drawing', 'HIGH', 40],
+    ]);
+  });
+
   it('stores one signal once, even when it races itself', async () => {
     const userId = `pg-${run}-race`;
     const raw = signal(userId, '/api/admin/users', 1);

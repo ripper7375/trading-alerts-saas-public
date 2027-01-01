@@ -198,10 +198,12 @@ describe('the caps', () => {
     expect(mockXadd).toHaveBeenCalledTimes(20);
   });
 
-  // UB-CODE-001 rises at 60 tries in ten minutes (order UB-6c1), so one burst must reach it.
+  // UB-CODE-001 rises at 60 tries in ten minutes (order UB-6c1) and UB-AUTHZ-002 at 40 objects in
+  // five (order UB-6c2), so one burst must reach each.
   it.each([
     ['UB-AUTH-001', 20],
     ['UB-CODE-001', 60],
+    ['UB-AUTHZ-002', 60],
   ] as const)(
     'publishes at most %s signals: %i a minute for one account',
     async (ruleId, cap) => {

@@ -28,13 +28,16 @@ import { RedisService } from '../../redis/redis.service';
 
 import {
   ATTEMPT_WINDOW_MS,
+  OBJECT_WINDOW_MS,
   ROUTE_WINDOW_MS,
   SCORE_WINDOW_MS,
   VALUE_WINDOW_MS,
   attemptSeverity,
   computeScore,
   countsAttempts,
+  countsObjects,
   countsValues,
+  objectSeverity,
   routeSeverity,
   severityPoints,
   valueSeverity,
@@ -50,10 +53,14 @@ const SETTINGS_TTL_MS = 10_000;
 /** `counted`: noted, with no record of its own. */
 export type ProcessResult = 'stored' | 'counted' | 'duplicate' | 'ignored';
 
-/** Where the tries of a guessing rule stand. */
+/** Where an account stands on a rule that records nothing below a threshold. */
 interface Tries {
+  /** Tries, or for refused objects the different ones, in the window. */
   attempts: number;
   severity: UbSeverity;
+  windowMs: number;
+  /** For refused objects: the kind they are counted in. */
+  kind?: string;
 }
 
 interface RuleSettings {
@@ -98,7 +105,7 @@ export class DetectionEngine {
       return 'ignored';
     }
     let tries: Tries | undefined;
-    if (countsAttempts(envelope.ruleId)) {
+    if (countsAttempts(envelope.ruleId) || countsObjects(envelope.ruleId)) {
       const reached = await this.countTry(envelope);
       if (!reached) return 'counted';
       tries = reached;
@@ -108,7 +115,7 @@ export class DetectionEngine {
       select: { id: true },
     });
     if (stored) return 'duplicate';
-    if (tries && (await this.isRecorded(envelope, tries.severity))) {
+    if (tries && (await this.isRecorded(envelope, tries))) {
       return 'counted';
     }
 
@@ -198,24 +205,49 @@ export class DetectionEngine {
     };
   }
 
-  /** Counts one try of a rule that counts them; null when there is nothing to record. */
+  /**
+   * Counts one try of a rule that counts them, or one refused object; null when there is nothing
+   * to record.
+   */
   private async countTry(envelope: UbSignalEnvelope): Promise<Tries | null> {
     const { ruleId, userId } = envelope;
     if (!envelope.attributable || userId === null) return null;
+    const at = Date.parse(envelope.ts);
+    if (countsObjects(ruleId)) {
+      return this.countObject(envelope, userId, at);
+    }
     const attempts = await this.countDistinct(
       `ub:tries:${ruleId}:${userId}`,
       envelope.id,
-      Date.parse(envelope.ts),
+      at,
       ATTEMPT_WINDOW_MS
     );
     const severity = attemptSeverity(ruleId, attempts);
-    return severity && { attempts, severity };
+    return severity && { attempts, severity, windowMs: ATTEMPT_WINDOW_MS };
   }
 
-  /** Whether this step of the rule is already on record for the account. */
+  /** Different objects of one kind: the emitter names the kind and a digest of the id. */
+  private async countObject(
+    envelope: UbSignalEnvelope,
+    userId: string,
+    at: number
+  ): Promise<Tries | null> {
+    const { field: kind, valueSha256: digest } = envelope.evidence ?? {};
+    if (!kind || !digest) return null;
+    const attempts = await this.countDistinct(
+      `ub:objects:${kind}:${userId}`,
+      digest,
+      at,
+      OBJECT_WINDOW_MS
+    );
+    const severity = objectSeverity(attempts);
+    return severity && { attempts, severity, windowMs: OBJECT_WINDOW_MS, kind };
+  }
+
+  /** Whether this step of the rule, and kind, is already on record for the account. */
   private async isRecorded(
     envelope: UbSignalEnvelope,
-    severity: UbSeverity
+    { severity, windowMs, kind }: Tries
   ): Promise<boolean> {
     const found = await this.prisma.securitySignal.findFirst({
       where: {
@@ -223,8 +255,9 @@ export class DetectionEngine {
         ruleId: envelope.ruleId,
         severity: { in: UB_SEVERITIES.slice(UB_SEVERITIES.indexOf(severity)) },
         createdAt: {
-          gt: new Date(Date.parse(envelope.ts) - ATTEMPT_WINDOW_MS),
+          gt: new Date(Date.parse(envelope.ts) - windowMs),
         },
+        ...(kind && { evidence: { path: ['field'], equals: kind } }),
       },
       select: { id: true },
     });

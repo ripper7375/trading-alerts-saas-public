@@ -19,6 +19,7 @@ import {
   parseJsonBody,
   portalJson,
 } from '@/lib/reseller/portal-api';
+import { reportingMissing } from '@/lib/security/user-ban/object-signal';
 import { REVIEW_MAX_LENGTH } from '@/lib/reseller/review-text';
 import { setReviewReply } from '@/lib/reseller/reviews';
 
@@ -41,7 +42,18 @@ export async function PUT(
     await enforcePortalRateLimit(session.user.id, PORTAL_BUDGETS.reviewReply);
     const input = await parseJsonBody(request, bodySchema);
     const { reviewId } = await params;
-    return portalJson(await setReviewReply(reseller.id, reviewId, input.body));
+    return portalJson(
+      await reportingMissing(
+        setReviewReply(reseller.id, reviewId, input.body),
+        {
+          route: '/api/reseller/reviews/[reviewId]/reply',
+          user: session.user,
+          request,
+          objectId: reviewId,
+        },
+        'Review not found'
+      )
+    );
   } catch (error) {
     return handlePortalError(error, 'PUT /api/reseller/reviews/reply');
   }

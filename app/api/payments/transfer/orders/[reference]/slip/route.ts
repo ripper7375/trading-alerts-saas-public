@@ -17,6 +17,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { reportObjectRefusal } from '@/lib/security/user-ban/object-signal';
 import { reportUpload } from '@/lib/security/user-ban/upload-signal';
 import { notifyAdminOfSlip } from '@/lib/transfer/notify-admin';
 import { attachSlip } from '@/lib/transfer/orders';
@@ -72,6 +73,17 @@ export async function POST(
     await notifyAdminOfSlip(reference);
     return respond(null, 204);
   }
-  if (result.reason === 'NOT_FOUND') return notFound();
+  if (result.reason === 'NOT_FOUND') {
+    reportObjectRefusal(
+      {
+        route: '/api/payments/transfer/orders/[reference]/slip',
+        user: { id: entry.userId, role: entry.role },
+        request,
+        objectId: reference,
+      },
+      404
+    );
+    return notFound();
+  }
   return respond({ code: result.reason }, STATUS[result.reason] ?? 400);
 }

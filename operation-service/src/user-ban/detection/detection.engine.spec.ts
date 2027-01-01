@@ -548,3 +548,165 @@ describe('rules that wait for a number of tries (order UB-6c1)', () => {
     }
   });
 });
+
+describe('refused objects (order UB-6c2)', () => {
+  /** The digest an emitter sends for the object with this number. */
+  const digest = (n: number): string => n.toString(16).padStart(64, '0');
+
+  /** One refused request for object `n` of a kind, `at` seconds after the start. */
+  function refused(
+    n: number,
+    at = 0,
+    kind = 'alert',
+    over: Record<string, unknown> = {}
+  ): string {
+    return signal('/api/alerts/[id]', at, {
+      ruleId: 'UB-AUTHZ-002',
+      evidence: { field: kind, valueSha256: digest(n) },
+      ...over,
+    });
+  }
+
+  /** Different objects `first`..`first + count - 1`, one a second from `from`. */
+  async function ask(
+    engine: DetectionEngine,
+    count: number,
+    {
+      first = 0,
+      from = 0,
+      kind = 'alert',
+      over = {},
+    }: {
+      first?: number;
+      from?: number;
+      kind?: string;
+      over?: Record<string, unknown>;
+    } = {}
+  ): Promise<string[]> {
+    const results: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      results.push(
+        await engine.process(refused(first + i, from + i, kind, over))
+      );
+    }
+    return results;
+  }
+
+  it('stores nothing for fourteen different objects', async () => {
+    const { engine, rows } = setup();
+    const results = await ask(engine, 14);
+    expect(new Set(results)).toEqual(new Set(['counted']));
+    expect(rows).toHaveLength(0);
+  });
+
+  it('records the fifteenth different object within five minutes, as HIGH', async () => {
+    const { engine, rows } = setup();
+    const results = await ask(engine, 15);
+    expect(results[14]).toBe('stored');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: 'user-1',
+      ruleId: 'UB-AUTHZ-002',
+      severity: 'HIGH',
+      points: 40,
+      mode: 'shadow',
+      route: '/api/alerts/[id]',
+    });
+    expect(rows[0]!.evidence).toEqual({
+      field: 'alert',
+      valueSha256: digest(14),
+      verdict: 'none',
+      score: 40,
+      attempts: 15,
+    });
+  });
+
+  it('counts one object once, however often it is asked for', async () => {
+    const { engine, rows } = setup();
+    for (let i = 0; i < 15; i += 1) await engine.process(refused(1, i));
+    expect(rows).toHaveLength(0);
+  });
+
+  it('reaches CRITICAL, which would ban, at the fortieth', async () => {
+    const { engine, rows } = setup();
+    await ask(engine, 39);
+    expect(rows.map((row) => row.severity)).toEqual(['HIGH']);
+    await ask(engine, 1, { first: 39, from: 39 });
+    expect(rows.map((row) => row.severity)).toEqual(['HIGH', 'CRITICAL']);
+    expect(rows[1]!.evidence).toMatchObject({
+      verdict: 'would_ban',
+      attempts: 40,
+    });
+  });
+
+  it('records a step once in five minutes, however long it goes on', async () => {
+    const { engine, rows } = setup();
+    await ask(engine, 200);
+    expect(rows.map((row) => row.severity)).toEqual(['HIGH', 'CRITICAL']);
+  });
+
+  it('does not count objects asked for more than five minutes ago', async () => {
+    const { engine, rows } = setup();
+    await ask(engine, 14);
+    await ask(engine, 1, { first: 14, from: 320 });
+    expect(rows).toHaveLength(0);
+  });
+
+  it('records it again when it is still going on five minutes later', async () => {
+    const { engine, rows } = setup();
+    await ask(engine, 15);
+    await ask(engine, 15, { first: 100, from: 400 });
+    expect(rows.map((row) => row.severity)).toEqual(['HIGH', 'HIGH']);
+  });
+
+  it('counts each kind of object apart, and records each', async () => {
+    const { engine, rows } = setup();
+    await ask(engine, 10, { kind: 'alert' });
+    await ask(engine, 10, { kind: 'drawing', from: 20 });
+    expect(rows).toHaveLength(0);
+    await ask(engine, 5, { first: 10, from: 40, kind: 'alert' });
+    await ask(engine, 5, { first: 10, from: 50, kind: 'drawing' });
+    expect(
+      rows.map((row) => (row.evidence as { field?: string }).field)
+    ).toEqual(['alert', 'drawing']);
+  });
+
+  it('counts each account apart', async () => {
+    const { engine, rows } = setup();
+    await ask(engine, 10);
+    await ask(engine, 10, { first: 50, over: { userId: 'user-2' } });
+    expect(rows).toHaveLength(0);
+  });
+
+  it('stores nothing for requests that are charged to nobody', async () => {
+    const { engine, rows, redis } = setup();
+    await ask(engine, 40, { over: { userId: null, attributable: false } });
+    expect(rows).toHaveLength(0);
+    expect(redis.sets.size).toBe(0);
+  });
+
+  it('counts nothing for a signal that names no object', async () => {
+    const { engine, rows, redis } = setup();
+    await ask(engine, 20, { over: { evidence: undefined } });
+    expect(rows).toHaveLength(0);
+    expect(redis.sets.size).toBe(0);
+  });
+
+  it('keeps nothing and counts nothing while the mode is off', async () => {
+    const { engine, rows, redis } = setup({});
+    await ask(engine, 50);
+    expect(rows).toHaveLength(0);
+    expect(redis.sets.size).toBe(0);
+  });
+
+  it('can be switched off by its family or by the rule', async () => {
+    for (const config of [
+      { ...SHADOW, 'user_ban.mode.family.AUTHZ': 'off' },
+      { ...SHADOW, 'user_ban.rule.UB-AUTHZ-002.enabled': 'false' },
+    ]) {
+      const { engine, rows } = setup(config);
+      await ask(engine, 40);
+      expect(rows).toHaveLength(0);
+    }
+  });
+});

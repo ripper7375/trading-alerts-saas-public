@@ -18,6 +18,7 @@ import {
   parseJsonBody,
   portalJson,
 } from '@/lib/reseller/portal-api';
+import { reportingMissing } from '@/lib/security/user-ban/object-signal';
 import {
   APPEAL_MESSAGE_MAX,
   APPEAL_MESSAGE_MIN,
@@ -47,7 +48,16 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     await enforcePortalRateLimit(userId, PORTAL_BUDGETS.caseAppeal);
     const { message } = await parseJsonBody(request, bodySchema);
     const { caseId } = await params;
-    await fileAppeal({ caseId, userId, message });
+    await reportingMissing(
+      fileAppeal({ caseId, userId, message }),
+      {
+        route: '/api/reseller/problem-cases/[caseId]/appeal',
+        user: { id: userId, role: session.user.role },
+        request,
+        objectId: caseId,
+      },
+      'Case not found'
+    );
     return portalJson({ ok: true }, 201);
   } catch (error) {
     return handlePortalError(

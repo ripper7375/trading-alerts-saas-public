@@ -18,6 +18,11 @@ import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
+import {
+  reportingForwarded,
+  reportObjectRefusal,
+  type ObjectContext,
+} from '@/lib/security/user-ban/object-signal';
 
 /**
  * Zod schema for updating an alert
@@ -34,6 +39,17 @@ const updateAlertSchema = z.object({
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
+
+const asked = (
+  request: Request,
+  user: { id: string; role?: string | null },
+  objectId: string
+): ObjectContext => ({
+  route: '/api/alerts/[id]',
+  user,
+  request,
+  objectId,
+});
 
 /**
  * GET /api/alerts/[id]
@@ -63,7 +79,7 @@ export async function GET(
       const { status: opStatus, body } = await forwardRequestToOperationService(
         request,
         `/alerts/${id}`
-      );
+      ).catch(reportingForwarded(asked(request, session.user, id)));
       return NextResponse.json(body, { status: opStatus });
     }
 
@@ -86,6 +102,7 @@ export async function GET(
     });
 
     if (!alert) {
+      reportObjectRefusal(asked(request, session.user, id), 404);
       return NextResponse.json(
         { error: 'Alert not found', code: 'ALERT_NOT_FOUND' },
         { status: 404 }
@@ -94,6 +111,7 @@ export async function GET(
 
     // Verify ownership
     if (alert.userId !== session.user.id) {
+      reportObjectRefusal(asked(request, session.user, id), 403);
       return NextResponse.json(
         { error: 'Forbidden', code: 'FORBIDDEN' },
         { status: 403 }
@@ -144,7 +162,7 @@ export async function PATCH(
       const { status: opStatus, body } = await forwardRequestToOperationService(
         request,
         `/alerts/${opId}`
-      );
+      ).catch(reportingForwarded(asked(request, session.user, opId)));
       return NextResponse.json(body, { status: opStatus });
     }
 
@@ -185,6 +203,7 @@ export async function PATCH(
     });
 
     if (!existingAlert) {
+      reportObjectRefusal(asked(request, session.user, id), 404);
       return NextResponse.json(
         { error: 'Alert not found', code: 'ALERT_NOT_FOUND' },
         { status: 404 }
@@ -192,6 +211,7 @@ export async function PATCH(
     }
 
     if (existingAlert.userId !== session.user.id) {
+      reportObjectRefusal(asked(request, session.user, id), 403);
       return NextResponse.json(
         { error: 'Forbidden', code: 'FORBIDDEN' },
         { status: 403 }
@@ -320,7 +340,7 @@ export async function DELETE(
       const { status: opStatus, body } = await forwardRequestToOperationService(
         request,
         `/alerts/${id}`
-      );
+      ).catch(reportingForwarded(asked(request, session.user, id)));
       return NextResponse.json(body, { status: opStatus });
     }
 
@@ -331,6 +351,7 @@ export async function DELETE(
     });
 
     if (!existingAlert) {
+      reportObjectRefusal(asked(request, session.user, id), 404);
       return NextResponse.json(
         { error: 'Alert not found', code: 'ALERT_NOT_FOUND' },
         { status: 404 }
@@ -338,6 +359,7 @@ export async function DELETE(
     }
 
     if (existingAlert.userId !== session.user.id) {
+      reportObjectRefusal(asked(request, session.user, id), 403);
       return NextResponse.json(
         { error: 'Forbidden', code: 'FORBIDDEN' },
         { status: 403 }

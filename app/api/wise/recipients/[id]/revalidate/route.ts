@@ -27,6 +27,7 @@ import {
   revalidateWiseRecipient,
 } from '@/lib/money-service/routes';
 import type { WiseRecipientSummary } from '@/lib/money-service/wise-types';
+import { reportingForwarded } from '@/lib/security/user-ban/object-signal';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -50,7 +51,17 @@ export async function POST(
 
     const { id } = await params;
 
-    const data = await revalidateWiseRecipient<WiseRecipientSummary>(token, id);
+    const data = await revalidateWiseRecipient<WiseRecipientSummary>(
+      token,
+      id
+    ).catch(
+      reportingForwarded({
+        route: '/api/wise/recipients/[id]/revalidate',
+        user: session.user,
+        request,
+        objectId: id,
+      })
+    );
 
     return NextResponse.json(data);
   } catch (error) {

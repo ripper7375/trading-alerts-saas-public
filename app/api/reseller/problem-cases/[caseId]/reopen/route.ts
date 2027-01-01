@@ -16,6 +16,7 @@ import {
   handlePortalError,
   portalJson,
 } from '@/lib/reseller/portal-api';
+import { reportingMissing } from '@/lib/security/user-ban/object-signal';
 import { reopenCase } from '@/lib/reseller/problem-cases';
 
 export const runtime = 'nodejs';
@@ -25,7 +26,7 @@ interface RouteContext {
   params: Promise<{ caseId: string }>;
 }
 
-export async function POST(_request: NextRequest, { params }: RouteContext) {
+export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
     const session = await getServerSession(authOptions);
     const userId = session?.user?.id;
@@ -34,7 +35,16 @@ export async function POST(_request: NextRequest, { params }: RouteContext) {
     }
     await enforcePortalRateLimit(userId, PORTAL_BUDGETS.caseAppeal);
     const { caseId } = await params;
-    await reopenCase({ caseId, userId });
+    await reportingMissing(
+      reopenCase({ caseId, userId }),
+      {
+        route: '/api/reseller/problem-cases/[caseId]/reopen',
+        user: { id: userId, role: session.user.role },
+        request,
+        objectId: caseId,
+      },
+      'Case not found'
+    );
     return portalJson({ ok: true });
   } catch (error) {
     return handlePortalError(
