@@ -3331,3 +3331,536 @@ model ResellerWiseTransfer {
 
   @@index([currentState])
 }
+
+// ─── Remittance Agent (Milestone 1a) ────────────────────────────────────────────────────────────
+// Local agents collect one 30-day PRO pass in the customer's own currency against a balance they
+// funded in advance. Separate from the Reseller program: no shared table, key or price.
+//
+// Conventions: every status and type is a String held by a named CHECK in the migration; no money,
+// price, fee, rate, cap, TTL or SLA column has a @default (each figure is copied in); ids of User,
+// Subscription and Payment are plain scalars with no relation. Partial and expression unique indexes,
+// CHECKs and triggers live only in
+// prisma/migrations/20270102000000_add_remittance_tables/migration.sql: Prisma cannot express them.
+// money-service mirrors every model here except RemittanceTreasuryLedgerEntry; the copy is held by
+// __tests__/lib/remittance/remittance-schema-sync.test.ts.
+
+/// One country the program can sell in: its switch, limits and time windows. Rows are written by an
+/// admin; a missing row means the country is closed.
+model RemittanceCountryConfig {
+  countryCode String  @id // ISO 3166-1 alpha-2, upper case
+  enabled     Boolean @default(false)
+
+  currencyCode           String
+  fxRiskTier             String // 'TIER_1' | 'TIER_2' | 'TIER_3'
+  fxBufferPct            Decimal  @db.Decimal(6, 4)
+  allowedSettlementRails String[] // of 'USDT' | 'WISE_BUSINESS' | 'TH_BANK_DIRECT'
+  thailandRoutingMode    String? // TH only: 'DIRECT_ONLY' | 'AGENT_ONLY' | 'HYBRID_OVERFLOW'
+
+  agentFeePctOverride Decimal? @db.Decimal(6, 4) // 10..20; null = SystemConfig remittance_fee_pct
+  maxDeficitCapUsd    Decimal  @db.Decimal(12, 2) // the only deficit cap of the fair queue
+  minTopupBatchUsd    Decimal  @db.Decimal(12, 2)
+
+  paymentTtlMinutes    Int
+  slaOperatingSeconds  Int
+  urgentGraceSeconds   Int
+  appealWindowBusDays  Int // also how long the limits of a force-deducted pass last
+  requiresUniqueCode   Boolean @default(false)
+  newPayeeAffinityDays Int
+  railRulesJson        Json
+
+  updatedBy String
+  updatedAt DateTime @updatedAt
+
+  queue  RemittanceCountryQueue?
+  agents RemittanceAgent[]
+  orders RemittanceOrder[]
+}
+
+/// The fair queue of one country. Its row is locked first by every path that assigns an order or
+/// changes a deficit, so those paths run one at a time per country.
+model RemittanceCountryQueue {
+  countryCode String                  @id
+  country     RemittanceCountryConfig @relation(fields: [countryCode], references: [countryCode], onDelete: Restrict)
+
+  minHealthyAgents        Int
+  totalAssignedCount      BigInt  @default(0)
+  totalConfirmedVolumeUsd Decimal @db.Decimal(16, 2)
+  lastAssignedAgentId     String?
+
+  updatedAt DateTime @updatedAt
+}
+
+/// A contracted local agent. Personal data is encrypted in kycDetailsEncrypted.
+model RemittanceAgent {
+  id          String                  @id @default(cuid())
+  userId      String                  @unique // logical reference to User.id (no FK)
+  agentHandle String                  @unique
+  countryCode String
+  country     RemittanceCountryConfig @relation(fields: [countryCode], references: [countryCode], onDelete: Restrict)
+
+  legalName  String
+  entityName String?
+
+  status       String @default("APPLICANT") // 'APPLICANT' | 'ACTIVE' | 'SUSPENDED' | 'TERMINATING' | 'TERMINATED'
+  creditTier   String // 'A' | 'B' | 'C' | 'REJECTED'
+  staticScore  Int
+  dynamicScore Int
+
+  isOnline        Boolean @default(false)
+  acceptsOffHours Boolean @default(false)
+  slaPaused       Boolean @default(false)
+  adminPaused     Boolean @default(false)
+
+  timezone           String // IANA
+  operatingHoursJson Json
+  holidaysJson       Json
+
+  maxConcurrentTickets   Int
+  hardCapPendingUsdt     Decimal   @db.Decimal(18, 6)
+  replenishThresholdUsdt Decimal   @db.Decimal(18, 6)
+  fairnessWeight         Decimal   @default(1) @db.Decimal(5, 2)
+  fairnessDeficitUsd     Decimal   @db.Decimal(14, 2)
+  lastAssignedAt         DateTime?
+  completedVolumeUsd30d  Decimal   @db.Decimal(14, 2)
+
+  clawbackHoldDays       Int
+  terminationNoticeAt    DateTime?
+  terminationEffectiveAt DateTime?
+
+  agreementTemplateVersion String
+  agreementLang            String
+  agreementPdfR2Key        String?
+  agreementSha256          String?
+  signedAt                 DateTime?
+  kycDetailsEncrypted      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  wallet        RemittanceAgentWallet?
+  railAccounts  RemittanceAgentRailAccount[]
+  ledgerEntries RemittanceLedgerEntry[]
+  topups        RemittanceAgentTopup[]
+  withdrawals   RemittanceAgentWithdrawal[]
+  orders        RemittanceOrder[]
+  appeals       RemittanceDisputeAppeal[]
+  creditReviews RemittanceAgentCreditReview[]
+
+  @@index([countryCode, status, isOnline])
+}
+
+/// A bank or e-wallet account an agent receives customers' money on. The account number is encrypted.
+model RemittanceAgentRailAccount {
+  id      String          @id @default(cuid())
+  agentId String
+  agent   RemittanceAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  countryCode                String
+  railCode                   String // validated against the country's railRulesJson
+  bankOrWalletName           String
+  holderNameLegal            String
+  accountIdentifierEncrypted String
+  displayLabelMasked         String
+  extraMetaEncrypted         String?
+  kycTierLabel               String?
+  accountAgeMonths           Int?
+
+  dailyReceiveLimitLocal   Decimal? @db.Decimal(16, 2)
+  monthlyReceiveLimitLocal Decimal? @db.Decimal(16, 2)
+  usedTodayLocal           Decimal  @db.Decimal(16, 2)
+  usedMonthLocal           Decimal  @db.Decimal(16, 2)
+
+  status              String    @default("DRAFT") // 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'FROZEN' | 'RETIRED'
+  microTestVerifiedAt DateTime?
+  lastUsedAt          DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders RemittanceOrder[]
+
+  @@index([agentId, countryCode, status])
+}
+
+/// An agent's balance in three buckets, none of which may go below zero (CHECK). A cached total of
+/// RemittanceLedgerEntry, reconciled daily.
+model RemittanceAgentWallet {
+  agentId String          @id
+  agent   RemittanceAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  lockedDepositUsdt       Decimal @db.Decimal(18, 6)
+  availableFloatUsdt      Decimal @db.Decimal(18, 6)
+  pendingReservedUsdt     Decimal @db.Decimal(18, 6)
+  unpaidCommissionMemoUsd Decimal @db.Decimal(14, 2)
+
+  version          Int       @default(0)
+  lastReconciledAt DateTime?
+  updatedAt        DateTime  @updatedAt
+}
+
+/// One movement of one bucket. Append-only: a trigger refuses UPDATE, DELETE and TRUNCATE. A
+/// correction is a new row; one debit can be reversed once (partial unique index).
+model RemittanceLedgerEntry {
+  id      String          @id @default(cuid())
+  agentId String
+  agent   RemittanceAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  entryType        String // 14 types, see remittance_ledger_entry_type_chk
+  bucket           String // 'LOCKED' | 'FLOAT' | 'PENDING' | 'MEMO'
+  deltaUsdt        Decimal @db.Decimal(18, 6)
+  balanceAfterUsdt Decimal @db.Decimal(18, 6)
+
+  orderId           String?
+  order             RemittanceOrder?           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  topupId           String?
+  topup             RemittanceAgentTopup?      @relation(fields: [topupId], references: [id], onDelete: Restrict)
+  withdrawalId      String?
+  withdrawal        RemittanceAgentWithdrawal? @relation(fields: [withdrawalId], references: [id], onDelete: Restrict)
+  reversalOfEntryId String?
+  reversalOfEntry   RemittanceLedgerEntry?     @relation("RemittanceLedgerReversal", fields: [reversalOfEntryId], references: [id], onDelete: Restrict)
+  reversedBy        RemittanceLedgerEntry[]    @relation("RemittanceLedgerReversal")
+
+  actorType      String // 'SYSTEM' | 'AGENT' | 'ADMIN' | 'CRON' | 'AUTO_VERIFY'
+  actorId        String?
+  idempotencyKey String  @unique // '<entityId>:<entryType>:<bucket>'
+  reason         String?
+  metadataJson   Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([agentId, createdAt])
+  @@index([orderId])
+  @@index([topupId])
+  @@index([withdrawalId])
+}
+
+/// Money an agent sent to fund the balance. The declared transfer is sealed from creation, the
+/// credited amounts once CONFIRMED. One transfer can be claimed once (partial unique index).
+model RemittanceAgentTopup {
+  id             String          @id @default(cuid())
+  agentId        String
+  agent          RemittanceAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  batchReference String          @unique
+
+  rail                    String // 'USDT' | 'WISE_BUSINESS' | 'TH_BANK_DIRECT'
+  network                 String? // USDT only, and then required: 'TRC20' | 'BEP20' | 'ARBITRUM' | 'POLYGON'
+  txHashOrProviderRef     String
+  sourceAddressOrAccount  String?
+  destinationAddressOrRef String
+
+  expectedUsdValue      Decimal  @db.Decimal(14, 2)
+  localAmountSent       Decimal? @db.Decimal(16, 2)
+  localCurrency         String?
+  appliedFxRate         Decimal? @db.Decimal(18, 8)
+  transferFeeUsd        Decimal  @db.Decimal(12, 2)
+  netReceivedUsdt       Decimal? @db.Decimal(18, 6)
+  varianceUsd           Decimal? @db.Decimal(14, 2)
+  allocatedToLockedUsdt Decimal  @db.Decimal(18, 6)
+  allocatedToFloatUsdt  Decimal  @db.Decimal(18, 6)
+
+  confirmations Int?
+  kytStatus     String // 'NOT_REQUIRED' | 'PENDING' | 'CLEAN' | 'FLAGGED'
+  invoiceR2Key  String?
+
+  status     String    @default("SUBMITTED") // 'SUBMITTED' | 'VERIFYING' | 'CONFIRMED' | 'REJECTED' | 'KYT_HOLD'
+  verifiedBy String?
+  verifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ledgerEntries RemittanceLedgerEntry[]
+
+  @@index([agentId, status])
+  @@index([status, createdAt])
+}
+
+/// A payout of an agent's own balance. The destination is encrypted.
+model RemittanceAgentWithdrawal {
+  id      String          @id @default(cuid())
+  agentId String
+  agent   RemittanceAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  bucketSource         String // 'FLOAT' | 'LOCKED'
+  requestedUsdt        Decimal   @db.Decimal(18, 6)
+  feeUsdt              Decimal   @db.Decimal(18, 6)
+  netSentUsdt          Decimal?  @db.Decimal(18, 6)
+  rail                 String // 'USDT' | 'WISE_BUSINESS'
+  network              String? // USDT only, and then required
+  destinationEncrypted String
+  clawbackHoldUntil    DateTime?
+
+  status       String    @default("REQUESTED") // 'REQUESTED' | 'APPROVED' | 'PAID' | 'REJECTED' | 'CANCELLED'
+  txHashOrRef  String?
+  approvedBy   String?
+  approvedAt   DateTime?
+  paidAt       DateTime?
+  rejectReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ledgerEntries RemittanceLedgerEntry[]
+
+  @@index([agentId, status])
+  @@index([status, createdAt])
+}
+
+/// One customer ticket for one 30-day pass. The quote is sealed from creation. `reserveState` says
+/// whether the agent's float is still held: a DISPUTED order can be either, so never infer it from
+/// `status`. A customer has at most one HELD order (partial unique index).
+model RemittanceOrder {
+  id          String                  @id @default(cuid())
+  reference   String                  @unique
+  userId      String // logical reference to User.id (no FK)
+  countryCode String
+  country     RemittanceCountryConfig @relation(fields: [countryCode], references: [countryCode], onDelete: Restrict)
+  entrySource String // 'FB' | 'IG' | 'X' | 'TT' | 'WEB' | 'OTHER'
+
+  planType                 String // 'MONTHLY' only (CHECK)
+  subscriptionDurationDays Int // 28..31 (CHECK)
+  retailPriceUsd           Decimal  @db.Decimal(10, 2)
+  remittanceFeePctSnapshot Decimal  @db.Decimal(6, 4) // 10..20 (CHECK)
+  agentSettlementDebitUsdt Decimal  @db.Decimal(18, 6)
+  localCurrency            String
+  localAmountQuoted        Decimal  @db.Decimal(16, 2)
+  actualReceivedLocal      Decimal? @db.Decimal(16, 2) // what the agent says arrived, on a mismatch
+  uniqueCodeOffset         Int?
+  fxRate                   Decimal  @db.Decimal(18, 8)
+  fxAsOf                   DateTime
+  fxBufferPctSnapshot      Decimal  @db.Decimal(6, 4)
+
+  assignedAgentId        String
+  assignedAgent          RemittanceAgent            @relation(fields: [assignedAgentId], references: [id], onDelete: Restrict)
+  assignedRailAccountId  String
+  assignedRailAccount    RemittanceAgentRailAccount @relation(fields: [assignedRailAccountId], references: [id], onDelete: Restrict)
+  queueShareSnapshotJson Json // the deficit changes as applied (after the cap), for an exact reversal
+
+  status       String // 'WAITING_PAYMENT' | 'UNDER_REVIEW' | 'PENDING_CLEARING' | 'DISPUTED' | 'URGENT_DISPUTE' | 'CONFIRMED' | 'EXPIRED' | 'REJECTED' | 'APPEAL_REVOKED'
+  reserveState String // 'HELD' | 'RELEASED' | 'SETTLED'
+
+  paymentExpiresAt     DateTime // not sealed: bring it forward to close a ticket, the expiry job releases the float
+  proofUploadedAt      DateTime?
+  slaDeadlineAt        DateTime?
+  slaPausedAt          DateTime?
+  slaPausedSeconds     Int       @default(0)
+  pendingClearingUntil DateTime?
+  urgentEscalatedAt    DateTime?
+
+  confirmedByType String? // 'AGENT' | 'AUTO_VERIFY' | 'ADMIN_CONFIRM' | 'ADMIN_FORCE_DEDUCT'
+  confirmedById   String? // null only for AUTO_VERIFY
+  confirmedAt     DateTime?
+
+  provisionalUntil             DateTime?
+  appealDeadlineAt             DateTime?
+  subscriptionPrevExpiresAt    DateTime?
+  subscriptionGrantedExpiresAt DateTime?
+
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  uploadIntents RemittanceProofUploadIntent[]
+  proofs        RemittancePaymentProof[]
+  appeals       RemittanceDisputeAppeal[]
+  ledgerEntries RemittanceLedgerEntry[]
+
+  @@index([status, paymentExpiresAt])
+  @@index([status, slaDeadlineAt])
+  @@index([assignedAgentId, status])
+  @@index([userId, createdAt])
+}
+
+/// A payment slip or bank PDF. The file is deleted after the retention period (r2Key = null).
+model RemittancePaymentProof {
+  id             String          @id @default(cuid())
+  orderId        String
+  order          RemittanceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  uploaderUserId String // logical reference to User.id (no FK)
+
+  r2Key      String?
+  mimeType   String
+  byteSize   Int
+  sha256Hash String
+  phash      String?
+  dhash      String?
+
+  countryCode           String
+  railCode              String
+  referenceIdRaw        String
+  referenceIdNormalized String
+  declaredPaidAt        DateTime
+  consentAt             DateTime
+
+  isLateProof             Boolean @default(false)
+  isDuplicateSuspect      Boolean @default(false)
+  matchedDuplicateProofId String?
+
+  ocrResultJson      Json?
+  forensicFlagsJson  Json?
+  officialVerifyJson Json?
+  riskScore          Int?
+  riskTier           String? // 'LOW' | 'MEDIUM' | 'HIGH'
+  verifiedStatus     String  @default("PENDING") // 'PENDING' | 'SCORED' | 'WORKER_FAILED'
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([sha256Hash])
+}
+
+/// What is kept of a slip after the file is gone: hashes and layout only, no personal data. Ids are
+/// scalars, so the row outlives what it came from.
+model RemittanceSlipFingerprint {
+  id      String @id @default(cuid())
+  proofId String @unique
+  orderId String
+
+  countryCode       String
+  bankAppCode       String?
+  sha256Hash        String
+  phash             String?
+  dhash             String?
+  refIdHash         String
+  ocrAmountMatch    Boolean?
+  forensicFlagsJson Json?
+  layoutProfileJson Json?
+  uiTemplateVersion String?
+
+  verdictLabel String // 'CONFIRMED_GENUINE' | 'CONFIRMED_FAKE' | 'REUSED' | 'UNKNOWN'
+  verifiedAt   DateTime
+
+  @@index([sha256Hash])
+  @@index([verdictLabel, countryCode])
+}
+
+/// A dispute, or an agent's appeal after a force-deduct.
+model RemittanceDisputeAppeal {
+  id      String          @id @default(cuid())
+  orderId String
+  order   RemittanceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  agentId String
+  agent   RemittanceAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  raisedByRole  String // 'AGENT' | 'CUSTOMER' | 'ADMIN' | 'SYSTEM_SLA'
+  kind          String // 'PAYMENT_DISPUTE' | 'AMOUNT_MISMATCH' | 'POST_FORCE_DEDUCT_APPEAL' | 'BANK_LIEN_CLAIM'
+  reasonCode    String
+  notes         String?
+  evidenceR2Key String?
+  evidenceType  String? // 'BANK_STATEMENT_PDF' | 'SCREEN_RECORDING' | 'OFFICIAL_CEP' | 'LIEN_NOTICE'
+
+  status            String  @default("OPEN") // 'OPEN' | 'UNDER_INVESTIGATION' | 'FROZEN_INCONCLUSIVE' | 'APPROVED' | 'DENIED' | 'WITHDRAWN'
+  resolutionSummary String?
+  resolvedByAdminId String?
+
+  reversalLedgerEntryIds String[] @default([]) // one refund row per debited bucket
+  rollbackOutcome        String   @default("NONE") // 'NONE' | 'ROLLED_BACK' | 'MANUAL_REVIEW'
+  banHandoffStatus       String   @default("NONE") // 'NONE' | 'PENDING' | 'COMPLETED' | 'FAILED'
+  userBanCaseId          String? // logical reference to UserBanCase (no FK)
+
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([orderId])
+  @@index([agentId, status])
+  @@index([status, createdAt])
+  @@index([banHandoffStatus])
+}
+
+/// Why an agent holds its credit tier: one row per review.
+model RemittanceAgentCreditReview {
+  id      String          @id @default(cuid())
+  agentId String
+  agent   RemittanceAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  reviewType           String // 'ONBOARDING' | 'PERIODIC' | 'DYNAMIC_ALERT'
+  staticScore          Int?
+  dynamicScore         Int?
+  scoreBreakdownJson   Json
+  creditBureauName     String?
+  bureauRefHash        String?
+  videoCallCompletedAt DateTime?
+  kycDocsR2Prefix      String?
+  kycDeleteAfter       DateTime?
+
+  decision        String // 'APPROVED_A' | 'APPROVED_B' | 'APPROVED_C' | 'HOLD' | 'REJECT'
+  reviewerAdminId String
+  notes           String?
+
+  createdAt DateTime @default(now())
+
+  @@index([agentId, createdAt])
+}
+
+/// DavinTrade's own treasury movements, imported from exchange and Wise exports for reconciliation
+/// and Thai accounting. Separate from BinanceThLedgerEntry. No money_svc grant and no money-service
+/// mirror until the import ships (Milestone 3 brings both).
+model RemittanceTreasuryLedgerEntry {
+  id String @id @default(cuid())
+
+  direction   String // 'DEPOSIT' | 'OFFRAMP_OUT' | 'EXCHANGE_TRANSFER' | 'WISE_IN' | 'WISE_OUT'
+  rail        String // 'USDT' | 'WISE_BUSINESS' | 'TH_BANK'
+  network     String? // USDT only, and then required
+  asset       String
+  amount      Decimal  @db.Decimal(20, 8)
+  fee         Decimal? @db.Decimal(20, 8)
+  txHashOrRef String
+  valueThb    Decimal? @db.Decimal(14, 2)
+  valueUsd    Decimal? @db.Decimal(14, 2)
+  txDateUtc   DateTime
+
+  matchStatus         String // 'MATCHED_TOPUP' | 'MATCHED_WITHDRAWAL' | 'TREASURY_HOP' | 'UNMATCHED' | 'NEEDS_REVIEW'
+  matchedTopupId      String?
+  matchedWithdrawalId String?
+  importBatchId       String?
+  uploadedBy          String
+
+  createdAt DateTime @default(now())
+
+  @@index([matchStatus, txDateUtc])
+  @@index([importBatchId])
+}
+
+/// Who did what. Append-only: a trigger lets through only the later removal of `ipAddress`.
+model RemittanceAuditLog {
+  id String @id @default(cuid())
+
+  actorRole     String // 'ADMIN' | 'AGENT' | 'CUSTOMER' | 'SYSTEM_CRON' | 'WORKER'
+  actorId       String?
+  action        String
+  entityType    String
+  entityId      String
+  stepUpJtiHash String?
+  ipAddress     String?
+  reason        String?
+  beforeJson    Json?
+  afterJson     Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+/// One presigned upload URL. Used once (`consumedAt`); an unused one leaves an object the retention
+/// job deletes.
+model RemittanceProofUploadIntent {
+  id             String          @id @default(cuid())
+  orderId        String
+  order          RemittanceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  uploaderUserId String // logical reference to User.id (no FK)
+
+  purpose       String // 'CUSTOMER_PROOF' | 'LATE_PROOF' | 'AGENT_APPEAL_EVIDENCE'
+  objectKey     String    @unique
+  contentType   String
+  declaredBytes Int
+  expiresAt     DateTime
+  consumedAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([consumedAt, createdAt])
+}
