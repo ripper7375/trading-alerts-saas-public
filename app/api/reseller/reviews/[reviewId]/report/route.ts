@@ -19,6 +19,7 @@ import {
   parseJsonBody,
   portalJson,
 } from '@/lib/reseller/portal-api';
+import { reportingMissing } from '@/lib/security/user-ban/object-signal';
 import { REVIEW_REASONS, reportReview } from '@/lib/reseller/reviews';
 
 export const runtime = 'nodejs';
@@ -44,11 +45,15 @@ export async function POST(
     const input = await parseJsonBody(request, bodySchema);
     const { reviewId } = await params;
     return portalJson(
-      await reportReview(
-        reseller.id,
-        reviewId,
-        input.reason,
-        input.note || null
+      await reportingMissing(
+        reportReview(reseller.id, reviewId, input.reason, input.note || null),
+        {
+          route: '/api/reseller/reviews/[reviewId]/report',
+          user: session.user,
+          request,
+          objectId: reviewId,
+        },
+        'Review not found'
       )
     );
   } catch (error) {

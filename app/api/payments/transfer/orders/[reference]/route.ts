@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { reportObjectRefusal } from '@/lib/security/user-ban/object-signal';
 import { getOrderForOwner } from '@/lib/transfer/orders';
 import { orderView } from '@/lib/transfer/order-view';
 import { gate, notFound, respond } from '@/lib/transfer/route-helpers';
@@ -31,6 +32,17 @@ export async function GET(
 
   const { reference } = await params;
   const order = await getOrderForOwner(reference, entry.userId);
-  if (!order) return notFound();
+  if (!order) {
+    reportObjectRefusal(
+      {
+        route: '/api/payments/transfer/orders/[reference]',
+        user: { id: entry.userId, role: entry.role },
+        request,
+        objectId: reference,
+      },
+      404
+    );
+    return notFound();
+  }
   return respond(orderView(order, entry.config, new Date()));
 }

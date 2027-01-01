@@ -19,6 +19,7 @@ import {
   portalJson,
 } from '@/lib/reseller/portal-api';
 import { portalEvidenceUploadSchema } from '@/lib/reseller/portal-schemas';
+import { reportingMissing } from '@/lib/security/user-ban/object-signal';
 
 interface RouteContext {
   params: Promise<{ videoId: string }>;
@@ -33,10 +34,19 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     );
     const { videoId } = await params;
     const input = await parseJsonBody(request, portalEvidenceUploadSchema);
-    const upload = await createEvidenceUpload(
-      videoId,
-      { contentType: input.contentType, bytes: input.bytes },
-      { role: 'RESELLER', resellerId: reseller.id }
+    const upload = await reportingMissing(
+      createEvidenceUpload(
+        videoId,
+        { contentType: input.contentType, bytes: input.bytes },
+        { role: 'RESELLER', resellerId: reseller.id }
+      ),
+      {
+        route: '/api/reseller/videos/[videoId]/bonus-claim/upload-url',
+        user: session.user,
+        request,
+        objectId: videoId,
+      },
+      'Video not found'
     );
     return portalJson(upload, 201);
   } catch (error) {

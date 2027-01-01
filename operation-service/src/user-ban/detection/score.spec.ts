@@ -4,6 +4,8 @@ import {
   attemptSeverity,
   computeScore,
   countsAttempts,
+  countsObjects,
+  objectSeverity,
   routeSeverity,
   severityPoints,
   verdictOf,
@@ -151,5 +153,25 @@ describe('rules that wait for a number of tries (order UB-6c1)', () => {
     [60, 'HIGH'],
   ])('UB-CODE-001 at %i tries is %s', (tries, severity) => {
     expect(attemptSeverity('UB-CODE-001', tries)).toBe(severity);
+  });
+});
+
+describe('the rule that counts refused objects (order UB-6c2)', () => {
+  it('is cross-account access and no other', () => {
+    expect(countsObjects('UB-AUTHZ-002')).toBe(true);
+    expect(countsObjects('UB-AUTHZ-001')).toBe(false);
+    expect(countsObjects('UB-AUTH-001')).toBe(false);
+    expect(countsAttempts('UB-AUTHZ-002')).toBe(false);
+  });
+
+  it.each([
+    [1, null],
+    [14, null],
+    [15, 'HIGH'],
+    [39, 'HIGH'],
+    [40, 'CRITICAL'],
+    [500, 'CRITICAL'],
+  ])('%i different objects is %s', (objects, severity) => {
+    expect(objectSeverity(objects)).toBe(severity);
   });
 });

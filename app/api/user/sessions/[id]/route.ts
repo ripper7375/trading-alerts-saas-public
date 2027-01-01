@@ -17,10 +17,26 @@ import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
+import {
+  reportingForwarded,
+  reportObjectRefusal,
+  type ObjectContext,
+} from '@/lib/security/user-ban/object-signal';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
+
+const asked = (
+  request: Request,
+  user: { id: string; role?: string | null },
+  objectId: string
+): ObjectContext => ({
+  route: '/api/user/sessions/[id]',
+  user,
+  request,
+  objectId,
+});
 
 /**
  * DELETE /api/user/sessions/[id]
@@ -53,7 +69,7 @@ export async function DELETE(
       const { status: opStatus, body } = await forwardRequestToOperationService(
         request,
         `/user/sessions/${sessionId}`
-      );
+      ).catch(reportingForwarded(asked(request, session.user, sessionId)));
       // operation-service ended the device in the database; this instance's 30 s answer for it
       // (`getDeviceSessionState`) must not outlive that. Other instances follow within 30 s.
       if (opStatus >= 200 && opStatus < 300) forgetDeviceSession(sessionId);
@@ -64,6 +80,7 @@ export async function DELETE(
     const success = await revokeSession(sessionId, session.user.id);
 
     if (!success) {
+      reportObjectRefusal(asked(request, session.user, sessionId), 404);
       return NextResponse.json(
         { error: 'Session not found or already revoked' },
         { status: 404 }

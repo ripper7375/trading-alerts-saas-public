@@ -60,6 +60,8 @@ export interface ThreadsApiDeps {
   auth: ChatAuth;
   /** the chat tables' client; the shared one unless a test passes its own */
   chat?: ThreadStoreClient & MessageStoreClient;
+  /** told, once the answer is decided, that the thread asked for is not this trader's */
+  refused?: (userId: string) => void;
 }
 
 /** The production wiring: the flag, the session behind the staging allow-list, the entitlement table. */
@@ -105,8 +107,10 @@ export async function authorize(auth: ChatAuth): Promise<Authorized> {
   return { ok: true, caller: session };
 }
 
-const notYours = (): Response =>
-  chatErrorResponse('THREAD_INVALID', { status: 404 });
+const notYours = (deps: ThreadsApiDeps, userId: string): Response => {
+  deps.refused?.(userId);
+  return chatErrorResponse('THREAD_INVALID', { status: 404 });
+};
 
 const unavailable = (): Response => chatErrorResponse('FEATURE_UNAVAILABLE');
 
@@ -255,14 +259,14 @@ export async function handleThreadGet(
       threadId,
       storeOptions(deps)
     );
-    if (thread === null) return notYours();
+    if (thread === null) return notYours(deps, auth.caller.userId);
     const messages = await listMessages(
       auth.caller.userId,
       threadId,
       storeOptions(deps)
     );
     // the thread was the trader's a moment ago; if it is gone now it is simply not there
-    if (messages === null) return notYours();
+    if (messages === null) return notYours(deps, auth.caller.userId);
     return jsonResponse({
       success: true,
       thread: threadView(thread),
@@ -309,7 +313,7 @@ export async function handleThreadRename(
       });
     }
     // no such thread of this trader's (or no trader): one answer, whichever it was
-    return notYours();
+    return notYours(deps, auth.caller.userId);
   } catch {
     return unavailable();
   }
@@ -328,7 +332,9 @@ export async function handleThreadDelete(
       threadId,
       storeOptions(deps)
     );
-    return deleted ? jsonResponse({ success: true }) : notYours();
+    return deleted
+      ? jsonResponse({ success: true })
+      : notYours(deps, auth.caller.userId);
   } catch {
     return unavailable();
   }

@@ -17,7 +17,9 @@ import {
   handleThreadDelete,
   handleThreadGet,
   handleThreadRename,
+  type ThreadsApiDeps,
 } from '@/lib/reply/server/threads-api';
+import { reportObjectRefusal } from '@/lib/security/user-ban/object-signal';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,17 +27,31 @@ interface Context {
   params: Promise<{ id: string }>;
 }
 
+const depsFor = (request: Request, id: string): ThreadsApiDeps => ({
+  auth: createChatAuth(),
+  refused: (userId) =>
+    reportObjectRefusal(
+      {
+        route: '/api/chat/threads/[id]',
+        user: { id: userId },
+        request,
+        objectId: id,
+      },
+      404
+    ),
+});
+
 export async function GET(request: Request, context: Context) {
   const { id } = await context.params;
-  return handleThreadGet(request, id, { auth: createChatAuth() });
+  return handleThreadGet(request, id, depsFor(request, id));
 }
 
 export async function PATCH(request: Request, context: Context) {
   const { id } = await context.params;
-  return handleThreadRename(request, id, { auth: createChatAuth() });
+  return handleThreadRename(request, id, depsFor(request, id));
 }
 
 export async function DELETE(request: Request, context: Context) {
   const { id } = await context.params;
-  return handleThreadDelete(request, id, { auth: createChatAuth() });
+  return handleThreadDelete(request, id, depsFor(request, id));
 }

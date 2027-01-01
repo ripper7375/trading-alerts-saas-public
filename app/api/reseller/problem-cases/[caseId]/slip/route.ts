@@ -20,6 +20,7 @@ import {
   handlePortalError,
   portalJson,
 } from '@/lib/reseller/portal-api';
+import { reportingMissing } from '@/lib/security/user-ban/object-signal';
 import { attachSlip } from '@/lib/reseller/problem-slips';
 import { reportUpload } from '@/lib/security/user-ban/upload-signal';
 import { MAX_SLIP_BYTES } from '@/lib/transfer/slip-image';
@@ -71,7 +72,16 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       request,
       file: { bytes, name: file.name, type: file.type },
     });
-    await attachSlip({ caseId, userId, bytes });
+    await reportingMissing(
+      attachSlip({ caseId, userId, bytes }),
+      {
+        route: '/api/reseller/problem-cases/[caseId]/slip',
+        user: { id: userId, role: session.user.role },
+        request,
+        objectId: caseId,
+      },
+      'Case not found'
+    );
     return portalJson({ ok: true }, 201);
   } catch (error) {
     return handlePortalError(

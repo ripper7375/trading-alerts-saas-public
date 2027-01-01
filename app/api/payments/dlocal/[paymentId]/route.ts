@@ -19,6 +19,10 @@ import { authOptions } from '@/lib/auth/auth-options';
 import { getPaymentStatus } from '@/lib/dlocal/dlocal-payment.service';
 import { prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/logger';
+import {
+  reportObjectRefusal,
+  type ObjectContext,
+} from '@/lib/security/user-ban/object-signal';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,8 +32,19 @@ interface RouteParams {
   }>;
 }
 
+const asked = (
+  request: Request,
+  user: { id: string; role?: string | null },
+  objectId: string
+): ObjectContext => ({
+  route: '/api/payments/dlocal/[paymentId]',
+  user,
+  request,
+  objectId,
+});
+
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: RouteParams
 ): Promise<NextResponse> {
   try {
@@ -58,11 +73,13 @@ export async function GET(
     });
 
     if (!payment) {
+      reportObjectRefusal(asked(request, session.user, paymentId), 404);
       return NextResponse.json({ error: 'Payment not found' }, { status: 404 });
     }
 
     // Verify ownership
     if (payment.userId !== session.user.id) {
+      reportObjectRefusal(asked(request, session.user, paymentId), 403);
       return NextResponse.json({ error: 'Access denied' }, { status: 403 });
     }
 

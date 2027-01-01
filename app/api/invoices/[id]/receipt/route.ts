@@ -28,6 +28,7 @@ import { buildDlocalReceipt } from '@/lib/billing/dlocal-receipt';
 import { buildTransferReceipt } from '@/lib/billing/transfer-receipt';
 import { renderReceiptPdf } from '@/lib/billing/receipt-pdf';
 import { prisma } from '@/lib/db/prisma';
+import { reportObjectRefusal } from '@/lib/security/user-ban/object-signal';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +65,15 @@ export async function GET(
     });
 
     if (!payment) {
+      reportObjectRefusal(
+        {
+          route: '/api/invoices/[id]/receipt',
+          user: session.user,
+          request,
+          objectId: id,
+        },
+        404
+      );
       return NextResponse.json({ error: 'Receipt not found' }, { status: 404 });
     }
 

@@ -8,6 +8,11 @@ import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
+import {
+  reportingForwarded,
+  reportObjectRefusal,
+  type ObjectContext,
+} from '@/lib/security/user-ban/object-signal';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // ROUTE PARAMS TYPE
@@ -16,6 +21,17 @@ import {
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
+
+const asked = (
+  request: Request,
+  user: { id: string; role?: string | null },
+  objectId: string
+): ObjectContext => ({
+  route: '/api/notifications/[id]/read',
+  user,
+  request,
+  objectId,
+});
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // POST HANDLER - Mark notification as read
@@ -59,7 +75,7 @@ export async function POST(
       const { status: opStatus, body } = await forwardRequestToOperationService(
         request,
         `/notifications/${id}/read`
-      );
+      ).catch(reportingForwarded(asked(request, session.user, id)));
       return NextResponse.json(body, { status: opStatus });
     }
 
@@ -74,6 +90,7 @@ export async function POST(
     });
 
     if (!notification) {
+      reportObjectRefusal(asked(request, session.user, id), 404);
       return NextResponse.json(
         { error: 'Not found', message: 'Notification not found' },
         { status: 404 }
@@ -82,6 +99,7 @@ export async function POST(
 
     // Ownership check
     if (notification.userId !== userId) {
+      reportObjectRefusal(asked(request, session.user, id), 403);
       return NextResponse.json(
         {
           error: 'Forbidden',

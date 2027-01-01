@@ -244,6 +244,8 @@ export function createDetectionDb(config: Record<string, string> = {}) {
           ruleId: string;
           severity: { in: string[] };
           createdAt: { gt: Date };
+          /** The one JSON filter the engine uses. */
+          evidence?: { path: string[]; equals: string };
         };
       }) =>
         rows.find(
@@ -251,7 +253,11 @@ export function createDetectionDb(config: Record<string, string> = {}) {
             row.userId === where.userId &&
             row.ruleId === where.ruleId &&
             where.severity.in.includes(row.severity) &&
-            row.createdAt > where.createdAt.gt
+            row.createdAt > where.createdAt.gt &&
+            (!where.evidence ||
+              (row.evidence as unknown as Record<string, unknown>)[
+                where.evidence.path[0]!
+              ] === where.evidence.equals)
         ) ?? null,
       create: async ({ data }: { data: SignalRow }) => {
         if (rows.some((row) => row.id === data.id)) {

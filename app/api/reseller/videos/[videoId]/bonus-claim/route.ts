@@ -23,6 +23,10 @@ import {
 } from '@/lib/reseller/bonus-ops';
 import { submitBonusClaimSchema } from '@/lib/reseller/admin-schemas';
 import { requireReseller } from '@/lib/reseller/guard';
+import {
+  reportingMissing,
+  type ObjectContext,
+} from '@/lib/security/user-ban/object-signal';
 import { reportUpload } from '@/lib/security/user-ban/upload-signal';
 import {
   AdminApiError,
@@ -51,6 +55,17 @@ interface RouteContext {
   params: Promise<{ videoId: string }>;
 }
 
+const asked = (
+  request: Request,
+  user: { id: string; role?: string | null },
+  objectId: string
+): ObjectContext => ({
+  route: '/api/reseller/videos/[videoId]/bonus-claim',
+  user,
+  request,
+  objectId,
+});
+
 export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
     const { session, reseller } = await requireReseller();
@@ -72,13 +87,17 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           file: form.file,
         });
       }
-      const claim = await submitBonusClaim(
-        videoId,
-        input,
-        form.file?.bytes ?? null,
-        session.user.id,
-        clientIp(request),
-        actor
+      const claim = await reportingMissing(
+        submitBonusClaim(
+          videoId,
+          input,
+          form.file?.bytes ?? null,
+          session.user.id,
+          clientIp(request),
+          actor
+        ),
+        asked(request, session.user, videoId),
+        'Video not found'
       );
       return portalJson({ claim: serializePortalClaim(claim) }, 201);
     }
@@ -95,12 +114,21 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
     const input = await parseJsonBody(request, portalVideoClaimSchema);
-    const claim = await commitVideoBonusClaim(
-      videoId,
-      input.uploadId,
-      session.user.id,
-      clientIp(request),
-      actor
+    // Either the video or the upload named can be what is not theirs.
+    const claim = await reportingMissing(
+      reportingMissing(
+        commitVideoBonusClaim(
+          videoId,
+          input.uploadId,
+          session.user.id,
+          clientIp(request),
+          actor
+        ),
+        asked(request, session.user, videoId),
+        'Video not found'
+      ),
+      asked(request, session.user, input.uploadId),
+      'Upload not found'
     );
     // best-effort: a job that does not finish is recovered by the cron or the admin's Retry
     after(() => processBonusAiReview(claim.id));

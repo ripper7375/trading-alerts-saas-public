@@ -8,6 +8,11 @@ import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
+import {
+  reportingForwarded,
+  reportObjectRefusal,
+  type ObjectContext,
+} from '@/lib/security/user-ban/object-signal';
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // ROUTE PARAMS TYPE
@@ -16,6 +21,17 @@ import {
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
+
+const asked = (
+  request: Request,
+  user: { id: string; role?: string | null },
+  objectId: string
+): ObjectContext => ({
+  route: '/api/notifications/[id]',
+  user,
+  request,
+  objectId,
+});
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // GET HANDLER - Get single notification
@@ -56,7 +72,7 @@ export async function GET(
       const { status: opStatus, body } = await forwardRequestToOperationService(
         request,
         `/notifications/${id}`
-      );
+      ).catch(reportingForwarded(asked(request, session.user, id)));
       return NextResponse.json(body, { status: opStatus });
     }
 
@@ -79,6 +95,7 @@ export async function GET(
     });
 
     if (!notification) {
+      reportObjectRefusal(asked(request, session.user, id), 404);
       return NextResponse.json(
         { error: 'Not found', message: 'Notification not found' },
         { status: 404 }
@@ -87,6 +104,7 @@ export async function GET(
 
     // Ownership check - users can only access their own notifications
     if (notification.userId !== userId) {
+      reportObjectRefusal(asked(request, session.user, id), 403);
       return NextResponse.json(
         {
           error: 'Forbidden',
@@ -155,7 +173,7 @@ export async function DELETE(
       const { status: opStatus, body } = await forwardRequestToOperationService(
         request,
         `/notifications/${id}`
-      );
+      ).catch(reportingForwarded(asked(request, session.user, id)));
       return NextResponse.json(body, { status: opStatus });
     }
 
@@ -166,6 +184,7 @@ export async function DELETE(
     });
 
     if (!notification) {
+      reportObjectRefusal(asked(request, session.user, id), 404);
       return NextResponse.json(
         { error: 'Not found', message: 'Notification not found' },
         { status: 404 }
@@ -174,6 +193,7 @@ export async function DELETE(
 
     // Ownership check
     if (notification.userId !== userId) {
+      reportObjectRefusal(asked(request, session.user, id), 403);
       return NextResponse.json(
         {
           error: 'Forbidden',

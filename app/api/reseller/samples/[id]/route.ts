@@ -19,6 +19,7 @@ import {
 import { markResellerSampleHandedOut } from '@/lib/sample-code/reporting';
 import { handleSampleCodeError } from '@/lib/sample-code/route-helpers';
 import { handedOutSchema } from '@/lib/sample-code/schemas';
+import { reportingMissing } from '@/lib/security/user-ban/object-signal';
 
 /** A batch can hold 100 codes, so this is above marking a whole one in an hour. */
 const HAND_OUT_BUDGET: PortalRateLimit = {
@@ -38,13 +39,22 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     const { id } = await params;
     const { note } = await parseJsonBody(request, handedOutSchema);
     return portalJson(
-      await markResellerSampleHandedOut({
-        codeId: id,
-        note,
-        resellerId: reseller.id,
-        actorId: session.user.id,
-        ipAddress: clientIp(request),
-      })
+      await reportingMissing(
+        markResellerSampleHandedOut({
+          codeId: id,
+          note,
+          resellerId: reseller.id,
+          actorId: session.user.id,
+          ipAddress: clientIp(request),
+        }),
+        {
+          route: '/api/reseller/samples/[id]',
+          user: session.user,
+          request,
+          objectId: id,
+        },
+        'Code not found'
+      )
     );
   } catch (error) {
     return handleSampleCodeError(error, 'PATCH /api/reseller/samples/[id]');

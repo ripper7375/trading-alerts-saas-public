@@ -73,6 +73,22 @@ export function attemptSeverity(
   return reached.at(-1)?.severity ?? null;
 }
 
+/** The window and steps of UB-AUTHZ-002, counted for each kind of object (design v1.2 §8.3). */
+export const OBJECT_WINDOW_MS = 5 * 60_000;
+const OBJECT_RULE: UbRuleId = 'UB-AUTHZ-002';
+const HIGH_OBJECTS = 15;
+const CRITICAL_OBJECTS = 40;
+
+export function countsObjects(ruleId: UbRuleId): boolean {
+  return ruleId === OBJECT_RULE;
+}
+
+/** The severity for this many different refused objects of one kind, or null when none yet. */
+export function objectSeverity(objects: number): UbSeverity | null {
+  if (objects >= CRITICAL_OBJECTS) return 'CRITICAL';
+  return objects >= HIGH_OBJECTS ? 'HIGH' : null;
+}
+
 export interface ScoreEvent {
   id: string;
   ruleId: UbRuleId;

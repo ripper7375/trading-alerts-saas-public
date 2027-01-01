@@ -117,16 +117,19 @@ describe('the threads routes', () => {
     expect(await (await threadRoute.GET(req, context)).text()).toBe('get');
     expect(handlers.handleThreadGet).toHaveBeenCalledWith(req, 'th-77', {
       auth,
+      refused: expect.any(Function),
     });
     expect(await (await threadRoute.PATCH(req, context)).text()).toBe('rename');
     expect(handlers.handleThreadRename).toHaveBeenCalledWith(req, 'th-77', {
       auth,
+      refused: expect.any(Function),
     });
     expect(await (await threadRoute.DELETE(req, context)).text()).toBe(
       'delete'
     );
     expect(handlers.handleThreadDelete).toHaveBeenCalledWith(req, 'th-77', {
       auth,
+      refused: expect.any(Function),
     });
     expect(Object.keys(threadRoute).sort()).toEqual([
       'DELETE',

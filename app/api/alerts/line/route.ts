@@ -26,6 +26,11 @@ import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
+import {
+  reportingForwarded,
+  reportObjectRefusal,
+  type ObjectContext,
+} from '@/lib/security/user-ban/object-signal';
 import { type Tier } from '@/lib/tier-config';
 import { getPlanTerms } from '@/lib/billing/plan-terms';
 
@@ -96,6 +101,30 @@ export async function GET(
   }
 }
 
+/** The drawing an alert was asked to be attached to. */
+const asked = (
+  request: Request,
+  user: { id: string; role?: string | null },
+  objectId: ObjectContext['objectId']
+): ObjectContext => ({
+  route: '/api/alerts/line',
+  user,
+  request,
+  objectId,
+});
+
+/** A copy of the request, to read the drawing's id from if the drawing is refused. */
+function copyOf(request: Request): () => Promise<unknown> {
+  let copy: Request | undefined;
+  try {
+    copy = request.clone();
+  } catch {
+    // no copy, no report
+  }
+  return async () =>
+    ((await copy?.json()) as { drawingId?: unknown } | null)?.drawingId;
+}
+
 export async function POST(
   request: NextRequest
 ): Promise<NextResponse<ApiResponse>> {
@@ -113,11 +142,12 @@ export async function POST(
     // check below (tier gate, geometry validation, quota check) against
     // the same schema — forward the raw request there instead.
     if (shouldUseOperationServiceForAlertsCrud()) {
+      const drawingId = copyOf(request);
       const { status: opStatus, body } =
         await forwardRequestToOperationService<ApiResponse>(
           request,
           '/alerts/line'
-        );
+        ).catch(reportingForwarded(asked(request, session.user, drawingId)));
       return NextResponse.json(body, { status: opStatus });
     }
 
@@ -161,12 +191,14 @@ export async function POST(
       where: { id: drawingId },
     });
     if (!drawing) {
+      reportObjectRefusal(asked(request, session.user, drawingId), 404);
       return NextResponse.json(
         { success: false, error: 'Drawing not found' },
         { status: 404 }
       );
     }
     if (drawing.userId !== session.user.id) {
+      reportObjectRefusal(asked(request, session.user, drawingId), 403);
       return NextResponse.json(
         { success: false, error: 'Forbidden' },
         { status: 403 }

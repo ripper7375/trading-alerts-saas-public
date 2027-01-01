@@ -16,10 +16,26 @@ import {
   forwardRequestToOperationService,
   OperationServiceError,
 } from '@/lib/operation-service/write-routes';
+import {
+  reportingForwarded,
+  reportObjectRefusal,
+  type ObjectContext,
+} from '@/lib/security/user-ban/object-signal';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
+
+const asked = (
+  request: Request,
+  user: { id: string; role?: string | null },
+  objectId: string
+): ObjectContext => ({
+  route: '/api/user/security-alerts/[id]/read',
+  user,
+  request,
+  objectId,
+});
 
 /**
  * POST /api/user/security-alerts/[id]/read
@@ -51,7 +67,7 @@ export async function POST(
       const { status: opStatus, body } = await forwardRequestToOperationService(
         request,
         `/user/security-alerts/${id}/read`
-      );
+      ).catch(reportingForwarded(asked(request, session.user, id)));
       return NextResponse.json(body, { status: opStatus });
     }
 
@@ -66,6 +82,7 @@ export async function POST(
         select: { id: true },
       });
       if (!existing) {
+        reportObjectRefusal(asked(request, session.user, id), 404);
         return NextResponse.json(
           { error: 'Security alert not found' },
           { status: 404 }
