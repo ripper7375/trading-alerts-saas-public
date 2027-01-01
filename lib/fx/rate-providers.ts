@@ -2,6 +2,7 @@
 import { logger } from '@/lib/logger';
 import {
   FX_MAX_DAILY_RATE_AGE_MS,
+  FX_MAX_DAILY_RATE_LEAD_DAYS,
   FX_MAX_RETAINED_AGE_MS,
   FX_SUPPORTED_CURRENCIES,
   type FxRateProvider,
@@ -12,6 +13,7 @@ export const CURRENCYBEACON_RATES_URL =
 export const FRANKFURTER_RATES_URL = 'https://api.frankfurter.dev/v2/rates';
 export const FX_PROVIDER_TIMEOUT_MS = 3000;
 export const FX_MAX_FUTURE_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ProviderRateSnapshot {
   rates: Record<string, number>;
@@ -120,6 +122,26 @@ export function parseCurrencyBeaconRates(
   };
 }
 
+/**
+ * Midnight UTC of a daily row's date. Frankfurter dates a row by the newest
+ * central bank in its blend, and some banks publish the next day's rate early,
+ * so a row may be one calendar day ahead. Such a row counts as today's: readers
+ * of the shared table refuse source times in the future.
+ */
+function dailySourceMs(date: unknown, nowMs: number): number | null {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date))
+    return null;
+  const dayMs = parseFxTimestamp(`${date}T00:00:00.000Z`);
+  const todayMs = Math.floor(nowMs / DAY_MS) * DAY_MS;
+  if (
+    dayMs === null ||
+    dayMs > todayMs + FX_MAX_DAILY_RATE_LEAD_DAYS * DAY_MS ||
+    nowMs - dayMs > FX_MAX_DAILY_RATE_AGE_MS
+  )
+    return null;
+  return Math.min(dayMs, todayMs);
+}
+
 export function parseFrankfurterRates(
   data: unknown,
   nowMs = Date.now()
@@ -142,15 +164,10 @@ export function parseFrankfurterRates(
       quote in rates
     )
       return null;
-    if (
-      typeof row['date'] !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(row['date'])
-    )
-      return null;
-    const sourceDate = `${row['date']}T00:00:00.000Z`;
-    if (!isFreshFxSource('frankfurter', sourceDate, nowMs)) return null;
+    const sourceMs = dailySourceMs(row['date'], nowMs);
+    if (sourceMs === null) return null;
     rates[quote] = row['rate'] as number;
-    oldestDate = Math.min(oldestDate, parseFxTimestamp(sourceDate) as number);
+    oldestDate = Math.min(oldestDate, sourceMs);
   }
   const complete = validateCompleteUsdRates(rates);
   return complete

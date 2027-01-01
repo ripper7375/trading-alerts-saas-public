@@ -219,6 +219,26 @@ describe('shared USD rate table (money-service)', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('shares a Frankfurter table dated tomorrow under a source time the Next app accepts', async () => {
+    delete process.env.CURRENCYBEACON_API_KEY;
+    const { store, data } = fakeRedis();
+    mockFetch.mockResolvedValueOnce(
+      answer(fallback().map((row) => ({ ...row, date: '2026-10-14' })))
+    );
+    const table = await getUsdRateTable(store);
+    expect(table).toMatchObject({
+      rates,
+      provider: 'frankfurter',
+      rateUpdatedAt: '2026-10-13T00:00:00.000Z',
+    });
+    expect(
+      parseSharedUsdRates(data.get(FX_USD_RATES_REDIS_KEY) ?? null)
+    ).toMatchObject({ rateUpdatedAt: '2026-10-13T00:00:00.000Z' });
+    clearUsdRateCache();
+    expect(await getUsdRateTable(store)).toEqual(table);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it('uses retained primary only if both providers fail, and never beyond eight hours', async () => {
     mockFetch.mockResolvedValueOnce(answer(primary()));
     const original = await getUsdRateTable(null);
@@ -380,6 +400,7 @@ describe('shared USD rate table (money-service)', () => {
     { fetchedAt: 'bad' },
     { fetchedAt: '2026-10-13T10:06:00.000Z' },
     { rateUpdatedAt: '2026-10-13T10:06:00.000Z' },
+    { provider: 'frankfurter', rateUpdatedAt: '2026-10-14T00:00:00.000Z' },
     { rateUpdatedAt: '2026-10-13T01:59:59.000Z' },
     { expiresAt: '2026-10-13T10:00:00.000Z' },
     { expiresAt: '2026-10-13T12:00:00.000Z' },

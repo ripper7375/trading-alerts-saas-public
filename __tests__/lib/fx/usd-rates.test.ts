@@ -25,9 +25,11 @@ import {
 } from '@/lib/fx/rate-contract';
 import {
   FX_PROVIDER_TIMEOUT_MS,
+  parseFrankfurterRates,
   parseFxTimestamp,
 } from '@/lib/fx/rate-providers';
 import { FX_USD_RATES_REDIS_KEY } from '@/lib/fx/shared-rate-store';
+import { isDisplayRateSnapshot } from '@/lib/fx/use-display-usd-rates';
 import {
   clearUsdRateCache,
   getDisplayUsdRates,
@@ -397,6 +399,67 @@ describe('hourly provider selection and cache', () => {
   });
 });
 
+describe('Frankfurter rows dated one day ahead of UTC', () => {
+  // The shape of the live answer at 2027-01-01 13:41 UTC: 12 of 15 rows were
+  // dated the next day, because one contributing central bank had published it.
+  const mixedDates = (today = '2026-10-13', ahead = '2026-10-14') =>
+    frankfurter({ ...allRates(), THB: 34.036 }, ahead).map((row) =>
+      ['BRL', 'NGN', 'PKR'].includes(row.quote) ? { ...row, date: today } : row
+    );
+
+  it('uses, shares and displays a table that mixes today and tomorrow', async () => {
+    delete process.env['CURRENCYBEACON_API_KEY'];
+    mockFetch.mockResolvedValueOnce(answer(mixedDates()));
+    const table = await getDisplayUsdRates();
+    expect(table).toMatchObject({
+      provider: 'frankfurter',
+      source: 'fallback',
+      rateUpdatedAt: '2026-10-13T00:00:00.000Z',
+    });
+    expect(table.rates['THB']).toBe(34.036);
+    expect(isDisplayRateSnapshot(table)).toBe(true);
+    clearUsdRateCache();
+    expect(await getDisplayUsdRates()).toEqual(table);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('never publishes a source time in the future when every row is dated tomorrow', async () => {
+    delete process.env['CURRENCYBEACON_API_KEY'];
+    mockFetch.mockResolvedValueOnce(
+      answer(frankfurter(allRates(), '2026-10-14'))
+    );
+    const table = await getDisplayUsdRates();
+    expect(table).toMatchObject({
+      provider: 'frankfurter',
+      rateUpdatedAt: '2026-10-13T00:00:00.000Z',
+    });
+    expect(
+      JSON.parse(mockRedisData.get(FX_USD_RATES_REDIS_KEY) as string)
+    ).toMatchObject({ rateUpdatedAt: '2026-10-13T00:00:00.000Z' });
+  });
+
+  it.each(['2026-10-13T00:00:00.000Z', '2026-10-13T23:59:59.999Z'])(
+    'allows exactly one calendar day ahead at %s',
+    (clock) => {
+      const nowMs = Date.parse(clock);
+      expect(parseFrankfurterRates(mixedDates(), nowMs)?.rateUpdatedAt).toBe(
+        '2026-10-13T00:00:00.000Z'
+      );
+      expect(
+        parseFrankfurterRates(mixedDates('2026-10-13', '2026-10-15'), nowMs)
+      ).toBeNull();
+    }
+  );
+
+  it('still dates the table by its oldest row and keeps the seven-day limit', () => {
+    const nowMs = Date.parse('2026-10-13T00:00:00Z');
+    expect(
+      parseFrankfurterRates(mixedDates('2026-10-06'), nowMs)?.rateUpdatedAt
+    ).toBe('2026-10-06T00:00:00.000Z');
+    expect(parseFrankfurterRates(mixedDates('2026-10-05'), nowMs)).toBeNull();
+  });
+});
+
 describe('invalid provider data never reaches subscription conversions', () => {
   it.each([
     [
@@ -434,6 +497,7 @@ describe('invalid provider data never reaches subscription conversions', () => {
           new Date(Date.now() + 5 * 60 * 1000 + 1).toISOString()
         ),
     ],
+    ['next-day source', () => beacon(allRates(), '2026-10-14T00:00:00Z')],
     ['body auth error', () => ({ ...beacon(), meta: { code: 401 } })],
   ])(
     'rejects CurrencyBeacon %s and uses validated fallback',
@@ -473,7 +537,7 @@ describe('invalid provider data never reaches subscription conversions', () => {
       () => frankfurter().map((row) => ({ ...row, rate: Infinity })),
     ],
     ['stale date', () => frankfurter(allRates(), '2026-10-05')],
-    ['future date', () => frankfurter(allRates(), '2026-10-14')],
+    ['date two days ahead', () => frankfurter(allRates(), '2026-10-15')],
     ['invalid calendar', () => frankfurter(allRates(), '2026-02-30')],
   ])(
     'rejects Frankfurter %s and uses process-only fixed rates',

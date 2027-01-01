@@ -119,6 +119,10 @@ it.each([
   ['invalid source date', { rateUpdatedAt: '2026-02-30T10:00:00Z' }],
   ['expired source', { rateUpdatedAt: '2026-10-13T01:59:59Z' }],
   ['future source', { rateUpdatedAt: '2026-10-13T10:05:01Z' }],
+  [
+    'future daily source',
+    { provider: 'frankfurter', rateUpdatedAt: '2026-10-14T00:00:00Z' },
+  ],
   ['expired', { expiresAt: '2026-10-13T10:00:00Z' }],
   ['too-long TTL', { expiresAt: '2026-10-13T11:00:01Z' }],
   ['future fetch', { fetchedAt: '2026-10-13T10:05:01Z' }],
