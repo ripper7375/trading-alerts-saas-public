@@ -146,7 +146,7 @@ const EVENTS =
   '(?:abort|afterprint|animationend|animationstart|auxclick|beforeinput|beforeprint|beforeunload|begin|blur|bounce|cancel|canplay|change|click|contextmenu|dblclick|drag|drop|error|finish|focus|fullscreenchange|hashchange|input|keydown|keypress|keyup|load|loadstart|message|mousedown|mouseenter|mousemove|mouseover|mouseup|pageshow|play|pointerdown|pointerenter|pointerover|readystatechange|resize|scroll|select|start|submit|toggle|touchstart|transitionend|unload|wheel)';
 
 const SCRIPT: readonly Pattern[] = [
-  ['xss.script', /<script[ />]/i],
+  ['xss.script', /<script[\s/>]/i],
   ['xss.handler', new RegExp(`<[a-z][^<>]{0,200}?[ /'"]on${EVENTS} ?=`)],
   [
     'xss.handler',

