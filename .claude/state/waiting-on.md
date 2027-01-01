@@ -56,16 +56,16 @@ search it with `Grep` instead of bulk-reading.
   stops the job, which logs it); (6) only then `enforce`. A lawyer should read the consent, Privacy and Terms texts,
   and no native speaker has read the translations.
   The appeal form for suspended accounts uses the same two Turnstile keys.
-- **User ban (updated 2026-12-31) - OPEN (Davin):** UB-1 to UB-5 are merged and deployed
-  ([PR #739](https://github.com/ripper7375/trading-alerts-saas-public/pull/739) is the latest). Before a sign-up switch
-  goes on: a lawyer reads the new privacy texts, and `UB_KEYRING` is confirmed by name on `operation-service`. Order:
-  `user_ban.identity_capture` on and left to collect; then `user_ban.signup_guard` = `shadow` and review the Blocked
-  signups tab; only then `enforce`. Not recorded as tried in a browser or in Production: register and social sign-in
-  with a switch on, the two new tabs, a partner ban, Terminate, the closure notice, an admin alert e-mail and the Stripe
-  actions with the live key (confirm it has Subscriptions: Write). The non-English appeal and e-mail texts are unread
-  drafts. The e-mail promises an answer within 3 days as fixed text (edit it if `user_ban.sla.appeal_hours` changes);
-  a user with no saved language gets English. `core_app` in `prisma/roles/roles.sql` has no grant on `OutboxEvent`:
-  check before the service moves to that role. If a ban answers that the gate failed, send it again.
+- **User ban (updated 2027-01-01) - OPEN (Davin):** UB-1 to UB-6b are merged and deployed
+  ([PR #746](https://github.com/ripper7375/trading-alerts-saas-public/pull/746) is the latest). Before any switch: a lawyer reads the new privacy texts. Detection: set
+  `user_ban.mode` to `shadow` and check one test sample on the Watchlist tab. Sign-up restriction: `user_ban.identity_capture`
+  on and left to collect, then `user_ban.signup_guard` = `shadow`, review the Blocked signups tab, only then `enforce`.
+  Not recorded as tried in a browser or in Production: register and social sign-in with a switch on, the two new tabs, a
+  partner ban, Terminate, the closure notice, an admin alert e-mail and the Stripe actions with the live key (confirm it
+  has Subscriptions: Write). Non-English appeal and e-mail texts are unread drafts. The e-mail promises an answer within 3
+  days as fixed text (edit it if `user_ban.sla.appeal_hours` changes); a user with no saved language gets English.
+  `core_app` in `prisma/roles/roles.sql` has no grant on `OutboxEvent`: check before the service moves to that role. If a
+  ban answers that the gate failed, send it again.
 - **Search and AI discovery (2026-12-31) - OPEN (Davin):** after
   [PR #737](https://github.com/ripper7375/trading-alerts-saas-public/pull/737), submit the sitemap in Google Search
   Console and Bing Webmaster Tools; the non-English texts are drafts no native reader has seen.

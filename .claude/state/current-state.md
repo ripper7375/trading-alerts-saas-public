@@ -74,9 +74,10 @@ Full historical details of earlier builds live in
   FREE lock ([PR #665](https://github.com/ripper7375/trading-alerts-saas-public/pull/665)) and sharing a chart picture
   ([PR #664](https://github.com/ripper7375/trading-alerts-saas-public/pull/664)); line alerts on a drawing sit behind
   `NEXT_PUBLIC_LINE_ALERTS_ENABLED`, which is off.
-- **User ban (2026-12-31):** UB-1 to UB-5 are merged and deployed: the service and admin console, the partner money
-  holds, the suspended page, appeals, e-mails, and a sign-up restriction for terminated accounts with its admin screens
-  (switched off). Design and orders are private (gitignored folder `davintrade-user-ban/`).
+- **User ban (2027-01-01):** UB-1 to UB-5 are merged and deployed: the service and admin console, the partner money
+  holds, the suspended page, appeals, e-mails, and a sign-up restriction for terminated accounts with its admin screens.
+  Security detection (UB-6a, UB-6b) is deployed too and records only. Sign-up restriction and detection are switched off.
+  Design and orders are private (gitignored folder `davintrade-user-ban/`).
 - **Search and AI discovery (2026-12-31):** [PR #737](https://github.com/ripper7375/trading-alerts-saas-public/pull/737)
   added `/what-is-davintrade`, `/llms.txt`, a sitemap and `robots.txt`; all four answered 200
   ([notes](../../docs/ai-search-discovery.md)).
@@ -97,6 +98,20 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2027-01-01 ub6-detection -->
+
+> **Security detection (UB-6a, UB-6b) is in Production, switched off (2027-01-01).**
+> **Needs from Davin:** a lawyer reads the security paragraph on `/privacy`, which shows now; then `user_ban.mode` may be
+> set to `shadow` (records only, nothing is blocked) and one test sample checked on the Watchlist tab.
+> **Changed & verified:** [PR #744](https://github.com/ripper7375/trading-alerts-saas-public/pull/744) (`47b9be1d2`) and [PR #746](https://github.com/ripper7375/trading-alerts-saas-public/pull/746) (`4a1a49d09`) are merged;
+> [PR #747](https://github.com/ripper7375/trading-alerts-saas-public/pull/747) (`a913bcb02`) fixes one test that failed from 2027-01-01 because of a fixed date. All 6 deployment
+> statuses are success; `/`, `/login`, `/register`, `/privacy` and `/pricing` answered 200, two signed-in APIs 401, no
+> runtime error in Vercel. UB-6b was tried end to end on a local production build with PostgreSQL, Redis and the worker.
+> For switch-on: `UB_KEYRING` is there by name on Vercel, `operation-service` and its worker, and the Admin kill switch
+> card reads from Redis in Production.
+> **Unconfirmed / found:** detection has not run in Production; the web proxy now opens its own database and Redis
+> connections, also while off; browser JavaScript is 4.07 of 4.1 MB; the remaining work is listed in the private folder.
+
 <!-- session 2026-12-31 reseller-public-texts -->
 
 > **The public texts for a reseller code that does not work are in Production (2026-12-31).**
@@ -111,18 +126,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** the pages were not opened in a browser with the switch on; no native reader saw the
 > translations besides Thai and English; the post-merge migration check fails as before (held
 > `20261114000000_add_trendline_context_tables`); the bundle budget has little room (browser JavaScript 4.07 of 4.1 MB).
-
-<!-- session 2026-12-31 reseller-problem-cases -->
-
-> **Reseller problem cases are in Production, switched off (2026-12-31).**
-> **Needs from Davin:** before `reseller_claim_enabled` goes on: the lawyer's clause 3.5, the public texts and a browser
-> walkthrough. The decisions and the order are in the [handoff](../../docs/handoffs/2026-12-31-reseller-problem-cases.md).
-> **Changed & verified:** [PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740) (`2937b8b6b`) is merged;
-> `20261231000000_reseller_problem_cases` was applied to production by Davin and the merge gate confirmed it. All 6
-> deployment statuses of the merge commit are success (`operation-service` and its worker deployed; three services had no
-> change); `/`, `/login` and `/redeem` answered 200 and the new case APIs 401 without a session. A buyer whose code does
-> not work gets a case on `/redeem`; accepting an appeal issues a 30-day DavinTrade code, cancels the buyer's locked
-> codes of that reseller and records the debt. Before the merge: `TZ=UTC npm run test:ci` 31,264 passed, 0 failed,
-> 107 skipped; build succeeds; real-database spec 13/13.
-> **Unconfirmed / found:** nothing was opened in a browser; the slip upload never reached real storage; no native reader
-> saw the translations; production grants and logs were not checked; the public `/reseller` texts are not written.
