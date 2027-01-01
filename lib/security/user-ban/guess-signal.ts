@@ -11,6 +11,7 @@
 
 import 'server-only';
 
+import { UB_SECRET_REFUSALS } from '@trading-alerts/types/user-ban';
 import { after } from 'next/server';
 
 import { validateOrigin } from '@/lib/csrf';
@@ -48,15 +49,6 @@ const REDEEM_GUESSES: ReadonlySet<string> = new Set([
   'CODE_CLAIMED_BY_ANOTHER',
   'RATE_LIMITED',
 ]);
-
-/** The refusals of operation-service that are reported: status, then words. */
-const FORWARDED_SECRET_REFUSALS: ReadonlyArray<readonly [number, string]> = [
-  [401, 'Current password is incorrect'],
-  [401, 'Incorrect password'],
-  [400, 'Invalid verification code'],
-  [400, 'Invalid verification code. Please try again.'],
-  [429, 'Too many failed attempts. Please try again later.'],
-];
 
 export function isRedeemGuess(code: string): boolean {
   return REDEEM_GUESSES.has(code);
@@ -135,9 +127,8 @@ export function reportForwardedSecretGuess(
   error: unknown
 ): void {
   const { status, body } = refusalOf(error);
-  const guessed = FORWARDED_SECRET_REFUSALS.some(
-    ([refusedStatus, words]) =>
-      status === refusedStatus && body?.message === words
+  const guessed = UB_SECRET_REFUSALS.some(
+    (refusal) => status === refusal.status && body?.message === refusal.message
   );
   if (guessed) reportSecretGuess({ ...context, status: status as number });
 }

@@ -165,6 +165,18 @@ describe('the caps of one minute', () => {
     expect(redis.added).toHaveLength(60);
   });
 
+  it('is 60 for refused objects, which are counted to 40', async () => {
+    const { emitter, redis } = setup();
+    for (let i = 0; i < 65; i += 1) {
+      await emitter.emit({
+        ...SIGNAL,
+        ruleId: 'UB-AUTHZ-002',
+        peer: `198.51.100.${i}`,
+      });
+    }
+    expect(redis.added).toHaveLength(60);
+  });
+
   it('is 60 signals from one address', async () => {
     const { emitter, redis, accounts } = setup();
     for (let i = 0; i < 70; i += 1) {

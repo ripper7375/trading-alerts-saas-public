@@ -26,6 +26,7 @@ export type SignalMode = (typeof SIGNAL_MODES)[number];
 /** The rules this service reports, each with its family. */
 export const SIGNAL_RULES = {
   'UB-AUTHZ-001': 'AUTHZ',
+  'UB-AUTHZ-002': 'AUTHZ',
   'UB-AUTH-002': 'AUTH',
   'UB-API-001': 'API',
 } as const;
@@ -44,7 +45,7 @@ export interface MoneySignal {
   /** Named by a verified token. */
   userId: string;
   ctx: SignalContext;
-  evidence?: { matchClass: string };
+  evidence?: { matchClass?: string; field?: string; valueSha256?: string };
   /** The caller's address: only bounds a flood, and is never published. */
   peer?: string;
 }

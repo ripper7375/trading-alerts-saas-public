@@ -28,6 +28,7 @@ import {
   MoneyServiceError,
   type MoneyServiceErrorBody,
 } from '@/lib/money-service/client';
+import { setWebCallHeader } from '@/lib/security/user-ban/web-call-mark';
 
 import type { paths } from './schema';
 
@@ -40,13 +41,21 @@ export type MoneyApiClient = Client<paths>;
  * the caller's own resolved token (getMoneyServiceToken()).
  */
 export function createMoneyApi(token: string | null): MoneyApiClient {
-  return createFetchClient<paths>({
+  const client = createFetchClient<paths>({
     baseUrl: BASE_URL,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
+  // After the caller's own headers, so none of them can stand in for it.
+  client.use({
+    onRequest({ request }) {
+      setWebCallHeader(request.headers);
+      return request;
+    },
+  });
+  return client;
 }
 
 /**

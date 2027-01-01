@@ -29,6 +29,7 @@ import {
   OperationServiceError,
   type OperationServiceErrorBody,
 } from '@/lib/operation-service/client';
+import { setWebCallHeader } from '@/lib/security/user-ban/web-call-mark';
 
 import type { paths } from './schema';
 
@@ -45,13 +46,21 @@ export type OperationApiClient = Client<paths>;
  * operation-service/src/users/users.controller.ts's own guard omissions).
  */
 export function createOperationApi(token: string | null): OperationApiClient {
-  return createFetchClient<paths>({
+  const client = createFetchClient<paths>({
     baseUrl: BASE_URL,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
+  // After the caller's own headers, so none of them can stand in for it.
+  client.use({
+    onRequest({ request }) {
+      setWebCallHeader(request.headers);
+      return request;
+    },
+  });
+  return client;
 }
 
 /**

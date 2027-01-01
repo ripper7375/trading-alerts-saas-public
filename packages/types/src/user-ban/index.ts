@@ -19,3 +19,4 @@ export * from './identity';
 export * from './signup';
 export * from './detection';
 export * from './object-access';
+export * from './secret-access';

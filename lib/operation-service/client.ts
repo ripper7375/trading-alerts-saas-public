@@ -20,6 +20,7 @@ import {
   emailHintFromCookieHeader,
   emailHintToHeaders,
 } from '@/lib/email/i18n/languages';
+import { webCallHeaders } from '@/lib/security/user-ban/web-call-mark';
 
 import { SESSION_COOKIE_NAME } from './cookies';
 
@@ -173,6 +174,7 @@ export async function callOperationServiceWithToken<T>(
     headers: {
       ...init.headers,
       Authorization: `Bearer ${accessToken}`,
+      ...webCallHeaders(accessToken),
     },
   });
 }
@@ -200,6 +202,7 @@ export async function callOperationServiceWithTokenStatus<T>(
       'Content-Type': 'application/json',
       ...init.headers,
       Authorization: `Bearer ${accessToken}`,
+      ...webCallHeaders(accessToken),
     },
   });
 
@@ -226,6 +229,7 @@ export async function callOperationServiceWithOptionalTokenStatus<T>(
       'Content-Type': 'application/json',
       ...init.headers,
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...webCallHeaders(accessToken),
     },
   });
 
