@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "Too many attempts. Please try again later.",
   "auth.appeal.error.unavailable": "Appeals are not available right now. Please write to support@davintrade.app.",
   "auth.appeal.error.expired": "This page has timed out. Please sign in again.",
-  "auth.appeal.error.failed": "Your message could not be sent. Please try again or write to support@davintrade.app."
+  "auth.appeal.error.failed": "Your message could not be sent. Please try again or write to support@davintrade.app.",
+  "reseller.landing.see_clip": "See Example of video clip",
+  "reseller.clip.meta_title": "Example video clips",
+  "reseller.clip.meta_description": "Watch an example of the short vertical videos DavinTrade resellers make.",
+  "reseller.clip.title": "Example of a reseller video clip",
+  "reseller.clip.intro": "This is the kind of short vertical video a reseller publishes. Choose a language to watch it.",
+  "reseller.clip.language_label": "Video language",
+  "reseller.clip.coming_soon": "Example videos are coming soon.",
+  "reseller.clip.back": "Back to the Reseller Program"
 }

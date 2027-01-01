@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "محاولات كثيرة جدًا. يرجى المحاولة لاحقًا.",
   "auth.appeal.error.unavailable": "لا يمكن تقديم الاعتراضات الآن. يرجى مراسلة support@davintrade.app.",
   "auth.appeal.error.expired": "انتهت صلاحية هذه الصفحة. يرجى تسجيل الدخول مرة أخرى.",
-  "auth.appeal.error.failed": "تعذّر إرسال رسالتك. أعد المحاولة أو راسل support@davintrade.app."
+  "auth.appeal.error.failed": "تعذّر إرسال رسالتك. أعد المحاولة أو راسل support@davintrade.app.",
+  "reseller.landing.see_clip": "شاهد مثالاً على مقطع فيديو",
+  "reseller.clip.meta_title": "أمثلة على مقاطع الفيديو",
+  "reseller.clip.meta_description": "شاهد مثالاً على مقاطع الفيديو العمودية القصيرة التي ينتجها موزّعو DavinTrade.",
+  "reseller.clip.title": "مثال على مقطع فيديو لموزّع",
+  "reseller.clip.intro": "هذا هو نوع الفيديو العمودي القصير الذي ينشره الموزّع. اختر لغة لمشاهدته.",
+  "reseller.clip.language_label": "لغة الفيديو",
+  "reseller.clip.coming_soon": "ستتوفر مقاطع الفيديو التجريبية قريباً.",
+  "reseller.clip.back": "العودة إلى برنامج الموزّعين"
 }

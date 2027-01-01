@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "嘗試次數過多，請稍後再試。",
   "auth.appeal.error.unavailable": "目前無法受理申訴。請來信 support@davintrade.app。",
   "auth.appeal.error.expired": "此頁面已逾時，請重新登入。",
-  "auth.appeal.error.failed": "您的內容無法送出。請再試一次，或來信 support@davintrade.app。"
+  "auth.appeal.error.failed": "您的內容無法送出。請再試一次，或來信 support@davintrade.app。",
+  "reseller.landing.see_clip": "觀看影片範例",
+  "reseller.clip.meta_title": "影片範例",
+  "reseller.clip.meta_description": "觀看 DavinTrade 經銷商製作的直式短影片範例。",
+  "reseller.clip.title": "經銷商影片範例",
+  "reseller.clip.intro": "經銷商發布的直式短影片就是這種形式。請選擇語言觀看。",
+  "reseller.clip.language_label": "影片語言",
+  "reseller.clip.coming_soon": "範例影片即將推出。",
+  "reseller.clip.back": "返回經銷商計畫"
 }

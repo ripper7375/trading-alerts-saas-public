@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin.",
   "auth.appeal.error.unavailable": "Şu anda itiraz gönderilemiyor. Lütfen support@davintrade.app adresine yazın.",
   "auth.appeal.error.expired": "Bu sayfanın süresi doldu. Lütfen tekrar giriş yapın.",
-  "auth.appeal.error.failed": "Mesajınız gönderilemedi. Tekrar deneyin veya support@davintrade.app adresine yazın."
+  "auth.appeal.error.failed": "Mesajınız gönderilemedi. Tekrar deneyin veya support@davintrade.app adresine yazın.",
+  "reseller.landing.see_clip": "Örnek video klibi izleyin",
+  "reseller.clip.meta_title": "Örnek video klipler",
+  "reseller.clip.meta_description": "DavinTrade bayilerinin hazırladığı kısa dikey videolardan bir örnek izleyin.",
+  "reseller.clip.title": "Bayi video klibi örneği",
+  "reseller.clip.intro": "Bir bayinin yayınladığı kısa dikey video bu türdendir. İzlemek için bir dil seçin.",
+  "reseller.clip.language_label": "Video dili",
+  "reseller.clip.coming_soon": "Örnek videolar yakında eklenecek.",
+  "reseller.clip.back": "Bayi Programı'na dön"
 }

@@ -1413,5 +1413,13 @@
   "auth.suspended.title": "Account Suspended",
   "auth.suspended.body": "Your account has been suspended. Please contact the administrator.",
   "auth.suspended.reason": "We suspended this account because of activity that may break our terms or put the service at risk.",
-  "auth.appeal.send": "Send appeal"
+  "auth.appeal.send": "Send appeal",
+  "reseller.landing.see_clip": "See Example of video clip",
+  "reseller.clip.meta_title": "Example video clips",
+  "reseller.clip.meta_description": "Watch an example of the short vertical videos DavinTrade resellers make.",
+  "reseller.clip.title": "Example of a reseller video clip",
+  "reseller.clip.intro": "This is the kind of short vertical video a reseller publishes. Choose a language to watch it.",
+  "reseller.clip.language_label": "Video language",
+  "reseller.clip.coming_soon": "Example videos are coming soon.",
+  "reseller.clip.back": "Back to the Reseller Program"
 }

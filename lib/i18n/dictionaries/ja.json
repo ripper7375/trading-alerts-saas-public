@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "試行回数が多すぎます。しばらくしてからもう一度お試しください。",
   "auth.appeal.error.unavailable": "現在、異議申し立てを受け付けられません。support@davintrade.app までご連絡ください。",
   "auth.appeal.error.expired": "このページは有効期限が切れました。もう一度ログインしてください。",
-  "auth.appeal.error.failed": "メッセージを送信できませんでした。もう一度お試しいただくか、support@davintrade.app までご連絡ください。"
+  "auth.appeal.error.failed": "メッセージを送信できませんでした。もう一度お試しいただくか、support@davintrade.app までご連絡ください。",
+  "reseller.landing.see_clip": "動画クリップの例を見る",
+  "reseller.clip.meta_title": "動画クリップの例",
+  "reseller.clip.meta_description": "DavinTradeのリセラーが制作する縦型ショート動画の例をご覧ください。",
+  "reseller.clip.title": "リセラー動画クリップの例",
+  "reseller.clip.intro": "リセラーが公開する縦型ショート動画の一例です。言語を選んでご覧ください。",
+  "reseller.clip.language_label": "動画の言語",
+  "reseller.clip.coming_soon": "サンプル動画は近日公開予定です。",
+  "reseller.clip.back": "リセラープログラムに戻る"
 }

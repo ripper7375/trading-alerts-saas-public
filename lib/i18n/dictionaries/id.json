@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "Terlalu banyak percobaan. Silakan coba lagi nanti.",
   "auth.appeal.error.unavailable": "Banding belum dapat dikirim saat ini. Silakan tulis ke support@davintrade.app.",
   "auth.appeal.error.expired": "Halaman ini sudah kedaluwarsa. Silakan masuk kembali.",
-  "auth.appeal.error.failed": "Pesan Anda tidak terkirim. Coba lagi atau tulis ke support@davintrade.app."
+  "auth.appeal.error.failed": "Pesan Anda tidak terkirim. Coba lagi atau tulis ke support@davintrade.app.",
+  "reseller.landing.see_clip": "Lihat contoh klip video",
+  "reseller.clip.meta_title": "Contoh klip video",
+  "reseller.clip.meta_description": "Tonton contoh video vertikal pendek yang dibuat oleh reseller DavinTrade.",
+  "reseller.clip.title": "Contoh klip video reseller",
+  "reseller.clip.intro": "Seperti inilah video vertikal pendek yang dipublikasikan reseller. Pilih bahasa untuk menontonnya.",
+  "reseller.clip.language_label": "Bahasa video",
+  "reseller.clip.coming_soon": "Video contoh segera hadir.",
+  "reseller.clip.back": "Kembali ke Program Reseller"
 }

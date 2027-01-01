@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "بہت زیادہ کوششیں ہو چکی ہیں۔ براہِ کرم بعد میں دوبارہ کوشش کریں۔",
   "auth.appeal.error.unavailable": "اس وقت اپیل نہیں بھیجی جا سکتی۔ براہِ کرم support@davintrade.app پر لکھیں۔",
   "auth.appeal.error.expired": "اس صفحے کا وقت ختم ہو گیا ہے۔ براہِ کرم دوبارہ سائن ان کریں۔",
-  "auth.appeal.error.failed": "آپ کا پیغام نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں یا support@davintrade.app پر لکھیں۔"
+  "auth.appeal.error.failed": "آپ کا پیغام نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں یا support@davintrade.app پر لکھیں۔",
+  "reseller.landing.see_clip": "ویڈیو کلپ کی مثال دیکھیں",
+  "reseller.clip.meta_title": "ویڈیو کلپس کی مثالیں",
+  "reseller.clip.meta_description": "DavinTrade ری سیلرز کی بنائی ہوئی مختصر عمودی ویڈیوز کی ایک مثال دیکھیں۔",
+  "reseller.clip.title": "ری سیلر ویڈیو کلپ کی مثال",
+  "reseller.clip.intro": "ری سیلر اس طرح کی مختصر عمودی ویڈیو شائع کرتا ہے۔ دیکھنے کے لیے زبان منتخب کریں۔",
+  "reseller.clip.language_label": "ویڈیو کی زبان",
+  "reseller.clip.coming_soon": "مثالی ویڈیوز جلد آ رہی ہیں۔",
+  "reseller.clip.back": "ری سیلر پروگرام پر واپس جائیں"
 }

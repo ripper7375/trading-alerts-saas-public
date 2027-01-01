@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "พยายามหลายครั้งเกินไป โปรดลองอีกครั้งภายหลัง",
   "auth.appeal.error.unavailable": "ขณะนี้ยังยื่นอุทธรณ์ไม่ได้ โปรดเขียนถึง support@davintrade.app",
   "auth.appeal.error.expired": "หน้านี้หมดเวลาแล้ว โปรดเข้าสู่ระบบอีกครั้ง",
-  "auth.appeal.error.failed": "ส่งข้อความของคุณไม่สำเร็จ โปรดลองอีกครั้งหรือเขียนถึง support@davintrade.app"
+  "auth.appeal.error.failed": "ส่งข้อความของคุณไม่สำเร็จ โปรดลองอีกครั้งหรือเขียนถึง support@davintrade.app",
+  "reseller.landing.see_clip": "ดูตัวอย่างวิดีโอคลิป",
+  "reseller.clip.meta_title": "ตัวอย่างวิดีโอคลิป",
+  "reseller.clip.meta_description": "ดูตัวอย่างวิดีโอแนวตั้งสั้น ๆ ที่ตัวแทนจำหน่าย DavinTrade ทำ",
+  "reseller.clip.title": "ตัวอย่างวิดีโอคลิปของตัวแทนจำหน่าย",
+  "reseller.clip.intro": "นี่คือลักษณะวิดีโอแนวตั้งสั้น ๆ ที่ตัวแทนจำหน่ายเผยแพร่ เลือกภาษาเพื่อรับชม",
+  "reseller.clip.language_label": "ภาษาของวิดีโอ",
+  "reseller.clip.coming_soon": "วิดีโอตัวอย่างจะมาเร็ว ๆ นี้",
+  "reseller.clip.back": "กลับไปที่โปรแกรมตัวแทนจำหน่าย"
 }

@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "Terlalu banyak percubaan. Sila cuba lagi kemudian.",
   "auth.appeal.error.unavailable": "Rayuan tidak dapat dihantar buat masa ini. Sila tulis kepada support@davintrade.app.",
   "auth.appeal.error.expired": "Halaman ini telah tamat tempoh. Sila log masuk semula.",
-  "auth.appeal.error.failed": "Mesej anda tidak dapat dihantar. Cuba lagi atau tulis kepada support@davintrade.app."
+  "auth.appeal.error.failed": "Mesej anda tidak dapat dihantar. Cuba lagi atau tulis kepada support@davintrade.app.",
+  "reseller.landing.see_clip": "Lihat contoh klip video",
+  "reseller.clip.meta_title": "Contoh klip video",
+  "reseller.clip.meta_description": "Tonton contoh video menegak pendek yang dihasilkan oleh penjual semula DavinTrade.",
+  "reseller.clip.title": "Contoh klip video penjual semula",
+  "reseller.clip.intro": "Beginilah video menegak pendek yang diterbitkan oleh penjual semula. Pilih bahasa untuk menontonnya.",
+  "reseller.clip.language_label": "Bahasa video",
+  "reseller.clip.coming_soon": "Video contoh akan datang tidak lama lagi.",
+  "reseller.clip.back": "Kembali ke Program Penjual Semula"
 }

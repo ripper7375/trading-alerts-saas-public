@@ -105,6 +105,8 @@ const PUBLIC_EXACT_PATHS = new Set<string>([
   // The public introduction to the program (PR #614), with or without a trailing slash: the
   // protected prefix below ends in '/', so a bare '/reseller/' would otherwise match it.
   '/reseller',
+  // Example video clips, for someone deciding whether to apply.
+  '/reseller/clip',
   '/reseller/directory',
   '/api/reseller/directory',
 ]);

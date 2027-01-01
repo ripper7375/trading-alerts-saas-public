@@ -11,6 +11,7 @@ import {
   isResellerClaimEnabled,
   isResellerProgramEnabled,
 } from '@/lib/reseller/config';
+import { availableClips } from '@/lib/reseller/example-clips';
 import { isResellerAccount } from '@/lib/reseller/membership';
 import { getSampleCodeSettings } from '@/lib/sample-code/config';
 
@@ -285,7 +286,18 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
         />
 
         <section className="space-y-6 py-10">
-          {contact}
+          <div className="flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">
+            {contact}
+            {availableClips().length > 0 && (
+              <Link
+                href="/reseller/clip"
+                prefetch={false}
+                className="shrink-0 font-semibold text-amber-700 underline underline-offset-4 dark:text-amber-400"
+              >
+                {t('reseller.landing.see_clip')}
+              </Link>
+            )}
+          </div>
           <p className="text-sm">
             <Link
               href="/reseller/dashboard"

@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "बहुत अधिक प्रयास हो चुके हैं। कृपया बाद में फिर से प्रयास करें।",
   "auth.appeal.error.unavailable": "इस समय अपील नहीं भेजी जा सकती। कृपया support@davintrade.app पर लिखें।",
   "auth.appeal.error.expired": "इस पेज का समय समाप्त हो गया है। कृपया दोबारा साइन इन करें।",
-  "auth.appeal.error.failed": "आपका संदेश नहीं भेजा जा सका। फिर से प्रयास करें या support@davintrade.app पर लिखें।"
+  "auth.appeal.error.failed": "आपका संदेश नहीं भेजा जा सका। फिर से प्रयास करें या support@davintrade.app पर लिखें।",
+  "reseller.landing.see_clip": "वीडियो क्लिप का उदाहरण देखें",
+  "reseller.clip.meta_title": "उदाहरण वीडियो क्लिप",
+  "reseller.clip.meta_description": "DavinTrade रीसेलर जो छोटे वर्टिकल वीडियो बनाते हैं, उनका एक उदाहरण देखें।",
+  "reseller.clip.title": "रीसेलर वीडियो क्लिप का उदाहरण",
+  "reseller.clip.intro": "रीसेलर इस तरह का छोटा वर्टिकल वीडियो प्रकाशित करता है। इसे देखने के लिए भाषा चुनें।",
+  "reseller.clip.language_label": "वीडियो की भाषा",
+  "reseller.clip.coming_soon": "उदाहरण वीडियो जल्द आ रहे हैं।",
+  "reseller.clip.back": "रीसेलर प्रोग्राम पर वापस जाएँ"
 }

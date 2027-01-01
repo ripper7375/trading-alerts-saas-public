@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "시도 횟수가 너무 많습니다. 나중에 다시 시도해 주세요.",
   "auth.appeal.error.unavailable": "지금은 이의 제기를 접수할 수 없습니다. support@davintrade.app(으)로 문의해 주세요.",
   "auth.appeal.error.expired": "페이지가 만료되었습니다. 다시 로그인해 주세요.",
-  "auth.appeal.error.failed": "메시지를 보내지 못했습니다. 다시 시도하거나 support@davintrade.app(으)로 문의해 주세요."
+  "auth.appeal.error.failed": "메시지를 보내지 못했습니다. 다시 시도하거나 support@davintrade.app(으)로 문의해 주세요.",
+  "reseller.landing.see_clip": "동영상 클립 예시 보기",
+  "reseller.clip.meta_title": "동영상 클립 예시",
+  "reseller.clip.meta_description": "DavinTrade 리셀러가 만드는 짧은 세로형 동영상 예시를 확인하세요.",
+  "reseller.clip.title": "리셀러 동영상 클립 예시",
+  "reseller.clip.intro": "리셀러가 게시하는 짧은 세로형 동영상은 이런 형태입니다. 언어를 선택해 시청하세요.",
+  "reseller.clip.language_label": "동영상 언어",
+  "reseller.clip.coming_soon": "예시 동영상은 곧 공개됩니다.",
+  "reseller.clip.back": "리셀러 프로그램으로 돌아가기"
 }

@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "Troppi tentativi. Riprova più tardi.",
   "auth.appeal.error.unavailable": "Al momento non è possibile presentare ricorsi. Scrivi a support@davintrade.app.",
   "auth.appeal.error.expired": "Questa pagina è scaduta. Accedi di nuovo.",
-  "auth.appeal.error.failed": "Impossibile inviare il messaggio. Riprova o scrivi a support@davintrade.app."
+  "auth.appeal.error.failed": "Impossibile inviare il messaggio. Riprova o scrivi a support@davintrade.app.",
+  "reseller.landing.see_clip": "Guarda un esempio di video",
+  "reseller.clip.meta_title": "Video di esempio",
+  "reseller.clip.meta_description": "Guarda un esempio dei brevi video verticali realizzati dai rivenditori DavinTrade.",
+  "reseller.clip.title": "Esempio di video di un rivenditore",
+  "reseller.clip.intro": "Questo è il tipo di breve video verticale che pubblica un rivenditore. Scegli una lingua per guardarlo.",
+  "reseller.clip.language_label": "Lingua del video",
+  "reseller.clip.coming_soon": "I video di esempio arriveranno presto.",
+  "reseller.clip.back": "Torna al Programma rivenditori"
 }

@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "尝试次数过多，请稍后再试。",
   "auth.appeal.error.unavailable": "目前无法提交申诉。请发送邮件至 support@davintrade.app。",
   "auth.appeal.error.expired": "此页面已超时，请重新登录。",
-  "auth.appeal.error.failed": "您的内容未能发送。请重试，或发送邮件至 support@davintrade.app。"
+  "auth.appeal.error.failed": "您的内容未能发送。请重试，或发送邮件至 support@davintrade.app。",
+  "reseller.landing.see_clip": "观看视频示例",
+  "reseller.clip.meta_title": "视频示例",
+  "reseller.clip.meta_description": "观看 DavinTrade 分销商制作的竖屏短视频示例。",
+  "reseller.clip.title": "分销商视频示例",
+  "reseller.clip.intro": "分销商发布的竖屏短视频就是这种形式。请选择语言观看。",
+  "reseller.clip.language_label": "视频语言",
+  "reseller.clip.coming_soon": "示例视频即将上线。",
+  "reseller.clip.back": "返回分销商计划"
 }

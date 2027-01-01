@@ -65,6 +65,8 @@ describe('/reseller portal gate', () => {
   // Milestone 6d: the public Authorized Reseller Directory is the one exact path that a
   // signed-out buyer may open. Everything else under /reseller stays gated.
   it.each([
+    '/reseller/clip',
+    '/th/reseller/clip',
     '/reseller/directory',
     '/reseller/directory/',
     '/th/reseller/directory',
@@ -100,6 +102,8 @@ describe('/reseller portal gate', () => {
     '/reseller/directory/a-b',
     '/reseller/directory/ABCDEFGHIJKLM',
     '/reseller/directory-x',
+    '/reseller/clip/extra',
+    '/reseller/clips',
     '/reseller/apply',
     '/reseller/apply/status',
     '/reseller/dashboard',

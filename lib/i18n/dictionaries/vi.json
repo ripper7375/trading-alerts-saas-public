@@ -6261,5 +6261,13 @@
   "auth.appeal.error.rate_limited": "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.",
   "auth.appeal.error.unavailable": "Hiện chưa thể gửi khiếu nại. Vui lòng gửi thư đến support@davintrade.app.",
   "auth.appeal.error.expired": "Trang này đã hết hạn. Vui lòng đăng nhập lại.",
-  "auth.appeal.error.failed": "Không gửi được tin nhắn của bạn. Hãy thử lại hoặc gửi thư đến support@davintrade.app."
+  "auth.appeal.error.failed": "Không gửi được tin nhắn của bạn. Hãy thử lại hoặc gửi thư đến support@davintrade.app.",
+  "reseller.landing.see_clip": "Xem video clip mẫu",
+  "reseller.clip.meta_title": "Video clip mẫu",
+  "reseller.clip.meta_description": "Xem ví dụ về các video dọc ngắn do đại lý DavinTrade thực hiện.",
+  "reseller.clip.title": "Video clip mẫu của đại lý",
+  "reseller.clip.intro": "Đây là kiểu video dọc ngắn mà đại lý đăng tải. Chọn ngôn ngữ để xem.",
+  "reseller.clip.language_label": "Ngôn ngữ video",
+  "reseller.clip.coming_soon": "Video mẫu sẽ sớm ra mắt.",
+  "reseller.clip.back": "Quay lại Chương trình đại lý"
 }

@@ -33,6 +33,10 @@ jest.mock('@/lib/sample-code/config', () => ({
   getSampleCodeSettings: jest.fn(),
 }));
 
+jest.mock('@/lib/reseller/example-clips', () => ({
+  availableClips: jest.fn(() => []),
+}));
+
 import ResellerProgramPage from '@/app/(marketing)/reseller/page';
 import { getSession } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
@@ -40,6 +44,7 @@ import {
   isResellerClaimEnabled,
   isResellerProgramEnabled,
 } from '@/lib/reseller/config';
+import { availableClips } from '@/lib/reseller/example-clips';
 import { getSampleCodeSettings } from '@/lib/sample-code/config';
 
 const session = getSession as jest.Mock;
@@ -151,6 +156,26 @@ describe('/reseller', () => {
         ])
       );
     });
+  });
+
+  describe('the example video link', () => {
+    it.each([false, true])(
+      'is offered only once a clip is published (program on: %s)',
+      async (enabled) => {
+        session.mockResolvedValue(null);
+        programEnabled.mockResolvedValue(enabled);
+        const without: string[] = [];
+        collect(await ResellerProgramPage(), without, []);
+        expect(without).not.toContain('/reseller/clip');
+
+        (availableClips as jest.Mock).mockReturnValueOnce([{ id: 'x' }]);
+        const hrefs: string[] = [];
+        const texts: string[] = [];
+        collect(await ResellerProgramPage(), hrefs, texts);
+        expect(hrefs).toContain('/reseller/clip');
+        expect(texts).toContain('reseller.landing.see_clip');
+      }
+    );
   });
 
   describe('parts of the program that have their own switch', () => {
