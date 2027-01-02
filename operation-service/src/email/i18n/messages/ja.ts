@@ -383,4 +383,67 @@ export const ja: EmailMessages = {
   'accountClosed.heading': 'アカウントが閉鎖されました',
   'accountClosed.body':
     '審査の結果、このアカウントを完全に閉鎖しました。誤りだと思われる場合は、{ref} を添えて {email} までご連絡ください。',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject':
+    '{days}日間の PRO パスが有効になりました - DavinTrade',
+  'remitConfirmed.heading': 'お支払いを確認しました',
+  'remitConfirmed.body':
+    '注文 **{reference}** のお支払いを確認しました。**{days}日間** の PRO パスが有効です。',
+  'remitConfirmed.price': '**パスの価格：** {price}',
+  'remitConfirmed.expires': '**PRO の利用期限：** {date}',
+  'remitRenewal.subject': 'PRO パスは {date} に終了します',
+  'remitRenewal.heading': 'PRO パスの更新時期です',
+  'remitRenewal.body': 'PRO パスは {date} に終了します。自動更新はされません。',
+  'remitRenewal.price':
+    '新しい {days}日間パスの現在の価格は {price} です。終了前に更新すると、新しい日数は現在の日数の後に追加されます。',
+  'remitRenewal.button': 'パスを更新する',
+  'remitProvisional.subject':
+    '確認中も PRO パスはご利用いただけます - DavinTrade',
+  'remitProvisional.heading': 'PRO パスは現在有効です',
+  'remitProvisional.body':
+    '注文 **{reference}** の PRO パスは有効です。お支払いの確認はまだ続いています。',
+  'remitProvisional.limits':
+    '{date} までは、AI リクエスト、端末の追加接続、一括エクスポートなど、一部の負荷の高い機能が制限されます。',
+  'remitProvisional.noRepay':
+    '再度のお支払いは不要です。お支払いの控えは保管してください。',
+  'remitRevoked.subject': 'PRO パスが取り消されました - DavinTrade',
+  'remitRevoked.heading': 'PRO パスの取り消し',
+  'remitRevoked.body':
+    '注文 **{reference}** を確認しましたが、入金を確認できませんでした。この注文で付与された PRO の日数は削除されました。',
+  'remitRevoked.contact':
+    '誤りだと思われる場合は、{reference} を添えて {email} までご連絡ください。',
+  'remitAgent.open': 'エージェントダッシュボードを開く',
+  'remitNewProof.subject':
+    '確認が必要な新しいお支払い：{reference} - DavinTrade',
+  'remitNewProof.heading': '確認が必要な新しいお支払い',
+  'remitNewProof.body':
+    'お客様が注文 **{reference}** の支払い証明をアップロードしました。',
+  'remitNewProof.action':
+    '銀行アプリを確認し、**{deadline}** までに入金を確認してください。銀行で処理中の場合は、注文を Pending Clearing にしてください。',
+  'remitNewProof.queue':
+    '期限内に確認すると、新しいお客様の注文を引き続き受け取れます。',
+  'remitSlaReminder.subject':
+    'リマインダー：注文 {reference} が対応待ちです - DavinTrade',
+  'remitSlaReminder.heading': '対応待ちの注文があります',
+  'remitSlaReminder.body':
+    '注文 **{reference}** はまだ対応待ちです。順番待ちの枠を有効に保つため、銀行アプリを確認して **{deadline}** までに入金を確認してください。',
+  'remitSlaFinal.subject':
+    '最終警告：注文 {reference} を確認してください - DavinTrade',
+  'remitSlaFinal.heading': '最終警告',
+  'remitSlaFinal.body':
+    '**{deadline}** までに注文 **{reference}** の入金を確認するか、着金の遅い振込の場合は Pending Clearing にしないと、アカウントは自動的に一時停止されます。',
+  'remitSlaFinal.loss':
+    'その後のお客様の注文と送金手数料は、同じ国の他の稼働中のエージェントに割り当てられます。',
+  'remitPaused.subject':
+    'エージェントアカウントが一時停止されました - DavinTrade',
+  'remitPaused.heading': 'エージェントアカウントは一時停止中です',
+  'remitPaused.body':
+    '新しいお客様の注文と送金手数料は、現在、同じ国の他の稼働中のエージェントに割り当てられています。',
+  'remitPaused.resume':
+    '保留中の注文が解決し、アカウントが再開されるまで続きます。ダッシュボードを開いて対応してください。',
+  'remitAdmin.subject':
+    '至急：送金注文 {reference} の判断が必要です - DavinTrade',
+  'remitAdmin.heading': '至急の送金注文',
+  'remitAdmin.body': '注文 **{reference}** は今すぐ管理者の判断が必要です。',
+  'remitAdmin.open': '送金管理を開く',
 };

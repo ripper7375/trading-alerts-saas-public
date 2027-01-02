@@ -383,4 +383,67 @@ export const id: EmailMessages = {
   'accountClosed.heading': 'Akun Anda telah ditutup',
   'accountClosed.body':
     'Setelah ditinjau, kami menutup akun ini secara permanen. Jika menurut Anda ini keliru, tulis ke {email} dan cantumkan {ref}.',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject':
+    'Pass PRO {days} hari Anda sudah aktif - DavinTrade',
+  'remitConfirmed.heading': 'Pembayaran dikonfirmasi',
+  'remitConfirmed.body':
+    'Kami telah mengonfirmasi pembayaran Anda untuk pesanan **{reference}**. Pass PRO **{days}** hari Anda sudah aktif.',
+  'remitConfirmed.price': '**Harga pass:** {price}',
+  'remitConfirmed.expires': '**Akses PRO Anda aktif hingga:** {date}',
+  'remitRenewal.subject': 'Pass PRO Anda berakhir pada {date}',
+  'remitRenewal.heading': 'Saatnya memperpanjang pass PRO Anda',
+  'remitRenewal.body':
+    'Pass PRO Anda berakhir pada {date}. Pass ini tidak diperpanjang otomatis.',
+  'remitRenewal.price':
+    'Pass baru {days} hari saat ini seharga {price}. Jika Anda memperpanjang sebelum berakhir, hari baru ditambahkan setelah hari yang sedang berjalan.',
+  'remitRenewal.button': 'Perpanjang pass Anda',
+  'remitProvisional.subject':
+    'Pass PRO Anda aktif selagi kami menyelesaikan pemeriksaan - DavinTrade',
+  'remitProvisional.heading': 'Pass PRO Anda aktif untuk sementara',
+  'remitProvisional.body':
+    'Pass PRO Anda untuk pesanan **{reference}** sudah aktif, dan kami masih menyelesaikan pemeriksaan pembayaran Anda.',
+  'remitProvisional.limits':
+    'Hingga {date}, beberapa fitur berat dibatasi, seperti permintaan AI, menghubungkan perangkat tambahan, dan ekspor massal.',
+  'remitProvisional.noRepay':
+    'Anda tidak perlu membayar lagi. Harap simpan bukti pembayaran Anda.',
+  'remitRevoked.subject': 'Pass PRO Anda telah ditarik - DavinTrade',
+  'remitRevoked.heading': 'Pass PRO ditarik',
+  'remitRevoked.body':
+    'Kami telah meninjau pesanan **{reference}** dan tidak dapat memastikan pembayarannya telah masuk. Hari PRO dari pesanan ini telah dihapus.',
+  'remitRevoked.contact':
+    'Jika menurut Anda ini kesalahan, tulis ke {email} dan sebutkan {reference}.',
+  'remitAgent.open': 'Buka dasbor agen Anda',
+  'remitNewProof.subject':
+    'Pembayaran baru untuk diverifikasi: {reference} - DavinTrade',
+  'remitNewProof.heading': 'Pembayaran baru untuk diverifikasi',
+  'remitNewProof.body':
+    'Seorang pelanggan telah mengunggah bukti pembayaran untuk pesanan **{reference}**.',
+  'remitNewProof.action':
+    'Periksa aplikasi bank Anda, lalu konfirmasi penerimaan sebelum **{deadline}**. Jika bank Anda masih memproses dananya, tandai pesanan sebagai Pending Clearing.',
+  'remitNewProof.queue':
+    'Konfirmasi tepat waktu membuat pesanan pelanggan baru terus masuk kepada Anda.',
+  'remitSlaReminder.subject':
+    'Pengingat: pesanan {reference} menunggu Anda - DavinTrade',
+  'remitSlaReminder.heading': 'Ada pesanan yang menunggu Anda',
+  'remitSlaReminder.body':
+    'Pesanan **{reference}** masih menunggu. Periksa aplikasi bank Anda dan konfirmasi penerimaan sebelum **{deadline}** agar posisi Anda di antrean tetap aktif.',
+  'remitSlaFinal.subject':
+    'Peringatan terakhir: konfirmasi pesanan {reference} - DavinTrade',
+  'remitSlaFinal.heading': 'Peringatan terakhir',
+  'remitSlaFinal.body':
+    'Jika Anda tidak mengonfirmasi penerimaan pesanan **{reference}** sebelum **{deadline}**, atau menandainya sebagai Pending Clearing untuk transfer bank yang lambat, akun Anda akan dijeda otomatis.',
+  'remitSlaFinal.loss':
+    'Setelah itu, pesanan pelanggan berikutnya beserta Biaya Remitansinya akan diberikan kepada agen aktif lain di negara Anda.',
+  'remitPaused.subject': 'Akun agen Anda dijeda - DavinTrade',
+  'remitPaused.heading': 'Akun agen Anda dijeda',
+  'remitPaused.body':
+    'Pesanan pelanggan baru beserta Biaya Remitansinya sekarang diberikan kepada agen aktif lain di negara Anda.',
+  'remitPaused.resume':
+    'Ini berlangsung sampai pesanan Anda yang tertunda diselesaikan dan akun Anda diaktifkan kembali. Buka dasbor Anda untuk menjawabnya.',
+  'remitAdmin.subject':
+    'Mendesak: pesanan remitansi {reference} butuh keputusan - DavinTrade',
+  'remitAdmin.heading': 'Pesanan remitansi mendesak',
+  'remitAdmin.body': 'Pesanan **{reference}** butuh keputusan admin sekarang.',
+  'remitAdmin.open': 'Buka admin remitansi',
 };

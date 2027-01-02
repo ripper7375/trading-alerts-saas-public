@@ -399,6 +399,67 @@ export const enUS = {
   'accountClosed.heading': 'Your account is closed',
   'accountClosed.body':
     'After review we have permanently closed this account. If you believe this is a mistake, write to {email} and quote {ref}.',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject': 'Your {days}-day PRO pass is active - DavinTrade',
+  'remitConfirmed.heading': 'Payment confirmed',
+  'remitConfirmed.body':
+    'We confirmed your payment for order **{reference}**. Your **{days}-day** PRO pass is active.',
+  'remitConfirmed.price': '**Pass price:** {price}',
+  'remitConfirmed.expires': '**Your PRO access is active until:** {date}',
+  'remitRenewal.subject': 'Your PRO pass ends on {date}',
+  'remitRenewal.heading': 'Time to renew your PRO pass',
+  'remitRenewal.body':
+    'Your PRO pass ends on {date}. It does not renew automatically.',
+  'remitRenewal.price':
+    'A new {days}-day pass currently costs {price}. If you renew before it ends, the new days are added after your current ones.',
+  'remitRenewal.button': 'Renew your pass',
+  'remitProvisional.subject':
+    'Your PRO pass is active while we finish checking - DavinTrade',
+  'remitProvisional.heading': 'Your PRO pass is active for now',
+  'remitProvisional.body':
+    'Your PRO pass for order **{reference}** is active, and we are still finishing the check of your payment.',
+  'remitProvisional.limits':
+    'Until {date}, some heavy features are limited, such as AI requests, connecting more devices and bulk exports.',
+  'remitProvisional.noRepay':
+    'You do not need to pay again. Please keep your payment receipt.',
+  'remitRevoked.subject': 'Your PRO pass has been withdrawn - DavinTrade',
+  'remitRevoked.heading': 'PRO pass withdrawn',
+  'remitRevoked.body':
+    'We reviewed order **{reference}** and could not confirm that the payment arrived. The PRO days from this order have been removed.',
+  'remitRevoked.contact':
+    'If you believe this is a mistake, write to {email} and quote {reference}.',
+  'remitAgent.open': 'Open your agent dashboard',
+  'remitNewProof.subject': 'New payment to verify: {reference} - DavinTrade',
+  'remitNewProof.heading': 'New payment to verify',
+  'remitNewProof.body':
+    'A customer uploaded a payment proof for order **{reference}**.',
+  'remitNewProof.action':
+    'Check your bank app, then confirm receipt by **{deadline}**. If your bank is still clearing the money, mark the order as Pending Clearing.',
+  'remitNewProof.queue':
+    'Confirming on time keeps new customer orders coming to you.',
+  'remitSlaReminder.subject':
+    'Reminder: order {reference} is waiting for you - DavinTrade',
+  'remitSlaReminder.heading': 'An order is waiting for you',
+  'remitSlaReminder.body':
+    'Order **{reference}** is still waiting. Check your bank app and confirm receipt by **{deadline}** so your queue slot stays active.',
+  'remitSlaFinal.subject':
+    'Final warning: confirm order {reference} - DavinTrade',
+  'remitSlaFinal.heading': 'Final warning',
+  'remitSlaFinal.body':
+    'If you do not confirm receipt of order **{reference}** by **{deadline}**, or mark it Pending Clearing for a slow bank transfer, your account will be paused automatically.',
+  'remitSlaFinal.loss':
+    'Future customer orders, and their Remittance Fee, will then go to other active agents in your country.',
+  'remitPaused.subject': 'Your agent account is paused - DavinTrade',
+  'remitPaused.heading': 'Your agent account is paused',
+  'remitPaused.body':
+    'New customer orders, and their Remittance Fees, are now going to other active agents in your country.',
+  'remitPaused.resume':
+    'This continues until your pending orders are resolved and your account is resumed. Open your dashboard to answer them.',
+  'remitAdmin.subject':
+    'Urgent: remittance order {reference} needs a decision - DavinTrade',
+  'remitAdmin.heading': 'Urgent remittance order',
+  'remitAdmin.body': 'Order **{reference}** needs an admin decision now.',
+  'remitAdmin.open': 'Open the remittance admin',
 } as const;
 
 export type EmailMessageKey = keyof typeof enUS;

@@ -382,4 +382,68 @@ export const th: EmailMessages = {
   'accountClosed.heading': 'บัญชีของคุณถูกปิดแล้ว',
   'accountClosed.body':
     'หลังการตรวจสอบ เราได้ปิดบัญชีนี้ถาวร หากคุณคิดว่าเป็นความผิดพลาด โปรดเขียนถึง {email} และระบุ {ref}',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject':
+    'พาส PRO {days} วันของคุณใช้งานได้แล้ว - DavinTrade',
+  'remitConfirmed.heading': 'ยืนยันการชำระเงินแล้ว',
+  'remitConfirmed.body':
+    'เรายืนยันการชำระเงินสำหรับคำสั่งซื้อ **{reference}** แล้ว พาส PRO **{days}** วันของคุณใช้งานได้แล้ว',
+  'remitConfirmed.price': '**ราคาพาส:** {price}',
+  'remitConfirmed.expires': '**สิทธิ์ PRO ของคุณใช้งานได้ถึง:** {date}',
+  'remitRenewal.subject': 'พาส PRO ของคุณจะสิ้นสุดวันที่ {date}',
+  'remitRenewal.heading': 'ถึงเวลาต่ออายุพาส PRO ของคุณ',
+  'remitRenewal.body':
+    'พาส PRO ของคุณจะสิ้นสุดวันที่ {date} และจะไม่ต่ออายุอัตโนมัติ',
+  'remitRenewal.price':
+    'พาสใหม่ {days} วัน ราคาปัจจุบันคือ {price} หากต่ออายุก่อนหมดอายุ จำนวนวันใหม่จะต่อจากวันที่เหลืออยู่',
+  'remitRenewal.button': 'ต่ออายุพาส',
+  'remitProvisional.subject':
+    'พาส PRO ของคุณใช้งานได้ระหว่างที่เราตรวจสอบ - DavinTrade',
+  'remitProvisional.heading': 'พาส PRO ของคุณใช้งานได้ชั่วคราว',
+  'remitProvisional.body':
+    'พาส PRO ของคำสั่งซื้อ **{reference}** ใช้งานได้แล้ว และเรากำลังตรวจสอบการชำระเงินของคุณให้เสร็จ',
+  'remitProvisional.limits':
+    'จนถึง {date} ฟีเจอร์ที่ใช้ทรัพยากรสูงบางอย่างจะถูกจำกัด เช่น คำขอ AI การเชื่อมต่ออุปกรณ์เพิ่ม และการส่งออกข้อมูลจำนวนมาก',
+  'remitProvisional.noRepay':
+    'คุณไม่ต้องชำระเงินซ้ำ โปรดเก็บหลักฐานการชำระเงินไว้',
+  'remitRevoked.subject': 'พาส PRO ของคุณถูกเพิกถอน - DavinTrade',
+  'remitRevoked.heading': 'เพิกถอนพาส PRO',
+  'remitRevoked.body':
+    'เราตรวจสอบคำสั่งซื้อ **{reference}** แล้วและไม่สามารถยืนยันได้ว่าได้รับเงิน จำนวนวัน PRO จากคำสั่งซื้อนี้ถูกนำออกแล้ว',
+  'remitRevoked.contact':
+    'หากคุณคิดว่าเป็นความผิดพลาด โปรดเขียนถึง {email} และระบุ {reference}',
+  'remitAgent.open': 'เปิดแดชบอร์ดตัวแทน',
+  'remitNewProof.subject':
+    'มีการชำระเงินใหม่รอตรวจสอบ: {reference} - DavinTrade',
+  'remitNewProof.heading': 'มีการชำระเงินใหม่รอตรวจสอบ',
+  'remitNewProof.body':
+    'ลูกค้าอัปโหลดหลักฐานการชำระเงินสำหรับคำสั่งซื้อ **{reference}** แล้ว',
+  'remitNewProof.action':
+    'ตรวจสอบแอปธนาคารของคุณ แล้วยืนยันการรับเงินภายใน **{deadline}** หากธนาคารยังดำเนินการโอนอยู่ ให้ทำเครื่องหมายคำสั่งซื้อเป็น Pending Clearing',
+  'remitNewProof.queue':
+    'การยืนยันตรงเวลาช่วยให้คุณได้รับคำสั่งซื้อจากลูกค้าใหม่ต่อไป',
+  'remitSlaReminder.subject':
+    'เตือนความจำ: คำสั่งซื้อ {reference} รอคุณอยู่ - DavinTrade',
+  'remitSlaReminder.heading': 'มีคำสั่งซื้อรอคุณอยู่',
+  'remitSlaReminder.body':
+    'คำสั่งซื้อ **{reference}** ยังรออยู่ โปรดตรวจสอบแอปธนาคารและยืนยันการรับเงินภายใน **{deadline}** เพื่อรักษาคิวของคุณไว้',
+  'remitSlaFinal.subject':
+    'คำเตือนครั้งสุดท้าย: โปรดยืนยันคำสั่งซื้อ {reference} - DavinTrade',
+  'remitSlaFinal.heading': 'คำเตือนครั้งสุดท้าย',
+  'remitSlaFinal.body':
+    'หากคุณไม่ยืนยันการรับเงินของคำสั่งซื้อ **{reference}** ภายใน **{deadline}** หรือไม่ทำเครื่องหมายเป็น Pending Clearing สำหรับการโอนที่ล่าช้า บัญชีของคุณจะถูกพักโดยอัตโนมัติ',
+  'remitSlaFinal.loss':
+    'หลังจากนั้น คำสั่งซื้อของลูกค้าถัดไปพร้อมค่าธรรมเนียมการโอนเงินจะถูกส่งให้ตัวแทนรายอื่นที่พร้อมให้บริการในประเทศของคุณ',
+  'remitPaused.subject': 'บัญชีตัวแทนของคุณถูกพัก - DavinTrade',
+  'remitPaused.heading': 'บัญชีตัวแทนของคุณถูกพัก',
+  'remitPaused.body':
+    'ขณะนี้คำสั่งซื้อใหม่ของลูกค้าพร้อมค่าธรรมเนียมการโอนเงินถูกส่งให้ตัวแทนรายอื่นที่พร้อมให้บริการในประเทศของคุณ',
+  'remitPaused.resume':
+    'จะเป็นเช่นนี้จนกว่าคำสั่งซื้อที่ค้างอยู่จะได้รับการแก้ไขและบัญชีของคุณกลับมาใช้งาน โปรดเปิดแดชบอร์ดเพื่อตอบคำสั่งซื้อเหล่านั้น',
+  'remitAdmin.subject':
+    'ด่วน: คำสั่งโอนเงิน {reference} รอการตัดสินใจ - DavinTrade',
+  'remitAdmin.heading': 'คำสั่งโอนเงินเร่งด่วน',
+  'remitAdmin.body':
+    'คำสั่งซื้อ **{reference}** ต้องการการตัดสินใจจากผู้ดูแลระบบตอนนี้',
+  'remitAdmin.open': 'เปิดหน้าจัดการการโอนเงิน',
 };

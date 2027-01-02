@@ -372,4 +372,61 @@ export const ar: EmailMessages = {
   'accountClosed.heading': 'تم إغلاق حسابك',
   'accountClosed.body':
     'بعد المراجعة، أغلقنا هذا الحساب نهائيًا. إذا كنت تعتقد أن هناك خطأ، فراسلنا على {email} واذكر {ref}.',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject': 'باقة PRO لمدة {days} يومًا مفعّلة - DavinTrade',
+  'remitConfirmed.heading': 'تم تأكيد الدفع',
+  'remitConfirmed.body':
+    'أكّدنا دفعتك للطلب **{reference}**. باقة PRO لمدة **{days}** يومًا مفعّلة الآن.',
+  'remitConfirmed.price': '**سعر الباقة:** {price}',
+  'remitConfirmed.expires': '**وصولك إلى PRO مفعّل حتى:** {date}',
+  'remitRenewal.subject': 'تنتهي باقة PRO الخاصة بك في {date}',
+  'remitRenewal.heading': 'حان وقت تجديد باقة PRO',
+  'remitRenewal.body':
+    'تنتهي باقة PRO الخاصة بك في {date}. ولا تتجدد تلقائيًا.',
+  'remitRenewal.price':
+    'سعر باقة جديدة لمدة {days} يومًا حاليًا هو {price}. إذا جدّدت قبل انتهائها، تُضاف الأيام الجديدة بعد أيامك الحالية.',
+  'remitRenewal.button': 'جدّد باقتك',
+  'remitProvisional.subject': 'باقة PRO مفعّلة ريثما نُكمل التحقق - DavinTrade',
+  'remitProvisional.heading': 'باقة PRO مفعّلة مؤقتًا',
+  'remitProvisional.body':
+    'باقة PRO الخاصة بالطلب **{reference}** مفعّلة، وما زلنا نُكمل التحقق من دفعتك.',
+  'remitProvisional.limits':
+    'حتى {date}، تكون بعض الميزات الكثيفة محدودة، مثل طلبات الذكاء الاصطناعي وربط أجهزة إضافية والتصدير المجمّع.',
+  'remitProvisional.noRepay':
+    'لا داعي للدفع مرة أخرى. يُرجى الاحتفاظ بإيصال الدفع.',
+  'remitRevoked.subject': 'تم سحب باقة PRO الخاصة بك - DavinTrade',
+  'remitRevoked.heading': 'تم سحب باقة PRO',
+  'remitRevoked.body':
+    'راجعنا الطلب **{reference}** ولم نتمكن من تأكيد وصول الدفعة. أُزيلت أيام PRO الخاصة بهذا الطلب.',
+  'remitRevoked.contact':
+    'إذا كنت تعتقد أن هناك خطأ، فراسلنا على {email} واذكر {reference}.',
+  'remitAgent.open': 'افتح لوحة تحكم الوكيل',
+  'remitNewProof.subject': 'دفعة جديدة للتحقق: {reference} - DavinTrade',
+  'remitNewProof.heading': 'دفعة جديدة للتحقق',
+  'remitNewProof.body': 'رفع أحد العملاء إثبات دفع للطلب **{reference}**.',
+  'remitNewProof.action':
+    'تحقق من تطبيق البنك، ثم أكّد الاستلام قبل **{deadline}**. إذا كان البنك لا يزال يعالج المبلغ، فعلّم الطلب على أنه قيد التسوية (Pending Clearing).',
+  'remitNewProof.queue':
+    'التأكيد في الوقت المحدد يُبقي طلبات العملاء الجديدة تصلك.',
+  'remitSlaReminder.subject': 'تذكير: الطلب {reference} بانتظارك - DavinTrade',
+  'remitSlaReminder.heading': 'هناك طلب بانتظارك',
+  'remitSlaReminder.body':
+    'الطلب **{reference}** لا يزال بانتظارك. تحقق من تطبيق البنك وأكّد الاستلام قبل **{deadline}** ليبقى دورك في قائمة الانتظار فعّالًا.',
+  'remitSlaFinal.subject': 'تحذير أخير: أكّد الطلب {reference} - DavinTrade',
+  'remitSlaFinal.heading': 'تحذير أخير',
+  'remitSlaFinal.body':
+    'إذا لم تؤكّد استلام الطلب **{reference}** قبل **{deadline}**، أو لم تعلّمه قيد التسوية (Pending Clearing) للتحويلات البنكية البطيئة، فسيتم إيقاف حسابك تلقائيًا.',
+  'remitSlaFinal.loss':
+    'وعندها ستذهب طلبات العملاء القادمة ورسوم التحويل الخاصة بها إلى وكلاء نشطين آخرين في بلدك.',
+  'remitPaused.subject': 'تم إيقاف حساب الوكيل مؤقتًا - DavinTrade',
+  'remitPaused.heading': 'حساب الوكيل متوقف مؤقتًا',
+  'remitPaused.body':
+    'طلبات العملاء الجديدة ورسوم التحويل الخاصة بها تذهب الآن إلى وكلاء نشطين آخرين في بلدك.',
+  'remitPaused.resume':
+    'يستمر ذلك حتى تُحلّ طلباتك المعلّقة ويُستأنف حسابك. افتح لوحة التحكم للرد عليها.',
+  'remitAdmin.subject':
+    'عاجل: طلب التحويل {reference} يحتاج إلى قرار - DavinTrade',
+  'remitAdmin.heading': 'طلب تحويل عاجل',
+  'remitAdmin.body': 'الطلب **{reference}** يحتاج الآن إلى قرار من المشرف.',
+  'remitAdmin.open': 'افتح إدارة التحويلات',
 };

@@ -393,4 +393,68 @@ export const ptBR: EmailMessages = {
   'accountClosed.heading': 'Sua conta foi encerrada',
   'accountClosed.body':
     'Após análise, encerramos esta conta permanentemente. Se você acredita que é um engano, escreva para {email} e informe {ref}.',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject':
+    'Seu passe PRO de {days} dias está ativo - DavinTrade',
+  'remitConfirmed.heading': 'Pagamento confirmado',
+  'remitConfirmed.body':
+    'Confirmamos seu pagamento do pedido **{reference}**. Seu passe PRO de **{days}** dias está ativo.',
+  'remitConfirmed.price': '**Preço do passe:** {price}',
+  'remitConfirmed.expires': '**Seu acesso PRO está ativo até:** {date}',
+  'remitRenewal.subject': 'Seu passe PRO termina em {date}',
+  'remitRenewal.heading': 'Hora de renovar seu passe PRO',
+  'remitRenewal.body':
+    'Seu passe PRO termina em {date}. Ele não é renovado automaticamente.',
+  'remitRenewal.price':
+    'Um novo passe de {days} dias custa atualmente {price}. Se você renovar antes do fim, os novos dias são somados aos atuais.',
+  'remitRenewal.button': 'Renovar seu passe',
+  'remitProvisional.subject':
+    'Seu passe PRO está ativo enquanto concluímos a verificação - DavinTrade',
+  'remitProvisional.heading': 'Seu passe PRO está ativo por enquanto',
+  'remitProvisional.body':
+    'Seu passe PRO do pedido **{reference}** está ativo, e ainda estamos concluindo a verificação do seu pagamento.',
+  'remitProvisional.limits':
+    'Até {date}, alguns recursos pesados ficam limitados, como solicitações de IA, conexão de mais dispositivos e exportações em massa.',
+  'remitProvisional.noRepay':
+    'Você não precisa pagar novamente. Guarde o comprovante do pagamento.',
+  'remitRevoked.subject': 'Seu passe PRO foi retirado - DavinTrade',
+  'remitRevoked.heading': 'Passe PRO retirado',
+  'remitRevoked.body':
+    'Analisamos o pedido **{reference}** e não conseguimos confirmar o recebimento do pagamento. Os dias PRO deste pedido foram removidos.',
+  'remitRevoked.contact':
+    'Se você acredita que isso é um erro, escreva para {email} e informe {reference}.',
+  'remitAgent.open': 'Abrir seu painel de agente',
+  'remitNewProof.subject':
+    'Novo pagamento para verificar: {reference} - DavinTrade',
+  'remitNewProof.heading': 'Novo pagamento para verificar',
+  'remitNewProof.body':
+    'Um cliente enviou um comprovante de pagamento do pedido **{reference}**.',
+  'remitNewProof.action':
+    'Confira o app do seu banco e confirme o recebimento até **{deadline}**. Se o banco ainda estiver processando o dinheiro, marque o pedido como Pending Clearing.',
+  'remitNewProof.queue':
+    'Confirmando no prazo, você continua recebendo novos pedidos de clientes.',
+  'remitSlaReminder.subject':
+    'Lembrete: o pedido {reference} está esperando por você - DavinTrade',
+  'remitSlaReminder.heading': 'Há um pedido esperando por você',
+  'remitSlaReminder.body':
+    'O pedido **{reference}** ainda está aguardando. Confira o app do seu banco e confirme o recebimento até **{deadline}** para manter sua vez na fila.',
+  'remitSlaFinal.subject':
+    'Último aviso: confirme o pedido {reference} - DavinTrade',
+  'remitSlaFinal.heading': 'Último aviso',
+  'remitSlaFinal.body':
+    'Se você não confirmar o recebimento do pedido **{reference}** até **{deadline}**, ou não marcá-lo como Pending Clearing em caso de transferência lenta, sua conta será pausada automaticamente.',
+  'remitSlaFinal.loss':
+    'Depois disso, os próximos pedidos de clientes e a respectiva taxa de remessa irão para outros agentes ativos do seu país.',
+  'remitPaused.subject': 'Sua conta de agente está pausada - DavinTrade',
+  'remitPaused.heading': 'Sua conta de agente está pausada',
+  'remitPaused.body':
+    'Os novos pedidos de clientes e as respectivas taxas de remessa agora vão para outros agentes ativos do seu país.',
+  'remitPaused.resume':
+    'Isso continua até que seus pedidos pendentes sejam resolvidos e sua conta seja reativada. Abra seu painel para respondê-los.',
+  'remitAdmin.subject':
+    'Urgente: o pedido de remessa {reference} precisa de uma decisão - DavinTrade',
+  'remitAdmin.heading': 'Pedido de remessa urgente',
+  'remitAdmin.body':
+    'O pedido **{reference}** precisa agora da decisão de um administrador.',
+  'remitAdmin.open': 'Abrir a administração de remessas',
 };

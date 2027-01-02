@@ -336,4 +336,59 @@ export const zhTW: EmailMessages = {
   'accountClosed.heading': '您的帳戶已關閉',
   'accountClosed.body':
     '經審查後，我們已永久關閉此帳戶。如果您認為有誤，請來信 {email} 並註明 {ref}。',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject': '您的 {days} 天 PRO 通行證已啟用 - DavinTrade',
+  'remitConfirmed.heading': '付款已確認',
+  'remitConfirmed.body':
+    '我們已確認訂單 **{reference}** 的付款。您的 **{days} 天** PRO 通行證已啟用。',
+  'remitConfirmed.price': '**通行證價格：** {price}',
+  'remitConfirmed.expires': '**您的 PRO 使用權限有效至：** {date}',
+  'remitRenewal.subject': '您的 PRO 通行證將於 {date} 到期',
+  'remitRenewal.heading': '該續訂您的 PRO 通行證了',
+  'remitRenewal.body': '您的 PRO 通行證將於 {date} 到期，不會自動續訂。',
+  'remitRenewal.price':
+    '新的 {days} 天通行證目前價格為 {price}。若在到期前續訂，新的天數會接在目前天數之後。',
+  'remitRenewal.button': '續訂通行證',
+  'remitProvisional.subject':
+    '我們完成核對期間，您的 PRO 通行證可正常使用 - DavinTrade',
+  'remitProvisional.heading': '您的 PRO 通行證目前已啟用',
+  'remitProvisional.body':
+    '訂單 **{reference}** 的 PRO 通行證已啟用，我們仍在完成付款核對。',
+  'remitProvisional.limits':
+    '在 {date} 之前，部分高耗用功能會受限，例如 AI 請求、連接更多裝置和大量匯出。',
+  'remitProvisional.noRepay': '您無需再次付款。請保留付款收據。',
+  'remitRevoked.subject': '您的 PRO 通行證已被撤銷 - DavinTrade',
+  'remitRevoked.heading': 'PRO 通行證已撤銷',
+  'remitRevoked.body':
+    '我們已審核訂單 **{reference}**，無法確認款項已到帳。此訂單的 PRO 天數已移除。',
+  'remitRevoked.contact':
+    '如果您認為有誤，請寫信至 {email} 並註明 {reference}。',
+  'remitAgent.open': '開啟代理人控制台',
+  'remitNewProof.subject': '有新的付款待核對：{reference} - DavinTrade',
+  'remitNewProof.heading': '有新的付款待核對',
+  'remitNewProof.body': '客戶已上傳訂單 **{reference}** 的付款憑證。',
+  'remitNewProof.action':
+    '請查看您的銀行應用程式，並在 **{deadline}** 前確認收款。若銀行仍在清算中，請將訂單標記為 Pending Clearing。',
+  'remitNewProof.queue': '按時確認可讓您持續接到新的客戶訂單。',
+  'remitSlaReminder.subject':
+    '提醒：訂單 {reference} 正在等您處理 - DavinTrade',
+  'remitSlaReminder.heading': '有訂單正在等您處理',
+  'remitSlaReminder.body':
+    '訂單 **{reference}** 仍在等待中。請查看銀行應用程式，並在 **{deadline}** 前確認收款，以保留您在佇列中的位置。',
+  'remitSlaFinal.subject': '最後警告：請確認訂單 {reference} - DavinTrade',
+  'remitSlaFinal.heading': '最後警告',
+  'remitSlaFinal.body':
+    '若您未在 **{deadline}** 前確認訂單 **{reference}** 的收款，或未就到帳較慢的轉帳標記 Pending Clearing，您的帳戶將自動暫停。',
+  'remitSlaFinal.loss':
+    '之後的客戶訂單及其匯款手續費將分配給您所在國家的其他活躍代理人。',
+  'remitPaused.subject': '您的代理人帳戶已暫停 - DavinTrade',
+  'remitPaused.heading': '您的代理人帳戶已暫停',
+  'remitPaused.body':
+    '新的客戶訂單及其匯款手續費目前分配給您所在國家的其他活躍代理人。',
+  'remitPaused.resume':
+    '直到您待處理的訂單解決並恢復帳戶為止。請開啟控制台回覆這些訂單。',
+  'remitAdmin.subject': '緊急：匯款訂單 {reference} 需要裁定 - DavinTrade',
+  'remitAdmin.heading': '緊急匯款訂單',
+  'remitAdmin.body': '訂單 **{reference}** 需要管理員立即裁定。',
+  'remitAdmin.open': '開啟匯款管理',
 };

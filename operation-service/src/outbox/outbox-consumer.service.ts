@@ -32,6 +32,12 @@ import {
 
 import { OutboxEventDto } from './dto/outbox-event.dto';
 import {
+  isRemittanceEvent,
+  isRemittanceReminder,
+  isStaleNotice,
+  remittanceNoticeOf,
+} from './remittance-notices';
+import {
   sendAffiliateCommissionEmail,
   sendCancellationEmail,
   sendPaymentFailedEmail,
@@ -68,6 +74,10 @@ import {
   type PayoutAccountKind,
 } from '../email/i18n';
 import { localeFor } from '../email/recipient-locale';
+import {
+  sendRemittanceEmail,
+  type RemittanceNotice,
+} from '../email/remittance-email.util';
 import { MarketingDbService } from '../marketing/marketing-db.service';
 import { describeDbError, sha256Hex } from '../marketing/marketing.util';
 import { MetaSubscribeCapiService } from '../marketing/meta-subscribe-capi.service';
@@ -127,6 +137,17 @@ const KNOWN_EVENT_TYPES = new Set([
   // Problem cases: an appeal filed (admins) and decided (the buyer). No code, no price.
   'RESELLER_APPEAL_FILED',
   'RESELLER_APPEAL_DECIDED',
+  // Remittance Agent M2b (payload contract: remittance-notices.ts). Not in
+  // PRICED_EVENT_TYPES: the two that print a price (the retail price of the
+  // pass, nothing else) check it with the rest of their payload.
+  'REMITTANCE_ORDER_CONFIRMED',
+  'REMITTANCE_RENEWAL_REMINDER',
+  'REMITTANCE_PROVISIONAL_NOTICE',
+  'REMITTANCE_ACCESS_REVOKED',
+  'REMITTANCE_AGENT_NEW_PROOF',
+  'REMITTANCE_AGENT_SLA_WARNING',
+  'REMITTANCE_AGENT_AUTO_PAUSED',
+  'REMITTANCE_ADMIN_URGENT',
 ]);
 
 const REPORT_KINDS = new Set(['NOT_FOUND', 'CANCELLED', 'USED_BY_ANOTHER']);
@@ -808,6 +829,27 @@ export class OutboxConsumerService {
       reminder = { kind: reminderEvent.kind, endsAt };
     }
 
+    let remittance: RemittanceNotice | null = null;
+    if (isRemittanceEvent(event.eventType)) {
+      remittance = remittanceNoticeOf(event.eventType, event.payload);
+      if (remittance === null) {
+        console.warn('[Outbox] Event has no usable details, skipping', {
+          outboxEventId: event.id,
+          eventType: event.eventType,
+        });
+        return { status: 'skipped', reason: 'invalid-payload' };
+      }
+      if (isStaleNotice(remittance, Date.now())) {
+        return { status: 'skipped', reason: 'stale-notice' };
+      }
+      if (
+        isRemittanceReminder(remittance) &&
+        (await this.barred?.isBarred(event.aggregateId))
+      ) {
+        return { status: 'skipped', reason: 'account-not-active' };
+      }
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { id: event.aggregateId },
       select: { email: true, name: true },
@@ -840,17 +882,22 @@ export class OutboxConsumerService {
     }
 
     try {
-      const result = sendClaimNotice
-        ? await sendClaimNotice(email, name)
-        : await this.dispatch(
-            event.eventType,
-            email,
-            name,
-            payload,
-            priceUsd,
-            payoutNotice,
-            reminder
-          );
+      let result: EmailSendResult;
+      if (remittance) {
+        result = await sendRemittanceEmail(email, name, remittance);
+      } else if (sendClaimNotice) {
+        result = await sendClaimNotice(email, name);
+      } else {
+        result = await this.dispatch(
+          event.eventType,
+          email,
+          name,
+          payload,
+          priceUsd,
+          payoutNotice,
+          reminder
+        );
+      }
 
       if (!result.success) {
         throw new InternalServerErrorException(

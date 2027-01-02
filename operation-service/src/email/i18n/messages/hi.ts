@@ -378,4 +378,65 @@ export const hi: EmailMessages = {
   'accountClosed.heading': 'आपका खाता बंद कर दिया गया है',
   'accountClosed.body':
     'समीक्षा के बाद हमने यह खाता स्थायी रूप से बंद कर दिया है। यदि आपको लगता है कि यह गलती है, तो {email} पर लिखें और {ref} का उल्लेख करें।',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject': 'आपका {days}-दिन का PRO पास सक्रिय है - DavinTrade',
+  'remitConfirmed.heading': 'भुगतान की पुष्टि हो गई',
+  'remitConfirmed.body':
+    'हमने ऑर्डर **{reference}** के आपके भुगतान की पुष्टि कर दी है। आपका **{days}-दिन** का PRO पास सक्रिय है।',
+  'remitConfirmed.price': '**पास की कीमत:** {price}',
+  'remitConfirmed.expires': '**आपकी PRO पहुँच इस तारीख तक सक्रिय है:** {date}',
+  'remitRenewal.subject': 'आपका PRO पास {date} को समाप्त होगा',
+  'remitRenewal.heading': 'आपका PRO पास नवीनीकृत करने का समय',
+  'remitRenewal.body':
+    'आपका PRO पास {date} को समाप्त होगा। यह अपने-आप नवीनीकृत नहीं होता।',
+  'remitRenewal.price':
+    '{days}-दिन के नए पास की मौजूदा कीमत {price} है। अगर आप इसके समाप्त होने से पहले नवीनीकरण करते हैं, तो नए दिन आपके मौजूदा दिनों के बाद जुड़ते हैं।',
+  'remitRenewal.button': 'अपना पास नवीनीकृत करें',
+  'remitProvisional.subject':
+    'जाँच पूरी होने तक आपका PRO पास सक्रिय है - DavinTrade',
+  'remitProvisional.heading': 'आपका PRO पास फ़िलहाल सक्रिय है',
+  'remitProvisional.body':
+    'ऑर्डर **{reference}** के लिए आपका PRO पास सक्रिय है, और हम अभी आपके भुगतान की जाँच पूरी कर रहे हैं।',
+  'remitProvisional.limits':
+    '{date} तक कुछ भारी सुविधाएँ सीमित रहेंगी, जैसे AI अनुरोध, और डिवाइस जोड़ना और बल्क एक्सपोर्ट।',
+  'remitProvisional.noRepay':
+    'आपको दोबारा भुगतान करने की ज़रूरत नहीं है। कृपया अपनी भुगतान रसीद सँभालकर रखें।',
+  'remitRevoked.subject': 'आपका PRO पास वापस ले लिया गया है - DavinTrade',
+  'remitRevoked.heading': 'PRO पास वापस लिया गया',
+  'remitRevoked.body':
+    'हमने ऑर्डर **{reference}** की समीक्षा की और भुगतान मिलने की पुष्टि नहीं कर सके। इस ऑर्डर के PRO दिन हटा दिए गए हैं।',
+  'remitRevoked.contact':
+    'अगर आपको लगता है कि यह गलती है, तो {email} पर लिखें और {reference} का उल्लेख करें।',
+  'remitAgent.open': 'अपना एजेंट डैशबोर्ड खोलें',
+  'remitNewProof.subject': 'जाँच के लिए नया भुगतान: {reference} - DavinTrade',
+  'remitNewProof.heading': 'जाँच के लिए नया भुगतान',
+  'remitNewProof.body':
+    'एक ग्राहक ने ऑर्डर **{reference}** के लिए भुगतान का प्रमाण अपलोड किया है।',
+  'remitNewProof.action':
+    'अपना बैंक ऐप जाँचें, फिर **{deadline}** तक रसीद की पुष्टि करें। अगर आपका बैंक अभी राशि क्लियर कर रहा है, तो ऑर्डर को Pending Clearing के रूप में चिह्नित करें।',
+  'remitNewProof.queue':
+    'समय पर पुष्टि करने से आपको नए ग्राहक ऑर्डर मिलते रहते हैं।',
+  'remitSlaReminder.subject':
+    'अनुस्मारक: ऑर्डर {reference} आपका इंतज़ार कर रहा है - DavinTrade',
+  'remitSlaReminder.heading': 'एक ऑर्डर आपका इंतज़ार कर रहा है',
+  'remitSlaReminder.body':
+    'ऑर्डर **{reference}** अभी भी लंबित है। अपना बैंक ऐप जाँचें और **{deadline}** तक रसीद की पुष्टि करें ताकि कतार में आपकी जगह सक्रिय रहे।',
+  'remitSlaFinal.subject':
+    'अंतिम चेतावनी: ऑर्डर {reference} की पुष्टि करें - DavinTrade',
+  'remitSlaFinal.heading': 'अंतिम चेतावनी',
+  'remitSlaFinal.body':
+    'अगर आप **{deadline}** तक ऑर्डर **{reference}** की रसीद की पुष्टि नहीं करते, या धीमे बैंक ट्रांसफ़र के लिए उसे Pending Clearing के रूप में चिह्नित नहीं करते, तो आपका खाता अपने-आप रोक दिया जाएगा।',
+  'remitSlaFinal.loss':
+    'इसके बाद आने वाले ग्राहक ऑर्डर और उनका रेमिटेंस शुल्क आपके देश के अन्य सक्रिय एजेंटों को जाएगा।',
+  'remitPaused.subject': 'आपका एजेंट खाता रोक दिया गया है - DavinTrade',
+  'remitPaused.heading': 'आपका एजेंट खाता रोक दिया गया है',
+  'remitPaused.body':
+    'नए ग्राहक ऑर्डर और उनके रेमिटेंस शुल्क अब आपके देश के अन्य सक्रिय एजेंटों को जा रहे हैं।',
+  'remitPaused.resume':
+    'यह तब तक जारी रहेगा जब तक आपके लंबित ऑर्डर हल नहीं हो जाते और आपका खाता फिर से चालू नहीं हो जाता। उनका जवाब देने के लिए अपना डैशबोर्ड खोलें।',
+  'remitAdmin.subject':
+    'अत्यावश्यक: रेमिटेंस ऑर्डर {reference} पर निर्णय चाहिए - DavinTrade',
+  'remitAdmin.heading': 'अत्यावश्यक रेमिटेंस ऑर्डर',
+  'remitAdmin.body': 'ऑर्डर **{reference}** पर अभी एडमिन का निर्णय चाहिए।',
+  'remitAdmin.open': 'रेमिटेंस एडमिन खोलें',
 };

@@ -101,6 +101,17 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2027-01-02 remittance-m2b-pr1 -->
+
+> **Remittance M2b PR-1 is committed and in PR review, not merged (2027-01-02), branch `claude/remittance-m2b-pr1`.**
+> **Needs from Davin:** merge it before PR-2, then check `operation-service` is Active with `/health` 200. Approved
+> 2027-01-02: the deviations, and the `TIER_DOWNGRADED` wording and PRO countdown signal wait for a follow-up or PR-2.
+> **Changed & verified:** 8 `REMITTANCE_*` events in `operation-service` with payload checks, 40 e-mail keys in
+> 20 locales and the mirror. Root e-mail tests 1,754 passed, operation-service outbox and e-mail specs 420, both
+> type checks, `nest build`, lint and format clean. Payload contract: `docs/handoffs/remittance-m2b-pr1.md`.
+> **Unconfirmed / found:** no real e-mail sent; translations unread by a native speaker; full `test:ci` and the
+> Next.js build not run here; the design's in-app notices are not built; the links open pages that M4b and M4c build.
+
 <!-- session 2027-01-02 ub6-complete -->
 
 > **Security detection now covers the web app and both APIs, still switched off (2027-01-02).**
@@ -116,17 +127,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** detection has not run in Production; the line-alert list was not tried on the live site;
 > browser JavaScript is 4.08 of 4.1 MB and `.next` 79.47 of 80 MB, so the next UI change needs room first; the
 > rules not built yet moved to UB-7 (private folder).
-
-<!-- session 2027-01-01 ub6-detection -->
-
-> **Security detection (UB-6a, UB-6b) is in Production, switched off (2027-01-01).**
-> **Needs from Davin:** a lawyer reads the security paragraph on `/privacy`, which shows now; then `user_ban.mode` may be
-> set to `shadow` (records only, nothing is blocked) and one test sample checked on the Watchlist tab.
-> **Changed & verified:** [PR #744](https://github.com/ripper7375/trading-alerts-saas-public/pull/744) (`47b9be1d2`) and [PR #746](https://github.com/ripper7375/trading-alerts-saas-public/pull/746) (`4a1a49d09`) are merged;
-> [PR #747](https://github.com/ripper7375/trading-alerts-saas-public/pull/747) (`a913bcb02`) fixes one test that failed from 2027-01-01 because of a fixed date. All 6 deployment
-> statuses are success; `/`, `/login`, `/register`, `/privacy` and `/pricing` answered 200, two signed-in APIs 401, no
-> runtime error in Vercel. UB-6b was tried end to end on a local production build with PostgreSQL, Redis and the worker.
-> For switch-on: `UB_KEYRING` is there by name on Vercel, `operation-service` and its worker, and the Admin kill switch
-> card reads from Redis in Production.
-> **Unconfirmed / found:** detection has not run in Production; the web proxy now opens its own database and Redis
-> connections, also while off; browser JavaScript is 4.07 of 4.1 MB; the remaining work is listed in the private folder.

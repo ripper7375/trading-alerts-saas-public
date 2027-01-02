@@ -1,7 +1,7 @@
 ---
 type: Concept/HistoryIndex
 status: active
-updated_at: 2026-12-31
+updated_at: 2027-01-02
 tags: [history, index]
 ---
 
@@ -18,6 +18,7 @@ before commit of the OKF refactor).
 | [waiting-on-details-archive-2026-11-25.md](./waiting-on-details-archive-2026-11-25.md) | Verbatim long-form blocker entries moved out of `waiting-on.md` on 2026-11-25                                                                       |
 | [waiting-on-details-archive-2026-12-15.md](./waiting-on-details-archive-2026-12-15.md) | Verbatim long-form blocker entries moved out of `waiting-on.md` on 2026-12-15 (Stripe US order, Skrill design, B4, build steps, others)             |
 | [waiting-on-details-archive-2026-12-29.md](./waiting-on-details-archive-2026-12-29.md) | Blocker entries as they stood before the 2026-12-29 condensing                                                                                      |
+| [2027-01-sessions.md](./2027-01-sessions.md)                                           | Ad-hoc sessions from 2027-01-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-12-sessions.md](./2026-12-sessions.md)                                           | Ad-hoc sessions from 2026-12-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-11-sessions.md](./2026-11-sessions.md)                                           | Ad-hoc sessions from 2026-11-01 on (minus the 2 in current-state)                                                                                   |
 | [2026-10-sessions.md](./2026-10-sessions.md)                                           | Ad-hoc sessions from 2026-10-01 on (minus the 2 in current-state)                                                                                   |
@@ -26,6 +27,12 @@ before commit of the OKF refactor).
 | [resolved-waiting-on.md](./resolved-waiting-on.md)                                     | Waiting-on items marked RESOLVED                                                                                                                    |
 | `docs/migration-orders/history/sessions-archive.md`                                    | Older numbered sessions (up to 14-1), archived by the pre-OKF protocol                                                                              |
 | `docs/migration-orders/*.migration-order.md`                                           | Canonical record of each numbered session                                                                                                           |
+
+## January 2027 — [2027-01-sessions.md](./2027-01-sessions.md)
+
+| Orig. lines | Entry                                                                          |
+| ----------- | ------------------------------------------------------------------------------ |
+| —           | Security detection (UB-6a, UB-6b) is in Production, switched off (2027-01-01). |
 
 ## December 2026 — [2026-12-sessions.md](./2026-12-sessions.md)
 

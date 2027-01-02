@@ -381,4 +381,65 @@ export const ur: EmailMessages = {
   'accountClosed.heading': 'آپ کا اکاؤنٹ بند کر دیا گیا ہے',
   'accountClosed.body':
     'جائزے کے بعد ہم نے یہ اکاؤنٹ مستقل طور پر بند کر دیا ہے۔ اگر آپ کے خیال میں یہ غلطی ہے تو {email} پر لکھیں اور {ref} کا حوالہ دیں۔',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject': 'آپ کا {days} دن کا PRO پاس فعال ہے - DavinTrade',
+  'remitConfirmed.heading': 'ادائیگی کی تصدیق ہو گئی',
+  'remitConfirmed.body':
+    'ہم نے آرڈر **{reference}** کی آپ کی ادائیگی کی تصدیق کر دی ہے۔ آپ کا **{days}** دن کا PRO پاس فعال ہے۔',
+  'remitConfirmed.price': '**پاس کی قیمت:** {price}',
+  'remitConfirmed.expires': '**آپ کی PRO رسائی اس تاریخ تک فعال ہے:** {date}',
+  'remitRenewal.subject': 'آپ کا PRO پاس {date} کو ختم ہوگا',
+  'remitRenewal.heading': 'اپنے PRO پاس کی تجدید کا وقت',
+  'remitRenewal.body':
+    'آپ کا PRO پاس {date} کو ختم ہوگا۔ اس کی خودکار تجدید نہیں ہوتی۔',
+  'remitRenewal.price':
+    '{days} دن کے نئے پاس کی موجودہ قیمت {price} ہے۔ اگر آپ ختم ہونے سے پہلے تجدید کریں تو نئے دن آپ کے موجودہ دنوں کے بعد شامل ہوتے ہیں۔',
+  'remitRenewal.button': 'اپنے پاس کی تجدید کریں',
+  'remitProvisional.subject':
+    'جانچ مکمل ہونے تک آپ کا PRO پاس فعال ہے - DavinTrade',
+  'remitProvisional.heading': 'آپ کا PRO پاس فی الحال فعال ہے',
+  'remitProvisional.body':
+    'آرڈر **{reference}** کا آپ کا PRO پاس فعال ہے، اور ہم ابھی آپ کی ادائیگی کی جانچ مکمل کر رہے ہیں۔',
+  'remitProvisional.limits':
+    '{date} تک کچھ بھاری خصوصیات محدود رہیں گی، جیسے AI درخواستیں، مزید آلات جوڑنا اور بڑی مقدار میں ایکسپورٹ۔',
+  'remitProvisional.noRepay':
+    'آپ کو دوبارہ ادائیگی کرنے کی ضرورت نہیں۔ براہ کرم اپنی ادائیگی کی رسید محفوظ رکھیں۔',
+  'remitRevoked.subject': 'آپ کا PRO پاس واپس لے لیا گیا ہے - DavinTrade',
+  'remitRevoked.heading': 'PRO پاس واپس لیا گیا',
+  'remitRevoked.body':
+    'ہم نے آرڈر **{reference}** کا جائزہ لیا اور ادائیگی موصول ہونے کی تصدیق نہیں کر سکے۔ اس آرڈر کے PRO دن ہٹا دیے گئے ہیں۔',
+  'remitRevoked.contact':
+    'اگر آپ کے خیال میں یہ غلطی ہے تو {email} پر لکھیں اور {reference} کا حوالہ دیں۔',
+  'remitAgent.open': 'اپنا ایجنٹ ڈیش بورڈ کھولیں',
+  'remitNewProof.subject': 'تصدیق کے لیے نئی ادائیگی: {reference} - DavinTrade',
+  'remitNewProof.heading': 'تصدیق کے لیے نئی ادائیگی',
+  'remitNewProof.body':
+    'ایک گاہک نے آرڈر **{reference}** کے لیے ادائیگی کا ثبوت اپلوڈ کیا ہے۔',
+  'remitNewProof.action':
+    'اپنی بینک ایپ دیکھیں، پھر **{deadline}** تک رقم ملنے کی تصدیق کریں۔ اگر آپ کا بینک ابھی رقم کلیئر کر رہا ہے تو آرڈر کو Pending Clearing کے طور پر نشان زد کریں۔',
+  'remitNewProof.queue':
+    'وقت پر تصدیق کرنے سے نئے گاہکوں کے آرڈر آپ کو ملتے رہتے ہیں۔',
+  'remitSlaReminder.subject':
+    'یاد دہانی: آرڈر {reference} آپ کا منتظر ہے - DavinTrade',
+  'remitSlaReminder.heading': 'ایک آرڈر آپ کا منتظر ہے',
+  'remitSlaReminder.body':
+    'آرڈر **{reference}** ابھی تک منتظر ہے۔ قطار میں اپنی جگہ فعال رکھنے کے لیے بینک ایپ دیکھیں اور **{deadline}** تک رقم ملنے کی تصدیق کریں۔',
+  'remitSlaFinal.subject':
+    'آخری انتباہ: آرڈر {reference} کی تصدیق کریں - DavinTrade',
+  'remitSlaFinal.heading': 'آخری انتباہ',
+  'remitSlaFinal.body':
+    'اگر آپ **{deadline}** تک آرڈر **{reference}** کی رقم ملنے کی تصدیق نہ کریں، یا سست بینک ٹرانسفر کی صورت میں اسے Pending Clearing کے طور پر نشان زد نہ کریں، تو آپ کا اکاؤنٹ خود بخود روک دیا جائے گا۔',
+  'remitSlaFinal.loss':
+    'اس کے بعد گاہکوں کے آنے والے آرڈر اور ان کی ترسیلاتی فیس آپ کے ملک کے دوسرے فعال ایجنٹوں کو جائے گی۔',
+  'remitPaused.subject': 'آپ کا ایجنٹ اکاؤنٹ روک دیا گیا ہے - DavinTrade',
+  'remitPaused.heading': 'آپ کا ایجنٹ اکاؤنٹ روک دیا گیا ہے',
+  'remitPaused.body':
+    'گاہکوں کے نئے آرڈر اور ان کی ترسیلاتی فیس اب آپ کے ملک کے دوسرے فعال ایجنٹوں کو جا رہی ہے۔',
+  'remitPaused.resume':
+    'یہ تب تک جاری رہے گا جب تک آپ کے زیر التوا آرڈر حل نہ ہو جائیں اور آپ کا اکاؤنٹ بحال نہ ہو۔ ان کا جواب دینے کے لیے اپنا ڈیش بورڈ کھولیں۔',
+  'remitAdmin.subject':
+    'فوری: ترسیلاتی آرڈر {reference} کو فیصلہ درکار ہے - DavinTrade',
+  'remitAdmin.heading': 'فوری ترسیلاتی آرڈر',
+  'remitAdmin.body': 'آرڈر **{reference}** کو اب ایڈمن کا فیصلہ درکار ہے۔',
+  'remitAdmin.open': 'ترسیلات کا ایڈمن کھولیں',
 };

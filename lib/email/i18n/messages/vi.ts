@@ -389,4 +389,69 @@ export const vi: EmailMessages = {
   'accountClosed.heading': 'Tài khoản của bạn đã bị đóng',
   'accountClosed.body':
     'Sau khi xem xét, chúng tôi đã đóng vĩnh viễn tài khoản này. Nếu bạn cho rằng đây là nhầm lẫn, hãy gửi thư đến {email} và ghi kèm {ref}.',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject':
+    'Thẻ PRO {days} ngày của bạn đã có hiệu lực - DavinTrade',
+  'remitConfirmed.heading': 'Đã xác nhận thanh toán',
+  'remitConfirmed.body':
+    'Chúng tôi đã xác nhận khoản thanh toán cho đơn hàng **{reference}**. Thẻ PRO **{days}** ngày của bạn đã có hiệu lực.',
+  'remitConfirmed.price': '**Giá thẻ:** {price}',
+  'remitConfirmed.expires':
+    '**Quyền truy cập PRO của bạn có hiệu lực đến:** {date}',
+  'remitRenewal.subject': 'Thẻ PRO của bạn kết thúc vào {date}',
+  'remitRenewal.heading': 'Đã đến lúc gia hạn thẻ PRO',
+  'remitRenewal.body':
+    'Thẻ PRO của bạn kết thúc vào {date}. Thẻ không tự động gia hạn.',
+  'remitRenewal.price':
+    'Thẻ {days} ngày mới hiện có giá {price}. Nếu bạn gia hạn trước khi hết hạn, số ngày mới được cộng vào sau số ngày hiện tại.',
+  'remitRenewal.button': 'Gia hạn thẻ',
+  'remitProvisional.subject':
+    'Thẻ PRO của bạn đang hoạt động trong khi chúng tôi kiểm tra - DavinTrade',
+  'remitProvisional.heading': 'Thẻ PRO của bạn tạm thời có hiệu lực',
+  'remitProvisional.body':
+    'Thẻ PRO cho đơn hàng **{reference}** đã có hiệu lực, và chúng tôi vẫn đang hoàn tất việc kiểm tra khoản thanh toán của bạn.',
+  'remitProvisional.limits':
+    'Cho đến {date}, một số tính năng tốn tài nguyên bị giới hạn, như yêu cầu AI, kết nối thêm thiết bị và xuất dữ liệu hàng loạt.',
+  'remitProvisional.noRepay':
+    'Bạn không cần thanh toán lại. Vui lòng giữ biên lai thanh toán.',
+  'remitRevoked.subject': 'Thẻ PRO của bạn đã bị thu hồi - DavinTrade',
+  'remitRevoked.heading': 'Thu hồi thẻ PRO',
+  'remitRevoked.body':
+    'Chúng tôi đã xem xét đơn hàng **{reference}** và không thể xác nhận đã nhận được tiền. Số ngày PRO từ đơn hàng này đã bị xóa.',
+  'remitRevoked.contact':
+    'Nếu bạn cho rằng đây là nhầm lẫn, hãy viết cho {email} và ghi {reference}.',
+  'remitAgent.open': 'Mở bảng điều khiển đại lý',
+  'remitNewProof.subject':
+    'Khoản thanh toán mới cần xác minh: {reference} - DavinTrade',
+  'remitNewProof.heading': 'Khoản thanh toán mới cần xác minh',
+  'remitNewProof.body':
+    'Một khách hàng đã tải lên chứng từ thanh toán cho đơn hàng **{reference}**.',
+  'remitNewProof.action':
+    'Hãy kiểm tra ứng dụng ngân hàng, sau đó xác nhận đã nhận tiền trước **{deadline}**. Nếu ngân hàng vẫn đang xử lý tiền, hãy đánh dấu đơn hàng là Pending Clearing.',
+  'remitNewProof.queue':
+    'Xác nhận đúng hạn giúp bạn tiếp tục nhận được đơn hàng mới từ khách.',
+  'remitSlaReminder.subject':
+    'Nhắc nhở: đơn hàng {reference} đang chờ bạn - DavinTrade',
+  'remitSlaReminder.heading': 'Có đơn hàng đang chờ bạn',
+  'remitSlaReminder.body':
+    'Đơn hàng **{reference}** vẫn đang chờ. Hãy kiểm tra ứng dụng ngân hàng và xác nhận đã nhận tiền trước **{deadline}** để giữ lượt của bạn trong hàng đợi.',
+  'remitSlaFinal.subject':
+    'Cảnh báo cuối: hãy xác nhận đơn hàng {reference} - DavinTrade',
+  'remitSlaFinal.heading': 'Cảnh báo cuối',
+  'remitSlaFinal.body':
+    'Nếu bạn không xác nhận đã nhận tiền của đơn hàng **{reference}** trước **{deadline}**, hoặc không đánh dấu Pending Clearing cho chuyển khoản chậm, tài khoản của bạn sẽ tự động bị tạm dừng.',
+  'remitSlaFinal.loss':
+    'Khi đó, các đơn hàng tiếp theo của khách cùng Phí chuyển tiền sẽ được chuyển cho các đại lý khác đang hoạt động tại quốc gia của bạn.',
+  'remitPaused.subject': 'Tài khoản đại lý của bạn đã bị tạm dừng - DavinTrade',
+  'remitPaused.heading': 'Tài khoản đại lý của bạn đang tạm dừng',
+  'remitPaused.body':
+    'Các đơn hàng mới của khách cùng Phí chuyển tiền hiện được chuyển cho các đại lý khác đang hoạt động tại quốc gia của bạn.',
+  'remitPaused.resume':
+    'Việc này kéo dài cho đến khi các đơn hàng đang chờ được giải quyết và tài khoản của bạn hoạt động lại. Hãy mở bảng điều khiển để phản hồi.',
+  'remitAdmin.subject':
+    'Khẩn: đơn chuyển tiền {reference} cần quyết định - DavinTrade',
+  'remitAdmin.heading': 'Đơn chuyển tiền khẩn',
+  'remitAdmin.body':
+    'Đơn hàng **{reference}** cần quản trị viên quyết định ngay.',
+  'remitAdmin.open': 'Mở trang quản trị chuyển tiền',
 };

@@ -387,4 +387,66 @@ export const tr: EmailMessages = {
   'accountClosed.heading': 'Hesabınız kapatıldı',
   'accountClosed.body':
     'İncelemenin ardından bu hesabı kalıcı olarak kapattık. Bunun bir hata olduğunu düşünüyorsanız {email} adresine yazın ve {ref} numarasını belirtin.',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject': '{days} günlük PRO geçişiniz etkin - DavinTrade',
+  'remitConfirmed.heading': 'Ödeme onaylandı',
+  'remitConfirmed.body':
+    '**{reference}** numaralı siparişin ödemesini onayladık. **{days}** günlük PRO geçişiniz etkin.',
+  'remitConfirmed.price': '**Geçiş ücreti:** {price}',
+  'remitConfirmed.expires': '**PRO erişiminizin bitiş tarihi:** {date}',
+  'remitRenewal.subject': 'PRO geçişiniz {date} tarihinde sona eriyor',
+  'remitRenewal.heading': 'PRO geçişinizi yenileme zamanı',
+  'remitRenewal.body':
+    'PRO geçişiniz {date} tarihinde sona eriyor. Otomatik olarak yenilenmez.',
+  'remitRenewal.price':
+    '{days} günlük yeni bir geçişin güncel ücreti {price}. Süre bitmeden yenilerseniz yeni günler mevcut günlerinizin sonuna eklenir.',
+  'remitRenewal.button': 'Geçişinizi yenileyin',
+  'remitProvisional.subject':
+    'Kontrol sürerken PRO geçişiniz etkin - DavinTrade',
+  'remitProvisional.heading': 'PRO geçişiniz şimdilik etkin',
+  'remitProvisional.body':
+    '**{reference}** numaralı siparişin PRO geçişi etkin; ödemenizin kontrolünü hâlâ tamamlıyoruz.',
+  'remitProvisional.limits':
+    '{date} tarihine kadar yapay zekâ istekleri, ek cihaz bağlama ve toplu dışa aktarma gibi bazı yoğun özellikler sınırlıdır.',
+  'remitProvisional.noRepay':
+    'Tekrar ödeme yapmanız gerekmez. Lütfen ödeme makbuzunuzu saklayın.',
+  'remitRevoked.subject': 'PRO geçişiniz geri alındı - DavinTrade',
+  'remitRevoked.heading': 'PRO geçişi geri alındı',
+  'remitRevoked.body':
+    '**{reference}** numaralı siparişi inceledik ve ödemenin ulaştığını doğrulayamadık. Bu siparişten gelen PRO günleri kaldırıldı.',
+  'remitRevoked.contact':
+    'Bunun bir hata olduğunu düşünüyorsanız {email} adresine yazın ve {reference} numarasını belirtin.',
+  'remitAgent.open': 'Temsilci panelinizi açın',
+  'remitNewProof.subject': 'Doğrulanacak yeni ödeme: {reference} - DavinTrade',
+  'remitNewProof.heading': 'Doğrulanacak yeni ödeme',
+  'remitNewProof.body':
+    'Bir müşteri **{reference}** numaralı sipariş için ödeme kanıtı yükledi.',
+  'remitNewProof.action':
+    'Banka uygulamanızı kontrol edin ve **{deadline}** tarihine kadar alındığını onaylayın. Bankanız parayı hâlâ işliyorsa siparişi Pending Clearing olarak işaretleyin.',
+  'remitNewProof.queue':
+    'Zamanında onaylarsanız yeni müşteri siparişleri almaya devam edersiniz.',
+  'remitSlaReminder.subject':
+    'Hatırlatma: {reference} numaralı sipariş sizi bekliyor - DavinTrade',
+  'remitSlaReminder.heading': 'Bir sipariş sizi bekliyor',
+  'remitSlaReminder.body':
+    '**{reference}** numaralı sipariş hâlâ bekliyor. Sıradaki yeriniz etkin kalsın diye banka uygulamanızı kontrol edin ve **{deadline}** tarihine kadar alındığını onaylayın.',
+  'remitSlaFinal.subject':
+    'Son uyarı: {reference} numaralı siparişi onaylayın - DavinTrade',
+  'remitSlaFinal.heading': 'Son uyarı',
+  'remitSlaFinal.body':
+    '**{reference}** numaralı siparişin alındığını **{deadline}** tarihine kadar onaylamazsanız veya yavaş banka transferi için Pending Clearing olarak işaretlemezseniz hesabınız otomatik olarak duraklatılır.',
+  'remitSlaFinal.loss':
+    'Bundan sonraki müşteri siparişleri ve havale ücretleri ülkenizdeki diğer aktif temsilcilere gider.',
+  'remitPaused.subject': 'Temsilci hesabınız duraklatıldı - DavinTrade',
+  'remitPaused.heading': 'Temsilci hesabınız duraklatıldı',
+  'remitPaused.body':
+    'Yeni müşteri siparişleri ve havale ücretleri artık ülkenizdeki diğer aktif temsilcilere gidiyor.',
+  'remitPaused.resume':
+    'Bekleyen siparişleriniz çözülüp hesabınız yeniden açılana kadar bu durum sürer. Yanıtlamak için panelinizi açın.',
+  'remitAdmin.subject':
+    'Acil: {reference} numaralı havale siparişi karar bekliyor - DavinTrade',
+  'remitAdmin.heading': 'Acil havale siparişi',
+  'remitAdmin.body':
+    '**{reference}** numaralı sipariş şimdi bir yönetici kararı gerektiriyor.',
+  'remitAdmin.open': 'Havale yönetimini açın',
 };
