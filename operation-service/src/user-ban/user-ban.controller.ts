@@ -32,9 +32,11 @@ import {
   ManualBanDto,
   NoteDto,
   RemoveBlockEntryDto,
+  ReviewSignalsDto,
   TerminateDto,
   UnbanDto,
 } from './dto/user-ban.dto';
+import { SignalReviewService } from './signal-review.service';
 import { USER_BAN_STEP_UP_HEADER, UserBanStepUpGuard } from './step-up.guard';
 import { UserBanService } from './user-ban.service';
 
@@ -43,7 +45,8 @@ import { UserBanService } from './user-ban.service';
 export class UserBanController {
   constructor(
     private readonly userBan: UserBanService,
-    private readonly billing: BanBillingService
+    private readonly billing: BanBillingService,
+    private readonly reviews: SignalReviewService
   ) {}
 
   @Post('ban')
@@ -150,6 +153,15 @@ export class UserBanController {
   @HttpCode(200)
   note(@Req() request: AuthenticatedRequest, @Body() dto: NoteDto) {
     return this.userBan.addNote({ ...dto, adminId: request.user.id });
+  }
+
+  @Post('review-signals')
+  @HttpCode(200)
+  reviewSignals(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: ReviewSignalsDto
+  ) {
+    return this.reviews.review({ ...dto, adminId: request.user.id });
   }
 
   @Post('allow-signup')

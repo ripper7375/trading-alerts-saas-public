@@ -35,6 +35,7 @@ const KEYS = {
   signupGuard: 'user_ban.signup_guard',
   /** Detection (UB-6a): the console writes `off` or `shadow` only. */
   mode: 'user_ban.mode',
+  decoyPaths: 'user_ban.decoy_paths',
 } as const;
 
 const EDITABLE: string[] = Object.values(KEYS);
@@ -60,6 +61,8 @@ export interface BanSettingsChange {
   identityCapture?: boolean;
   signupGuard?: SignupGuardMode;
   mode?: 'off' | 'shadow';
+  /** The whole decoy list. */
+  decoyPaths?: string[];
   reason: string;
   /** The `version` that was read: `null` while no row is stored. */
   expectedVersion: string | null;
@@ -133,6 +136,7 @@ export async function readBanSettings(
     billingOnTerminate: setting<string>(KEYS.billingOnTerminate),
     identityCapture: setting<boolean>(KEYS.identityCapture),
     signupGuard: setting<SignupGuardMode>(KEYS.signupGuard),
+    decoyPaths: setting<string[]>(KEYS.decoyPaths),
     allowlist: {
       source: list.source,
       otherEntries: list.value.length - userEntries.length,
@@ -204,6 +208,21 @@ async function checkedAdminIds(
   return unique;
 }
 
+/** A decoy is an address under `/api/`: no spaces, no query and no fragment. */
+const DECOY_PATH = /^\/api\/[^\s?#]+$/;
+
+function checkedDecoyPaths(paths: string[]): string[] {
+  const unique = [...new Set(paths)];
+  if (!unique.every((path) => DECOY_PATH.test(path))) {
+    throw new BanSettingsRefusal(
+      400,
+      'INVALID_VALUE',
+      'Each decoy path starts with /api/ and has no spaces, ? or #'
+    );
+  }
+  return unique;
+}
+
 /** Every check of a change (UB3-6, design §8.6), before anything is spent or written. */
 export async function prepareBanSettings(
   change: BanSettingsChange,
@@ -256,6 +275,9 @@ export async function prepareBanSettings(
     add('signupGuard', change.signupGuard);
   }
   if (change.mode !== undefined) add('mode', change.mode);
+  if (change.decoyPaths !== undefined) {
+    add('decoyPaths', checkedDecoyPaths(change.decoyPaths));
+  }
 
   return {
     writes,

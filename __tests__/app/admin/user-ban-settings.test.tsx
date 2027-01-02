@@ -49,6 +49,7 @@ function settings(overrides: Partial<BanSettings> = {}): BanSettings {
     mode: { value: 'off', source: 'default' },
     identityCapture: { value: false, source: 'default' },
     signupGuard: { value: 'off', source: 'default' },
+    decoyPaths: { value: [], source: 'default' },
     requiredApprovals: { value: 1, source: 'default' },
     allowedAdminIds: { value: [], source: 'default' },
     undoHours: { value: 24, source: 'default' },
@@ -265,6 +266,27 @@ describe('the Settings tab', () => {
     expect(JSON.parse(sent(SETTINGS_URL)[0]![1].body as string)).toEqual({
       signupGuard: 'shadow',
       reason: 'trial run first',
+      expectedVersion: null,
+    });
+  });
+
+  it('sends the decoy list one path a line (UB-7d1)', async () => {
+    current = settings({
+      decoyPaths: { value: ['/api/old-export'], source: 'stored' },
+    });
+    const user = await open();
+    const box = screen.getByRole('textbox', { name: 'Decoy paths' });
+    expect(box).toHaveValue('/api/old-export');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+
+    await user.type(box, '{Enter}  /api/backup  {Enter}{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await confirm(user, 'Save settings', 'add a second decoy');
+
+    await screen.findByText('Settings saved.');
+    expect(JSON.parse(sent(SETTINGS_URL)[0]![1].body as string)).toEqual({
+      decoyPaths: ['/api/old-export', '/api/backup'],
+      reason: 'add a second decoy',
       expectedVersion: null,
     });
   });

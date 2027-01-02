@@ -18,6 +18,7 @@ import { prisma } from '@/lib/db/prisma';
 import { getRedisClient } from '@/lib/redis/client';
 import { providerOf } from '@/lib/stripe/subscription-actions';
 
+import { REVIEW_ACTION, reviewedUpTo } from './reviews';
 import {
   BAN_PAGE_SIZE,
   BAN_SEARCH_LIMIT,
@@ -62,7 +63,7 @@ const TAB_STATUSES: Record<BanTab, Prisma.UserBanCaseWhereInput> = {
 const UNSAFE_CHARACTERS =
   /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
-function clean(value: string): string {
+export function clean(value: string): string {
   return value.replace(UNSAFE_CHARACTERS, '');
 }
 
@@ -873,6 +874,7 @@ const WATCH_SCAN_LIMIT = 2_000;
 const WATCH_ROUTES = 10;
 /** The most matched inputs shown for one account. */
 const WATCH_MATCHES = 5;
+const CLOCK_MARGIN_MS = 86_400_000;
 
 const VERDICT_RANK = { flagged: 0, watch: 1, would_ban: 2 } as const;
 
@@ -963,9 +965,29 @@ function addSignal(
 }
 
 /**
+ * How far each account has been reviewed. A review is written after the signals it covers, so one
+ * written before the oldest signal read cannot cover any of them; a day is allowed for the clocks.
+ */
+async function readReviewedUpTo(
+  oldest: Date | undefined
+): Promise<Map<string, Date>> {
+  if (!oldest) return new Map();
+  const rows = await prisma.userBanAuditLog.findMany({
+    where: {
+      caseId: null,
+      action: REVIEW_ACTION,
+      createdAt: { gte: new Date(oldest.getTime() - CLOCK_MARGIN_MS) },
+    },
+    select: { detail: true },
+  });
+  return reviewedUpTo(rows);
+}
+
+/**
  * The accounts whose stored signals reached "watch" or "would ban" (design §11.1, order UB-6a),
  * that sent hostile input (order UB-6b) or made repeated tries (order UB-6c1), the most recently
- * flagged first. A signal charged to nobody names no account.
+ * flagged first. A signal charged to nobody names no account. Signals an administrator has
+ * reviewed count no more: the account is back with the first newer one (order UB-7d1).
  */
 export async function listWatchlist(page: number): Promise<BanWatchList> {
   const flagged = await prisma.securitySignal.findMany({
@@ -985,10 +1007,15 @@ export async function listWatchlist(page: number): Promise<BanWatchList> {
     select: { userId: true, ruleId: true, evidence: true, createdAt: true },
   });
 
+  const reviewed = await readReviewedUpTo(
+    flagged[flagged.length - 1]?.createdAt
+  );
   const byUser = new Map<string, Flagged>();
   for (const signal of flagged) {
     const found = verdictOfSignal(signal.evidence);
     if (!found || !signal.userId) continue;
+    const upTo = reviewed.get(signal.userId);
+    if (upTo && signal.createdAt <= upTo) continue;
     byUser.set(
       signal.userId,
       addSignal(
@@ -1004,11 +1031,20 @@ export async function listWatchlist(page: number): Promise<BanWatchList> {
     (page - 1) * BAN_PAGE_SIZE,
     page * BAN_PAGE_SIZE
   );
+  // The rows show only what is newer than the account's last review.
+  const seen = ids.flatMap((userId) => {
+    const upTo = reviewed.get(userId);
+    return upTo ? [{ userId, createdAt: { lte: upTo } }] : [];
+  });
   const [groups, users] = ids.length
     ? await Promise.all([
         prisma.securitySignal.groupBy({
           by: ['userId', 'ruleId', 'route'],
-          where: { userId: { in: ids }, attributable: true },
+          where: {
+            userId: { in: ids },
+            attributable: true,
+            ...(seen.length > 0 && { NOT: seen }),
+          },
           _count: { _all: true },
           _min: { createdAt: true },
           _max: { createdAt: true },

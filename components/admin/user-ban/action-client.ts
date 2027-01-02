@@ -62,6 +62,8 @@ const MESSAGES: Record<string, string> = {
     'This sign-up went through, so there is nothing to allow.',
   SIGNUP_HAS_NO_EMAIL: 'This sign-up has no e-mail address to allow.',
   BLOCK_ENTRY_NOT_FOUND: 'No such entry.',
+  NOTHING_TO_REVIEW: 'There are no signals left to review on this account.',
+  REVIEW_UNAVAILABLE: 'Redis is not answering. Nothing was recorded.',
 };
 
 export type BanReply =
@@ -153,6 +155,8 @@ const OUTCOMES: Record<string, string> = {
   already_allowed: 'This sign-up was already allowed.',
   removed: 'Entry removed. It no longer blocks sign-ups.',
   already_removed: 'This entry was already removed.',
+  reviewed: 'Review saved.',
+  already_reviewed: 'These signals were already reviewed.',
 };
 
 /** What an action on the account could not finish in Stripe. */

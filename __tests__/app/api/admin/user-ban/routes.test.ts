@@ -143,6 +143,7 @@ describe('the route set', () => {
     'step-up': ['POST'],
     summary: ['GET'],
     watchlist: ['GET'],
+    'watchlist/[userId]/review': ['POST'],
   };
   const nameOf = (file: string) =>
     file.slice(BASE.length + 1, -'/route.ts'.length);
