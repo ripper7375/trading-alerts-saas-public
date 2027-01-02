@@ -225,19 +225,23 @@ function storeOf(store: ObjectStore): { client: S3Client; bucket: string } {
   return { client: getClient(), bucket: requireEnv('R2_BUCKET') };
 }
 
-/**
- * A presigned PUT for one recording in the evidence store. `Content-Type`, `Content-Length` and
- * `If-None-Match: *` are part of the signature: the browser must send exactly that type and that
- * many bytes, and a second PUT to the same key is refused, so a committed recording can never be
- * overwritten while the URL still lives.
- */
-export async function getSignedEvidenceUploadUrl(input: {
+interface SignedUploadInput {
   key: string;
   contentType: string;
   contentLength: number;
   expiresInSeconds: number;
-}): Promise<string> {
-  const { client: s3, bucket } = storeOf('evidence');
+}
+
+/**
+ * A presigned PUT. `Content-Type`, `Content-Length` and `If-None-Match: *` are part of the
+ * signature: the browser must send exactly that type and that many bytes, and a second PUT to the
+ * same key is refused, so a committed object can never be overwritten while the URL still lives.
+ */
+async function signedUploadUrl(
+  store: ObjectStore,
+  input: SignedUploadInput
+): Promise<string> {
+  const { client: s3, bucket } = storeOf(store);
   return getSignedUrl(
     s3,
     new PutObjectCommand({
@@ -252,6 +256,20 @@ export async function getSignedEvidenceUploadUrl(input: {
       signableHeaders: new Set(['content-type', 'if-none-match']),
     }
   );
+}
+
+/** One screen recording into the evidence store. */
+export async function getSignedEvidenceUploadUrl(
+  input: SignedUploadInput
+): Promise<string> {
+  return signedUploadUrl('evidence', input);
+}
+
+/** One payment proof into the remittance store (Remittance Agent M4b). */
+export async function getSignedRemittanceUploadUrl(
+  input: SignedUploadInput
+): Promise<string> {
+  return signedUploadUrl('remittance', input);
 }
 
 /** Size and type of a stored object, or `null` when it does not exist. */

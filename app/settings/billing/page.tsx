@@ -112,6 +112,7 @@ interface SubscriptionData {
       | 'SKRILL'
       | 'RESELLER_CODE'
       | 'RESELLER_COMP'
+      | 'REMITTANCE_AGENT'
       | null;
     planType: string | null;
     /** The subscriber's own price per billing period (USD), as charged */
@@ -1284,6 +1285,14 @@ export default function BillingSettingsPage(): React.ReactElement {
                     {t(
                       'billing.paid_via_transfer',
                       'Paid by bank transfer or PromptPay'
+                    )}
+                  </p>
+                ) : subscription.provider === 'REMITTANCE_AGENT' ? (
+                  // Neither who received the money nor any fee is shown.
+                  <p className="font-semibold text-foreground">
+                    {t(
+                      'billing.paid_via_local_payment',
+                      'Paid by local bank or wallet transfer'
                     )}
                   </p>
                 ) : subscription.provider === 'RESELLER_CODE' ? (

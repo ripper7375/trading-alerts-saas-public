@@ -173,6 +173,16 @@ describe('isTransferAvailable', () => {
     await expect(ask()).resolves.toBe(true);
   });
 
+  it('is yes over a running local-payment pass (D-4: the transfer stacks on it)', async () => {
+    mockSubscriptionFindUnique.mockResolvedValue({
+      status: 'ACTIVE',
+      stripeSubscriptionId: null,
+      billingProvider: 'REMITTANCE_AGENT',
+      expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+    });
+    await expect(ask()).resolves.toBe(true);
+  });
+
   it("is no while a partner's complimentary plan is running (a payment would only overlap it)", async () => {
     mockSubscriptionFindUnique.mockResolvedValue({
       status: 'ACTIVE',

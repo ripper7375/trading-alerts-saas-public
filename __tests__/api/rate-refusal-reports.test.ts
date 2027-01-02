@@ -41,6 +41,15 @@ jest.mock('@/lib/money-service/write-routes', () => {
   };
 });
 
+jest.mock('@/lib/remittance/proof', () => ({
+  ProofError: class ProofError extends Error {},
+  createUploadIntent: async () => ({}),
+  commitProof: async () => ({}),
+}));
+jest.mock('@/lib/money-service/routes', () => ({
+  getMoneyServiceToken: async () => 'token',
+}));
+
 jest.mock('@/lib/csrf', () => ({
   validateOrigin: async () => true,
   csrfErrorResponse: () => new Response('{}', { status: 403 }),
@@ -93,6 +102,9 @@ jest.mock('@/lib/reseller/application-ops', () => ({
 import { NextRequest } from 'next/server';
 
 import * as discount from '@/app/api/payments/dlocal/validate-discount/route';
+import * as lateProof from '@/app/api/remittance/orders/[reference]/late-proof/route';
+import * as proof from '@/app/api/remittance/orders/[reference]/proof/route';
+import * as uploadUrl from '@/app/api/remittance/orders/[reference]/proof-upload-url/route';
 import * as orders from '@/app/api/remittance/orders/route';
 import * as documents from '@/app/api/reseller/apply/documents/route';
 import * as apply from '@/app/api/reseller/apply/route';
@@ -111,6 +123,10 @@ const post = (body: unknown, headers: Record<string, string> = {}) =>
 const over = { success: false, limit: 1, remaining: 0, reset: 0 };
 const under = { success: true, limit: 1, remaining: 1, reset: 0 };
 
+const order = {
+  params: Promise.resolve({ reference: 'RMT-PH-20270102-ABCD1234' }),
+};
+
 const ROUTES: Array<[string, () => Promise<Response>]> = [
   [
     'the support form',
@@ -122,6 +138,9 @@ const ROUTES: Array<[string, () => Promise<Response>]> = [
     () => discount.POST(post({ code: 'good10', planType: 'MONTHLY' })),
   ],
   ['a remittance order', () => orders.POST(post({ countryCode: 'PH' }))],
+  ['a proof upload URL', () => uploadUrl.POST(post({}), order)],
+  ['a payment proof', () => proof.POST(post({}), order)],
+  ['a late payment proof', () => lateProof.POST(post({}), order)],
 ];
 
 beforeEach(() => {

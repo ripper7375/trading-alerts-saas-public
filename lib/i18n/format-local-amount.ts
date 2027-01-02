@@ -26,3 +26,20 @@ export function formatLocalGoldPercent(
     signDisplay: 'exceptZero',
   }).format(value / 100);
 }
+
+/**
+ * An amount a customer has to type into a banking app, already in `currency`: Latin digits in every
+ * language, whole units where the quote was whole, cents otherwise.
+ */
+export function formatPayableAmount(
+  amount: string,
+  currency: string,
+  language: string
+): string {
+  const decimals = amount.includes('.') ? 2 : 0;
+  const number = new Intl.NumberFormat(
+    `${language === 'pt' ? 'pt-PT' : language}-u-nu-latn`,
+    { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+  ).format(Number(amount));
+  return `${number} ${currency}`;
+}

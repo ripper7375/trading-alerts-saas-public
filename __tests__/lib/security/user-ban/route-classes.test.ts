@@ -19,8 +19,10 @@ const API = join(process.cwd(), 'app', 'api');
 /** The answer to an address no route has: it belongs to no class. */
 const UNKNOWN = '/api/[...unknown]';
 /** Step one of an upload that goes straight to storage: no form is read here. */
-const PRESIGNED_UPLOAD =
-  '/api/reseller/videos/[videoId]/bonus-claim/upload-url';
+const PRESIGNED_UPLOADS = [
+  '/api/remittance/orders/[reference]/proof-upload-url',
+  '/api/reseller/videos/[videoId]/bonus-claim/upload-url',
+];
 const READS_A_FORM = /\b(?:formData|parseMultipart)\s*\(/;
 
 const routes = (readdirSync(API, { recursive: true }) as string[])
@@ -80,7 +82,7 @@ describe('the route classes', () => {
     const expected = routes
       .filter(
         ({ path, source }) =>
-          READS_A_FORM.test(source) || path === PRESIGNED_UPLOAD
+          READS_A_FORM.test(source) || PRESIGNED_UPLOADS.includes(path)
       )
       .map(({ path }) => path);
     const found = routes
@@ -119,6 +121,8 @@ describe('the route classes', () => {
     ['/api/admin/resellers/applications', 'admin'],
     ['/api/payments/transfer/orders/DT-7F3A91/slip', 'upload'],
     ['/api/remittance/countries', 'public'],
+    ['/api/remittance/context', 'public'],
+    ['/api/remittance/orders/RMT-PH-20270102-ABCD/proof-upload-url', 'upload'],
     ['/api/remittance/orders', 'user'],
     ['/api/remittance/orders/DTR-7F3A91', 'user'],
     ['/api/remittance/agent/queue', 'partner'],

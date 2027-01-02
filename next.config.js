@@ -20,16 +20,25 @@ const isProduction = process.env.NODE_ENV === 'production';
 // 'unsafe-inline': nothing renders a nonce into these responses.
 // 'unsafe-eval' (React's debugging in development) and the local development
 // service on localhost:3001 are NOT part of the production policy.
-// The reseller screen-recording upload (View Bonus v2 M2): the exact R2 bucket origin, never a
-// wildcard, and only when the variables are a plain host. Same rule as r2EvidenceOrigin() in
-// lib/security/csp.ts. Read at build time: set the variables before building.
-const evidenceBucket = process.env.R2_RESELLER_BUCKET || '';
-const evidenceAccount = process.env.R2_ACCOUNT_ID || '';
-const R2_EVIDENCE_ORIGIN =
-  /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(evidenceBucket) &&
-  /^[a-z0-9]{1,64}$/i.test(evidenceAccount)
-    ? `https://${evidenceBucket}.${evidenceAccount}.r2.cloudflarestorage.com`
+// Direct uploads to R2 (reseller screen recordings, View Bonus v2 M2; payment proofs, Remittance
+// Agent M4b): the exact bucket origin, never a wildcard, and only when the variables are a plain
+// host. Same rule as r2EvidenceOrigin() / r2RemittanceOrigin() in lib/security/csp.ts. Read at
+// build time: set the variables before building.
+const r2Account = process.env.R2_ACCOUNT_ID || '';
+const r2BucketOrigin = (bucket) =>
+  /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket) &&
+  /^[a-z0-9]{1,64}$/i.test(r2Account)
+    ? `https://${bucket}.${r2Account}.r2.cloudflarestorage.com`
     : null;
+const R2_EVIDENCE_ORIGIN = r2BucketOrigin(process.env.R2_RESELLER_BUCKET || '');
+// The payment proofs PUT from /pay/local (Remittance Agent M4b): connect-src only.
+const R2_REMITTANCE_ORIGIN = r2BucketOrigin(
+  process.env.R2_REMITTANCE_BUCKET || ''
+);
+const R2_UPLOAD_ORIGINS = [R2_EVIDENCE_ORIGIN, R2_REMITTANCE_ORIGIN]
+  .filter(Boolean)
+  .map((origin) => ` ${origin}`)
+  .join('');
 
 const STATIC_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -37,7 +46,7 @@ const STATIC_CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.googleusercontent.com https://*.githubusercontent.com https://*.stripe.com https://*.public.blob.vercel-storage.com https://i.ytimg.com https://*.tradingview.com https://www.facebook.com",
   "font-src 'self' data:",
-  `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://operation-service-production.up.railway.app wss://operation-service-production.up.railway.app${isProduction ? '' : ' http://localhost:3001 ws://localhost:3001'} https://chat-api.davintrade.app wss://chat-api.davintrade.app https://*.vercel-analytics.com https://*.tradingview.com https://www.facebook.com${R2_EVIDENCE_ORIGIN ? ` ${R2_EVIDENCE_ORIGIN}` : ''}`,
+  `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://operation-service-production.up.railway.app wss://operation-service-production.up.railway.app${isProduction ? '' : ' http://localhost:3001 ws://localhost:3001'} https://chat-api.davintrade.app wss://chat-api.davintrade.app https://*.vercel-analytics.com https://*.tradingview.com https://www.facebook.com${R2_UPLOAD_ORIGINS}`,
   "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://www.youtube-nocookie.com https://www.tradingview-widget.com https://*.tradingview.com https://challenges.cloudflare.com",
   "frame-ancestors 'self'",
   "form-action 'self'",

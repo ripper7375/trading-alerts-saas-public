@@ -1,6 +1,6 @@
 /**
- * Remittance Agent, Milestone 4a, against a REAL PostgreSQL: the real order, queue, release and
- * maintenance services, connected as the least-privilege `money_svc` role, with every table, CHECK,
+ * Remittance Agent, Milestones 4a and 4b, against a REAL PostgreSQL: the real order, queue,
+ * proof, release and maintenance services, connected as the least-privilege `money_svc` role, with every table, CHECK,
  * index and trigger of the migrations. The first concurrency spec of this service.
  *
  * What it proves that the unit specs cannot:
@@ -9,7 +9,9 @@
  *    FK share lock of M1a);
  *  - an expired order gives back exactly the APPLIED (clamped) queue change;
  *  - one held order per customer, distinct IDR amounts, a restart on a collision, and a real
- *    deadlock classified and retried.
+ *    deadlock classified and retried;
+ *  - a proof moves only a waiting (or just expired) order, a reference claimed by two orders is
+ *    stored as one original and one suspect, and the expiry job and a proof never both win.
  *
  * SKIPPED unless both are set:
  *   CYCLE_PG_URL         a postgres URL on localhost or 127.0.0.1 (anything else is refused)
@@ -31,6 +33,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { Client } from 'pg';
 
+import { OutboxService } from '../outbox/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { RedisService } from '../redis/redis.service';
 
@@ -41,7 +44,12 @@ import type { RemittanceFxService } from './remittance-fx.service';
 import { ledgerDrift, postLedger } from './remittance-ledger';
 import { RemittanceMaintenanceService } from './remittance-maintenance.service';
 import { RemittanceOrderService } from './remittance-order.service';
-import { releaseUnpaidRemittanceOrders } from './remittance-release';
+import type { ProofTicketClaims } from './remittance-proof-contract';
+import { RemittanceProofService } from './remittance-proof.service';
+import {
+  expireOrderInTx,
+  releaseUnpaidRemittanceOrders,
+} from './remittance-release';
 import {
   lockAgents,
   REMITTANCE_TX_OPTIONS,
@@ -137,6 +145,7 @@ suite('Remittance orders on a real PostgreSQL, as money_svc', () => {
   let prisma: PrismaClient;
   let service: PrismaService;
   let orders: RemittanceOrderService;
+  let proofs: RemittanceProofService;
   let desk: RemittanceAgentDeskService;
   let maintenance: RemittanceMaintenanceService;
   let withdrawals: RemittanceWithdrawalService;
@@ -147,7 +156,7 @@ suite('Remittance orders on a real PostgreSQL, as money_svc', () => {
     await db.connect();
     await db.query(
       `GRANT SELECT, UPDATE ON TABLE "User" TO money_svc;
-       GRANT ALL ON TABLE "Subscription", "SystemConfig", "SystemConfigHistory" TO money_svc;`
+       GRANT ALL ON TABLE "Subscription", "SystemConfig", "SystemConfigHistory", "OutboxEvent" TO money_svc;`
     );
     for (const [key, value] of [
       ['remittance_program_enabled', 'true'],
@@ -175,6 +184,7 @@ suite('Remittance orders on a real PostgreSQL, as money_svc', () => {
       fakeRedis(),
       fakeFx
     );
+    proofs = new RemittanceProofService(service, new OutboxService(), orders);
     desk = new RemittanceAgentDeskService(service);
     maintenance = new RemittanceMaintenanceService(service);
     withdrawals = new RemittanceWithdrawalService(service);
@@ -966,5 +976,305 @@ suite('Remittance orders on a real PostgreSQL, as money_svc', () => {
         WHERE "agentId" = $1`,
       [agent.id]
     );
+  });
+
+  // ─── Payment proofs (Milestone 4b) ───────────────────────────────────────────
+
+  const HOUR_MS = 3_600_000;
+
+  /** The intent the web app would have made, and the ticket it would have signed. */
+  async function upload(
+    userId: string,
+    reference: string,
+    over: Partial<ProofTicketClaims> = {}
+  ): Promise<ProofTicketClaims> {
+    const row = await prisma.remittanceOrder.findUniqueOrThrow({
+      where: { reference },
+    });
+    const purpose = over.purpose ?? 'CUSTOMER_PROOF';
+    const intent = await prisma.remittanceProofUploadIntent.create({
+      data: {
+        id: randomUUID(),
+        orderId: row.id,
+        uploaderUserId: userId,
+        purpose,
+        objectKey: `remittance-staging/${randomUUID()}`,
+        contentType: 'image/png',
+        declaredBytes: 100,
+        expiresAt: new Date(Date.now() + 600_000),
+      },
+    });
+    const bankReference = `R${randomBytes(8).toString('hex').toUpperCase()}`;
+    return {
+      orderId: row.id,
+      userId,
+      intentId: intent.id,
+      objectKey: `remittance-proofs/2027-01/${row.id}/${randomUUID()}.png`,
+      mimeType: 'image/png',
+      byteSize: 100,
+      sha256Hash: randomBytes(32).toString('hex'),
+      metadataFlags: {
+        softwareTag: null,
+        producer: null,
+        creator: null,
+        editorTag: false,
+        declaredBeforeOrder: false,
+      },
+      referenceIdRaw: bankReference,
+      referenceIdNormalized: bankReference,
+      declaredPaidAt: new Date().toISOString(),
+      consentAt: new Date().toISOString(),
+      ...over,
+      purpose,
+    };
+  }
+
+  const orderRow = (reference: string) =>
+    prisma.remittanceOrder.findUniqueOrThrow({
+      where: { reference },
+      include: { proofs: true },
+    });
+
+  /** Ends an order as the cron would, half an hour from now. */
+  const expire = async (reference: string): Promise<boolean> => {
+    const row = await prisma.remittanceOrder.findUniqueOrThrow({
+      where: { reference },
+    });
+    return runRemittanceTx(service, (tx) =>
+      expireOrderInTx(tx, row, {
+        cause: 'PAYMENT_TTL',
+        now: new Date(Date.now() + 31 * 60_000),
+      })
+    );
+  };
+
+  const newProofEvents = async (reference: string) =>
+    (
+      await db.query(
+        `SELECT "aggregateId", "payload" FROM "OutboxEvent"
+          WHERE "eventType" = 'REMITTANCE_AGENT_NEW_PROOF' AND "payload"->>'reference' = $1`,
+        [reference]
+      )
+    ).rows as Array<{
+      aggregateId: string;
+      payload: { reference: string; slaDeadlineAt: string };
+    }>;
+
+  it('puts a proved order under review, starts the clock and tells the agent', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const [buyer] = await buyers(1);
+    const { reference } = await order(buyer!, code);
+    const claims = await upload(buyer!, reference);
+    const now = new Date();
+
+    const view = await proofs.attach(buyer!, reference, claims, now);
+
+    expect(view).toMatchObject({ status: 'UNDER_REVIEW', payment: null });
+    const row = await orderRow(reference);
+    expect(row).toMatchObject({
+      status: 'UNDER_REVIEW',
+      reserveState: 'HELD',
+      proofUploadedAt: now,
+      // This agent takes orders at any hour: three hours of wall clock.
+      slaDeadlineAt: new Date(now.getTime() + 3 * HOUR_MS),
+    });
+    expect(row.proofs).toEqual([
+      expect.objectContaining({
+        r2Key: claims.objectKey,
+        railCode: 'GCASH',
+        referenceIdNormalized: claims.referenceIdNormalized,
+        isDuplicateSuspect: false,
+        isLateProof: false,
+        riskTier: null,
+        verifiedStatus: 'PENDING',
+      }),
+    ]);
+    const intent = await prisma.remittanceProofUploadIntent.findUniqueOrThrow({
+      where: { id: claims.intentId },
+    });
+    expect(intent.consumedAt).toEqual(now);
+    expect(await newProofEvents(reference)).toEqual([
+      {
+        aggregateId: agents[0]!.userId,
+        payload: {
+          reference,
+          slaDeadlineAt: new Date(now.getTime() + 3 * HOUR_MS).toISOString(),
+        },
+      },
+    ]);
+    // The expiry job can no longer end it.
+    expect(await expire(reference)).toBe(false);
+    await assertBooksBalance(agents);
+  });
+
+  it("refuses another customer's order, another order's ticket and a second proof", async () => {
+    const { code } = await makeCountry({ agents: 1 });
+    const [first, second] = await buyers(2);
+    const mine = await order(first!, code);
+    const theirs = await order(second!, code);
+    const claims = await upload(first!, mine.reference);
+
+    expect(await codeOf(proofs.attach(second!, mine.reference, claims))).toBe(
+      'REMITTANCE_ORDER_NOT_FOUND'
+    );
+    expect(await codeOf(proofs.attach(second!, theirs.reference, claims))).toBe(
+      'REMITTANCE_PROOF_TICKET_INVALID'
+    );
+    // The intent of one order presented for another.
+    const foreign = await upload(second!, theirs.reference);
+    expect(
+      await codeOf(
+        proofs.attach(first!, mine.reference, {
+          ...claims,
+          intentId: foreign.intentId,
+        })
+      )
+    ).toBe('REMITTANCE_PROOF_TICKET_INVALID');
+
+    await proofs.attach(first!, mine.reference, claims);
+    expect(await codeOf(proofs.attach(first!, mine.reference, claims))).toBe(
+      'REMITTANCE_PROOF_ALREADY_SUBMITTED'
+    );
+    const another = await upload(first!, mine.reference);
+    expect(await codeOf(proofs.attach(first!, mine.reference, another))).toBe(
+      'REMITTANCE_PROOF_NOT_ACCEPTED'
+    );
+    expect((await orderRow(mine.reference)).proofs).toHaveLength(1);
+  });
+
+  it('takes a late proof for a day as a dispute, and never takes the float again', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const [buyer, tooLate] = await buyers(2);
+    const { reference } = await order(buyer!, code);
+    expect(await expire(reference)).toBe(true);
+    const claims = await upload(buyer!, reference, { purpose: 'LATE_PROOF' });
+
+    await proofs.attach(buyer!, reference, claims);
+
+    const row = await orderRow(reference);
+    expect(row).toMatchObject({
+      status: 'DISPUTED',
+      reserveState: 'RELEASED',
+      slaDeadlineAt: null,
+    });
+    expect(row.proofs[0]).toMatchObject({ isLateProof: true });
+    expect(await newProofEvents(reference)).toEqual([]);
+    await assertBooksBalance(agents);
+
+    const stale = await order(tooLate!, code);
+    await expire(stale.reference);
+    const ticket = await upload(tooLate!, stale.reference, {
+      purpose: 'LATE_PROOF',
+    });
+    const dayLater = new Date(Date.now() + 25 * HOUR_MS);
+    expect(
+      await codeOf(proofs.attach(tooLate!, stale.reference, ticket, dayLater))
+    ).toBe('REMITTANCE_PROOF_NOT_ACCEPTED');
+  });
+
+  it('stores a reference or a file seen before as a flagged duplicate', async () => {
+    const { code } = await makeCountry({ agents: 2 });
+    const [first, second, third] = await buyers(3);
+    const orderA = await order(first!, code);
+    const orderB = await order(second!, code);
+    const orderC = await order(third!, code);
+    const shared = {
+      referenceIdRaw: 'SAME1',
+      referenceIdNormalized: `SAME${RUN}`,
+    };
+    const a = await upload(first!, orderA.reference, shared);
+    const b = await upload(second!, orderB.reference, shared);
+
+    await Promise.all([
+      proofs.attach(first!, orderA.reference, a),
+      proofs.attach(second!, orderB.reference, b),
+    ]);
+
+    const stored = [
+      (await orderRow(orderA.reference)).proofs[0]!,
+      (await orderRow(orderB.reference)).proofs[0]!,
+    ];
+    const original = stored.find((proof) => !proof.isDuplicateSuspect)!;
+    const suspect = stored.find((proof) => proof.isDuplicateSuspect)!;
+    expect(original.riskTier).toBeNull();
+    expect(suspect).toMatchObject({
+      riskTier: 'HIGH',
+      matchedDuplicateProofId: original.id,
+    });
+
+    const c = await upload(third!, orderC.reference, {
+      sha256Hash: a.sha256Hash,
+    });
+    await proofs.attach(third!, orderC.reference, c);
+    expect((await orderRow(orderC.reference)).proofs[0]).toMatchObject({
+      isDuplicateSuspect: true,
+      riskTier: 'HIGH',
+    });
+  });
+
+  it('restarts cleanly when the unique index refuses a reference claimed meanwhile', async () => {
+    const { code } = await makeCountry({ agents: 2 });
+    const [first, second] = await buyers(2);
+    const mine = await order(first!, code);
+    const other = await order(second!, code);
+    const claims = await upload(first!, mine.reference);
+    const otherRow = await orderRow(other.reference);
+    const rivalId = randomUUID();
+
+    // A rival that holds the reference in a transaction of its own, outside the queue lock: the
+    // check inside `attach` cannot see it, and the insert waits on the index.
+    const rival = new Client({ connectionString: URL });
+    await rival.connect();
+    await rival.query('BEGIN');
+    await rival.query(
+      `INSERT INTO "RemittancePaymentProof" ("id", "orderId", "uploaderUserId", "mimeType",
+         "byteSize", "sha256Hash", "countryCode", "railCode", "referenceIdRaw",
+         "referenceIdNormalized", "declaredPaidAt", "consentAt", "updatedAt")
+       VALUES ($1, $2, $3, 'image/png', 1, $4, $5, 'GCASH', 'X', $6, now(), now(), now())`,
+      [
+        rivalId,
+        otherRow.id,
+        second,
+        randomBytes(32).toString('hex'),
+        code,
+        claims.referenceIdNormalized,
+      ]
+    );
+    const attaching = proofs.attach(first!, mine.reference, claims);
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    await rival.query('COMMIT');
+    await rival.end();
+    await attaching;
+
+    expect((await orderRow(mine.reference)).proofs).toEqual([
+      expect.objectContaining({
+        isDuplicateSuspect: true,
+        riskTier: 'HIGH',
+        matchedDuplicateProofId: rivalId,
+      }),
+    ]);
+  });
+
+  it('lets the expiry job or the proof win, never both', async () => {
+    const { code, agents } = await makeCountry({ agents: 2 });
+    const customers = await buyers(8);
+    const outcomes: string[] = [];
+    for (const customer of customers) {
+      const { reference } = await order(customer, code);
+      const claims = await upload(customer, reference);
+      const [, expired] = await Promise.all([
+        proofs.attach(customer, reference, claims),
+        expire(reference),
+      ]);
+      const row = await orderRow(reference);
+      outcomes.push(`${row.status}/${row.reserveState}`);
+      expect(row.proofs).toHaveLength(1);
+      // Either the proof was first and the order kept its float, or the job was and it is late.
+      expect(`${row.status}/${row.reserveState}/${expired}`).toMatch(
+        /^(UNDER_REVIEW\/HELD\/false|DISPUTED\/RELEASED\/true)$/
+      );
+    }
+    expect(outcomes).toHaveLength(customers.length);
+    await assertBooksBalance(agents);
   });
 });

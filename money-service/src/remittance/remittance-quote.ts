@@ -11,7 +11,8 @@
 
 /**
  * Currencies paid in whole units: IDR and VND have no minor unit in use on
- * their bank rails; CLP, JPY and KRW have none at all.
+ * their bank rails; CLP, JPY and KRW have none at all. THB is charged in
+ * whole baht here as on the Thai bank-transfer lane (lib/transfer/quote.ts).
  */
 export const ZERO_DECIMAL_CURRENCIES: readonly string[] = [
   'IDR',
@@ -19,6 +20,7 @@ export const ZERO_DECIMAL_CURRENCIES: readonly string[] = [
   'CLP',
   'JPY',
   'KRW',
+  'THB',
 ];
 
 /**
@@ -32,7 +34,6 @@ export const TWO_DECIMAL_CURRENCIES: readonly string[] = [
   'INR',
   'NGN',
   'PKR',
-  'THB',
   'ZAR',
   'TRY',
   'AED',
@@ -87,6 +88,8 @@ export function localAmountFor(
     throw new Error('localAmountFor: the rate must be a positive number');
   }
   const product = Number((priceUsd * unitsPerUsd).toFixed(6));
+  // A whole unit has nothing to scale, so it is the same arithmetic as thbAmountFor.
+  if (factor === 1) return Math.ceil(product);
   return Math.ceil(Number((product * factor).toFixed(4))) / factor;
 }
 

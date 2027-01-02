@@ -19,6 +19,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 import { RemittanceOrderController } from './remittance-order.controller';
 import { RemittanceOrderService } from './remittance-order.service';
+import { RemittanceProofService } from './remittance-proof.service';
 
 const SECRET = 'test-nextauth-secret-value-not-real';
 
@@ -56,6 +57,7 @@ describe('remittance rate limits', () => {
       controllers: [RemittanceOrderController],
       providers: [
         { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: RemittanceProofService, useValue: {} },
         {
           provide: RemittanceOrderService,
           useValue: {

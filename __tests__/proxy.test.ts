@@ -63,6 +63,19 @@ describe('proxy', () => {
     expect(location).toContain('callbackUrl=%2Fdashboard');
   });
 
+  it('gates the remittance agent area and leaves /pay/local public', async () => {
+    (getToken as jest.Mock).mockResolvedValueOnce(null);
+    const gated = await proxy(makeRequest('/remittance/agent'));
+    expect(gated.headers.get('location')).toContain(
+      '/login?callbackUrl=%2Fremittance%2Fagent'
+    );
+
+    (getToken as jest.Mock).mockClear();
+    const open = await proxy(makeRequest('/th/pay/local'));
+    expect(open.headers.get('location')).toBeNull();
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
   // A suspended account has no session: gating this page would send its owner back to /login.
   it('leaves /account-suspended public', async () => {
     const response = await proxy(makeRequest('/account-suspended'));
