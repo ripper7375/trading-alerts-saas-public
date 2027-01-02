@@ -6395,5 +6395,22 @@
   "remit.err_file": "รับไฟล์นี้ไม่ได้ โปรดอัปโหลด JPEG, PNG, WebP หรือ PDF ขนาดไม่เกิน {size} MB แนะนำภาพหน้าจอ",
   "remit.err_reference": "โปรดตรวจสอบเลขอ้างอิงรายการ",
   "remit.err_upload_again": "อัปโหลดไม่สำเร็จ โปรดเลือกไฟล์อีกครั้ง",
-  "remit.err_not_accepted": "คำสั่งซื้อนี้ไม่รับหลักฐานแล้ว"
+  "remit.err_not_accepted": "คำสั่งซื้อนี้ไม่รับหลักฐานแล้ว",
+  "Remitter": "ตัวแทนโอนเงิน",
+  "remitter.landing.meta_title": "โปรแกรมตัวแทนโอนเงิน",
+  "remitter.landing.meta_description": "รับชำระเงินสกุลท้องถิ่นสำหรับ DavinTrade Pro และโอนเงินเป็น USD ในฐานะตัวแทนโอนเงินที่ได้รับอนุญาต",
+  "remitter.landing.hero_title": "รับรายได้ {range} จากการโอนเงินมาให้เรา",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "ตัวแทนโอนเงินส่งชำระเงินเป็น USD ให้ DavinTrade เพื่อเปิดใช้งานแพลน PRO",
+  "remitter.landing.how_title": "ขั้นตอนการทำงาน",
+  "remitter.landing.step1": "เราขาย DavinTrade Pro ให้กับลูกค้าของเรา",
+  "remitter.landing.step2": "ลูกค้าชำระเงินให้คุณเป็นสกุลเงินท้องถิ่นของพวกเขา (ซึ่งเป็นสกุลเงินเดียวกับของคุณ)",
+  "remitter.landing.step3": "คุณสะสมเงินสกุลท้องถิ่นที่ได้รับจากลูกค้าไว้เป็นระยะเวลาหนึ่ง",
+  "remitter.landing.step4": "คุณแลกเปลี่ยนเงินสกุลท้องถิ่นที่สะสมไว้เป็น USD",
+  "remitter.landing.step5": "คุณโอนเงิน USD มาให้เรา",
+  "remitter.landing.step6": "คุณเก็บเงินเฉลี่ย {range} ของยอดไว้เป็นรายได้ของคุณ",
+  "remitter.landing.countries_title": "เปิดรับสมัครเฉพาะผู้ที่อยู่ใน 13 ประเทศนี้เท่านั้น",
+  "remitter.landing.countries_image_alt": "แผนที่แสดง 13 ประเทศที่มีสิทธิ์สมัครเป็นตัวแทนโอนเงิน: เม็กซิโก บราซิล ชิลี ไนจีเรีย แอฟริกาใต้ ตุรกี ปากีสถาน อินเดีย ไทย เวียดนาม มาเลเซีย อินโดนีเซีย และฟิลิปปินส์",
+  "remitter.landing.cta_text": "สนใจเป็นตัวแทนโอนเงินหรือไม่? คลิกด้านล่างเพื่อดูข้อมูลเพิ่มเติมและเปิดบัญชีสำหรับรับชำระเงินสกุลท้องถิ่นและโอนเป็น USD ให้แก่ DavinTrade",
+  "remitter.landing.cta_button": "เปิดบัญชีตัวแทนโอนเงิน"
 }

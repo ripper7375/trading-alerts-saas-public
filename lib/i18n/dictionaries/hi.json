@@ -6395,5 +6395,22 @@
   "remit.err_file": "यह फ़ाइल स्वीकार नहीं की जा सकती। {size} MB तक की JPEG, PNG, WebP या PDF अपलोड करें। स्क्रीनशॉट सबसे अच्छा रहता है।",
   "remit.err_reference": "ट्रांज़ैक्शन रेफ़रेंस जाँचें।",
   "remit.err_upload_again": "अपलोड पूरा नहीं हुआ। फ़ाइल फिर से चुनें।",
-  "remit.err_not_accepted": "यह ऑर्डर अब प्रमाण स्वीकार नहीं करता।"
+  "remit.err_not_accepted": "यह ऑर्डर अब प्रमाण स्वीकार नहीं करता।",
+  "Remitter": "रेमिटेंस",
+  "remitter.landing.meta_title": "रेमिटेंस एजेंट प्रोग्राम",
+  "remitter.landing.meta_description": "अधिकृत रेमिटेंस एजेंट के रूप में DavinTrade Pro के लिए स्थानीय मुद्रा में भुगतान प्राप्त करें और USD में भेजें।",
+  "remitter.landing.hero_title": "हमें पैसे भेजकर {range} कमाएँ",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "PRO प्लान सक्रिय करने के लिए DavinTrade को USD भुगतान भेजता रेमिटेंस एजेंट",
+  "remitter.landing.how_title": "यह कैसे काम करता है",
+  "remitter.landing.step1": "हम अपने ग्राहकों को DavinTrade Pro बेचते हैं।",
+  "remitter.landing.step2": "हमारे ग्राहक आपको अपनी स्थानीय मुद्रा में भुगतान करते हैं (जो आपकी भी स्थानीय मुद्रा है)।",
+  "remitter.landing.step3": "आप समय के साथ ग्राहकों से प्राप्त स्थानीय मुद्रा एकत्र करते हैं।",
+  "remitter.landing.step4": "आप एकत्रित स्थानीय मुद्रा को USD में परिवर्तित करते हैं।",
+  "remitter.landing.step5": "आप USD हमें भेजते हैं।",
+  "remitter.landing.step6": "आप औसतन राशि का {range} अपनी कमाई के रूप में रखते हैं।",
+  "remitter.landing.countries_title": "केवल इन 13 देशों के आवेदकों के लिए खुला है",
+  "remitter.landing.countries_image_alt": "रेमिटेंस एजेंट के लिए पात्र 13 देशों का मानचित्र: मेक्सिको, ब्राज़ील, चिली, नाइजीरिया, दक्षिण अफ्रीका, तुर्की, पाकिस्तान, भारत, थाईलैंड, वियतनाम, मलेशिया, इंडोनेशिया और फिलीपींस",
+  "remitter.landing.cta_text": "क्या आप रेमिटेंस एजेंट बनने में रुचि रखते हैं? अधिक जानने और स्थानीय मुद्रा भुगतान प्राप्त करके DavinTrade को USD में भेजने के लिए खाता खोलने हेतु नीचे क्लिक करें।",
+  "remitter.landing.cta_button": "रेमिटेंस एजेंट खाता खोलें"
 }

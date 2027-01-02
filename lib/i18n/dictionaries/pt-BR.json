@@ -6395,5 +6395,22 @@
   "remit.err_file": "Este arquivo não pode ser aceito. Envie JPEG, PNG, WebP ou PDF de até {size} MB. Uma captura de tela é o ideal.",
   "remit.err_reference": "Confira o código da transação.",
   "remit.err_upload_again": "O envio não terminou. Escolha o arquivo novamente.",
-  "remit.err_not_accepted": "Este pedido não aceita mais comprovantes."
+  "remit.err_not_accepted": "Este pedido não aceita mais comprovantes.",
+  "Remitter": "Remessas",
+  "remitter.landing.meta_title": "Programa de Agentes de Remessa",
+  "remitter.landing.meta_description": "Receba pagamentos em moeda local pelo DavinTrade Pro e envie em USD como agente de remessa autorizado.",
+  "remitter.landing.hero_title": "Ganhe {range} ao enviar dinheiro para nós",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Agente de remessa enviando pagamentos em USD para a DavinTrade para ativar planos PRO",
+  "remitter.landing.how_title": "Como funciona",
+  "remitter.landing.step1": "Vendemos o DavinTrade Pro aos nossos clientes.",
+  "remitter.landing.step2": "Nossos clientes pagam a você na moeda local deles (que também é a sua).",
+  "remitter.landing.step3": "Você acumula a moeda local recebida dos clientes ao longo do tempo.",
+  "remitter.landing.step4": "Você converte a moeda local acumulada em USD.",
+  "remitter.landing.step5": "Você envia os USD para nós.",
+  "remitter.landing.step6": "Você retém em média {range} do valor como seus ganhos.",
+  "remitter.landing.countries_title": "Aberto exclusivamente a candidatos nestes 13 países",
+  "remitter.landing.countries_image_alt": "Mapa dos 13 países elegíveis para agentes de remessa: México, Brasil, Chile, Nigéria, África do Sul, Turquia, Paquistão, Índia, Tailândia, Vietnã, Malásia, Indonésia e Filipinas",
+  "remitter.landing.cta_text": "Interessado em se tornar um agente de remessa? Clique abaixo para saber mais e abrir uma conta para receber pagamentos em moeda local e enviá-los em USD para a DavinTrade.",
+  "remitter.landing.cta_button": "Abrir conta de agente de remessa"
 }

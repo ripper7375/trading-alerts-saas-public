@@ -163,6 +163,14 @@ export function MarketingFooter() {
               </li>
               <li>
                 <Link
+                  href="/remitter"
+                  className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
+                >
+                  {t('Remitter')}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/what-is-davintrade"
                   className="transition-colors hover:text-amber-600 dark:hover:text-amber-400"
                 >

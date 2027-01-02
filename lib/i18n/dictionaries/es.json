@@ -6395,5 +6395,22 @@
   "remit.err_file": "No se puede aceptar este archivo. Sube un JPEG, PNG, WebP o PDF de hasta {size} MB. Una captura de pantalla es lo mejor.",
   "remit.err_reference": "Revisa la referencia de la operación.",
   "remit.err_upload_again": "La subida no terminó. Elige el archivo otra vez.",
-  "remit.err_not_accepted": "Este pedido ya no admite comprobantes."
+  "remit.err_not_accepted": "Este pedido ya no admite comprobantes.",
+  "Remitter": "Remesador",
+  "remitter.landing.meta_title": "Programa de Agentes de Remesas",
+  "remitter.landing.meta_description": "Reciba pagos en moneda local por DavinTrade Pro y envíe en USD como agente de remesas autorizado.",
+  "remitter.landing.hero_title": "Gane {range} al enviarnos dinero",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Agente de remesas enviando pagos en USD a DavinTrade para activar planes PRO",
+  "remitter.landing.how_title": "Cómo funciona",
+  "remitter.landing.step1": "Vendemos DavinTrade Pro a nuestros clientes.",
+  "remitter.landing.step2": "Nuestros clientes le pagan en su moneda local (también su moneda local).",
+  "remitter.landing.step3": "Usted acumula la moneda local recibida de los clientes con el tiempo.",
+  "remitter.landing.step4": "Usted convierte la moneda local acumulada a USD.",
+  "remitter.landing.step5": "Usted nos envía los USD.",
+  "remitter.landing.step6": "Usted conserva un promedio de {range} del monto como sus ganancias.",
+  "remitter.landing.countries_title": "Abierto exclusivamente a solicitantes en estos 13 países",
+  "remitter.landing.countries_image_alt": "Mapa de los 13 países elegibles para agentes de remesas: México, Brasil, Chile, Nigeria, Sudáfrica, Turquía, Pakistán, India, Tailandia, Vietnam, Malasia, Indonesia y Filipinas",
+  "remitter.landing.cta_text": "¿Le interesa convertirse en agente de remesas? Haga clic abajo para obtener más información y abrir una cuenta para recibir pagos en moneda local y enviarlos en USD a DavinTrade.",
+  "remitter.landing.cta_button": "Abrir cuenta de agente de remesas"
 }

@@ -6395,5 +6395,22 @@
   "remit.err_file": "یہ فائل قبول نہیں کی جا سکتی۔ زیادہ سے زیادہ {size} MB کی JPEG، PNG، WebP یا PDF اپ لوڈ کریں۔ اسکرین شاٹ بہترین ہے۔",
   "remit.err_reference": "ٹرانزیکشن حوالہ چیک کریں۔",
   "remit.err_upload_again": "اپ لوڈ مکمل نہیں ہوا۔ فائل دوبارہ منتخب کریں۔",
-  "remit.err_not_accepted": "یہ آرڈر اب ثبوت قبول نہیں کرتا۔"
+  "remit.err_not_accepted": "یہ آرڈر اب ثبوت قبول نہیں کرتا۔",
+  "Remitter": "ترسیل ایجنٹ",
+  "remitter.landing.meta_title": "ترسیل زر ایجنٹ پروگرام",
+  "remitter.landing.meta_description": "مستند ترسیل ایجنٹ کے طور پر DavinTrade Pro کی مقامی کرنسی ادائیگیاں وصول کریں اور USD میں ارسال کریں۔",
+  "remitter.landing.hero_title": "ہمیں رقم بھیج کر {range} کمائیں",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "PRO پلان فعال کرنے کے لیے DavinTrade کو USD ادائیگی بھیجنے والا ترسیل ایجنٹ",
+  "remitter.landing.how_title": "یہ کیسے کام کرتا ہے",
+  "remitter.landing.step1": "ہم اپنے صارفین کو DavinTrade Pro فروخت کرتے ہیں۔",
+  "remitter.landing.step2": "ہمارے صارفین آپ کو اپنی مقامی کرنسی میں ادائیگی کرتے ہیں (جو آپ کی بھی مقامی کرنسی ہے)۔",
+  "remitter.landing.step3": "آپ کچھ عرصے کے لیے صارفین سے موصول ہونے والی مقامی کرنسی جمع کرتے ہیں۔",
+  "remitter.landing.step4": "آپ جمع شدہ مقامی کرنسی کو USD میں تبدیل کرتے ہیں۔",
+  "remitter.landing.step5": "آپ USD ہمیں ارسال کرتے ہیں۔",
+  "remitter.landing.step6": "آپ اوسطاً رقم کا {range} اپنی کمائی کے طور پر رکھتے ہیں۔",
+  "remitter.landing.countries_title": "صرف ان 13 ممالک کے درخواست دہندگان کے لیے کھلا ہے",
+  "remitter.landing.countries_image_alt": "ترسیل ایجنٹس کے لیے اہل 13 ممالک کا نقشہ: میکسیکو، برازیل، چلی، نائیجیریا، جنوبی افریقہ، ترکی، پاکستان، بھارت، تھائی لینڈ، ویت نام، ملائیشیا، انڈونیشیا اور فلپائن",
+  "remitter.landing.cta_text": "ترسیل ایجنٹ بننے میں دلچسپی رکھتے ہیں؟ مزید جاننے اور مقامی کرنسی ادائیگیاں وصول کر کے USD میں DavinTrade کو بھیجنے کا اکاؤنٹ کھولنے کے لیے نیچے کلک کریں۔",
+  "remitter.landing.cta_button": "ترسیل ایجنٹ اکاؤنٹ کھولیں"
 }

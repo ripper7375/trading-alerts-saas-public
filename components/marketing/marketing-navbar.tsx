@@ -44,6 +44,7 @@ export function MarketingNavbar() {
     ...(programVisible ? [{ href: '/affiliate', label: t('Affiliates') }] : []),
     { href: '/reseller', label: t('Reseller') },
     { href: '/redeem', label: t('Redeem') },
+    { href: '/remitter', label: t('Remitter') },
     { href: '/econ-news', label: t('EconNews') },
   ];
 
@@ -55,9 +56,9 @@ export function MarketingNavbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-xl">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
+      <div className="container mx-auto flex h-16 items-center justify-between gap-3 px-4 md:px-6 xl:gap-4">
         {/* Brand Logo with Davin AI Icon */}
-        <Link href="/" className="group flex items-center gap-3">
+        <Link href="/" className="group flex shrink-0 items-center gap-3">
           <div className="relative flex h-10 w-10 overflow-hidden rounded-xl border border-amber-500/40 bg-amber-500/20 p-0.5 shadow-lg shadow-amber-500/20 transition-transform group-hover:scale-105">
             <Image
               src="/davintrade-ai-icon.png"
@@ -80,14 +81,14 @@ export function MarketingNavbar() {
                 AI
               </Badge>
             </div>
-            <span className="text-[10px] font-medium text-muted-foreground">
+            <span className="whitespace-nowrap text-[10px] font-medium text-muted-foreground">
               {t('XAUUSD Charts & Alerts')}
             </span>
           </div>
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-2.5 whitespace-nowrap text-sm font-medium xl:flex 2xl:gap-6">
+        <nav className="hidden items-center gap-2 whitespace-nowrap text-[13px] font-medium xl:flex 2xl:gap-5 2xl:text-sm">
           <button
             type="button"
             onClick={() => setLanguageModalOpen(true)}
@@ -176,7 +177,7 @@ export function MarketingNavbar() {
         </nav>
 
         {/* Right CTA / Auth */}
-        <div className="hidden shrink-0 items-center gap-3 xl:flex">
+        <div className="hidden shrink-0 items-center gap-2 xl:flex 2xl:gap-3">
           <ThemeToggleButton />
           <Link href="/login">
             <Button variant="ghost" className="text-foreground hover:bg-accent">
