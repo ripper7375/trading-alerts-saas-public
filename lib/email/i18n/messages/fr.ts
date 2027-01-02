@@ -399,4 +399,68 @@ export const fr: EmailMessages = {
   'accountClosed.heading': 'Votre compte a été fermé',
   'accountClosed.body':
     'Après examen, nous avons définitivement fermé ce compte. Si vous pensez qu’il s’agit d’une erreur, écrivez à {email} en indiquant {ref}.',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject':
+    'Votre pass PRO de {days} jours est actif - DavinTrade',
+  'remitConfirmed.heading': 'Paiement confirmé',
+  'remitConfirmed.body':
+    'Nous avons confirmé votre paiement pour la commande **{reference}**. Votre pass PRO de **{days}** jours est actif.',
+  'remitConfirmed.price': '**Prix du pass :** {price}',
+  'remitConfirmed.expires': "**Votre accès PRO est actif jusqu'au :** {date}",
+  'remitRenewal.subject': 'Votre pass PRO se termine le {date}',
+  'remitRenewal.heading': 'Il est temps de renouveler votre pass PRO',
+  'remitRenewal.body':
+    'Votre pass PRO se termine le {date}. Il ne se renouvelle pas automatiquement.',
+  'remitRenewal.price':
+    "Un nouveau pass de {days} jours coûte actuellement {price}. Si vous le renouvelez avant la fin, les nouveaux jours s'ajoutent à vos jours en cours.",
+  'remitRenewal.button': 'Renouveler votre pass',
+  'remitProvisional.subject':
+    'Votre pass PRO est actif pendant la fin de la vérification - DavinTrade',
+  'remitProvisional.heading': 'Votre pass PRO est actif pour le moment',
+  'remitProvisional.body':
+    'Votre pass PRO pour la commande **{reference}** est actif, et nous terminons encore la vérification de votre paiement.',
+  'remitProvisional.limits':
+    "Jusqu'au {date}, certaines fonctions gourmandes sont limitées, comme les requêtes IA, la connexion d'appareils supplémentaires et les exports en masse.",
+  'remitProvisional.noRepay':
+    'Vous n’avez pas besoin de payer à nouveau. Conservez votre justificatif de paiement.',
+  'remitRevoked.subject': 'Votre pass PRO a été retiré - DavinTrade',
+  'remitRevoked.heading': 'Pass PRO retiré',
+  'remitRevoked.body':
+    "Nous avons examiné la commande **{reference}** et n'avons pas pu confirmer la réception du paiement. Les jours PRO de cette commande ont été retirés.",
+  'remitRevoked.contact':
+    "Si vous pensez qu'il s'agit d'une erreur, écrivez à {email} en indiquant {reference}.",
+  'remitAgent.open': 'Ouvrir votre tableau de bord agent',
+  'remitNewProof.subject':
+    'Nouveau paiement à vérifier : {reference} - DavinTrade',
+  'remitNewProof.heading': 'Nouveau paiement à vérifier',
+  'remitNewProof.body':
+    'Un client a envoyé un justificatif de paiement pour la commande **{reference}**.',
+  'remitNewProof.action':
+    'Vérifiez votre application bancaire, puis confirmez la réception avant **{deadline}**. Si votre banque traite encore les fonds, marquez la commande comme Pending Clearing.',
+  'remitNewProof.queue':
+    'Confirmer à temps vous permet de continuer à recevoir de nouvelles commandes clients.',
+  'remitSlaReminder.subject':
+    'Rappel : la commande {reference} vous attend - DavinTrade',
+  'remitSlaReminder.heading': 'Une commande vous attend',
+  'remitSlaReminder.body':
+    'La commande **{reference}** attend toujours. Vérifiez votre application bancaire et confirmez la réception avant **{deadline}** pour que votre place dans la file reste active.',
+  'remitSlaFinal.subject':
+    'Dernier avertissement : confirmez la commande {reference} - DavinTrade',
+  'remitSlaFinal.heading': 'Dernier avertissement',
+  'remitSlaFinal.body':
+    'Si vous ne confirmez pas la réception de la commande **{reference}** avant **{deadline}**, ou ne la marquez pas comme Pending Clearing pour un virement lent, votre compte sera automatiquement mis en pause.',
+  'remitSlaFinal.loss':
+    'Les prochaines commandes clients, et leurs frais de transfert, iront alors à d’autres agents actifs dans votre pays.',
+  'remitPaused.subject': 'Votre compte agent est en pause - DavinTrade',
+  'remitPaused.heading': 'Votre compte agent est en pause',
+  'remitPaused.body':
+    'Les nouvelles commandes clients, et leurs frais de transfert, vont maintenant à d’autres agents actifs dans votre pays.',
+  'remitPaused.resume':
+    'Cela dure jusqu’à ce que vos commandes en attente soient traitées et que votre compte soit réactivé. Ouvrez votre tableau de bord pour y répondre.',
+  'remitAdmin.subject':
+    'Urgent : la commande de transfert {reference} attend une décision - DavinTrade',
+  'remitAdmin.heading': 'Commande de transfert urgente',
+  'remitAdmin.body':
+    'La commande **{reference}** nécessite maintenant la décision d’un administrateur.',
+  'remitAdmin.open': "Ouvrir l'administration des transferts",
 };

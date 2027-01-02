@@ -368,4 +368,65 @@ export const ko: EmailMessages = {
   'accountClosed.heading': '계정이 폐쇄되었습니다',
   'accountClosed.body':
     '검토 후 이 계정을 영구적으로 폐쇄했습니다. 착오라고 생각하시면 {ref}를 함께 적어 {email}(으)로 문의해 주세요.',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject': '{days}일 PRO 패스가 활성화되었습니다 - DavinTrade',
+  'remitConfirmed.heading': '결제 확인 완료',
+  'remitConfirmed.body':
+    '주문 **{reference}**의 결제가 확인되었습니다. **{days}일** PRO 패스가 활성화되었습니다.',
+  'remitConfirmed.price': '**패스 가격:** {price}',
+  'remitConfirmed.expires': '**PRO 이용 만료일:** {date}',
+  'remitRenewal.subject': 'PRO 패스가 {date}에 종료됩니다',
+  'remitRenewal.heading': 'PRO 패스를 갱신할 때입니다',
+  'remitRenewal.body':
+    'PRO 패스가 {date}에 종료됩니다. 자동으로 갱신되지 않습니다.',
+  'remitRenewal.price':
+    '새 {days}일 패스의 현재 가격은 {price}입니다. 만료 전에 갱신하면 새 기간이 현재 기간 뒤에 추가됩니다.',
+  'remitRenewal.button': '패스 갱신하기',
+  'remitProvisional.subject':
+    '확인을 마치는 동안 PRO 패스를 이용할 수 있습니다 - DavinTrade',
+  'remitProvisional.heading': 'PRO 패스가 임시로 활성화되었습니다',
+  'remitProvisional.body':
+    '주문 **{reference}**의 PRO 패스는 활성화되었으며, 결제 확인은 아직 진행 중입니다.',
+  'remitProvisional.limits':
+    '{date}까지 AI 요청, 추가 기기 연결, 대량 내보내기 등 일부 고부하 기능이 제한됩니다.',
+  'remitProvisional.noRepay':
+    '다시 결제할 필요가 없습니다. 결제 영수증을 보관해 주세요.',
+  'remitRevoked.subject': 'PRO 패스가 회수되었습니다 - DavinTrade',
+  'remitRevoked.heading': 'PRO 패스 회수',
+  'remitRevoked.body':
+    '주문 **{reference}**을(를) 검토했으나 입금을 확인할 수 없었습니다. 이 주문으로 제공된 PRO 일수는 삭제되었습니다.',
+  'remitRevoked.contact':
+    '착오라고 생각되면 {reference}을(를) 적어 {email}(으)로 문의해 주세요.',
+  'remitAgent.open': '에이전트 대시보드 열기',
+  'remitNewProof.subject': '확인이 필요한 새 결제: {reference} - DavinTrade',
+  'remitNewProof.heading': '확인이 필요한 새 결제',
+  'remitNewProof.body':
+    '고객이 주문 **{reference}**의 결제 증빙을 업로드했습니다.',
+  'remitNewProof.action':
+    '은행 앱을 확인한 뒤 **{deadline}**까지 입금을 확인해 주세요. 은행에서 아직 처리 중이면 주문을 Pending Clearing으로 표시해 주세요.',
+  'remitNewProof.queue':
+    '기한 내에 확인하면 새 고객 주문을 계속 받을 수 있습니다.',
+  'remitSlaReminder.subject':
+    '알림: 주문 {reference}이(가) 대기 중입니다 - DavinTrade',
+  'remitSlaReminder.heading': '대기 중인 주문이 있습니다',
+  'remitSlaReminder.body':
+    '주문 **{reference}**이(가) 아직 대기 중입니다. 대기열 순번이 유지되도록 은행 앱을 확인하고 **{deadline}**까지 입금을 확인해 주세요.',
+  'remitSlaFinal.subject':
+    '최종 경고: 주문 {reference}을(를) 확인하세요 - DavinTrade',
+  'remitSlaFinal.heading': '최종 경고',
+  'remitSlaFinal.body':
+    '**{deadline}**까지 주문 **{reference}**의 입금을 확인하지 않거나, 지연되는 계좌 이체를 Pending Clearing으로 표시하지 않으면 계정이 자동으로 일시 정지됩니다.',
+  'remitSlaFinal.loss':
+    '그 후의 고객 주문과 송금 수수료는 같은 국가의 다른 활동 에이전트에게 배정됩니다.',
+  'remitPaused.subject': '에이전트 계정이 일시 정지되었습니다 - DavinTrade',
+  'remitPaused.heading': '에이전트 계정 일시 정지',
+  'remitPaused.body':
+    '새 고객 주문과 송금 수수료는 현재 같은 국가의 다른 활동 에이전트에게 배정됩니다.',
+  'remitPaused.resume':
+    '대기 중인 주문이 해결되고 계정이 재개될 때까지 계속됩니다. 대시보드를 열어 응답해 주세요.',
+  'remitAdmin.subject':
+    '긴급: 송금 주문 {reference}에 결정이 필요합니다 - DavinTrade',
+  'remitAdmin.heading': '긴급 송금 주문',
+  'remitAdmin.body': '주문 **{reference}**에 지금 관리자의 결정이 필요합니다.',
+  'remitAdmin.open': '송금 관리 열기',
 };

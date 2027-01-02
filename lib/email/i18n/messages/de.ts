@@ -391,4 +391,67 @@ export const de: EmailMessages = {
   'accountClosed.heading': 'Ihr Konto wurde geschlossen',
   'accountClosed.body':
     'Nach einer Prüfung haben wir dieses Konto dauerhaft geschlossen. Wenn Sie dies für einen Fehler halten, schreiben Sie an {email} und nennen Sie {ref}.',
+  // ── Remittance Agent (M2b) ──
+  'remitConfirmed.subject':
+    'Ihr PRO-Pass für {days} Tage ist aktiv - DavinTrade',
+  'remitConfirmed.heading': 'Zahlung bestätigt',
+  'remitConfirmed.body':
+    'Wir haben Ihre Zahlung für den Auftrag **{reference}** bestätigt. Ihr PRO-Pass für **{days}** Tage ist aktiv.',
+  'remitConfirmed.price': '**Preis des Passes:** {price}',
+  'remitConfirmed.expires': '**Ihr PRO-Zugang ist aktiv bis:** {date}',
+  'remitRenewal.subject': 'Ihr PRO-Pass endet am {date}',
+  'remitRenewal.heading': 'Zeit, Ihren PRO-Pass zu verlängern',
+  'remitRenewal.body':
+    'Ihr PRO-Pass endet am {date}. Er verlängert sich nicht automatisch.',
+  'remitRenewal.price':
+    'Ein neuer Pass für {days} Tage kostet derzeit {price}. Wenn Sie vor dem Ablauf verlängern, werden die neuen Tage an Ihre aktuellen angehängt.',
+  'remitRenewal.button': 'Pass verlängern',
+  'remitProvisional.subject':
+    'Ihr PRO-Pass ist aktiv, während wir noch prüfen - DavinTrade',
+  'remitProvisional.heading': 'Ihr PRO-Pass ist vorläufig aktiv',
+  'remitProvisional.body':
+    'Ihr PRO-Pass für den Auftrag **{reference}** ist aktiv. Die Prüfung Ihrer Zahlung schließen wir noch ab.',
+  'remitProvisional.limits':
+    'Bis zum {date} sind einige rechenintensive Funktionen eingeschränkt, etwa KI-Anfragen, das Verbinden weiterer Geräte und Massenexporte.',
+  'remitProvisional.noRepay':
+    'Sie müssen nicht noch einmal zahlen. Bitte bewahren Sie Ihren Zahlungsbeleg auf.',
+  'remitRevoked.subject': 'Ihr PRO-Pass wurde zurückgenommen - DavinTrade',
+  'remitRevoked.heading': 'PRO-Pass zurückgenommen',
+  'remitRevoked.body':
+    'Wir haben den Auftrag **{reference}** geprüft und konnten den Zahlungseingang nicht bestätigen. Die PRO-Tage aus diesem Auftrag wurden entfernt.',
+  'remitRevoked.contact':
+    'Wenn Sie dies für einen Fehler halten, schreiben Sie an {email} und nennen Sie {reference}.',
+  'remitAgent.open': 'Agenten-Dashboard öffnen',
+  'remitNewProof.subject': 'Neue Zahlung zu prüfen: {reference} - DavinTrade',
+  'remitNewProof.heading': 'Neue Zahlung zu prüfen',
+  'remitNewProof.body':
+    'Ein Kunde hat einen Zahlungsnachweis für den Auftrag **{reference}** hochgeladen.',
+  'remitNewProof.action':
+    'Prüfen Sie Ihre Banking-App und bestätigen Sie den Eingang bis **{deadline}**. Wenn Ihre Bank das Geld noch verarbeitet, markieren Sie den Auftrag als Pending Clearing.',
+  'remitNewProof.queue':
+    'Wenn Sie rechtzeitig bestätigen, erhalten Sie weiterhin neue Kundenaufträge.',
+  'remitSlaReminder.subject':
+    'Erinnerung: Auftrag {reference} wartet auf Sie - DavinTrade',
+  'remitSlaReminder.heading': 'Ein Auftrag wartet auf Sie',
+  'remitSlaReminder.body':
+    'Der Auftrag **{reference}** wartet noch. Prüfen Sie Ihre Banking-App und bestätigen Sie den Eingang bis **{deadline}**, damit Ihr Platz in der Warteschlange aktiv bleibt.',
+  'remitSlaFinal.subject':
+    'Letzte Warnung: Bestätigen Sie Auftrag {reference} - DavinTrade',
+  'remitSlaFinal.heading': 'Letzte Warnung',
+  'remitSlaFinal.body':
+    'Wenn Sie den Eingang für den Auftrag **{reference}** nicht bis **{deadline}** bestätigen oder ihn bei langsamer Überweisung als Pending Clearing markieren, wird Ihr Konto automatisch pausiert.',
+  'remitSlaFinal.loss':
+    'Künftige Kundenaufträge und die dazugehörige Überweisungsgebühr gehen dann an andere aktive Agenten in Ihrem Land.',
+  'remitPaused.subject': 'Ihr Agentenkonto ist pausiert - DavinTrade',
+  'remitPaused.heading': 'Ihr Agentenkonto ist pausiert',
+  'remitPaused.body':
+    'Neue Kundenaufträge und die dazugehörigen Überweisungsgebühren gehen jetzt an andere aktive Agenten in Ihrem Land.',
+  'remitPaused.resume':
+    'Das gilt, bis Ihre offenen Aufträge geklärt sind und Ihr Konto wieder freigegeben ist. Öffnen Sie Ihr Dashboard, um darauf zu antworten.',
+  'remitAdmin.subject':
+    'Dringend: Überweisungsauftrag {reference} braucht eine Entscheidung - DavinTrade',
+  'remitAdmin.heading': 'Dringender Überweisungsauftrag',
+  'remitAdmin.body':
+    'Der Auftrag **{reference}** braucht jetzt eine Entscheidung eines Administrators.',
+  'remitAdmin.open': 'Überweisungsverwaltung öffnen',
 };

@@ -8,7 +8,7 @@
  * reason, links) is escaped; the catalog text is static.
  */
 
-import { escapeHtml, raw } from './catalog';
+import { escapeHtml, raw, type EmailVars } from './catalog';
 import { formatEmailDate, formatEmailDateTime, formatEmailUsd } from './format';
 import type { EmailLocale } from './languages';
 import type { EmailMessageKey } from './messages/en-US';
@@ -1741,5 +1741,264 @@ export function buildAccountClosedEmail(
         '0'
       ),
     ],
+  });
+}
+
+// ─── Remittance Agent (M2b) ─────────────────────────────────────────────────
+//
+// A header, short paragraphs and one link. The only money printed is the retail
+// price of the pass: never the Remittance Fee rate or an agent's settlement debit.
+
+const BILLING_PAGE_PATH = '/settings/billing';
+const LOCAL_PAY_PAGE_PATH = '/pay/local';
+const AGENT_PAGE_PATH = '/remittance/agent';
+const REMITTANCE_ADMIN_PATH = '/admin/remittance';
+
+type RemittanceLine = [key: EmailMessageKey, vars?: EmailVars];
+
+function remittanceEmail(
+  ctx: EmailContext,
+  input: {
+    name: string | null | undefined;
+    subject: RemittanceLine;
+    heading: EmailMessageKey;
+    lines: RemittanceLine[];
+    /** `[path on the app, link text]`. */
+    link?: [string, EmailMessageKey];
+  }
+): BuiltEmail {
+  const url = appUrl(BANNER_URL_FALLBACK).replace(/\/+$/, '');
+  const support = textLink(
+    `mailto:${SUPPORT_EMAIL}`,
+    SUPPORT_EMAIL,
+    'color: #2563eb;'
+  );
+  const paragraphs = input.lines
+    .map(([key, vars]) => banner.p(ctx.h(key, vars)))
+    .join('\n\n    ');
+  const link = input.link
+    ? banner.button(`${url}${input.link[0]}`, ctx.h(input.link[1]), '#2563eb')
+    : '';
+
+  const inner = `${banner.header(
+    'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+    'white',
+    ctx.h(input.heading)
+  )}
+
+  ${banner.content(`${banner.p(ctx.h('common.greeting', { name: displayName(ctx, input.name) }))}
+
+    ${paragraphs}
+
+    ${link}
+
+    ${banner.signature(
+      ctx,
+      url,
+      `${ctx.h('common.needHelpContact', { email: raw(support) })}<br><br>`
+    )}`)}`;
+
+  return finish(
+    ctx.p(input.subject[0], input.subject[1]),
+    documentShell(ctx, ctx.p(input.heading), banner.bodyStyle, inner)
+  );
+}
+
+/** `REMITTANCE_ORDER_CONFIRMED`: to the buyer. */
+export function buildRemittanceOrderConfirmedEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    reference: string;
+    priceUsd: number;
+    durationDays: number;
+    expiresAt: Date;
+  }
+): BuiltEmail {
+  const days = String(input.durationDays);
+  return remittanceEmail(createContext(locale), {
+    name: input.name,
+    subject: ['remitConfirmed.subject', { days }],
+    heading: 'remitConfirmed.heading',
+    lines: [
+      ['remitConfirmed.body', { reference: input.reference, days }],
+      [
+        'remitConfirmed.price',
+        { price: formatEmailUsd(input.priceUsd, locale) },
+      ],
+      [
+        'remitConfirmed.expires',
+        { date: formatEmailDate(input.expiresAt, locale) },
+      ],
+    ],
+    link: [BILLING_PAGE_PATH, 'resellerRedeemed.manageLink'],
+  });
+}
+
+/** `REMITTANCE_RENEWAL_REMINDER`: to the buyer, before the pass ends. */
+export function buildRemittanceRenewalReminderEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    priceUsd: number;
+    durationDays: number;
+    expiresAt: Date;
+  }
+): BuiltEmail {
+  const date = formatEmailDate(input.expiresAt, locale);
+  return remittanceEmail(createContext(locale), {
+    name: input.name,
+    subject: ['remitRenewal.subject', { date }],
+    heading: 'remitRenewal.heading',
+    lines: [
+      ['remitRenewal.body', { date }],
+      [
+        'remitRenewal.price',
+        {
+          days: String(input.durationDays),
+          price: formatEmailUsd(input.priceUsd, locale),
+        },
+      ],
+    ],
+    link: [LOCAL_PAY_PAGE_PATH, 'remitRenewal.button'],
+  });
+}
+
+/** `REMITTANCE_PROVISIONAL_NOTICE`: to the buyer, while the payment is still being checked. */
+export function buildRemittanceProvisionalNoticeEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    reference: string;
+    provisionalUntil: Date;
+  }
+): BuiltEmail {
+  return remittanceEmail(createContext(locale), {
+    name: input.name,
+    subject: ['remitProvisional.subject'],
+    heading: 'remitProvisional.heading',
+    lines: [
+      ['remitProvisional.body', { reference: input.reference }],
+      [
+        'remitProvisional.limits',
+        { date: formatEmailDateTime(input.provisionalUntil, locale) },
+      ],
+      ['remitProvisional.noRepay'],
+    ],
+    link: [BILLING_PAGE_PATH, 'resellerRedeemed.manageLink'],
+  });
+}
+
+/** `REMITTANCE_ACCESS_REVOKED`: to the buyer. It gives no reason beyond the neutral sentence. */
+export function buildRemittanceAccessRevokedEmail(
+  locale: EmailLocale,
+  input: { name: string | null | undefined; reference: string }
+): BuiltEmail {
+  const support = textLink(
+    `mailto:${SUPPORT_EMAIL}`,
+    SUPPORT_EMAIL,
+    'color: #2563eb;'
+  );
+  return remittanceEmail(createContext(locale), {
+    name: input.name,
+    subject: ['remitRevoked.subject'],
+    heading: 'remitRevoked.heading',
+    lines: [
+      ['remitRevoked.body', { reference: input.reference }],
+      [
+        'remitRevoked.contact',
+        { email: raw(support), reference: input.reference },
+      ],
+    ],
+  });
+}
+
+/** `REMITTANCE_AGENT_NEW_PROOF`: to the assigned agent. */
+export function buildRemittanceAgentNewProofEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    reference: string;
+    slaDeadlineAt: Date;
+  }
+): BuiltEmail {
+  return remittanceEmail(createContext(locale), {
+    name: input.name,
+    subject: ['remitNewProof.subject', { reference: input.reference }],
+    heading: 'remitNewProof.heading',
+    lines: [
+      ['remitNewProof.body', { reference: input.reference }],
+      [
+        'remitNewProof.action',
+        { deadline: formatEmailDateTime(input.slaDeadlineAt, locale) },
+      ],
+      ['remitNewProof.queue'],
+    ],
+    link: [AGENT_PAGE_PATH, 'remitAgent.open'],
+  });
+}
+
+/**
+ * `REMITTANCE_AGENT_SLA_WARNING`: a reminder, or (`final`) the last warning, which
+ * says that later orders and their Remittance Fee will go to other agents.
+ */
+export function buildRemittanceAgentSlaWarningEmail(
+  locale: EmailLocale,
+  input: {
+    name: string | null | undefined;
+    reference: string;
+    slaDeadlineAt: Date;
+    final: boolean;
+  }
+): BuiltEmail {
+  const prefix = input.final ? 'remitSlaFinal' : 'remitSlaReminder';
+  const vars = {
+    reference: input.reference,
+    deadline: formatEmailDateTime(input.slaDeadlineAt, locale),
+  };
+  return remittanceEmail(createContext(locale), {
+    name: input.name,
+    subject: [`${prefix}.subject`, vars],
+    heading: `${prefix}.heading`,
+    lines: input.final
+      ? [['remitSlaFinal.body', vars], ['remitSlaFinal.loss']]
+      : [['remitSlaReminder.body', vars]],
+    link: [AGENT_PAGE_PATH, 'remitAgent.open'],
+  });
+}
+
+/** `REMITTANCE_AGENT_AUTO_PAUSED`: to the paused agent. */
+export function buildRemittanceAgentAutoPausedEmail(
+  locale: EmailLocale,
+  input: { name: string | null | undefined; reference: string | null }
+): BuiltEmail {
+  const lines: RemittanceLine[] = [
+    ['remitPaused.body'],
+    ['remitPaused.resume'],
+  ];
+  if (input.reference) {
+    lines.push(['caseMail.reference', { ref: input.reference }]);
+  }
+  return remittanceEmail(createContext(locale), {
+    name: input.name,
+    subject: ['remitPaused.subject'],
+    heading: 'remitPaused.heading',
+    lines,
+    link: [AGENT_PAGE_PATH, 'remitAgent.open'],
+  });
+}
+
+/** `REMITTANCE_ADMIN_URGENT`: to each administrator. Nothing about the buyer or the agent. */
+export function buildRemittanceAdminUrgentEmail(
+  locale: EmailLocale,
+  input: { name: string | null | undefined; reference: string }
+): BuiltEmail {
+  const vars = { reference: input.reference };
+  return remittanceEmail(createContext(locale), {
+    name: input.name,
+    subject: ['remitAdmin.subject', vars],
+    heading: 'remitAdmin.heading',
+    lines: [['remitAdmin.body', vars]],
+    link: [REMITTANCE_ADMIN_PATH, 'remitAdmin.open'],
   });
 }
