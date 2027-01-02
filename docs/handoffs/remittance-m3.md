@@ -4,27 +4,24 @@
   worktree `.claude/worktrees/remittance-m3`.
 - **Design:** `davintrade-remittance-agent/remittance-agent-architecture-design.md` rev 5.3 (§6, §7, §10.2-10.5, §11.1,
   §11.3, §13.1 M3). **D-3 and D-5 approved by Davin 2027-01-01.**
-- **Status:** built and verified locally; in a Draft pull request, **not merged**. **No migration is applied** to
-  staging or production.
+- **Status:** built and verified locally; in Draft
+  [PR #765](https://github.com/ripper7375/trading-alerts-saas-public/pull/765), **not merged**.
 - **Approved by Davin 2027-01-02:** every money and auth choice and addition below, and deferring the
   `LOCKED_DEPOSIT_ALLOCATE` / `MANUAL_ADJUSTMENT` routes.
 
-## Do not merge yet
+## Before the merge
 
-Merging deploys both the web app and money-service. Preflight, 2027-01-02:
-`scripts/ci/deploy-requirements.mjs` says **DO NOT MERGE**.
+Merging deploys both the web app and money-service. **It needs Davin's explicit sign-off.** Checked 2027-01-02:
 
-1. **Apply `20270102030000_grant_money_svc_remittance_treasury`** on its own, from this branch (the two commands are
-   in its header).
-2. **Set `REMITTANCE_DETAILS_ENCRYPTION_KEY` on money-service** (64 hex, `openssl rand -hex 32`, its own key; keep a
-   backup: without it the stored account numbers cannot be read). **Checked 2027-01-02: not set** (Railway variable
-   names only). Then tick its line in the pull request.
+1. Done: `20270102030000_grant_money_svc_remittance_treasury` is applied to production (the merge gate read
+   production's migration table).
+2. Done: `REMITTANCE_DETAILS_ENCRYPTION_KEY` is set on money-service (variable name only; the value was not read).
+   Keep a backup: without it the stored account numbers cannot be read. If it is not 64 hex characters, every write
+   that stores personal data fails.
 3. `R2_REMITTANCE_BUCKET` / `_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` stay unset on purpose until M4b: nothing outside
    the tests calls the store.
 4. The M1a tables, which account deletion now reads, are in production: the merge gate on
-   [PR #753](https://github.com/ripper7375/trading-alerts-saas-public/pull/753) read production's migration table and
-   passed with all three M1a migrations.
-5. money-service deploys on merge, so the merge needs Davin's explicit sign-off.
+   [PR #753](https://github.com/ripper7375/trading-alerts-saas-public/pull/753) passed with all three M1a migrations.
 
 ## What changed
 
