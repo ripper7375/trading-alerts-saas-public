@@ -23,7 +23,7 @@
  * in any migration, so the spec gives them itself (the lines of prisma/roles/roles.sql).
  */
 
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt } from 'crypto';
 
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
@@ -68,9 +68,8 @@ const RUN = randomBytes(4).toString('hex');
 const ADMIN = `admin-${RUN}`;
 const USER = `agentuser-${RUN}`;
 /** A country code no other run used (two letters). */
-const COUNTRY = [...randomBytes(2)]
-  .map((b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[b % 26])
-  .join('');
+const letter = () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[randomInt(26)];
+const COUNTRY = `${letter()}${letter()}`;
 
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const sha256 = (data: Buffer) => createHash('sha256').update(data).digest();

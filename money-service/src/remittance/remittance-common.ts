@@ -11,7 +11,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { randomBytes } from 'crypto';
+import { randomInt } from 'crypto';
 
 import { RemittanceInsufficientBalanceError } from './remittance-ledger';
 
@@ -122,10 +122,10 @@ const REFERENCE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 /** A short reference a person can read out: `PREFIX-XXXXXXXXXXXX`. */
 export function newReference(prefix: string): string {
-  const bytes = randomBytes(12);
   let body = '';
-  for (const byte of bytes) {
-    body += REFERENCE_ALPHABET[byte % REFERENCE_ALPHABET.length];
+  for (let i = 0; i < 12; i += 1) {
+    // randomInt is uniform; a byte modulo the alphabet's length would favour some characters.
+    body += REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)];
   }
   return `${prefix}-${body}`;
 }
