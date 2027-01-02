@@ -11,6 +11,7 @@ import path from 'path';
 
 import { FX_SUPPORTED_CURRENCIES } from '@/lib/fx/rate-contract';
 import * as web from '@/lib/remittance/quote';
+import { thbAmountFor } from '@/lib/transfer/quote';
 import * as money from '../../../money-service/src/remittance/remittance-quote';
 
 const ROOT = path.resolve(__dirname, '../../..');
@@ -59,10 +60,11 @@ describe.each([
     ['CLP', 23, 1022.79, 23525],
     ['JPY', 23, 162.63, 3741],
     ['KRW', 23, 1331.45, 30624],
+    // THB: whole baht, as the Thai bank-transfer lane charges (quoteThb)
+    ['THB', 23, 34.038, 783],
     // two decimals: up to a cent
     ['PHP', 23, 64.253, 1477.82],
     ['MXN', 23, 20.005, 460.12],
-    ['THB', 23, 34.038, 782.88],
     ['MYR', 20, 4.1747, 83.5],
   ])('%s: $%s at %s is %s', (currency, usd, rate, expected) => {
     expect(lib.localAmountFor(usd, rate, currency)).toBe(expected);
@@ -132,5 +134,22 @@ describe.each([
         ...override,
       })
     ).toEqual({ ok: false, reason: 'NO_LIVE_RATE' });
+  });
+});
+
+describe('THB matches the bank-transfer lane', () => {
+  it.each([20, 23, 69, 199.99])('$%s over many rates', (usd) => {
+    for (let rate = 30; rate < 40; rate += 0.0137) {
+      expect(web.localAmountFor(usd, rate, 'THB')).toBe(
+        thbAmountFor(usd, rate)
+      );
+    }
+  });
+
+  it('agrees on a product a hair above a whole baht', () => {
+    // 20 * 34.5000002 = 690.000004: both lanes charge 691
+    expect(web.localAmountFor(20, 34.5000002, 'THB')).toBe(
+      thbAmountFor(20, 34.5000002)
+    );
   });
 });

@@ -44,6 +44,12 @@ it.each([
   ['/th/offers/clx9offerid0001', ''],
   ['/th/api/trial/no-card/line/callback', ''],
   // Reseller M2: the pass page is opened from a link that can carry the pass code.
+  // Remittance Agent M4b: a payment order, and the agent area (order references).
+  ['/pay/local', ''],
+  ['/pay/local', '?country=PH&src=FB'],
+  ['/th/pay/local', ''],
+  ['/remittance/agent', ''],
+  ['/remittance/agent/orders/RMT-PH-20270105-ABCD2345', ''],
   ['/redeem', ''],
   ['/redeem', '?code=DAVIN-TON-ABCDEFGHJK'],
   ['/th/redeem', ''],

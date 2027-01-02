@@ -1419,5 +1419,6 @@
   "auth.suspended.title": "Account Suspended",
   "auth.suspended.body": "Your account has been suspended. Please contact the administrator.",
   "auth.suspended.reason": "We suspended this account because of activity that may break our terms or put the service at risk.",
-  "auth.appeal.send": "Send appeal"
+  "auth.appeal.send": "Send appeal",
+  "remit.title": "Pay for PRO with a local transfer"
 }

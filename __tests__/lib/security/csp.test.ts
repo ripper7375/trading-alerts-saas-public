@@ -16,6 +16,7 @@ import {
   buildContentSecurityPolicy,
   generateCspNonce,
   r2EvidenceOrigin,
+  r2RemittanceOrigin,
 } from '@/lib/security/csp';
 
 type Header = { key: string; value: string };
@@ -206,6 +207,67 @@ describe('the reseller evidence bucket origin (View Bonus v2 M2)', () => {
     restore('R2_RESELLER_BUCKET', bucket);
     restore('R2_ACCOUNT_ID', account);
     expect(r2EvidenceOrigin()).toBeNull();
+    const nonce = buildContentSecurityPolicy('abc123', { isProduction: true });
+    const fixed = await staticPolicy('production');
+    expect(nonce).not.toContain('r2.cloudflarestorage.com');
+    expect(fixed).not.toContain('r2.cloudflarestorage.com');
+  });
+});
+
+describe('the remittance proof bucket origin (Remittance Agent M4b)', () => {
+  const ACCOUNT = '0123456789abcdef0123456789abcdef';
+  const names = [
+    'R2_REMITTANCE_BUCKET',
+    'R2_RESELLER_BUCKET',
+    'R2_ACCOUNT_ID',
+  ] as const;
+  const saved = names.map((name) => [name, process.env[name]] as const);
+  afterEach(() => {
+    for (const [name, value] of saved) {
+      if (value === undefined) Reflect.deleteProperty(process.env, name);
+      else process.env[name] = value;
+    }
+  });
+
+  it.each([
+    ['production', true],
+    ['development', false],
+  ] as const)(
+    'is the exact bucket host, in connect-src only, of both policies (%s)',
+    async (nodeEnv, isProduction) => {
+      process.env['R2_REMITTANCE_BUCKET'] = 'remittance-files';
+      process.env['R2_RESELLER_BUCKET'] = 'reseller-evidence';
+      process.env['R2_ACCOUNT_ID'] = ACCOUNT;
+      const origin = `https://remittance-files.${ACCOUNT}.r2.cloudflarestorage.com`;
+
+      expect(r2RemittanceOrigin()).toBe(origin);
+      const nonce = buildContentSecurityPolicy('abc123', { isProduction });
+      const fixed = await staticPolicy(nodeEnv);
+      for (const csp of [nonce, fixed]) {
+        const connect = directive(csp, 'connect-src').split(' ');
+        expect(connect).toContain(origin);
+        expect(connect).toContain(r2EvidenceOrigin());
+        // Proofs open in a new tab: never img-src, and never a wildcard.
+        expect(csp.split(origin)).toHaveLength(2);
+        expect(csp).not.toContain('*.r2.cloudflarestorage.com');
+      }
+    }
+  );
+
+  it.each([
+    ['unset', undefined, ACCOUNT],
+    ['an injected directive', 'x; img-src *', ACCOUNT],
+    ['no account', 'remittance-files', undefined],
+  ])('adds nothing for %s', async (_name, bucket, account) => {
+    Reflect.deleteProperty(process.env, 'R2_RESELLER_BUCKET');
+    for (const [name, value] of [
+      ['R2_REMITTANCE_BUCKET', bucket],
+      ['R2_ACCOUNT_ID', account],
+    ] as const) {
+      if (value === undefined) Reflect.deleteProperty(process.env, name);
+      else process.env[name] = value;
+    }
+    expect(r2RemittanceOrigin()).toBeNull();
     const nonce = buildContentSecurityPolicy('abc123', { isProduction: true });
     const fixed = await staticPolicy('production');
     expect(nonce).not.toContain('r2.cloudflarestorage.com');

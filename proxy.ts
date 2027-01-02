@@ -78,6 +78,9 @@ const PROTECTED_PREFIXES = [
   '/free',
   // The private monthly offer page: the owner's offer, found by id.
   '/offers/',
+  // The remittance agent's own area (Remittance Agent M4b/M4c). /pay/local, where customers pay,
+  // is public.
+  '/remittance/',
   // The PRO pages (/pro/currency-index and /pro/currency-index/compare).
   // Their layout already requires a session, but a layout cannot see the
   // requested path, so it redirected to a bare /login and the visitor lost

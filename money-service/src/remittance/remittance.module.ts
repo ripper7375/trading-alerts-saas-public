@@ -1,7 +1,8 @@
 /**
  * Remittance Agent module: onboarding, credit review and rail accounts, the wallet ledger, top-ups,
  * withdrawals and the treasury import (Milestone 3); the assignment queue, customer orders, the
- * agent desk and the expiry and reconciliation jobs (Milestone 4a). `PrismaModule` and
+ * agent desk and the expiry and reconciliation jobs (Milestone 4a); payment proofs on the signed
+ * ticket of the web app (Milestone 4b). `PrismaModule` and
  * `RedisModule` are @Global (StepUpGuard needs RedisService).
  */
 
@@ -10,6 +11,7 @@ import { Module } from '@nestjs/common';
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 import { IdempotencyStore } from '../common/idempotency/idempotency.store';
 import { CronLockService } from '../crons/cron-lock.service';
+import { OutboxService } from '../outbox/outbox.service';
 
 import { RemittanceAdminController } from './remittance-admin.controller';
 import { RemittanceAgentController } from './remittance-agent.controller';
@@ -23,6 +25,8 @@ import { RemittanceFxService } from './remittance-fx.service';
 import { RemittanceMaintenanceService } from './remittance-maintenance.service';
 import { RemittanceOrderController } from './remittance-order.controller';
 import { RemittanceOrderService } from './remittance-order.service';
+import { RemittanceProofTicketGuard } from './remittance-proof-ticket.guard';
+import { RemittanceProofService } from './remittance-proof.service';
 import { RemittanceTopupService } from './remittance-topup.service';
 import { RemittanceTreasuryService } from './remittance-treasury.service';
 import { RemittanceWithdrawalService } from './remittance-withdrawal.service';
@@ -41,6 +45,9 @@ import { RemittanceWithdrawalService } from './remittance-withdrawal.service';
     RemittanceConfigService,
     RemittanceFxService,
     RemittanceOrderService,
+    RemittanceProofTicketGuard,
+    RemittanceProofService,
+    OutboxService,
     RemittanceTopupService,
     RemittanceTreasuryService,
     RemittanceWithdrawalService,

@@ -24,7 +24,18 @@ export function generateCspNonce(): string {
  * next.config.js has the same rule (__tests__/lib/security/csp.test.ts compares them).
  */
 export function r2EvidenceOrigin(): string | null {
-  const bucket = process.env['R2_RESELLER_BUCKET'] ?? '';
+  return r2BucketOrigin(process.env['R2_RESELLER_BUCKET'] ?? '');
+}
+
+/**
+ * The same for the payment proofs a customer PUTs from `/pay/local` (Remittance Agent M4b). Only
+ * connect-src: a proof is opened in a new tab, never shown by a page.
+ */
+export function r2RemittanceOrigin(): string | null {
+  return r2BucketOrigin(process.env['R2_REMITTANCE_BUCKET'] ?? '');
+}
+
+function r2BucketOrigin(bucket: string): string | null {
   const account = process.env['R2_ACCOUNT_ID'] ?? '';
   if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) return null;
   if (!/^[a-z0-9]{1,64}$/i.test(account)) return null;
@@ -41,14 +52,17 @@ export function buildContentSecurityPolicy(
   nonce: string,
   { isProduction }: { isProduction: boolean }
 ): string {
-  const evidenceOrigin = r2EvidenceOrigin();
+  const uploadOrigins = [r2EvidenceOrigin(), r2RemittanceOrigin()]
+    .filter((origin) => origin !== null)
+    .map((origin) => ` ${origin}`)
+    .join('');
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isProduction ? '' : " 'unsafe-eval'"} https://js.stripe.com https://checkout.stripe.com https://s3.tradingview.com https://challenges.cloudflare.com https://connect.facebook.net`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://*.googleusercontent.com https://*.githubusercontent.com https://*.stripe.com https://*.public.blob.vercel-storage.com https://i.ytimg.com https://*.tradingview.com https://www.facebook.com",
     "font-src 'self' data:",
-    `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://operation-service-production.up.railway.app wss://operation-service-production.up.railway.app${isProduction ? '' : ' http://localhost:3001 ws://localhost:3001'} https://chat-api.davintrade.app wss://chat-api.davintrade.app https://*.vercel-analytics.com https://*.tradingview.com https://www.facebook.com${evidenceOrigin ? ` ${evidenceOrigin}` : ''}`,
+    `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://operation-service-production.up.railway.app wss://operation-service-production.up.railway.app${isProduction ? '' : ' http://localhost:3001 ws://localhost:3001'} https://chat-api.davintrade.app wss://chat-api.davintrade.app https://*.vercel-analytics.com https://*.tradingview.com https://www.facebook.com${uploadOrigins}`,
     "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://www.youtube-nocookie.com https://www.tradingview-widget.com https://*.tradingview.com https://challenges.cloudflare.com",
     "frame-ancestors 'self'",
     "form-action 'self'",
