@@ -2,7 +2,7 @@
 
 - **Date:** 2027-01-02
 - **Branch:** `claude/remittance-m2a-fx` (worktree `.claude/worktrees/remittance-m2a`), base `a86c1dafa`
-- **State:** code complete and verified locally. **Not committed, not pushed, no PR.**
+- **State:** code complete and verified locally. Committed on the branch and opened as a **draft PR**. Not merged.
 - **Merge verdict:** **DO NOT MERGE** until the CurrencyBeacon check below passes.
 
 ## Merge gate (Davin): CurrencyBeacon must return all 19 codes
