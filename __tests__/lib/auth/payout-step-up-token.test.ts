@@ -52,6 +52,8 @@ import {
   PAYOUT_STEP_UP_ATTEMPT_LIMIT,
   PAYOUT_STEP_UP_ATTEMPT_WINDOW_SECONDS,
   PAYOUT_STEP_UP_AUDIENCE_APPROVAL,
+  PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN,
+  PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_AGENT,
   PAYOUT_STEP_UP_AUDIENCE_WISE_RECIPIENT,
   PAYOUT_STEP_UP_HEADER,
   PAYOUT_STEP_UP_TTL_SECONDS,
@@ -99,6 +101,8 @@ const CONTRACT = {
   audiences: {
     approval: 'money-service:payout-approval',
     wiseRecipient: 'money-service:wise-recipient',
+    remittanceAdmin: 'money-service:remittance-admin',
+    remittanceAgent: 'money-service:remittance-agent',
   },
   ttlSeconds: 120,
   header: 'X-Payout-Step-Up',
@@ -112,6 +116,8 @@ describe('the contract shared with money-service', () => {
       audiences: {
         approval: PAYOUT_STEP_UP_AUDIENCE_APPROVAL,
         wiseRecipient: PAYOUT_STEP_UP_AUDIENCE_WISE_RECIPIENT,
+        remittanceAdmin: PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN,
+        remittanceAgent: PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_AGENT,
       },
       ttlSeconds: PAYOUT_STEP_UP_TTL_SECONDS,
       header: PAYOUT_STEP_UP_HEADER,
@@ -142,6 +148,18 @@ describe('signPayoutStepUp', () => {
     expect(claims.aud).toBe(CONTRACT.audiences.approval);
     expect(typeof claims.jti).toBe('string');
     expect((claims.exp ?? 0) - (claims.iat ?? 0)).toBe(CONTRACT.ttlSeconds);
+  });
+
+  it.each([
+    ['remittance admin', PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN],
+    ['remittance agent', PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_AGENT],
+  ])('mints a %s token that no other audience accepts', (_label, audience) => {
+    const token = signPayoutStepUp({ userId: 'U1', audience });
+
+    expect(decode(token, audience).sub).toBe('U1');
+    for (const other of Object.values(CONTRACT.audiences)) {
+      if (other !== audience) expect(() => decode(token, other)).toThrow();
+    }
   });
 
   it('gives every token its own jti, so each can be spent once', () => {

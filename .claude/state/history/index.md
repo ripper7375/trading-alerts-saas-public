@@ -34,6 +34,7 @@ before commit of the OKF refactor).
 | ----------- | ------------------------------------------------------------------------------ |
 | —           | Security detection (UB-6a, UB-6b) is in Production, switched off (2027-01-01). |
 | —           | Security detection covers the web app and both APIs, off (2027-01-02).         |
+| —           | Remittance M2b PR-1: the notice e-mails (2027-01-02).                          |
 
 ## December 2026 — [2026-12-sessions.md](./2026-12-sessions.md)
 

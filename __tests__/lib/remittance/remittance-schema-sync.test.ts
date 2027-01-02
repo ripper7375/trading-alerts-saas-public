@@ -2,18 +2,18 @@
  * @jest-environment node
  */
 /**
- * Remittance Agent, Milestone 1a: the monolith schema, its three migrations, the money-service mirror
- * and the role script say the same thing. No database: it compares files. The same migrations are run
- * on a real PostgreSQL by remittance-migration.pg.spec.ts (gated).
+ * Remittance Agent, Milestones 1a and 3: the monolith schema, its migrations, the money-service mirror
+ * and the role script say the same thing. No database: it compares files. The Milestone 1a migrations
+ * are run on a real PostgreSQL by remittance-migration.pg.spec.ts (gated).
  *
  * What it holds:
  *  - 16 Remittance models, String statuses, no PG enum, no Prisma relation to User, Subscription or
  *    Payment, no @default on a money, fee, rate, cap or time-limit column;
  *  - every list of values written beside a column in the schema is the list its CHECK allows;
- *  - money-service mirrors every model but the treasury ledger, field for field, and no other service
- *    declares any;
- *  - the grants of the migration are the grants of prisma/roles/roles.sql, never DELETE, never the
- *    treasury ledger;
+ *  - money-service mirrors all 16 models (and SystemConfigHistory) field for field, and no other
+ *    service declares any;
+ *  - the grants of the two grant migrations are the grants of prisma/roles/roles.sql, never DELETE;
+ *    the history tables and the treasury ledger are only added to;
  *  - the seed adds the price and the duration and nothing else, never the fee.
  */
 
@@ -33,6 +33,7 @@ const code = (sql: string): string =>
 const TABLES = '20270102000000_add_remittance_tables';
 const GRANTS = '20270102010000_grant_money_svc_remittance';
 const SEED = '20270102020000_seed_remittance_defaults';
+const TREASURY_GRANT = '20270102030000_grant_money_svc_remittance_treasury';
 const migration = (name: string): string =>
   read(`prisma/migrations/${name}/migration.sql`);
 
@@ -41,9 +42,9 @@ const moneySchema = read('money-service/prisma/schema.prisma');
 const sql = migration(TABLES);
 const sqlCode = code(sql);
 
-/** money_svc may not read it until Milestone 3 brings the grant and the mirror together. */
+/** Granted and mirrored by Milestone 3 (SELECT, INSERT only). */
 const TREASURY = 'RemittanceTreasuryLedgerEntry';
-const MIRRORED = [
+const WORKING = [
   'RemittanceAgent',
   'RemittanceAgentCreditReview',
   'RemittanceAgentRailAccount',
@@ -60,7 +61,7 @@ const MIRRORED = [
   'RemittanceProofUploadIntent',
   'RemittanceSlipFingerprint',
 ];
-const MODELS = [...MIRRORED, TREASURY].sort();
+const MODELS = [...WORKING, TREASURY].sort();
 
 const declaredIn = (source: string): string[] =>
   [...source.matchAll(/\nmodel (Remittance\w*) \{/g)].map((m) => m[1]!).sort();
@@ -303,17 +304,17 @@ describe(`prisma/migrations/${TABLES}`, () => {
   });
 });
 
-describe('money-service mirrors every model but the treasury ledger', () => {
-  it('declares exactly the 15 mirrored models', () => {
-    expect(declaredIn(moneySchema)).toEqual([...MIRRORED].sort());
-    expect(moneySchema).not.toMatch(
-      new RegExp(`\\b${TREASURY}\\b(\\?|\\[\\])`)
-    );
+describe('money-service mirrors every Remittance model', () => {
+  it('declares exactly the 16 models', () => {
+    expect(declaredIn(moneySchema)).toEqual(MODELS);
   });
 
-  it.each(MIRRORED)('%s is the same, field for field', (name) => {
-    expect(lines(moneySchema, name)).toEqual(lines(schema, name));
-  });
+  it.each([...MODELS, 'SystemConfigHistory'])(
+    '%s is the same, field for field',
+    (name) => {
+      expect(lines(moneySchema, name)).toEqual(lines(schema, name));
+    }
+  );
 
   it('no other schema declares a Remittance model', () => {
     for (const rel of [
@@ -327,22 +328,26 @@ describe('money-service mirrors every model but the treasury ledger', () => {
   });
 });
 
-describe(`prisma/migrations/${GRANTS} and prisma/roles/roles.sql`, () => {
+describe('the two grant migrations and prisma/roles/roles.sql', () => {
   const grantsOf = (source: string): string[] =>
     [...code(source).matchAll(/GRANT[^;]*Remittance[^;]*;/g)]
       .map((m) => m[0].replace(/\s+/g, ' ').trim())
       .sort();
-  const fromMigration = grantsOf(migration(GRANTS));
+  const fromMigrations = [GRANTS, TREASURY_GRANT]
+    .flatMap((name) => grantsOf(migration(name)))
+    .sort();
 
   it('grant the same, to money_svc only', () => {
-    expect(fromMigration).toHaveLength(2);
-    expect(grantsOf(read('prisma/roles/roles.sql'))).toEqual(fromMigration);
-    for (const grant of fromMigration) expect(grant).toMatch(/TO money_svc;$/);
+    expect(fromMigrations).toHaveLength(3);
+    expect(grantsOf(read('prisma/roles/roles.sql'))).toEqual(fromMigrations);
+    for (const grant of fromMigrations) {
+      expect(grant).toMatch(/TO money_svc;$/);
+    }
   });
 
-  it('cover the 15 mirrored tables, and history is only added to', () => {
+  it('cover the 16 tables, and history and the treasury are only added to', () => {
     const byTable = new Map<string, string>();
-    for (const grant of fromMigration) {
+    for (const grant of fromMigrations) {
       const [, privileges, tables] =
         /^GRANT ([A-Z, ]+) ON TABLE (.+) TO /.exec(grant) ?? [];
       for (const m of (tables ?? '').matchAll(/"(\w+)"/g)) {
@@ -350,27 +355,35 @@ describe(`prisma/migrations/${GRANTS} and prisma/roles/roles.sql`, () => {
         byTable.set(m[1]!, privileges ?? '');
       }
     }
-    expect([...byTable.keys()].sort()).toEqual([...MIRRORED].sort());
+    expect([...byTable.keys()].sort()).toEqual(MODELS);
     const addOnly = [...byTable].filter(([, p]) => p === 'SELECT, INSERT');
     expect(addOnly.map(([table]) => table).sort()).toEqual([
       'RemittanceAgentCreditReview',
       'RemittanceAuditLog',
       'RemittanceLedgerEntry',
+      TREASURY,
     ]);
     for (const privileges of byTable.values()) {
       expect(privileges).toMatch(/^SELECT, INSERT(, UPDATE)?$/);
     }
   });
 
-  it('is guarded for a database without the role and changes no schema', () => {
-    const grant = code(migration(GRANTS));
-    expect(grant).toMatch(
-      /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
-    );
-    expect(grant).not.toMatch(
-      /\b(CREATE|ALTER|DROP)\s|INSERT INTO|^\s*(UPDATE|DELETE)\s/m
-    );
+  it('the treasury grant comes after the Milestone 1a migrations', () => {
+    expect(TREASURY_GRANT > SEED).toBe(true);
   });
+
+  it.each([GRANTS, TREASURY_GRANT])(
+    '%s is guarded for a database without the role and changes no schema',
+    (name) => {
+      const grant = code(migration(name));
+      expect(grant).toMatch(
+        /IF EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'money_svc'\)/
+      );
+      expect(grant).not.toMatch(
+        /\b(CREATE|ALTER|DROP)\s|INSERT INTO|^\s*(UPDATE|DELETE)\s/m
+      );
+    }
+  );
 });
 
 describe(`prisma/migrations/${SEED}`, () => {
@@ -408,8 +421,8 @@ describe(`prisma/migrations/${SEED}`, () => {
   });
 });
 
-describe('the three migrations', () => {
-  it.each([TABLES, GRANTS, SEED])(
+describe('the four migrations', () => {
+  it.each([TABLES, GRANTS, SEED, TREASURY_GRANT])(
     '%s says NOT APPLIED, how to apply it alone, the check before it and a rollback',
     (name) => {
       const text = migration(name);

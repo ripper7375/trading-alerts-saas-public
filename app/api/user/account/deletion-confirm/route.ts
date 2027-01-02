@@ -6,6 +6,7 @@ import { raiseSessionVersion } from '@/lib/auth/session-version';
 import { forgetSessionState } from '@/lib/auth/user-active';
 import { prisma } from '@/lib/db/prisma';
 import { shouldUseOperationServiceForUserProfile } from '@/lib/operation-service/flags';
+import { remittanceDeletionBlock } from '@/lib/remittance/account-guard';
 import {
   forwardRequestToOperationServiceOptionalAuth,
   OperationServiceError,
@@ -24,6 +25,8 @@ import {
  *
  * Security:
  * - Token-based verification
+ * - Remittance Agent (D-3): the account behind the token is checked HERE, before anything is
+ *   forwarded, and what is forwarded is exactly the body that was checked
  * - 24-hour grace period (cancellable from the e-mail) before the soft delete
  * - Soft delete (F21, Option B): the User row, Account, Payment and Commission stay for the admin
  */
@@ -33,26 +36,25 @@ const confirmationSchema = z.object({
   token: z.string().min(1, 'Token is required'),
 });
 
+/** The parsed body, or `null` for anything that is not JSON. */
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * POST /api/user/account/deletion-confirm
  * Confirm account deletion
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    // Deliberately unauthenticated (public email-link token flow, zero auth
-    // check in SOURCE) — forwarded via the optional-auth variant.
-    if (shouldUseOperationServiceForUserProfile()) {
-      const { status: opStatus, body } =
-        await forwardRequestToOperationServiceOptionalAuth(
-          request,
-          '/user/account/deletion-confirm'
-        );
-      return NextResponse.json(body, { status: opStatus });
-    }
-
-    // Parse and validate request body
-    const body = await request.json();
-    const validation = confirmationSchema.safeParse(body);
+    // Parse and validate request body. Read once: the token decides whether the account may be
+    // deleted at all, so a body with no readable token is never forwarded.
+    const raw = await request.text();
+    const validation = confirmationSchema.safeParse(parseJson(raw));
 
     if (!validation.success) {
       return NextResponse.json(
@@ -70,6 +72,28 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const deletionRequest = await prisma.accountDeletionRequest.findUnique({
       where: { token },
     });
+
+    // Remittance Agent (D-3): checked again at confirmation, before either path.
+    if (deletionRequest) {
+      const remittanceBlock = await remittanceDeletionBlock(
+        deletionRequest.userId
+      );
+      if (remittanceBlock) {
+        return NextResponse.json(remittanceBlock, { status: 409 });
+      }
+    }
+
+    // Deliberately unauthenticated (public email-link token flow, zero auth
+    // check in SOURCE) — forwarded via the optional-auth variant.
+    if (shouldUseOperationServiceForUserProfile()) {
+      const { status: opStatus, body } =
+        await forwardRequestToOperationServiceOptionalAuth(
+          request,
+          '/user/account/deletion-confirm',
+          { body: raw }
+        );
+      return NextResponse.json(body, { status: opStatus });
+    }
 
     if (!deletionRequest) {
       return NextResponse.json(

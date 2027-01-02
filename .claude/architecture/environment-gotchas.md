@@ -80,3 +80,8 @@ Read only the section matching your task. Full incident details and long command
 - Signed `approval.json` hashes invalidate on content edits; regenerate dependent catalogs/overlays when dictionaries change
   (`node scripts/i18n/generate-intake-refusal-messages.cjs`, `node scripts/i18n-build-en-us-overlay.js`, `npm run sync:sensor-kit`).
 - Scripts importing `server-only` modules via `tsx` must require `scripts/server-only-stub.js` first.
+
+## money-service build
+
+- `tsc --noEmit` there writes `tsconfig.tsbuildinfo` (incremental); a following `nest build` then succeeds but
+  writes **no** `dist/`. Delete that file before building (2027-01-02).

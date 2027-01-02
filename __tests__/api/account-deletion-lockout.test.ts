@@ -28,6 +28,11 @@ jest.mock('@/lib/operation-service/write-routes', () => ({
   OperationServiceError: class OperationServiceError extends Error {},
 }));
 
+// The remittance guard (D-3) has its own suite; here it holds nobody.
+jest.mock('@/lib/remittance/account-guard', () => ({
+  remittanceDeletionBlock: async () => null,
+}));
+
 const tx = {
   accountDeletionRequest: {
     updateMany: jest.fn(),

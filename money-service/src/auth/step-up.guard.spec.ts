@@ -29,6 +29,8 @@ import { WiseRecipientsController } from '../wise/wise-recipients.controller';
 import type { AuthenticatedRequest } from './jwt-auth.guard';
 import {
   PAYOUT_STEP_UP_AUDIENCE_APPROVAL,
+  PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN,
+  PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_AGENT,
   PAYOUT_STEP_UP_AUDIENCE_WISE_RECIPIENT,
   PAYOUT_STEP_UP_HEADER,
   PAYOUT_STEP_UP_ISSUER,
@@ -162,6 +164,12 @@ describe('payout step-up: the contract with the monolith', () => {
     );
     expect(PAYOUT_STEP_UP_AUDIENCE_WISE_RECIPIENT).toBe(
       'money-service:wise-recipient'
+    );
+    expect(PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN).toBe(
+      'money-service:remittance-admin'
+    );
+    expect(PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_AGENT).toBe(
+      'money-service:remittance-agent'
     );
     expect(PAYOUT_STEP_UP_HEADER).toBe('x-payout-step-up');
     expect(PAYOUT_STEP_UP_MAX_LIFETIME_SECONDS).toBe(120);

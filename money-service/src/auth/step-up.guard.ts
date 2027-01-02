@@ -46,6 +46,12 @@ export const PAYOUT_STEP_UP_ISSUER = 'davintrade-2fa';
 export const PAYOUT_STEP_UP_AUDIENCE_APPROVAL = 'money-service:payout-approval';
 export const PAYOUT_STEP_UP_AUDIENCE_WISE_RECIPIENT =
   'money-service:wise-recipient';
+/** Remittance Agent (D-5): an admin's privileged remittance writes, and nothing else. */
+export const PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN =
+  'money-service:remittance-admin';
+/** Remittance Agent (D-5): an agent's rail-account changes and withdrawal requests. */
+export const PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_AGENT =
+  'money-service:remittance-agent';
 export const PAYOUT_STEP_UP_HEADER = 'x-payout-step-up';
 /** A token lives at most this long; one minted with a longer life is refused. */
 export const PAYOUT_STEP_UP_MAX_LIFETIME_SECONDS = 120;

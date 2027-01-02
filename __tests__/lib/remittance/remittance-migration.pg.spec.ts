@@ -4,7 +4,8 @@
 
 /**
  * The Remittance tables against a REAL PostgreSQL (Remittance Agent, Milestone 1a), as created by
- * migrations 20270102000000 (tables), 20270102010000 (money_svc grants) and 20270102020000 (seed).
+ * migrations 20270102000000 (tables), 20270102010000 (money_svc grants), 20270102020000 (seed)
+ * and 20270102030000 (Milestone 3: money_svc reads and adds treasury rows).
  *
  * The unit test beside it (remittance-schema-sync.test.ts) compares files. This spec shows what the
  * database does: one transfer funds one balance once, whatever the letter case or an empty network; a
@@ -595,10 +596,21 @@ suite('remittance tables on PostgreSQL', () => {
         as('UPDATE "RemittanceAgentCreditReview" SET "notes" = NULL'),
       ],
       ['delete an order', DENIED, as('DELETE FROM "RemittanceOrder"')],
+      // Milestone 3 (20270102030000): read and add only.
       [
         'read the treasury',
-        DENIED,
+        'ok',
         as('SELECT 1 FROM "RemittanceTreasuryLedgerEntry"'),
+      ],
+      [
+        'change the treasury',
+        DENIED,
+        as('UPDATE "RemittanceTreasuryLedgerEntry" SET "matchStatus" = NULL'),
+      ],
+      [
+        'delete from the treasury',
+        DENIED,
+        as('DELETE FROM "RemittanceTreasuryLedgerEntry"'),
       ],
     ]);
   });

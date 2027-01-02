@@ -73,7 +73,8 @@ export const PASSWORD_CHANGE_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 /**
  * The payout step-up (CODE-06B): a 120-second token that opens ONE money-service call that moves
  * payout money (an admin approving or executing a batch) or changes where it goes (an affiliate
- * adding or removing a Wise recipient). The monolith mints it after a fresh TOTP code (admin) or
+ * adding or removing a Wise recipient; Remittance Agent admin and agent writes, D-5). The monolith
+ * mints it after a fresh TOTP code (admin, and a remittance agent with 2FA on) or
  * the current password plus a TOTP code when 2FA is on (affiliate, decision D9-4);
  * `money-service/src/auth/step-up.guard.ts` verifies it with `NEXTAUTH_SECRET`, checks the caller
  * is the subject and spends its `jti` in Redis. Not a sign-in token: no sign-in step accepts it,
@@ -84,6 +85,12 @@ export const PAYOUT_STEP_UP_TTL_SECONDS = 120;
 export const PAYOUT_STEP_UP_AUDIENCE_APPROVAL = 'money-service:payout-approval';
 export const PAYOUT_STEP_UP_AUDIENCE_WISE_RECIPIENT =
   'money-service:wise-recipient';
+/** Remittance Agent (D-5): an admin's privileged remittance writes, and nothing else. */
+export const PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN =
+  'money-service:remittance-admin';
+/** Remittance Agent (D-5): an agent's rail-account changes and withdrawal requests. */
+export const PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_AGENT =
+  'money-service:remittance-agent';
 /** The header the browser sends the token in; the monolith's proxy routes forward it. */
 export const PAYOUT_STEP_UP_HEADER = 'X-Payout-Step-Up';
 /** Wrong or right, the 6th step-up attempt of one user inside the window is refused. */
@@ -192,7 +199,9 @@ export function signCompletion(input: {
 
 export type PayoutStepUpAudience =
   | typeof PAYOUT_STEP_UP_AUDIENCE_APPROVAL
-  | typeof PAYOUT_STEP_UP_AUDIENCE_WISE_RECIPIENT;
+  | typeof PAYOUT_STEP_UP_AUDIENCE_WISE_RECIPIENT
+  | typeof PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN
+  | typeof PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_AGENT;
 
 /** A payout step-up token for one user and one audience; every token has its own `jti`. */
 export function signPayoutStepUp(input: {
