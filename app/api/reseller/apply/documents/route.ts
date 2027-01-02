@@ -20,6 +20,7 @@ import {
   parseMultipart,
   portalJson,
 } from '@/lib/reseller/portal-api';
+import { reportRateRefusal } from '@/lib/security/user-ban/rate-refusal';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,6 +48,12 @@ export async function POST(request: NextRequest) {
       userId: applicant.userId,
       document,
       bytes: file.bytes,
+    }).catch(async (error: unknown) => {
+      // The cap on waiting uploads is answered 429 too.
+      if (error instanceof AdminApiError && error.status === 429) {
+        await reportRateRefusal(applicant.userId);
+      }
+      throw error;
     });
     return portalJson(result, 201);
   } catch (error) {

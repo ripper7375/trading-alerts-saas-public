@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { checkRateLimit } from '@/lib/rate-limit';
 import { forwardWriteRequestToMoneyService } from '@/lib/money-service/write-routes';
+import { reportRateRefusal } from '@/lib/security/user-ban/rate-refusal';
 
 import {
   AdminApiError,
@@ -45,10 +46,14 @@ export interface PortalRateLimit {
  * One budget per reseller user and bucket. FAIL CLOSED: when the limiter itself is down the
  * request is refused (503), like the redeem throttle, because these routes write money-adjacent
  * records and store uploads.
+ *
+ * `account` is the signed-in user a refusal is reported for, where that is not what is counted;
+ * null where the caller reports the refusal itself.
  */
 export async function enforcePortalRateLimit(
   userId: string,
-  budget: PortalRateLimit
+  budget: PortalRateLimit,
+  account: string | null = userId
 ): Promise<void> {
   let result;
   try {
@@ -65,6 +70,7 @@ export async function enforcePortalRateLimit(
     );
   }
   if (!result.success) {
+    if (account) await reportRateRefusal(account);
     throw new AdminApiError(
       429,
       'RATE_LIMITED',

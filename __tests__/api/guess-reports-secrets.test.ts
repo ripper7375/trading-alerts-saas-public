@@ -77,6 +77,10 @@ jest.mock('@/lib/auth/session', () => ({
   __esModule: true,
   requireAffiliate: async () => mockSession(),
 }));
+const mockRateRefusal = jest.fn();
+jest.mock('@/lib/security/user-ban/rate-refusal', () => ({
+  reportRateRefusal: (...a: unknown[]) => mockRateRefusal(...a),
+}));
 jest.mock('@/lib/reseller/guard', () => ({
   __esModule: true,
   requireReseller: async () => ({ session: await mockSession() }),
@@ -347,6 +351,8 @@ describe('the reseller portal budget of step-ups', () => {
     expect(answer.status).toBe(429);
     expect(answer.body).toMatchObject({ code: 'RATE_LIMITED' });
     expectOneReport(answer.reports, 429, '/api/reseller/payout-step-up');
+    // Reported once, as a guess: not again as a refusal for rate (UB-7c3a).
+    expect(mockRateRefusal).not.toHaveBeenCalled();
   });
 });
 

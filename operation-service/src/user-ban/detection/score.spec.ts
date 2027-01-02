@@ -211,6 +211,22 @@ describe('requests refused for their rate (order UB-6d1)', () => {
   });
 });
 
+describe('requests whose body does not parse (order UB-7c3a)', () => {
+  it.each([
+    [1, null],
+    [19, null],
+    [20, 'MEDIUM'],
+    [500, 'MEDIUM'],
+  ])('UB-API-002 at %i of them is %s', (requests, severity) => {
+    expect(countsAttempts('UB-API-002')).toBe(true);
+    expect(attemptSeverity('UB-API-002', requests)).toBe(severity);
+  });
+
+  it('is counted over 10 minutes', () => {
+    expect(attemptWindowMs('UB-API-002')).toBe(10 * 60_000);
+  });
+});
+
 describe('the fields one value was sent in (UB-INJ-006)', () => {
   it('is counted for that rule alone', () => {
     expect(countsFields('UB-INJ-006')).toBe(true);
