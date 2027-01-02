@@ -35,6 +35,7 @@ import { RedisService } from '../redis/redis.service';
 import { RemittanceAdminController } from './remittance-admin.controller';
 import { RemittanceAgentController } from './remittance-agent.controller';
 import { RemittanceAgentGuard } from './remittance-agent.guard';
+import { RemittanceAgentDeskService } from './remittance-agent-desk.service';
 import { RemittanceAgentService } from './remittance-agent.service';
 import { RemittanceConfigAdminService } from './remittance-config-admin.service';
 import { RemittanceTopupService } from './remittance-topup.service';
@@ -105,6 +106,15 @@ beforeAll(async () => {
       { provide: PrismaService, useValue: prisma },
       { provide: RedisService, useValue: redis },
       { provide: IdempotencyStore, useValue: {} },
+      {
+        provide: RemittanceAgentDeskService,
+        useValue: serviceStub(
+          'availability',
+          'updateAvailability',
+          'queue',
+          'wallet'
+        ),
+      },
       {
         provide: RemittanceAgentService,
         useValue: serviceStub(
@@ -275,6 +285,30 @@ describe('agent routes', () => {
 
     expect([401, 403]).toContain(response.status);
     expect(answer).not.toHaveBeenCalled();
+  });
+
+  it('hold the desk routes (Milestone 4a) to the same agent guard', async () => {
+    // Each request is made only when called: supertest closes the server after each one.
+    const calls = (bearer: string) => [
+      ...['availability', 'queue', 'wallet'].map(
+        (path) => () =>
+          request(app.getHttpServer())
+            .get(`/v1/remittance/agent/${path}`)
+            .set('Authorization', bearer)
+      ),
+      () => post('/agent/availability', bearer, { isOnline: true }),
+    ];
+    const customer = await signIn();
+    const agent = await signIn({}, 'ACTIVE');
+
+    for (const call of calls(customer.bearer)) {
+      expect((await call()).status).toBe(403);
+    }
+    expect(answer).not.toHaveBeenCalled();
+    for (const call of calls(agent.bearer)) {
+      expect([200, 201]).toContain((await call()).status);
+    }
+    expect(answer).toHaveBeenCalledTimes(4);
   });
 
   it('answer 503 when the agent cannot be checked', async () => {

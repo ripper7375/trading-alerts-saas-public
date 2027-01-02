@@ -11,11 +11,14 @@
 import {
   Body,
   Controller,
+  Get,
+  Header,
   Post,
   Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
@@ -29,11 +32,14 @@ import {
   RemittanceAgentGuard,
   type RemittanceAgentRequest,
 } from './remittance-agent.guard';
+import { RemittanceAgentDeskService } from './remittance-agent-desk.service';
 import { RemittanceAgentService } from './remittance-agent.service';
+import { userIdTracker } from './remittance-throttle';
 import { RemittanceTopupService } from './remittance-topup.service';
 import { RemittanceWithdrawalService } from './remittance-withdrawal.service';
 import {
   agentRailAccountSchema,
+  availabilitySchema,
   parseBody,
   topupSubmitSchema,
   withdrawalRequestSchema,
@@ -45,14 +51,53 @@ const agentOf = (request: RemittanceAgentRequest) => ({
   userId: request.user.id,
 });
 
+/** Per account: the web app's calls share addresses. */
+const DESK_LIMIT = {
+  default: { ttl: 60_000, limit: 60, getTracker: userIdTracker },
+};
+
 @Controller('remittance/agent')
 @UseGuards(JwtAuthGuard, RemittanceAgentGuard)
 export class RemittanceAgentController {
   constructor(
     private readonly agents: RemittanceAgentService,
     private readonly topups: RemittanceTopupService,
-    private readonly withdrawals: RemittanceWithdrawalService
+    private readonly withdrawals: RemittanceWithdrawalService,
+    private readonly desk: RemittanceAgentDeskService
   ) {}
+
+  @Get('availability')
+  @Throttle(DESK_LIMIT)
+  @Header('Cache-Control', 'no-store')
+  availability(@Req() request: RemittanceAgentRequest) {
+    return this.desk.availability(agentOf(request).id);
+  }
+
+  @Post('availability')
+  @Throttle(DESK_LIMIT)
+  setAvailability(
+    @Body() body: unknown,
+    @Req() request: RemittanceAgentRequest
+  ) {
+    return this.desk.updateAvailability(
+      agentOf(request),
+      parseBody(availabilitySchema, body)
+    );
+  }
+
+  @Get('queue')
+  @Throttle(DESK_LIMIT)
+  @Header('Cache-Control', 'no-store')
+  queue(@Req() request: RemittanceAgentRequest) {
+    return this.desk.queue(agentOf(request).id);
+  }
+
+  @Get('wallet')
+  @Throttle(DESK_LIMIT)
+  @Header('Cache-Control', 'no-store')
+  wallet(@Req() request: RemittanceAgentRequest) {
+    return this.desk.wallet(agentOf(request).id);
+  }
 
   @Post('rail-accounts')
   @UseGuards(StepUpGuard)

@@ -24,6 +24,8 @@ function setup(options: {
   prepaid?: Array<{ userId: string; expiresAt: Date }>;
   /** Remittance Agent passes (the dedicated query) */
   remittance?: Array<{ userId: string; expiresAt: Date }>;
+  /** userIds with a remittance order whose proof is being checked */
+  remittanceInReview?: string[];
   /** SystemConfig rows; the price and the length of a pass when not given */
   settings?: Array<{ key: string; value: string }>;
   /** userIds with a Subscription row */
@@ -100,6 +102,13 @@ function setup(options: {
       findUnique: jest.fn(async ({ where }: { where: { userId: string } }) =>
         (options.subscribed ?? []).includes(where.userId) ? { id: 'sub' } : null
       ),
+    },
+    remittanceOrder: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue(
+          (options.remittanceInReview ?? []).map((userId) => ({ userId }))
+        ),
     },
     transferOrder: {
       findMany: jest.fn().mockResolvedValue(options.slips ?? []),
@@ -354,6 +363,31 @@ describe('PaymentReminderService', () => {
           },
         },
       ]);
+    });
+
+    it('says nothing while the customer has a remittance order being checked', async () => {
+      const { run, events, prisma } = setup({
+        remittance: remittance(48),
+        remittanceInReview: ['u9'],
+      });
+
+      await expect(run()).resolves.toEqual({ sent: 0, errors: [] });
+
+      expect(events).toEqual([]);
+      expect(prisma.remittanceOrder.findMany).toHaveBeenCalledWith({
+        where: {
+          userId: { in: ['u9'] },
+          status: {
+            in: [
+              'UNDER_REVIEW',
+              'PENDING_CLEARING',
+              'DISPUTED',
+              'URGENT_DISPUTE',
+            ],
+          },
+        },
+        select: { userId: true },
+      });
     });
 
     it('asks only for live remittance periods expiring within 7 days', async () => {

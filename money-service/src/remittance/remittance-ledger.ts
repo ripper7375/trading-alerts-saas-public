@@ -17,10 +17,15 @@
  * the wallet, then the agent. Take the wallet lock (`lockWallet`) BEFORE inserting a row that
  * references the agent.
  *
+ * The monolith's card-checkout release writes through a copy of the SHARED block below
+ * (lib/remittance/ledger.ts); __tests__/lib/remittance/twins.test.ts fails on any difference.
+ *
  * @module remittance/remittance-ledger
  */
 
 import { Prisma } from '@prisma/client';
+
+// SHARED-BEGIN (byte-identical in lib/remittance/ledger.ts and money-service/src/remittance)
 
 export type LedgerBucket = 'LOCKED' | 'FLOAT' | 'PENDING' | 'MEMO';
 
@@ -210,14 +215,15 @@ export async function ledgerDrift(
   db: Pick<Tx, 'remittanceAgentWallet' | 'remittanceLedgerEntry'>,
   agentId: string
 ): Promise<Array<{ bucket: LedgerBucket; wallet: string; ledger: string }>> {
-  const [wallet, sums] = await Promise.all([
-    db.remittanceAgentWallet.findUnique({ where: { agentId } }),
-    db.remittanceLedgerEntry.groupBy({
-      by: ['bucket'],
-      where: { agentId },
-      _sum: { deltaUsdt: true },
-    }),
-  ]);
+  // One after the other: inside a transaction they share one connection.
+  const wallet = await db.remittanceAgentWallet.findUnique({
+    where: { agentId },
+  });
+  const sums = await db.remittanceLedgerEntry.groupBy({
+    by: ['bucket'],
+    where: { agentId },
+    _sum: { deltaUsdt: true },
+  });
   if (!wallet) throw new RemittanceWalletMissingError(agentId);
 
   const drift: Array<{ bucket: LedgerBucket; wallet: string; ledger: string }> =
@@ -238,3 +244,5 @@ export async function ledgerDrift(
   }
   return drift;
 }
+
+// SHARED-END

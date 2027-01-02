@@ -13,10 +13,8 @@
  *  - a CUSTOMER once a payment proof is in: an order UNDER_REVIEW, PENDING_CLEARING, DISPUTED or
  *    URGENT_DISPUTE (409 `REMITTANCE_ORDER_IN_PROGRESS`).
  *
- * A customer whose order is only `WAITING_PAYMENT` is NOT blocked. No order can be created yet.
- * Milestone 4a, which creates them, must also CANCEL that order when the deletion is confirmed:
- * `WAITING_PAYMENT -> EXPIRED`, `HELD -> RELEASED`, with the ledger release (`ORDER_RELEASE_TTL`)
- * and the queue deltas reversed, in money-service.
+ * A customer whose order is only `WAITING_PAYMENT` is NOT blocked: `deletion-confirm` ends that
+ * order once the deletion is confirmed (`lib/remittance/release-unpaid.ts`).
  *
  * A failed read throws, so the deletion does not go ahead.
  *

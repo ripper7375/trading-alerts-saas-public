@@ -30,6 +30,7 @@ import { logger } from '../common/logger.util';
 import { isUniqueConstraintError } from '../common/prisma-errors.util';
 import { OutboxService } from '../outbox/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { releaseUnpaidOrdersQuietly } from '../remittance/remittance-release-unpaid';
 import { RESELLER_WHOLESALE_KIND } from '../reseller/reseller.constants';
 import { ResellerStripeSettlementService } from '../reseller/reseller-stripe-settlement.service';
 
@@ -415,7 +416,7 @@ export class StripeWebhookService {
         // A card plan now exists, so an unpaid bank-transfer order must not be
         // paid as well. One already in review stays for the admin, whose
         // approval refuses a live card subscription. Unpaid remittance orders
-        // get the same in Milestone 4a, with the release of their float.
+        // end the same way, just after this transaction.
         await tx.transferOrder.updateMany({
           where: { userId, status: 'AWAITING_SLIP' },
           data: { status: 'EXPIRED' },
@@ -456,6 +457,9 @@ export class StripeWebhookService {
           },
         });
       });
+
+      // Unpaid remittance orders end now, each under the remittance locks.
+      await releaseUnpaidOrdersQuietly(this.prisma, userId, 'CARD_CHECKOUT');
 
       logger.info('[Webhook] User upgraded to PRO', {
         userId,

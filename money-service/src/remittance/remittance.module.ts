@@ -1,34 +1,53 @@
 /**
- * Remittance Agent module (Milestone 3): onboarding, credit review and rail accounts, the wallet
- * ledger, top-ups, withdrawals and the treasury import. Orders and the queue are a later
- * milestone. `PrismaModule` and `RedisModule` are @Global (StepUpGuard needs RedisService).
+ * Remittance Agent module: onboarding, credit review and rail accounts, the wallet ledger, top-ups,
+ * withdrawals and the treasury import (Milestone 3); the assignment queue, customer orders, the
+ * agent desk and the expiry and reconciliation jobs (Milestone 4a). `PrismaModule` and
+ * `RedisModule` are @Global (StepUpGuard needs RedisService).
  */
 
 import { Module } from '@nestjs/common';
 
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 import { IdempotencyStore } from '../common/idempotency/idempotency.store';
+import { CronLockService } from '../crons/cron-lock.service';
 
 import { RemittanceAdminController } from './remittance-admin.controller';
 import { RemittanceAgentController } from './remittance-agent.controller';
+import { RemittanceAgentDeskService } from './remittance-agent-desk.service';
 import { RemittanceAgentGuard } from './remittance-agent.guard';
 import { RemittanceAgentService } from './remittance-agent.service';
 import { RemittanceConfigAdminService } from './remittance-config-admin.service';
 import { RemittanceConfigService } from './remittance-config.service';
+import { RemittanceCron } from './remittance.cron';
+import { RemittanceFxService } from './remittance-fx.service';
+import { RemittanceMaintenanceService } from './remittance-maintenance.service';
+import { RemittanceOrderController } from './remittance-order.controller';
+import { RemittanceOrderService } from './remittance-order.service';
 import { RemittanceTopupService } from './remittance-topup.service';
 import { RemittanceTreasuryService } from './remittance-treasury.service';
 import { RemittanceWithdrawalService } from './remittance-withdrawal.service';
 
 @Module({
-  controllers: [RemittanceAdminController, RemittanceAgentController],
+  controllers: [
+    RemittanceAdminController,
+    RemittanceAgentController,
+    RemittanceOrderController,
+  ],
   providers: [
     RemittanceAgentGuard,
+    RemittanceAgentDeskService,
     RemittanceAgentService,
     RemittanceConfigAdminService,
     RemittanceConfigService,
+    RemittanceFxService,
+    RemittanceOrderService,
     RemittanceTopupService,
     RemittanceTreasuryService,
     RemittanceWithdrawalService,
+    // The expiry and reconciliation jobs; CronLockService keeps no state of its own.
+    CronLockService,
+    RemittanceMaintenanceService,
+    RemittanceCron,
     IdempotencyStore,
     IdempotencyInterceptor,
   ],
