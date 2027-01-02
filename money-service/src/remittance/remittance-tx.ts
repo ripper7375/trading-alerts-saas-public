@@ -168,3 +168,9 @@ export async function lockAgents(
 }
 
 // SHARED-END
+
+/** Locks the customer's subscription row, the last lock of the order. No row locks nothing. */
+export async function lockSubscription(tx: Tx, userId: string): Promise<void> {
+  await tx.$queryRaw`
+    SELECT "id" FROM "Subscription" WHERE "userId" = ${userId} FOR UPDATE`;
+}

@@ -11,6 +11,10 @@
  * Under the canonical locks (User, country queue, order), so the expiry job and a proof can never
  * both win. A bank reference or a file seen before is stored too, flagged for an administrator.
  *
+ * Risk is `HIGH`, which blocks the agent's confirm until an administrator decides, for a duplicate,
+ * a file saved by an image or PDF editor, and a payment stated as made before the order existed
+ * (more than five minutes, as the web app measures it).
+ *
  * @module remittance/remittance-proof.service
  */
 
@@ -209,7 +213,12 @@ export class RemittanceProofService {
         isDuplicateSuspect: duplicate,
         matchedDuplicateProofId: earlier?.id ?? null,
         forensicFlagsJson: claims.metadataFlags,
-        riskTier: duplicate ? 'HIGH' : null,
+        riskTier:
+          duplicate ||
+          claims.metadataFlags.editorTag ||
+          claims.metadataFlags.declaredBeforeOrder
+            ? 'HIGH'
+            : null,
       },
       select: { id: true },
     });

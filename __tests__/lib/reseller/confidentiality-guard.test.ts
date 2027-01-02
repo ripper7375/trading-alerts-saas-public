@@ -75,6 +75,8 @@ const AMOUNT_USD_ALLOWLIST: Record<string, string> = {
   'app/settings/billing/page.tsx':
     'hides the whole price block for RESELLER_*; never falls back to the list price',
   'components/billing/invoice-list.tsx': 'invoice rows',
+  'components/remittance/agent/wallet.tsx':
+    'amountUsdt: the USDT a remittance agent asks to withdraw, not a price',
 };
 
 describe('amountUsd outside the admin console', () => {

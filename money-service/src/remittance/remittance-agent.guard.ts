@@ -38,6 +38,48 @@ function refused(): ForbiddenException {
   });
 }
 
+export const REMITTANCE_2FA_SESSION_CODE = 'REMITTANCE_2FA_SESSION_REQUIRED';
+
+/**
+ * Confirming a payment moves money without a per-click code, so the session itself must carry a
+ * completed second factor (`mfa` in the token) and the account must still have 2FA on. Runs after
+ * JwtAuthGuard. A failed read is a 503.
+ */
+@Injectable()
+export class RemittanceMfaGuard implements CanActivate {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<RemittanceAgentRequest>();
+    const refusedSession = () =>
+      new ForbiddenException({
+        error:
+          'Sign in again with your authenticator code to confirm a payment',
+        code: REMITTANCE_2FA_SESSION_CODE,
+      });
+    if (request.user?.mfa !== true) throw refusedSession();
+
+    let user: { twoFactorEnabled: boolean } | null;
+    try {
+      user = await this.prisma.user.findUnique({
+        where: { id: request.user.id },
+        select: { twoFactorEnabled: true },
+      });
+    } catch (error) {
+      console.error(
+        '[RemittanceMfaGuard] lookup failed:',
+        error instanceof Error ? error.message : String(error)
+      );
+      throw new ServiceUnavailableException({
+        error: 'Your agent status could not be checked. Please try again.',
+        code: REMITTANCE_AGENT_UNAVAILABLE_CODE,
+      });
+    }
+    if (user?.twoFactorEnabled !== true) throw refusedSession();
+    return true;
+  }
+}
+
 @Injectable()
 export class RemittanceAgentGuard implements CanActivate {
   // PrismaModule is @Global, so every module that uses this guard resolves it.

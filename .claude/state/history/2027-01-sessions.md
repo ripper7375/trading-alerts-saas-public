@@ -8,6 +8,20 @@ tags: [history, sessions, 2027-01]
 
 # Sessions, January 2027
 
+<!-- session 2027-01-02 remittance-m4a -->
+
+> **Remittance M4a is in PR review, not merged (2027-01-02), branch `claude/remittance-m4a`.**
+> **Needs from Davin:** sign off the merge of [PR 767](https://github.com/ripper7375/trading-alerts-saas-public/pull/767)
+> (`money-service` and the web app deploy). All 14 choices approved 2027-01-02. After the merge, with the program
+> still off, the order expiry job runs every minute and the ledger reconciliation at 03:20 UTC (it pauses an agent
+> whose wallet differs from the ledger).
+> **Changed & verified:** assignment queue, order create and read, agent availability, queue and wallet, public
+> country list, ending unpaid orders (time limit, card checkout in both stacks, account deletion). Root Jest 32,577
+> passed, `money-service` 2,042, both type checks and builds; PostgreSQL 18: M4a concurrency 17/17, M3 money paths
+> 10/10. Handoff: `docs/handoffs/remittance-m4a.md`.
+> **Unconfirmed / found:** nothing deployed, no real Redis or Stripe delivery; no admin alert when under two agents
+> can take orders; M4c activation must build the end date from `currentExpiryOf`, or reseller days are lost.
+
 <!-- session 2027-01-02 remittance-m3 -->
 
 > **Remittance M3 is in a Draft PR, not merged (2027-01-02), branch `claude/remittance-m3`.**

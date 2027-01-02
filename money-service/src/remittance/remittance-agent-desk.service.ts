@@ -1,7 +1,8 @@
 /**
- * What an agent reads and sets on their own desk (Milestone 4a): availability, the assigned open
- * tickets and the three-bucket wallet. The agent id always comes from RemittanceAgentGuard.
- * Tickets carry no customer identity.
+ * What an agent reads and sets on their own desk (Milestones 4a and 4c): availability, the assigned
+ * open tickets with their proof facts, the three-bucket wallet, the receiving accounts and the
+ * funding history. The agent id always comes from RemittanceAgentGuard. Tickets carry no customer
+ * identity, and no account number or wallet address leaves in full.
  *
  * @module remittance/remittance-agent-desk.service
  */
@@ -12,6 +13,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { notFound, writeAudit } from './remittance-common';
+import { RemittanceConfigService } from './remittance-config.service';
 import { rebaseOnReturn } from './remittance-drr';
 import { isWithinOperatingHours } from './remittance-hours';
 import { lockAgents, lockCountryQueue, runRemittanceTx } from './remittance-tx';
@@ -19,6 +21,35 @@ import type { AvailabilityUpdate } from './remittance.schemas';
 
 /** Most tickets one read answers (an agent's ticket cap is far below it). */
 const QUEUE_PAGE = 100;
+/** Most top-ups and withdrawals shown on the desk, newest first. */
+const HISTORY_PAGE = 20;
+
+interface ProofRow {
+  referenceIdRaw: string;
+  declaredPaidAt: Date;
+  isLateProof: boolean;
+  isDuplicateSuspect: boolean;
+  riskTier: string | null;
+  forensicFlagsJson: unknown;
+  r2Key: string | null;
+}
+
+/** What the agent needs to find the transfer, and why a proof may not be what it says. */
+export function proofFacts(proof: ProofRow | undefined) {
+  if (!proof) return null;
+  const flags = (proof.forensicFlagsJson ?? {}) as Record<string, unknown>;
+  return {
+    referenceId: proof.referenceIdRaw,
+    declaredPaidAt: proof.declaredPaidAt.toISOString(),
+    isLateProof: proof.isLateProof,
+    isDuplicate: proof.isDuplicateSuspect,
+    riskTier: proof.riskTier,
+    editorSoftware: flags['editorTag'] === true,
+    paidBeforeOrder: flags['declaredBeforeOrder'] === true,
+    /** The stored file is deleted some time after the decision. */
+    hasFile: proof.r2Key !== null,
+  };
+}
 
 const AVAILABILITY = {
   isOnline: true,
@@ -54,15 +85,126 @@ function availabilityView(row: AvailabilityRow, now: Date) {
 
 @Injectable()
 export class RemittanceAgentDeskService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: RemittanceConfigService
+  ) {}
 
   async availability(agentId: string, now: Date = new Date()) {
     const row = await this.prisma.remittanceAgent.findUnique({
       where: { id: agentId },
-      select: AVAILABILITY,
+      select: {
+        ...AVAILABILITY,
+        countryCode: true,
+        country: { select: { slaOperatingSeconds: true } },
+      },
     });
     if (!row) throw notFound('Agent');
-    return availabilityView(row, now);
+    const { countryCode, country, ...availability } = row;
+    return {
+      ...availabilityView(availability, now),
+      countryCode,
+      /** Open-hours time the agent has to answer a proof (the dashboard warning states it). */
+      slaOperatingSeconds: country.slaOperatingSeconds,
+    };
+  }
+
+  /** The agent's receiving accounts, numbers masked, and the rails of their country. */
+  async railAccounts(agentId: string) {
+    const agent = await this.prisma.remittanceAgent.findUnique({
+      where: { id: agentId },
+      select: {
+        country: { select: { railRulesJson: true } },
+        railAccounts: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            railCode: true,
+            bankOrWalletName: true,
+            holderNameLegal: true,
+            displayLabelMasked: true,
+            status: true,
+          },
+        },
+      },
+    });
+    if (!agent) throw notFound('Agent');
+    const rules = agent.country.railRulesJson;
+    return {
+      accounts: agent.railAccounts,
+      railCodes:
+        rules && typeof rules === 'object' && !Array.isArray(rules)
+          ? Object.keys(rules)
+          : [],
+    };
+  }
+
+  /** Where to send a top-up, and the latest top-ups and withdrawals (no address, no destination). */
+  async funding(agentId: string) {
+    const agent = await this.prisma.remittanceAgent.findUnique({
+      where: { id: agentId },
+      select: {
+        country: {
+          select: { allowedSettlementRails: true, minTopupBatchUsd: true },
+        },
+      },
+    });
+    if (!agent) throw notFound('Agent');
+    const [settings, topups, withdrawals] = await Promise.all([
+      this.config.getSettings(),
+      this.prisma.remittanceAgentTopup.findMany({
+        where: { agentId },
+        orderBy: { createdAt: 'desc' },
+        take: HISTORY_PAGE,
+        select: {
+          batchReference: true,
+          rail: true,
+          status: true,
+          expectedUsdValue: true,
+          netReceivedUsdt: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.remittanceAgentWithdrawal.findMany({
+        where: { agentId },
+        orderBy: { createdAt: 'desc' },
+        take: HISTORY_PAGE,
+        select: {
+          id: true,
+          rail: true,
+          status: true,
+          requestedUsdt: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+    const rails = agent.country.allowedSettlementRails;
+    return {
+      rails,
+      minTopupUsd: agent.country.minTopupBatchUsd.toString(),
+      // A destination is shown only for a rail this country may use; unset reads as unavailable.
+      tronAddress: rails.includes('USDT')
+        ? settings.treasuryTronAddress.value
+        : null,
+      wiseInstructions: rails.includes('WISE_BUSINESS')
+        ? settings.treasuryWiseInstructionsRef.value
+        : null,
+      topups: topups.map((row) => ({
+        reference: row.batchReference,
+        rail: row.rail,
+        status: row.status,
+        expectedUsd: row.expectedUsdValue.toString(),
+        receivedUsdt: row.netReceivedUsdt?.toString() ?? null,
+        createdAt: row.createdAt.toISOString(),
+      })),
+      withdrawals: withdrawals.map((row) => ({
+        id: row.id,
+        rail: row.rail,
+        status: row.status,
+        amountUsdt: row.requestedUsdt.toString(),
+        createdAt: row.createdAt.toISOString(),
+      })),
+    };
   }
 
   /** Going online again drops a turn saved up while away (design section 4.2, rule 4). */
@@ -137,11 +279,27 @@ export class RemittanceAgentDeskService {
         paymentExpiresAt: true,
         slaDeadlineAt: true,
         pendingClearingUntil: true,
+        reserveState: true,
+        uniqueCodeOffset: true,
+        actualReceivedLocal: true,
         assignedRailAccount: {
           select: {
             railCode: true,
             bankOrWalletName: true,
             displayLabelMasked: true,
+          },
+        },
+        proofs: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            referenceIdRaw: true,
+            declaredPaidAt: true,
+            isLateProof: true,
+            isDuplicateSuspect: true,
+            riskTier: true,
+            forensicFlagsJson: true,
+            r2Key: true,
           },
         },
       },
@@ -158,6 +316,11 @@ export class RemittanceAgentDeskService {
         slaDeadlineAt: order.slaDeadlineAt?.toISOString() ?? null,
         pendingClearingUntil: order.pendingClearingUntil?.toISOString() ?? null,
         account: order.assignedRailAccount,
+        /** HELD: the float is still reserved. A late proof's is already released. */
+        reserveState: order.reserveState,
+        uniqueCode: order.uniqueCodeOffset,
+        actualReceivedLocal: order.actualReceivedLocal?.toString() ?? null,
+        proof: proofFacts(order.proofs[0]),
       })),
       wallet: await this.wallet(agentId),
     };

@@ -26,6 +26,8 @@ function setup(options: {
   remittance?: Array<{ userId: string; expiresAt: Date }>;
   /** userIds with a remittance order whose proof is being checked */
   remittanceInReview?: string[];
+  /** `remittance_program_enabled` as stored; `null`: no row. */
+  program?: string | null;
   /** SystemConfig rows; the price and the length of a pass when not given */
   settings?: Array<{ key: string; value: string }>;
   /** userIds with a Subscription row */
@@ -85,12 +87,20 @@ function setup(options: {
       findMany: jest.fn().mockResolvedValue(options.trialists ?? []),
     },
     systemConfig: {
-      findMany: jest.fn().mockResolvedValue(
-        options.settings ?? [
+      findMany: jest.fn().mockResolvedValue([
+        ...(options.program === null
+          ? []
+          : [
+              {
+                key: 'remittance_program_enabled',
+                value: options.program ?? 'true',
+              },
+            ]),
+        ...(options.settings ?? [
           { key: 'remittance_monthly_retail_price_usd', value: '23.50' },
           { key: 'remittance_plan_duration_days', value: '30' },
-        ]
-      ),
+        ]),
+      ]),
     },
     subscription: {
       findMany: jest.fn(
@@ -389,6 +399,25 @@ describe('PaymentReminderService', () => {
         select: { userId: true },
       });
     });
+
+    it.each([
+      ['off', 'false'],
+      ['never set', null],
+      ['unreadable', 'yes please'],
+    ])(
+      'says and records nothing while the program is %s',
+      async (_l, program) => {
+        const { run, sent, events } = setup({
+          remittance: remittance(48),
+          program,
+        });
+
+        await expect(run()).resolves.toEqual({ sent: 0, errors: [] });
+
+        expect(sent).toEqual([]);
+        expect(events).toEqual([]);
+      }
+    );
 
     it('asks only for live remittance periods expiring within 7 days', async () => {
       const { run, prisma } = setup({});

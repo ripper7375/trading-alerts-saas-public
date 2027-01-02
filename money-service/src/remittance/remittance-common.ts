@@ -6,6 +6,7 @@
  */
 
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -22,6 +23,19 @@ export type Tx = Prisma.TransactionClient;
  * states it; it is not a configured figure.
  */
 export const ZERO = new Prisma.Decimal(0);
+
+/** A decision that moves money is never sent without a key that makes a retry safe. */
+export function requireIdempotencyKey(request: {
+  headers: Record<string, unknown>;
+}): void {
+  const key = request.headers['idempotency-key'];
+  if (typeof key !== 'string' || key.trim() === '') {
+    throw new BadRequestException({
+      error: 'Send an Idempotency-Key with this request',
+      code: 'IDEMPOTENCY_KEY_REQUIRED',
+    });
+  }
+}
 
 export function notFound(what: string): NotFoundException {
   return new NotFoundException({
