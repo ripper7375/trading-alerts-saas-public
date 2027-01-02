@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "Terlalu banyak percobaan. Silakan coba lagi nanti.",
   "auth.appeal.error.unavailable": "Banding belum dapat dikirim saat ini. Silakan tulis ke support@davintrade.app.",
   "auth.appeal.error.expired": "Halaman ini sudah kedaluwarsa. Silakan masuk kembali.",
-  "auth.appeal.error.failed": "Pesan Anda tidak terkirim. Coba lagi atau tulis ke support@davintrade.app."
+  "auth.appeal.error.failed": "Pesan Anda tidak terkirim. Coba lagi atau tulis ke support@davintrade.app.",
+  "Remitter": "Remitansi",
+  "remitter.landing.meta_title": "Program Agen Remitansi",
+  "remitter.landing.meta_description": "Terima pembayaran mata uang lokal untuk DavinTrade Pro dan kirim dalam USD sebagai agen remitansi resmi.",
+  "remitter.landing.hero_title": "Dapatkan {range} dari pengiriman dana ke kami",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Agen remitansi mengirim pembayaran USD ke DavinTrade untuk mengaktifkan paket PRO",
+  "remitter.landing.how_title": "Cara kerja",
+  "remitter.landing.step1": "Kami menjual DavinTrade Pro kepada klien kami.",
+  "remitter.landing.step2": "Klien membayar Anda dalam mata uang lokal mereka (yang juga mata uang Anda).",
+  "remitter.landing.step3": "Anda mengumpulkan mata uang lokal yang diterima dari klien dari waktu ke waktu.",
+  "remitter.landing.step4": "Anda menukarkan mata uang lokal yang terkumpul ke dalam USD.",
+  "remitter.landing.step5": "Anda mengirimkan USD tersebut kepada kami.",
+  "remitter.landing.step6": "Anda menyimpan rata-rata {range} dari jumlah tersebut sebagai penghasilan Anda.",
+  "remitter.landing.countries_title": "Terbuka khusus bagi pelamar di 13 negara ini",
+  "remitter.landing.countries_image_alt": "Peta 13 negara yang memenuhi syarat untuk agen remitansi: Meksiko, Brasil, Chili, Nigeria, Afrika Selatan, Turki, Pakistan, India, Thailand, Vietnam, Malaysia, Indonesia, dan Filipina",
+  "remitter.landing.cta_text": "Tertarik menjadi agen remitansi? Klik di bawah untuk mempelajari lebih lanjut dan membuka akun guna menerima pembayaran mata uang lokal serta mengirimkannya dalam USD ke DavinTrade.",
+  "remitter.landing.cta_button": "Buka Akun Agen Remitansi"
 }

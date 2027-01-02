@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "Zu viele Versuche. Bitte versuchen Sie es später erneut.",
   "auth.appeal.error.unavailable": "Einsprüche sind derzeit nicht möglich. Bitte schreiben Sie an support@davintrade.app.",
   "auth.appeal.error.expired": "Diese Seite ist abgelaufen. Bitte melden Sie sich erneut an.",
-  "auth.appeal.error.failed": "Ihre Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es erneut oder schreiben Sie an support@davintrade.app."
+  "auth.appeal.error.failed": "Ihre Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es erneut oder schreiben Sie an support@davintrade.app.",
+  "Remitter": "Zahlungsagent",
+  "remitter.landing.meta_title": "Zahlungsagenten-Programm",
+  "remitter.landing.meta_description": "Nehmen Sie Zahlungen in Landeswährung für DavinTrade Pro entgegen und überweisen Sie in USD als autorisierter Zahlungsagent.",
+  "remitter.landing.hero_title": "Verdienen Sie {range} durch Geldtransfer an uns",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Zahlungsagent sendet USD-Zahlungen an DavinTrade zur Aktivierung von PRO-Tarifen",
+  "remitter.landing.how_title": "So funktioniert es",
+  "remitter.landing.step1": "Wir verkaufen DavinTrade Pro an unsere Kunden.",
+  "remitter.landing.step2": "Unsere Kunden zahlen in ihrer Landeswährung an Sie (die auch Ihre Landeswährung ist).",
+  "remitter.landing.step3": "Sie sammeln die von Kunden erhaltene Landeswährung über einen Zeitraum an.",
+  "remitter.landing.step4": "Sie tauschen die angesammelte Landeswährung in USD um.",
+  "remitter.landing.step5": "Sie überweisen die USD an uns.",
+  "remitter.landing.step6": "Sie behalten durchschnittlich {range} des Betrags als Ihren Verdienst ein.",
+  "remitter.landing.countries_title": "Ausschließlich für Bewerber aus diesen 13 Ländern geöffnet",
+  "remitter.landing.countries_image_alt": "Karte der 13 zugelassenen Länder für Zahlungsagenten: Mexiko, Brasilien, Chile, Nigeria, Südafrika, Türkei, Pakistan, Indien, Thailand, Vietnam, Malaysia, Indonesien und Philippinen",
+  "remitter.landing.cta_text": "Möchten Sie Zahlungsagent werden? Klicken Sie unten, um mehr zu erfahren und ein Konto für Zahlungen in Landeswährung sowie USD-Überweisungen an DavinTrade zu eröffnen.",
+  "remitter.landing.cta_button": "Zahlungsagenten-Konto eröffnen"
 }

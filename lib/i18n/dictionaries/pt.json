@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "Demasiadas tentativas. Tente novamente mais tarde.",
   "auth.appeal.error.unavailable": "De momento não é possível enviar contestações. Escreva para support@davintrade.app.",
   "auth.appeal.error.expired": "Esta página expirou. Inicie sessão novamente.",
-  "auth.appeal.error.failed": "Não foi possível enviar a sua mensagem. Tente novamente ou escreva para support@davintrade.app."
+  "auth.appeal.error.failed": "Não foi possível enviar a sua mensagem. Tente novamente ou escreva para support@davintrade.app.",
+  "Remitter": "Remessas",
+  "remitter.landing.meta_title": "Programa de Agentes de Remessas",
+  "remitter.landing.meta_description": "Receba pagamentos em moeda local pelo DavinTrade Pro e envie em USD como agente de remessas autorizado.",
+  "remitter.landing.hero_title": "Ganhe {range} ao enviar dinheiro para nós",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Agente de remessas a enviar pagamentos em USD à DavinTrade para ativar planos PRO",
+  "remitter.landing.how_title": "Como funciona",
+  "remitter.landing.step1": "Vendemos o DavinTrade Pro aos nossos clientes.",
+  "remitter.landing.step2": "Os nossos clientes pagam-lhe na moeda local deles (que também é a sua).",
+  "remitter.landing.step3": "Acumula a moeda local recebida dos clientes ao longo do tempo.",
+  "remitter.landing.step4": "Converte a moeda local acumulada para USD.",
+  "remitter.landing.step5": "Envia os USD para nós.",
+  "remitter.landing.step6": "Retém uma média de {range} do valor como os seus ganhos.",
+  "remitter.landing.countries_title": "Aberto exclusivamente a candidatos nestes 13 países",
+  "remitter.landing.countries_image_alt": "Mapa dos 13 países elegíveis para agentes de remessas: México, Brasil, Chile, Nigéria, África do Sul, Turquia, Paquistão, Índia, Tailândia, Vietname, Malásia, Indonésia e Filipinas",
+  "remitter.landing.cta_text": "Interessado em tornar-se agente de remessas? Clique abaixo para saber mais e abrir uma conta para receber pagamentos em moeda local e enviá-los em USD para a DavinTrade.",
+  "remitter.landing.cta_button": "Abrir conta de agente de remessas"
 }

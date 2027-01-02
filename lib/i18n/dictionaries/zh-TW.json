@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "嘗試次數過多，請稍後再試。",
   "auth.appeal.error.unavailable": "目前無法受理申訴。請來信 support@davintrade.app。",
   "auth.appeal.error.expired": "此頁面已逾時，請重新登入。",
-  "auth.appeal.error.failed": "您的內容無法送出。請再試一次，或來信 support@davintrade.app。"
+  "auth.appeal.error.failed": "您的內容無法送出。請再試一次，或來信 support@davintrade.app。",
+  "Remitter": "匯款代理",
+  "remitter.landing.meta_title": "匯款代理計畫",
+  "remitter.landing.meta_description": "作為授權匯款代理接收 DavinTrade Pro 的本地貨幣付款並匯出美元。",
+  "remitter.landing.hero_title": "向我們匯款即可賺取 {range}",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "匯款代理向 DavinTrade 匯出美元以啟用 PRO 方案",
+  "remitter.landing.how_title": "運作方式",
+  "remitter.landing.step1": "我們向客戶銷售 DavinTrade Pro。",
+  "remitter.landing.step2": "客戶使用其本地貨幣（也是您的本地貨幣）向您付款。",
+  "remitter.landing.step3": "您在一段時間內累積從客戶處收到的本地貨幣。",
+  "remitter.landing.step4": "您將累積的本地貨幣兌換為美元（USD）。",
+  "remitter.landing.step5": "您將美元匯款給我們。",
+  "remitter.landing.step6": "您平均保留金額的 {range} 作為您的收益。",
+  "remitter.landing.countries_title": "僅限以下 13 個國家的申請人報名",
+  "remitter.landing.countries_image_alt": "顯示 13 個符合資格的匯款代理國家的地圖：墨西哥、巴西、智利、奈及利亞、南非、土耳其、巴基斯坦、印度、泰國、越南、馬來西亞、印尼和菲律賓",
+  "remitter.landing.cta_text": "有興趣成為匯款代理嗎？點擊下方了解更多並開設帳戶，用於接收本地貨幣付款並向 DavinTrade 匯出美元。",
+  "remitter.landing.cta_button": "開設匯款代理帳戶"
 }

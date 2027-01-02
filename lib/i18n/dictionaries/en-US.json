@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "Too many attempts. Please try again later.",
   "auth.appeal.error.unavailable": "Appeals are not available right now. Please write to support@davintrade.app.",
   "auth.appeal.error.expired": "This page has timed out. Please sign in again.",
-  "auth.appeal.error.failed": "Your message could not be sent. Please try again or write to support@davintrade.app."
+  "auth.appeal.error.failed": "Your message could not be sent. Please try again or write to support@davintrade.app.",
+  "Remitter": "Remitter",
+  "remitter.landing.meta_title": "Remittance Agent Program",
+  "remitter.landing.meta_description": "Receive local currency payments for DavinTrade Pro and remit them in USD as an authorized remittance agent.",
+  "remitter.landing.hero_title": "Earn {range} by Sending Money to Us",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Remittance agent sending USD payments to DavinTrade to activate PRO plans",
+  "remitter.landing.how_title": "How it works",
+  "remitter.landing.step1": "We sell DavinTrade Pro to our clients.",
+  "remitter.landing.step2": "Our clients pay you in their local currency (which is also yours).",
+  "remitter.landing.step3": "You accumulate the local currency received from clients over time.",
+  "remitter.landing.step4": "You convert the accumulated local currency into USD.",
+  "remitter.landing.step5": "You remit the USD to us.",
+  "remitter.landing.step6": "You keep an average of {range} of the amount as your earnings.",
+  "remitter.landing.countries_title": "Open strictly to applicants in these 13 countries",
+  "remitter.landing.countries_image_alt": "Map showing the 13 eligible countries for remittance agents: Mexico, Brazil, Chile, Nigeria, South Africa, Turkey, Pakistan, India, Thailand, Vietnam, Malaysia, Indonesia, and the Philippines",
+  "remitter.landing.cta_text": "Interested in becoming a remittance agent? Click below to learn more and open an account to receive local currency payments and remit them in USD to DavinTrade.",
+  "remitter.landing.cta_button": "Open Remittance Agent Account"
 }

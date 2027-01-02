@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "Trop de tentatives. Veuillez réessayer plus tard.",
   "auth.appeal.error.unavailable": "Les contestations sont indisponibles pour le moment. Veuillez écrire à support@davintrade.app.",
   "auth.appeal.error.expired": "Cette page a expiré. Veuillez vous reconnecter.",
-  "auth.appeal.error.failed": "Votre message n’a pas pu être envoyé. Réessayez ou écrivez à support@davintrade.app."
+  "auth.appeal.error.failed": "Votre message n’a pas pu être envoyé. Réessayez ou écrivez à support@davintrade.app.",
+  "Remitter": "Transfert",
+  "remitter.landing.meta_title": "Programme d’agents de transfert",
+  "remitter.landing.meta_description": "Recevez des paiements en devise locale pour DavinTrade Pro et transférez-les en USD en tant qu’agent agréé.",
+  "remitter.landing.hero_title": "Gagnez {range} en nous envoyant des fonds",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Agent de transfert envoyant des paiements en USD à DavinTrade pour activer les forfaits PRO",
+  "remitter.landing.how_title": "Comment ça marche",
+  "remitter.landing.step1": "Nous vendons DavinTrade Pro à nos clients.",
+  "remitter.landing.step2": "Nos clients vous paient dans leur devise locale (qui est aussi la vôtre).",
+  "remitter.landing.step3": "Vous accumulez la devise locale reçue de vos clients au fil du temps.",
+  "remitter.landing.step4": "Vous convertissez la devise locale accumulée en USD.",
+  "remitter.landing.step5": "Vous nous transférez les USD.",
+  "remitter.landing.step6": "Vous conservez en moyenne {range} du montant comme rémunération.",
+  "remitter.landing.countries_title": "Réservé exclusivement aux candidats de ces 13 pays",
+  "remitter.landing.countries_image_alt": "Carte des 13 pays éligibles pour les agents de transfert : Mexique, Brésil, Chili, Nigeria, Afrique du Sud, Turquie, Pakistan, Inde, Thaïlande, Vietnam, Malaisie, Indonésie et Philippines",
+  "remitter.landing.cta_text": "Vous souhaitez devenir agent de transfert ? Cliquez ci-dessous pour en savoir plus et ouvrir un compte afin de recevoir des paiements en devise locale et de les transférer en USD à DavinTrade.",
+  "remitter.landing.cta_button": "Ouvrir un compte d’agent de transfert"
 }

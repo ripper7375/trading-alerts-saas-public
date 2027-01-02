@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.",
   "auth.appeal.error.unavailable": "Hiện chưa thể gửi khiếu nại. Vui lòng gửi thư đến support@davintrade.app.",
   "auth.appeal.error.expired": "Trang này đã hết hạn. Vui lòng đăng nhập lại.",
-  "auth.appeal.error.failed": "Không gửi được tin nhắn của bạn. Hãy thử lại hoặc gửi thư đến support@davintrade.app."
+  "auth.appeal.error.failed": "Không gửi được tin nhắn của bạn. Hãy thử lại hoặc gửi thư đến support@davintrade.app.",
+  "Remitter": "Chuyển tiền",
+  "remitter.landing.meta_title": "Chương trình Đại lý Chuyển tiền",
+  "remitter.landing.meta_description": "Nhận thanh toán bằng nội tệ cho DavinTrade Pro và chuyển bằng USD với tư cách đại lý chuyển tiền được ủy quyền.",
+  "remitter.landing.hero_title": "Nhận {range} khi chuyển tiền cho chúng tôi",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Đại lý chuyển tiền gửi thanh toán USD cho DavinTrade để kích hoạt gói PRO",
+  "remitter.landing.how_title": "Cách thức hoạt động",
+  "remitter.landing.step1": "Chúng tôi bán DavinTrade Pro cho khách hàng.",
+  "remitter.landing.step2": "Khách hàng thanh toán cho bạn bằng nội tệ của họ (cũng là nội tệ của bạn).",
+  "remitter.landing.step3": "Bạn tích lũy số nội tệ nhận được từ khách hàng theo thời gian.",
+  "remitter.landing.step4": "Bạn quy đổi số nội tệ tích lũy sang USD.",
+  "remitter.landing.step5": "Bạn chuyển số USD đó cho chúng tôi.",
+  "remitter.landing.step6": "Bạn giữ lại trung bình {range} số tiền làm thu nhập của mình.",
+  "remitter.landing.countries_title": "Chỉ mở đăng ký cho ứng viên tại 13 quốc gia này",
+  "remitter.landing.countries_image_alt": "Bản đồ 13 quốc gia đủ điều kiện làm đại lý chuyển tiền: Mexico, Brazil, Chile, Nigeria, Nam Phi, Thổ Nhĩ Kỳ, Pakistan, Ấn Độ, Thái Lan, Việt Nam, Malaysia, Indonesia và Philippines",
+  "remitter.landing.cta_text": "Bạn quan tâm đến việc trở thành đại lý chuyển tiền? Nhấp bên dưới để tìm hiểu thêm và mở tài khoản nhận thanh toán nội tệ rồi chuyển USD cho DavinTrade.",
+  "remitter.landing.cta_button": "Mở tài khoản đại lý chuyển tiền"
 }

@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "試行回数が多すぎます。しばらくしてからもう一度お試しください。",
   "auth.appeal.error.unavailable": "現在、異議申し立てを受け付けられません。support@davintrade.app までご連絡ください。",
   "auth.appeal.error.expired": "このページは有効期限が切れました。もう一度ログインしてください。",
-  "auth.appeal.error.failed": "メッセージを送信できませんでした。もう一度お試しいただくか、support@davintrade.app までご連絡ください。"
+  "auth.appeal.error.failed": "メッセージを送信できませんでした。もう一度お試しいただくか、support@davintrade.app までご連絡ください。",
+  "Remitter": "送金代理店",
+  "remitter.landing.meta_title": "送金代理店プログラム",
+  "remitter.landing.meta_description": "認定送金代理店として、DavinTrade Pro の現地通貨での支払いを受け取り、USD で送金できます。",
+  "remitter.landing.hero_title": "当社への送金で {range} の報酬を獲得",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "PRO プランを有効化するために DavinTrade へ USD を送金する送金代理店",
+  "remitter.landing.how_title": "仕組み",
+  "remitter.landing.step1": "当社がお客様に DavinTrade Pro を販売します。",
+  "remitter.landing.step2": "お客様は現地通貨（あなたの国の通貨）であなたにお支払いします。",
+  "remitter.landing.step3": "一定期間、お客様から受け取った現地通貨をまとめて保管します。",
+  "remitter.landing.step4": "貯まった現地通貨を USD に両替します。",
+  "remitter.landing.step5": "USD を当社へ送金します。",
+  "remitter.landing.step6": "送金額の平均 {range} をあなたの収益として受け取れます。",
+  "remitter.landing.countries_title": "応募は以下の13か国の候補者のみに限定されています",
+  "remitter.landing.countries_image_alt": "送金代理店の対象13か国を示す地図：メキシコ、ブラジル、チリ、ナイジェリア、南アフリカ、トルコ、パキスタン、インド、タイ、ベトナム、マレーシア、インドネシア、フィリピン",
+  "remitter.landing.cta_text": "送金代理店に興味をお持ちですか？下のボタンをクリックして詳細をご確認のうえ、現地通貨での受取と DavinTrade への USD 送金用の口座を開設してください。",
+  "remitter.landing.cta_button": "送金代理店口座を開設する"
 }

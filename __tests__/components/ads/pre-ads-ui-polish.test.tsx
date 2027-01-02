@@ -42,12 +42,12 @@ jest.mock('@/components/marketing/language-selector-modal', () => ({
 
 describe('MarketingNavbar spacing (TA-P12)', () => {
   // `space-x-*` sets a physical margin, so in RTL the first two items touch; `gap-*` does not
-  // the narrower gap below 2xl lets the menu, Reseller and Redeem included, fit at 1280px
+  // the narrower gap below 2xl lets the menu, Reseller, Redeem and Remitter included, fit at 1280px
   it('spaces the desktop navigation with gap-*', () => {
     render(<MarketingNavbar />);
     const nav = screen.getByRole('navigation');
 
-    expect(nav).toHaveClass('gap-2.5', '2xl:gap-6');
+    expect(nav).toHaveClass('gap-2', '2xl:gap-5');
     expect(nav).not.toHaveClass('space-x-6');
   });
 
@@ -59,12 +59,12 @@ describe('MarketingNavbar spacing (TA-P12)', () => {
     expect(brand).not.toHaveClass('space-x-3');
   });
 
-  it('spaces the theme toggle and sign-in buttons with gap-3', () => {
+  it('spaces the theme toggle and sign-in buttons with gap-*', () => {
     render(<MarketingNavbar />);
     // the mobile menu is closed, so the only Log In link is the desktop one
     const group = screen.getByRole('link', { name: 'Log In' }).parentElement;
 
-    expect(group).toHaveClass('gap-3');
+    expect(group).toHaveClass('gap-2', '2xl:gap-3');
     expect(group).not.toHaveClass('space-x-3');
   });
 });

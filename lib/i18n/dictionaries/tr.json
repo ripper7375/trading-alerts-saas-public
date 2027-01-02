@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin.",
   "auth.appeal.error.unavailable": "Şu anda itiraz gönderilemiyor. Lütfen support@davintrade.app adresine yazın.",
   "auth.appeal.error.expired": "Bu sayfanın süresi doldu. Lütfen tekrar giriş yapın.",
-  "auth.appeal.error.failed": "Mesajınız gönderilemedi. Tekrar deneyin veya support@davintrade.app adresine yazın."
+  "auth.appeal.error.failed": "Mesajınız gönderilemedi. Tekrar deneyin veya support@davintrade.app adresine yazın.",
+  "Remitter": "Transfer",
+  "remitter.landing.meta_title": "Transfer Acentesi Programı",
+  "remitter.landing.meta_description": "Yetkili transfer acentesi olarak DavinTrade Pro için yerel para birimi ödemeleri alın ve USD olarak gönderin.",
+  "remitter.landing.hero_title": "Bize para göndererek {range} kazanın",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "PRO planlarını etkinleştirmek için DavinTrade’e USD ödeme gönderen transfer acentesi",
+  "remitter.landing.how_title": "Nasıl çalışır",
+  "remitter.landing.step1": "Müşterilerimize DavinTrade Pro satıyoruz.",
+  "remitter.landing.step2": "Müşterilerimiz size kendi yerel para birimleriyle (sizin de yerel para biriminiz) ödeme yapar.",
+  "remitter.landing.step3": "Müşterilerden aldığınız yerel para birimini zaman içinde biriktirirsiniz.",
+  "remitter.landing.step4": "Biriken yerel para birimini USD’ye çevirirsiniz.",
+  "remitter.landing.step5": "USD’yi bize gönderirsiniz.",
+  "remitter.landing.step6": "Tutarın ortalama {range} kadarını kazancınız olarak elinizde tutarsınız.",
+  "remitter.landing.countries_title": "Yalnızca bu 13 ülkedeki adaylara açıktır",
+  "remitter.landing.countries_image_alt": "Transfer acenteleri için uygun 13 ülkeyi gösteren harita: Meksika, Brezilya, Şili, Nijerya, Güney Afrika, Türkiye, Pakistan, Hindistan, Tayland, Vietnam, Malezya, Endonezya ve Filipinler",
+  "remitter.landing.cta_text": "Transfer acentesi olmak ister misiniz? Daha fazla bilgi almak ve yerel para birimi ödemelerini alıp DavinTrade’e USD olarak göndermek üzere bir hesap açmak için aşağıya tıklayın.",
+  "remitter.landing.cta_button": "Transfer Acentesi Hesabı Aç"
 }

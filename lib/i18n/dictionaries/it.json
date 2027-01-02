@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "Troppi tentativi. Riprova più tardi.",
   "auth.appeal.error.unavailable": "Al momento non è possibile presentare ricorsi. Scrivi a support@davintrade.app.",
   "auth.appeal.error.expired": "Questa pagina è scaduta. Accedi di nuovo.",
-  "auth.appeal.error.failed": "Impossibile inviare il messaggio. Riprova o scrivi a support@davintrade.app."
+  "auth.appeal.error.failed": "Impossibile inviare il messaggio. Riprova o scrivi a support@davintrade.app.",
+  "Remitter": "Rimesse",
+  "remitter.landing.meta_title": "Programma Agenti di Rimesse",
+  "remitter.landing.meta_description": "Ricevi pagamenti in valuta locale per DavinTrade Pro e invia in USD come agente di rimesse autorizzato.",
+  "remitter.landing.hero_title": "Guadagna {range} inviandoci denaro",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Agente di rimesse che invia pagamenti in USD a DavinTrade per attivare i piani PRO",
+  "remitter.landing.how_title": "Come funziona",
+  "remitter.landing.step1": "Vendiamo DavinTrade Pro ai nostri clienti.",
+  "remitter.landing.step2": "I nostri clienti ti pagano nella loro valuta locale (che è anche la tua).",
+  "remitter.landing.step3": "Accumuli nel tempo la valuta locale ricevuta dai clienti.",
+  "remitter.landing.step4": "Converti la valuta locale accumulata in USD.",
+  "remitter.landing.step5": "Ci invii gli USD.",
+  "remitter.landing.step6": "Trattieni in media {range} dell’importo come tuo guadagno.",
+  "remitter.landing.countries_title": "Aperto esclusivamente ai candidati di questi 13 paesi",
+  "remitter.landing.countries_image_alt": "Mappa dei 13 paesi idonei per gli agenti di rimesse: Messico, Brasile, Cile, Nigeria, Sudafrica, Turchia, Pakistan, India, Thailandia, Vietnam, Malesia, Indonesia e Filippine",
+  "remitter.landing.cta_text": "Vuoi diventare un agente di rimesse? Clicca qui sotto per saperne di più e apri un conto per ricevere pagamenti in valuta locale e inviarli in USD a DavinTrade.",
+  "remitter.landing.cta_button": "Apri conto agente di rimesse"
 }

@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "Terlalu banyak percubaan. Sila cuba lagi kemudian.",
   "auth.appeal.error.unavailable": "Rayuan tidak dapat dihantar buat masa ini. Sila tulis kepada support@davintrade.app.",
   "auth.appeal.error.expired": "Halaman ini telah tamat tempoh. Sila log masuk semula.",
-  "auth.appeal.error.failed": "Mesej anda tidak dapat dihantar. Cuba lagi atau tulis kepada support@davintrade.app."
+  "auth.appeal.error.failed": "Mesej anda tidak dapat dihantar. Cuba lagi atau tulis kepada support@davintrade.app.",
+  "Remitter": "Kiriman Wang",
+  "remitter.landing.meta_title": "Program Ejen Kiriman Wang",
+  "remitter.landing.meta_description": "Terima bayaran mata wang tempatan untuk DavinTrade Pro dan kirimkan dalam USD sebagai ejen kiriman wang yang sah.",
+  "remitter.landing.hero_title": "Jana {range} daripada kiriman wang kepada kami",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "Ejen kiriman wang menghantar bayaran USD kepada DavinTrade untuk mengaktifkan pelan PRO",
+  "remitter.landing.how_title": "Bagaimana ia berfungsi",
+  "remitter.landing.step1": "Kami menjual DavinTrade Pro kepada pelanggan kami.",
+  "remitter.landing.step2": "Pelanggan membayar anda dalam mata wang tempatan mereka (yang juga mata wang anda).",
+  "remitter.landing.step3": "Anda mengumpul mata wang tempatan yang diterima daripada pelanggan dari semasa ke semasa.",
+  "remitter.landing.step4": "Anda menukar mata wang tempatan yang terkumpul kepada USD.",
+  "remitter.landing.step5": "Anda mengirimkan USD tersebut kepada kami.",
+  "remitter.landing.step6": "Anda menyimpan purata {range} daripada jumlah tersebut sebagai pendapatan anda.",
+  "remitter.landing.countries_title": "Terbuka khusus untuk pemohon di 13 negara ini sahaja",
+  "remitter.landing.countries_image_alt": "Peta 13 negara yang layak bagi ejen kiriman wang: Mexico, Brazil, Chile, Nigeria, Afrika Selatan, Turki, Pakistan, India, Thailand, Vietnam, Malaysia, Indonesia dan Filipina",
+  "remitter.landing.cta_text": "Berminat untuk menjadi ejen kiriman wang? Klik di bawah untuk maklumat lanjut dan buka akaun bagi menerima bayaran mata wang tempatan dan mengirimkannya dalam USD kepada DavinTrade.",
+  "remitter.landing.cta_button": "Buka Akaun Ejen Kiriman Wang"
 }

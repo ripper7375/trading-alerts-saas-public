@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "محاولات كثيرة جدًا. يرجى المحاولة لاحقًا.",
   "auth.appeal.error.unavailable": "لا يمكن تقديم الاعتراضات الآن. يرجى مراسلة support@davintrade.app.",
   "auth.appeal.error.expired": "انتهت صلاحية هذه الصفحة. يرجى تسجيل الدخول مرة أخرى.",
-  "auth.appeal.error.failed": "تعذّر إرسال رسالتك. أعد المحاولة أو راسل support@davintrade.app."
+  "auth.appeal.error.failed": "تعذّر إرسال رسالتك. أعد المحاولة أو راسل support@davintrade.app.",
+  "Remitter": "وكيل التحويل",
+  "remitter.landing.meta_title": "برنامج وكلاء التحويل المالي",
+  "remitter.landing.meta_description": "استلم مدفوعات العملة المحلية لاشتراكات DavinTrade Pro وحوّلها بالدولار الأمريكي كوكيل تحويل معتمد.",
+  "remitter.landing.hero_title": "اربح {range} من تحويل الأموال إلينا",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "وكيل تحويل يرسل مدفوعات بالدولار الأمريكي إلى DavinTrade لتفعيل خطط PRO",
+  "remitter.landing.how_title": "كيف يعمل",
+  "remitter.landing.step1": "نحن نبيع DavinTrade Pro لعملائنا.",
+  "remitter.landing.step2": "يدفع لك عملاؤنا بعملتهم المحلية (وهي عملتك المحلية أيضًا).",
+  "remitter.landing.step3": "تقوم بتجميع العملة المحلية المستلمة من العملاء خلال فترة زمنية.",
+  "remitter.landing.step4": "تقوم بتحويل العملة المحلية المتراكمة إلى الدولار الأمريكي.",
+  "remitter.landing.step5": "تقوم بتحويل الدولار الأمريكي إلينا.",
+  "remitter.landing.step6": "تحتفظ بمتوسط {range} من المبلغ كأرباح لك.",
+  "remitter.landing.countries_title": "متاح حصريًا للمتقدمين في هذه الدول الـ 13",
+  "remitter.landing.countries_image_alt": "خريطة توضح الدول الـ 13 المؤهلة لوكلاء التحويل: المكسيك، البرازيل، تشيلي، نيجيريا، جنوب أفريقيا، تركيا، باكستان، الهند، تايلاند، فيتنام، ماليزيا، إندونيسيا، والفلبين",
+  "remitter.landing.cta_text": "هل أنت مهتم بأن تصبح وكيل تحويل؟ انقر أدناه لمعرفة المزيد وفتح حساب لاستلام المدفوعات بالعملة المحلية وتحويلها بالدولار الأمريكي إلى DavinTrade.",
+  "remitter.landing.cta_button": "فتح حساب وكيل تحويل"
 }

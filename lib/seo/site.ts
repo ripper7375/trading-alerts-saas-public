@@ -87,6 +87,14 @@ export function publicPages(): PublicPage[] {
       optional: true,
     },
     {
+      path: '/remitter',
+      title: 'Remittance Agent Program',
+      summary:
+        'Overview of the remittance agent program for receiving local currency payments and remitting in USD.',
+      priority: 0.4,
+      optional: true,
+    },
+    {
       path: '/disclaimer',
       title: 'Risk Disclaimer',
       summary: 'Financial risk disclosure.',

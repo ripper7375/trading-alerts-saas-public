@@ -6344,5 +6344,22 @@
   "auth.appeal.error.rate_limited": "시도 횟수가 너무 많습니다. 나중에 다시 시도해 주세요.",
   "auth.appeal.error.unavailable": "지금은 이의 제기를 접수할 수 없습니다. support@davintrade.app(으)로 문의해 주세요.",
   "auth.appeal.error.expired": "페이지가 만료되었습니다. 다시 로그인해 주세요.",
-  "auth.appeal.error.failed": "메시지를 보내지 못했습니다. 다시 시도하거나 support@davintrade.app(으)로 문의해 주세요."
+  "auth.appeal.error.failed": "메시지를 보내지 못했습니다. 다시 시도하거나 support@davintrade.app(으)로 문의해 주세요.",
+  "Remitter": "송금 대리점",
+  "remitter.landing.meta_title": "송금 대리점 프로그램",
+  "remitter.landing.meta_description": "공인 송금 대리점으로 DavinTrade Pro 현지 통화 결제를 수령하고 USD로 송금하세요.",
+  "remitter.landing.hero_title": "당사로 송금하고 {range} 수익 창출",
+  "remitter.landing.fee_range": "15% – 20%",
+  "remitter.landing.hero_image_alt": "PRO 플랜 활성화를 위해 DavinTrade로 USD를 송금하는 송금 대리점",
+  "remitter.landing.how_title": "이용 방법",
+  "remitter.landing.step1": "당사가 고객에게 DavinTrade Pro를 판매합니다.",
+  "remitter.landing.step2": "고객이 현지 통화(귀하의 현지 통화)로 귀하에게 결제합니다.",
+  "remitter.landing.step3": "일정 기간 동안 고객에게 받은 현지 통화를 모아둡니다.",
+  "remitter.landing.step4": "모아둔 현지 통화를 USD로 환전합니다.",
+  "remitter.landing.step5": "USD를 당사로 송금합니다.",
+  "remitter.landing.step6": "평균 {range}의 금액을 수익으로 보유합니다.",
+  "remitter.landing.countries_title": "아래 13개국 지원자만 신청할 수 있습니다",
+  "remitter.landing.countries_image_alt": "송금 대리점 신청 가능 13개국 지도: 멕시코, 브라질, 칠레, 나이지리아, 남아프리카공화국, 튀르키예, 파키스탄, 인도, 태국, 베트남, 말레이시아, 인도네시아, 필리핀",
+  "remitter.landing.cta_text": "송금 대리점에 관심이 있으신가요? 아래를 클릭하여 자세한 내용을 확인하고 현지 통화 수령 및 DavinTrade로의 USD 송금용 계정을 개설하세요.",
+  "remitter.landing.cta_button": "송금 대리점 계정 개설"
 }
