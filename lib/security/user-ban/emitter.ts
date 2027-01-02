@@ -61,6 +61,7 @@ const ACCOUNT_CAP = 20;
 const ACCOUNT_CAPS: Partial<Record<UbRuleId, number>> = {
   'UB-CODE-001': 60,
   'UB-AUTHZ-002': 60,
+  'UB-REC-001': 60,
 };
 const ADDRESS_CAP = 60;
 const CAP_KEY_SECONDS = 120;
@@ -146,6 +147,12 @@ export function detectionLooksOn(
     );
   }
   return age < STALE_MS && modeRunsDetection(cached?.settings.mode ?? 'off');
+}
+
+/** The same question answered by the settings themselves. For work that runs after the response. */
+export async function detectionIsOn(ruleId: UbRuleId): Promise<boolean> {
+  const settings = await readSettings(ruleId);
+  return modeRunsDetection(settings.mode) && settings.enabled;
 }
 
 /** `work`, or a rejection after `ms`. What was sent may still arrive. */

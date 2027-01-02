@@ -58,11 +58,11 @@ export type ProcessResult = 'stored' | 'counted' | 'duplicate' | 'ignored';
 
 /** Where an account stands on a rule that records nothing below a threshold. */
 interface Tries {
-  /** Tries, or for refused objects the different ones, in the window. */
+  /** Tries, or how many different things, in the window. */
   attempts: number;
   severity: UbSeverity;
   windowMs: number;
-  /** For refused objects: the kind they are counted in. */
+  /** For different things: the kind they are counted in. */
   kind?: string;
 }
 
@@ -209,7 +209,7 @@ export class DetectionEngine {
   }
 
   /**
-   * Counts one try of a rule that counts them, or one refused object; null when there is nothing
+   * Counts one try of a rule that counts them, or one different thing; null when there is nothing
    * to record.
    */
   private async countTry(envelope: UbSignalEnvelope): Promise<Tries | null> {
@@ -230,7 +230,7 @@ export class DetectionEngine {
     return severity && { attempts, severity, windowMs };
   }
 
-  /** Different objects of one kind: the emitter names the kind and a digest of the id. */
+  /** Different things of one kind: the emitter names the kind and a digest of each. */
   private async countObject(
     envelope: UbSignalEnvelope,
     userId: string,
@@ -244,7 +244,7 @@ export class DetectionEngine {
       at,
       OBJECT_WINDOW_MS
     );
-    const severity = objectSeverity(attempts);
+    const severity = objectSeverity(envelope.ruleId, attempts);
     return severity && { attempts, severity, windowMs: OBJECT_WINDOW_MS, kind };
   }
 

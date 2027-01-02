@@ -105,20 +105,34 @@ export function repeatSeverity(
   return step && signals >= step.signals ? step.severity : null;
 }
 
-/** The window and steps of UB-AUTHZ-002, counted for each kind of object (design v1.2 §8.3). */
+/** The window and steps of the rules that count different things of one kind (design v1.2 §8.3). */
 export const OBJECT_WINDOW_MS = 5 * 60_000;
-const OBJECT_RULE: UbRuleId = 'UB-AUTHZ-002';
-const HIGH_OBJECTS = 15;
-const CRITICAL_OBJECTS = 40;
+const OBJECT_STEPS: Partial<
+  Record<UbRuleId, readonly { objects: number; severity: UbSeverity }[]>
+> = {
+  'UB-AUTHZ-002': [
+    { objects: 15, severity: 'HIGH' },
+    { objects: 40, severity: 'CRITICAL' },
+  ],
+  'UB-REC-001': [
+    { objects: 12, severity: 'MEDIUM' },
+    { objects: 30, severity: 'HIGH' },
+  ],
+};
 
 export function countsObjects(ruleId: UbRuleId): boolean {
-  return ruleId === OBJECT_RULE;
+  return ruleId in OBJECT_STEPS;
 }
 
-/** The severity for this many different refused objects of one kind, or null when none yet. */
-export function objectSeverity(objects: number): UbSeverity | null {
-  if (objects >= CRITICAL_OBJECTS) return 'CRITICAL';
-  return objects >= HIGH_OBJECTS ? 'HIGH' : null;
+/** The severity of a rule for this many different things of one kind, or null when none yet. */
+export function objectSeverity(
+  ruleId: UbRuleId,
+  objects: number
+): UbSeverity | null {
+  const reached = (OBJECT_STEPS[ruleId] ?? []).filter(
+    (step) => objects >= step.objects
+  );
+  return reached.at(-1)?.severity ?? null;
 }
 
 export interface ScoreEvent {
