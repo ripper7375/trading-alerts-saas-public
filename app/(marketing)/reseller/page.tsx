@@ -284,7 +284,7 @@ export default async function ResellerProgramPage(): Promise<React.ReactElement>
 
   return (
     <div className="bg-background text-foreground">
-      <div className="container mx-auto max-w-5xl px-4 md:px-6">
+      <div className="container mx-auto px-4 md:px-6">
         <ResellerHero
           text={{
             title: t('reseller.landing.hero_title'),
