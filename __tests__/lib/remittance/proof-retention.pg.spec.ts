@@ -14,7 +14,7 @@
  * Run like remittance-migration.pg.spec.ts beside it.
  */
 
-import { randomBytes, randomUUID } from 'crypto';
+import { randomBytes, randomInt, randomUUID } from 'crypto';
 
 jest.mock('server-only', () => ({}));
 const mockDelete = jest.fn();
@@ -45,7 +45,7 @@ suite('proof retention on a real PostgreSQL', () => {
   type Job = typeof import('@/lib/remittance/proof-retention');
   let prisma: Web['prisma'];
   let job: Job;
-  const country = `Q${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[randomBytes(1)[0]! % 26]}`;
+  const country = `Q${String.fromCharCode(65 + randomInt(26))}`;
   const keys: Record<string, string> = {};
 
   beforeAll(async () => {
