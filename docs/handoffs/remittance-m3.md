@@ -11,17 +11,20 @@
 
 ## Do not merge yet
 
-Merging deploys both the web app and money-service. In this order, first:
+Merging deploys both the web app and money-service. Preflight, 2027-01-02:
+`scripts/ci/deploy-requirements.mjs` says **DO NOT MERGE**.
 
-1. **Confirm the M1a tables exist in production.** Account deletion now reads `RemittanceAgent` and `RemittanceOrder`; if
-   they are missing, every deletion request and confirmation answers 500. Read-only:
-   `SELECT count(*) FROM information_schema.tables WHERE table_name LIKE 'Remittance%';` — expect 16.
-2. **Apply `20270102030000_grant_money_svc_remittance_treasury`** on its own (the two commands are in its header).
-3. **Set `REMITTANCE_DETAILS_ENCRYPTION_KEY` on money-service** (64 hex, `openssl rand -hex 32`, its own key; keep a
-   backup: without it the stored account numbers cannot be read). Without it, agent KYC, rail accounts and withdrawal
-   requests fail in production.
-4. `R2_REMITTANCE_BUCKET` / `_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` on Vercel can wait: nothing uses the store until M4b.
-5. Run `.claude/protocols/merge-preflight.md`.
+1. **Apply `20270102030000_grant_money_svc_remittance_treasury`** on its own, from this branch (the two commands are
+   in its header).
+2. **Set `REMITTANCE_DETAILS_ENCRYPTION_KEY` on money-service** (64 hex, `openssl rand -hex 32`, its own key; keep a
+   backup: without it the stored account numbers cannot be read). **Checked 2027-01-02: not set** (Railway variable
+   names only). Then tick its line in the pull request.
+3. `R2_REMITTANCE_BUCKET` / `_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` stay unset on purpose until M4b: nothing outside
+   the tests calls the store.
+4. The M1a tables, which account deletion now reads, are in production: the merge gate on
+   [PR #753](https://github.com/ripper7375/trading-alerts-saas-public/pull/753) read production's migration table and
+   passed with all three M1a migrations.
+5. money-service deploys on merge, so the merge needs Davin's explicit sign-off.
 
 ## What changed
 
