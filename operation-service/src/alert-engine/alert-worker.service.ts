@@ -54,7 +54,10 @@ export class AlertWorkerService implements OnModuleDestroy {
     const url = process.env['REDIS_URL'];
     if (!url) throw new Error('REDIS_URL is required for the alert worker');
 
-    this.subscriber = new Redis(url);
+    // No ready check on the subscriber. The subscribes below can reach Redis before ioredis has
+    // sent the INFO of that check; the connection is then in subscriber mode, INFO is refused, and
+    // start() fails with "Connection in subscriber mode".
+    this.subscriber = new Redis(url, { enableReadyCheck: false });
     this.ops = new Redis(url);
     const state = createRedisStateStore(this.ops as unknown as RedisLike);
     const finalOnly = process.env['EVAL_ON_FINAL_BAR_ONLY'] === 'true';
