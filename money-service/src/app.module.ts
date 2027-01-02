@@ -20,6 +20,7 @@ import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { MONEY_KEY_PREFIX, MONEY_QUEUE_PREFIX } from './queue/queue.constants';
 import { RedisModule } from './redis/redis.module';
+import { RemittanceModule } from './remittance/remittance.module';
 import { ResellerModule } from './reseller/reseller.module';
 import { ResellerWisePayoutModule } from './reseller/wise-payout/reseller-wise-payout.module';
 import { RiseworksModule } from './riseworks/riseworks.module';
@@ -107,6 +108,9 @@ import { WiseModule } from './wise/wise.module';
     // the M1 + M3 migrations (docs/handoffs/2026-12-16-reseller-milestone-3.md).
     ResellerModule,
     ResellerWisePayoutModule,
+    // Remittance Agent Milestone 3: admin and agent routes under /v1/remittance/*. No customer
+    // route yet, and no traffic until Davin applies the M1a and M3 migrations.
+    RemittanceModule,
   ],
   providers: [
     {

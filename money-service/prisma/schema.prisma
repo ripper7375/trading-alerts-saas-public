@@ -796,6 +796,34 @@ model SystemConfig {
   @@index([key])
 }
 
+// Written by the remittance admin config route (M3): every change keeps its old and new value.
+// Mirror of prisma/non-market-data/schema.prisma; money_svc already holds ALL on the table.
+/// History of all changes to SystemConfig for audit trail
+model SystemConfigHistory {
+  id String @id @default(cuid())
+
+  /// The config key that was changed
+  configKey String
+
+  /// Previous value before the change
+  oldValue String
+
+  /// New value after the change
+  newValue String
+
+  /// Email or ID of admin who made the change
+  changedBy String
+
+  /// Optional reason for the change
+  reason String?
+
+  changedAt DateTime @default(now())
+
+  @@index([configKey])
+  @@index([changedBy])
+  @@index([changedAt])
+}
+
 /// One Wise recipient (beneficiary) per affiliate. PII-minimising by design:
 /// the authoritative bank details live at Wise, never here. See design §7.4.
 /// No `affiliateProfile` relation object — scalar FK only (see convention
@@ -1577,8 +1605,8 @@ model ResellerWiseTransfer {
 }
 
 // ─── Remittance Agent (Milestone 1a): hand-copied from prisma/non-market-data/schema.prisma ─────
-// Every Remittance model except RemittanceTreasuryLedgerEntry, which money_svc may not read until
-// Milestone 3 brings its grant. The comments, CHECKs, partial unique indexes and triggers are
+// Every Remittance model. RemittanceTreasuryLedgerEntry came with its grant in Milestone 3
+// (SELECT, INSERT only). The comments, CHECKs, partial unique indexes and triggers are
 // documented at the source. __tests__/lib/remittance/remittance-schema-sync.test.ts fails on any difference.
 
 model RemittanceCountryConfig {
@@ -2008,6 +2036,35 @@ model RemittanceAgentCreditReview {
   createdAt DateTime @default(now())
 
   @@index([agentId, createdAt])
+}
+
+/// DavinTrade's own treasury movements, imported from exchange and Wise exports for reconciliation
+/// and Thai accounting. Not the Reseller exchange ledger. money-service imports the rows (Milestone
+/// 3): money_svc may read and add them, never change them.
+model RemittanceTreasuryLedgerEntry {
+  id String @id @default(cuid())
+
+  direction   String // 'DEPOSIT' | 'OFFRAMP_OUT' | 'EXCHANGE_TRANSFER' | 'WISE_IN' | 'WISE_OUT'
+  rail        String // 'USDT' | 'WISE_BUSINESS' | 'TH_BANK'
+  network     String? // USDT only, and then required
+  asset       String
+  amount      Decimal  @db.Decimal(20, 8)
+  fee         Decimal? @db.Decimal(20, 8)
+  txHashOrRef String
+  valueThb    Decimal? @db.Decimal(14, 2)
+  valueUsd    Decimal? @db.Decimal(14, 2)
+  txDateUtc   DateTime
+
+  matchStatus         String // 'MATCHED_TOPUP' | 'MATCHED_WITHDRAWAL' | 'TREASURY_HOP' | 'UNMATCHED' | 'NEEDS_REVIEW'
+  matchedTopupId      String?
+  matchedWithdrawalId String?
+  importBatchId       String?
+  uploadedBy          String
+
+  createdAt DateTime @default(now())
+
+  @@index([matchStatus, txDateUtc])
+  @@index([importBatchId])
 }
 
 model RemittanceAuditLog {

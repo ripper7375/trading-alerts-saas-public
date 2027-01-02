@@ -5,6 +5,7 @@ import { randomBytes } from 'crypto';
 import { authOptions } from '@/lib/auth/auth-options';
 import { prisma } from '@/lib/db/prisma';
 import { shouldUseOperationServiceForUserProfile } from '@/lib/operation-service/flags';
+import { remittanceDeletionBlock } from '@/lib/remittance/account-guard';
 import {
   RESELLER_ACCOUNT_ACTIVE_BODY,
   resellerBlocksDeletion,
@@ -48,6 +49,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // is forwarded, so operation-service's account-deletion module needs no change.
     if (await resellerBlocksDeletion(session.user.id)) {
       return NextResponse.json(RESELLER_ACCOUNT_ACTIVE_BODY, { status: 409 });
+    }
+
+    // Remittance Agent (D-3): an agent with anything open, or a customer whose payment proof is
+    // being checked, cannot be deleted. Also before the forward.
+    const remittanceBlock = await remittanceDeletionBlock(session.user.id);
+    if (remittanceBlock) {
+      return NextResponse.json(remittanceBlock, { status: 409 });
     }
 
     if (shouldUseOperationServiceForUserProfile()) {

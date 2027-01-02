@@ -21,6 +21,10 @@
  * VPS, so evidence never falls back to it: with the evidence variables unset, every evidence call
  * throws.
  *
+ * The Remittance Agent (M3) adds a THIRD store, `remittance`: agent KYC files, payment proofs and
+ * statements, in their own private bucket behind their own token (`R2_REMITTANCE_*`). It refuses the
+ * bucket or token of either of the other two, and has no fallback.
+ *
  * @module lib/storage/r2
  */
 
@@ -88,8 +92,11 @@ function signedUrlTtlSeconds(): number {
 
 // ─── The evidence store (reseller screen recordings) ─────────────────────────
 
-/** `main` is the chart bucket (also slips, screenshots, documents); `evidence` the recordings. */
-export type ObjectStore = 'main' | 'evidence';
+/**
+ * `main` is the chart bucket (also slips, screenshots, documents); `evidence` the recordings;
+ * `remittance` the Remittance Agent's KYC files, proofs and statements.
+ */
+export type ObjectStore = 'main' | 'evidence' | 'remittance';
 
 const EVIDENCE_ENV = [
   'R2_ACCOUNT_ID',
@@ -145,13 +152,77 @@ function getEvidenceClient(): S3Client {
   return evidenceClient;
 }
 
+// ─── The remittance store (agent KYC, payment proofs, statements) ─────────────
+
+const REMITTANCE_ENV = [
+  'R2_ACCOUNT_ID',
+  'R2_REMITTANCE_BUCKET',
+  'R2_REMITTANCE_ACCESS_KEY_ID',
+  'R2_REMITTANCE_SECRET_ACCESS_KEY',
+] as const;
+
+/** Why the remittance store cannot be used, or `null` when it can. */
+function remittanceStorageProblem(): string | null {
+  const missing = REMITTANCE_ENV.filter((name) => !process.env[name]);
+  if (missing.length > 0) return `${missing.join(', ')} not set`;
+  for (const other of ['R2_BUCKET', 'R2_RESELLER_BUCKET']) {
+    if (process.env['R2_REMITTANCE_BUCKET'] === process.env[other]) {
+      return `R2_REMITTANCE_BUCKET must not be the ${other} bucket`;
+    }
+  }
+  for (const other of ['R2_ACCESS_KEY_ID', 'R2_RESELLER_ACCESS_KEY_ID']) {
+    if (process.env['R2_REMITTANCE_ACCESS_KEY_ID'] === process.env[other]) {
+      return `R2_REMITTANCE_ACCESS_KEY_ID must be its own token, not ${other}`;
+    }
+  }
+  return null;
+}
+
+export function remittanceStorageConfigured(): boolean {
+  return remittanceStorageProblem() === null;
+}
+
+let remittanceClient: S3Client | null = null;
+
+function getRemittanceClient(): S3Client {
+  const problem = remittanceStorageProblem();
+  if (problem) {
+    throw new Error(`Remittance storage is not configured: ${problem}`);
+  }
+  if (remittanceClient) return remittanceClient;
+
+  remittanceClient = new S3Client({
+    region: 'auto',
+    endpoint: `https://${requireEnv('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`,
+    credentials: {
+      accessKeyId: requireEnv('R2_REMITTANCE_ACCESS_KEY_ID'),
+      secretAccessKey: requireEnv('R2_REMITTANCE_SECRET_ACCESS_KEY'),
+    },
+    // As for the evidence store: a presigned PUT must not sign the CRC32 of an empty body.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+    requestHandler: {
+      connectionTimeout: 3_000,
+      requestTimeout: 10_000,
+    },
+  });
+  return remittanceClient;
+}
+
 function storeOf(store: ObjectStore): { client: S3Client; bucket: string } {
-  return store === 'evidence'
-    ? {
-        client: getEvidenceClient(),
-        bucket: requireEnv('R2_RESELLER_BUCKET'),
-      }
-    : { client: getClient(), bucket: requireEnv('R2_BUCKET') };
+  if (store === 'evidence') {
+    return {
+      client: getEvidenceClient(),
+      bucket: requireEnv('R2_RESELLER_BUCKET'),
+    };
+  }
+  if (store === 'remittance') {
+    return {
+      client: getRemittanceClient(),
+      bucket: requireEnv('R2_REMITTANCE_BUCKET'),
+    };
+  }
+  return { client: getClient(), bucket: requireEnv('R2_BUCKET') };
 }
 
 /**
@@ -363,16 +434,16 @@ export async function getChartImage(
  * Store an object in the private bucket (WP-B2: payment slips, under
  * `transfer-slips/`). The bucket is private; nothing here makes an object
  * public. Content type is set from what the caller verified, never from a
- * client header.
+ * client header. `store` picks the bucket; without it the object goes to `main`.
  */
-export async function putPrivateObject(input: {
-  key: string;
-  body: Uint8Array;
-  contentType: string;
-}): Promise<void> {
-  await getClient().send(
+export async function putPrivateObject(
+  input: { key: string; body: Uint8Array; contentType: string },
+  options: { store?: ObjectStore } = {}
+): Promise<void> {
+  const { client: s3, bucket } = storeOf(options.store ?? 'main');
+  await s3.send(
     new PutObjectCommand({
-      Bucket: requireEnv('R2_BUCKET'),
+      Bucket: bucket,
       Key: input.key,
       Body: input.body,
       ContentType: input.contentType,

@@ -9,7 +9,7 @@
  * and the reseller-program grants of migrations `20261216010000`, `20261216030000` and
  * `20261216040000` (Milestones 3, 4 and 5), the user-ban grants of migration `20261221050000`,
  * the View Bonus v2 M4 payout tables of migration `20261222040000`, and the remittance tables of
- * migration `20270102010000` (never the treasury ledger);
+ * migrations `20270102010000` and `20270102030000` (the treasury ledger: read and add only);
  * change it only together with the script.
  */
 
@@ -53,6 +53,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     RemittancePaymentProof: 'SELECT, INSERT, UPDATE',
     RemittanceProofUploadIntent: 'SELECT, INSERT, UPDATE',
     RemittanceSlipFingerprint: 'SELECT, INSERT, UPDATE',
+    RemittanceTreasuryLedgerEntry: 'SELECT, INSERT',
     ResellerAuditLog: 'SELECT, INSERT',
     ResellerCode: 'SELECT, UPDATE',
     ResellerContract: 'SELECT, UPDATE',

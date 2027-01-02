@@ -80,3 +80,13 @@ Read only the section matching your task. Full incident details and long command
 - Signed `approval.json` hashes invalidate on content edits; regenerate dependent catalogs/overlays when dictionaries change
   (`node scripts/i18n/generate-intake-refusal-messages.cjs`, `node scripts/i18n-build-en-us-overlay.js`, `npm run sync:sensor-kit`).
 - Scripts importing `server-only` modules via `tsx` must require `scripts/server-only-stub.js` first.
+
+## money-service build
+
+- `tsc --noEmit` there writes `tsconfig.tsbuildinfo` (incremental); a following `nest build` then succeeds but
+  writes **no** `dist/`. Delete that file before building (2027-01-02).
+
+## Hooks in a new worktree
+
+- A new worktree can lack `.husky/_`, and Git then skips pre-commit and pre-push **without a word**. Before the
+  first commit check that it exists; if not, run `pnpm exec husky` once (2027-01-02).

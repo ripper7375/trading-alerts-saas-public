@@ -3797,8 +3797,8 @@ model RemittanceAgentCreditReview {
 }
 
 /// DavinTrade's own treasury movements, imported from exchange and Wise exports for reconciliation
-/// and Thai accounting. Separate from BinanceThLedgerEntry. No money_svc grant and no money-service
-/// mirror until the import ships (Milestone 3 brings both).
+/// and Thai accounting. Separate from BinanceThLedgerEntry. money-service imports the rows (Milestone
+/// 3): money_svc may read and add them, never change them.
 model RemittanceTreasuryLedgerEntry {
   id String @id @default(cuid())
 

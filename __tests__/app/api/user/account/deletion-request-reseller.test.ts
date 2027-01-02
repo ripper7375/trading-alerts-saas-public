@@ -32,6 +32,11 @@ jest.mock('@/lib/db/prisma', () => ({
   },
 }));
 
+// The remittance guard (D-3) has its own suite; here it holds nobody.
+jest.mock('@/lib/remittance/account-guard', () => ({
+  remittanceDeletionBlock: async () => null,
+}));
+
 const mockForward = jest.fn();
 const mockFlag = jest.fn();
 jest.mock('@/lib/operation-service/flags', () => ({

@@ -79,8 +79,8 @@ Full historical details of earlier builds live in
   the web app and both APIs, which only records. Sign-up restriction and detection are switched off. Next: UB-7
   (hardening), not drafted. Design and orders are private (gitignored folder `davintrade-user-ban/`).
 - **Remittance Agent (2027-01-02):** merged: the database (M1a), the config (M1b), the currencies (M2a) and the
-  notice e-mails (M2b PR-1). M2b PR-2 (billing and reminder) is in PR review. Nothing sells a pass yet.
-  Next after PR-2: M3 ([handoff](../../docs/handoffs/remittance-m2b-pr2.md)).
+  notice e-mails and billing (M2b). M3 is in a Draft PR, not merged
+  ([handoff](../../docs/handoffs/remittance-m3.md)). Nothing sells a pass yet. Next: M4a.
 - **Search and AI discovery (2026-12-31):** [PR #737](https://github.com/ripper7375/trading-alerts-saas-public/pull/737)
   added `/what-is-davintrade`, `/llms.txt`, a sitemap and `robots.txt`; all four answered 200
   ([notes](../../docs/ai-search-discovery.md)).
@@ -101,6 +101,16 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2027-01-02 remittance-m3 -->
+
+> **Remittance M3 is in a Draft PR, not merged (2027-01-02), branch `claude/remittance-m3`.**
+> **Needs from Davin:** sign off the merge of PR 765 (`money-service` deploys). Migration `20270102030000` is
+> applied and `REMITTANCE_DETAILS_ENCRYPTION_KEY` is set (checked 2027-01-02). Money and auth choices approved.
+> **Changed & verified:** agent onboarding, wallet ledger, top-ups, withdrawals, treasury import, two step-up
+> audiences, agent guard, third R2 store, deletion guards. Root Jest 32,490 passed, `money-service` 1,995, both type
+> checks, both builds, lint; PostgreSQL 18: money paths 10/10, database rules 14/14.
+> **Unconfirmed / found:** no route has run against a deployed service; locked-deposit release is not built.
+
 <!-- session 2027-01-02 remittance-m2b-pr2 -->
 
 > **Remittance M2b PR-2 is in PR review, not merged (2027-01-02), branch `claude/remittance-m2b-pr2`.**
@@ -112,14 +122,3 @@ Full historical details of earlier builds live in
 > **Unconfirmed / found:** no real webhook or e-mail; expiring remittance orders on card checkout waits for M4a.
 > Existing, from reading the code: a returning customer's invoice that beats the checkout event can get their new
 > card subscription parked as a duplicate.
-
-<!-- session 2027-01-02 remittance-m2b-pr1 -->
-
-> **Remittance M2b PR-1 is committed and in PR review, not merged (2027-01-02), branch `claude/remittance-m2b-pr1`.**
-> **Needs from Davin:** merge it before PR-2, then check `operation-service` is Active with `/health` 200. Approved
-> 2027-01-02: the deviations, and the `TIER_DOWNGRADED` wording and PRO countdown signal wait for a follow-up or PR-2.
-> **Changed & verified:** 8 `REMITTANCE_*` events in `operation-service` with payload checks, 40 e-mail keys in
-> 20 locales and the mirror. Root e-mail tests 1,754 passed, operation-service outbox and e-mail specs 420, both
-> type checks, `nest build`, lint and format clean. Payload contract: `docs/handoffs/remittance-m2b-pr1.md`.
-> **Unconfirmed / found:** no real e-mail sent; translations unread by a native speaker; full `test:ci` and the
-> Next.js build not run here; the design's in-app notices are not built; the links open pages that M4b and M4c build.
