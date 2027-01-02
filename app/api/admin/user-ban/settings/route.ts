@@ -49,6 +49,7 @@ const bodySchema = z
     signupGuard: z.enum(SIGNUP_GUARD_MODES).optional(),
     // The registry knows enforcing modes too; nothing enforces yet, so they are not accepted here.
     mode: z.enum(['off', 'shadow']).optional(),
+    decoyPaths: z.array(z.string().trim().max(200)).max(500).optional(),
     reason: text,
     expectedVersion: z.string().datetime().nullable(),
   })

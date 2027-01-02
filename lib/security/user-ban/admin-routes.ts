@@ -153,6 +153,7 @@ export const ADMIN_API_ROUTES: readonly string[] = [
   '/api/admin/user-ban/step-up',
   '/api/admin/user-ban/summary',
   '/api/admin/user-ban/watchlist',
+  '/api/admin/user-ban/watchlist/[userId]/review',
   '/api/admin/users',
   '/api/admin/users/view-as',
   '/api/disbursement/affiliates/[affiliateId]',

@@ -1,6 +1,6 @@
 /**
- * The tabs of the User Ban console: the case lists, the Watchlist (UB-6a), the sign-up guard's two
- * lists (UB-5c) and Settings (design §11.2, UB3-8).
+ * The tabs of the User Ban console: the case lists, the Watchlist (UB-6a), Statistics (UB-7d1),
+ * the sign-up guard's two lists (UB-5c) and Settings (design §11.2, UB3-8).
  */
 
 import Link from 'next/link';
@@ -8,7 +8,13 @@ import Link from 'next/link';
 import { BAN_TABS, type BanTab } from '@/lib/admin/user-ban/types';
 
 /** The tabs after the case lists. */
-const OTHER_TABS = ['signups', 'watchlist', 'blocklist', 'settings'] as const;
+const OTHER_TABS = [
+  'signups',
+  'watchlist',
+  'statistics',
+  'blocklist',
+  'settings',
+] as const;
 export type OtherBanTab = (typeof OTHER_TABS)[number];
 
 const TAB_LABELS: Record<BanTab | OtherBanTab, string> = {
@@ -18,6 +24,7 @@ const TAB_LABELS: Record<BanTab | OtherBanTab, string> = {
   terminated: 'Terminated',
   signups: 'Blocked signups',
   watchlist: 'Watchlist',
+  statistics: 'Statistics',
   blocklist: 'Block list',
   settings: 'Settings',
 };

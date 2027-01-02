@@ -398,7 +398,9 @@ describe('GET settings', () => {
   });
 
   it('reads no other user_ban row', async () => {
-    mockRows = [row('user_ban.decoy_paths', '["/api/secret-bait"]')];
+    mockRows = [
+      row('user_ban.rule.UB-INJ-001.params', '{"note":"secret-bait"}'),
+    ];
 
     const { body } = await answer(await get());
 
@@ -771,5 +773,55 @@ describe('the step-up of PUT settings', () => {
     expect((await put(change({ undoHours: 9999 }), proof)).status).toBe(400);
 
     expect((await put(body, proof)).status).toBe(200);
+  });
+});
+
+describe('the decoy list (order UB-7d1)', () => {
+  const DECOYS = 'user_ban.decoy_paths';
+
+  it('is empty until it is stored', async () => {
+    const { body } = await answer(await get());
+
+    expect(body.decoyPaths).toEqual({ value: [], source: 'default' });
+  });
+
+  it('is written once per path, with its history row', async () => {
+    const { status, body } = await answer(
+      await put(change({ decoyPaths: ['/api/old-export', '/api/old-export'] }))
+    );
+
+    expect(status).toBe(200);
+    expect(body.changed).toEqual([DECOYS]);
+    expect(mockRows).toMatchObject([
+      { key: DECOYS, value: '["/api/old-export"]', valueType: 'json' },
+    ]);
+    expect(mockHistory[0]).toMatchObject({ configKey: DECOYS });
+  });
+
+  it.each([
+    '/admin/export',
+    'api/export',
+    'https://example.com/api/export',
+    '/api/',
+    '/api/export?all=1',
+    '/api/two words',
+  ])('refuses %s', async (path) => {
+    const { status, body } = await answer(
+      await put(change({ decoyPaths: ['/api/old-export', path] }))
+    );
+
+    expect(status).toBe(400);
+    expect(body.code).toBe('INVALID_VALUE');
+    nothingWritten();
+  });
+
+  it('needs a fresh identity check', async () => {
+    const { status, body } = await answer(
+      await put(change({ decoyPaths: ['/api/old-export'] }), null)
+    );
+
+    expect(status).toBe(401);
+    expect(body.code).toBe('STEP_UP_REQUIRED');
+    nothingWritten();
   });
 });

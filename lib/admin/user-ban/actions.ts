@@ -40,7 +40,8 @@ export type BanServiceAction =
   | 'billing-pause'
   | 'billing-resume'
   | 'allow-signup'
-  | 'remove-block-entry';
+  | 'remove-block-entry'
+  | 'review-signals';
 
 /** The version of the case the admin was looking at (UB3-3). */
 export const expectedVersionSchema = z.number().int().min(0);

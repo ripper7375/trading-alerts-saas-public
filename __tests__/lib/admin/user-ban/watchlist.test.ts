@@ -9,6 +9,7 @@
 const mockSignalFindMany = jest.fn();
 const mockSignalGroupBy = jest.fn();
 const mockUserFindMany = jest.fn();
+const mockReviewFindMany = jest.fn();
 
 jest.mock('server-only', () => ({}));
 jest.mock('@/lib/db/prisma', () => ({
@@ -19,6 +20,9 @@ jest.mock('@/lib/db/prisma', () => ({
       groupBy: (...a: unknown[]) => mockSignalGroupBy(...a),
     },
     user: { findMany: (...a: unknown[]) => mockUserFindMany(...a) },
+    userBanAuditLog: {
+      findMany: (...a: unknown[]) => mockReviewFindMany(...a),
+    },
   },
 }));
 jest.mock('@/lib/redis/client', () => ({
@@ -58,6 +62,7 @@ beforeEach(() => {
   mockSignalFindMany.mockResolvedValue([]);
   mockSignalGroupBy.mockResolvedValue([]);
   mockUserFindMany.mockResolvedValue([]);
+  mockReviewFindMany.mockResolvedValue([]);
 });
 
 describe('listWatchlist', () => {
@@ -289,5 +294,67 @@ describe('listWatchlist', () => {
     const list = await listWatchlist(1);
 
     expect(list.accounts[0]).toMatchObject({ maskedEmail: '(no e-mail)' });
+  });
+});
+
+describe('listWatchlist and reviews (order UB-7d1)', () => {
+  const reviewed = (userId: string, upTo: Date) => ({
+    detail: {
+      userId,
+      verdict: 'false_positive',
+      ruleIds: ['UB-AUTHZ-001'],
+      upTo: upTo.toISOString(),
+      note: 'an ordinary client',
+    },
+  });
+  const signalAt = (userId: string, minute: number, score = 60) => ({
+    ...flagged(userId, 'watch', score),
+    createdAt: at(minute),
+  });
+
+  it('hides an account reviewed up to its newest signal', async () => {
+    mockSignalFindMany.mockResolvedValue([
+      signalAt('u1', 30),
+      signalAt('u2', 20),
+    ]);
+    mockReviewFindMany.mockResolvedValue([reviewed('u1', at(30))]);
+
+    const list = await listWatchlist(1);
+
+    expect(list.total).toBe(1);
+    expect(list.accounts.map((row) => row.userId)).toEqual(['u2']);
+    expect(mockReviewFindMany.mock.calls[0]![0]).toMatchObject({
+      where: { caseId: null, action: 'SIGNALS_REVIEWED' },
+    });
+  });
+
+  it('brings it back with a newer signal, showing only what is newer', async () => {
+    mockSignalFindMany.mockResolvedValue([
+      signalAt('u1', 45, 50),
+      signalAt('u1', 30, 200),
+    ]);
+    mockReviewFindMany.mockResolvedValue([
+      reviewed('u1', at(10)),
+      reviewed('u1', at(30)),
+    ]);
+    mockSignalGroupBy.mockResolvedValue([
+      group('u1', '/api/admin/a', 1, 45, 45),
+    ]);
+
+    const list = await listWatchlist(1);
+
+    expect(list.accounts).toEqual([
+      expect.objectContaining({
+        userId: 'u1',
+        score: 50,
+        signals: 1,
+        lastAt: at(45).toISOString(),
+      }),
+    ]);
+    expect(mockSignalGroupBy.mock.calls[0]![0].where).toEqual({
+      userId: { in: ['u1'] },
+      attributable: true,
+      NOT: [{ userId: 'u1', createdAt: { lte: at(30) } }],
+    });
   });
 });

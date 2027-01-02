@@ -17,6 +17,7 @@ import {
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { RedisService } from '../../redis/redis.service';
 
+import { countingKeysOf } from './detection-keys';
 import { DetectionEngine } from './detection.engine';
 
 const KEYRING = JSON.stringify({
@@ -1235,5 +1236,49 @@ describe('addresses that do not exist (order UB-7c1)', () => {
       mode: 'shadow',
     });
     expect(rows[0]!.evidence).toMatchObject({ verdict: 'would_ban' });
+  });
+});
+
+describe('what a false positive forgets (order UB-7d1)', () => {
+  const digest = (n: number): string => n.toString(16).padStart(64, '0');
+
+  it('names every key the account was counted under', async () => {
+    const { engine, rows, redis } = setup();
+    let at = 0;
+    const send = async (
+      times: number,
+      ruleId: string,
+      evidence: (n: number) => Record<string, string> | undefined = () =>
+        undefined
+    ): Promise<void> => {
+      for (let n = 0; n < times; n += 1) {
+        at += 1;
+        await engine.process(
+          signal('/api/user/password', at, { ruleId, evidence: evidence(n) })
+        );
+      }
+    };
+
+    await send(1, 'UB-AUTHZ-001'); // routes
+    await send(8, 'UB-AUTH-001'); // tries
+    await send(15, 'UB-AUTHZ-002', (n) => ({
+      field: 'alert',
+      valueSha256: digest(n),
+    })); // different objects
+    await send(1, 'UB-AUTHZ-003'); // repeats
+    await send(1, 'UB-INJ-001', () => ({
+      field: 'body.name',
+      valueSha256: digest(1),
+    })); // different values
+    await send(1, 'UB-INJ-006', () => ({
+      field: 'body.name',
+      valueSha256: digest(2),
+    })); // fields of one value
+
+    const counted = [...redis.sets.keys()].filter((key) =>
+      key.includes('user-1')
+    );
+    expect(counted).toHaveLength(7);
+    expect(countingKeysOf('user-1', rows).sort()).toEqual(counted.sort());
   });
 });

@@ -20,6 +20,7 @@ import { DetectionConsumer } from './detection/detection.consumer';
 import { DetectionEngine } from './detection/detection.engine';
 import { DetectionRetentionScheduler } from './detection/detection-retention.scheduler';
 import { ResellerProfileStore } from './reseller-profile.store';
+import { SignalReviewService } from './signal-review.service';
 import { UserBanConfigService } from './user-ban-config.service';
 import { UserBanGateModule } from './user-ban-gate.module';
 import { UserBanController } from './user-ban.controller';
@@ -30,6 +31,7 @@ import { UserBanService } from './user-ban.service';
   controllers: [UserBanController, AppealController],
   providers: [
     UserBanService,
+    SignalReviewService,
     AppealService,
     AppealTicketGuard,
     UserBanConfigService,
