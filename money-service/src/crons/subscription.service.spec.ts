@@ -134,7 +134,12 @@ describe('SubscriptionCronService', () => {
               { dLocalPaymentId: { not: null } },
               {
                 billingProvider: {
-                  in: ['BANK_TRANSFER', 'SKRILL', 'RESELLER_CODE'],
+                  in: [
+                    'BANK_TRANSFER',
+                    'SKRILL',
+                    'RESELLER_CODE',
+                    'REMITTANCE_AGENT',
+                  ],
                 },
                 stripeSubscriptionId: null,
               },
@@ -537,6 +542,7 @@ describe('SubscriptionCronService', () => {
                     'SKRILL',
                     'RESELLER_CODE',
                     'RESELLER_COMP',
+                    'REMITTANCE_AGENT',
                   ],
                 },
                 stripeSubscriptionId: null,

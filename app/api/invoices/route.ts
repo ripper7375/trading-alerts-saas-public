@@ -52,7 +52,7 @@ import {
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 /**
- * Unified invoice item supporting both Stripe and dLocal
+ * Unified invoice item: Stripe invoices and prepaid payments
  */
 interface InvoiceItem {
   id: string;
@@ -63,7 +63,7 @@ interface InvoiceItem {
   status: 'paid' | 'open' | 'failed';
   description: string;
   invoicePdfUrl: string | null;
-  provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER';
+  provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER' | 'REMITTANCE_AGENT';
   planType: string | null;
   hostedInvoiceUrl: string | null; // davintrade-vat-stack: Stripe-hosted invoice page
   taxAmount: number; // davintrade-vat-stack: VAT/GST collected, in `currency`
@@ -132,11 +132,12 @@ export async function GET(
 
     const allInvoices: InvoiceItem[] = [];
 
-    // 1. Prepaid payments: dLocal, and Thai bank transfers (WP-B3). Completed only.
+    // 1. Prepaid payments: dLocal, Thai bank transfers (WP-B3) and remittance
+    // agents. Completed only.
     const dLocalPayments = await prisma.payment.findMany({
       where: {
         userId,
-        provider: { in: ['DLOCAL', 'BANK_TRANSFER'] },
+        provider: { in: ['DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT'] },
         status: 'COMPLETED',
       },
       orderBy: { createdAt: 'desc' },
@@ -144,25 +145,30 @@ export async function GET(
     });
 
     for (const payment of dLocalPayments) {
+      // An unknown value would be a dLocal payment: the query lists three only.
+      const provider =
+        payment.provider === 'BANK_TRANSFER' ||
+        payment.provider === 'REMITTANCE_AGENT'
+          ? payment.provider
+          : 'DLOCAL';
       allInvoices.push({
         id: payment.id,
         date: payment.createdAt.toISOString(),
         amount: roundMoney(Number(payment.amount)),
         currency: payment.currency.toUpperCase(),
-        // amountUSD is the gross list price; the charge was net of discount
-        // (a bank transfer has none).
+        // dLocal's amountUSD is the gross list price; the charge was net of
+        // discount. The other two have no discount.
         amountUsd:
-          payment.provider === 'BANK_TRANSFER'
-            ? roundMoney(Number(payment.amountUSD))
-            : dLocalChargedUsd(payment),
+          provider === 'DLOCAL'
+            ? dLocalChargedUsd(payment)
+            : roundMoney(Number(payment.amountUSD)),
         status: 'paid',
         description: planDescription(payment.planType),
-        // dLocal issues no PDF -- we generate a Stripe-style receipt.
+        // None of them issues a PDF -- we generate a Stripe-style receipt.
         invoicePdfUrl: `/api/invoices/${encodeURIComponent(payment.id)}/receipt${receiptQuery}`,
-        provider:
-          payment.provider === 'BANK_TRANSFER' ? 'BANK_TRANSFER' : 'DLOCAL',
+        provider,
         planType: payment.planType,
-        // davintrade-vat-stack Section 1.1: dLocal markets are flat-rate,
+        // davintrade-vat-stack Section 1.1: these markets are flat-rate,
         // 0% local tax for MVP -- no per-invoice breakdown to surface.
         hostedInvoiceUrl: null,
         taxAmount: 0,

@@ -1124,6 +1124,91 @@ describe('StripeWebhookService', () => {
       expect(prismaMock.user.update).not.toHaveBeenCalled();
     });
 
+    // D-2: a prepaid pass is never billed by Stripe.
+    describe('a prepaid pass on the same Stripe customer (D-2)', () => {
+      const noSubscription = {
+        ...invoice,
+        subscription: null,
+      } as unknown as Stripe.Invoice;
+      const ranOut = new Date(Date.now() - DAY);
+      const pass = (billingProvider: string, row: Record<string, unknown>) => ({
+        status: 'ACTIVE',
+        billingProvider,
+        stripeSubscriptionId: null,
+        expiresAt: ahead,
+        ...row,
+      });
+
+      it.each(['BANK_TRANSFER', 'REMITTANCE_AGENT'])(
+        'leaves a running %s pass untouched when the invoice names no subscription',
+        async (billingProvider) => {
+          sharesCustomer(pass(billingProvider, {}));
+
+          await service.handleInvoiceSucceeded(noSubscription);
+          await service.handleInvoiceFailed(noSubscription);
+
+          expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+          expect(prismaMock.user.update).not.toHaveBeenCalled();
+          expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+        }
+      );
+
+      it.each(['BANK_TRANSFER', 'REMITTANCE_AGENT'])(
+        'leaves a %s pass that ran out, but is not downgraded yet, untouched',
+        async (billingProvider) => {
+          sharesCustomer(pass(billingProvider, { expiresAt: ranOut }));
+
+          await service.handleInvoiceSucceeded(invoice);
+          await service.handleInvoiceFailed(invoice);
+
+          expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+          expect(prismaMock.user.update).not.toHaveBeenCalled();
+          expect(outboxServiceMock.recordInTransaction).not.toHaveBeenCalled();
+        }
+      );
+
+      it('leaves a running remittance pass untouched when the invoice names another subscription', async () => {
+        sharesCustomer(pass('REMITTANCE_AGENT', {}));
+
+        await service.handleInvoiceSucceeded(invoice);
+        await service.handleInvoiceFailed(invoice);
+
+        expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+      });
+
+      it('refuses an invoice with no subscription on a closed pass too', async () => {
+        sharesCustomer(
+          pass('REMITTANCE_AGENT', { status: 'CANCELED', expiresAt: ranOut })
+        );
+
+        await service.handleInvoiceSucceeded(noSubscription);
+
+        expect(prismaMock.subscription.update).not.toHaveBeenCalled();
+      });
+
+      it('still applies to a closed pass: a returning customer whose first invoice arrives first', async () => {
+        sharesCustomer(
+          pass('REMITTANCE_AGENT', { status: 'CANCELED', expiresAt: ranOut })
+        );
+
+        await service.handleInvoiceSucceeded(invoice);
+
+        expect(prismaMock.subscription.update).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not refuse a card row over an invoice with no subscription', async () => {
+        sharesCustomer({
+          status: 'ACTIVE',
+          stripeSubscriptionId: 'sub_kept',
+          expiresAt: ahead,
+        });
+
+        await service.handleInvoiceSucceeded(noSubscription);
+
+        expect(prismaMock.subscription.update).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('still applies to a dead card row: a returning customer whose first invoice arrives first', async () => {
       sharesCustomer({
         status: 'CANCELED',

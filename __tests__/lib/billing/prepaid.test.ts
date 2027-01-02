@@ -19,6 +19,7 @@ import {
   PREPAID_PROVIDERS,
   clearedPrepaidFields,
   customerPrepaidRowsWhere,
+  isNonStripePrepaidRow,
   isPrepaidProvider,
   prepaidProviderOf,
   prepaidRowsWhere,
@@ -32,6 +33,7 @@ describe('isPrepaidProvider', () => {
     'SKRILL',
     'RESELLER_CODE',
     'RESELLER_COMP',
+    'REMITTANCE_AGENT',
   ])('%s is prepaid', (value) => {
     expect(isPrepaidProvider(value)).toBe(true);
   });
@@ -43,13 +45,14 @@ describe('isPrepaidProvider', () => {
     }
   );
 
-  it('lists exactly the five providers', () => {
+  it('lists exactly the six providers', () => {
     expect([...PREPAID_PROVIDERS]).toEqual([
       'DLOCAL',
       'BANK_TRANSFER',
       'SKRILL',
       'RESELLER_CODE',
       'RESELLER_COMP',
+      'REMITTANCE_AGENT',
     ]);
   });
 
@@ -59,6 +62,7 @@ describe('isPrepaidProvider', () => {
       'BANK_TRANSFER',
       'SKRILL',
       'RESELLER_CODE',
+      'REMITTANCE_AGENT',
     ]);
   });
 });
@@ -90,6 +94,18 @@ describe('prepaidProviderOf', () => {
     );
   });
 
+  it('reads billingProvider for a pass bought through a remittance agent', () => {
+    expect(prepaidProviderOf({ billingProvider: 'REMITTANCE_AGENT' })).toBe(
+      'REMITTANCE_AGENT'
+    );
+    expect(
+      prepaidProviderOf({
+        billingProvider: 'REMITTANCE_AGENT',
+        stripeSubscriptionId: 'sub_1',
+      })
+    ).toBeNull();
+  });
+
   it('a live Stripe subscription outranks a non-dLocal prepaid marker', () => {
     expect(
       prepaidProviderOf({
@@ -114,7 +130,13 @@ describe('prepaidRowsWhere', () => {
         { dLocalPaymentId: { not: null } },
         {
           billingProvider: {
-            in: ['BANK_TRANSFER', 'SKRILL', 'RESELLER_CODE', 'RESELLER_COMP'],
+            in: [
+              'BANK_TRANSFER',
+              'SKRILL',
+              'RESELLER_CODE',
+              'RESELLER_COMP',
+              'REMITTANCE_AGENT',
+            ],
           },
           stripeSubscriptionId: null,
         },
@@ -145,7 +167,12 @@ describe('customerPrepaidRowsWhere (renewal reminders)', () => {
         { dLocalPaymentId: { not: null } },
         {
           billingProvider: {
-            in: ['BANK_TRANSFER', 'SKRILL', 'RESELLER_CODE'],
+            in: [
+              'BANK_TRANSFER',
+              'SKRILL',
+              'RESELLER_CODE',
+              'REMITTANCE_AGENT',
+            ],
           },
           stripeSubscriptionId: null,
         },
@@ -164,6 +191,68 @@ describe('customerPrepaidRowsWhere (renewal reminders)', () => {
     const first = customerPrepaidRowsWhere();
     first.OR.length = 0;
     expect(customerPrepaidRowsWhere().OR).toHaveLength(2);
+  });
+});
+
+describe('isNonStripePrepaidRow (D-2: which row a Stripe invoice must not touch)', () => {
+  const pass = (row: Record<string, unknown>) => ({
+    status: 'ACTIVE',
+    billingProvider: 'REMITTANCE_AGENT',
+    stripeSubscriptionId: null,
+    ...row,
+  });
+
+  it.each([
+    'BANK_TRANSFER',
+    'SKRILL',
+    'RESELLER_CODE',
+    'RESELLER_COMP',
+    'REMITTANCE_AGENT',
+  ])('protects an ACTIVE %s pass from any invoice', (billingProvider) => {
+    const row = pass({ billingProvider });
+    expect(isNonStripePrepaidRow(row, 'sub_parked')).toBe(true);
+    expect(isNonStripePrepaidRow(row, null)).toBe(true);
+  });
+
+  it('protects an ACTIVE dLocal pass', () => {
+    const row = { status: 'ACTIVE', dLocalPaymentId: 'dl_1' };
+    expect(isNonStripePrepaidRow(row, 'sub_parked')).toBe(true);
+  });
+
+  it('does not read the end date: a pass that ran out but is still ACTIVE is protected', () => {
+    // The daily downgrade job has not reached it yet.
+    expect(
+      isNonStripePrepaidRow(
+        pass({ expiresAt: new Date('2020-01-01T00:00:00.000Z') }),
+        'sub_parked'
+      )
+    ).toBe(true);
+  });
+
+  it('lets a closed pass take the invoice of a subscription: a returning customer', () => {
+    expect(isNonStripePrepaidRow(pass({ status: 'CANCELED' }), 'sub_new')).toBe(
+      false
+    );
+  });
+
+  it('refuses an invoice with no subscription on a closed pass too', () => {
+    expect(isNonStripePrepaidRow(pass({ status: 'CANCELED' }), null)).toBe(
+      true
+    );
+  });
+
+  it.each([
+    [
+      'a card row with a stale prepaid marker',
+      pass({ stripeSubscriptionId: 'sub_kept' }),
+    ],
+    ['a card row', { status: 'ACTIVE', stripeSubscriptionId: 'sub_kept' }],
+    ['a row with no provider', { status: 'ACTIVE' }],
+    ['no row', null],
+    ['an undefined row', undefined],
+  ])('leaves %s to the other rules', (_label, row) => {
+    expect(isNonStripePrepaidRow(row, null)).toBe(false);
+    expect(isNonStripePrepaidRow(row, 'sub_parked')).toBe(false);
   });
 });
 

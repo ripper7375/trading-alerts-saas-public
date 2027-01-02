@@ -308,7 +308,9 @@ describe('GET /api/admin/analytics/users', () => {
 
       const sql = sqlOfFirstQuery();
       expect(sql).toContain('"paidAt" IS NOT NULL AND "amountTotal" > 0');
-      expect(sql).toContain(`"provider" IN ('DLOCAL', 'BANK_TRANSFER')`);
+      expect(sql).toContain(
+        `"provider" IN ('DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT')`
+      );
       expect(sql).toContain(`"status" = 'COMPLETED'`);
     });
 

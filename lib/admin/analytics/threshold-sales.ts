@@ -115,7 +115,7 @@ export async function getThresholdSalesByIso(): Promise<
       SELECT "country", "currency",
         "amountUSD"::float8 AS amount_usd, "amount"::float8 AS amount_local
       FROM "Payment"
-      WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
+      WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT') AND "status" = 'COMPLETED'
         AND COALESCE("paidAt", "createdAt") >= NOW() - INTERVAL '12 months'
     )
     SELECT

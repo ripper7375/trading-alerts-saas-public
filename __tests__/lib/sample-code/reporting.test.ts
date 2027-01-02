@@ -237,7 +237,7 @@ describe('getSampleFunnelSummary: conversion', () => {
     });
     expect(mockDb.payment.findMany.mock.calls[0]?.[0]?.where).toEqual({
       userId: { in: ['u1'] },
-      provider: { in: ['DLOCAL', 'BANK_TRANSFER'] },
+      provider: { in: ['DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT'] },
       status: 'COMPLETED',
       amountUSD: { gt: 0 },
     });

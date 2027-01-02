@@ -5,7 +5,7 @@
  * to the web reader lib/remittance/config.ts. Like `AffiliateConfigService.chargeFigure`, a figure
  * that cannot be read refuses the request with 503: nothing is ever assumed.
  *
- * No route and no module use this yet (Milestone 2 adds them).
+ * Used by the payment reminder cron (CronsModule). No route uses it yet.
  *
  * @module remittance/remittance-config.service
  */

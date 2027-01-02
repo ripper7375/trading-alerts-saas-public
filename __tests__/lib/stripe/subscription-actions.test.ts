@@ -14,6 +14,7 @@ import {
   allowedActionsOf,
   displayStateOf,
   isPaymentProblem,
+  isPrepaidSubscriptionProvider,
   isResellerSubscriptionProvider,
   providerOf,
   renewsAutomatically,
@@ -280,6 +281,44 @@ describe('reseller providers (Reseller M2)', () => {
     expect(
       allowedActionsOf(facts({ provider: 'RESELLER_COMP', pricingV2: true }))
     ).toEqual([]);
+  });
+});
+
+describe('a remittance agent pass is a prepaid plan (Remittance M2b)', () => {
+  const now = new Date('2026-12-10T00:00:00.000Z');
+  const endsSoon = new Date('2026-12-12T00:00:00.000Z');
+
+  it('providerOf reads REMITTANCE_AGENT, and a live card plan still wins', () => {
+    expect(providerOf({ billingProvider: 'REMITTANCE_AGENT' })).toBe(
+      'REMITTANCE_AGENT'
+    );
+    expect(
+      providerOf({
+        billingProvider: 'REMITTANCE_AGENT',
+        stripeSubscriptionId: 'sub_1',
+      })
+    ).toBe('STRIPE');
+  });
+
+  it('is prepaid, and is not a reseller plan: its price stays visible', () => {
+    expect(isPrepaidSubscriptionProvider('REMITTANCE_AGENT')).toBe(true);
+    expect(isResellerSubscriptionProvider('REMITTANCE_AGENT')).toBe(false);
+    expect(renewsAutomatically({ provider: 'REMITTANCE_AGENT' })).toBe(false);
+  });
+
+  it('is EXPIRING within three days and offers renew_now only', () => {
+    expect(
+      displayStateOf({
+        tier: 'PRO',
+        status: 'ACTIVE',
+        provider: 'REMITTANCE_AGENT',
+        expiresAt: endsSoon,
+        now,
+      })
+    ).toBe('EXPIRING');
+    expect(
+      allowedActionsOf(facts({ provider: 'REMITTANCE_AGENT', pricingV2: true }))
+    ).toEqual(['renew_now']);
   });
 });
 

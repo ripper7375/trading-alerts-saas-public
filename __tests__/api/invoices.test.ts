@@ -233,7 +233,7 @@ describe('GET /api/invoices/[id]/receipt', () => {
       where: {
         id: 'someone-elses',
         userId: 'user-1',
-        provider: { in: ['DLOCAL', 'BANK_TRANSFER'] },
+        provider: { in: ['DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT'] },
         status: 'COMPLETED',
       },
     });
@@ -322,5 +322,63 @@ describe('a Thai bank transfer (WP-B3)', () => {
       where: { reference: 'DT23456789AB' },
       select: { payeeNameShown: true },
     });
+  });
+});
+
+describe('a payment through a remittance agent (Remittance M2b)', () => {
+  const remittancePayment = {
+    id: 'pay_remittance_01',
+    userId: 'user-1',
+    provider: 'REMITTANCE_AGENT',
+    providerPaymentId: 'RMT-MY-20270115-AB12CD',
+    status: 'COMPLETED',
+    createdAt: new Date('2027-01-15T09:00:00.000Z'),
+    paidAt: new Date('2027-01-15T09:00:00.000Z'),
+    amount: 93.4,
+    amountUSD: 20,
+    currency: 'MYR',
+    country: 'MY',
+    paymentMethod: null,
+    planType: 'MONTHLY',
+    duration: 30,
+    discountCode: null,
+    discountAmount: null,
+  };
+
+  beforeEach(() => {
+    mockGetServerSession.mockResolvedValue(SESSION);
+    mockSubscriptionFindUnique.mockResolvedValue(null);
+    mockInvoiceFindMany.mockResolvedValue([]);
+    mockTransferOrderFindUnique.mockReset();
+  });
+
+  it('is listed under its own provider, not as dLocal', async () => {
+    mockPaymentFindMany.mockResolvedValue([remittancePayment]);
+    const { GET } = await import('@/app/api/invoices/route');
+    const body = await (await GET(request() as never)).json();
+    expect(body.invoices[0]).toMatchObject({
+      amount: 93.4,
+      currency: 'MYR',
+      amountUsd: 20,
+      provider: 'REMITTANCE_AGENT',
+      description: 'DavinTrade PRO - Monthly',
+      invoicePdfUrl: '/api/invoices/pay_remittance_01/receipt',
+    });
+  });
+
+  it('has a receipt of its own, with no bank-transfer order look-up', async () => {
+    mockPaymentFindFirst.mockResolvedValue(remittancePayment);
+    mockUserFindUnique.mockResolvedValue({
+      name: 'Buyer',
+      email: 'buyer@example.com',
+    });
+
+    const { GET } = await import('@/app/api/invoices/[id]/receipt/route');
+    const res = await GET(request() as never, {
+      params: Promise.resolve({ id: 'pay_remittance_01' }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(mockTransferOrderFindUnique).not.toHaveBeenCalled();
   });
 });

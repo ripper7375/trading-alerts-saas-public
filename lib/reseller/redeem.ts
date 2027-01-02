@@ -193,7 +193,12 @@ export function codeLast4(code: string): string {
 /** Statuses of a card subscription that is alive or owes money (H-12). */
 const LIVE_CARD_STATUSES = ['ACTIVE', 'TRIALING', 'PAST_DUE', 'UNPAID'];
 /** Providers whose plan is a prepaid purchase this code must not overwrite (H-14). */
-const OTHER_PREPAID_PROVIDERS = ['BANK_TRANSFER', 'SKRILL', 'DLOCAL'];
+const OTHER_PREPAID_PROVIDERS = [
+  'BANK_TRANSFER',
+  'SKRILL',
+  'DLOCAL',
+  'REMITTANCE_AGENT',
+];
 
 //━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // REDEEM

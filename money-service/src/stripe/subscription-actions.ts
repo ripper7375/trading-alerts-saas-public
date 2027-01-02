@@ -30,6 +30,7 @@ export type SubscriptionProvider =
   | 'SKRILL'
   | 'RESELLER_CODE'
   | 'RESELLER_COMP'
+  | 'REMITTANCE_AGENT'
   | null;
 
 /**
@@ -45,7 +46,8 @@ export function isPrepaidSubscriptionProvider(
     provider === 'BANK_TRANSFER' ||
     provider === 'SKRILL' ||
     provider === 'RESELLER_CODE' ||
-    provider === 'RESELLER_COMP'
+    provider === 'RESELLER_COMP' ||
+    provider === 'REMITTANCE_AGENT'
   );
 }
 
@@ -216,8 +218,9 @@ export function renewsAutomatically(
 
 /**
  * Same precedence the billing page has always used: dLocal, then Stripe. A
- * bank-transfer, Skrill or reseller `billingProvider` (WP-P1) counts only on a
- * row that holds no Stripe subscription: a live card plan wins.
+ * bank-transfer, Skrill, reseller or remittance-agent `billingProvider` (WP-P1)
+ * counts only on a row that holds no Stripe subscription: a live card plan
+ * wins.
  */
 export function providerOf(row: {
   dLocalPaymentId?: string | null;
@@ -230,7 +233,8 @@ export function providerOf(row: {
     row.billingProvider === 'BANK_TRANSFER' ||
     row.billingProvider === 'SKRILL' ||
     row.billingProvider === 'RESELLER_CODE' ||
-    row.billingProvider === 'RESELLER_COMP'
+    row.billingProvider === 'RESELLER_COMP' ||
+    row.billingProvider === 'REMITTANCE_AGENT'
   ) {
     return row.billingProvider;
   }

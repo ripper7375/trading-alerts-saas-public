@@ -5,6 +5,7 @@
 
 import type { OutboxService } from '../outbox/outbox.service';
 import type { PrismaService } from '../prisma/prisma.service';
+import { RemittanceConfigService } from '../remittance/remittance-config.service';
 
 import { PaymentReminderService } from './payment-reminder.service';
 
@@ -21,6 +22,10 @@ interface Sent {
 function setup(options: {
   trialists?: Array<{ id: string; trialEndDate: Date }>;
   prepaid?: Array<{ userId: string; expiresAt: Date }>;
+  /** Remittance Agent passes (the dedicated query) */
+  remittance?: Array<{ userId: string; expiresAt: Date }>;
+  /** SystemConfig rows; the price and the length of a pass when not given */
+  settings?: Array<{ key: string; value: string }>;
   /** userIds with a Subscription row */
   subscribed?: string[];
   /** userIds with a slip waiting for review */
@@ -77,8 +82,21 @@ function setup(options: {
     user: {
       findMany: jest.fn().mockResolvedValue(options.trialists ?? []),
     },
+    systemConfig: {
+      findMany: jest.fn().mockResolvedValue(
+        options.settings ?? [
+          { key: 'remittance_monthly_retail_price_usd', value: '23.50' },
+          { key: 'remittance_plan_duration_days', value: '30' },
+        ]
+      ),
+    },
     subscription: {
-      findMany: jest.fn().mockResolvedValue(options.prepaid ?? []),
+      findMany: jest.fn(
+        async ({ where }: { where: { billingProvider: string } }) =>
+          (where.billingProvider === 'REMITTANCE_AGENT'
+            ? options.remittance
+            : options.prepaid) ?? []
+      ),
       findUnique: jest.fn(async ({ where }: { where: { userId: string } }) =>
         (options.subscribed ?? []).includes(where.userId) ? { id: 'sub' } : null
       ),
@@ -107,7 +125,8 @@ function setup(options: {
 
   const service = new PaymentReminderService(
     prisma as unknown as PrismaService,
-    outbox as unknown as OutboxService
+    outbox as unknown as OutboxService,
+    new RemittanceConfigService(prisma as unknown as PrismaService)
   );
   const run = () =>
     service.sendPaymentReminders({
@@ -293,9 +312,135 @@ describe('PaymentReminderService', () => {
       expect(events).toEqual([]);
       // Nothing is recorded either, so it can still go out once the flag is on.
       expect(sent).toEqual([]);
-      expect(prisma.subscription.findMany).not.toHaveBeenCalled();
+      expect(prisma.subscription.findMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            billingProvider: 'BANK_TRANSFER',
+          }),
+        })
+      );
     }
   );
+
+  describe('remittance agent passes (Remittance M2b)', () => {
+    const remittance = (hours: number) => [
+      { userId: 'u9', expiresAt: inHours(hours) },
+    ];
+
+    it.each([
+      [168, 'RENEWAL_7'],
+      [73, 'RENEWAL_7'],
+      [72, 'RENEWAL_3'],
+      [2, 'RENEWAL_3'],
+    ])('with %s hours left sends %s', async (hours, kind) => {
+      const { run, sent, events } = setup({ remittance: remittance(hours) });
+
+      await expect(run()).resolves.toEqual({ sent: 1, errors: [] });
+
+      expect(sent).toEqual([
+        { userId: 'u9', kind, periodEndsAt: inHours(hours) },
+      ]);
+      expect(events).toEqual([
+        {
+          aggregateType: 'User',
+          aggregateId: 'u9',
+          eventType: 'REMITTANCE_RENEWAL_REMINDER',
+          // The contract with operation-service: numbers and an ISO date, and
+          // nothing about the fee or the settlement.
+          payload: {
+            priceUsd: 23.5,
+            durationDays: 30,
+            expiresAt: inHours(hours).toISOString(),
+          },
+        },
+      ]);
+    });
+
+    it('asks only for live remittance periods expiring within 7 days', async () => {
+      const { run, prisma } = setup({});
+      await run();
+      expect(prisma.subscription.findMany).toHaveBeenCalledWith({
+        where: {
+          status: 'ACTIVE',
+          billingProvider: 'REMITTANCE_AGENT',
+          stripeSubscriptionId: null,
+          expiresAt: { gt: NOW, lte: inHours(168) },
+        },
+        select: { userId: true, expiresAt: true },
+      });
+    });
+
+    it.each([{}, { TH_TRANSFER_ENABLED: 'false' }])(
+      'is sent with the transfer flag off (%o): it does not link that page',
+      async (env) => {
+        const { run, events } = setup({ remittance: remittance(48), env });
+        await run();
+        expect(events).toHaveLength(1);
+      }
+    );
+
+    it('reads no setting when no pass is about to end', async () => {
+      const { run, prisma } = setup({ settings: [] });
+      await expect(run()).resolves.toEqual({ sent: 0, errors: [] });
+      expect(prisma.systemConfig.findMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no price', [{ key: 'remittance_plan_duration_days', value: '30' }]],
+      [
+        'no duration',
+        [{ key: 'remittance_monthly_retail_price_usd', value: '23.50' }],
+      ],
+      [
+        'a duration out of bounds',
+        [
+          { key: 'remittance_monthly_retail_price_usd', value: '23.50' },
+          { key: 'remittance_plan_duration_days', value: '90' },
+        ],
+      ],
+    ])('sends and records nothing with %s', async (_label, settings) => {
+      const { run, sent, events } = setup({
+        remittance: remittance(48),
+        settings,
+      });
+
+      const result = await run();
+
+      expect(result.sent).toBe(0);
+      expect(result.errors).toEqual([
+        expect.stringContaining('Remittance renewal reminders skipped'),
+      ]);
+      // Nothing is recorded, so a later run still sends it.
+      expect(sent).toEqual([]);
+      expect(events).toEqual([]);
+    });
+
+    it('still sends the other reminders when the settings are missing', async () => {
+      const { run, events } = setup({
+        prepaid: [{ userId: 'u2', expiresAt: inHours(48) }],
+        remittance: remittance(48),
+        settings: [],
+      });
+      await run();
+      expect(events.map((event) => event.aggregateId)).toEqual(['u2']);
+    });
+
+    it('is sent once per period, however often the job runs', async () => {
+      const { run, events } = setup({ remittance: remittance(48) });
+      await run();
+      await run();
+      expect(events).toHaveLength(1);
+    });
+
+    it('says nothing while a transfer slip of that user waits for review', async () => {
+      const { run, events } = setup({
+        remittance: remittance(48),
+        inReview: ['u9'],
+      });
+      await run();
+      expect(events).toEqual([]);
+    });
+  });
 
   describe('free sample trials (M3)', () => {
     const trialEndDate = inHours(48);

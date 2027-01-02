@@ -41,7 +41,7 @@ import {
   cadenceForPlanType,
   type PlanCadence,
 } from './plan-cadence';
-import { clearedPrepaidFields } from './prepaid';
+import { clearedPrepaidFields, isNonStripePrepaidRow } from './prepaid';
 import { StripeService } from './stripe.service';
 import { getTrialDays } from './trial-days';
 import { isPricingV2Enabled } from './pricing-flag';
@@ -414,7 +414,8 @@ export class StripeWebhookService {
 
         // A card plan now exists, so an unpaid bank-transfer order must not be
         // paid as well. One already in review stays for the admin, whose
-        // approval refuses a live card subscription.
+        // approval refuses a live card subscription. Unpaid remittance orders
+        // get the same in Milestone 4a, with the release of their float.
         await tx.transferOrder.updateMany({
           where: { userId, status: 'AWAITING_SLIP' },
           data: { status: 'EXPIRED' },
@@ -688,8 +689,8 @@ export class StripeWebhookService {
   /**
    * The subscription row an invoice belongs to (H-12), as
    * lib/stripe/webhook-handlers.ts: by the invoice's own Stripe subscription id
-   * first, else by Stripe customer id, where the caller's provider guard then
-   * skips a reseller row.
+   * first, else by Stripe customer id. A prepaid pass is never returned that
+   * way (D-2), and the caller's provider guard then skips a closed reseller row.
    */
   private async findSubscriptionForInvoice(
     invoice: Stripe.Invoice,
@@ -722,6 +723,13 @@ export class StripeWebhookService {
         '[Webhook] Ignoring the invoice of a subscription the account does not hold',
         { subscriptionId: stripeSubscriptionId }
       );
+      return null;
+    }
+    // D-2: a prepaid pass is never billed by Stripe.
+    if (isNonStripePrepaidRow(byCustomer, stripeSubscriptionId)) {
+      logger.warn('[Webhook] Ignoring a Stripe invoice for a prepaid pass', {
+        userId: byCustomer?.userId,
+      });
       return null;
     }
     return byCustomer;

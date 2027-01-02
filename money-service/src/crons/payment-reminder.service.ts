@@ -9,6 +9,10 @@
  *   moments, with its own event: its mail offers a PRO pass or a plan. Not in
  *   its first 24 hours: a short sample is inside a window the moment it starts.
  * - **Renewal of a bank-transfer period**, 7 and 3 days before it expires.
+ * - **Renewal of a Remittance Agent pass**, at the same two moments, with its
+ *   own event: the payload carries today's retail price and pass length, which
+ *   the e-mail prints. With either setting unreadable nothing is sent or
+ *   recorded (fail-closed).
  *
  * This job only decides. In one transaction it records the send in
  * `ReminderSend` (unique per user, kind and the period it is about, so a retry
@@ -19,10 +23,11 @@
  * - **A slip waiting 12 hours or more** is reported to the operator: the
  *   customer has paid, and a no-card trial keeps PRO for only 24 hours.
  *
- * The LINE-trial and renewal reminders are off with `TH_TRANSFER_ENABLED`: they
- * link to the transfer page, which does not exist while the flag is off. The
- * sample reminder is not (it has no link to that page), and neither is the slip
- * alert: a slip already sent still has to be decided.
+ * The LINE-trial and bank-transfer renewal reminders are off with
+ * `TH_TRANSFER_ENABLED`: they link to the transfer page, which does not exist
+ * while the flag is off. The sample and remittance reminders are not (they have
+ * no link to that page), and neither is the slip alert: a slip already sent
+ * still has to be decided.
  *
  * @module crons/payment-reminder.service
  */
@@ -32,6 +37,7 @@ import { Injectable } from '@nestjs/common';
 import { logger } from '../common/logger.util';
 import { OutboxService } from '../outbox/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RemittanceConfigService } from '../remittance/remittance-config.service';
 
 const HOUR_MS = 60 * 60 * 1000;
 const TRIAL_DAY5_MS = 72 * HOUR_MS;
@@ -66,8 +72,9 @@ interface Reminder {
   eventType:
     | 'TRIAL_ENDING_REMINDER'
     | 'SAMPLE_TRIAL_ENDING_REMINDER'
-    | 'PREPAID_EXPIRING_REMINDER';
-  payload: Record<string, string>;
+    | 'PREPAID_EXPIRING_REMINDER'
+    | 'REMITTANCE_RENEWAL_REMINDER';
+  payload: Record<string, string | number>;
 }
 
 function isDuplicate(error: unknown): boolean {
@@ -78,7 +85,8 @@ function isDuplicate(error: unknown): boolean {
 export class PaymentReminderService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly outboxService: OutboxService
+    private readonly outboxService: OutboxService,
+    private readonly remittanceConfig: RemittanceConfigService
   ) {}
 
   async sendPaymentReminders(
@@ -90,6 +98,7 @@ export class PaymentReminderService {
     const transferOpen = env['TH_TRANSFER_ENABLED'] === 'true';
     await this.remindTrials(now, transferOpen, result);
     if (transferOpen) await this.remindRenewals(now, result);
+    await this.remindRemittanceRenewals(now, result);
 
     logger.info('Payment reminders completed', {
       sent: result.sent,
@@ -239,6 +248,67 @@ export class PaymentReminderService {
         periodEndsAt: expiresAt,
         eventType: 'PREPAID_EXPIRING_REMINDER',
         payload: { expiresAt: expiresAt.toISOString() },
+      }));
+    }
+  }
+
+  /**
+   * `aggregateId` is the buyer's user id and the payload is exactly what
+   * operation-service reads (docs/handoffs/remittance-m2b-pr1.md): the retail
+   * price, the pass length and the end date, never the fee or a settlement
+   * figure. The settings are read only when a pass is about to end.
+   */
+  private async remindRemittanceRenewals(
+    now: Date,
+    result: PaymentRemindersResult
+  ): Promise<void> {
+    const periods = await this.prisma.subscription.findMany({
+      where: {
+        status: 'ACTIVE',
+        billingProvider: 'REMITTANCE_AGENT',
+        stripeSubscriptionId: null,
+        expiresAt: {
+          gt: now,
+          lte: new Date(now.getTime() + RENEWAL_FIRST_MS),
+        },
+      },
+      select: { userId: true, expiresAt: true },
+    });
+    if (periods.length === 0) return;
+
+    let priceUsd: number;
+    let durationDays: number;
+    try {
+      priceUsd = await this.remittanceConfig.requireSetting(
+        'monthlyRetailPriceUsd'
+      );
+      durationDays =
+        await this.remittanceConfig.requireSetting('planDurationDays');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      result.errors.push(`Remittance renewal reminders skipped: ${message}`);
+      logger.error('Remittance renewal reminders skipped', {
+        waiting: periods.length,
+        error: message,
+      });
+      return;
+    }
+
+    for (const period of periods) {
+      const expiresAt = period.expiresAt;
+      if (!expiresAt) continue;
+      const left = expiresAt.getTime() - now.getTime();
+
+      await this.attempt(period.userId, result, async () => ({
+        userId: period.userId,
+        kind: left <= RENEWAL_SECOND_MS ? 'RENEWAL_3' : 'RENEWAL_7',
+        periodEndsAt: expiresAt,
+        eventType: 'REMITTANCE_RENEWAL_REMINDER',
+        payload: {
+          priceUsd,
+          durationDays,
+          expiresAt: expiresAt.toISOString(),
+        },
       }));
     }
   }

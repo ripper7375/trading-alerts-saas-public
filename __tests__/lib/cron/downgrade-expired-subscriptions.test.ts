@@ -186,6 +186,7 @@ describe('Downgrade Expired Subscriptions Cron', () => {
                     'SKRILL',
                     'RESELLER_CODE',
                     'RESELLER_COMP',
+                    'REMITTANCE_AGENT',
                   ],
                 },
                 stripeSubscriptionId: null,

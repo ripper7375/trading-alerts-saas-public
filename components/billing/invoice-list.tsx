@@ -38,7 +38,7 @@ export interface Invoice {
   currency: string;
   /** USD value of the charge, for the indicative conversion; null if unknown. */
   amountUsd: number | null;
-  provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER';
+  provider: 'STRIPE' | 'DLOCAL' | 'BANK_TRANSFER' | 'REMITTANCE_AGENT';
   status: 'paid' | 'open' | 'failed';
   description: string;
   invoicePdfUrl: string | null;

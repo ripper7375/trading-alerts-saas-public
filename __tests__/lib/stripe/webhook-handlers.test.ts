@@ -1588,6 +1588,99 @@ describe('Stripe Webhook Handlers', () => {
       expect(mockUserUpdate).not.toHaveBeenCalled();
     });
 
+    // D-2: a prepaid pass is never billed by Stripe.
+    describe('a prepaid pass on the same Stripe customer (D-2)', () => {
+      const noSubscription = {
+        ...invoice,
+        subscription: null,
+      } as unknown as Stripe.Invoice;
+      const ranOut = new Date(Date.now() - DAY);
+      const pass = (billingProvider: string, row: Record<string, unknown>) => ({
+        status: 'ACTIVE',
+        billingProvider,
+        stripeSubscriptionId: null,
+        expiresAt: ahead,
+        ...row,
+      });
+
+      it.each(['BANK_TRANSFER', 'REMITTANCE_AGENT'])(
+        'leaves a running %s pass untouched when the invoice names no subscription',
+        async (billingProvider) => {
+          sharesCustomer(pass(billingProvider, {}));
+
+          await handleInvoiceSucceeded(noSubscription);
+          await handleInvoiceFailed(noSubscription);
+
+          expect(mockSubscriptionUpdate).not.toHaveBeenCalled();
+          expect(mockUserUpdate).not.toHaveBeenCalled();
+          expect(mockSendPaymentReceiptEmail).not.toHaveBeenCalled();
+          expect(mockSendPaymentFailedEmail).not.toHaveBeenCalled();
+          expect(mockInvoiceUpsert).not.toHaveBeenCalled();
+        }
+      );
+
+      it.each(['BANK_TRANSFER', 'REMITTANCE_AGENT'])(
+        'leaves a %s pass that ran out, but is not downgraded yet, untouched',
+        async (billingProvider) => {
+          sharesCustomer(pass(billingProvider, { expiresAt: ranOut }));
+
+          await handleInvoiceSucceeded(invoice);
+          await handleInvoiceFailed(invoice);
+
+          expect(mockSubscriptionUpdate).not.toHaveBeenCalled();
+          expect(mockUserUpdate).not.toHaveBeenCalled();
+          expect(mockSendPaymentReceiptEmail).not.toHaveBeenCalled();
+          expect(mockSendPaymentFailedEmail).not.toHaveBeenCalled();
+          expect(mockInvoiceUpsert).not.toHaveBeenCalled();
+        }
+      );
+
+      it('leaves a running remittance pass untouched when the invoice names another subscription', async () => {
+        sharesCustomer(pass('REMITTANCE_AGENT', {}));
+
+        await handleInvoiceSucceeded(invoice);
+        await handleInvoiceFailed(invoice);
+
+        expect(mockSubscriptionUpdate).not.toHaveBeenCalled();
+      });
+
+      it('refuses an invoice with no subscription on a closed pass too', async () => {
+        sharesCustomer(
+          pass('REMITTANCE_AGENT', { status: 'CANCELED', expiresAt: ranOut })
+        );
+
+        await handleInvoiceSucceeded(noSubscription);
+
+        expect(mockSubscriptionUpdate).not.toHaveBeenCalled();
+      });
+
+      it('still applies to a closed pass: a returning customer whose first invoice arrives first', async () => {
+        mockUserUpdate.mockResolvedValue({});
+        mockSubscriptionUpdate.mockResolvedValue({});
+        sharesCustomer(
+          pass('REMITTANCE_AGENT', { status: 'CANCELED', expiresAt: ranOut })
+        );
+
+        await handleInvoiceSucceeded(invoice);
+
+        expect(mockSubscriptionUpdate).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not refuse a card row over an invoice with no subscription', async () => {
+        mockUserUpdate.mockResolvedValue({});
+        mockSubscriptionUpdate.mockResolvedValue({});
+        sharesCustomer({
+          status: 'ACTIVE',
+          stripeSubscriptionId: 'sub_kept',
+          expiresAt: ahead,
+        });
+
+        await handleInvoiceSucceeded(noSubscription);
+
+        expect(mockSubscriptionUpdate).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('still applies to a dead card row: a returning customer whose first invoice arrives first', async () => {
       // earlier tests leave rejecting mocks behind (clearAllMocks keeps them)
       mockUserUpdate.mockResolvedValue({});

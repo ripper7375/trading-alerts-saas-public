@@ -15,6 +15,30 @@ import { currentExpiryOf, stackedExpiry } from '@/lib/dlocal/stacked-expiry';
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse('2026-10-21T12:00:00.000Z');
 
+describe('currentExpiryOf: a remittance agent pass stacks (Remittance M2b)', () => {
+  const end = new Date(NOW + 12 * DAY);
+  const row = {
+    status: 'ACTIVE',
+    billingProvider: 'REMITTANCE_AGENT',
+    stripeSubscriptionId: null,
+    expiresAt: end,
+  };
+
+  it('counts the days left of an ACTIVE pass', () => {
+    expect(currentExpiryOf(row)).toEqual(end);
+    expect(stackedExpiry(currentExpiryOf(row), 30, NOW).getTime()).toBe(
+      NOW + 42 * DAY
+    );
+  });
+
+  it('counts nothing once the pass is closed or a card plan owns the row', () => {
+    expect(currentExpiryOf({ ...row, status: 'CANCELED' })).toBeNull();
+    expect(
+      currentExpiryOf({ ...row, stripeSubscriptionId: 'sub_1' })
+    ).toBeNull();
+  });
+});
+
 describe('stackedExpiry (D6: max(now, current expiry) + duration)', () => {
   it('an early renewal keeps the days left: 10 days left + 30 days', () => {
     const current = new Date(NOW + 10 * DAY);

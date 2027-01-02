@@ -78,7 +78,7 @@ describe('heldPlanKindOf', () => {
     ).toBe('PARTNER_COMP');
   });
 
-  it.each(['BANK_TRANSFER', 'SKRILL', 'RESELLER_CODE'])(
+  it.each(['BANK_TRANSFER', 'SKRILL', 'RESELLER_CODE', 'REMITTANCE_AGENT'])(
     'a running %s plan is PREPAID',
     (billingProvider) => {
       expect(

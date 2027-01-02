@@ -40,6 +40,7 @@ const PREPAID_PROVIDERS: readonly string[] = [
   'BANK_TRANSFER',
   'SKRILL',
   'RESELLER_CODE',
+  'REMITTANCE_AGENT',
 ];
 
 export type HeldPlanKind = 'CARD' | 'PARTNER_COMP' | 'PREPAID';

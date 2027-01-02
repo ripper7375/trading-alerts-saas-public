@@ -129,7 +129,7 @@ async function fetchUsersAnalytics(): Promise<UsersAnalyticsResponse> {
         WHERE "paidAt" IS NOT NULL AND "amountTotal" > 0
         UNION ALL
         SELECT "userId", COALESCE("paidAt", "createdAt") AS paid_at FROM "Payment"
-        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
+        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT') AND "status" = 'COMPLETED'
           AND "amountUSD" > 0
       ),
       first_paid AS (
@@ -189,7 +189,7 @@ async function fetchUsersAnalytics(): Promise<UsersAnalyticsResponse> {
         WHERE "paidAt" IS NOT NULL AND "amountTotal" > 0
         UNION ALL
         SELECT "userId", COALESCE("paidAt", "createdAt") AS paid_at FROM "Payment"
-        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
+        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT') AND "status" = 'COMPLETED'
           AND "amountUSD" > 0
       )
       SELECT COUNT(*)::int AS retained FROM (

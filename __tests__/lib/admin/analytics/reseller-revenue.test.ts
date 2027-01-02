@@ -63,10 +63,12 @@ describe('lib/admin/analytics/revenue.ts SQL', () => {
     }
   );
 
-  it('still counts Stripe invoices, dLocal and bank transfers exactly as before', () => {
+  it('still counts Stripe invoices, dLocal, bank transfers and remittance payments', () => {
     expect(revenue.match(/FROM "Invoice"/g)).toHaveLength(2);
     expect(
-      revenue.match(/"provider" IN \('DLOCAL', 'BANK_TRANSFER'\)/g)
+      revenue.match(
+        /"provider" IN \('DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT'\)/g
+      )
     ).toHaveLength(2);
   });
 
