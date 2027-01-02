@@ -53,7 +53,9 @@ function readCommand(
   return { parts, rest: data.subarray(at) };
 }
 
-export async function startRedisServerFake(): Promise<RedisServerFake> {
+export async function startRedisServerFake({
+  clientReplyDelayMs = 0,
+} = {}): Promise<RedisServerFake> {
   const log: RedisLogEntry[] = [];
   const sockets = new Set<Socket>();
   let accepted = 0;
@@ -67,17 +69,31 @@ export async function startRedisServerFake(): Promise<RedisServerFake> {
     socket.on('close', () => sockets.delete(socket));
     socket.on('error', () => socket.destroy());
 
+    // Replies leave in the order the commands arrived, as Redis sends them: a delayed one holds
+    // back every reply after it.
+    let sent = Promise.resolve();
+    const send = (data: string): void => {
+      sent = sent.then(() => void socket.write(data));
+    };
+
     function reply(command: string, args: string[]): void {
+      if (command === 'client' && clientReplyDelayMs > 0) {
+        sent = sent.then(
+          () =>
+            new Promise((resolve) => setTimeout(resolve, clientReplyDelayMs))
+        );
+      }
       if (command === 'info') {
-        socket.write(bulk('loading:0\r\n'));
+        send(bulk('loading:0\r\n'));
         return;
       }
       if (command === 'ping') {
-        socket.write('+PONG\r\n');
+        send('+PONG\r\n');
         return;
       }
       if (command === 'quit') {
-        socket.end('+OK\r\n');
+        send('+OK\r\n');
+        sent = sent.then(() => void socket.end());
         return;
       }
       if (/^p?(un)?subscribe$/.test(command)) {
@@ -86,11 +102,11 @@ export async function startRedisServerFake(): Promise<RedisServerFake> {
           if (command.endsWith('unsubscribe')) set.delete(name);
           else set.add(name);
           const count = channels.size + patterns.size;
-          socket.write(`*3\r\n${bulk(command)}${bulk(name)}:${count}\r\n`);
+          send(`*3\r\n${bulk(command)}${bulk(name)}:${count}\r\n`);
         }
         return;
       }
-      socket.write('+OK\r\n');
+      send('+OK\r\n');
     }
 
     socket.on('data', (chunk: Buffer) => {
