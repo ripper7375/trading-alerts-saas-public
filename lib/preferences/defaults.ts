@@ -21,7 +21,7 @@ export type TimeFormat = '12h' | '24h';
 export type ProfileVisibility = 'public' | 'private' | 'connections';
 
 /**
- * The 12 country prefixes supported by the locale system
+ * The country prefixes supported by the locale system
  * (seed-code's `lib/country-config.ts` is the source of truth for the
  * full per-country bundle — this list exists here only so the stored
  * `countryCode` preference can be validated server-side).
@@ -44,6 +44,9 @@ export const SUPPORTED_COUNTRY_CODES = [
   'KR',
   'BR',
   'MY',
+  'PH',
+  'MX',
+  'CL',
 ] as const;
 
 export type SupportedCountryCode = (typeof SUPPORTED_COUNTRY_CODES)[number];

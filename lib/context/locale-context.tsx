@@ -14,7 +14,6 @@ import { usePathname } from 'next/navigation';
 import { useDisplayUsdRates } from '@/lib/fx/use-display-usd-rates';
 import { useIsServerOrHydrating } from '@/lib/hooks/useIsServerOrHydrating';
 import {
-  SUPPORTED_COUNTRIES,
   getCountryByCode,
   formatCurrencyAmount,
   isSupportedCurrency,
@@ -206,13 +205,9 @@ function resolveServerPreferences({
   'initialPreferences' | 'initialLocale'
 >): LocalePreferences {
   if (initialPreferences) return initialPreferences;
-  if (initialLocale) {
-    const match = Object.values(SUPPORTED_COUNTRIES).find(
-      (c) => c.language === initialLocale
-    );
-    if (match) return preferencesFromCountry(match);
-  }
-  return defaultPreferences;
+  // The language's pinned primary country, never the first row that speaks it:
+  // Mexico and Chile also speak Spanish, and `es` is priced in euros.
+  return preferencesForLanguage(initialLocale) ?? defaultPreferences;
 }
 
 /**

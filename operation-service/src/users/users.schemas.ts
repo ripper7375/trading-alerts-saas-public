@@ -26,7 +26,7 @@ export const updateProfileSchema = z.object({
 
 /**
  * Mirrors `lib/preferences/defaults.ts`'s `SUPPORTED_COUNTRY_CODES`
- * verbatim (the 12 country prefixes the locale system supports).
+ * verbatim (the country prefixes the locale system supports).
  */
 export const SUPPORTED_COUNTRY_CODES = [
   'GB',
@@ -46,6 +46,9 @@ export const SUPPORTED_COUNTRY_CODES = [
   'KR',
   'BR',
   'MY',
+  'PH',
+  'MX',
+  'CL',
 ] as const;
 
 export const updatePreferencesSchema = z.object({
