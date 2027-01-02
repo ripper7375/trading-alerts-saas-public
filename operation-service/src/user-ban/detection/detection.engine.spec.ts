@@ -947,3 +947,153 @@ describe('signals from the services (order UB-6d1)', () => {
     }
   );
 });
+
+describe('addresses that do not exist (order UB-7c1)', () => {
+  /** The keyed value an emitter sends for the address with this number. */
+  const digest = (n: number): string => n.toString(16).padStart(64, '0');
+
+  function unknown(
+    n: number,
+    at = 0,
+    over: Record<string, unknown> = {}
+  ): string {
+    return signal('/api/[...unknown]', at, {
+      ruleId: 'UB-REC-001',
+      ctx: {
+        method: 'GET',
+        route: '/api/[...unknown]',
+        status: 404,
+        fetchSite: 'same-origin',
+      },
+      evidence: { field: 'path', valueSha256: digest(n) },
+      ...over,
+    });
+  }
+
+  /** Different addresses `first`..`first + count - 1`, one a second from `from`. */
+  async function visit(
+    engine: DetectionEngine,
+    count: number,
+    first = 0,
+    from = 0,
+    over: Record<string, unknown> = {}
+  ): Promise<string[]> {
+    const results: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      results.push(await engine.process(unknown(first + i, from + i, over)));
+    }
+    return results;
+  }
+
+  it('stores nothing and adds no points for eleven different addresses', async () => {
+    const { engine, rows, redis } = setup();
+    const results = await visit(engine, 11);
+    expect(new Set(results)).toEqual(new Set(['counted']));
+    expect(rows).toHaveLength(0);
+    expect(redis.sets.has('ub:score:user-1')).toBe(false);
+  });
+
+  it('records the twelfth within five minutes, as MEDIUM', async () => {
+    const { engine, rows } = setup();
+    const results = await visit(engine, 12);
+    expect(results[11]).toBe('stored');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: 'user-1',
+      ruleId: 'UB-REC-001',
+      severity: 'MEDIUM',
+      points: 15,
+      route: '/api/[...unknown]',
+    });
+    expect(rows[0]!.evidence).toMatchObject({
+      field: 'path',
+      attempts: 12,
+      score: 15,
+      verdict: 'none',
+    });
+  });
+
+  it('records the thirtieth as HIGH, and no step twice', async () => {
+    const { engine, rows } = setup();
+    await visit(engine, 29);
+    expect(rows.map((row) => row.severity)).toEqual(['MEDIUM']);
+    await visit(engine, 1, 29, 29);
+    expect(rows.map((row) => row.severity)).toEqual(['MEDIUM', 'HIGH']);
+    expect(rows[1]!.points).toBe(40);
+    await visit(engine, 60, 100, 30);
+    expect(rows).toHaveLength(2);
+  });
+
+  it('counts one address once, however often it is asked for', async () => {
+    const { engine, rows } = setup();
+    await visit(engine, 11);
+    for (let i = 0; i < 40; i += 1) {
+      await engine.process(unknown(0, 20 + i));
+    }
+    expect(rows).toHaveLength(0);
+  });
+
+  it('does not count addresses asked for more than five minutes ago', async () => {
+    const { engine, rows } = setup();
+    await visit(engine, 11);
+    await visit(engine, 1, 11, 320);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('counts them apart from the objects an account was refused', async () => {
+    const { engine, rows } = setup();
+    await visit(engine, 8);
+    for (let i = 0; i < 8; i += 1) {
+      await engine.process(
+        signal('/api/alerts/[id]', 20 + i, {
+          ruleId: 'UB-AUTHZ-002',
+          evidence: { field: 'alert', valueSha256: digest(100 + i) },
+        })
+      );
+    }
+    expect(rows).toHaveLength(0);
+  });
+
+  it('stores nothing for requests that are charged to nobody', async () => {
+    const { engine, rows, redis } = setup();
+    await visit(engine, 40, 0, 0, { userId: null, attributable: false });
+    expect(rows).toHaveLength(0);
+    expect(redis.sets.size).toBe(0);
+  });
+
+  it('can be switched off by its family or by the rule', async () => {
+    for (const config of [
+      { ...SHADOW, 'user_ban.mode.family.REC': 'off' },
+      { ...SHADOW, 'user_ban.rule.UB-REC-001.enabled': 'false' },
+    ]) {
+      const { engine, rows } = setup(config);
+      await visit(engine, 40);
+      expect(rows).toHaveLength(0);
+    }
+  });
+
+  it('keeps a single write to a decoy address as CRITICAL, which would ban', async () => {
+    const { engine, rows } = setup();
+    await expect(
+      engine.process(
+        signal('/api/some-decoy', 0, {
+          ruleId: 'UB-HP-001',
+          ctx: {
+            method: 'POST',
+            route: '/api/some-decoy',
+            status: 404,
+            fetchSite: 'same-origin',
+          },
+        })
+      )
+    ).resolves.toBe('stored');
+    expect(rows[0]).toMatchObject({
+      userId: 'user-1',
+      ruleId: 'UB-HP-001',
+      severity: 'CRITICAL',
+      points: 100,
+      mode: 'shadow',
+    });
+    expect(rows[0]!.evidence).toMatchObject({ verdict: 'would_ban' });
+  });
+});

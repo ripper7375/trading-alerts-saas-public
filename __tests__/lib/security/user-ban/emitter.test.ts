@@ -56,6 +56,7 @@ jest.mock('@/lib/redis/client', () => ({
 }));
 
 import {
+  detectionIsOn,
   emitSignal,
   forgetDetectionSettings,
   type SignalDraft,
@@ -198,12 +199,13 @@ describe('the caps', () => {
     expect(mockXadd).toHaveBeenCalledTimes(20);
   });
 
-  // UB-CODE-001 rises at 60 tries in ten minutes (order UB-6c1) and UB-AUTHZ-002 at 40 objects in
-  // five (order UB-6c2), so one burst must reach each.
+  // Some rules need more in one window than the usual cap lets through (orders UB-6c1, UB-6c2,
+  // UB-7c1), so theirs is higher.
   it.each([
     ['UB-AUTH-001', 20],
     ['UB-CODE-001', 60],
     ['UB-AUTHZ-002', 60],
+    ['UB-REC-001', 60],
   ] as const)(
     'publishes at most %s signals: %i a minute for one account',
     async (ruleId, cap) => {
@@ -222,6 +224,34 @@ describe('the caps', () => {
   it('keeps no address in clear in a counter key', async () => {
     await emitSignal(draft());
     expect([...mockCounters.keys()].join()).not.toContain('203.0.113.7');
+  });
+});
+
+describe('asking whether a rule is recorded', () => {
+  it.each([
+    ['on, when the mode runs detection', {}, true],
+    ['off, when there is no mode row', { 'user_ban.mode': 'off' }, false],
+    [
+      'off, when the family is off',
+      { 'user_ban.mode.family.REC': 'off' },
+      false,
+    ],
+    [
+      'off, when the rule is switched off',
+      { 'user_ban.rule.UB-REC-001.enabled': 'false' },
+      false,
+    ],
+  ])('says %s', async (_name, rows, on) => {
+    config({ 'user_ban.mode': 'shadow', ...rows } as Record<string, string>);
+    await expect(detectionIsOn('UB-REC-001')).resolves.toBe(on);
+    expect(mockCounters.size).toBe(0);
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('reads the settings once, also for the signal that follows', async () => {
+    await detectionIsOn('UB-AUTHZ-001');
+    await emitSignal(draft());
+    expect(mockConfigRows).toHaveBeenCalledTimes(1);
   });
 });
 

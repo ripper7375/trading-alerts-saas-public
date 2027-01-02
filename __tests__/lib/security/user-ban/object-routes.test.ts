@@ -16,6 +16,7 @@ const API = join(__dirname, '..', '..', '..', '..', 'app', 'api');
 
 /** Routes with an id in their path that report nothing, and why. */
 const NOT_REPORTED: Record<string, string> = {
+  '/api/[...unknown]': 'addresses no other route answers, no object id',
   '/api/affiliate/dashboard/resources/[id]/copy':
     'marketing files every affiliate may use',
   '/api/affiliate/dashboard/resources/[id]/download':

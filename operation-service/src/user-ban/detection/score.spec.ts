@@ -157,12 +157,15 @@ describe('rules that wait for a number of tries (order UB-6c1)', () => {
   });
 });
 
-describe('the rule that counts refused objects (order UB-6c2)', () => {
-  it('is cross-account access and no other', () => {
+describe('the rules that count different things (orders UB-6c2, UB-7c1)', () => {
+  it('are cross-account access and unknown addresses, and no other', () => {
     expect(countsObjects('UB-AUTHZ-002')).toBe(true);
+    expect(countsObjects('UB-REC-001')).toBe(true);
     expect(countsObjects('UB-AUTHZ-001')).toBe(false);
     expect(countsObjects('UB-AUTH-001')).toBe(false);
+    expect(countsObjects('UB-HP-001')).toBe(false);
     expect(countsAttempts('UB-AUTHZ-002')).toBe(false);
+    expect(countsAttempts('UB-REC-001')).toBe(false);
   });
 
   it.each([
@@ -173,7 +176,18 @@ describe('the rule that counts refused objects (order UB-6c2)', () => {
     [40, 'CRITICAL'],
     [500, 'CRITICAL'],
   ])('%i different objects is %s', (objects, severity) => {
-    expect(objectSeverity(objects)).toBe(severity);
+    expect(objectSeverity('UB-AUTHZ-002', objects)).toBe(severity);
+  });
+
+  it.each([
+    [1, null],
+    [11, null],
+    [12, 'MEDIUM'],
+    [29, 'MEDIUM'],
+    [30, 'HIGH'],
+    [500, 'HIGH'],
+  ])('%i different unknown addresses is %s', (addresses, severity) => {
+    expect(objectSeverity('UB-REC-001', addresses)).toBe(severity);
   });
 });
 
