@@ -11,7 +11,10 @@
  *  - one held order per customer, distinct IDR amounts, a restart on a collision, and a real
  *    deadlock classified and retried;
  *  - a proof moves only a waiting (or just expired) order, a reference claimed by two orders is
- *    stored as one original and one suspect, and the expiry job and a proof never both win.
+ *    stored as one original and one suspect, and the expiry job and a proof never both win;
+ *  - (M4c) two confirms at once settle once; a confirm beside a reseller-code redemption keeps
+ *    both periods; a dead card id is cleared; a HIGH-risk proof blocks the agent; an admin's
+ *    rejection gives the float and the queue charge back exactly.
  *
  * SKIPPED unless both are set:
  *   CYCLE_PG_URL         a postgres URL on localhost or 127.0.0.1 (anything else is refused)
@@ -33,10 +36,12 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { Client } from 'pg';
 
+import { currentExpiryOf, stackedExpiry } from '../dlocal/stacked-expiry';
 import { OutboxService } from '../outbox/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { RedisService } from '../redis/redis.service';
 
+import { RemittanceAdminOrdersService } from './remittance-admin-orders.service';
 import { RemittanceAgentDeskService } from './remittance-agent-desk.service';
 import { RemittanceConfigService } from './remittance-config.service';
 import { encryptRemittanceDetails } from './remittance-details-crypto';
@@ -46,6 +51,7 @@ import { RemittanceMaintenanceService } from './remittance-maintenance.service';
 import { RemittanceOrderService } from './remittance-order.service';
 import type { ProofTicketClaims } from './remittance-proof-contract';
 import { RemittanceProofService } from './remittance-proof.service';
+import { RemittanceReviewService } from './remittance-review.service';
 import {
   expireOrderInTx,
   releaseUnpaidRemittanceOrders,
@@ -149,6 +155,7 @@ suite('Remittance orders on a real PostgreSQL, as money_svc', () => {
   let desk: RemittanceAgentDeskService;
   let maintenance: RemittanceMaintenanceService;
   let withdrawals: RemittanceWithdrawalService;
+  let reviews: RemittanceReviewService;
   const usedCodes = new Set<string>(['TH']);
 
   beforeAll(async () => {
@@ -156,7 +163,7 @@ suite('Remittance orders on a real PostgreSQL, as money_svc', () => {
     await db.connect();
     await db.query(
       `GRANT SELECT, UPDATE ON TABLE "User" TO money_svc;
-       GRANT ALL ON TABLE "Subscription", "SystemConfig", "SystemConfigHistory", "OutboxEvent" TO money_svc;`
+       GRANT ALL ON TABLE "Subscription", "Payment", "SystemConfig", "SystemConfigHistory", "OutboxEvent" TO money_svc;`
     );
     for (const [key, value] of [
       ['remittance_program_enabled', 'true'],
@@ -185,7 +192,11 @@ suite('Remittance orders on a real PostgreSQL, as money_svc', () => {
       fakeFx
     );
     proofs = new RemittanceProofService(service, new OutboxService(), orders);
-    desk = new RemittanceAgentDeskService(service);
+    desk = new RemittanceAgentDeskService(
+      service,
+      new RemittanceConfigService(service)
+    );
+    reviews = new RemittanceReviewService(service, new OutboxService());
     maintenance = new RemittanceMaintenanceService(service);
     withdrawals = new RemittanceWithdrawalService(service);
   });
@@ -1276,5 +1287,512 @@ suite('Remittance orders on a real PostgreSQL, as money_svc', () => {
     }
     expect(outcomes).toHaveLength(customers.length);
     await assertBooksBalance(agents);
+  });
+
+  // ─── Deciding a proved order (M4c) ─────────────────────────────────────────
+
+  const DAY_MS = 24 * HOUR_MS;
+
+  /** An order with its proof in, and the agent it went to. */
+  const proved = async (
+    code: string,
+    agents: Agent[],
+    options: {
+      buyer?: string;
+      over?: Partial<ProofTicketClaims>;
+    } = {}
+  ) => {
+    const buyer = options.buyer ?? (await makeUser('buyer'));
+    const { reference } = await order(buyer, code);
+    const claims = await upload(buyer, reference, options.over);
+    await proofs.attach(buyer, reference, claims);
+    const row = await orderByReference(reference);
+    const agent = agents.find((a) => a.id === row.assignedAgentId)!;
+    return { buyer, reference, agent, row };
+  };
+
+  const asAgent = (agent: Agent) => ({ id: agent.id, userId: agent.userId });
+
+  const hold = (
+    userId: string,
+    data: Prisma.SubscriptionUncheckedCreateInput
+  ) => prisma.subscription.create({ data: { ...data, userId } });
+
+  const subscriptionOf = (userId: string) =>
+    prisma.subscription.findUnique({ where: { userId } });
+
+  const ledgerCount = (orderId: string, entryType: string) =>
+    prisma.remittanceLedgerEntry.count({ where: { orderId, entryType } });
+
+  it('confirms once: the float settles, PRO starts after the trial and the books balance', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const buyer = await makeUser('buyer');
+    const trialEnd = new Date(Date.now() + 5 * DAY_MS);
+    await db.query(
+      `UPDATE "User" SET "trialStatus" = 'ACTIVE', "trialEndDate" = $2 WHERE "id" = $1`,
+      [buyer, trialEnd]
+    );
+    // A card subscription that died: left on the row it would hide the pass from the downgrade job.
+    await hold(buyer, {
+      userId: buyer,
+      status: 'CANCELED',
+      amountUsd: 29,
+      stripeSubscriptionId: `sub_dead_${RUN}`,
+      stripePriceId: 'price_old',
+      stripeCurrentPeriodEnd: new Date(Date.now() + 90 * DAY_MS),
+      cancelAtPeriodEnd: true,
+    });
+    const { reference, agent, row } = await proved(code, agents, { buyer });
+
+    const ticket = (await desk.queue(agent.id)).tickets.find(
+      (t) => t.reference === reference
+    );
+    expect(ticket).toMatchObject({
+      status: 'UNDER_REVIEW',
+      reserveState: 'HELD',
+      proof: { riskTier: null, isLateProof: false, hasFile: true },
+    });
+
+    const result = await reviews.confirm(asAgent(agent), reference);
+
+    const expiresAt = new Date(trialEnd.getTime() + 30 * DAY_MS);
+    expect(result).toEqual({
+      reference,
+      status: 'CONFIRMED',
+      expiresAt: expiresAt.toISOString(),
+    });
+    expect(await orderByReference(reference)).toMatchObject({
+      status: 'CONFIRMED',
+      reserveState: 'SETTLED',
+      confirmedByType: 'AGENT',
+      confirmedById: agent.userId,
+      subscriptionPrevExpiresAt: null,
+      subscriptionGrantedExpiresAt: expiresAt,
+    });
+    expect(await wallet(agent)).toEqual({
+      float: 10_000 - DEBIT,
+      pending: 0,
+    });
+    expect(await ledgerCount(row.id, 'ORDER_SETTLE_DEBIT')).toBe(1);
+
+    const sub = await subscriptionOf(buyer);
+    expect(sub).toMatchObject({
+      status: 'ACTIVE',
+      planType: 'MONTHLY',
+      amountUsd: 20,
+      billingProvider: 'REMITTANCE_AGENT',
+      prepaidReference: reference,
+      expiresAt,
+      stripeSubscriptionId: null,
+      stripePriceId: null,
+      stripeCurrentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+    });
+    const payments = await prisma.payment.findMany({
+      where: { userId: buyer },
+    });
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({
+      provider: 'REMITTANCE_AGENT',
+      providerPaymentId: reference,
+      status: 'COMPLETED',
+      subscriptionId: sub!.id,
+      country: code,
+      currency: 'PHP',
+    });
+    expect(Number(payments[0]!.amountUSD)).toBe(20);
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: buyer },
+      select: { tier: true, hasUsedFreeTrial: true, trialStatus: true },
+    });
+    expect(user).toEqual({
+      tier: 'PRO',
+      hasUsedFreeTrial: true,
+      trialStatus: 'CONVERTED',
+    });
+    const events = await db.query(
+      `SELECT "aggregateId", "payload" FROM "OutboxEvent"
+        WHERE "eventType" = 'REMITTANCE_ORDER_CONFIRMED' AND "payload"->>'reference' = $1`,
+      [reference]
+    );
+    // The retail price only: no fee, no settlement figure, no agent.
+    expect(events.rows).toEqual([
+      {
+        aggregateId: buyer,
+        payload: {
+          reference,
+          priceUsd: 20,
+          durationDays: 30,
+          expiresAt: expiresAt.toISOString(),
+        },
+      },
+    ]);
+    const prints = await prisma.remittanceSlipFingerprint.findMany({
+      where: { orderId: row.id },
+    });
+    expect(prints.map((p) => p.verdictLabel)).toEqual(['CONFIRMED_GENUINE']);
+    const queue = await prisma.remittanceCountryQueue.findUniqueOrThrow({
+      where: { countryCode: code },
+    });
+    expect(Number(queue.totalConfirmedVolumeUsd)).toBe(20);
+    const [agentRow] = await agentRows([agent]);
+    expect(Number(agentRow!.completedVolumeUsd30d)).toBe(20);
+    await assertBooksBalance(agents);
+  });
+
+  it('settles exactly once when the confirm arrives twice at the same moment', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    for (let round = 0; round < 5; round += 1) {
+      const { buyer, reference, agent, row } = await proved(code, agents);
+      const before = Date.now();
+
+      const outcomes = await Promise.all([
+        codeOf(reviews.confirm(asAgent(agent), reference)),
+        codeOf(reviews.confirm(asAgent(agent), reference)),
+      ]);
+
+      expect(outcomes.sort()).toEqual(['REMITTANCE_ALREADY_SETTLED', 'ok']);
+      expect(await ledgerCount(row.id, 'ORDER_SETTLE_DEBIT')).toBe(1);
+      expect(await prisma.payment.count({ where: { userId: buyer } })).toBe(1);
+      // One pass, not two.
+      const sub = await subscriptionOf(buyer);
+      const days = (sub!.expiresAt!.getTime() - before) / DAY_MS;
+      expect(days).toBeGreaterThan(29.9);
+      expect(days).toBeLessThan(30.1);
+    }
+    await assertBooksBalance(agents);
+  });
+
+  it('keeps both periods when a reseller code is redeemed at the same moment', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    // The order of lib/reseller/redeem.ts: lock the user, read the plan, refuse a running
+    // remittance pass (it is another prepaid plan), else stack the code's days.
+    const redeem = (userId: string) =>
+      service.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+        const sub = await tx.subscription.findUnique({ where: { userId } });
+        if (sub?.billingProvider === 'REMITTANCE_AGENT') return 'refused';
+        // Between its read and its write, so that the confirm arrives in the middle.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await tx.subscription.update({
+          where: { userId },
+          data: {
+            billingProvider: 'RESELLER_CODE',
+            expiresAt: stackedExpiry(currentExpiryOf(sub), 30, Date.now()),
+          },
+        });
+        return 'redeemed';
+      });
+
+    const deadlocksBefore = await deadlockCount();
+    const { state, client } = counting();
+    const counted = new RemittanceReviewService(client, new OutboxService());
+
+    for (let round = 0; round < 6; round += 1) {
+      const buyer = await makeUser('buyer');
+      const resellerEnd = new Date(Date.now() + 20 * DAY_MS);
+      await hold(buyer, {
+        userId: buyer,
+        status: 'ACTIVE',
+        amountUsd: 20,
+        billingProvider: 'RESELLER_CODE',
+        expiresAt: resellerEnd,
+      });
+      // A running reseller pass does not refuse an order: the pass stacks on it.
+      const { reference, agent } = await proved(code, agents, { buyer });
+
+      // Even rounds the redemption starts first, odd rounds the confirm does.
+      const after = <T>(ms: number, work: () => Promise<T>): Promise<T> =>
+        new Promise((resolve) => setTimeout(resolve, ms)).then(work);
+      const [, redeemed] = await Promise.all([
+        after(round % 2 === 0 ? 50 : 0, () =>
+          counted.confirm(asAgent(agent), reference)
+        ),
+        after(round % 2 === 0 ? 0 : 50, () => redeem(buyer)),
+      ]);
+
+      const sub = await subscriptionOf(buyer);
+      const kept = redeemed === 'redeemed' ? 60 : 30;
+      expect(sub!.billingProvider).toBe('REMITTANCE_AGENT');
+      expect(sub!.expiresAt!.getTime()).toBe(
+        resellerEnd.getTime() + kept * DAY_MS
+      );
+    }
+    // The confirm waits for the customer's lock instead of colliding with the redemption: one
+    // transaction each, no retry and no deadlock.
+    expect(state.started).toBe(6);
+    expect(await deadlockCount()).toBe(deadlocksBefore);
+    await assertBooksBalance(agents);
+  });
+
+  it('turns a confirm into a dispute when a card plan appeared while the ticket was open', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const { buyer, reference, agent, row } = await proved(code, agents);
+    await hold(buyer, {
+      userId: buyer,
+      status: 'ACTIVE',
+      amountUsd: 29,
+      stripeSubscriptionId: `sub_live_${RUN}_${reference}`,
+    });
+
+    await expect(
+      reviews.confirm(asAgent(agent), reference)
+    ).resolves.toMatchObject({ status: 'DISPUTED', diverted: true });
+
+    expect(await orderByReference(reference)).toMatchObject({
+      status: 'DISPUTED',
+      reserveState: 'HELD',
+    });
+    expect(await ledgerCount(row.id, 'ORDER_SETTLE_DEBIT')).toBe(0);
+    expect(await prisma.payment.count({ where: { userId: buyer } })).toBe(0);
+    await expect(subscriptionOf(buyer)).resolves.toMatchObject({
+      billingProvider: null,
+      expiresAt: null,
+    });
+    const admin = await makeUser('admin');
+    const decision = { action: 'confirm' as const, reason: 'checked' };
+    await expect(
+      codeOf(reviews.adminConfirm(admin, reference, decision))
+    ).resolves.toBe('REMITTANCE_OTHER_PLAN_ACTIVE');
+  });
+
+  it('blocks the agent on a HIGH-risk proof and lets an administrator decide', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const flags = {
+      softwareTag: null,
+      producer: null,
+      creator: null,
+      editorTag: false,
+      declaredBeforeOrder: false,
+    };
+    const edited = await proved(code, agents, {
+      over: { metadataFlags: { ...flags, editorTag: true } },
+    });
+    const early = await proved(code, agents, {
+      over: { metadataFlags: { ...flags, declaredBeforeOrder: true } },
+    });
+    for (const { reference } of [edited, early]) {
+      const row = await orderRow(reference);
+      expect(row.proofs[0]!.riskTier).toBe('HIGH');
+    }
+
+    await expect(
+      codeOf(reviews.confirm(asAgent(edited.agent), edited.reference))
+    ).resolves.toBe('REMITTANCE_HIGH_RISK');
+    await expect(orderByReference(edited.reference)).resolves.toMatchObject({
+      status: 'UNDER_REVIEW',
+      reserveState: 'HELD',
+    });
+
+    const decision = { action: 'confirm' as const, reason: 'bank proof seen' };
+    await expect(
+      codeOf(
+        reviews.adminConfirm(edited.agent.userId, edited.reference, decision)
+      )
+    ).resolves.toBe('REMITTANCE_SELF_APPROVAL');
+    const admin = await makeUser('admin');
+    await expect(
+      reviews.adminConfirm(admin, edited.reference, decision)
+    ).resolves.toMatchObject({ status: 'CONFIRMED' });
+    await expect(orderByReference(edited.reference)).resolves.toMatchObject({
+      confirmedByType: 'ADMIN_CONFIRM',
+      confirmedById: admin,
+    });
+    await assertBooksBalance(agents);
+  });
+
+  it("gives back the float and exactly the order's queue change when an admin rejects", async () => {
+    const { code, agents } = await makeCountry();
+    // A queue that is not empty, so that a reversal to zero would not pass.
+    await proved(code, agents);
+    const walletsBefore = await Promise.all(agents.map(wallet));
+    const deficitsBefore = await deficits(agents);
+    const { buyer, reference, agent, row } = await proved(code, agents);
+    expect(await deficits(agents)).not.toEqual(deficitsBefore);
+
+    await expect(
+      reviews.reject(asAgent(agent), reference, {
+        reasonCode: 'NOT_RECEIVED',
+      })
+    ).resolves.toMatchObject({ status: 'DISPUTED' });
+    await expect(orderByReference(reference)).resolves.toMatchObject({
+      status: 'DISPUTED',
+      reserveState: 'HELD',
+    });
+    // The agent cannot let their own float go.
+    await expect(
+      codeOf(reviews.confirm(asAgent(agent), reference))
+    ).resolves.toBe('REMITTANCE_ORDER_STATUS_CONFLICT');
+
+    const admin = await makeUser('admin');
+    await reviews.adminReject(admin, reference, {
+      action: 'reject',
+      reason: 'no such transfer',
+      fraud: true,
+    });
+
+    await expect(orderByReference(reference)).resolves.toMatchObject({
+      status: 'REJECTED',
+      reserveState: 'RELEASED',
+    });
+    expect(await Promise.all(agents.map(wallet))).toEqual(walletsBefore);
+    expect(await deficits(agents)).toEqual(deficitsBefore);
+    expect(await ledgerCount(row.id, 'ORDER_RELEASE_TTL')).toBe(2);
+    const [dispute] = await prisma.remittanceDisputeAppeal.findMany({
+      where: { orderId: row.id },
+    });
+    expect(dispute).toMatchObject({
+      status: 'APPROVED',
+      resolvedByAdminId: admin,
+    });
+    const [print] = await prisma.remittanceSlipFingerprint.findMany({
+      where: { orderId: row.id },
+    });
+    expect(print!.verdictLabel).toBe('CONFIRMED_FAKE');
+    expect(await prisma.payment.count({ where: { userId: buyer } })).toBe(0);
+    await assertBooksBalance(agents);
+  });
+
+  it('lets an admin only reject a late proof, and moves no money', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const [buyer] = await buyers(1);
+    const { reference } = await order(buyer!, code);
+    const row = await orderByReference(reference);
+    const claims = await upload(buyer!, reference, { purpose: 'LATE_PROOF' });
+    await expire(reference);
+    await proofs.attach(
+      buyer!,
+      reference,
+      claims,
+      new Date(row.paymentExpiresAt.getTime() + HOUR_MS)
+    );
+    const before = await wallet(agents[0]!);
+    const admin = await makeUser('admin');
+
+    await expect(
+      codeOf(reviews.confirm(asAgent(agents[0]!), reference))
+    ).resolves.toBe('REMITTANCE_ORDER_STATUS_CONFLICT');
+    await expect(
+      codeOf(
+        reviews.adminConfirm(admin, reference, {
+          action: 'confirm',
+          reason: 'x',
+        })
+      )
+    ).resolves.toBe('REMITTANCE_ORDER_STATUS_CONFLICT');
+    await expect(
+      reviews.adminReject(admin, reference, {
+        action: 'reject',
+        reason: 'not received',
+      })
+    ).resolves.toMatchObject({ status: 'REJECTED' });
+
+    expect(await wallet(agents[0]!)).toEqual(before);
+    await assertBooksBalance(agents);
+  });
+
+  it('holds the float while a slow transfer clears, and disputes a wrong amount', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const slow = await proved(code, agents);
+    const other = (await makeCountry({ agents: 1 })).agents[0]!;
+    await expect(
+      codeOf(reviews.confirm(asAgent(other), slow.reference))
+    ).resolves.toBe('NOT_FOUND');
+
+    await reviews.pendingClearing(asAgent(slow.agent), slow.reference, {
+      hours: 48,
+    });
+    await expect(orderByReference(slow.reference)).resolves.toMatchObject({
+      status: 'PENDING_CLEARING',
+      reserveState: 'HELD',
+    });
+    await expect(
+      codeOf(
+        reviews.pendingClearing(asAgent(slow.agent), slow.reference, {
+          hours: 24,
+        })
+      )
+    ).resolves.toBe('REMITTANCE_ORDER_STATUS_CONFLICT');
+    await expect(
+      reviews.confirm(asAgent(slow.agent), slow.reference)
+    ).resolves.toMatchObject({ status: 'CONFIRMED' });
+
+    const short = await proved(code, agents);
+    await expect(
+      codeOf(
+        reviews.amountMismatch(asAgent(short.agent), short.reference, {
+          actualReceivedLocal: short.row.localAmountQuoted.toString(),
+        })
+      )
+    ).resolves.toBe('REMITTANCE_AMOUNT_MATCHES');
+    await reviews.amountMismatch(asAgent(short.agent), short.reference, {
+      actualReceivedLocal: '1000.00',
+    });
+    await expect(orderByReference(short.reference)).resolves.toMatchObject({
+      status: 'DISPUTED',
+      reserveState: 'HELD',
+      actualReceivedLocal: new Prisma.Decimal('1000'),
+    });
+    // The admin accepts it: the customer's payment is recorded as what really arrived.
+    await reviews.adminConfirm(await makeUser('admin'), short.reference, {
+      action: 'confirm',
+      reason: 'top-up received separately',
+    });
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { providerPaymentId: short.reference },
+    });
+    expect(Number(payment.amount)).toBe(1000);
+    await assertBooksBalance(agents);
+  });
+
+  it('lists what waits for an administrator, and answers the desk reads', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const adminOrders = new RemittanceAdminOrdersService(service);
+    const { buyer, reference, agent } = await proved(code, agents);
+    const quiet = await proved(code, agents);
+    await reviews.reject(asAgent(agent), reference, {
+      reasonCode: 'SUSPECTED_FAKE',
+      notes: 'wrong layout',
+    });
+
+    const waiting = (await adminOrders.list('attention')).orders.filter(
+      (o) => o.countryCode === code
+    );
+    // An order the agent can still answer is not the administrator's yet.
+    expect(waiting.map((o) => o.reference)).toEqual([reference]);
+    expect(waiting[0]).toMatchObject({
+      status: 'DISPUTED',
+      customerEmail: `${buyer}@example.com`,
+      agent: { id: agent.id },
+      proof: { hasFile: true, riskTier: null },
+    });
+    // Newest first; the open view is the oldest 200.
+    const open = (await adminOrders.list('all')).orders.map((o) => o.reference);
+    expect(open).toEqual(expect.arrayContaining([reference, quiet.reference]));
+    expect(await adminOrders.detail(reference)).toMatchObject({
+      disputes: [
+        {
+          kind: 'PAYMENT_DISPUTE',
+          reasonCode: 'SUSPECTED_FAKE',
+          notes: 'wrong layout',
+          status: 'OPEN',
+        },
+      ],
+      history: [{ action: 'ORDER_DISPUTED', actorRole: 'AGENT' }],
+    });
+
+    expect(await desk.railAccounts(agent.id)).toMatchObject({
+      accounts: [{ displayLabelMasked: '••••0000', status: 'ACTIVE' }],
+      railCodes: [],
+    });
+    expect(await desk.funding(agent.id)).toEqual({
+      rails: ['USDT'],
+      minTopupUsd: '100',
+      // No treasury address is set on this database.
+      tronAddress: null,
+      wiseInstructions: null,
+      topups: [],
+      withdrawals: [],
+    });
   });
 });

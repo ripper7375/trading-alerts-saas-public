@@ -27,8 +27,8 @@ search it with `Grep` instead of bulk-reading.
 
 - **Remittance Agent, before the program is switched on (2027-01-02) - OPEN (Davin):** on the remittance R2 bucket,
   CORS (`PUT` from the site; `content-type`, `if-none-match`) and a lifecycle rule deleting `remittance-staging/`
-  after 1 day; `REMITTANCE_TICKET_SECRET` of 32+ characters, same on Vercel and Railway. **M4c:** admin view of late
-  proofs; `riskTier = 'HIGH'` for editor software and paid-before-order ([handoff](../../docs/handoffs/remittance-m4b.md)).
+  after 1 day; `REMITTANCE_TICKET_SECRET` of 32+ characters, same on Vercel and Railway; set
+  `remittance_proof_retention_days`. Until M5 a late proof can only be rejected ([handoff](../../docs/handoffs/remittance-m4c.md)).
 - **Reseller problem cases, a code that does not work (2026-12-31) - OPEN (Davin):** merged and deployed ([PR #740](https://github.com/ripper7375/trading-alerts-saas-public/pull/740)),
   migration applied, `reseller_claim_enabled` off; the public texts are deployed ([PR #743](https://github.com/ripper7375/trading-alerts-saas-public/pull/743)). **A lawyer has not read
   the new `/privacy` paragraph on payment slips, which shows now.** Before the switch: clause 3.5, a browser walkthrough

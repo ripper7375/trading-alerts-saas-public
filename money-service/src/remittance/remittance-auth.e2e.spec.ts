@@ -33,11 +33,16 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 
 import { RemittanceAdminController } from './remittance-admin.controller';
+import { RemittanceAdminOrdersService } from './remittance-admin-orders.service';
 import { RemittanceAgentController } from './remittance-agent.controller';
-import { RemittanceAgentGuard } from './remittance-agent.guard';
+import {
+  RemittanceAgentGuard,
+  RemittanceMfaGuard,
+} from './remittance-agent.guard';
 import { RemittanceAgentDeskService } from './remittance-agent-desk.service';
 import { RemittanceAgentService } from './remittance-agent.service';
 import { RemittanceConfigAdminService } from './remittance-config-admin.service';
+import { RemittanceReviewService } from './remittance-review.service';
 import { RemittanceTopupService } from './remittance-topup.service';
 import { RemittanceTreasuryService } from './remittance-treasury.service';
 import { RemittanceWithdrawalService } from './remittance-withdrawal.service';
@@ -106,13 +111,31 @@ beforeAll(async () => {
       { provide: PrismaService, useValue: prisma },
       { provide: RedisService, useValue: redis },
       { provide: IdempotencyStore, useValue: {} },
+      RemittanceMfaGuard,
+      {
+        provide: RemittanceReviewService,
+        useValue: serviceStub(
+          'confirm',
+          'pendingClearing',
+          'reject',
+          'amountMismatch',
+          'adminConfirm',
+          'adminReject'
+        ),
+      },
+      {
+        provide: RemittanceAdminOrdersService,
+        useValue: serviceStub('list', 'detail'),
+      },
       {
         provide: RemittanceAgentDeskService,
         useValue: serviceStub(
           'availability',
           'updateAvailability',
           'queue',
-          'wallet'
+          'wallet',
+          'railAccounts',
+          'funding'
         ),
       },
       {
@@ -184,7 +207,8 @@ afterEach(() => jest.restoreAllMocks());
 
 async function signIn(
   account: Partial<Account> = {},
-  agent?: string
+  agent?: string,
+  mfa = true
 ): Promise<{ id: string; bearer: string }> {
   sequence += 1;
   const id = `account-${sequence}`;
@@ -207,7 +231,7 @@ async function signIn(
     role: account.role ?? 'USER',
     isAffiliate: false,
     authTime: Math.floor(Date.now() / 1000),
-    mfa: true,
+    mfa,
   })
     .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
     .setIssuedAt()
@@ -290,7 +314,7 @@ describe('agent routes', () => {
   it('hold the desk routes (Milestone 4a) to the same agent guard', async () => {
     // Each request is made only when called: supertest closes the server after each one.
     const calls = (bearer: string) => [
-      ...['availability', 'queue', 'wallet'].map(
+      ...['availability', 'queue', 'wallet', 'rail-accounts', 'funding'].map(
         (path) => () =>
           request(app.getHttpServer())
             .get(`/v1/remittance/agent/${path}`)
@@ -308,7 +332,64 @@ describe('agent routes', () => {
     for (const call of calls(agent.bearer)) {
       expect([200, 201]).toContain((await call()).status);
     }
-    expect(answer).toHaveBeenCalledTimes(4);
+    expect(answer).toHaveBeenCalledTimes(6);
+  });
+
+  const DECISIONS = [
+    ['confirm', { bankChecked: true }],
+    ['pending-clearing', { hours: 24 }],
+    ['reject', { reasonCode: 'NOT_RECEIVED' }],
+    ['amount-mismatch', { actualReceivedLocal: '100.00' }],
+  ] as const;
+  const ORDER = '/agent/orders/RMT-PH-20270102-AAAA1111';
+
+  const decide = (
+    action: string,
+    bearer: string,
+    body: object,
+    key: string | null = 'key-1'
+  ) => {
+    const call = request(app.getHttpServer())
+      .post(`/v1/remittance${ORDER}/${action}`)
+      .set('Authorization', bearer);
+    if (key) call.set('Idempotency-Key', key);
+    return call.send(body);
+  };
+
+  it.each(DECISIONS)(
+    'hold %s to the agent guard, without a per-click code',
+    async (action, body) => {
+      const customer = await signIn();
+      const agent = await signIn({}, 'ACTIVE');
+
+      expect((await decide(action, customer.bearer, body)).status).toBe(403);
+      expect(answer).not.toHaveBeenCalled();
+      expect((await decide(action, agent.bearer, body)).status).toBe(200);
+      expect(answer).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('confirm only from a two-factor session, with a key and the bank check', async () => {
+    const without = await signIn({}, 'ACTIVE', false);
+    const refused = await decide('confirm', without.bearer, {
+      bankChecked: true,
+    });
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('REMITTANCE_2FA_SESSION_REQUIRED');
+
+    const agent = await signIn({}, 'ACTIVE');
+    const noKey = await decide(
+      'confirm',
+      agent.bearer,
+      { bankChecked: true },
+      null
+    );
+    expect(noKey.status).toBe(400);
+    expect(noKey.body.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
+    for (const body of [{}, { bankChecked: false }]) {
+      expect((await decide('confirm', agent.bearer, body)).status).toBe(400);
+    }
+    expect(answer).not.toHaveBeenCalled();
   });
 
   it('answer 503 when the agent cannot be checked', async () => {
@@ -389,6 +470,26 @@ describe('admin routes', () => {
     expect(answer).not.toHaveBeenCalled();
   });
 
+  it('resolve an order only with the admin step-up and a key', async () => {
+    const admin = await signIn({ role: 'ADMIN' });
+    const resolve = async (key: string | null, token?: string) => {
+      const call = request(app.getHttpServer())
+        .post('/v1/remittance/admin/orders/RMT-PH-20270102-AAAA1111/resolve')
+        .set('Authorization', admin.bearer);
+      if (token) call.set('X-Payout-Step-Up', token);
+      if (key) call.set('Idempotency-Key', key);
+      return call.send({ action: 'reject', reason: 'checked' });
+    };
+    const token = () =>
+      stepUp(admin.id, PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN);
+
+    expect((await resolve('k')).status).toBe(403);
+    expect((await resolve(null, await token())).status).toBe(400);
+    expect(answer).not.toHaveBeenCalled();
+    expect((await resolve('k', await token())).status).toBe(200);
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
   it('take a full treasury batch of the longest rows, and no more', async () => {
     const admin = await signIn({ role: 'ADMIN' });
     const row = {
@@ -456,7 +557,7 @@ describe('admin routes', () => {
       (fn) => Reflect.getMetadata(METHOD_METADATA, fn) !== 0
     );
 
-    expect(mutations.length).toBe(13);
+    expect(mutations.length).toBe(14);
     for (const fn of mutations) {
       expect(Reflect.getMetadata(GUARDS_METADATA, fn)).toEqual([StepUpGuard]);
       expect(Reflect.getMetadata(STEP_UP_AUDIENCE_METADATA, fn)).toBe(

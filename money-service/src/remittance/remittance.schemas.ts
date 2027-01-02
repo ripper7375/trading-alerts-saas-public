@@ -485,3 +485,59 @@ export const treasuryImportSchema = z
   .strict();
 
 export type TreasuryRow = z.infer<typeof treasuryRowSchema>;
+
+// ─── Deciding an order (Milestone 4c) ──────────────────────────────────────────
+
+/** How long a slow bank rail may hold a ticket (design section 3.3, step 7). */
+export const PENDING_CLEARING_HOURS = { min: 24, max: 48 } as const;
+
+/** The agent states that they looked at their own bank app. */
+export const agentConfirmSchema = z
+  .object({ bankChecked: z.literal(true) })
+  .strict();
+
+export const agentPendingClearingSchema = z
+  .object({
+    hours: z
+      .number()
+      .int()
+      .min(PENDING_CLEARING_HOURS.min)
+      .max(PENDING_CLEARING_HOURS.max),
+  })
+  .strict();
+
+export type AgentPendingClearing = z.infer<typeof agentPendingClearingSchema>;
+
+export const agentRejectSchema = z
+  .object({
+    reasonCode: z.enum([
+      'NOT_RECEIVED',
+      'SENDER_MISMATCH',
+      'SUSPECTED_FAKE',
+      'OTHER',
+    ]),
+    notes: text(500).optional(),
+  })
+  .strict();
+
+export type AgentReject = z.infer<typeof agentRejectSchema>;
+
+export const agentAmountMismatchSchema = z
+  .object({
+    actualReceivedLocal: positiveAmount(2, 14),
+    notes: text(500).optional(),
+  })
+  .strict();
+
+export type AgentAmountMismatch = z.infer<typeof agentAmountMismatchSchema>;
+
+export const adminDecisionSchema = z
+  .object({
+    action: z.enum(['confirm', 'reject']),
+    reason,
+    /** With `reject`: record the proof as fake. */
+    fraud: z.boolean().optional(),
+  })
+  .strict();
+
+export type AdminDecision = z.infer<typeof adminDecisionSchema>;

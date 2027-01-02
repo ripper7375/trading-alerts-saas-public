@@ -22,6 +22,8 @@ export const OBJECT_ROUTES = {
   '/api/payments/dlocal/[paymentId]': 'card-payment',
   '/api/payments/transfer/orders/[reference]': 'transfer-order',
   '/api/payments/transfer/orders/[reference]/slip': 'transfer-order',
+  '/api/remittance/agent/orders/[reference]/[action]': 'remittance-order',
+  '/api/remittance/agent/orders/[reference]/proof-url': 'remittance-order',
   '/api/remittance/orders/[reference]': 'remittance-order',
   '/api/remittance/orders/[reference]/late-proof': 'remittance-order',
   '/api/remittance/orders/[reference]/proof': 'remittance-order',

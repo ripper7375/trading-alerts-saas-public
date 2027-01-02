@@ -13,7 +13,9 @@
  *   own event: the payload carries today's retail price and pass length, which
  *   the e-mail prints. With either setting unreadable nothing is sent or
  *   recorded (fail-closed). Nothing for a customer whose remittance order is
- *   being checked: they have paid, as far as they know.
+ *   being checked: they have paid, as far as they know. Nothing while the
+ *   remittance program is off (or unreadable): the e-mail would send people to
+ *   a page that cannot take their money.
  *
  * This job only decides. In one transaction it records the send in
  * `ReminderSend` (unique per user, kind and the period it is about, so a retry
@@ -299,6 +301,14 @@ export class PaymentReminderService {
     let priceUsd: number;
     let durationDays: number;
     try {
+      // The kill switch: off (or unreadable) sends and records nothing.
+      const { programEnabled } = await this.remittanceConfig.getSettings();
+      if (programEnabled.value !== true) {
+        logger.info('Remittance renewal reminders held: program is off', {
+          waiting: periods.length,
+        });
+        return;
+      }
       priceUsd = await this.remittanceConfig.requireSetting(
         'monthlyRetailPriceUsd'
       );

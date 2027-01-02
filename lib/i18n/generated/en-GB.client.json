@@ -1436,5 +1436,11 @@
   "remitter.landing.countries_title": "Open strictly to applicants in these 13 countries",
   "remitter.landing.countries_image_alt": "Map showing the 13 eligible countries for remittance agents: Mexico, Brazil, Chile, Nigeria, South Africa, Turkey, Pakistan, India, Thailand, Vietnam, Malaysia, Indonesia, and the Philippines",
   "remitter.landing.cta_text": "Interested in becoming a remittance agent? Click below to learn more and open an account to receive local currency payments and remit them in USD to DavinTrade.",
-  "remitter.landing.cta_button": "Open Remittance Agent Account"
+  "remitter.landing.cta_button": "Open Remittance Agent Account",
+  "ra.rail": "Bank or wallet code",
+  "ra.bank": "Bank or wallet name",
+  "ra.holder": "Account holder name",
+  "ra.number": "Account number",
+  "ra.title": "Agent dashboard",
+  "ra.reason": "Reason"
 }

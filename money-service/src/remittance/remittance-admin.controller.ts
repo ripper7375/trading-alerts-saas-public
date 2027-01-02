@@ -1,5 +1,5 @@
 /**
- * The admin side of the Remittance Agent (Milestone 3): `/v1/remittance/admin/*`.
+ * The admin side of the Remittance Agent (Milestones 3 and 4c): `/v1/remittance/admin/*`.
  *
  * Every route is for an ADMIN with a second-factor session (JwtAuthGuard, AdminGuard), and every
  * route that changes something or shows an account number also needs a fresh, one-use
@@ -31,12 +31,16 @@ import {
 } from '../auth/step-up.guard';
 import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interceptor';
 
+import { RemittanceAdminOrdersService } from './remittance-admin-orders.service';
 import { RemittanceAgentService } from './remittance-agent.service';
+import { requireIdempotencyKey } from './remittance-common';
+import { RemittanceReviewService } from './remittance-review.service';
 import { RemittanceConfigAdminService } from './remittance-config-admin.service';
 import { RemittanceTopupService } from './remittance-topup.service';
 import { RemittanceTreasuryService } from './remittance-treasury.service';
 import { RemittanceWithdrawalService } from './remittance-withdrawal.service';
 import {
+  adminDecisionSchema,
   agentCreateSchema,
   agentStatusSchema,
   countryPatchSchema,
@@ -58,8 +62,39 @@ export class RemittanceAdminController {
     private readonly agents: RemittanceAgentService,
     private readonly topups: RemittanceTopupService,
     private readonly withdrawals: RemittanceWithdrawalService,
-    private readonly treasury: RemittanceTreasuryService
+    private readonly treasury: RemittanceTreasuryService,
+    private readonly orders: RemittanceAdminOrdersService,
+    private readonly review: RemittanceReviewService
   ) {}
+
+  // ─── Orders ──────────────────────────────────────────────────────────────────
+
+  @Get('orders')
+  listOrders(@Query('view') view?: string) {
+    return this.orders.list(view);
+  }
+
+  @Get('orders/:reference')
+  order(@Param('reference') reference: string) {
+    return this.orders.detail(reference);
+  }
+
+  @Post('orders/:reference/resolve')
+  @HttpCode(200)
+  @UseGuards(StepUpGuard)
+  @RequireStepUp(PAYOUT_STEP_UP_AUDIENCE_REMITTANCE_ADMIN)
+  @UseInterceptors(IdempotencyInterceptor)
+  resolveOrder(
+    @Param('reference') reference: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest
+  ) {
+    requireIdempotencyKey(request);
+    const decision = parseBody(adminDecisionSchema, body);
+    return decision.action === 'confirm'
+      ? this.review.adminConfirm(request.user.id, reference, decision)
+      : this.review.adminReject(request.user.id, reference, decision);
+  }
 
   // ─── Settings and countries ──────────────────────────────────────────────────
 

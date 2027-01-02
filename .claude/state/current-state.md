@@ -78,9 +78,9 @@ Full historical details of earlier builds live in
   holds, the suspended page, appeals, e-mails, a sign-up restriction with its admin screens, and security detection in
   the web app and both APIs, which only records. Sign-up restriction and detection are switched off. Next: UB-7
   (hardening), not drafted. Design and orders are private (gitignored folder `davintrade-user-ban/`).
-- **Remittance Agent (2027-01-02):** merged: M1a to M4a (M4a: [PR 767](https://github.com/ripper7375/trading-alerts-saas-public/pull/767)).
-  M4b (`/pay/local`, payment proofs) is in PR review ([handoff](../../docs/handoffs/remittance-m4b.md)).
-  Nothing sells a pass: the program is off. Next: M4c.
+- **Remittance Agent (2027-01-02):** merged: M1a to M4b (M4b: [PR 771](https://github.com/ripper7375/trading-alerts-saas-public/pull/771)).
+  M4c (agent desk, activation, admin console, retention) is in PR review ([handoff](../../docs/handoffs/remittance-m4c.md)).
+  Nothing sells a pass: the program is off. Next: M5.
 - **Search and AI discovery (2026-12-31):** [PR #737](https://github.com/ripper7375/trading-alerts-saas-public/pull/737)
   added `/what-is-davintrade`, `/llms.txt`, a sitemap and `robots.txt`; all four answered 200
   ([notes](../../docs/ai-search-discovery.md)).
@@ -101,6 +101,17 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2027-01-02 remittance-m4c -->
+
+> **Remittance M4c is in PR review, not merged (2027-01-02), branch `claude/remittance-m4c`.**
+> **Needs from Davin:** sign off the merge (web app and `money-service` deploy; no migration, no grant, no new
+> env var). All 8 choices in the handoff approved 2027-01-02.
+> **Changed & verified:** agent dashboard, agent answers, PRO activation, admin console, proof retention cron,
+> browser budget 4.1 to 4.25 MB (D-1). Root Jest 32,926 passed, `money-service` 2,083, PostgreSQL 18 specs 42/42,
+> both type checks and builds, signed-in browser walkthrough. Handoff: `docs/handoffs/remittance-m4c.md`.
+> **Unconfirmed / found:** no real R2, so no proof file was opened; a late proof can only be rejected until M5;
+> the new translations are unreviewed.
+
 <!-- session 2027-01-02 remittance-m4b -->
 
 > **Remittance M4b is in PR review, not merged (2027-01-02), branch `claude/remittance-m4b`.**
@@ -112,17 +123,3 @@ Full historical details of earlier builds live in
 > specs 33/33, both type checks and builds. Handoff: `docs/handoffs/remittance-m4b.md`.
 > **Unconfirmed / found:** nothing deployed, no real R2 or CORS; the signed-in payment panel was not tried in a
 > browser; browser JavaScript is 4.07 of 4.1 MB (D-1 allows 4.5); open PR 770 edits `route-classes.ts` too.
-
-<!-- session 2027-01-02 remittance-m4a -->
-
-> **Remittance M4a is in PR review, not merged (2027-01-02), branch `claude/remittance-m4a`.**
-> **Needs from Davin:** sign off the merge of [PR 767](https://github.com/ripper7375/trading-alerts-saas-public/pull/767)
-> (`money-service` and the web app deploy). All 14 choices approved 2027-01-02. After the merge, with the program
-> still off, the order expiry job runs every minute and the ledger reconciliation at 03:20 UTC (it pauses an agent
-> whose wallet differs from the ledger).
-> **Changed & verified:** assignment queue, order create and read, agent availability, queue and wallet, public
-> country list, ending unpaid orders (time limit, card checkout in both stacks, account deletion). Root Jest 32,577
-> passed, `money-service` 2,042, both type checks and builds; PostgreSQL 18: M4a concurrency 17/17, M3 money paths
-> 10/10. Handoff: `docs/handoffs/remittance-m4a.md`.
-> **Unconfirmed / found:** nothing deployed, no real Redis or Stripe delivery; no admin alert when under two agents
-> can take orders; M4c activation must build the end date from `currentExpiryOf`, or reseller days are lost.

@@ -1,18 +1,25 @@
 /**
- * The agent side of the Remittance Agent (Milestone 3): `/v1/remittance/agent/*`.
+ * The agent side of the Remittance Agent (Milestones 3, 4a and 4c): `/v1/remittance/agent/*`.
  *
  * Agents are ordinary users and NEVER pass AdminGuard: JwtAuthGuard then RemittanceAgentGuard
  * (active agent on an active account). Rail-account changes and withdrawal requests also need a
  * fresh, one-use `money-service:remittance-agent` step-up token, which the monolith mints only
  * after a TOTP code from an account with 2FA on. The agent id comes from the guard, never from
  * the request.
+ *
+ * Confirming a payment takes no code per click (an agent confirms many in a row): it needs a session
+ * that completed two-factor sign-in, the agent's own statement that they checked their bank, and an
+ * `Idempotency-Key`.
  */
 
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Header,
+  HttpCode,
+  Param,
   Post,
   Req,
   UseGuards,
@@ -30,15 +37,22 @@ import { IdempotencyInterceptor } from '../common/idempotency/idempotency.interc
 
 import {
   RemittanceAgentGuard,
+  RemittanceMfaGuard,
   type RemittanceAgentRequest,
 } from './remittance-agent.guard';
 import { RemittanceAgentDeskService } from './remittance-agent-desk.service';
 import { RemittanceAgentService } from './remittance-agent.service';
+import { requireIdempotencyKey } from './remittance-common';
+import { RemittanceReviewService } from './remittance-review.service';
 import { userIdTracker } from './remittance-throttle';
 import { RemittanceTopupService } from './remittance-topup.service';
 import { RemittanceWithdrawalService } from './remittance-withdrawal.service';
 import {
+  agentAmountMismatchSchema,
+  agentConfirmSchema,
+  agentPendingClearingSchema,
   agentRailAccountSchema,
+  agentRejectSchema,
   availabilitySchema,
   parseBody,
   topupSubmitSchema,
@@ -63,7 +77,8 @@ export class RemittanceAgentController {
     private readonly agents: RemittanceAgentService,
     private readonly topups: RemittanceTopupService,
     private readonly withdrawals: RemittanceWithdrawalService,
-    private readonly desk: RemittanceAgentDeskService
+    private readonly desk: RemittanceAgentDeskService,
+    private readonly review: RemittanceReviewService
   ) {}
 
   @Get('availability')
@@ -97,6 +112,82 @@ export class RemittanceAgentController {
   @Header('Cache-Control', 'no-store')
   wallet(@Req() request: RemittanceAgentRequest) {
     return this.desk.wallet(agentOf(request).id);
+  }
+
+  @Get('rail-accounts')
+  @Throttle(DESK_LIMIT)
+  @Header('Cache-Control', 'no-store')
+  railAccounts(@Req() request: RemittanceAgentRequest) {
+    return this.desk.railAccounts(agentOf(request).id);
+  }
+
+  @Get('funding')
+  @Throttle(DESK_LIMIT)
+  @Header('Cache-Control', 'no-store')
+  funding(@Req() request: RemittanceAgentRequest) {
+    return this.desk.funding(agentOf(request).id);
+  }
+
+  // ─── Deciding a payment ──────────────────────────────────────────────────────
+
+  @Post('orders/:reference/confirm')
+  @HttpCode(200)
+  @UseGuards(RemittanceMfaGuard)
+  @Throttle(DESK_LIMIT)
+  @UseInterceptors(IdempotencyInterceptor)
+  confirm(
+    @Param('reference') reference: string,
+    @Body() body: unknown,
+    @Req() request: RemittanceAgentRequest
+  ) {
+    requireIdempotencyKey(request);
+    parseBody(agentConfirmSchema, body);
+    return this.review.confirm(agentOf(request), reference);
+  }
+
+  @Post('orders/:reference/pending-clearing')
+  @HttpCode(200)
+  @Throttle(DESK_LIMIT)
+  pendingClearing(
+    @Param('reference') reference: string,
+    @Body() body: unknown,
+    @Req() request: RemittanceAgentRequest
+  ) {
+    return this.review.pendingClearing(
+      agentOf(request),
+      reference,
+      parseBody(agentPendingClearingSchema, body)
+    );
+  }
+
+  @Post('orders/:reference/reject')
+  @HttpCode(200)
+  @Throttle(DESK_LIMIT)
+  reject(
+    @Param('reference') reference: string,
+    @Body() body: unknown,
+    @Req() request: RemittanceAgentRequest
+  ) {
+    return this.review.reject(
+      agentOf(request),
+      reference,
+      parseBody(agentRejectSchema, body)
+    );
+  }
+
+  @Post('orders/:reference/amount-mismatch')
+  @HttpCode(200)
+  @Throttle(DESK_LIMIT)
+  amountMismatch(
+    @Param('reference') reference: string,
+    @Body() body: unknown,
+    @Req() request: RemittanceAgentRequest
+  ) {
+    return this.review.amountMismatch(
+      agentOf(request),
+      reference,
+      parseBody(agentAmountMismatchSchema, body)
+    );
   }
 
   @Post('rail-accounts')

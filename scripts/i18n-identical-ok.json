@@ -83,7 +83,8 @@
     "reseller.contract.status",
     "reseller.method.USDT_TRC20",
     "reseller.settlements.batch_time",
-    "reseller.apply.optional"
+    "reseller.apply.optional",
+    "ra.tab_wallet"
   ],
   "es": [
     "nav.zoom",
@@ -249,7 +250,8 @@
     "reseller.platform.YOUTUBE_SHORTS",
     "reseller.method.USDT_TRC20",
     "reseller.settlements.batch_time",
-    "reseller.apply.email"
+    "reseller.apply.email",
+    "ra.tab_wallet"
   ],
   "id": [
     "Reseller",
@@ -324,7 +326,8 @@
     "reseller.method.USDT_TRC20",
     "reseller.settlements.batch_time",
     "reseller.apply.email",
-    "reseller.directory.platform"
+    "reseller.directory.platform",
+    "ra.min"
   ],
   "vi": [
     "Malaysia",
@@ -585,6 +588,7 @@
     "reseller.videos.platform",
     "reseller.method.USDT_TRC20",
     "reseller.settlements.batch_time",
-    "reseller.directory.platform"
+    "reseller.directory.platform",
+    "ra.min"
   ]
 }

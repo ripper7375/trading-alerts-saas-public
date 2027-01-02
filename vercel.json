@@ -33,6 +33,10 @@
     {
       "path": "/api/cron/reseller-queue-digest",
       "schedule": "5 2 * * *"
+    },
+    {
+      "path": "/api/cron/remittance-proof-retention",
+      "schedule": "29 4 * * *"
     }
   ]
 }
