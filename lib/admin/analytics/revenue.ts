@@ -158,7 +158,7 @@ async function fetchRevenueAnalytics(
         UNION ALL
         SELECT COALESCE("paidAt", "createdAt") AS txn_date, "amountUSD"::float8 AS amount_usd, 0::float8 AS reseller_usd
         FROM "Payment"
-        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
+        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT') AND "status" = 'COMPLETED'
         UNION ALL
         SELECT "paidAt" AS txn_date,
                COALESCE("amountReceivedUsd", "totalAmountUsd")::float8 AS amount_usd,
@@ -199,7 +199,7 @@ async function fetchRevenueAnalytics(
         UNION ALL
         SELECT COALESCE("paidAt", "createdAt") AS txn_date, "amountUSD"::float8 AS amount_usd
         FROM "Payment"
-        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER') AND "status" = 'COMPLETED'
+        WHERE "provider" IN ('DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT') AND "status" = 'COMPLETED'
         UNION ALL
         SELECT "paidAt" AS txn_date, COALESCE("amountReceivedUsd", "totalAmountUsd")::float8 AS amount_usd
         FROM "ResellerSettlement"

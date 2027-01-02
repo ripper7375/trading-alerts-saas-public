@@ -23,6 +23,7 @@ import { TransactionLoggerService } from '../disbursement/transaction-logger.ser
 import { TransactionService } from '../disbursement/transaction.service';
 import { OutboxPublisherCron } from '../outbox/outbox-publisher.cron';
 import { OutboxService } from '../outbox/outbox.service';
+import { RemittanceConfigService } from '../remittance/remittance-config.service';
 
 import { ResellerCompService } from '../reseller/reseller-comp.service';
 import { ResellerCronService } from '../reseller/reseller-cron.service';
@@ -60,6 +61,8 @@ import { WiseReconciliationService } from './wise-reconciliation.service';
     SubscriptionCronService,
     // WP-B4 -- trial and renewal reminders
     PaymentReminderService,
+    // Remittance M2b -- the price and length a remittance reminder prints
+    RemittanceConfigService,
     AffiliateCronService,
     // Session 4A-8, Step 2 (F14) -- SubscriptionCronService's downgrade
     // path now writes an OutboxEvent atomically with the tier change.

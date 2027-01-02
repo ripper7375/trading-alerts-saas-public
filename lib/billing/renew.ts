@@ -37,10 +37,14 @@ export function renewCheckoutHref(
 /** Where a redeemed reseller pass is renewed: with another code, never a checkout. */
 export const RESELLER_RENEW_HREF = '/redeem';
 
+/** Where a pass bought through a remittance agent is renewed. */
+export const REMITTANCE_RENEW_HREF = '/pay/local';
+
 /**
  * Where "Renew now" goes for a subscription's provider. A reseller pass renews
- * by redeeming another code (`/redeem`); every other prepaid plan goes to
- * `renewCheckoutHref`. The reseller route carries no plan, price or country.
+ * by redeeming another code (`/redeem`), a remittance-agent pass by paying
+ * again at `/pay/local`; every other prepaid plan goes to `renewCheckoutHref`.
+ * The first two carry no plan, price or country.
  */
 export function renewHrefFor(
   provider: string | null | undefined,
@@ -48,6 +52,7 @@ export function renewHrefFor(
   country: string | null | undefined
 ): string {
   if (provider === 'RESELLER_CODE') return RESELLER_RENEW_HREF;
+  if (provider === 'REMITTANCE_AGENT') return REMITTANCE_RENEW_HREF;
   return renewCheckoutHref(planType, country);
 }
 

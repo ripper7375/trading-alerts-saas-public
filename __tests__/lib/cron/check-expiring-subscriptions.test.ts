@@ -112,7 +112,12 @@ describe('Check Expiring Subscriptions Cron', () => {
               { dLocalPaymentId: { not: null } },
               {
                 billingProvider: {
-                  in: ['BANK_TRANSFER', 'SKRILL', 'RESELLER_CODE'],
+                  in: [
+                    'BANK_TRANSFER',
+                    'SKRILL',
+                    'RESELLER_CODE',
+                    'REMITTANCE_AGENT',
+                  ],
                 },
                 stripeSubscriptionId: null,
               },

@@ -1,16 +1,17 @@
 /**
  * GET /api/invoices/[id]/receipt
  *
- * PDF receipt for a completed dLocal payment. dLocal issues no invoice
- * document of its own (Stripe does -- its PDFs are linked directly from
- * GET /api/invoices), so this renders one in Stripe's receipt layout. See
- * lib/billing/dlocal-receipt.ts and lib/billing/receipt-pdf.ts.
+ * PDF receipt for a completed prepaid payment: dLocal, Thai bank transfer or
+ * remittance agent. None of them issues an invoice document (Stripe does --
+ * its PDFs are linked directly from GET /api/invoices), so this renders one in
+ * Stripe's receipt layout. See lib/billing/dlocal-receipt.ts,
+ * transfer-receipt.ts, remittance-receipt.ts and receipt-pdf.ts.
  *
  * `id` is our `Payment.id` (what GET /api/invoices returns as the row id).
  *
  * - 401: not signed in
  * - 404: no such payment, OR it belongs to someone else, OR it is not a
- *        completed dLocal payment. One status for all three, so the route
+ *        completed prepaid payment. One status for all three, so the route
  *        can't be used to probe which payment ids exist.
  *
  * @module app/api/invoices/[id]/receipt/route
@@ -25,6 +26,7 @@ import {
 } from '@/lib/admin/user-view-as';
 import { authOptions } from '@/lib/auth/auth-options';
 import { buildDlocalReceipt } from '@/lib/billing/dlocal-receipt';
+import { buildRemittanceReceipt } from '@/lib/billing/remittance-receipt';
 import { buildTransferReceipt } from '@/lib/billing/transfer-receipt';
 import { renderReceiptPdf } from '@/lib/billing/receipt-pdf';
 import { prisma } from '@/lib/db/prisma';
@@ -59,7 +61,7 @@ export async function GET(
       where: {
         id,
         userId: subject.userId,
-        provider: { in: ['DLOCAL', 'BANK_TRANSFER'] },
+        provider: { in: ['DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT'] },
         status: 'COMPLETED',
       },
     });
@@ -86,7 +88,8 @@ export async function GET(
       name: user?.name ?? null,
       email: user?.email ?? null,
     };
-    // A Thai bank transfer names the payee the order was made with (WP-B3).
+    // A Thai bank transfer names the payee the order was made with (WP-B3); a
+    // remittance payment names no agent.
     const receipt =
       payment.provider === 'BANK_TRANSFER'
         ? buildTransferReceipt(
@@ -99,7 +102,9 @@ export async function GET(
               })
             )?.payeeNameShown ?? null
           )
-        : buildDlocalReceipt(payment, customer);
+        : payment.provider === 'REMITTANCE_AGENT'
+          ? buildRemittanceReceipt(payment, customer)
+          : buildDlocalReceipt(payment, customer);
     const pdf = await renderReceiptPdf(receipt);
 
     return new NextResponse(Buffer.from(pdf), {

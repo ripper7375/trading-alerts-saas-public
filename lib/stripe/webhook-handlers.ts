@@ -52,7 +52,10 @@ import {
   type PlanCadence,
 } from '@/lib/billing/plan-cadence';
 import { cardCheckoutConflictOf } from '@/lib/billing/held-plan';
-import { clearedPrepaidFields } from '@/lib/billing/prepaid';
+import {
+  clearedPrepaidFields,
+  isNonStripePrepaidRow,
+} from '@/lib/billing/prepaid';
 import { enforceOneTrialPerCard } from '@/lib/stripe/card-trial-guard';
 import { parkDuplicateCardPayment } from '@/lib/stripe/duplicate-card-payment';
 import { effectiveRate } from '@/lib/affiliate/effective-rate';
@@ -281,7 +284,8 @@ export async function handleCheckoutCompleted(
 
     // A card plan now exists, so an unpaid bank-transfer order must not be paid
     // as well. One already in review stays for the admin, whose approval
-    // refuses a live card subscription.
+    // refuses a live card subscription. Unpaid remittance orders get the same
+    // in Milestone 4a, together with the release of their float reserve.
     await prisma.transferOrder.updateMany({
       where: { userId, status: 'AWAITING_SLIP' },
       data: { status: 'EXPIRED' },
@@ -553,8 +557,9 @@ export async function handleSubscriptionDeleted(
  * The subscription row an invoice belongs to (H-12). An invoice that names its
  * Stripe subscription resolves by that id first, so a stale `stripeCustomerId`
  * on another row cannot be picked; otherwise, and when no row holds that id
- * (a redeemed reseller code clears it), by Stripe customer id, where the
- * provider guard in the caller then skips a reseller row.
+ * (a redeemed reseller code clears it), by Stripe customer id. A prepaid pass
+ * is never returned that way (D-2), and the provider guard in the caller then
+ * skips a closed reseller row.
  */
 async function findSubscriptionForInvoice(
   invoice: Stripe.Invoice,
@@ -585,6 +590,13 @@ async function findSubscriptionForInvoice(
     console.warn(
       '[Webhook] Ignoring the invoice of a subscription the account does not hold:',
       stripeSubscriptionId
+    );
+    return null;
+  }
+  if (isNonStripePrepaidRow(byCustomer, stripeSubscriptionId)) {
+    console.warn(
+      '[Webhook] Ignoring a Stripe invoice for a prepaid pass:',
+      byCustomer?.userId
     );
     return null;
   }

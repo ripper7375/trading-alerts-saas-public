@@ -78,9 +78,9 @@ Full historical details of earlier builds live in
   holds, the suspended page, appeals, e-mails, a sign-up restriction with its admin screens, and security detection in
   the web app and both APIs, which only records. Sign-up restriction and detection are switched off. Next: UB-7
   (hardening), not drafted. Design and orders are private (gitignored folder `davintrade-user-ban/`).
-- **Remittance Agent (2027-01-02):** M1a, the database layer, is merged ([PR #753](https://github.com/ripper7375/trading-alerts-saas-public/pull/753)) and its
-  migrations are on Production; no code reads the tables yet. Next: M1b
-  ([handoff](../../docs/handoffs/2027-01-01-remittance-m1a.md)).
+- **Remittance Agent (2027-01-02):** merged: the database (M1a), the config (M1b), the currencies (M2a) and the
+  notice e-mails (M2b PR-1). M2b PR-2 (billing and reminder) is in PR review. Nothing sells a pass yet.
+  Next after PR-2: M3 ([handoff](../../docs/handoffs/remittance-m2b-pr2.md)).
 - **Search and AI discovery (2026-12-31):** [PR #737](https://github.com/ripper7375/trading-alerts-saas-public/pull/737)
   added `/what-is-davintrade`, `/llms.txt`, a sitemap and `robots.txt`; all four answered 200
   ([notes](../../docs/ai-search-discovery.md)).
@@ -101,6 +101,18 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2027-01-02 remittance-m2b-pr2 -->
+
+> **Remittance M2b PR-2 is in PR review, not merged (2027-01-02), branch `claude/remittance-m2b-pr2`.**
+> **Needs from Davin:** sign off before the merge (`money-service` deploys on merge). Deviations approved 2027-01-02.
+> The D-2 guard changes live behaviour: a Stripe invoice no longer rewrites a prepaid pass in its two gap cases.
+> **Changed & verified:** `REMITTANCE_AGENT` in the billing twins, filters, invoices and receipt; the renewal
+> reminder; the D-2 guard in both webhook stacks. Full root suite (3 old assertions then updated and passed alone),
+> `money-service` suite, both type checks and both builds pass. Handoff: `docs/handoffs/remittance-m2b-pr2.md`.
+> **Unconfirmed / found:** no real webhook or e-mail; expiring remittance orders on card checkout waits for M4a.
+> Existing, from reading the code: a returning customer's invoice that beats the checkout event can get their new
+> card subscription parked as a duplicate.
+
 <!-- session 2027-01-02 remittance-m2b-pr1 -->
 
 > **Remittance M2b PR-1 is committed and in PR review, not merged (2027-01-02), branch `claude/remittance-m2b-pr1`.**
@@ -111,19 +123,3 @@ Full historical details of earlier builds live in
 > type checks, `nest build`, lint and format clean. Payload contract: `docs/handoffs/remittance-m2b-pr1.md`.
 > **Unconfirmed / found:** no real e-mail sent; translations unread by a native speaker; full `test:ci` and the
 > Next.js build not run here; the design's in-app notices are not built; the links open pages that M4b and M4c build.
-
-<!-- session 2027-01-02 ub6-complete -->
-
-> **Security detection now covers the web app and both APIs, still switched off (2027-01-02).**
-> **Needs from Davin:** unchanged: a lawyer reads the security paragraph on `/privacy`; then `user_ban.mode` may be
-> set to `shadow` (records only, nothing is blocked) and one test sample checked on the Watchlist tab.
-> **Changed & verified:** [PR #749](https://github.com/ripper7375/trading-alerts-saas-public/pull/749) (`bdead04cd`), [PR #750](https://github.com/ripper7375/trading-alerts-saas-public/pull/750) (`f8fadbcf5`),
-> [PR #751](https://github.com/ripper7375/trading-alerts-saas-public/pull/751) (`88ec1a9e6`), [PR #752](https://github.com/ripper7375/trading-alerts-saas-public/pull/752) (`872d7847e`) and
-> [PR #754](https://github.com/ripper7375/trading-alerts-saas-public/pull/754) (`9cc4ddcdd`) are merged, all 6 deployment statuses success for each.
-> [PR #756](https://github.com/ripper7375/trading-alerts-saas-public/pull/756) (`b594c3dcb`) fixes `GET /alerts/line`, which answered 404. After the last two:
-> `/`, `/login` and both API health checks answered 200, no Vercel runtime error in 15 minutes, and `main` CI was
-> green except the held trendline migration check. Merged by other sessions: [PR #755](https://github.com/ripper7375/trading-alerts-saas-public/pull/755) (FX
-> fallback accepts rates dated one day ahead) and [PR #753](https://github.com/ripper7375/trading-alerts-saas-public/pull/753) (Remittance M1a).
-> **Unconfirmed / found:** detection has not run in Production; the line-alert list was not tried on the live site;
-> browser JavaScript is 4.08 of 4.1 MB and `.next` 79.47 of 80 MB, so the next UI change needs room first; the
-> rules not built yet moved to UB-7 (private folder).

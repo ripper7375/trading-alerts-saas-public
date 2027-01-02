@@ -172,7 +172,7 @@ async function loadConversions(userIds: string[]): Promise<Conversions> {
     prisma.payment.findMany({
       where: {
         userId: who,
-        provider: { in: ['DLOCAL', 'BANK_TRANSFER'] },
+        provider: { in: ['DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT'] },
         status: 'COMPLETED',
         amountUSD: { gt: 0 },
       },

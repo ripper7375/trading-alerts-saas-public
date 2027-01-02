@@ -67,6 +67,7 @@ interface SubscriptionData {
       | 'SKRILL'
       | 'RESELLER_CODE'
       | 'RESELLER_COMP'
+      | 'REMITTANCE_AGENT'
       | null;
     currentPeriodEnd: string | null;
     expiresAt: string | null;

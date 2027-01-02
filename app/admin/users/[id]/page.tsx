@@ -53,6 +53,7 @@ const PROVIDER_LABEL: Record<string, string> = {
   SKRILL: 'Skrill',
   RESELLER_CODE: 'Reseller code',
   RESELLER_COMP: 'Reseller partner (complimentary)',
+  REMITTANCE_AGENT: 'Local payment agent (Remittance)',
 };
 
 const TRIAL_STATUS_CLASS: Record<string, string> = {

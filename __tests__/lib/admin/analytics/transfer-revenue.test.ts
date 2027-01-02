@@ -16,12 +16,15 @@ const read = (file: string): string =>
 describe.each([
   ['lib/admin/analytics/revenue.ts', 2],
   ['lib/admin/analytics/threshold-sales.ts', 1],
+  ['lib/admin/analytics/users.ts', 2],
 ])('%s', (file, queries) => {
   const source = read(file);
 
-  it('counts bank transfers beside dLocal', () => {
+  it('counts bank transfers and remittance payments beside dLocal', () => {
     expect(
-      source.match(/"provider" IN \('DLOCAL', 'BANK_TRANSFER'\)/g)
+      source.match(
+        /"provider" IN \('DLOCAL', 'BANK_TRANSFER', 'REMITTANCE_AGENT'\)/g
+      )
     ).toHaveLength(queries);
     expect(source).not.toMatch(/"provider" = 'DLOCAL'/);
   });

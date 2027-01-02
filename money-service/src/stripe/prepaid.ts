@@ -32,13 +32,15 @@ export type PrepaidProvider =
   | 'BANK_TRANSFER'
   | 'SKRILL'
   | 'RESELLER_CODE'
-  | 'RESELLER_COMP';
+  | 'RESELLER_COMP'
+  | 'REMITTANCE_AGENT';
 
 /**
  * Every provider whose plans are prepaid, dLocal first. `RESELLER_CODE` is a
  * redeemed reseller pass; `RESELLER_COMP` is a reseller partner's complimentary
- * PRO for the contract term. Both end at `expiresAt` and nothing renews them,
- * so the downgrade cron must expire them like any other prepaid plan.
+ * PRO for the contract term; `REMITTANCE_AGENT` is a pass paid in local money
+ * to a remittance agent. All end at `expiresAt` and nothing renews them, so the
+ * downgrade cron must expire them like any other prepaid plan.
  */
 export const PREPAID_PROVIDERS: readonly PrepaidProvider[] = [
   'DLOCAL',
@@ -46,6 +48,7 @@ export const PREPAID_PROVIDERS: readonly PrepaidProvider[] = [
   'SKRILL',
   'RESELLER_CODE',
   'RESELLER_COMP',
+  'REMITTANCE_AGENT',
 ];
 
 /** The prepaid providers marked by `billingProvider` rather than by dLocalPaymentId. */
@@ -54,6 +57,7 @@ const MARKED_PROVIDERS = [
   'SKRILL',
   'RESELLER_CODE',
   'RESELLER_COMP',
+  'REMITTANCE_AGENT',
 ] as const;
 
 /**
@@ -64,6 +68,7 @@ const CUSTOMER_MARKED_PROVIDERS = [
   'BANK_TRANSFER',
   'SKRILL',
   'RESELLER_CODE',
+  'REMITTANCE_AGENT',
 ] as const;
 
 /** Prepaid providers a customer is reminded about: every one except `RESELLER_COMP`. */
@@ -96,6 +101,35 @@ export function prepaidProviderOf(row: {
     return row.billingProvider as PrepaidProvider;
   }
   return null;
+}
+
+/**
+ * True when a Stripe invoice must not touch this row (D-2): it holds a prepaid
+ * pass, not a card subscription, and Stripe never bills a pass.
+ *
+ * - An ACTIVE pass is protected from every invoice. The end date is not read:
+ *   a pass that ran out and that the daily downgrade job has not reached yet is
+ *   still a pass.
+ * - A closed pass still takes an invoice that names a Stripe subscription: the
+ *   first invoice of a returning customer can arrive before the checkout event.
+ * - An invoice that names no subscription never opens a card plan, so no pass,
+ *   open or closed, takes it.
+ */
+export function isNonStripePrepaidRow(
+  row:
+    | {
+        status?: string | null;
+        dLocalPaymentId?: string | null;
+        billingProvider?: string | null;
+        stripeSubscriptionId?: string | null;
+      }
+    | null
+    | undefined,
+  invoiceSubscriptionId: string | null
+): boolean {
+  if (!row || row.stripeSubscriptionId) return false;
+  if (prepaidProviderOf(row) === null) return false;
+  return invoiceSubscriptionId === null || row.status === 'ACTIVE';
 }
 
 /**

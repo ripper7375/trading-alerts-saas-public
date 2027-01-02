@@ -710,6 +710,7 @@ describe('conflict guards (H-12, H-14)', () => {
     ['BANK_TRANSFER', {}],
     ['SKRILL', {}],
     ['DLOCAL', {}],
+    ['REMITTANCE_AGENT', {}],
     ['a dLocal payment id', { billingProvider: null, dLocalPaymentId: 'dl_1' }],
   ])(
     'refuses an active %s plan with 409 OTHER_PREPAID_PLAN_ACTIVE',
