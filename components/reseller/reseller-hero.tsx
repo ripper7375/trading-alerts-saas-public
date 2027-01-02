@@ -95,20 +95,20 @@ export function ResellerHero({
             fill
             loading="eager"
             fetchPriority="high"
-            sizes="(min-width: 1024px) 976px, 100vw"
+            sizes="(max-width: 1400px) 100vw, 1352px"
             className="object-cover object-left-bottom"
           />
         </div>
 
         <div className="mt-6 lg:relative lg:ml-auto lg:mt-0 lg:flex lg:min-h-[42.87cqw] lg:w-[44%] lg:flex-col lg:justify-between lg:gap-1.5 lg:p-[1.4cqw]">
-          <h2 className="mb-3 text-center text-2xl font-extrabold lg:mb-0 lg:text-[length:clamp(1.25rem,2.8cqw,2rem)] lg:leading-tight lg:text-white lg:drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+          <h2 className="mb-3 text-center text-2xl font-extrabold lg:mb-0 lg:text-[length:clamp(1.25rem,2.8cqw,2.5rem)] lg:leading-tight lg:text-white lg:drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
             {text.stepsTitle}
           </h2>
           <ol className="space-y-2 lg:flex lg:flex-1 lg:flex-col lg:justify-between lg:gap-1.5 lg:space-y-0">
             {signs.map((sign) => (
               <li
                 key={sign.id}
-                className="rounded-xl bg-black px-3 py-2.5 text-center text-sm font-bold leading-snug text-white ring-1 ring-white/10 lg:px-2 lg:py-[0.65cqw] lg:text-[length:clamp(0.75rem,1.18cqw,0.875rem)]"
+                className="rounded-xl bg-black px-3 py-2.5 text-center text-sm font-bold leading-snug text-white ring-1 ring-white/10 lg:px-2 lg:py-[0.65cqw] lg:text-[length:clamp(0.75rem,1.18cqw,1rem)]"
               >
                 {sign.content}
               </li>
