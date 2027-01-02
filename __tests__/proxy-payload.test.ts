@@ -707,3 +707,230 @@ describe('a field only the server sets (order UB-6c3)', () => {
     ]);
   });
 });
+
+describe('an object shaped like a database filter (order UB-7c2)', () => {
+  beforeEach(warm);
+
+  const VALUE = 'given-value-9c1d';
+
+  it('is reported by its field and operator names, never its value', async () => {
+    await run(
+      build(
+        '/api/alerts',
+        json({ symbol: { contains: VALUE, mode: 'insensitive' } })
+      )
+    );
+
+    expect(published()).toMatchObject([
+      {
+        ruleId: 'UB-INJ-002',
+        src: 'proxy',
+        userId: 'user-1',
+        attributable: true,
+        ctx: { method: 'POST', route: '/api/alerts' },
+      },
+    ]);
+    expect(published()[0]!['evidence']).toEqual({
+      field: 'body.symbol',
+      matchClass: 'orm.operator',
+      excerpt: 'contains, mode',
+    });
+    expect(parseUbSignalEnvelope(published()[0]).success).toBe(true);
+    expect(JSON.stringify(mockXadd.mock.calls)).not.toContain(VALUE);
+  });
+
+  it('is not looked for in a sensitive field', async () => {
+    await run(
+      build(
+        '/api/user/password',
+        json({ password: { not: VALUE }, paymentDetails: { in: [VALUE] } })
+      )
+    );
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('is seen as a logical key at the top of the body', async () => {
+    await run(build('/api/alerts', json({ name: 'x', OR: [{ id: VALUE }] })));
+    expect(published()).toMatchObject([
+      { ruleId: 'UB-INJ-002', evidence: { field: 'body', excerpt: 'OR' } },
+    ]);
+  });
+
+  it.each<[string, unknown]>([
+    [
+      'a chart drawing with a path array',
+      {
+        type: 'TRENDLINE',
+        anchors: [{ time: 1_760_000_000, price: 2400 }],
+        style: { color: '#ff0000', path: [[1, 2]] },
+      },
+    ],
+    ['an ordinary alert', { symbol: 'XAUUSD', price: 2400, isActive: true }],
+    ['a password', { password: 'contains', newPassword: 'not' }],
+    ['operator names in a list', { fields: ['in', 'not', 'gt'] }],
+  ])('is not seen in %s', async (_, body) => {
+    await run(build('/api/drawings', json(body)));
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('is one report for a request', async () => {
+    await run(build('/api/alerts', json({ a: { in: [] }, b: { gt: 1 } })));
+    expect(published()).toHaveLength(1);
+  });
+
+  it('is charged to the account of a bearer token', async () => {
+    await run(
+      build(
+        '/api/alerts',
+        json(
+          { a: { in: [] } },
+          {
+            authorization: 'Bearer signed-token',
+            'sec-fetch-site': 'cross-site',
+          }
+        )
+      )
+    );
+    expect(published()).toMatchObject([
+      { userId: 'user-1', authKind: 'bearer' },
+    ]);
+  });
+});
+
+describe('an internal address in a URL field (order UB-7c2)', () => {
+  beforeEach(warm);
+
+  const INTERNAL = 'http://169.254.169.254/latest/meta-data/';
+
+  it('publishes the field, the extract and the digest of a body value', async () => {
+    await run(build('/api/user/profile', json({ avatarUrl: INTERNAL })));
+
+    expect(published()).toMatchObject([
+      {
+        ruleId: 'UB-INJ-006',
+        src: 'proxy',
+        userId: 'user-1',
+        attributable: true,
+        evidence: {
+          field: 'body.avatarUrl',
+          matchClass: 'ssrf.internal',
+          excerpt: INTERNAL,
+          valueSha256: createHash('sha256').update(INTERNAL).digest('hex'),
+        },
+      },
+    ]);
+    expect(parseUbSignalEnvelope(published()[0]).success).toBe(true);
+  });
+
+  it('publishes a query parameter', async () => {
+    await run(build(`/api/alerts?callbackUrl=${encodeURIComponent(INTERNAL)}`));
+    expect(published()).toMatchObject([
+      { ruleId: 'UB-INJ-006', evidence: { field: 'query.callbackUrl' } },
+    ]);
+  });
+
+  it('records two different fields and no third', async () => {
+    await run(
+      build(
+        '/api/affiliate/profile',
+        json({
+          youtubeUrl: INTERNAL,
+          tiktokUrl: INTERNAL,
+          twitterUrl: INTERNAL,
+        })
+      )
+    );
+    expect(published().map((e) => e['evidence'].field)).toEqual([
+      'body.youtubeUrl',
+      'body.tiktokUrl',
+    ]);
+  });
+
+  it('prefers a second field that carries the same value', async () => {
+    await run(
+      build(
+        '/api/affiliate/profile',
+        json({
+          youtubeUrl: INTERNAL,
+          tiktokUrl: 'http://10.0.0.1/',
+          twitterUrl: INTERNAL,
+        })
+      )
+    );
+    expect(published().map((e) => e['evidence'].field)).toEqual([
+      'body.youtubeUrl',
+      'body.twitterUrl',
+    ]);
+  });
+
+  it('counts the items of a list as one field', async () => {
+    await run(
+      build(
+        '/api/reseller/apply',
+        json({ socialChannelUrls: [INTERNAL, INTERNAL] })
+      )
+    );
+    expect(published()).toHaveLength(1);
+  });
+
+  it.each<[string, unknown]>([
+    ['a relative callbackUrl', { callbackUrl: '/dashboard' }],
+    [
+      'a data: image',
+      { avatarUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==' },
+    ],
+    ['an ordinary social URL', { youtubeUrl: 'https://youtube.com/@gold' }],
+    ['a field not named for an address', { note: INTERNAL }],
+  ])('is not seen in %s', async (_, body) => {
+    await run(build('/api/user/profile', json(body)));
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+});
+
+describe('the two UB-7c2 rules record nothing', () => {
+  const BODY = {
+    filter: { not: null },
+    avatarUrl: 'http://127.0.0.1/',
+  };
+  const request = (headers: Record<string, string> = {}) =>
+    build('/api/user/profile', json(BODY, headers));
+
+  it.each(['cross-site', 'same-site', 'none'])(
+    'for a %s request',
+    async (site) => {
+      await warm();
+      await run(request({ 'sec-fetch-site': site }));
+      expect(mockXadd).not.toHaveBeenCalled();
+    }
+  );
+
+  it('for an administrator', async () => {
+    mockGetToken.mockResolvedValue({ id: 'admin-1', role: 'ADMIN' });
+    await warm();
+    await run(request());
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('while detection is off', async () => {
+    settings({});
+    await warm();
+    await run(request());
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('while their family is off', async () => {
+    settings({ 'user_ban.mode': 'shadow', 'user_ban.mode.family.INJ': 'off' });
+    await warm();
+    await run(request());
+    expect(mockXadd).not.toHaveBeenCalled();
+  });
+
+  it('but both are recorded for the account own request', async () => {
+    await warm();
+    await run(request());
+    expect(published().map((e) => e['ruleId'])).toEqual([
+      'UB-INJ-002',
+      'UB-INJ-006',
+    ]);
+  });
+});

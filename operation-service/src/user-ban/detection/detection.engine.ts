@@ -27,6 +27,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
 
 import {
+  FIELD_WINDOW_MS,
   OBJECT_WINDOW_MS,
   REPEAT_WINDOW_MS,
   ROUTE_WINDOW_MS,
@@ -36,9 +37,11 @@ import {
   attemptWindowMs,
   computeScore,
   countsAttempts,
+  countsFields,
   countsObjects,
   countsRepeats,
   countsValues,
+  fieldSeverity,
   objectSeverity,
   repeatSeverity,
   routeSeverity,
@@ -289,8 +292,10 @@ export class DetectionEngine {
     let severity: UbSeverity = rule.severity;
     let distinctRoutes: number | undefined;
     let distinctValues: number | undefined;
+    let distinctFields: number | undefined;
     let attempts = tries?.attempts;
     const value = envelope.evidence?.valueSha256;
+    const field = envelope.evidence?.field;
     if (tries) {
       severity = tries.severity;
     } else if (countsRepeats(envelope.ruleId)) {
@@ -321,6 +326,14 @@ export class DetectionEngine {
         VALUE_WINDOW_MS
       );
       severity = valueSeverity(envelope.ruleId, distinctValues, rule.severity);
+    } else if (value && field && countsFields(envelope.ruleId)) {
+      distinctFields = await this.countDistinct(
+        `ub:fields:${envelope.ruleId}:${userId}:${value}`,
+        field.replace(/\[\d+\]/g, ''),
+        at,
+        FIELD_WINDOW_MS
+      );
+      severity = fieldSeverity(envelope.ruleId, distinctFields, rule.severity);
     }
     const points = rule.scored
       ? severityPoints(severity, rule.severity, settings.points)
@@ -346,6 +359,7 @@ export class DetectionEngine {
         score,
         ...(distinctRoutes !== undefined && { distinctRoutes }),
         ...(distinctValues !== undefined && { distinctValues }),
+        ...(distinctFields !== undefined && { distinctFields }),
         ...(attempts !== undefined && { attempts }),
       },
     };

@@ -37,6 +37,9 @@ MQL5 cannot be compiled here — only Davin's MetaEditor can build `.ex5`.
 
 ## Rules
 
+- A new API route: its address needs a class in `lib/security/user-ban/route-classes.ts`, or
+  `route-classes.test.ts` fails. A handler that reads a form also goes in `UPLOAD_ROUTES`. Run that
+  test again after taking `main` into a branch that adds routes (2027-01-02).
 - UI changes: verify in the browser preview (`.claude/launch.json`), not only with tests.
 - For risky logic, run a mutation check (break it, see a test fail, restore byte-exact).
 - Report failures with their output; never mark done with a red suite.

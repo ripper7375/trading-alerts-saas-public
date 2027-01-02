@@ -1,7 +1,7 @@
 /**
- * Payload matchers for the detection rules UB-INJ-001, 003, 004, 005 and 007 (design v1.2 §8.3):
- * exploit syntax only, so that a quote, a comment mark or ordinary markup never matches. Pure
- * functions with no imports.
+ * Payload matchers for the detection rules UB-INJ-001, 003, 004, 005, 006 and 007 (design v1.2
+ * §8.3): exploit-grade input only, so that a quote, a comment mark, ordinary markup or a public
+ * address never matches. Pure functions with no imports.
  *
  * Every quantifier is bounded or follows collapsed white space, so the time is linear in the
  * length of the value. Keep it that way: the test matches 64 KB of hostile input.
@@ -14,6 +14,7 @@ export type PayloadRuleId =
   | 'UB-INJ-003'
   | 'UB-INJ-004'
   | 'UB-INJ-005'
+  | 'UB-INJ-006'
   | 'UB-INJ-007';
 
 /** Where a value came from. */
@@ -257,6 +258,99 @@ function traversal(raw: string, text: string, pathLike: boolean): Found | null {
   );
 }
 
+// --- UB-INJ-006: internal targets in address fields ------------------------
+
+/** The last name of a field that is meant to hold an address. */
+const ADDRESS_FIELD =
+  /(?:urls?|uri|link|website|webhook|image|avatar)$|^(?:callback|redirect)$/;
+const LIST_POSITIONS = /(?:\[\d{1,10}\])+$/;
+/** With a scheme or without one, but naming a host. */
+const ABSOLUTE = /^(?:[a-z][a-z0-9+.-]*:)?\/\//i;
+const REFUSED_SCHEMES = new Set([
+  'file:',
+  'gopher:',
+  'dict:',
+  'ldap:',
+  'ftp:',
+  'tftp:',
+  'jar:',
+  'netdoc:',
+  'php:',
+  'phar:',
+]);
+const INTERNAL_SUFFIX = /\.(?:localhost|local|internal|lan)$/;
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+
+function isAddressField(field: string): boolean {
+  const name = field.replace(LIST_POSITIONS, '');
+  return ADDRESS_FIELD.test(
+    name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  );
+}
+
+function parsedUrl(text: string): URL | null {
+  try {
+    return new URL(text);
+  } catch {
+    return null;
+  }
+}
+
+/** Loopback, unspecified, link-local, private or carrier-grade. */
+function isInternalIpv4([a = 0, b = 0, c = 0, d = 0]: number[]): boolean {
+  return (
+    a === 127 ||
+    a === 10 ||
+    (a === 0 && b === 0 && c === 0 && d === 0) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127)
+  );
+}
+
+function isInternalIpv6(address: string): boolean {
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(address);
+  if (mapped) {
+    const high = Number.parseInt(mapped[1]!, 16);
+    const low = Number.parseInt(mapped[2]!, 16);
+    return isInternalIpv4([high >> 8, high & 255, low >> 8, low & 255]);
+  }
+  return (
+    address === '::1' ||
+    address === '::' ||
+    /^(?:fe[89ab][0-9a-f]|f[cd][0-9a-f]{2}):/.test(address)
+  );
+}
+
+/** `host` as the URL parser writes it. */
+function isInternalHost(host: string): boolean {
+  if (host.startsWith('[')) return isInternalIpv6(host.slice(1, -1));
+  const name = host.replace(/\.$/, '');
+  const parts = IPV4.exec(name);
+  if (parts) return isInternalIpv4(parts.slice(1).map(Number));
+  // A name of one label (`localhost` is one) is not a public name.
+  return !name.includes('.') || INTERNAL_SUFFIX.test(name);
+}
+
+function internalAddress(value: string): Found | null {
+  // As the URL parser reads it: no tabs or line ends, nothing blank in front.
+  const text = value.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+/, '');
+  if (!ABSOLUTE.test(text)) return null;
+  const url = parsedUrl(text.startsWith('//') ? `http:${text}` : text);
+  if (!url) return null;
+  if (REFUSED_SCHEMES.has(url.protocol)) {
+    return { matchClass: 'ssrf.scheme', at: 0 };
+  }
+  // Other schemes keep the host as written; a web address normalises it.
+  const host =
+    url.hostname &&
+    (parsedUrl(`http://${url.hostname}/`)?.hostname ?? url.hostname);
+  return host && isInternalHost(host.toLowerCase())
+    ? { matchClass: 'ssrf.internal', at: 0 }
+    : null;
+}
+
 // --- UB-INJ-007: exploit tools ---------------------------------------------
 
 const SCANNER_AGENT: readonly Pattern[] = [
@@ -295,12 +389,15 @@ export function matchPayload(
   const pathLike =
     source === 'path' || source === 'query' || PATH_FIELD.test(field);
   const agent = source === 'userAgent';
+  const address =
+    (source === 'body' || source === 'query') && isAddressField(field);
 
   const found: Array<[PayloadRuleId, Found | null]> = [
     ['UB-INJ-001', sql(text)],
     ['UB-INJ-003', first(text, SCRIPT)],
     ['UB-INJ-004', first(text, agent ? JNDI : EXPRESSION)],
     ['UB-INJ-005', agent ? null : traversal(raw, text, pathLike)],
+    ['UB-INJ-006', address ? internalAddress(raw) : null],
     [
       'UB-INJ-007',
       (agent ? first(text, SCANNER_AGENT) : null) ?? first(text, CALLBACK),

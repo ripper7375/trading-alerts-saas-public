@@ -30,6 +30,8 @@ export interface UbSignalOutcome {
   readonly distinctRoutes?: number;
   /** Different values of this rule from the account in its window. */
   readonly distinctValues?: number;
+  /** Different fields this value of the rule arrived in, from the account in its window. */
+  readonly distinctFields?: number;
   /**
    * Tries of this rule from the account in its window, when the record was made; for refused
    * objects, the different ones of one kind.
