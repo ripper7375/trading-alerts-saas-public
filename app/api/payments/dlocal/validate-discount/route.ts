@@ -28,6 +28,7 @@ import { prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/logger';
 import { checkRateLimit, type RateLimitConfig } from '@/lib/rate-limit';
 import { reportCodeGuess } from '@/lib/security/user-ban/guess-signal';
+import { reportRateRefusal } from '@/lib/security/user-ban/rate-refusal';
 
 /** 10 validation attempts per minute per user (anti code-enumeration) */
 const DISCOUNT_VALIDATE_RATE_LIMIT: RateLimitConfig = {
@@ -60,6 +61,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       DISCOUNT_VALIDATE_RATE_LIMIT
     );
     if (!rateLimit.success) {
+      await reportRateRefusal(session.user.id);
       return NextResponse.json(
         { valid: false, message: 'Too many attempts. Please try again later.' },
         { status: 429 }

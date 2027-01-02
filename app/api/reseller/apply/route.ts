@@ -38,7 +38,9 @@ export async function POST(request: NextRequest) {
     const applicant = await requireApplicant();
     const ip = clientIp(request);
     await enforcePortalRateLimit(applicant.userId, PER_USER);
-    if (ip) await enforcePortalRateLimit(ip, PER_IP);
+    if (ip) {
+      await enforcePortalRateLimit(ip, PER_IP, applicant.userId);
+    }
 
     const data = await parseJsonBody(request, submitApplicationSchema);
     const verdict = await verifyTurnstile(data.turnstileToken, ip);

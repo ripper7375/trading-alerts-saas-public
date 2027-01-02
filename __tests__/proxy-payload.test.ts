@@ -419,7 +419,12 @@ describe('what is never inspected', () => {
         body: `--x\r\ncontent-disposition: form-data; name="n"\r\n\r\n${ATTACK}\r\n--x--\r\n`,
       })
     );
-    await nothing(build('/api/alerts', json(`{"a": "${ATTACK}`)));
+    // Nothing of it is matched; that it does not parse is its own report (UB-7c3a).
+    await run(build('/api/alerts', json(`{"a": "${ATTACK}`)));
+    expect(published().map((signal) => signal['ruleId'])).toEqual([
+      'UB-API-002',
+    ]);
+    expect(JSON.stringify(published())).not.toContain('UNION');
   });
 
   it('but a JSON body sent as plain text is read', async () => {
@@ -600,7 +605,7 @@ describe('a field only the server sets (order UB-6c3)', () => {
     ['an ordinary chat history', { messages: [{ role: 'user' }] }],
     ['ordinary nested data', { profile: { isAdmin: true } }],
     ['a list', ['role']],
-    ['a text', 'role'],
+    ['a text', '"role"'],
     ['nothing', null],
     ['other names', { roles: ['x'], isAdministrator: 1 }],
   ])('is not seen in %s', async (_, body) => {
@@ -931,6 +936,168 @@ describe('the two UB-7c2 rules record nothing', () => {
     expect(published().map((e) => e['ruleId'])).toEqual([
       'UB-INJ-002',
       'UB-INJ-006',
+    ]);
+  });
+});
+
+describe('a body declared as JSON that cannot be used (order UB-7c3a)', () => {
+  beforeEach(warm);
+
+  const BROKEN = '{"name": "left-open-value';
+  /** `levels` arrays, one inside the other. */
+  const nested = (levels: number): string =>
+    '['.repeat(levels) + ']'.repeat(levels);
+  const recorded = () =>
+    published().filter((signal) => signal['ruleId'] === 'UB-API-002');
+
+  it('records the method and the route, and nothing of the body', async () => {
+    await run(build('/api/alerts/cm5abc123def456ghi789jkl0', json(BROKEN)));
+
+    expect(recorded()).toHaveLength(1);
+    const [signal] = recorded();
+    expect(signal).toMatchObject({
+      src: 'proxy',
+      userId: 'user-1',
+      attributable: true,
+      ctx: { method: 'POST', route: '/api/alerts/[param]' },
+    });
+    expect(signal!['evidence']).toBeUndefined();
+    expect(JSON.stringify(signal)).not.toContain('left-open-value');
+    expect(parseUbSignalEnvelope(signal).success).toBe(true);
+  });
+
+  it.each([
+    ['application/json; charset=utf-8'],
+    ['APPLICATION/JSON'],
+    ['application/merge-patch+json'],
+  ])('takes %s as JSON', async (type) => {
+    await run(build('/api/alerts', json(BROKEN, { 'content-type': type })));
+    expect(recorded()).toHaveLength(1);
+  });
+
+  it('records one that nests deeper than 32 levels', async () => {
+    await run(build('/api/alerts', json(nested(33))));
+    expect(recorded()).toHaveLength(1);
+  });
+
+  it('counts objects as levels too', async () => {
+    await run(
+      build('/api/alerts', json('{"a":'.repeat(33) + '1' + '}'.repeat(33)))
+    );
+    expect(recorded()).toHaveLength(1);
+  });
+
+  it('walks a very deep one without failing', async () => {
+    await run(build('/api/alerts', json(nested(30_000))));
+    expect(recorded()).toHaveLength(1);
+  });
+
+  it('leaves the request as it was', async () => {
+    const request = build('/api/alerts', json(BROKEN));
+    const response = await run(request);
+    expect(response.status).toBe(200);
+    await expect(request.text()).resolves.toBe(BROKEN);
+  });
+
+  it.each([
+    ['32 levels', json(nested(32))],
+    ['a number', json('7')],
+    ['an empty body', json('')],
+    ['a plain text body', json(BROKEN, { 'content-type': 'text/plain' })],
+    ['no declared type', json(BROKEN, { 'content-type': '' })],
+    [
+      'a form',
+      json('a=%', { 'content-type': 'application/x-www-form-urlencoded' }),
+    ],
+    ['JSON after a byte order mark', json('\uFEFF{"name":"a"}')],
+    ['a body over 64 KB', json(`{"a":"${'x'.repeat(70_000)}`)],
+    [
+      'a body over 64 KB that declares no length',
+      json(`{"a":"${'x'.repeat(70_000)}`, { 'content-length': '' }),
+    ],
+    [
+      'a read',
+      { method: 'GET', headers: { 'content-type': 'application/json' } },
+    ],
+  ] as Array<[string, Init]>)('records nothing for %s', async (_what, init) => {
+    await run(build('/api/alerts', init));
+    expect(recorded()).toEqual([]);
+  });
+
+  it('records nothing for a webhook route', async () => {
+    const request = build('/api/webhooks/stripe', json(BROKEN));
+    const clone = jest.spyOn(request, 'clone');
+    await run(request);
+    expect(clone).not.toHaveBeenCalled();
+    expect(recorded()).toEqual([]);
+  });
+
+  it('records nothing for an administrator', async () => {
+    mockGetToken.mockResolvedValue({ id: 'user-1', role: 'ADMIN' });
+    await run(build('/api/alerts', json(BROKEN)));
+    expect(recorded()).toEqual([]);
+  });
+
+  it('records nothing for an account the database calls administrator', async () => {
+    mockAccountRole.mockResolvedValue('ADMIN');
+    await run(build('/api/alerts', json(BROKEN)));
+    expect(recorded()).toEqual([]);
+  });
+
+  it('records nothing for a visitor with no account', async () => {
+    mockGetToken.mockResolvedValue(null);
+    await run(build('/api/alerts', json(BROKEN)));
+    expect(recorded()).toEqual([]);
+  });
+
+  it.each([['cross-site'], ['same-site']])(
+    'records nothing for a %s request',
+    async (site) => {
+      await run(build('/api/alerts', json(BROKEN, { 'sec-fetch-site': site })));
+      expect(recorded()).toEqual([]);
+    }
+  );
+
+  it('records nothing when the database is away', async () => {
+    mockAccountRole.mockRejectedValue(new Error('no database'));
+    const response = await run(build('/api/alerts', json(BROKEN)));
+    expect(response.status).toBe(200);
+    expect(recorded()).toEqual([]);
+  });
+
+  it('reads nothing while detection is off', async () => {
+    settings({});
+    forgetDetectionSettings();
+    await warm();
+    const request = build('/api/alerts', json(BROKEN));
+    const clone = jest.spyOn(request, 'clone');
+    await run(request);
+    expect(clone).not.toHaveBeenCalled();
+    expect(mockGetToken).not.toHaveBeenCalled();
+    expect(recorded()).toEqual([]);
+  });
+
+  it('records nothing while its family is off', async () => {
+    settings({ 'user_ban.mode': 'shadow', 'user_ban.mode.family.API': 'off' });
+    forgetDetectionSettings();
+    await warm();
+    await run(build('/api/alerts', json(BROKEN)));
+    expect(recorded()).toEqual([]);
+  });
+
+  it('is recorded when only its family is on, and nothing else is', async () => {
+    settings({
+      'user_ban.mode': 'shadow',
+      'user_ban.mode.family.INJ': 'off',
+      'user_ban.mode.family.AUTHZ': 'off',
+    });
+    forgetDetectionSettings();
+    await warm();
+    await run(
+      build(`/api/alerts?q=${encodeURIComponent(ATTACK)}`, json(BROKEN))
+    );
+    expect(published().map((signal) => signal['ruleId'])).toEqual([
+      'UB-API-002',
     ]);
   });
 });

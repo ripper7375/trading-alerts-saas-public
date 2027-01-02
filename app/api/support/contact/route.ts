@@ -22,6 +22,7 @@ import { sendEmail } from '@/lib/email/email';
 import { escapeHtml } from '@/lib/email/i18n/catalog';
 import { logger } from '@/lib/logger';
 import { checkRateLimit, type RateLimitConfig } from '@/lib/rate-limit';
+import { reportRateRefusal } from '@/lib/security/user-ban/rate-refusal';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,6 +83,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const limit = await checkRateLimit(user.id, SUPPORT_CONTACT_RATE_LIMIT);
     if (!limit.success) {
+      await reportRateRefusal(user.id);
       return NextResponse.json(
         { error: 'Too many messages. Please try again later.' },
         { status: 429 }
