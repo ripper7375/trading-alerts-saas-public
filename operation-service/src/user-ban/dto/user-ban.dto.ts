@@ -17,6 +17,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsISO8601,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -25,6 +26,8 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+
+import { REVIEW_VERDICTS, type ReviewVerdict } from '../signal-review.service';
 
 const CASE_REF = /^BC-[0-9A-HJKMNP-TV-Z]{6}$/;
 const SIGNUP_REF = /^SB-[0-9A-HJKMNP-TV-Z]{6}$/;
@@ -124,6 +127,25 @@ export class RemoveBlockEntryDto {
   @IsString()
   @Length(3, 450)
   reason!: string;
+}
+
+/** An answer to a Watchlist row (UB-7d1): the account's signals up to the newest one shown. */
+export class ReviewSignalsDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  userId!: string;
+
+  @IsIn(REVIEW_VERDICTS)
+  verdict!: ReviewVerdict;
+
+  @CleanText()
+  @IsString()
+  @Length(3, 450)
+  note!: string;
+
+  @IsISO8601()
+  seenAt!: string;
 }
 
 export class NoteDto extends CaseRefDto {

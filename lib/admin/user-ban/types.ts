@@ -94,6 +94,8 @@ export interface BanSettings {
   identityCapture: BanSetting<boolean>;
   /** What a sign-up that matches the block list meets (UB-5b). */
   signupGuard: BanSetting<SignupGuardMode>;
+  /** The decoy API paths (design §8.8). */
+  decoyPaths: BanSetting<string[]>;
   allowlist: {
     entries: BanAllowlistEntry[];
     /** Device and network entries: kept as they are. */
@@ -399,6 +401,46 @@ export interface BanWatchRow {
   attempts?: Record<string, number>;
   firstAt: string;
   lastAt: string;
+}
+
+/** An administrator's answer to a Watchlist row (order UB-7d1). */
+export const BAN_REVIEW_VERDICTS = ['real', 'false_positive'] as const;
+export type BanReviewVerdict = (typeof BAN_REVIEW_VERDICTS)[number];
+
+/** One rule in one month, from the records still kept. */
+export interface BanRuleMonth {
+  /** `2027-01`, in UTC. */
+  month: string;
+  ruleId: string;
+  signals: number;
+  accounts: number;
+  /** Signals that reached "watch", and "would ban". */
+  watch: number;
+  wouldBan: number;
+  /** Reviews of signals whose newest was of this month. */
+  real: number;
+  falsePositive: number;
+}
+
+export interface BanReviewEntry {
+  id: string;
+  at: string;
+  admin: string;
+  userId: string;
+  maskedEmail: string;
+  rules: string[];
+  verdict: BanReviewVerdict;
+  note: string;
+}
+
+export interface BanStatistics {
+  rules: BanRuleMonth[];
+  /** The review log, newest first, one page of it. */
+  reviews: BanReviewEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export interface BanWatchList {

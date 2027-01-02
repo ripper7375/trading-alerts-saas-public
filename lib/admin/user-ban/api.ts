@@ -26,7 +26,11 @@ const oneLine = (message: unknown): string | undefined =>
       : undefined;
 
 /** The 5xx answers that are refusals, not unknown outcomes: the service says what was done. */
-const REFUSALS_5XX: unknown[] = ['STEP_UP_UNAVAILABLE', 'BILLING_UNAVAILABLE'];
+const REFUSALS_5XX: unknown[] = [
+  'STEP_UP_UNAVAILABLE',
+  'BILLING_UNAVAILABLE',
+  'REVIEW_UNAVAILABLE',
+];
 
 /**
  * A refusal of operation-service carries its code in `error` (order UB-3, deviation D2); a 504 is

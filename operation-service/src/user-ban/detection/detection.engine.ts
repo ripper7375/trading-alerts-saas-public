@@ -27,6 +27,16 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
 
 import {
+  ROUTE_RULE,
+  fieldsKey,
+  objectsKey,
+  repeatsKey,
+  routesKey,
+  scoreKey,
+  triesKey,
+  valuesKey,
+} from './detection-keys';
+import {
   FIELD_WINDOW_MS,
   OBJECT_WINDOW_MS,
   REPEAT_WINDOW_MS,
@@ -51,7 +61,6 @@ import {
   type ScoreEvent,
 } from './score';
 
-const ROUTE_RULE = 'UB-AUTHZ-001';
 const DAY_MS = 86_400_000;
 /** Settings are read at most this often (design §8.7). */
 const SETTINGS_TTL_MS = 10_000;
@@ -224,7 +233,7 @@ export class DetectionEngine {
     }
     const windowMs = attemptWindowMs(ruleId);
     const attempts = await this.countDistinct(
-      `ub:tries:${ruleId}:${userId}`,
+      triesKey(ruleId, userId),
       envelope.id,
       at,
       windowMs
@@ -242,7 +251,7 @@ export class DetectionEngine {
     const { field: kind, valueSha256: digest } = envelope.evidence ?? {};
     if (!kind || !digest) return null;
     const attempts = await this.countDistinct(
-      `ub:objects:${kind}:${userId}`,
+      objectsKey(kind, userId),
       digest,
       at,
       OBJECT_WINDOW_MS
@@ -300,7 +309,7 @@ export class DetectionEngine {
       severity = tries.severity;
     } else if (countsRepeats(envelope.ruleId)) {
       const signals = await this.countDistinct(
-        `ub:repeats:${envelope.ruleId}:${userId}`,
+        repeatsKey(envelope.ruleId, userId),
         envelope.id,
         at,
         REPEAT_WINDOW_MS
@@ -312,7 +321,7 @@ export class DetectionEngine {
       }
     } else if (envelope.ruleId === ROUTE_RULE) {
       distinctRoutes = await this.countDistinct(
-        `ub:authz:${userId}`,
+        routesKey(userId),
         envelope.ctx.route,
         at,
         ROUTE_WINDOW_MS
@@ -320,7 +329,7 @@ export class DetectionEngine {
       severity = routeSeverity(distinctRoutes);
     } else if (value && countsValues(envelope.ruleId)) {
       distinctValues = await this.countDistinct(
-        `ub:values:${envelope.ruleId}:${userId}`,
+        valuesKey(envelope.ruleId, userId),
         value,
         at,
         VALUE_WINDOW_MS
@@ -328,7 +337,7 @@ export class DetectionEngine {
       severity = valueSeverity(envelope.ruleId, distinctValues, rule.severity);
     } else if (value && field && countsFields(envelope.ruleId)) {
       distinctFields = await this.countDistinct(
-        `ub:fields:${envelope.ruleId}:${userId}:${value}`,
+        fieldsKey(envelope.ruleId, userId, value),
         field.replace(/\[\d+\]/g, ''),
         at,
         FIELD_WINDOW_MS
@@ -387,7 +396,7 @@ export class DetectionEngine {
     userId: string,
     event: ScoreEvent
   ): Promise<ScoreEvent[]> {
-    const key = `ub:score:${userId}`;
+    const key = scoreKey(userId);
     const replies = await this.redis
       .getClient()
       .multi()

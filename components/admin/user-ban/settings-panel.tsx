@@ -2,9 +2,9 @@
 
 /**
  * The Settings tab of the User Ban console (order UB-3, section 5.4): the kill switch, the
- * detection mode (off or shadow), the terminate policy and the user-id allow-list. Only what
- * something reads today can be changed (K7), and each change asks for a fresh authenticator code.
- * A write is never retried.
+ * detection mode (off or shadow), the decoy list (order UB-7d1), the terminate policy and the
+ * user-id allow-list. Only what something reads today can be changed (K7), and each change asks for
+ * a fresh authenticator code. A write is never retried.
  */
 
 import { useCallback, useEffect, useId, useState } from 'react';
@@ -12,6 +12,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   BAN_REASON_MAX,
   type BanAllowlistEntry,
@@ -408,6 +409,7 @@ function SettingsForm({
   const [capture, setCapture] = useState(data.identityCapture.value);
   const [guard, setGuard] = useState<string>(data.signupGuard.value);
   const [mode, setMode] = useState<string>(data.mode.value);
+  const [decoys, setDecoys] = useState(data.decoyPaths.value.join('\n'));
   const [asking, setAsking] = useState(false);
   const ids = {
     approvals: useId(),
@@ -476,6 +478,16 @@ function SettingsForm({
   if (data.mode.source === 'invalid' || mode !== data.mode.value) {
     changes['mode'] = mode;
   }
+  const paths = decoys
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (
+    data.decoyPaths.source === 'invalid' ||
+    paths.join('\n') !== data.decoyPaths.value.join('\n')
+  ) {
+    changes['decoyPaths'] = paths;
+  }
 
   const eligible = data.admins.filter(
     (admin) =>
@@ -519,6 +531,27 @@ function SettingsForm({
             published.
           </p>
           <InvalidNote source={data.mode.source} />
+        </CardContent>
+      </Card>
+
+      <Card className="border-border bg-card">
+        <CardHeader>
+          <CardTitle className="text-base">Decoy paths</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <Textarea
+            aria-label="Decoy paths"
+            value={decoys}
+            rows={5}
+            spellCheck={false}
+            onChange={(event) => setDecoys(event.target.value)}
+            className="font-mono"
+          />
+          <p className="text-muted-foreground">
+            One path per line, each under /api/. Use only addresses this site
+            does not have and never asks for.
+          </p>
+          <InvalidNote source={data.decoyPaths.source} />
         </CardContent>
       </Card>
 

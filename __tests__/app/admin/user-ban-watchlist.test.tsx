@@ -1,9 +1,10 @@
 /**
- * UB-6a: the Watchlist tab of the User Ban console. Read only: who, which rule, how often, when,
- * and whether it is watched or would have been banned.
+ * UB-6a: the Watchlist tab of the User Ban console: who, which rule, how often, when, and whether
+ * it is watched or would have been banned. UB-7d1: a row can be answered, and nothing more.
  */
 
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import AdminUserBanPage from '@/app/admin/user-ban/page';
 import { Watchlist } from '@/components/admin/user-ban/watchlist';
@@ -149,6 +150,46 @@ describe('Watchlist', () => {
       'could not be loaded'
     );
   });
+});
+
+describe('reviewing a row (order UB-7d1)', () => {
+  it.each([
+    ['Real', 'real', 'Mark as real'],
+    ['False positive', 'false_positive', 'Mark as false positive'],
+  ])(
+    'sends "%s" with the note and the newest time shown',
+    async (label, verdict, submit) => {
+      const user = userEvent.setup();
+      render(<Watchlist query={{ page: 1 }} />);
+
+      await user.click(
+        await screen.findByRole('button', { name: `${label}: user-1` })
+      );
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('do not paste request content');
+      expect(
+        within(dialog).getByRole('button', { name: submit })
+      ).toBeDisabled();
+      await user.type(within(dialog).getByLabelText('Note'), 'looked at it');
+      mockFetch.mockImplementationOnce(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ outcome: 'reviewed' }),
+      }));
+      await user.click(within(dialog).getByRole('button', { name: submit }));
+
+      expect(await screen.findByTestId('action-notice')).toHaveTextContent(
+        'Review saved.'
+      );
+      const [url, init] = mockFetch.mock.calls.find(([, i]) => i?.method)!;
+      expect(url).toBe(`${URL}/user-1/review`);
+      expect(JSON.parse(init.body)).toEqual({
+        verdict,
+        note: 'looked at it',
+        seenAt: '2026-12-31T10:05:00.000Z',
+      });
+    }
+  );
 });
 
 describe('the page', () => {

@@ -2,16 +2,17 @@
 
 /**
  * The "Watchlist" tab (design §11.2, orders UB-6a, UB-6b and UB-6c1): accounts whose stored signals
- * reached "watch" or "would ban", that sent hostile input or that kept trying. Read only: nothing
- * was done to these accounts and nothing can be done from here. What an account sent is shown as
- * plain text.
+ * reached "watch" or "would ban", that sent hostile input or that kept trying. Nothing was done to
+ * these accounts: a row can only be answered "Real" or "False positive" (order UB-7d1). What an
+ * account sent is shown as plain text.
  */
 
 import { Card, CardContent } from '@/components/ui/card';
 import type { BanSearchQuery, BanWatchList } from '@/lib/admin/user-ban/types';
 import { useLocale } from '@/lib/context/locale-context';
 
-import { GuardPager, useGuardList } from './guard-list';
+import { GuardNotice, GuardPager, useGuardList } from './guard-list';
+import { ReviewButtons } from './signal-review';
 import { BanTabs } from './tabs';
 
 const API = '/api/admin/user-ban/watchlist';
@@ -37,7 +38,10 @@ export function Watchlist({
   query: BanSearchQuery;
 }): React.ReactElement {
   const { formatDateTime } = useLocale();
-  const { loading, list } = useGuardList<BanWatchList>(API, query);
+  const { loading, list, notice, settled } = useGuardList<BanWatchList>(
+    API,
+    query
+  );
 
   return (
     <div className="space-y-4">
@@ -48,6 +52,7 @@ export function Watchlist({
         recorded, below the watch score. No account on this list has been
         changed.
       </p>
+      <GuardNotice notice={notice} />
 
       <Card className="border-border bg-card">
         <CardContent className="overflow-x-auto p-4">
@@ -75,7 +80,8 @@ export function Watchlist({
                   <th className="pb-2 pr-4">Routes</th>
                   <th className="pb-2 pr-4">Flagged input</th>
                   <th className="pb-2 pr-4">First seen</th>
-                  <th className="pb-2">Last seen</th>
+                  <th className="pb-2 pr-4">Last seen</th>
+                  <th className="pb-2">Review</th>
                 </tr>
               </thead>
               <tbody>
@@ -125,8 +131,11 @@ export function Watchlist({
                     <td className="whitespace-nowrap py-2 pr-4">
                       {formatDateTime(row.firstAt)}
                     </td>
-                    <td className="whitespace-nowrap py-2">
+                    <td className="whitespace-nowrap py-2 pr-4">
                       {formatDateTime(row.lastAt)}
+                    </td>
+                    <td className="py-2">
+                      <ReviewButtons row={row} onSettled={settled} />
                     </td>
                   </tr>
                 ))}

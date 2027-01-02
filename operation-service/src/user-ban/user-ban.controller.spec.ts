@@ -17,6 +17,7 @@ import { RedisService } from '../redis/redis.service';
 
 import { UserBanController } from './user-ban.controller';
 import { BanBillingService } from './ban-billing.service';
+import { SignalReviewService } from './signal-review.service';
 import { UserBanService } from './user-ban.service';
 
 const SECRET = 'test-nextauth-secret-value-not-real';
@@ -178,6 +179,18 @@ const ROUTES = [
     stepUp: true,
     asAdmin: true,
   },
+  {
+    route: 'review-signals',
+    method: 'review',
+    body: {
+      userId: 'u1',
+      verdict: 'false_positive',
+      note: 'an ordinary client retrying',
+      seenAt: '2027-01-02T10:00:00.000Z',
+    },
+    stepUp: false,
+    asAdmin: true,
+  },
 ] as const;
 
 const bodyOf = (route: string): Record<string, unknown> => ({
@@ -241,6 +254,7 @@ describe('UserBanController (admin routes)', () => {
       providers: [
         { provide: UserBanService, useValue: service },
         { provide: BanBillingService, useValue: service },
+        { provide: SignalReviewService, useValue: service },
         { provide: PrismaService, useValue: prisma },
         {
           provide: RedisService,
@@ -416,6 +430,26 @@ describe('UserBanController (admin routes)', () => {
       { signupRef: 'BC-ABC123', reason: 'spoke to the person' },
     ],
     ['an allowance with no reason', 'allow-signup', { signupRef: 'SB-ABC123' }],
+    [
+      'a verdict that is not one',
+      'review-signals',
+      {
+        userId: 'u1',
+        verdict: 'unsure',
+        note: 'checked',
+        seenAt: '2027-01-02T10:00:00.000Z',
+      },
+    ],
+    [
+      'a review with no note',
+      'review-signals',
+      { userId: 'u1', verdict: 'real', seenAt: '2027-01-02T10:00:00.000Z' },
+    ],
+    [
+      'a review with no time',
+      'review-signals',
+      { userId: 'u1', verdict: 'real', note: 'checked' },
+    ],
     [
       'an entry id that is too long',
       'remove-block-entry',

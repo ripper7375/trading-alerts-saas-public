@@ -53,6 +53,7 @@ import {
   POST as manualBan,
 } from '@/app/api/admin/user-ban/manual-ban/route';
 import { POST as allowSignup } from '@/app/api/admin/user-ban/signups/[ref]/allow/route';
+import { POST as review } from '@/app/api/admin/user-ban/watchlist/[userId]/review/route';
 import { AuthError } from '@/lib/auth/errors';
 import { OperationServiceError } from '@/lib/operation-service/client';
 
@@ -71,6 +72,15 @@ const context = (ref = REF) => ({ params: Promise.resolve({ ref }) });
 const entryContext = (id = 'entry-1') => ({ params: Promise.resolve({ id }) });
 
 const reasonBody = { reason: 'spoke to the person' };
+
+const reviewBody = {
+  verdict: 'false_positive',
+  note: 'an ordinary client retrying',
+  seenAt: '2027-01-02T10:00:00.000Z',
+};
+const userContext = (userId = 'user-1') => ({
+  params: Promise.resolve({ userId }),
+});
 
 const terminateBody = {
   expectedVersion: 2,
@@ -162,6 +172,15 @@ const ACTIONS = {
     stepUp: false,
     bad: () => note(request({ text: '  ' }), context()),
   },
+  // UB-7d1
+  review: {
+    call: (id = 'user-1') => review(request(reviewBody), userContext(id)),
+    path: '/internal/user-ban/review-signals',
+    sent: { userId: 'user-1', ...reviewBody },
+    stepUp: false,
+    bad: () =>
+      review(request({ ...reviewBody, verdict: 'unsure' }), userContext()),
+  },
   // UB-5c
   'allow-signup': {
     call: (ref = 'SB-ABC123') => allowSignup(request(reasonBody), context(ref)),
@@ -242,7 +261,8 @@ describe('every action route', () => {
     }
   );
 
-  it.each(Object.entries(ACTIONS))(
+  // A review names an account id, which has no form of its own to check.
+  it.each(Object.entries(ACTIONS).filter(([name]) => name !== 'review'))(
     '%s refuses a malformed reference without calling',
     async (_name, action) => {
       expect((await action.call('../x')).status).toBe(404);
