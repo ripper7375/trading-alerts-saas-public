@@ -8,6 +8,18 @@ tags: [history, sessions, 2027-01]
 
 # Sessions, January 2027
 
+<!-- session 2027-01-02 remittance-m2b-pr2 -->
+
+> **Remittance M2b PR-2 is in PR review, not merged (2027-01-02), branch `claude/remittance-m2b-pr2`.**
+> **Needs from Davin:** sign off before the merge (`money-service` deploys on merge). Deviations approved 2027-01-02.
+> The D-2 guard changes live behaviour: a Stripe invoice no longer rewrites a prepaid pass in its two gap cases.
+> **Changed & verified:** `REMITTANCE_AGENT` in the billing twins, filters, invoices and receipt; the renewal
+> reminder; the D-2 guard in both webhook stacks. Full root suite (3 old assertions then updated and passed alone),
+> `money-service` suite, both type checks and both builds pass. Handoff: `docs/handoffs/remittance-m2b-pr2.md`.
+> **Unconfirmed / found:** no real webhook or e-mail; expiring remittance orders on card checkout waits for M4a.
+> Existing, from reading the code: a returning customer's invoice that beats the checkout event can get their new
+> card subscription parked as a duplicate.
+
 <!-- session 2027-01-02 remittance-m2b-pr1 -->
 
 > **Remittance M2b PR-1 is committed and in PR review, not merged (2027-01-02), branch `claude/remittance-m2b-pr1`.**

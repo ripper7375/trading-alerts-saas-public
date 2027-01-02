@@ -42,6 +42,8 @@ describe('StripeWebhookService', () => {
     prismaMock.$transaction.mockImplementation(async (cb: unknown) =>
       (cb as (tx: unknown) => unknown)(prismaMock)
     );
+    // No open remittance order unless a test says otherwise.
+    prismaMock.remittanceOrder.findMany.mockResolvedValue([]);
     conversionProcessorMock = {
       processAffiliateConversion: jest.fn().mockResolvedValue({
         processed: false,
@@ -318,6 +320,22 @@ describe('StripeWebhookService', () => {
     it('records no TrialGrant for a session without the marker', async () => {
       await service.handleCheckoutCompleted(baseSession);
       expect(prismaMock.trialGrant.upsert).not.toHaveBeenCalled();
+    });
+
+    it('a card checkout ends unpaid remittance orders, and a fault there never stops the upgrade', async () => {
+      await service.handleCheckoutCompleted(baseSession);
+
+      expect(prismaMock.remittanceOrder.findMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', status: 'WAITING_PAYMENT' },
+        select: { id: true, userId: true, countryCode: true },
+      });
+
+      prismaMock.remittanceOrder.findMany.mockRejectedValue(
+        new Error('remittance down')
+      );
+      await expect(
+        service.handleCheckoutCompleted(baseSession)
+      ).resolves.toBeUndefined();
     });
 
     it('a card checkout closes the unpaid transfer order, so it is not paid twice', async () => {

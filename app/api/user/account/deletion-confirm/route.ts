@@ -7,6 +7,7 @@ import { forgetSessionState } from '@/lib/auth/user-active';
 import { prisma } from '@/lib/db/prisma';
 import { shouldUseOperationServiceForUserProfile } from '@/lib/operation-service/flags';
 import { remittanceDeletionBlock } from '@/lib/remittance/account-guard';
+import { releaseUnpaidOrdersQuietly } from '@/lib/remittance/release-unpaid';
 import {
   forwardRequestToOperationServiceOptionalAuth,
   OperationServiceError,
@@ -92,6 +93,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           '/user/account/deletion-confirm',
           { body: raw }
         );
+      // Confirmed by operation-service: an unpaid local payment order ends now (D-3).
+      if (deletionRequest && opStatus >= 200 && opStatus < 300) {
+        await releaseUnpaidOrdersQuietly(
+          deletionRequest.userId,
+          'ACCOUNT_DELETION'
+        );
+      }
       return NextResponse.json(body, { status: opStatus });
     }
 
@@ -176,6 +184,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // After the commit, so this instance's cached snapshot of the account cannot outlive it.
     forgetSessionState(deletionRequest.userId);
+
+    // Remittance Agent (D-3): an unpaid local payment order ends with the account.
+    await releaseUnpaidOrdersQuietly(
+      deletionRequest.userId,
+      'ACCOUNT_DELETION'
+    );
 
     const scheduledDeletionTime = new Date(
       confirmedAt.getTime() + DELETION_GRACE_PERIOD_MS

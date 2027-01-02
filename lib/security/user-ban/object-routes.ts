@@ -22,6 +22,7 @@ export const OBJECT_ROUTES = {
   '/api/payments/dlocal/[paymentId]': 'card-payment',
   '/api/payments/transfer/orders/[reference]': 'transfer-order',
   '/api/payments/transfer/orders/[reference]/slip': 'transfer-order',
+  '/api/remittance/orders/[reference]': 'remittance-order',
   '/api/reseller/problem-cases/[caseId]/appeal': 'problem-case',
   '/api/reseller/problem-cases/[caseId]/reopen': 'problem-case',
   '/api/reseller/problem-cases/[caseId]/slip': 'problem-case',

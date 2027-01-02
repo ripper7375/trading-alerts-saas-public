@@ -14,6 +14,7 @@ import {
   REMITTANCE_SETTING_NAMES,
   type RemittanceSettingName,
 } from './remittance-config.rules';
+import { CLOCK_TIME, WEEKDAY_KEYS, type WeekdayKey } from './remittance-hours';
 
 export function parseBody<T>(
   schema: z.ZodType<T, z.ZodTypeDef, unknown>,
@@ -109,6 +110,56 @@ const timezone = text(64).refine((value) => {
   }
 }, 'Not a timezone');
 
+// ─── Operating hours ───────────────────────────────────────────────────────────
+
+const clock = z.string().regex(CLOCK_TIME, 'A time is HH:mm');
+const window = z
+  .tuple([clock, clock])
+  // Two-digit hours and minutes compare as text; 24:00 is the latest.
+  .refine(([start, end]) => start < end, 'A window ends after it starts');
+
+const holidayList = z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(366);
+
+/** `{ "mon": [["09:00","18:00"]], ... }`; see remittance-hours for how it is read. */
+export const operatingHoursSchema = z
+  .object(
+    Object.fromEntries(
+      WEEKDAY_KEYS.map((day) => [day, z.array(window).max(6).optional()])
+    ) as Record<WeekdayKey, z.ZodOptional<z.ZodArray<typeof window>>>
+  )
+  .strict();
+
+export const availabilitySchema = z
+  .object({
+    isOnline: z.boolean().optional(),
+    acceptsOffHours: z.boolean().optional(),
+    operatingHours: operatingHoursSchema.optional(),
+    holidays: holidayList.optional(),
+  })
+  .strict()
+  .refine(
+    (value) => Object.values(value).some((v) => v !== undefined),
+    'Nothing to change'
+  );
+
+export type AvailabilityUpdate = z.infer<typeof availabilitySchema>;
+
+// ─── Orders ────────────────────────────────────────────────────────────────────
+
+/** Nothing about money is accepted from the customer: the server prices the order. */
+export const orderCreateSchema = z
+  .object({
+    countryCode: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{2}$/),
+    entrySource: z.enum(['FB', 'IG', 'X', 'TT', 'WEB', 'OTHER']).default('WEB'),
+  })
+  .strict();
+
+export type OrderCreate = z.infer<typeof orderCreateSchema>;
+
 // ─── Settings and countries ────────────────────────────────────────────────────
 
 export const settingsPatchSchema = z
@@ -202,11 +253,8 @@ export const agentCreateSchema = z
     legalName: text(200),
     entityName: text(200).optional(),
     timezone,
-    operatingHours: plainObject,
-    holidays: z
-      .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
-      .max(366)
-      .default([]),
+    operatingHours: operatingHoursSchema,
+    holidays: holidayList.default([]),
     maxConcurrentTickets: z.number().int().min(1).max(1000),
     hardCapPendingUsdt: positiveAmount(6),
     replenishThresholdUsdt: amount(6),

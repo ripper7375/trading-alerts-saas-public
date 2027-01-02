@@ -30,6 +30,12 @@ const mockPrivateOfferFindFirst = jest.fn();
 const mockPrivateOfferUpdateMany = jest.fn();
 
 // no SystemConfig rows here: the built-in trial length and alert limit apply
+const mockReleaseUnpaidOrders = jest.fn();
+jest.mock('@/lib/remittance/release-unpaid', () => ({
+  releaseUnpaidOrdersQuietly: (...args: unknown[]) =>
+    mockReleaseUnpaidOrders(...args),
+}));
+
 jest.mock('@/lib/billing/plan-terms', () => ({
   getPlanTerms: jest.fn(async () => ({ trialDays: 7, maxAlerts: 100 })),
 }));
@@ -751,6 +757,11 @@ describe('Stripe Webhook Handlers', () => {
         where: { userId: 'user-123', status: 'AWAITING_SLIP' },
         data: { status: 'EXPIRED' },
       });
+      // Unpaid remittance orders end the same way, with their float released.
+      expect(mockReleaseUnpaidOrders).toHaveBeenCalledWith(
+        'user-123',
+        'CARD_CHECKOUT'
+      );
     });
 
     it('a card checkout clears every prepaid marker the row held (WP-P1)', async () => {

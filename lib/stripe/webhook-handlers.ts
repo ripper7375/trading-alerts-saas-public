@@ -52,6 +52,7 @@ import {
   type PlanCadence,
 } from '@/lib/billing/plan-cadence';
 import { cardCheckoutConflictOf } from '@/lib/billing/held-plan';
+import { releaseUnpaidOrdersQuietly } from '@/lib/remittance/release-unpaid';
 import {
   clearedPrepaidFields,
   isNonStripePrepaidRow,
@@ -284,12 +285,13 @@ export async function handleCheckoutCompleted(
 
     // A card plan now exists, so an unpaid bank-transfer order must not be paid
     // as well. One already in review stays for the admin, whose approval
-    // refuses a live card subscription. Unpaid remittance orders get the same
-    // in Milestone 4a, together with the release of their float reserve.
+    // refuses a live card subscription. Unpaid remittance orders end the same
+    // way, with their float reserve and queue charge given back.
     await prisma.transferOrder.updateMany({
       where: { userId, status: 'AWAITING_SLIP' },
       data: { status: 'EXPIRED' },
     });
+    await releaseUnpaidOrdersQuietly(userId, 'CARD_CHECKOUT');
 
     // WP-B1: a checkout that attached the 7-day trial records the grant. The
     // upsert's empty `update` means a replayed webhook never moves the dates.

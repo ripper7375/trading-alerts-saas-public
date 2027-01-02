@@ -1,0 +1,970 @@
+/**
+ * Remittance Agent, Milestone 4a, against a REAL PostgreSQL: the real order, queue, release and
+ * maintenance services, connected as the least-privilege `money_svc` role, with every table, CHECK,
+ * index and trigger of the migrations. The first concurrency spec of this service.
+ *
+ * What it proves that the unit specs cannot:
+ *  - 20 orders at once across 3 agents share the volume equally, with no deadlock and no retry;
+ *  - orders run beside M3's ledger postings, withdrawals and admin changes without a deadlock (the
+ *    FK share lock of M1a);
+ *  - an expired order gives back exactly the APPLIED (clamped) queue change;
+ *  - one held order per customer, distinct IDR amounts, a restart on a collision, and a real
+ *    deadlock classified and retried.
+ *
+ * SKIPPED unless both are set:
+ *   CYCLE_PG_URL         a postgres URL on localhost or 127.0.0.1 (anything else is refused)
+ *   CYCLE_PG_ALLOW_WIPE  "yes": it INSERTS rows tagged with a random run id and sets the
+ *                        remittance_* settings
+ *   CYCLE_PG_MONEY_URL   (optional) the money_svc URL; defaults to the same host with that user
+ *
+ * To run it on a throwaway database: start a scratch PostgreSQL 18, `CREATE ROLE money_svc LOGIN
+ * PASSWORD 'm3test'`, create an empty database, apply the whole history with
+ * `prisma migrate deploy` (the role must exist first), then:
+ *   npx jest src/remittance/remittance-orders.pg.spec.ts --runInBand
+ * The grants money_svc holds in production on "User", "Subscription" and "SystemConfig" are not in
+ * any migration, so the spec gives them itself (the lines of prisma/roles/roles.sql).
+ */
+
+import { createHash, randomBytes, randomInt, randomUUID } from 'crypto';
+
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { Client } from 'pg';
+
+import { PrismaService } from '../prisma/prisma.service';
+import type { RedisService } from '../redis/redis.service';
+
+import { RemittanceAgentDeskService } from './remittance-agent-desk.service';
+import { RemittanceConfigService } from './remittance-config.service';
+import { encryptRemittanceDetails } from './remittance-details-crypto';
+import type { RemittanceFxService } from './remittance-fx.service';
+import { ledgerDrift, postLedger } from './remittance-ledger';
+import { RemittanceMaintenanceService } from './remittance-maintenance.service';
+import { RemittanceOrderService } from './remittance-order.service';
+import { releaseUnpaidRemittanceOrders } from './remittance-release';
+import {
+  lockAgents,
+  REMITTANCE_TX_OPTIONS,
+  runRemittanceTx,
+} from './remittance-tx';
+import { RemittanceWithdrawalService } from './remittance-withdrawal.service';
+
+const URL = process.env['CYCLE_PG_URL'] ?? '';
+const enabled = URL !== '' && process.env['CYCLE_PG_ALLOW_WIPE'] === 'yes';
+if (
+  enabled &&
+  !/^postgres(ql)?:\/\/[^@]*@(localhost|127\.0\.0\.1):\d+\//.test(URL)
+) {
+  throw new Error('CYCLE_PG_URL must point at localhost or 127.0.0.1');
+}
+const MONEY_URL =
+  process.env['CYCLE_PG_MONEY_URL'] ??
+  URL.replace(/^(postgres(?:ql)?:\/\/)[^@]*@/, '$1money_svc:m3test@');
+const suite = enabled ? describe : describe.skip;
+
+const RUN = randomBytes(4).toString('hex');
+const FEE_PCT = '15';
+/** The settlement debit of a sale at the seeded price and this fee. */
+const DEBIT = 17;
+const PHP_RATE = 56.5;
+const IDR_RATE = 16_000;
+
+interface Agent {
+  id: string;
+  userId: string;
+  railAccountId: string;
+}
+
+const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const sha256 = (data: Buffer) => createHash('sha256').update(data).digest();
+
+/** A random address with a right checksum; no real wallet. */
+function tronAddress(): string {
+  const body = Buffer.concat([Buffer.from([0x41]), randomBytes(20)]);
+  const full = Buffer.concat([body, sha256(sha256(body)).subarray(0, 4)]);
+  let value = BigInt(`0x${full.toString('hex')}`);
+  let out = '';
+  while (value > 0n) {
+    out = ALPHABET[Number(value % 58n)] + out;
+    value /= 58n;
+  }
+  return out;
+}
+
+const codeOf = async (work: Promise<unknown>): Promise<string> => {
+  try {
+    await work;
+    return 'ok';
+  } catch (error) {
+    const response = (
+      error as { getResponse?: () => { code?: string } }
+    ).getResponse?.();
+    return response?.code ?? (error as Error).message;
+  }
+};
+
+const fakeRedis = (): RedisService => {
+  const counters = new Map<string, number>();
+  const client = {
+    incr: async (key: string) => {
+      const next = (counters.get(key) ?? 0) + 1;
+      counters.set(key, next);
+      return next;
+    },
+    ttl: async () => 3600,
+    expire: async () => 1,
+  };
+  return { getClient: () => client } as unknown as RedisService;
+};
+
+const fakeFx = {
+  table: async () => {
+    const at = new Date().toISOString();
+    return {
+      source: 'live' as const,
+      provider: 'currencybeacon' as const,
+      fetchedAt: at,
+      rateUpdatedAt: at,
+      rates: { PHP: PHP_RATE, IDR: IDR_RATE },
+    };
+  },
+} as unknown as RemittanceFxService;
+
+jest.setTimeout(120_000);
+
+suite('Remittance orders on a real PostgreSQL, as money_svc', () => {
+  let db: Client;
+  let prisma: PrismaClient;
+  let service: PrismaService;
+  let orders: RemittanceOrderService;
+  let desk: RemittanceAgentDeskService;
+  let maintenance: RemittanceMaintenanceService;
+  let withdrawals: RemittanceWithdrawalService;
+  const usedCodes = new Set<string>(['TH']);
+
+  beforeAll(async () => {
+    db = new Client({ connectionString: URL });
+    await db.connect();
+    await db.query(
+      `GRANT SELECT, UPDATE ON TABLE "User" TO money_svc;
+       GRANT ALL ON TABLE "Subscription", "SystemConfig", "SystemConfigHistory" TO money_svc;`
+    );
+    for (const [key, value] of [
+      ['remittance_program_enabled', 'true'],
+      ['remittance_fee_pct', FEE_PCT],
+    ]) {
+      await db.query(
+        `INSERT INTO "SystemConfig" ("id", "key", "value", "category", "updatedAt")
+         VALUES ($1, $2, $3, 'remittance', now())
+         ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value"`,
+        [randomUUID(), key, value]
+      );
+    }
+    const taken = await db.query(
+      `SELECT "countryCode" FROM "RemittanceCountryConfig"`
+    );
+    for (const row of taken.rows) usedCodes.add(row.countryCode as string);
+
+    prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: MONEY_URL, max: 20 }),
+    });
+    service = prisma as unknown as PrismaService;
+    orders = new RemittanceOrderService(
+      service,
+      new RemittanceConfigService(service),
+      fakeRedis(),
+      fakeFx
+    );
+    desk = new RemittanceAgentDeskService(service);
+    maintenance = new RemittanceMaintenanceService(service);
+    withdrawals = new RemittanceWithdrawalService(service);
+  });
+
+  afterAll(async () => {
+    await db?.query(
+      `DELETE FROM "SystemConfig" WHERE "key" IN ('remittance_program_enabled', 'remittance_fee_pct')`
+    );
+    await prisma?.$disconnect();
+    await db?.end();
+  });
+
+  // ─── Fixtures ──────────────────────────────────────────────────────────────
+
+  async function makeUser(prefix: string): Promise<string> {
+    const id = `${prefix}-${RUN}-${randomBytes(4).toString('hex')}`;
+    await db.query(
+      `INSERT INTO "User" ("id", "email", "updatedAt") VALUES ($1, $2, now())`,
+      [id, `${id}@example.com`]
+    );
+    return id;
+  }
+
+  function newCountryCode(): string {
+    for (;;) {
+      const letter = () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[randomInt(26)];
+      const code = `${letter()}${letter()}`;
+      if (!usedCodes.has(code)) {
+        usedCodes.add(code);
+        return code;
+      }
+    }
+  }
+
+  async function makeAgent(
+    countryCode: string,
+    options: { float?: number; dailyLimit?: number } = {}
+  ): Promise<Agent> {
+    const userId = await makeUser('agent');
+    const agent = await prisma.remittanceAgent.create({
+      data: {
+        userId,
+        agentHandle: `a-${randomBytes(6).toString('hex')}`,
+        countryCode,
+        legalName: 'Test Agent',
+        status: 'ACTIVE',
+        creditTier: 'A',
+        staticScore: 90,
+        dynamicScore: 90,
+        isOnline: true,
+        acceptsOffHours: true,
+        timezone: 'Asia/Bangkok',
+        operatingHoursJson: {},
+        holidaysJson: [],
+        maxConcurrentTickets: 100,
+        hardCapPendingUsdt: '100000',
+        replenishThresholdUsdt: '10',
+        fairnessDeficitUsd: '0',
+        completedVolumeUsd30d: '0',
+        clawbackHoldDays: 14,
+        agreementTemplateVersion: 'v1',
+        agreementLang: 'en',
+        wallet: {
+          create: {
+            lockedDepositUsdt: '0',
+            availableFloatUsdt: '0',
+            pendingReservedUsdt: '0',
+            unpaidCommissionMemoUsd: '0',
+          },
+        },
+      },
+    });
+    await credit(agent.id, options.float ?? 10_000);
+    const rail = await prisma.remittanceAgentRailAccount.create({
+      data: {
+        agentId: agent.id,
+        countryCode,
+        railCode: 'GCASH',
+        bankOrWalletName: 'Test Wallet',
+        holderNameLegal: 'Test Holder',
+        accountIdentifierEncrypted: encryptRemittanceDetails(
+          `09${randomInt(100_000_000, 999_999_999)}`
+        ),
+        displayLabelMasked: '••••0000',
+        dailyReceiveLimitLocal: options.dailyLimit,
+        usedTodayLocal: 0,
+        usedMonthLocal: 0,
+        status: 'ACTIVE',
+      },
+    });
+    return { id: agent.id, userId, railAccountId: rail.id };
+  }
+
+  async function credit(agentId: string, amount: number): Promise<void> {
+    await runRemittanceTx(service, (tx) =>
+      postLedger(tx, {
+        agentId,
+        entryType: 'TOPUP_CREDIT',
+        entityId: randomUUID(),
+        actorType: 'ADMIN',
+        lines: [{ bucket: 'FLOAT', delta: new Prisma.Decimal(amount) }],
+      })
+    );
+  }
+
+  async function makeCountry(
+    options: {
+      currency?: string;
+      cap?: number;
+      agents?: number;
+      code?: string;
+      routing?: string;
+    } = {}
+  ): Promise<{ code: string; agents: Agent[] }> {
+    const code = options.code ?? newCountryCode();
+    await prisma.remittanceCountryConfig.create({
+      data: {
+        countryCode: code,
+        enabled: true,
+        currencyCode: options.currency ?? 'PHP',
+        fxRiskTier: 'TIER_1',
+        fxBufferPct: '0',
+        allowedSettlementRails: ['USDT'],
+        thailandRoutingMode: options.routing,
+        maxDeficitCapUsd: options.cap ?? 1000,
+        minTopupBatchUsd: '100',
+        paymentTtlMinutes: 30,
+        slaOperatingSeconds: 10_800,
+        urgentGraceSeconds: 3600,
+        appealWindowBusDays: 5,
+        newPayeeAffinityDays: 0,
+        railRulesJson: {},
+        updatedBy: 'spec',
+      },
+    });
+    await prisma.remittanceCountryQueue.create({
+      data: {
+        countryCode: code,
+        minHealthyAgents: 2,
+        totalConfirmedVolumeUsd: '0',
+      },
+    });
+    const agents: Agent[] = [];
+    for (let i = 0; i < (options.agents ?? 3); i += 1) {
+      agents.push(await makeAgent(code));
+    }
+    return { code, agents };
+  }
+
+  const order = (userId: string, countryCode: string) =>
+    orders.create(userId, { countryCode, entrySource: 'WEB' });
+
+  // One at a time: they share one pg connection.
+  const buyers = async (count: number): Promise<string[]> => {
+    const ids: string[] = [];
+    for (let i = 0; i < count; i += 1) ids.push(await makeUser('buyer'));
+    return ids;
+  };
+
+  const agentRows = async (agents: Agent[]) => {
+    const rows = await prisma.remittanceAgent.findMany({
+      where: { id: { in: agents.map((a) => a.id) } },
+    });
+    return agents.map((a) => rows.find((row) => row.id === a.id)!);
+  };
+
+  const deficits = async (agents: Agent[]): Promise<number[]> =>
+    (await agentRows(agents)).map((row) => Number(row.fairnessDeficitUsd));
+
+  const wallet = async (agent: Agent) => {
+    const row = await prisma.remittanceAgentWallet.findUniqueOrThrow({
+      where: { agentId: agent.id },
+    });
+    return {
+      float: Number(row.availableFloatUsdt),
+      pending: Number(row.pendingReservedUsdt),
+    };
+  };
+
+  const assertBooksBalance = async (agents: Agent[]) => {
+    for (const agent of agents) {
+      expect(await ledgerDrift(prisma, agent.id)).toEqual([]);
+    }
+  };
+
+  const ordersOf = (countryCode: string) =>
+    prisma.remittanceOrder.findMany({
+      where: { countryCode },
+      orderBy: { createdAt: 'asc' },
+    });
+
+  const orderByReference = (reference: string) =>
+    prisma.remittanceOrder.findUniqueOrThrow({ where: { reference } });
+
+  /** Ends what an earlier run left due, so that a count speaks of this test only. */
+  const drainDueOrders = () => maintenance.expireDueOrders();
+
+  const deadlockCount = async (): Promise<number> => {
+    // The server reports a detected deadlock shortly after the transaction ends.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await db.query('SELECT pg_stat_clear_snapshot()');
+    const { rows } = await db.query(
+      `SELECT deadlocks::int AS n FROM pg_stat_database WHERE datname = current_database()`
+    );
+    return rows[0].n as number;
+  };
+
+  /** A client that counts how many transactions were started. */
+  const counting = () => {
+    const state = { started: 0 };
+    const client = new Proxy(prisma, {
+      get(target, property) {
+        if (property === '$transaction') {
+          return (work: never, options: never) => {
+            state.started += 1;
+            return target.$transaction(work, options);
+          };
+        }
+        return Reflect.get(target, property) as unknown;
+      },
+    }) as unknown as PrismaService;
+    return { state, client };
+  };
+
+  // ─── Concurrency ───────────────────────────────────────────────────────────
+
+  it('shares 20 orders placed at once equally across 3 agents, with no deadlock and no retry', async () => {
+    const { code, agents } = await makeCountry();
+    const customers = await buyers(20);
+    const before = await deadlockCount();
+    const { state, client } = counting();
+    const counted = new RemittanceOrderService(
+      client,
+      new RemittanceConfigService(client),
+      fakeRedis(),
+      fakeFx
+    );
+
+    const results = await Promise.all(
+      customers.map((userId) =>
+        counted.create(userId, { countryCode: code, entrySource: 'FB' })
+      )
+    );
+
+    expect(results.map((r) => r.status)).toEqual(
+      Array(20).fill('WAITING_PAYMENT')
+    );
+    // One transaction per order: nothing ran twice.
+    expect(state.started).toBe(20);
+    expect(await deadlockCount()).toBe(before);
+
+    const rows = await ordersOf(code);
+    expect(rows).toHaveLength(20);
+    expect(new Set(rows.map((r) => r.reference)).size).toBe(20);
+    for (const row of rows) {
+      expect(row.reference).toMatch(/^RMT-[A-Z]{2}-\d{8}-[A-Z0-9]{4,16}$/);
+      expect(row.reserveState).toBe('HELD');
+      expect(Number(row.agentSettlementDebitUsdt)).toBe(DEBIT);
+      expect(Number(row.localAmountQuoted)).toBe(20 * PHP_RATE);
+    }
+    const share = agents
+      .map((a) => rows.filter((r) => r.assignedAgentId === a.id).length)
+      .sort();
+    expect(share).toEqual([6, 7, 7]);
+
+    for (const agent of agents) {
+      const count = rows.filter((r) => r.assignedAgentId === agent.id).length;
+      expect(await wallet(agent)).toEqual({
+        float: 10_000 - count * DEBIT,
+        pending: count * DEBIT,
+      });
+    }
+    await assertBooksBalance(agents);
+    const queue = await prisma.remittanceCountryQueue.findUniqueOrThrow({
+      where: { countryCode: code },
+    });
+    expect(queue.totalAssignedCount).toBe(20n);
+    // Every deficit stays inside the cap, and the queue sums to about zero (cent rounding).
+    const values = await deficits(agents);
+    expect(Math.abs(values.reduce((a, b) => a + b, 0))).toBeLessThan(0.5);
+
+    const reserved = await prisma.remittanceLedgerEntry.groupBy({
+      by: ['orderId'],
+      where: {
+        entryType: 'ORDER_RESERVE',
+        orderId: { in: rows.map((r) => r.id) },
+      },
+      _count: { _all: true },
+    });
+    expect(reserved).toHaveLength(20);
+    expect(reserved.every((r) => r._count._all === 2)).toBe(true);
+  });
+
+  it('runs beside credits, withdrawals, availability changes and reconciliation without a deadlock', async () => {
+    const { code, agents } = await makeCountry();
+    const customers = await buyers(12);
+    const before = await deadlockCount();
+
+    const work: Array<Promise<unknown>> = customers.map((userId) =>
+      order(userId, code)
+    );
+    for (const agent of agents) {
+      // Each of these locks a wallet or an agent row and inserts rows that reference the agent.
+      work.push(credit(agent.id, 5), credit(agent.id, 7));
+      work.push(
+        withdrawals.request(
+          { id: agent.id, userId: agent.userId },
+          {
+            amountUsdt: '3',
+            rail: 'USDT',
+            network: 'TRC20',
+            destination: tronAddress(),
+          }
+        )
+      );
+      work.push(
+        desk.updateAvailability(
+          { id: agent.id, userId: agent.userId },
+          { acceptsOffHours: true }
+        )
+      );
+    }
+    work.push(maintenance.reconcileLedgers());
+
+    await Promise.all(work);
+
+    expect(await deadlockCount()).toBe(before);
+    expect(await ordersOf(code)).toHaveLength(12);
+    await assertBooksBalance(agents);
+  });
+
+  it('gives back exactly the applied, clamped queue change when an order expires', async () => {
+    // A cap below the debit: every change of the first order is clipped.
+    await drainDueOrders();
+    const { code, agents } = await makeCountry({ cap: 5 });
+    const [first, second] = await buyers(2);
+
+    const one = await order(first!, code);
+    const afterOne = await deficits(agents);
+    expect([...afterOne].sort((a, b) => a - b)).toEqual([-5, 5, 5]);
+
+    const snapshot = (await orderByReference(one.reference))
+      .queueShareSnapshotJson as {
+      capUsed: string;
+      deltas: Array<{ appliedDeltaUsd: string }>;
+    };
+    expect(snapshot.capUsed).toBe('5');
+    expect(
+      snapshot.deltas
+        .map((d) => Number(d.appliedDeltaUsd))
+        .sort((a, b) => a - b)
+    ).toEqual([-5, 5, 5]);
+
+    const two = await order(second!, code);
+    const afterTwo = await deficits(agents);
+    expect(afterTwo).not.toEqual(afterOne);
+
+    // Taking back the second order restores the queue as the first left it, although the second's
+    // changes were clipped as well.
+    await db.query(
+      `UPDATE "RemittanceOrder" SET "paymentExpiresAt" = (now() AT TIME ZONE 'UTC') - interval '1 minute'
+        WHERE "reference" = $1`,
+      [two.reference]
+    );
+    expect(await maintenance.expireDueOrders()).toEqual({
+      expired: 1,
+      failed: 0,
+    });
+    expect(await deficits(agents)).toEqual(afterOne);
+
+    await db.query(
+      `UPDATE "RemittanceOrder" SET "paymentExpiresAt" = (now() AT TIME ZONE 'UTC') - interval '1 minute'
+        WHERE "reference" = $1`,
+      [one.reference]
+    );
+    expect(await maintenance.expireDueOrders()).toEqual({
+      expired: 1,
+      failed: 0,
+    });
+    expect(await deficits(agents)).toEqual([0, 0, 0]);
+    for (const agent of agents) {
+      expect(await wallet(agent)).toEqual({ float: 10_000, pending: 0 });
+    }
+    await assertBooksBalance(agents);
+    const ended = await ordersOf(code);
+    expect(ended.map((r) => [r.status, r.reserveState])).toEqual([
+      ['EXPIRED', 'RELEASED'],
+      ['EXPIRED', 'RELEASED'],
+    ]);
+  });
+
+  // ─── Eligibility ───────────────────────────────────────────────────────────
+
+  it('passes over a banned agent, and drops the saved turn of an offline one', async () => {
+    const { code, agents } = await makeCountry();
+    const [banned, offline, working] = agents as [Agent, Agent, Agent];
+    await db.query(
+      `UPDATE "User" SET "accountStatus" = 'BANNED' WHERE "id" = $1`,
+      [banned.userId]
+    );
+    await db.query(
+      `UPDATE "RemittanceAgent" SET "isOnline" = false, "fairnessDeficitUsd" = 9
+        WHERE "id" = $1`,
+      [offline.id]
+    );
+    await db.query(
+      `UPDATE "RemittanceAgent" SET "fairnessDeficitUsd" = 6 WHERE "id" = $1`,
+      [banned.id]
+    );
+    const customers = await buyers(4);
+
+    await Promise.all(customers.map((userId) => order(userId, code)));
+
+    const rows = await ordersOf(code);
+    expect(new Set(rows.map((r) => r.assignedAgentId))).toEqual(
+      new Set([working.id])
+    );
+    // Banned is not "away": its place is left as it was. Offline loses its saved turn.
+    const [bannedDeficit, offlineDeficit] = await deficits(agents);
+    expect(bannedDeficit).toBe(6);
+    expect(offlineDeficit).toBe(0);
+
+    await desk.updateAvailability(
+      { id: offline.id, userId: offline.userId },
+      { isOnline: true }
+    );
+    expect((await deficits(agents))[1]).toBe(0);
+  });
+
+  it('sends the next order elsewhere when an account has no room left today', async () => {
+    const { code } = await makeCountry({ agents: 0 });
+    const small = await makeAgent(code, { dailyLimit: 20 * PHP_RATE });
+    const other = await makeAgent(code);
+    await db.query(
+      `UPDATE "RemittanceAgent" SET "fairnessDeficitUsd" = 100 WHERE "id" = $1`,
+      [small.id]
+    );
+    const [first, second] = await buyers(2);
+
+    await order(first!, code);
+    await order(second!, code);
+
+    const rows = await ordersOf(code);
+    expect(rows.map((r) => r.assignedAgentId)).toEqual([small.id, other.id]);
+  });
+
+  it('answers 503 when nobody can take the order, and reserves nothing', async () => {
+    const { code } = await makeCountry({ agents: 0 });
+    const poor = await makeAgent(code, { float: DEBIT - 1 });
+    const [buyer] = await buyers(1);
+
+    expect(await codeOf(order(buyer!, code))).toBe(
+      'REMITTANCE_NO_AGENT_AVAILABLE'
+    );
+    expect(await ordersOf(code)).toEqual([]);
+    expect(await wallet(poor)).toEqual({ float: DEBIT - 1, pending: 0 });
+  });
+
+  it('sells nothing in a country whose queue row is missing: a lock on no row locks nothing', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    await db.query(
+      `DELETE FROM "RemittanceCountryQueue" WHERE "countryCode" = $1`,
+      [code]
+    );
+    const [buyer] = await buyers(1);
+
+    expect(await codeOf(order(buyer!, code))).toBe('QUEUE_NOT_CONFIGURED');
+    expect(await ordersOf(code)).toEqual([]);
+    expect(await wallet(agents[0]!)).toEqual({ float: 10_000, pending: 0 });
+  });
+
+  // ─── One held order, IDR amounts, retries ──────────────────────────────────
+
+  it('gives one customer one held order however many requests race, and the database refuses a second', async () => {
+    const { code, agents } = await makeCountry();
+    const [buyer] = await buyers(1);
+
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => order(buyer!, code))
+    );
+
+    expect(new Set(results.map((r) => r.reference)).size).toBe(1);
+    const rows = await ordersOf(code);
+    expect(rows).toHaveLength(1);
+    await assertBooksBalance(agents);
+
+    // The partial unique index is the last line: a second held row is refused by itself.
+    await expect(
+      db.query(
+        `INSERT INTO "RemittanceOrder"
+           ("id","reference","userId","countryCode","entrySource","planType",
+            "subscriptionDurationDays","retailPriceUsd","remittanceFeePctSnapshot",
+            "agentSettlementDebitUsdt","localCurrency","localAmountQuoted","fxRate","fxAsOf",
+            "fxBufferPctSnapshot","assignedAgentId","assignedRailAccountId",
+            "queueShareSnapshotJson","status","reserveState","paymentExpiresAt",
+            "idempotencyKey","updatedAt")
+         SELECT $1, $2, "userId","countryCode","entrySource","planType",
+            "subscriptionDurationDays","retailPriceUsd","remittanceFeePctSnapshot",
+            "agentSettlementDebitUsdt","localCurrency","localAmountQuoted","fxRate","fxAsOf",
+            "fxBufferPctSnapshot","assignedAgentId","assignedRailAccountId",
+            "queueShareSnapshotJson","status","reserveState","paymentExpiresAt",
+            $3, now()
+           FROM "RemittanceOrder" WHERE "id" = $4`,
+        [randomUUID(), `RMT-XX-20270101-${RUN}`, randomUUID(), rows[0]!.id]
+      )
+    ).rejects.toThrow(/remittance_order_one_held_per_user_idx/);
+
+    // Another country is refused while that order is open.
+    const other = await makeCountry();
+    expect(await codeOf(order(buyer!, other.code))).toBe('ORDER_IN_REVIEW');
+  });
+
+  it('gives IDR orders distinct amounts, and restarts cleanly when a code collides', async () => {
+    const { code, agents } = await makeCountry({
+      currency: 'IDR',
+      agents: 1,
+    });
+    const customers = await buyers(4);
+
+    const together = await Promise.all(
+      customers.slice(0, 3).map((userId) => order(userId, code))
+    );
+
+    const base = 20 * IDR_RATE;
+    expect(together.map((r) => Number(r.localAmount)).sort()).toEqual([
+      base + 1,
+      base + 2,
+      base + 3,
+    ]);
+    expect(together.map((r) => r.uniqueCode).sort()).toEqual([1, 2, 3]);
+
+    // A code already taken: the unique index refuses it, and the whole reservation starts again.
+    const freeCode = jest
+      .spyOn(
+        orders as unknown as { freeCode: () => Promise<number> },
+        'freeCode'
+      )
+      .mockResolvedValueOnce(1);
+    const fourth = await order(customers[3]!, code);
+
+    expect(freeCode).toHaveBeenCalledTimes(2);
+    freeCode.mockRestore();
+    expect(Number(fourth.localAmount)).toBe(base + 4);
+    expect(await ordersOf(code)).toHaveLength(4);
+    await assertBooksBalance(agents);
+    expect(await wallet(agents[0]!)).toEqual({
+      float: 10_000 - 4 * DEBIT,
+      pending: 4 * DEBIT,
+    });
+  });
+
+  it('classifies and retries a real deadlock', async () => {
+    const { agents } = await makeCountry({ agents: 2 });
+    const [a, b] = agents as [Agent, Agent];
+    const before = await deadlockCount();
+    let attempts = 0;
+    let waiting = 0;
+    let release: () => void = () => undefined;
+    const bothHold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const crossed = (first: string, second: string) => {
+      let tries = 0;
+      return runRemittanceTx(service, async (tx) => {
+        attempts += 1;
+        tries += 1;
+        await lockAgents(tx, [first]);
+        if (tries === 1) {
+          waiting += 1;
+          if (waiting === 2) release();
+          await bothHold;
+        }
+        await lockAgents(tx, [second]);
+        return 'done';
+      });
+    };
+
+    await expect(
+      Promise.all([crossed(a.id, b.id), crossed(b.id, a.id)])
+    ).resolves.toEqual(['done', 'done']);
+
+    expect(attempts).toBe(3);
+    expect(await deadlockCount()).toBeGreaterThan(before);
+    expect(REMITTANCE_TX_OPTIONS).toEqual({ maxWait: 5_000, timeout: 20_000 });
+  });
+
+  // ─── Ending an order ───────────────────────────────────────────────────────
+
+  it('ends an unpaid order once, whatever ends it, and gives the float back', async () => {
+    await drainDueOrders();
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const agent = agents[0]!;
+    const [card, ttl] = await buyers(2);
+    const checkout = await order(card!, code);
+    const timed = await order(ttl!, code);
+
+    // Not due yet: the payment time has not run out.
+    expect(await maintenance.expireDueOrders()).toEqual({
+      expired: 0,
+      failed: 0,
+    });
+
+    expect(
+      await releaseUnpaidRemittanceOrders(service, card!, 'CARD_CHECKOUT')
+    ).toBe(1);
+    expect(
+      await releaseUnpaidRemittanceOrders(service, card!, 'CARD_CHECKOUT')
+    ).toBe(0);
+
+    await db.query(
+      `UPDATE "RemittanceOrder" SET "paymentExpiresAt" = (now() AT TIME ZONE 'UTC') - interval '1 minute'
+        WHERE "reference" = $1`,
+      [timed.reference]
+    );
+    const [x, y] = await Promise.all([
+      maintenance.expireDueOrders(),
+      maintenance.expireDueOrders(),
+    ]);
+    expect(x.expired + y.expired).toBe(1);
+    expect(x.failed + y.failed).toBe(0);
+
+    expect(await wallet(agent)).toEqual({ float: 10_000, pending: 0 });
+    await assertBooksBalance(agents);
+    for (const reference of [checkout.reference, timed.reference]) {
+      const row = await orderByReference(reference);
+      expect([row.status, row.reserveState]).toEqual(['EXPIRED', 'RELEASED']);
+      const releases = await prisma.remittanceLedgerEntry.findMany({
+        where: { orderId: row.id, entryType: 'ORDER_RELEASE_TTL' },
+      });
+      expect(releases).toHaveLength(2);
+    }
+    expect(await deficits(agents)).toEqual([0]);
+  });
+
+  it('ends a stale open order before selling a new one', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const [buyer] = await buyers(1);
+    const first = await order(buyer!, code);
+    await db.query(
+      `UPDATE "RemittanceOrder" SET "paymentExpiresAt" = (now() AT TIME ZONE 'UTC') - interval '1 minute'
+        WHERE "reference" = $1`,
+      [first.reference]
+    );
+
+    const second = await order(buyer!, code);
+
+    expect(second.reference).not.toBe(first.reference);
+    expect((await orderByReference(first.reference)).status).toBe('EXPIRED');
+    expect(await wallet(agents[0]!)).toEqual({
+      float: 10_000 - DEBIT,
+      pending: DEBIT,
+    });
+    await assertBooksBalance(agents);
+  });
+
+  // ─── Refusals and the owner's view ─────────────────────────────────────────
+
+  it('refuses a live card, a barred customer, an inactive account and direct-only Thailand', async () => {
+    const { code } = await makeCountry({ agents: 1 });
+    const [card, inactive] = await buyers(2);
+    await db.query(
+      `INSERT INTO "Subscription"
+         ("id","userId","amountUsd","status","stripeSubscriptionId","updatedAt")
+       VALUES ($1, $2, 20, 'ACTIVE', $3, now())`,
+      [randomUUID(), card, `sub_${RUN}`]
+    );
+    await db.query(`UPDATE "User" SET "isActive" = false WHERE "id" = $1`, [
+      inactive,
+    ]);
+
+    expect(await codeOf(order(card!, code))).toBe('LIVE_CARD_SUBSCRIPTION');
+    expect(await codeOf(order(inactive!, code))).toBe('ACCOUNT_INACTIVE');
+
+    const existing = await prisma.remittanceCountryConfig.findUnique({
+      where: { countryCode: 'TH' },
+    });
+    if (!existing) {
+      await makeCountry({ code: 'TH', currency: 'THB', agents: 0 });
+    }
+    const [thai] = await buyers(1);
+    expect(await codeOf(order(thai!, 'TH'))).toBe(
+      'REMITTANCE_COUNTRY_DIRECT_ONLY'
+    );
+    // A code no country was ever made with.
+    expect(await codeOf(order(thai!, newCountryCode()))).toBe(
+      'REMITTANCE_UNAVAILABLE'
+    );
+    expect(await ordersOf(code)).toEqual([]);
+  });
+
+  it('opens at most five tickets an hour for an account', async () => {
+    const { code } = await makeCountry({ agents: 0 });
+    const [buyer] = await buyers(1);
+
+    for (let i = 0; i < 5; i += 1) {
+      expect(await codeOf(order(buyer!, code))).toBe(
+        'REMITTANCE_NO_AGENT_AVAILABLE'
+      );
+    }
+    expect(await codeOf(order(buyer!, code))).toBe(
+      'REMITTANCE_ORDER_RATE_LIMITED'
+    );
+  });
+
+  it('shows the account to the owner only, and only while it may be paid', async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const agent = agents[0]!;
+    const [owner, stranger] = await buyers(2);
+    const opened = await order(owner!, code);
+
+    expect(opened.payment).toMatchObject({
+      railCode: 'GCASH',
+      holderName: 'Test Holder',
+    });
+    expect(opened.payment!.accountIdentifier).toMatch(/^09\d{9}$/);
+    expect(opened).not.toHaveProperty('agentSettlementDebitUsdt');
+    expect(await codeOf(orders.getForOwner(stranger!, opened.reference))).toBe(
+      'REMITTANCE_ORDER_NOT_FOUND'
+    );
+
+    await db.query(
+      `UPDATE "RemittanceAgentRailAccount" SET "status" = 'FROZEN' WHERE "id" = $1`,
+      [agent.railAccountId]
+    );
+    expect(await orders.getForOwner(owner!, opened.reference)).toMatchObject({
+      payment: null,
+      paymentBlocked: true,
+    });
+
+    await db.query(
+      `UPDATE "RemittanceAgentRailAccount" SET "status" = 'ACTIVE' WHERE "id" = $1`,
+      [agent.railAccountId]
+    );
+    await db.query(
+      `UPDATE "RemittanceOrder" SET "paymentExpiresAt" = (now() AT TIME ZONE 'UTC') - interval '1 minute'
+        WHERE "reference" = $1`,
+      [opened.reference]
+    );
+    expect(await orders.getForOwner(owner!, opened.reference)).toMatchObject({
+      status: 'EXPIRED',
+      payment: null,
+    });
+  });
+
+  it("answers the agent's own open tickets and wallet, with no customer identity", async () => {
+    const { code, agents } = await makeCountry({ agents: 1 });
+    const agent = agents[0]!;
+    const [buyer] = await buyers(1);
+    const opened = await order(buyer!, code);
+
+    const view = await desk.queue(agent.id);
+
+    expect(view.tickets).toHaveLength(1);
+    expect(view.tickets[0]).toMatchObject({
+      reference: opened.reference,
+      status: 'WAITING_PAYMENT',
+      settlementDebitUsdt: String(DEBIT),
+    });
+    expect(JSON.stringify(view)).not.toContain(buyer!);
+    expect(view.wallet).toMatchObject({
+      availableFloatUsdt: String(10_000 - DEBIT),
+      pendingReservedUsdt: String(DEBIT),
+      belowReplenishThreshold: false,
+    });
+  });
+
+  it('pauses an agent whose wallet differs from the ledger', async () => {
+    const { agents } = await makeCountry({ agents: 1 });
+    const agent = agents[0]!;
+    await db.query(
+      `UPDATE "RemittanceAgentWallet" SET "availableFloatUsdt" = "availableFloatUsdt" + 1
+        WHERE "agentId" = $1`,
+      [agent.id]
+    );
+
+    const result = await maintenance.reconcileLedgers();
+
+    expect(result.drifted).toContain(agent.id);
+    const [row] = await agentRows(agents);
+    expect(row!.adminPaused).toBe(true);
+    const audit = await prisma.remittanceAuditLog.findMany({
+      where: { entityId: agent.id, action: 'LEDGER_DRIFT_PAUSED' },
+    });
+    expect(audit).toHaveLength(1);
+    await db.query(
+      `UPDATE "RemittanceAgentWallet" SET "availableFloatUsdt" = "availableFloatUsdt" - 1
+        WHERE "agentId" = $1`,
+      [agent.id]
+    );
+  });
+});

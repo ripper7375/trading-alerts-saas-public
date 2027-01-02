@@ -42,6 +42,12 @@ jest.mock('@/lib/reseller/account-guard', () => ({
   resellerBlocksDeletion: async () => false,
 }));
 
+const mockReleaseUnpaidOrders = jest.fn();
+jest.mock('@/lib/remittance/release-unpaid', () => ({
+  releaseUnpaidOrdersQuietly: (...a: unknown[]) =>
+    mockReleaseUnpaidOrders(...a),
+}));
+
 const mockForward = jest.fn();
 const mockForwardOptional = jest.fn();
 const mockFlag = jest.fn();
@@ -255,6 +261,39 @@ describe.each([
     expect(response.status).toBe(500);
     expect(mockForwardOptional).not.toHaveBeenCalled();
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('an unpaid remittance order when a deletion is confirmed (D-3)', () => {
+  const ok = () => confirm(JSON.stringify({ token: 'tok' }));
+
+  it('ends once operation-service confirmed, not when it refused', async () => {
+    await confirmDeletion(ok());
+    expect(mockReleaseUnpaidOrders).toHaveBeenCalledWith(
+      'user-1',
+      'ACCOUNT_DELETION'
+    );
+
+    mockReleaseUnpaidOrders.mockClear();
+    mockForwardOptional.mockResolvedValue({ status: 400, body: {} });
+    await confirmDeletion(ok());
+    expect(mockReleaseUnpaidOrders).not.toHaveBeenCalled();
+  });
+
+  it('ends after the local confirmation commits, not when another click won', async () => {
+    mockFlag.mockReturnValue(false);
+    mockPrisma.$transaction.mockResolvedValueOnce(true);
+
+    expect((await confirmDeletion(ok())).status).toBe(200);
+    expect(mockReleaseUnpaidOrders).toHaveBeenCalledWith(
+      'user-1',
+      'ACCOUNT_DELETION'
+    );
+
+    mockReleaseUnpaidOrders.mockClear();
+    mockPrisma.$transaction.mockResolvedValueOnce(false);
+    await confirmDeletion(ok());
+    expect(mockReleaseUnpaidOrders).not.toHaveBeenCalled();
   });
 });
 

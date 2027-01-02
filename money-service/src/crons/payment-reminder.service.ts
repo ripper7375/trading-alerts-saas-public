@@ -12,7 +12,8 @@
  * - **Renewal of a Remittance Agent pass**, at the same two moments, with its
  *   own event: the payload carries today's retail price and pass length, which
  *   the e-mail prints. With either setting unreadable nothing is sent or
- *   recorded (fail-closed).
+ *   recorded (fail-closed). Nothing for a customer whose remittance order is
+ *   being checked: they have paid, as far as they know.
  *
  * This job only decides. In one transaction it records the send in
  * `ReminderSend` (unique per user, kind and the period it is about, so a retry
@@ -48,6 +49,13 @@ const SAMPLE_QUIET_MS = 24 * HOUR_MS;
 const RENEWAL_FIRST_MS = 7 * 24 * HOUR_MS;
 const RENEWAL_SECOND_MS = 3 * 24 * HOUR_MS;
 const SLIP_OVERDUE_MS = 12 * HOUR_MS;
+/** A remittance order whose payment proof is being checked. */
+const REMITTANCE_IN_REVIEW = [
+  'UNDER_REVIEW',
+  'PENDING_CLEARING',
+  'DISPUTED',
+  'URGENT_DISPUTE',
+];
 
 export type ReminderKind =
   | 'TRIAL_DAY5'
@@ -276,6 +284,18 @@ export class PaymentReminderService {
     });
     if (periods.length === 0) return;
 
+    const inReview = new Set(
+      (
+        await this.prisma.remittanceOrder.findMany({
+          where: {
+            userId: { in: periods.map((period) => period.userId) },
+            status: { in: REMITTANCE_IN_REVIEW },
+          },
+          select: { userId: true },
+        })
+      ).map((order) => order.userId)
+    );
+
     let priceUsd: number;
     let durationDays: number;
     try {
@@ -296,7 +316,7 @@ export class PaymentReminderService {
 
     for (const period of periods) {
       const expiresAt = period.expiresAt;
-      if (!expiresAt) continue;
+      if (!expiresAt || inReview.has(period.userId)) continue;
       const left = expiresAt.getTime() - now.getTime();
 
       await this.attempt(period.userId, result, async () => ({
