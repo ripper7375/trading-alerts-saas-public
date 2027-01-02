@@ -1033,6 +1033,61 @@ describe('signals from the services (order UB-6d1)', () => {
   );
 });
 
+describe('requests whose body does not parse (order UB-7c3a)', () => {
+  /** What the web proxy publishes: the method and the route, and no evidence. */
+  function unparsed(at: number): string {
+    return signal('/api/alerts', at, {
+      src: 'proxy',
+      ruleId: 'UB-API-002',
+      ctx: {
+        method: 'POST',
+        route: '/api/alerts',
+        fetchSite: 'same-origin',
+      },
+    });
+  }
+
+  /** `count` of them, `every` seconds apart. */
+  async function sent(
+    engine: DetectionEngine,
+    count: number,
+    every = 1
+  ): Promise<string[]> {
+    const results: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      results.push(await engine.process(unparsed(i * every)));
+    }
+    return results;
+  }
+
+  it('stores nothing of 19', async () => {
+    const { engine, rows } = setup();
+    const results = await sent(engine, 19);
+    expect(new Set(results)).toEqual(new Set(['counted']));
+    expect(rows).toHaveLength(0);
+  });
+
+  it('records the 20th within ten minutes, once, as MEDIUM', async () => {
+    const { engine, rows } = setup();
+    const results = await sent(engine, 30);
+    expect(results[19]).toBe('stored');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: 'user-1',
+      ruleId: 'UB-API-002',
+      severity: 'MEDIUM',
+      points: 15,
+    });
+    expect(rows[0]!.evidence).toMatchObject({ attempts: 20 });
+  });
+
+  it('does not add up requests further apart than ten minutes', async () => {
+    const { engine, rows } = setup();
+    await sent(engine, 40, 35);
+    expect(rows).toHaveLength(0);
+  });
+});
+
 describe('addresses that do not exist (order UB-7c1)', () => {
   /** The keyed value an emitter sends for the address with this number. */
   const digest = (n: number): string => n.toString(16).padStart(64, '0');

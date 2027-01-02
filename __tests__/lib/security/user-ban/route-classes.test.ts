@@ -118,6 +118,10 @@ describe('the route classes', () => {
     ['/api/admin/resellers/cm5abc123def456ghi789jkl0', 'upload'],
     ['/api/admin/resellers/applications', 'admin'],
     ['/api/payments/transfer/orders/DT-7F3A91/slip', 'upload'],
+    ['/api/remittance/countries', 'public'],
+    ['/api/remittance/orders', 'user'],
+    ['/api/remittance/orders/DTR-7F3A91', 'user'],
+    ['/api/remittance/agent/queue', 'partner'],
     ['/api/webhooks/stripe', 'webhook'],
   ])('%s is %s, by the longest match', (path, routeClass) => {
     expect(routeClassOf(path)).toBe(routeClass);

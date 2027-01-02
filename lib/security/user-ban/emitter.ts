@@ -62,6 +62,7 @@ const ACCOUNT_CAPS: Partial<Record<UbRuleId, number>> = {
   'UB-CODE-001': 60,
   'UB-AUTHZ-002': 60,
   'UB-REC-001': 60,
+  'UB-API-001': 60,
 };
 const ADDRESS_CAP = 60;
 const CAP_KEY_SECONDS = 120;

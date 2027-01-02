@@ -85,6 +85,7 @@ const ATTEMPT_STEPS: Partial<
   ],
   'UB-UPL-002': [{ attempts: 20, severity: 'MEDIUM' }],
   'UB-API-001': [{ attempts: 60, severity: 'MEDIUM' }],
+  'UB-API-002': [{ attempts: 20, severity: 'MEDIUM' }],
 };
 
 export function countsAttempts(ruleId: UbRuleId): boolean {

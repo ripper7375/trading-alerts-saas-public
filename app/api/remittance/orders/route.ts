@@ -18,6 +18,7 @@ import {
   remittanceError,
   remittanceJson,
 } from '@/lib/remittance/proxy';
+import { reportRateRefusal } from '@/lib/security/user-ban/rate-refusal';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,7 @@ export async function POST(request: NextRequest) {
       );
     }
     if (verdict === 'LIMITED') {
+      await reportRateRefusal(session.user.id);
       return remittanceJson(
         {
           error: 'Too many payment orders. Please try again later.',

@@ -1,8 +1,9 @@
 /**
  * Looks at what a signed-in account sends to the API and records hostile input (design v1.2 §8,
- * order UB-6b), a field only the server sets (order UB-6c3), and a filter object or an internal
- * address where a value was expected (order UB-7c2). Recording only: the request is never changed,
- * delayed past reading its own body, or answered differently. Called by `proxy.ts`.
+ * order UB-6b), a field only the server sets (order UB-6c3), a filter object or an internal
+ * address where a value was expected (order UB-7c2), and a body declared as JSON that cannot be
+ * used (order UB-7c3a). Recording only: the request is never changed, delayed past reading its own
+ * body, or answered differently. Called by `proxy.ts`.
  *
  * @module lib/security/user-ban/payload-inspection
  */
@@ -42,6 +43,7 @@ import {
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_USER_AGENT_LENGTH = 512;
+const MAX_JSON_DEPTH = 32;
 /** See the attribution gate (design v1.2 §8.2). */
 const OWN_REQUEST_ONLY = new Set(['UB-INJ-002', 'UB-INJ-006']);
 
@@ -59,18 +61,46 @@ interface Hit {
   value?: string;
 }
 
-/** The parsed JSON body, read from a copy; undefined for anything else. */
-async function jsonBody(request: NextRequest): Promise<unknown> {
-  if (!BODY_METHODS.has(request.method)) return undefined;
+interface SentBody {
+  /** The parsed JSON; undefined for anything else. */
+  value?: unknown;
+  /** Declared as JSON, not empty, and unparseable or nested too deep. */
+  malformed: boolean;
+}
+
+const declaresJson = (type: string): boolean => {
+  const media = type.split(';', 1)[0]!.trim();
+  return media === 'application/json' || media.endsWith('+json');
+};
+
+/** Whether arrays and objects sit inside one another more than the limit. No recursion. */
+function nestsTooDeep(value: unknown): boolean {
+  let level: unknown[] = [value];
+  for (let depth = 0; level.length > 0; depth += 1) {
+    const below: unknown[] = [];
+    for (const item of level) {
+      if (typeof item !== 'object' || item === null) continue;
+      if (depth >= MAX_JSON_DEPTH) return true;
+      for (const child of Object.values(item)) below.push(child);
+    }
+    level = below;
+  }
+  return false;
+}
+
+/** The body, read from a copy. One that is too large or of another type is not looked at. */
+async function jsonBody(request: NextRequest): Promise<SentBody> {
+  const unread: SentBody = { malformed: false };
+  if (!BODY_METHODS.has(request.method)) return unread;
   const type = (request.headers.get('content-type') ?? '').toLowerCase();
   if (type && !type.includes('json') && !type.startsWith('text/plain')) {
-    return undefined;
+    return unread;
   }
   if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
-    return undefined;
+    return unread;
   }
   const reader = request.clone().body?.getReader();
-  if (!reader) return undefined;
+  if (!reader) return unread;
 
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -80,14 +110,17 @@ async function jsonBody(request: NextRequest): Promise<unknown> {
     size += value.byteLength;
     if (size > MAX_BODY_BYTES) {
       void reader.cancel().catch(() => undefined);
-      return undefined;
+      return unread;
     }
     chunks.push(value);
   }
+  // Decoded as the route's own `request.json()` does, a byte order mark dropped.
+  const text = new TextDecoder().decode(Buffer.concat(chunks));
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+    const value = JSON.parse(text) as unknown;
+    return { value, malformed: declaresJson(type) && nestsTooDeep(value) };
   } catch {
-    return undefined;
+    return { malformed: declaresJson(type) && text !== '' };
   }
 }
 
@@ -183,7 +216,8 @@ export async function inspectPayload(
   // The mode first: while it is off, nothing of the request is read.
   const payloads = detectionLooksOn('UB-INJ-001', later);
   const fields = detectionLooksOn('UB-AUTHZ-003', later);
-  if (!payloads && !fields) return;
+  const bodies = detectionLooksOn('UB-API-002', later);
+  if (!payloads && !fields && !bodies) return;
   if (isPrefetch(request.headers)) return;
 
   const token = await getToken({
@@ -195,12 +229,13 @@ export async function inspectPayload(
   // An administrator is never scored, and a "view as" session is an administrator's.
   if (!userId || token?.['role'] === 'ADMIN') return;
 
-  const body = await jsonBody(request);
+  const { value: body, malformed } = await jsonBody(request);
   const matches = payloads
     ? [...filterHits(body), ...matchesOf(inputsOf(request, path, body))]
     : [];
   const serverSet = fields ? serverSetField(body) : null;
-  if (matches.length === 0 && !serverSet) return;
+  const unusable = bodies && malformed;
+  if (matches.length === 0 && !serverSet && !unusable) return;
 
   const hasCookie = request.cookies
     .getAll()
@@ -243,13 +278,19 @@ export async function inspectPayload(
         evidence: evidenceOf(hit),
       });
     }
-    if (serverSet && ownRequest && (await mayCharge(request, userId))) {
+    if (!(serverSet || unusable) || !ownRequest) return;
+    if (!(await mayCharge(request, userId))) return;
+    if (serverSet) {
       await emitSignal({
         ...sent,
         ruleId: 'UB-AUTHZ-003',
         attributable: true,
         evidence: { field: serverSet },
       });
+    }
+    // The method and route only: nothing of the body.
+    if (unusable) {
+      await emitSignal({ ...sent, ruleId: 'UB-API-002', attributable: true });
     }
   };
   later(publish());
