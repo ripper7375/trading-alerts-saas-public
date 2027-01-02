@@ -11,6 +11,7 @@ import { AppModule } from './app.module';
 import { PinoLoggerService } from './common/logging/logging.service';
 import { TrialAbuseScheduler } from './trial-abuse/trial-abuse.scheduler';
 import { BanBillingScheduler } from './user-ban/ban-billing.scheduler';
+import { BanMarkerRepairScheduler } from './user-ban/ban-marker-repair.scheduler';
 import { BanNoticeScheduler } from './user-ban/ban-notice.scheduler';
 import { DetectionConsumer } from './user-ban/detection/detection.consumer';
 import { DetectionRetentionScheduler } from './user-ban/detection/detection-retention.scheduler';
@@ -49,6 +50,7 @@ async function bootstrap(): Promise<void> {
   const sampleReviewScheduler = app.get(TrialAbuseScheduler);
   const signalConsumer = app.get(DetectionConsumer);
   const signalRetention = app.get(DetectionRetentionScheduler);
+  const markerRepair = app.get(BanMarkerRepairScheduler);
 
   await worker.start();
   scheduler.enable();
@@ -63,6 +65,8 @@ async function bootstrap(): Promise<void> {
   // UB-6a: reads signals and keeps scores; enforces nothing.
   signalConsumer.start();
   signalRetention.enable();
+  // UB-7a: every 5 minutes, makes the ban markers in Redis agree with the database.
+  markerRepair.enable();
 
   console.warn('[alert-worker] running');
 }

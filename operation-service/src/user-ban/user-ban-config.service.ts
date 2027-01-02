@@ -71,6 +71,16 @@ export class UserBanConfigService {
     return (await this.get('user_ban.retention.denylist_ip_months')) as number;
   }
 
+  /** How long a device row is kept after the device was last seen (design §13). */
+  async deviceMonths(): Promise<number> {
+    return (await this.get('user_ban.retention.device_months')) as number;
+  }
+
+  /** How long a closed sign-up event is kept (design §13). */
+  async signupEventMonths(): Promise<number> {
+    return (await this.get('user_ban.retention.signup_event_months')) as number;
+  }
+
   /** The users the allow-list exempts now (design §8.6). Device and range entries name no account. */
   async allowlistedUserIds(now = new Date()): Promise<ReadonlySet<string>> {
     const entries = (await this.get('user_ban.allowlist')) as AllowlistEntry[];

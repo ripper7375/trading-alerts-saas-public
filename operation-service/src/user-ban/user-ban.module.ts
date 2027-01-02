@@ -10,6 +10,7 @@ import { AppealTicketGuard } from './appeal-ticket.guard';
 import { AppealController } from './appeal.controller';
 import { AppealService } from './appeal.service';
 import { BanBillingScheduler } from './ban-billing.scheduler';
+import { BanMarkerRepairScheduler } from './ban-marker-repair.scheduler';
 import { BanBillingService } from './ban-billing.service';
 import { BanBillingStripe } from './ban-billing.stripe';
 import { BanBillingWorker } from './ban-billing.worker';
@@ -45,6 +46,8 @@ import { UserBanService } from './user-ban.service';
     DetectionEngine,
     DetectionConsumer,
     DetectionRetentionScheduler,
+    // UB-7a. Started only by main-worker.ts.
+    BanMarkerRepairScheduler,
   ],
   exports: [
     UserBanService,
@@ -52,6 +55,7 @@ import { UserBanService } from './user-ban.service';
     BanNoticeScheduler,
     DetectionConsumer,
     DetectionRetentionScheduler,
+    BanMarkerRepairScheduler,
   ],
 })
 export class UserBanModule {}
