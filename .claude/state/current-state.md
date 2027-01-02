@@ -78,9 +78,9 @@ Full historical details of earlier builds live in
   holds, the suspended page, appeals, e-mails, a sign-up restriction with its admin screens, and security detection in
   the web app and both APIs, which only records. Sign-up restriction and detection are switched off. Next: UB-7
   (hardening), not drafted. Design and orders are private (gitignored folder `davintrade-user-ban/`).
-- **Remittance Agent (2027-01-02):** merged: the database (M1a), the config (M1b), the currencies (M2a) and the
-  notice e-mails and billing (M2b). M3 is in a Draft PR, not merged
-  ([handoff](../../docs/handoffs/remittance-m3.md)). Nothing sells a pass yet. Next: M4a.
+- **Remittance Agent (2027-01-02):** merged: the database (M1a), the config (M1b), the currencies (M2a), the notice
+  e-mails and billing (M2b) and the agents and wallet (M3). M4a (queue and orders) is in review
+  ([handoff](../../docs/handoffs/remittance-m4a.md)). Nothing sells a pass: the program is off. Next: M4b.
 - **Search and AI discovery (2026-12-31):** [PR #737](https://github.com/ripper7375/trading-alerts-saas-public/pull/737)
   added `/what-is-davintrade`, `/llms.txt`, a sitemap and `robots.txt`; all four answered 200
   ([notes](../../docs/ai-search-discovery.md)).
@@ -101,6 +101,20 @@ Full historical details of earlier builds live in
 
 ## Latest sessions (verbatim)
 
+<!-- session 2027-01-02 remittance-m4a -->
+
+> **Remittance M4a is in PR review, not merged (2027-01-02), branch `claude/remittance-m4a`.**
+> **Needs from Davin:** sign off the merge of [PR 767](https://github.com/ripper7375/trading-alerts-saas-public/pull/767)
+> (`money-service` and the web app deploy). All 14 choices approved 2027-01-02. After the merge, with the program
+> still off, the order expiry job runs every minute and the ledger reconciliation at 03:20 UTC (it pauses an agent
+> whose wallet differs from the ledger).
+> **Changed & verified:** assignment queue, order create and read, agent availability, queue and wallet, public
+> country list, ending unpaid orders (time limit, card checkout in both stacks, account deletion). Root Jest 32,577
+> passed, `money-service` 2,042, both type checks and builds; PostgreSQL 18: M4a concurrency 17/17, M3 money paths
+> 10/10. Handoff: `docs/handoffs/remittance-m4a.md`.
+> **Unconfirmed / found:** nothing deployed, no real Redis or Stripe delivery; no admin alert when under two agents
+> can take orders; M4c activation must build the end date from `currentExpiryOf`, or reseller days are lost.
+
 <!-- session 2027-01-02 remittance-m3 -->
 
 > **Remittance M3 is in a Draft PR, not merged (2027-01-02), branch `claude/remittance-m3`.**
@@ -110,15 +124,3 @@ Full historical details of earlier builds live in
 > audiences, agent guard, third R2 store, deletion guards. Root Jest 32,490 passed, `money-service` 1,995, both type
 > checks, both builds, lint; PostgreSQL 18: money paths 10/10, database rules 14/14.
 > **Unconfirmed / found:** no route has run against a deployed service; locked-deposit release is not built.
-
-<!-- session 2027-01-02 remittance-m2b-pr2 -->
-
-> **Remittance M2b PR-2 is in PR review, not merged (2027-01-02), branch `claude/remittance-m2b-pr2`.**
-> **Needs from Davin:** sign off before the merge (`money-service` deploys on merge). Deviations approved 2027-01-02.
-> The D-2 guard changes live behaviour: a Stripe invoice no longer rewrites a prepaid pass in its two gap cases.
-> **Changed & verified:** `REMITTANCE_AGENT` in the billing twins, filters, invoices and receipt; the renewal
-> reminder; the D-2 guard in both webhook stacks. Full root suite (3 old assertions then updated and passed alone),
-> `money-service` suite, both type checks and both builds pass. Handoff: `docs/handoffs/remittance-m2b-pr2.md`.
-> **Unconfirmed / found:** no real webhook or e-mail; expiring remittance orders on card checkout waits for M4a.
-> Existing, from reading the code: a returning customer's invoice that beats the checkout event can get their new
-> card subscription parked as a duplicate.
