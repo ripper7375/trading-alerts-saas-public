@@ -42,7 +42,8 @@ describe('the route classes', () => {
     expect(routes.length).toBeGreaterThan(300);
   });
 
-  it('gives every API route a class', () => {
+  // A failure here: list the new address in lib/security/user-ban/route-classes.ts.
+  it('gives every API route a class (list new ones in route-classes.ts)', () => {
     const without = routes
       .filter(({ path }) => routeClassOf(path) === null)
       .map(({ path }) => path);
