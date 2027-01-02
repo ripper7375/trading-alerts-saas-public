@@ -35,6 +35,8 @@ describe('UserBanConfigService', () => {
     await expect(config.mode()).resolves.toBe('off');
     await expect(config.terminateUndoHours()).resolves.toBe(24);
     await expect(config.signalsTerminatedMonths()).resolves.toBe(36);
+    await expect(config.deviceMonths()).resolves.toBe(13);
+    await expect(config.signupEventMonths()).resolves.toBe(12);
     await expect(config.allowlistedUserIds()).resolves.toEqual(new Set());
 
     expect(db.rows('systemConfig')).toHaveLength(0);

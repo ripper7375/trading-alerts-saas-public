@@ -1,7 +1,8 @@
 /**
  * The daily clean-up of stored signals (design v1.2 §17.2, order UB-6a): rows past `retainUntil`
  * are deleted, a raw address older than its period is removed from the rows that stay, and unread
- * entries of the stream older than that period, which hold raw identifiers, are removed too.
+ * entries of the stream older than that period, which hold raw identifiers, are removed too. Device
+ * and sign-up rows past their age are deleted by `identity-retention.ts` (order UB-7a).
  *
  * Gated like the other worker jobs: every process builds it, only main-worker.ts enables it. It
  * looks every hour and a lock that lasts almost a day lets one run through, so restarts neither
@@ -15,10 +16,23 @@ import { UB_SIGNAL_STREAM } from '@trading-alerts/types/user-ban';
 import { CronLockService } from '../../alert-engine/cron-lock.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
+import {
+  deleteOldDeviceLinks,
+  deleteOldDeviceRecords,
+  deleteOldSignupEvents,
+} from '../identity-retention';
 import { UserBanConfigService } from '../user-ban-config.service';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
+
+/** `months` before `now`; a day that month does not have becomes its last day. */
+function monthsBefore(now: Date, months: number): Date {
+  const date = new Date(now);
+  date.setUTCMonth(date.getUTCMonth() - months);
+  if (date.getUTCDate() !== now.getUTCDate()) date.setUTCDate(0);
+  return date;
+}
 
 @Injectable()
 export class DetectionRetentionScheduler {
@@ -68,6 +82,25 @@ export class DetectionRetentionScheduler {
     });
     if (count > 0) this.logger.log(`${count} expired signals deleted`);
     await this.trimStream(rawBefore);
+    // Last, so that a failure here holds up none of the steps above.
+    await this.deleteOldRows(now);
+  }
+
+  private async deleteOldRows(now: Date): Promise<void> {
+    const deviceBefore = monthsBefore(now, await this.config.deviceMonths());
+    const eventBefore = monthsBefore(
+      now,
+      await this.config.signupEventMonths()
+    );
+    // Links before records: a record goes once no link is left on it.
+    const links = await deleteOldDeviceLinks(this.prisma, deviceBefore);
+    const records = await deleteOldDeviceRecords(this.prisma, deviceBefore);
+    const events = await deleteOldSignupEvents(this.prisma, eventBefore);
+    if (links + records + events > 0) {
+      this.logger.log(
+        `old rows deleted: ${links} device links, ${records} device records, ${events} sign-up events`
+      );
+    }
   }
 
   /**

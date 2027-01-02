@@ -26,11 +26,19 @@ function isOperator(value: unknown): value is Record<string, unknown> {
   );
 }
 
-const RANGES: Record<string, (value: number, bound: number) => boolean> = {
-  lt: (value, bound) => value < bound,
-  lte: (value, bound) => value <= bound,
-  gt: (value, bound) => value > bound,
-  gte: (value, bound) => value >= bound,
+/** Text compares as text, numbers and dates as numbers. */
+function order(a: unknown, b: unknown): number {
+  if (typeof a === 'string' && typeof b === 'string') {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  return Number(a) - Number(b);
+}
+
+const RANGES: Record<string, (comparison: number) => boolean> = {
+  lt: (comparison) => comparison < 0,
+  lte: (comparison) => comparison <= 0,
+  gt: (comparison) => comparison > 0,
+  gte: (comparison) => comparison >= 0,
 };
 
 /** `startsWith` and `endsWith`, as Prisma reads them with `mode: 'insensitive'`. */
@@ -60,6 +68,9 @@ function matches(row: Row, where: Where = {}): boolean {
     if ('in' in condition) {
       return (condition['in'] as unknown[]).includes(value);
     }
+    if ('notIn' in condition) {
+      return !(condition['notIn'] as unknown[]).includes(value);
+    }
     if ('not' in condition) return value !== condition['not'];
     if ('startsWith' in condition || 'endsWith' in condition) {
       return textMatches(value, condition);
@@ -68,7 +79,7 @@ function matches(row: Row, where: Where = {}): boolean {
     if (bounds.length > 0 && bounds.every((op) => op in RANGES)) {
       return (
         value !== null &&
-        bounds.every((op) => RANGES[op]!(Number(value), Number(condition[op])))
+        bounds.every((op) => RANGES[op]!(order(value, condition[op])))
       );
     }
     if ('path' in condition) {
@@ -158,6 +169,7 @@ interface Args {
   update?: Row;
   select?: Record<string, boolean>;
   orderBy?: Record<string, 'asc' | 'desc'>;
+  take?: number;
 }
 
 export interface FakeDelegate {
@@ -217,16 +229,15 @@ export function createUserBanDbFake(
   function delegate(table: FakeTable): FakeDelegate {
     const found = (args: Args = {}): Row[] => {
       const rows = state[table].filter((row) => matches(row, args.where));
-      const [order] = Object.entries(args.orderBy ?? {});
-      if (order) {
-        const [column, direction] = order;
+      const [sorting] = Object.entries(args.orderBy ?? {});
+      if (sorting) {
+        const [column, direction] = sorting;
         rows.sort(
           (a, b) =>
-            (Number(a[column]) - Number(b[column])) *
-            (direction === 'desc' ? -1 : 1)
+            order(a[column], b[column]) * (direction === 'desc' ? -1 : 1)
         );
       }
-      return rows;
+      return rows.slice(0, args.take);
     };
     return {
       findUnique: async (args) => {
@@ -377,6 +388,13 @@ export interface FakeRedisClient {
   del: (...keys: string[]) => Promise<number>;
   exists: (...keys: string[]) => Promise<number>;
   publish: (channel: string, message: string) => Promise<number>;
+  /** `SCAN cursor MATCH prefix*`, two keys a page whatever `COUNT` says, so a caller must page. */
+  scan: (
+    cursor: string,
+    match: 'MATCH',
+    pattern: string,
+    ...options: unknown[]
+  ) => Promise<[string, string[]]>;
   /** The three commands of an attempt counter. `ttl` is -1 until `expire` was called. */
   incr: (key: string) => Promise<number>;
   ttl: (key: string) => Promise<number>;
@@ -418,6 +436,16 @@ export function createFakeRedis(): {
     publish: async (channel, message) => {
       published.push({ channel, message: JSON.parse(message) });
       return 1;
+    },
+    // The cursor is the last key already walked, so a key removed meanwhile hides no other one.
+    scan: async (cursor, _match, pattern) => {
+      const rest = [...keys.keys()]
+        .sort()
+        .filter((key) => cursor === '0' || key > cursor);
+      const page = rest.slice(0, 2);
+      const next = rest.length > page.length ? page[page.length - 1]! : '0';
+      const prefix = pattern.replace(/\*$/, '');
+      return [next, page.filter((key) => key.startsWith(prefix))];
     },
   };
   return { client, service: { getClient: () => client } };
