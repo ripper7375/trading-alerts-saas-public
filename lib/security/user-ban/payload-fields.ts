@@ -106,6 +106,69 @@ export function bodyFields(body: unknown): RequestField[] {
   return fields;
 }
 
+/** Keys of a database filter. */
+const FILTER_KEYS = new Set([
+  'contains',
+  'startsWith',
+  'endsWith',
+  'equals',
+  'not',
+  'in',
+  'notIn',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'OR',
+  'AND',
+]);
+/** Part of a filter, but only beside one of those. */
+const BESIDE_KEYS = new Set(['path', 'mode']);
+/** What is looked for among the keys of the body itself. */
+const TOP_KEYS = new Set(['OR', 'AND', 'NOT']);
+
+export interface OperatorObject {
+  field: string;
+  /** The names of its keys. Never a value. */
+  operators: string[];
+}
+
+/** The keys of an object made of filter keys alone, or none. */
+function filterKeys(keys: string[]): string[] {
+  const filter =
+    keys.some((key) => FILTER_KEYS.has(key)) &&
+    keys.every((key) => FILTER_KEYS.has(key) || BESIDE_KEYS.has(key));
+  return filter ? keys : [];
+}
+
+/**
+ * The first object of a parsed body that is shaped like a database filter: where it is and what
+ * its keys are called. A sensitive field is not looked at.
+ */
+export function operatorObject(body: unknown): OperatorObject | null {
+  // A stack, not recursion: the nesting is the client's choice.
+  const pending: Array<[value: unknown, field: string]> = [[body, 'body']];
+  while (pending.length > 0) {
+    const [value, field] = pending.pop()!;
+    if (!value || typeof value !== 'object') continue;
+    const list = Array.isArray(value);
+    const keys = list ? [] : Object.keys(value);
+    const operators =
+      value === body
+        ? keys.filter((key) => TOP_KEYS.has(key))
+        : filterKeys(keys);
+    if (operators.length > 0) return { field, operators };
+
+    const inside: Array<[unknown, string]> = list
+      ? value.map((item, i) => [item, named(field, `[${i}]`)])
+      : Object.entries(value)
+          .filter(([name]) => !isSensitiveField(name))
+          .map(([name, item]) => [item, named(field, `.${name}`)]);
+    for (let i = inside.length - 1; i >= 0; i -= 1) pending.push(inside[i]!);
+  }
+  return null;
+}
+
 /** The query parameters. A parameter without a value is its name. */
 export function queryFields(params: URLSearchParams): RequestField[] {
   return [...params]

@@ -11,6 +11,7 @@ import {
 } from '@/lib/security/user-ban/matchers';
 
 import {
+  ADDRESS_ATTACKS,
   CALLBACK_ATTACKS,
   EXPRESSION_ATTACKS,
   SCANNER_USER_AGENTS,
@@ -19,6 +20,7 @@ import {
   TRAVERSAL_ATTACKS,
 } from './corpus/attacks';
 import {
+  LEGITIMATE_ADDRESSES,
   LEGITIMATE_FILE_FIELDS,
   LEGITIMATE_PATHS,
   LEGITIMATE_TEXT,
@@ -141,6 +143,68 @@ describe('where a rule applies', () => {
   });
 });
 
+describe('an address in a field named for one (UB-INJ-006)', () => {
+  const FIELDS = [
+    'body.url',
+    'body.avatarUrl',
+    'body.socialChannelUrls[1]',
+    'body.redirect_uri',
+    'body.profile.website',
+    'body.webhook',
+    'body.link',
+    'body.coverImage',
+    'body.avatar',
+    'body.callback',
+    'body.items[0].redirect',
+    'query.callbackUrl',
+  ];
+  const METADATA = 'http://169.254.169.254/latest/meta-data/';
+
+  it.each(FIELDS)('is read in %s', (field) => {
+    const source = field.startsWith('query') ? 'query' : 'body';
+    expect(hits(METADATA, source, field)).toEqual(['UB-INJ-006']);
+  });
+
+  it.each([
+    'body.note',
+    'body.name',
+    'body.urls[0].label',
+    'body.image.alt',
+    'body.callbackName',
+    'body.redirected',
+  ])('is not read in %s', (field) => {
+    expect(hits(METADATA, 'body', field)).toEqual([]);
+  });
+
+  it('is not read in a path or a user agent', () => {
+    expect(hits(METADATA, 'path', 'path')).toEqual([]);
+    expect(hits(METADATA, 'userAgent', 'header.user-agent')).toEqual([]);
+  });
+
+  it('matches every internal target', () => {
+    const missed = ADDRESS_ATTACKS.filter(
+      (value) => !hits(value, 'body', 'body.url').includes('UB-INJ-006')
+    );
+    expect(missed).toEqual([]);
+  });
+
+  it('matches no ordinary address', () => {
+    const wrong = LEGITIMATE_ADDRESSES.flatMap((value) => [
+      ...(hits(value, 'body', 'body.url').length ? [value] : []),
+      ...(hits(value, 'query', 'query.redirect').length ? [value] : []),
+    ]);
+    expect(wrong).toEqual([]);
+  });
+
+  it('says whether the scheme or the host is the trouble', () => {
+    const classOf = (value: string): string | undefined =>
+      matchPayload(value, 'body', 'body.url')[0]?.matchClass;
+
+    expect(classOf('gopher://attacker.example/x')).toBe('ssrf.scheme');
+    expect(classOf('http://10.1.2.3/')).toBe('ssrf.internal');
+  });
+});
+
 describe('time', () => {
   const SIZE = 64 * 1024;
   const fill = (unit: string): string =>
@@ -182,11 +246,16 @@ describe('time', () => {
     'a',
     '1',
     'x=',
+    '//',
+    'a://',
+    'http://[',
+    'http://1.',
   ].map((unit) => [unit, fill(unit)] as const);
 
   const sources: Array<[PayloadSource, string | undefined]> = [
     ['body', 'body.fileName'],
     ['userAgent', undefined],
+    ['body', 'body.url'],
   ];
 
   it.each(HOSTILE)('64 KB of %j is matched in under 50 ms', (_unit, value) => {

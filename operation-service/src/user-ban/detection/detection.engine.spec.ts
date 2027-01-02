@@ -385,6 +385,91 @@ describe('rules that rise with the number of different values (order UB-6b)', ()
   });
 });
 
+describe('one address sent in several fields (order UB-7c2)', () => {
+  const digest = (n: number): string => String(n).padStart(64, '0');
+
+  /** An internal address in `field`; `value` tells the values apart. */
+  function aimed(
+    field: string,
+    value = 1,
+    at = 0,
+    over: Record<string, unknown> = {}
+  ): string {
+    return signal('/api/affiliate/profile', at, {
+      src: 'proxy',
+      ruleId: 'UB-INJ-006',
+      ctx: { method: 'PATCH', route: '/api/affiliate/profile' },
+      evidence: {
+        field,
+        matchClass: 'ssrf.internal',
+        excerpt: `sample ${value}`,
+        valueSha256: digest(value),
+      },
+      ...over,
+    });
+  }
+
+  async function severities(raws: string[]) {
+    const { engine, rows } = setup();
+    for (const raw of raws) await engine.process(raw);
+    return rows.map((row) => row.severity);
+  }
+
+  it('is CRITICAL, which would ban, in the second field', async () => {
+    const { engine, rows } = setup();
+    await engine.process(aimed('body.youtubeUrl', 1, 0));
+    await engine.process(aimed('body.tiktokUrl', 1, 1));
+
+    expect(rows.map((row) => row.severity)).toEqual(['HIGH', 'CRITICAL']);
+    expect(rows[0]!.evidence).toMatchObject({ distinctFields: 1 });
+    expect(rows[1]!.evidence).toMatchObject({
+      verdict: 'would_ban',
+      distinctFields: 2,
+    });
+  });
+
+  it.each<[string, string[]]>([
+    ['one field twice', [aimed('body.url', 1, 0), aimed('body.url', 1, 1)]],
+    [
+      'two places of one list',
+      [aimed('body.urls[0]', 1, 0), aimed('body.urls[1]', 1, 1)],
+    ],
+    [
+      'two values in two fields',
+      [aimed('body.aUrl', 1, 0), aimed('body.bUrl', 2, 1)],
+    ],
+    [
+      'a second field more than ten minutes later',
+      [aimed('body.aUrl', 1, 0), aimed('body.bUrl', 1, 601)],
+    ],
+    [
+      'the fields of two accounts',
+      [
+        aimed('body.aUrl', 1, 0),
+        aimed('body.bUrl', 1, 1, { userId: 'user-2' }),
+      ],
+    ],
+  ])('stays HIGH for %s', async (_name, raws) => {
+    await expect(severities(raws)).resolves.toEqual(['HIGH', 'HIGH']);
+  });
+
+  it('counts the query and the body as different fields', async () => {
+    await expect(
+      severities([aimed('query.url', 1, 0), aimed('body.url', 1, 1)])
+    ).resolves.toEqual(['HIGH', 'CRITICAL']);
+  });
+
+  it('counts nothing for a signal charged to nobody', async () => {
+    const { engine, rows, redis } = setup();
+    const nobody = { userId: null, attributable: false };
+    await engine.process(aimed('body.aUrl', 1, 0, nobody));
+    await engine.process(aimed('body.bUrl', 1, 1, nobody));
+
+    expect(rows.map((row) => row.severity)).toEqual(['HIGH', 'HIGH']);
+    expect(redis.sets.size).toBe(0);
+  });
+});
+
 describe('rules that wait for a number of tries (order UB-6c1)', () => {
   /** One refused secret or code, `at` seconds after the start. No value of it is carried. */
   function tried(

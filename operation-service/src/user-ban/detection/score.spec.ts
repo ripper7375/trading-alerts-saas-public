@@ -5,7 +5,9 @@ import {
   attemptWindowMs,
   computeScore,
   countsAttempts,
+  countsFields,
   countsObjects,
+  fieldSeverity,
   objectSeverity,
   routeSeverity,
   severityPoints,
@@ -206,5 +208,18 @@ describe('requests refused for their rate (order UB-6d1)', () => {
     expect(attemptWindowMs('UB-API-001')).toBe(5 * 60_000);
     expect(attemptWindowMs('UB-AUTH-001')).toBe(10 * 60_000);
     expect(attemptWindowMs('UB-UPL-002')).toBe(10 * 60_000);
+  });
+});
+
+describe('the fields one value was sent in (UB-INJ-006)', () => {
+  it('is counted for that rule alone', () => {
+    expect(countsFields('UB-INJ-006')).toBe(true);
+    expect(countsFields('UB-INJ-002')).toBe(false);
+  });
+
+  it('is CRITICAL from the second field', () => {
+    expect(fieldSeverity('UB-INJ-006', 1, 'HIGH')).toBe('HIGH');
+    expect(fieldSeverity('UB-INJ-006', 2, 'HIGH')).toBe('CRITICAL');
+    expect(fieldSeverity('UB-INJ-001', 5, 'HIGH')).toBe('HIGH');
   });
 });

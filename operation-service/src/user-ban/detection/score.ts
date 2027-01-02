@@ -45,6 +45,29 @@ export function valueSeverity(
   return step && distinctValues >= step.values ? step.severity : baseSeverity;
 }
 
+/** The window and step of the rules that count the fields one value was sent in. */
+export const FIELD_WINDOW_MS = 10 * 60_000;
+const FIELD_STEPS: Partial<
+  Record<UbRuleId, { fields: number; severity: UbSeverity }>
+> = {
+  'UB-INJ-006': { fields: 2, severity: 'CRITICAL' },
+};
+
+/** Whether the rule rises with the number of fields one value arrives in. */
+export function countsFields(ruleId: UbRuleId): boolean {
+  return ruleId in FIELD_STEPS;
+}
+
+/** The severity of a rule that counts fields. */
+export function fieldSeverity(
+  ruleId: UbRuleId,
+  distinctFields: number,
+  baseSeverity: UbSeverity
+): UbSeverity {
+  const step = FIELD_STEPS[ruleId];
+  return step && distinctFields >= step.fields ? step.severity : baseSeverity;
+}
+
 /** The window and steps of the rules that count tries (design v1.2 §8.3). */
 export const ATTEMPT_WINDOW_MS = 10 * 60_000;
 /** The rules with a window of their own. */
