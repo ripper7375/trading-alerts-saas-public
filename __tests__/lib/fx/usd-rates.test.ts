@@ -130,7 +130,7 @@ describe('hourly provider selection and cache', () => {
       rateUpdatedAt: '2026-10-13T09:55:00.000Z',
       fetchedAt: '2026-10-13T10:00:00.000Z',
     });
-    expect(Object.keys(table.rates)).toHaveLength(16);
+    expect(Object.keys(table.rates)).toHaveLength(19);
     expect(JSON.stringify(table)).not.toContain('test-server-key');
   });
 
@@ -252,7 +252,7 @@ describe('hourly provider selection and cache', () => {
       new URL(String(mockFetch.mock.calls[0]?.[0])).searchParams
         .get('quotes')
         ?.split(',')
-    ).toHaveLength(15);
+    ).toHaveLength(18);
     expect(mockRedisSet.mock.calls[0]?.[3]).toBe(3600);
     jest.setSystemTime(initialNow + FX_FAILURE_RETRY_MS + 1);
     expect((await getDisplayUsdRates()).rates).toEqual(first.rates);

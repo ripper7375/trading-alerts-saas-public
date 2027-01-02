@@ -77,6 +77,9 @@ const currencies = [
   { code: 'TRY', symbol: '₺', name: 'Turkish Lira' },
   { code: 'BRL', symbol: 'R$', name: 'Brazilian Real' },
   { code: 'MYR', symbol: 'RM', name: 'Malaysian Ringgit' },
+  { code: 'PHP', symbol: '₱', name: 'Philippine Peso' },
+  { code: 'MXN', symbol: 'MX$', name: 'Mexican Peso' },
+  { code: 'CLP', symbol: 'CLP$', name: 'Chilean Peso' },
 ];
 
 export default function LanguageSettingsPage(): React.ReactElement {

@@ -48,7 +48,8 @@ const STATIC_CONTENT_SECURITY_POLICY = [
 // Exactly what proxy.ts leaves out: /api/** (bare and under a country prefix it
 // strips) and the paths its matcher skips, written as the matcher writes them.
 // __tests__/lib/next-config-headers.test.ts fails if the two drift apart.
-const COUNTRY_PREFIXES = 'gb|in|ng|pk|vn|id|th|za|tr|us|eu|jp|ae|fr|kr|br|my';
+const COUNTRY_PREFIXES =
+  'gb|in|ng|pk|vn|id|th|za|tr|us|eu|jp|ae|fr|kr|br|my|ph|mx|cl';
 const PATHS_WITHOUT_NONCE_POLICY = [
   '/api/:path*',
   `/:country(${COUNTRY_PREFIXES})/api/:path*`,

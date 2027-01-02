@@ -27,6 +27,9 @@ export const FALLBACK_USD_RATES: Readonly<Record<string, number>> = {
   KRW: 1350,
   BRL: 5.65,
   MYR: 4.45,
+  PHP: 64.25,
+  MXN: 20.0,
+  CLP: 1023,
 };
 
 export const FX_SUPPORTED_CURRENCIES = [
@@ -46,6 +49,9 @@ export const FX_SUPPORTED_CURRENCIES = [
   'KRW',
   'BRL',
   'MYR',
+  'PHP',
+  'MXN',
+  'CLP',
 ] as const;
 
 export type FxRateProvider = 'currencybeacon' | 'frankfurter' | 'fixed';
