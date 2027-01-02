@@ -85,3 +85,8 @@ Read only the section matching your task. Full incident details and long command
 
 - `tsc --noEmit` there writes `tsconfig.tsbuildinfo` (incremental); a following `nest build` then succeeds but
   writes **no** `dist/`. Delete that file before building (2027-01-02).
+
+## Hooks in a new worktree
+
+- A new worktree can lack `.husky/_`, and Git then skips pre-commit and pre-push **without a word**. Before the
+  first commit check that it exists; if not, run `pnpm exec husky` once (2027-01-02).
