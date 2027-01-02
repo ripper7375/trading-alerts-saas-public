@@ -19,6 +19,7 @@ import {
 } from '@/lib/money-service/client';
 import { getMoneyServiceToken } from '@/lib/money-service/routes';
 import { checkRateLimit, type RateLimitConfig } from '@/lib/rate-limit';
+import { reportRateRefusal } from '@/lib/security/user-ban/rate-refusal';
 
 import { PROOF_TICKET_HEADER, type ProofPurpose } from './proof-contract';
 import {
@@ -57,15 +58,15 @@ async function limited(
 ): Promise<NextResponse | null> {
   try {
     const result = await checkRateLimit(userId, config);
-    return result.success
-      ? null
-      : remittanceJson(
-          {
-            error: 'Too many uploads. Please try again later.',
-            code: 'REMITTANCE_PROOF_RATE_LIMITED',
-          },
-          429
-        );
+    if (result.success) return null;
+    await reportRateRefusal(userId);
+    return remittanceJson(
+      {
+        error: 'Too many uploads. Please try again later.',
+        code: 'REMITTANCE_PROOF_RATE_LIMITED',
+      },
+      429
+    );
   } catch (error) {
     console.error('[remittance] proof rate limit unavailable', {
       error: error instanceof Error ? error.message : String(error),

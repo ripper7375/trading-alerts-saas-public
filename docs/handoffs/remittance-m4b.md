@@ -95,6 +95,12 @@ Linux; if CI reports more than 4.1, D-1 already approves 4.5.
 **Not run:** any call against a deployed service, a real R2 bucket or CORS, a real Redis, the
 signed-in payment panel and upload in a browser (component tests only), PostgreSQL 15 (CI).
 
+## Added before merge (2027-01-02, after PR 770 reached main)
+
+- The proof routes' own 429 now calls `reportRateRefusal`, as every web rate refusal must
+  (UB-7c3a); the three routes are in `__tests__/api/rate-refusal-reports.test.ts`.
+- Route classes: `/api/remittance/context` is `public`, `proof-upload-url` is `upload`.
+
 ## Working in this worktree (Windows)
 
 As in the M4a handoff. PG specs: start a scratch PostgreSQL 18, `CREATE ROLE money_svc LOGIN
