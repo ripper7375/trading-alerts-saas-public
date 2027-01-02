@@ -1,6 +1,8 @@
 generator client {
   provider = "prisma-client-js"
   output   = "../../node_modules/.prisma/market-client"
+  // The web build ships this compiler in several server chunks; `small` is about half of `fast`.
+  compilerBuild = "small"
 }
 
 datasource db {
