@@ -25,6 +25,7 @@ import {
   readProCountdownSnapshot,
 } from '@/lib/billing/pro-countdown/read';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { reportRateRefusal } from '@/lib/security/user-ban/rate-refusal';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +56,7 @@ export async function GET(): Promise<NextResponse> {
   try {
     const limit = await checkRateLimit(userId, PRO_COUNTDOWN_RATE_LIMIT);
     if (!limit.success) {
+      await reportRateRefusal(userId);
       const retryAfter = Math.max(
         1,
         Math.ceil(limit.reset - Date.now() / 1000)

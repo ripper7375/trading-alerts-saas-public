@@ -36,6 +36,10 @@ const PIXEL_FREE_ROOTS = [
   '/api/reseller/integrations',
   // WP-B2: the transfer order page carries an order reference (a payment identifier) in its path.
   '/checkout/transfer',
+  // Remittance Agent M4b: the local payment page shows an order and the account to pay into; the
+  // agent area carries order references in its paths.
+  '/pay/local',
+  '/remittance',
   // The private offer page carries the offer's id (a one-person link) in its path.
   '/offers',
   // The reseller pass page is opened from a link or QR code that can carry the pass code.

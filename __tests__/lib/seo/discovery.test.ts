@@ -52,6 +52,9 @@ describe('robots.txt', () => {
     for (const url of ['/terminal', '/free', '/admin/users', '/api/alerts']) {
       expect(isDisallowed(url)).toBe(true);
     }
+    // Remittance Agent M4b: the agent area is closed, the public payment page is not.
+    expect(isDisallowed('/remittance/agent')).toBe(true);
+    expect(isDisallowed('/pay/local')).toBe(false);
     // the ad landing page and the public reseller page stay reachable
     for (const url of ['/terminal-ads', '/reseller', '/pricing']) {
       expect(isDisallowed(url)).toBe(false);

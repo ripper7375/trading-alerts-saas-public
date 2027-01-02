@@ -144,3 +144,117 @@ export function localDayAndMonthStart(
 }
 
 // SHARED-END
+
+// ─── The confirmation deadline (money-service only; section 8.1) ──────────────
+
+/** How many calendar dates ahead open time is looked for before the wall clock is used. */
+const DEADLINE_HORIZON = 60;
+
+/** The instant `timezone` shows as `minutes` after midnight on the given local date. */
+function instantOfLocalTime(
+  year: number,
+  month: number,
+  day: number,
+  minutes: number,
+  timezone: string
+): number {
+  const wanted = Date.UTC(year, month - 1, day, 0, minutes);
+  let instant = wanted;
+  // Twice, so that a clock change between the guess and the answer is followed.
+  for (let pass = 0; pass < 2; pass += 1) {
+    const shown = localTime(new Date(instant), timezone);
+    const offset =
+      Date.UTC(
+        shown.year,
+        shown.month - 1,
+        shown.day,
+        shown.hour,
+        shown.minute
+      ) - instant;
+    instant = wanted - offset;
+  }
+  return instant;
+}
+
+/** The milliseconds at which the agent's open time since `from` adds up to `needed`. */
+function openTimeDeadline(
+  from: number,
+  needed: number,
+  schedule: {
+    operatingHoursJson: unknown;
+    holidaysJson: unknown;
+    timezone: string;
+  }
+): number | null {
+  const { operatingHoursJson, holidaysJson, timezone } = schedule;
+  const today = localTime(new Date(from), timezone);
+  let remaining = needed;
+  let cursor = from;
+  for (let day = 0; day < DEADLINE_HORIZON; day += 1) {
+    const date = new Date(
+      Date.UTC(today.year, today.month - 1, today.day + day)
+    );
+    const local = {
+      year: date.getUTCFullYear(),
+      month: date.getUTCMonth() + 1,
+      day: date.getUTCDate(),
+      hour: 0,
+      minute: 0,
+    };
+    if (Array.isArray(holidaysJson) && holidaysJson.includes(dateKey(local))) {
+      continue;
+    }
+    const windows = (operatingHoursJson as OperatingHours)[
+      WEEKDAY_KEYS[date.getUTCDay()]!
+    ];
+    if (!Array.isArray(windows)) continue;
+    const spans = windows
+      .filter(([start, end]) => CLOCK_TIME.test(start) && CLOCK_TIME.test(end))
+      .map(([start, end]) =>
+        [start, end].map((clock) =>
+          instantOfLocalTime(
+            local.year,
+            local.month,
+            local.day,
+            minutesOf(clock),
+            timezone
+          )
+        )
+      )
+      .sort((a, b) => a[0]! - b[0]!);
+    for (const [start, end] of spans) {
+      // The cursor keeps overlapping windows from being counted twice.
+      const open = Math.max(start!, cursor);
+      if (end! <= open) continue;
+      if (end! - open >= remaining) return open + remaining;
+      remaining -= end! - open;
+      cursor = end!;
+    }
+  }
+  return null;
+}
+
+/**
+ * When the agent must have answered a proof that arrived at `now`: `seconds` of their open time
+ * later. An agent who takes orders at any hour is held to the wall clock, and so is a schedule that
+ * cannot be read or never opens, so that no proof is left without a deadline.
+ */
+export function computeSlaDeadline(
+  now: Date,
+  schedule: {
+    operatingHoursJson: unknown;
+    holidaysJson: unknown;
+    timezone: string;
+    acceptsOffHours: boolean;
+  },
+  seconds: number
+): Date {
+  const wallClock = new Date(now.getTime() + seconds * 1000);
+  if (schedule.acceptsOffHours) return wallClock;
+  try {
+    const at = openTimeDeadline(now.getTime(), seconds * 1000, schedule);
+    return at === null ? wallClock : new Date(at);
+  } catch {
+    return wallClock;
+  }
+}

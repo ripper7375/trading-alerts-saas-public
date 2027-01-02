@@ -1420,6 +1420,7 @@
   "auth.suspended.body": "Your account has been suspended. Please contact the administrator.",
   "auth.suspended.reason": "We suspended this account because of activity that may break our terms or put the service at risk.",
   "auth.appeal.send": "Send appeal",
+  "remit.title": "Pay for PRO with a local transfer",
   "remitter.landing.meta_title": "Remittance Agent Program",
   "remitter.landing.meta_description": "Receive local currency payments for DavinTrade Pro and remit them in USD as an authorized remittance agent.",
   "remitter.landing.hero_title": "Earn {range} by Sending Money to Us",

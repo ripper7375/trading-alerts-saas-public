@@ -53,7 +53,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const guessed = (status: number): void =>
       reportSecretGuess({ user: session.user, request, status });
     try {
-      await enforcePortalRateLimit(userId, PORTAL_BUDGETS.payoutStepUp);
+      // A refusal here is reported by `guessed`, below.
+      await enforcePortalRateLimit(userId, PORTAL_BUDGETS.payoutStepUp, null);
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 429) guessed(429);
       throw error;

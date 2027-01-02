@@ -153,6 +153,8 @@ export const CRAWL_DISALLOW: string[] = [
   '/free/',
   '/pro/',
   '/offers/',
+  // Remittance Agent M4b: the agent's own area. /pay/local is public.
+  '/remittance/',
   '/affiliate/dashboard',
   '/affiliate/settings',
   '/reseller/dashboard',

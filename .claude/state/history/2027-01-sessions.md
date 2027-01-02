@@ -8,6 +8,16 @@ tags: [history, sessions, 2027-01]
 
 # Sessions, January 2027
 
+<!-- session 2027-01-02 remittance-m3 -->
+
+> **Remittance M3 is in a Draft PR, not merged (2027-01-02), branch `claude/remittance-m3`.**
+> **Needs from Davin:** sign off the merge of PR 765 (`money-service` deploys). Migration `20270102030000` is
+> applied and `REMITTANCE_DETAILS_ENCRYPTION_KEY` is set (checked 2027-01-02). Money and auth choices approved.
+> **Changed & verified:** agent onboarding, wallet ledger, top-ups, withdrawals, treasury import, two step-up
+> audiences, agent guard, third R2 store, deletion guards. Root Jest 32,490 passed, `money-service` 1,995, both type
+> checks, both builds, lint; PostgreSQL 18: money paths 10/10, database rules 14/14.
+> **Unconfirmed / found:** no route has run against a deployed service; locked-deposit release is not built.
+
 <!-- session 2027-01-02 remittance-m2b-pr2 -->
 
 > **Remittance M2b PR-2 is in PR review, not merged (2027-01-02), branch `claude/remittance-m2b-pr2`.**

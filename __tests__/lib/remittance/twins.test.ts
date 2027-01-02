@@ -3,7 +3,7 @@
  */
 /**
  * The web app keeps its own copy of the few money-service rules it runs itself: the wallet ledger,
- * the lock order and retry, ending an unpaid order, and operating hours. Each SHARED block must be
+ * the lock order and retry, ending an unpaid order, operating hours and the proof-ticket contract. Each SHARED block must be
  * byte-identical (line endings aside), and only the imports may differ.
  */
 import fs from 'node:fs';
@@ -23,17 +23,20 @@ function sharedBlock(file: string): string {
   return text.slice(start, end);
 }
 
-describe.each(['ledger', 'tx', 'release', 'hours'])('twin: %s', (name) => {
-  const web = `lib/remittance/${name}.ts`;
-  const money = `money-service/src/remittance/remittance-${name}.ts`;
+describe.each(['ledger', 'tx', 'release', 'hours', 'proof-contract'])(
+  'twin: %s',
+  (name) => {
+    const web = `lib/remittance/${name}.ts`;
+    const money = `money-service/src/remittance/remittance-${name}.ts`;
 
-  it('has a byte-identical shared block', () => {
-    expect(sharedBlock(web)).toBe(sharedBlock(money));
-  });
+    it('has a byte-identical shared block', () => {
+      expect(sharedBlock(web)).toBe(sharedBlock(money));
+    });
 
-  it('reads the Prisma types of its own client', () => {
-    if (name === 'hours') return;
-    expect(read(web)).toContain("from '.prisma/non-market-client'");
-    expect(read(money)).toContain("from '@prisma/client'");
-  });
-});
+    it('reads the Prisma types of its own client', () => {
+      if (name === 'hours' || name === 'proof-contract') return;
+      expect(read(web)).toContain("from '.prisma/non-market-client'");
+      expect(read(money)).toContain("from '@prisma/client'");
+    });
+  }
+);

@@ -206,6 +206,8 @@ describe('the caps', () => {
     ['UB-CODE-001', 60],
     ['UB-AUTHZ-002', 60],
     ['UB-REC-001', 60],
+    // The same cap as the services' emitters (UB-7c3a).
+    ['UB-API-001', 60],
   ] as const)(
     'publishes at most %s signals: %i a minute for one account',
     async (ruleId, cap) => {
